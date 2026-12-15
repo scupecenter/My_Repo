@@ -1,4 +1,4 @@
-// MSW handlers for M4 Attendance (contract 0.15.9416). Synthetic only. The rules mirror migration 9416: open task at the site, accuracy floor, radius, one open punch.
+// MSW handlers for M4 Attendance (contract 0.15.9416) and the ISDP-07 field link (9957). Synthetic only. The rules mirror migration 9416: open task at the site, accuracy floor, radius, one open punch.
 import { http, HttpResponse } from 'msw';
 import { API_BASE } from '@/api/client';
 import type { AttendanceConfig, AttendanceEntry } from '@/api/attendance';
@@ -147,4 +147,45 @@ export const attendanceHandlers = [
     e.adjusted = true;
     return HttpResponse.json(e);
   }),
+  http.get(`${B}/me/attendance/field-options`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    const site = new URL(request.url).searchParams.get('site_id') ?? MOCK_ATT_SITE.site_id;
+    return HttpResponse.json({ enabled: false, site_id: site,
+      field_link: { enabled: false, require_task: true, require_site: true, require_ptw: true, require_ehs_photo: true,
+        require_contractor_team: true, require_team_count: true, require_ptw_valid_on_punch_date: true, require_team_active: true,
+        max_team_count: 100, link_window_days: 7, offline_enabled: true, notify_on_link: false, notify_out_of_range: true,
+        auto_flag_out_of_range: true, distance_report_enabled: true, ai_draft_enabled: false },
+      tasks: [], permits_to_work: [], contractor_teams: [] });
+  }),
+  http.post(`${B}/me/attendance/clock-in-field`, () => problem(403, 'action_forbidden', 'Attendance field linking is switched off.')),
+  http.post(`${B}/me/attendance/entries/:id/field-link`, () => problem(403, 'action_forbidden', 'Attendance field linking is switched off.')),
+  http.get(`${B}/admin/attendance/field-link/config`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json({ version: cfg.version, field_link: { enabled: false, require_task: true, require_site: true, require_ptw: true,
+      require_ehs_photo: true, require_contractor_team: true, require_team_count: true, require_ptw_valid_on_punch_date: true,
+      require_team_active: true, max_team_count: 100, link_window_days: 7, offline_enabled: true, notify_on_link: false,
+      notify_out_of_range: true, auto_flag_out_of_range: true, distance_report_enabled: true, ai_draft_enabled: false } },
+      { headers: { ETag: `"${cfg.version}"` } });
+  }),
+  http.put(`${B}/admin/attendance/field-link/config`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const b = (await request.json()) as Record<string, unknown>;
+    const { reason: _reason, ...field_link } = b;
+    return HttpResponse.json({ version: cfg.version + 1, field_link }, { headers: { ETag: `"${cfg.version + 1}"` } });
+  }),
+  http.get(`${B}/admin/attendance/distance-report`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    const u = new URL(request.url);
+    const zero = { punches: 0, linked: 0, unlinked: 0, on_site: 0, out_of_range: 0, avg_distance_m: null, max_distance_m: null,
+      avg_out_distance_m: null, team_people: 0, ehs_photos: 0, permits_to_work: 0, contractor_teams: 0, tasks: 0 };
+    return HttpResponse.json({ from: u.searchParams.get('from'), to: u.searchParams.get('to'), totals: zero,
+      by_site: [], by_day: [], by_task: [], by_ptw: [], by_team: [], rows: [] });
+  }),
+  http.get(`${B}/admin/attendance/distance-report.csv`, () => new HttpResponse('\uFEFFentry_id\r\n', { headers: { 'Content-Type': 'text/csv' } })),
+  http.get(`${B}/admin/attendance/field-dashboard`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json({ date: new Date().toISOString().slice(0, 10), enabled: false, punches: 0, linked: 0, open: 0,
+      out_of_range: 0, avg_distance_m: null, team_people: 0, ehs_photos: 0, permits_to_work: 0, contractor_teams: 0, tasks: 0 });
+  }),
+  http.post(`${B}/admin/attendance/field-ask-draft`, () => problem(403, 'action_forbidden', 'The attendance Ask draft is switched off.')),
 ];

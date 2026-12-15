@@ -2595,6 +2595,134 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/attendance/field-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getAttendanceFieldOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/attendance/clock-in-field": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["attendanceClockInField"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/attendance/entries/{id}/field-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["linkAttendanceField"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/attendance/field-link/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getAttendanceFieldLinkConfig"];
+        put: operations["setAttendanceFieldLinkConfig"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/attendance/distance-report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getAttendanceDistanceReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/attendance/distance-report.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getAttendanceDistanceReportCsv"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/attendance/field-dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getAttendanceFieldDashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/attendance/field-ask-draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["attendanceFieldAskDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/notification-escalation": {
         parameters: {
             query?: never;
@@ -35118,6 +35246,52 @@ export interface components {
             approval_notify?: boolean;
             reason: string;
         };
+        AttendanceFieldLinkConfig: {
+            enabled: boolean; require_task: boolean; require_site: boolean; require_ptw: boolean;
+            require_ehs_photo: boolean; require_contractor_team: boolean; require_team_count: boolean;
+            require_ptw_valid_on_punch_date: boolean; require_team_active: boolean;
+            max_team_count: number; link_window_days: number; offline_enabled: boolean;
+            notify_on_link: boolean; notify_out_of_range: boolean; auto_flag_out_of_range: boolean;
+            distance_report_enabled: boolean; ai_draft_enabled: boolean;
+        };
+        AttendanceFieldLinkConfigState: { version: number; field_link: components["schemas"]["AttendanceFieldLinkConfig"] };
+        AttendanceFieldLinkConfigInput: {
+            enabled?: boolean; require_task?: boolean; require_site?: boolean; require_ptw?: boolean;
+            require_ehs_photo?: boolean; require_contractor_team?: boolean; require_team_count?: boolean;
+            require_ptw_valid_on_punch_date?: boolean; require_team_active?: boolean;
+            max_team_count?: number; link_window_days?: number; offline_enabled?: boolean;
+            notify_on_link?: boolean; notify_out_of_range?: boolean; auto_flag_out_of_range?: boolean;
+            distance_report_enabled?: boolean; ai_draft_enabled?: boolean; reason: string;
+        };
+        AttendanceFieldLinkInput: {
+            task_id?: string; ptw_record_id?: string; team_record_id?: string; ehs_attachment_id?: string;
+            team_count?: number; team_member_user_ids?: string[]; client_action_id?: string;
+            source?: "online" | "offline" | "mobile";
+        };
+        AttendanceClockInFieldInput: {
+            site_id?: string; latitude: number; longitude: number; accuracy_m: number;
+            reason?: string; captured_at?: string; client_action_id?: string;
+            task_id?: string; ptw_record_id?: string; team_record_id?: string; ehs_attachment_id?: string;
+            team_count?: number; team_member_user_ids?: string[]; link_client_action_id?: string;
+            source?: "online" | "offline" | "mobile";
+        };
+        AttendanceFieldLink: { [key: string]: unknown };
+        AttendanceFieldOptions: {
+            enabled: boolean; field_link: components["schemas"]["AttendanceFieldLinkConfig"]; site_id: string;
+            tasks: { [key: string]: unknown }[]; permits_to_work: { [key: string]: unknown }[];
+            contractor_teams: { [key: string]: unknown }[];
+        };
+        AttendanceDistanceReport: {
+            from: string; to: string; totals: { [key: string]: unknown };
+            by_site: { [key: string]: unknown }[]; by_day: { [key: string]: unknown }[];
+            by_task: { [key: string]: unknown }[]; by_ptw: { [key: string]: unknown }[];
+            by_team: { [key: string]: unknown }[]; rows: { [key: string]: unknown }[];
+        };
+        AttendanceFieldDashboard: {
+            date: string; enabled: boolean; punches: number; linked: number; open: number;
+            out_of_range: number; avg_distance_m: number | null; team_people: number; ehs_photos: number;
+            permits_to_work: number; contractor_teams: number; tasks: number;
+        };
         AttendanceDaily: {
             /** Format: date */
             date: string;
@@ -61908,6 +62082,51 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
         };
+    };
+    getAttendanceFieldOptions: {
+        parameters: { query: { site_id: string }; header?: never; path?: never; cookie?: never };
+        requestBody: never;
+        responses: { 200: { headers: { [name: string]: unknown }; content: { "application/json": components["schemas"]["AttendanceFieldOptions"] } }; 401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"]; 422: components["responses"]["Unprocessable"] };
+    };
+    attendanceClockInField: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        requestBody: { content: { "application/json": components["schemas"]["AttendanceClockInFieldInput"] } };
+        responses: { 201: { headers: { [name: string]: unknown }; content: { "application/json": components["schemas"]["AttendanceEntry"] } }; 401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"]; 409: components["responses"]["Conflict"]; 422: components["responses"]["Unprocessable"] };
+    };
+    linkAttendanceField: {
+        parameters: { query?: never; header?: never; path: { id: string }; cookie?: never };
+        requestBody: { content: { "application/json": components["schemas"]["AttendanceFieldLinkInput"] } };
+        responses: { 201: { headers: { [name: string]: unknown }; content: { "application/json": components["schemas"]["AttendanceFieldLink"] } }; 401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"]; 409: components["responses"]["Conflict"]; 422: components["responses"]["Unprocessable"] };
+    };
+    getAttendanceFieldLinkConfig: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        requestBody: never;
+        responses: { 200: { headers: { [name: string]: unknown }; content: { "application/json": components["schemas"]["AttendanceFieldLinkConfigState"] } }; 401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"]; 422: components["responses"]["Unprocessable"] };
+    };
+    setAttendanceFieldLinkConfig: {
+        parameters: { query?: never; header: { "If-Match": string }; path?: never; cookie?: never };
+        requestBody: { content: { "application/json": components["schemas"]["AttendanceFieldLinkConfigInput"] } };
+        responses: { 200: { headers: { [name: string]: unknown }; content: { "application/json": components["schemas"]["AttendanceFieldLinkConfigState"] } }; 401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"]; 422: components["responses"]["Unprocessable"] };
+    };
+    getAttendanceDistanceReport: {
+        parameters: { query: { from: string; to: string; site_id?: string }; header?: never; path?: never; cookie?: never };
+        requestBody: never;
+        responses: { 200: { headers: { [name: string]: unknown }; content: { "application/json": components["schemas"]["AttendanceDistanceReport"] } }; 401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"]; 422: components["responses"]["Unprocessable"] };
+    };
+    getAttendanceDistanceReportCsv: {
+        parameters: { query: { from: string; to: string; site_id?: string }; header?: never; path?: never; cookie?: never };
+        requestBody: never;
+        responses: { 200: { headers: { [name: string]: unknown }; content: { "text/csv": string } }; 401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"]; 422: components["responses"]["Unprocessable"] };
+    };
+    getAttendanceFieldDashboard: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        requestBody: never;
+        responses: { 200: { headers: { [name: string]: unknown }; content: { "application/json": components["schemas"]["AttendanceFieldDashboard"] } }; 401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"]; 422: components["responses"]["Unprocessable"] };
+    };
+    attendanceFieldAskDraft: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        requestBody: { content: { "application/json": { from: string; to: string } } };
+        responses: { 200: { headers: { [name: string]: unknown }; content: { "application/json": { [key: string]: unknown } } }; 401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"]; 422: components["responses"]["Unprocessable"] };
     };
     getNotificationEscalation: {
         parameters: {

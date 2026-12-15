@@ -4,6 +4,7 @@ info:
   version: 0.15.12224
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.9957 (2026-12-15, ISDP-07, migration 9957, mirror `db/sql/9957_attendance_field_link.sql`): field clock-in link inside the attendance owner (9416-9418), off by default (`attendance.config.field_link`). Explicit task choice, Approved/Active Permit to Work (4136) at the site covering the punch day, current active contractors team, EHS photo attachment, team count/members; options, atomic clock-in-field, link, config, aggregated distance report by site/day/task/PTW/team (JSON and CSV), field dashboard and AI/Ask draft doors. No new permission key; reports admin.settings or attendance.read region-scoped, distances and counts only.
     - 0.15.4136 (2026-12-15): EHS / Permit to Work completion (migration 4136, mirror `db/sql/4136_permits_hse_p1_fields.sql`). Additive. Three registers on the generic paths: `permit_to_work` (hazardous work: tower climb, electrical, work at height, lifting, confined space, hot work, excavation; requester/approver separation, validity cap and Done-checks enforced in the database, central notices on submit/approval/rejection/suspension/stop-work), `ehs_certificates` and `ppe_issues` (expiry/inspection on the expiry radar). `RegisterKey` and `ExportPartKey` gain the three keys. Settings: lists PTWWorkType, PTWHazardLevel, PTWStatus, CertificateType, PPEType, PPECondition and the `ehs.ptw` setting. Read-only wiring: `GET /dashboard/ehs-ptw` (the live EHS / Permit to Work card, card code `ehs_ptw`; `dashboard.view` regions intersected with each register's view regions, a register the caller cannot view answers null figures) and `GET /dashboard/ehs-ptw/ai-draft/{record_id}` (the AI/Ask draft summary of one permit, `permit_to_work.view`, 404 outside the caller's regions; it writes nothing and never approves). No new table; no grant widening (dashboard/AI-draft read functions for pmis_app only).
     - 0.15.12113 (2026-12-14, migration 12113, mirror `db/sql/12113_pmi_uncertainty.sql`): PMI uncertainty simulation as a dry consumer of baseline/scenario identity and tolerance settings — three-point PERT, seeded Monte Carlo (triangular/beta-PERT, correlation groups), sensitivity ranking, contingency at confidence, probability within target; drivers reference owning task/stage/change/risk records, no parallel schedule store, baseline never changed. Off by default (`pmo.pmi_uncertainty`). New `GET/POST /pmo-baseline/pmi-uncertainty/settings`, `POST /pmo-baseline/pmi-uncertainty/simulate`. No new permission key.
     - 0.15.9923 (2026-12-12): EVM control accounts (migration 9923, mirror `db/sql/9923_pmo_evm_control_accounts.sql`): control accounts with period PV/EV/AC and variance analysis (CV/SV, CPI/SPI, EAC/ETC/VAC, TCPI), behind the `pmo.evm.control_accounts` settings (off by default). Additive.
@@ -4147,6 +4148,148 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /me/attendance/field-options:
+    get:
+      tags: [attendance]
+      operationId: getAttendanceFieldOptions
+      summary: Explicit field clock-in choices for a site (my tasks, active Permits to Work, contractor teams)
+      description: '0.15.9957 (ISDP-07). My open tasks planned for today at the site, the current Approved/Active permit_to_work records at the site covering today (inside my permit_to_work view regions), and the current active contractors teams (inside my contractors view regions), with the field_link setting. Labels only; no coordinates.'
+      parameters:
+        - { name: site_id, in: query, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: The choices., content: { application/json: { schema: {$ref: '#/components/schemas/AttendanceFieldOptions'} } } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /me/attendance/clock-in-field:
+    post:
+      tags: [attendance]
+      operationId: attendanceClockInField
+      summary: Atomic GPS clock-in plus explicit task / Permit to Work / contractors team link
+      description: '0.15.9957 (ISDP-07), off by default (attendance.config.field_link.enabled). One transaction: the 9416 punch plus the link; if the link is refused no punch is left. The task choice is explicit (the auto-picked punch task never satisfies require_task); the Permit to Work must be current, Approved or Active, same site, no stop-work and covering the punch day when the setting says so; the team must be a current active contractors team; the EHS photo is an attendance_ehs attachment of this punch. Idempotent by client_action_id and link_client_action_id.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AttendanceClockInFieldInput'}
+      responses:
+        '201': { description: The punch with field_link., content: { application/json: { schema: {$ref: '#/components/schemas/AttendanceEntry'} } } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /me/attendance/entries/{id}/field-link:
+    post:
+      tags: [attendance]
+      operationId: linkAttendanceField
+      summary: Link my own punch to the explicitly chosen task, Permit to Work and contractors team
+      description: '0.15.9957 (ISDP-07). Own punch only, inside the link window setting; same validation as clock-in-field. A replay of the same link returns it; a different link for an already linked punch is 409.'
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AttendanceFieldLinkInput'}
+      responses:
+        '201': { description: The link., content: { application/json: { schema: {$ref: '#/components/schemas/AttendanceFieldLink'} } } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /admin/attendance/field-link/config:
+    get:
+      tags: [attendance]
+      operationId: getAttendanceFieldLinkConfig
+      summary: The field clock-in link setting
+      description: 0.15.9957. Readable by every signed-in person; changed by admin.settings with a reason and If-Match, audited. Off by default.
+      responses:
+        '200':
+          description: The setting.
+          headers: { ETag: { schema: { type: string } } }
+          content: { application/json: { schema: {$ref: '#/components/schemas/AttendanceFieldLinkConfigState'} } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [attendance]
+      operationId: setAttendanceFieldLinkConfig
+      summary: Change the field clock-in link setting (audited, reason required)
+      description: 0.15.9957. Send If-Match. Only the fields sent change. admin.settings.
+      parameters:
+        - { name: If-Match, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AttendanceFieldLinkConfigInput'}
+      responses:
+        '200': { description: Saved., content: { application/json: { schema: {$ref: '#/components/schemas/AttendanceFieldLinkConfigState'} } } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /admin/attendance/distance-report:
+    get:
+      tags: [attendance]
+      operationId: getAttendanceDistanceReport
+      summary: Aggregated distance report by site, day, task, Permit to Work and contractors team
+      description: '0.15.9957 (ISDP-07). admin.settings or attendance.read, region-scoped. Totals plus by_site, by_day, by_task, by_ptw and by_team aggregates and capped rows. Distances and counts only, never coordinates. At most 367 days.'
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+        - { name: site_id, in: query, required: false, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: The report., content: { application/json: { schema: {$ref: '#/components/schemas/AttendanceDistanceReport'} } } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /admin/attendance/distance-report.csv:
+    get:
+      tags: [attendance]
+      operationId: getAttendanceDistanceReportCsv
+      summary: The aggregated distance report rows as CSV
+      description: 0.15.9957. Same scope and rules as the JSON report; distances and counts only.
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+        - { name: site_id, in: query, required: false, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: CSV., content: { text/csv: { schema: { type: string } } } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /admin/attendance/field-dashboard:
+    get:
+      tags: [attendance]
+      operationId: getAttendanceFieldDashboard
+      summary: Today field clock-in live readings
+      description: 0.15.9957. admin.settings or attendance.read, region-scoped. Live counts only.
+      responses:
+        '200': { description: Today., content: { application/json: { schema: {$ref: '#/components/schemas/AttendanceFieldDashboard'} } } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /admin/attendance/field-ask-draft:
+    post:
+      tags: [attendance]
+      operationId: attendanceFieldAskDraft
+      summary: AI/Ask draft summary of the distance report (human review, writes nothing)
+      description: '0.15.9957. Off by default (ai_draft_enabled). Sourced draft with citations and suggested questions; requires human review and never approves or writes.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [from, to]
+              properties:
+                from: { type: string, format: date }
+                to: { type: string, format: date }
+      responses:
+        '200': { description: The draft., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
   /admin/notification-escalation:
     get:
@@ -47915,6 +48058,149 @@ components:
         approval_sla_hours: { type: integer, minimum: 1, maximum: 720 }
         approval_notify: { type: boolean }
         reason: { type: string, minLength: 3, maxLength: 500 }
+    AttendanceFieldLinkConfig:
+      type: object
+      additionalProperties: false
+      required: [enabled, require_task, require_site, require_ptw, require_ehs_photo, require_contractor_team, require_team_count, require_ptw_valid_on_punch_date, require_team_active, max_team_count, link_window_days, offline_enabled, notify_on_link, notify_out_of_range, auto_flag_out_of_range, distance_report_enabled, ai_draft_enabled]
+      properties:
+        enabled: { type: boolean }
+        require_task: { type: boolean }
+        require_site: { type: boolean }
+        require_ptw: { type: boolean }
+        require_ehs_photo: { type: boolean }
+        require_contractor_team: { type: boolean }
+        require_team_count: { type: boolean }
+        require_ptw_valid_on_punch_date: { type: boolean }
+        require_team_active: { type: boolean }
+        max_team_count: { type: integer, minimum: 1, maximum: 500 }
+        link_window_days: { type: integer, minimum: 1, maximum: 31 }
+        offline_enabled: { type: boolean }
+        notify_on_link: { type: boolean }
+        notify_out_of_range: { type: boolean }
+        auto_flag_out_of_range: { type: boolean }
+        distance_report_enabled: { type: boolean }
+        ai_draft_enabled: { type: boolean }
+    AttendanceFieldLinkConfigState:
+      type: object
+      additionalProperties: false
+      required: [version, field_link]
+      properties:
+        version: { type: integer }
+        field_link: {$ref: '#/components/schemas/AttendanceFieldLinkConfig'}
+    AttendanceFieldLinkConfigInput:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        enabled: { type: boolean }
+        require_task: { type: boolean }
+        require_site: { type: boolean }
+        require_ptw: { type: boolean }
+        require_ehs_photo: { type: boolean }
+        require_contractor_team: { type: boolean }
+        require_team_count: { type: boolean }
+        require_ptw_valid_on_punch_date: { type: boolean }
+        require_team_active: { type: boolean }
+        max_team_count: { type: integer, minimum: 1, maximum: 500 }
+        link_window_days: { type: integer, minimum: 1, maximum: 31 }
+        offline_enabled: { type: boolean }
+        notify_on_link: { type: boolean }
+        notify_out_of_range: { type: boolean }
+        auto_flag_out_of_range: { type: boolean }
+        distance_report_enabled: { type: boolean }
+        ai_draft_enabled: { type: boolean }
+        reason: { type: string, minLength: 3, maxLength: 500 }
+    AttendanceFieldLinkInput:
+      type: object
+      additionalProperties: false
+      properties:
+        task_id: { type: string, format: uuid }
+        ptw_record_id: { type: string, format: uuid }
+        team_record_id: { type: string, format: uuid }
+        ehs_attachment_id: { type: string, format: uuid }
+        team_count: { type: integer, minimum: 1, maximum: 500 }
+        team_member_user_ids: { type: array, maxItems: 500, items: { type: string, format: uuid } }
+        client_action_id: { type: string, pattern: '^[A-Za-z0-9._:-]{8,128}$' }
+        source: { type: string, enum: [online, offline, mobile] }
+    AttendanceClockInFieldInput:
+      type: object
+      additionalProperties: false
+      required: [latitude, longitude, accuracy_m]
+      properties:
+        site_id: { type: string, format: uuid }
+        latitude: { type: number, minimum: -90, maximum: 90 }
+        longitude: { type: number, minimum: -180, maximum: 180 }
+        accuracy_m: { type: number, minimum: 0, maximum: 100000 }
+        reason: { type: string, minLength: 3, maxLength: 500 }
+        captured_at: { type: string, format: date-time }
+        client_action_id: { type: string, pattern: '^[A-Za-z0-9._:-]{8,128}$' }
+        task_id: { type: string, format: uuid }
+        ptw_record_id: { type: string, format: uuid }
+        team_record_id: { type: string, format: uuid }
+        ehs_attachment_id: { type: string, format: uuid }
+        team_count: { type: integer, minimum: 1, maximum: 500 }
+        team_member_user_ids: { type: array, maxItems: 500, items: { type: string, format: uuid } }
+        link_client_action_id: { type: string, pattern: '^[A-Za-z0-9._:-]{8,128}$' }
+        source: { type: string, enum: [online, offline, mobile] }
+    AttendanceFieldLink:
+      type: object
+      additionalProperties: true
+      properties:
+        id: { type: string, format: uuid }
+        entry_id: { type: string, format: uuid }
+        site_id: { type: [string, 'null'], format: uuid }
+        site_code: { type: [string, 'null'] }
+        task_id: { type: [string, 'null'], format: uuid }
+        ptw_record_id: { type: [string, 'null'], format: uuid }
+        ptw_no: { type: [string, 'null'] }
+        team_record_id: { type: [string, 'null'], format: uuid }
+        team_name: { type: [string, 'null'] }
+        contractor_name: { type: [string, 'null'] }
+        team_count: { type: [integer, 'null'] }
+        distance_m: { type: [integer, 'null'] }
+        on_site: { type: [boolean, 'null'] }
+    AttendanceFieldOptions:
+      type: object
+      additionalProperties: true
+      required: [enabled, field_link, site_id, tasks, permits_to_work, contractor_teams]
+      properties:
+        enabled: { type: boolean }
+        field_link: {$ref: '#/components/schemas/AttendanceFieldLinkConfig'}
+        site_id: { type: string, format: uuid }
+        tasks: { type: array, items: { type: object, additionalProperties: true } }
+        permits_to_work: { type: array, items: { type: object, additionalProperties: true } }
+        contractor_teams: { type: array, items: { type: object, additionalProperties: true } }
+    AttendanceDistanceReport:
+      type: object
+      additionalProperties: true
+      required: [from, to, totals, by_site, by_day, by_task, by_ptw, by_team, rows]
+      properties:
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        totals: { type: object, additionalProperties: true }
+        by_site: { type: array, items: { type: object, additionalProperties: true } }
+        by_day: { type: array, items: { type: object, additionalProperties: true } }
+        by_task: { type: array, items: { type: object, additionalProperties: true } }
+        by_ptw: { type: array, items: { type: object, additionalProperties: true } }
+        by_team: { type: array, items: { type: object, additionalProperties: true } }
+        rows: { type: array, items: { type: object, additionalProperties: true } }
+    AttendanceFieldDashboard:
+      type: object
+      additionalProperties: true
+      required: [date, enabled, punches, linked, open, out_of_range, team_people, ehs_photos, permits_to_work, contractor_teams, tasks]
+      properties:
+        date: { type: string, format: date }
+        enabled: { type: boolean }
+        punches: { type: integer }
+        linked: { type: integer }
+        open: { type: integer }
+        out_of_range: { type: integer }
+        avg_distance_m: { type: [integer, 'null'] }
+        team_people: { type: integer }
+        ehs_photos: { type: integer }
+        permits_to_work: { type: integer }
+        contractor_teams: { type: integer }
+        tasks: { type: integer }
     AttendanceDaily:
       type: object
       required: [date, is_workday, rows]
