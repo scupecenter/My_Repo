@@ -5,7 +5,7 @@ import { usePollMs } from './uiFeatures';
 import { useEffect, useRef } from 'react';
 import type {
   AnnouncementDetail, AnnouncementInput, AnnouncementResponse, AnnouncementSummary, ChannelFeatures, ChannelFeaturesState, Department, DepartmentInput, MessageAttachment, MessageContacts, MessageItem, MessageLinkInput, ChannelThreadRootList, ConnectChannelThreads, ConnectChannelThreadsState, ConnectPins, ConnectPinsState, ConnectAdvanced, ConnectAdvancedState, ConnectSearch, ConnectSearchState, ConnectDrafts, ConnectDraftsState, ConnectExternalChannels, ConnectExternalChannelsState, ExternalChannelGuests, ExternalAcceptResult, ConnectLinkPreviews, ConnectLinkPreviewsState, ConnectPresence, ConnectPresenceState, PresenceRef, MessageSearchPage, MessageThread, MessageThreadSummary,
-  MessagingFeatures, MessagingFeaturesState, MessagingReactions, MessagingReactionsState, Page, PendingAnnouncement, UserDetail, UserRef,
+  MessagingFeatures, MessagingFeaturesState, MessagingReactions, MessagingReactionsState, Page, PendingAnnouncement, TaskProposal, UserDetail, UserRef,
 } from './types';
 
 const LIVE = { 'X-Sham-Live': '1' };
@@ -612,6 +612,34 @@ export function useSetConnectAdvancedSettings() {
     onSettled: () => { void qc.invalidateQueries({ queryKey: ['connect-advanced-settings'] }); },
   });
 }
+
+// ------------------------------------------------------------------ MSG-1 GAP-3 (2895): propose a task from a message
+export const useTaskProposals = (threadId: string, enabled = true) =>
+  useQuery({ queryKey: ['task-proposals', threadId], enabled, queryFn: () => api.get<TaskProposal[]>(`/messages/threads/${threadId}/task-proposals`) });
+
+export const useProposeTask = (threadId: string) => {
+  const qc = useQueryClient();
+  return useMutation<TaskProposal, ApiError, { id: string; title?: string }>({
+    mutationFn: (b) => api.post<TaskProposal>(`/messages/actions/${b.id}/task-proposals`, { body: { title: b.title } }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['task-proposals', threadId] }); },
+  });
+};
+
+export const useWithdrawTaskProposal = (threadId: string) => {
+  const qc = useQueryClient();
+  return useMutation<void, ApiError, string>({
+    mutationFn: (id) => api.post<void>(`/messages/task-proposals/${id}/withdraw`),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['task-proposals', threadId] }); },
+  });
+};
+
+export const useLinkTaskProposal = (threadId: string) => {
+  const qc = useQueryClient();
+  return useMutation<void, ApiError, { id: string; task_id: string }>({
+    mutationFn: (b) => api.post<void>(`/messages/task-proposals/${b.id}/link-task`, { body: { task_id: b.task_id } }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['task-proposals', threadId] }); },
+  });
+};
 
 /**
  * Connect advanced operational doors (PLATREV-20261213-12/13/15/16/18/19):
