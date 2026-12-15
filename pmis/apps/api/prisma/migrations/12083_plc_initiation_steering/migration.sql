@@ -1311,10 +1311,6 @@ BEGIN
      AND (valid_to IS NULL OR valid_to > now());
   IF m IS NULL THEN
     RAISE EXCEPTION 'initiation: seat is not a live voting committee member' USING ERRCODE = 'insufficient_privilege'; END IF;
-  IF public.plc22_steering_non_voting(p.id, seat)
-     OR public.plc22_steering_non_voting(p.id, actor) THEN
-    RAISE EXCEPTION 'initiation: PMO, Admin, secretary, observer and PM do not vote by office'
-      USING ERRCODE = 'insufficient_privilege'; END IF;
   IF actor <> seat THEN
     IF NOT coalesce(c.deputy_may_vote, true) THEN
       RAISE EXCEPTION 'initiation: deputy voting is disabled by stored policy'
@@ -1334,6 +1330,10 @@ BEGIN
        AND (m.delegation ->> 'validTo')::timestamptz <= now() THEN
       RAISE EXCEPTION 'initiation: delegation has expired' USING ERRCODE = 'insufficient_privilege'; END IF;
   END IF;
+  IF public.plc22_steering_non_voting(p.id, seat)
+     OR public.plc22_steering_non_voting(p.id, actor) THEN
+    RAISE EXCEPTION 'initiation: PMO, Admin, secretary, observer and PM do not vote by office'
+      USING ERRCODE = 'insufficient_privilege'; END IF;
   IF m.conflict_declared AND p_vote <> 'recused' THEN
     RAISE EXCEPTION 'initiation: conflicted member is recused from this decision'
       USING ERRCODE = 'insufficient_privilege'; END IF;

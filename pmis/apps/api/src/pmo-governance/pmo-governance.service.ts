@@ -71,7 +71,7 @@ export class PmoGovernanceService {
     // one writer, this module; a second writer claim is an error, never a fork.
     const ownership = ownershipErrors([{ concern: "governance_routing", module: "pmo-governance", access: "write" }]);
     if (ownership.length || !mayWrite("governance_routing", "pmo-governance")) {
-      throw new ProblemException(500, "ownership_conflict", { detail: `governance_routing is owned by ${resolveOwner("governance_routing")}.` });
+      throw new ProblemException(409, "conflict", { detail: `governance_routing is owned by ${resolveOwner("governance_routing")}.` });
     }
     const version = parseIfMatch(ifMatch); const { reason: r, ...cfg } = parse(settingsBody, raw);
     return this.one(Prisma.sql`SELECT admin_save_pmo_governance_settings(${JSON.stringify(cfg)}::jsonb, ${r}::text, ${version}::int) AS j`);

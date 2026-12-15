@@ -192,7 +192,6 @@ apps/web/src/api/x.ts:InboxPage
 apps/web/src/api/x.ts:InsightFilter
 apps/web/src/api/x.ts:TeamCalendarItem
 apps/web/src/components/AssignTemplates.tsx:AssignBundle
-apps/web/src/components/AssignmentPanels.tsx:Member
 apps/web/src/components/AuthShell.tsx:AuthToolbar
 apps/web/src/components/BatchReview.tsx:isDuplicate
 apps/web/src/components/BatchReview.tsx:isOverridden
@@ -514,8 +513,6 @@ apps/web/src/pages/settings/FormTemplates.tsx:parseBindings
 apps/web/src/pages/settings/Identity.tsx:brandDesc
 apps/web/src/pages/settings/Identity.tsx:brandLabel
 apps/web/src/pages/settings/Settings.tsx:RequireSecurity
-apps/web/src/pages/settings/Settings.tsx:SettingsSection
-apps/web/src/pages/settings/Settings.tsx:useSecurityVisible
 apps/web/src/pages/settings/Settings.tsx:useSettingsMode
 apps/web/src/pages/settings/SettingsGroupPage.tsx:liveValues
 apps/web/src/pages/settings/SettingsSearch.tsx:SettingsHit

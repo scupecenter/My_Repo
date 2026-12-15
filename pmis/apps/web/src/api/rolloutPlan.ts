@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./client";
 
-export interface RolloutSettings {
+interface RolloutSettings {
   enabled: boolean;
   import: { max_lines: number; require_source_hash: boolean; allow_unmatched_sites: boolean;
     duplicate_policy: "reject" | "skip" };
@@ -14,14 +14,14 @@ export interface RolloutSettings {
   dashboard: { show_in_pmo: boolean };
   retention: { keep_versions: number };
 }
-export interface RolloutSettingsState { settings: RolloutSettings; version: number; updated_at: string | null }
-export interface RolloutPlanItem {
+interface RolloutSettingsState { settings: RolloutSettings; version: number; updated_at: string | null }
+interface RolloutPlanItem {
   id: string; project_id: string; code: string; name_en: string; name_ar?: string | null;
   version_no: number; status: string; source_kind: string;
   diff?: Record<string, number>; summary?: Record<string, unknown>;
   created_at: string;
 }
-export interface RolloutMetrics {
+interface RolloutMetrics {
   plans_by_status: Record<string, number>; lines: number; generated_tasks: number;
   generated_wbs_nodes: number; error_lines: number;
 }
