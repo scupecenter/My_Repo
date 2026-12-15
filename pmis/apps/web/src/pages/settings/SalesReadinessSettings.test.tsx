@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { renderApp, signIn } from "@/test/utils";
 import { SettingsRoutes } from "./Settings";
 
-/** Settings > Data > Sales readiness (PMO bundle J-5, migrations 9661-9666): System Admin only. The mock has no license activated, the wizard not complete, no successful base backup yet, and the standard SLA plan. */
+/** Settings > Data > Sales readiness (PMO bundle J-5, migrations 9960-9965): System Admin only. The mock has no license activated, the wizard not complete, no successful base backup yet, and the standard SLA plan. */
 const page = () => renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: "/admin/settings/data/sales" });
 
 describe("Settings > Data > Sales readiness", () => {
@@ -12,7 +12,7 @@ describe("Settings > Data > Sales readiness", () => {
     await signIn("pm");
     page();
     expect(await screen.findByTestId("page-sales-readiness")).toBeInTheDocument();
-    expect(screen.getByTestId("sales-version")).toHaveTextContent("0.15.9666");
+    expect(screen.getByTestId("sales-version")).toHaveTextContent("0.15.9965");
     expect(screen.getByTestId("sales-license-status")).toHaveTextContent(/Not activated|غير مفعَّل/);
     expect(screen.getByTestId("sales-setup-step-domain")).toBeInTheDocument();
     expect(screen.getByTestId("sales-setup-step-identity")).toBeInTheDocument();
@@ -27,7 +27,7 @@ describe("Settings > Data > Sales readiness", () => {
     expect(await screen.findByTestId("sales-update-trust")).toBeInTheDocument();
     expect(screen.getByTestId("sales-update-trust-save")).toBeInTheDocument();
     expect(await screen.findByTestId("sales-protection")).toBeInTheDocument();
-    expect(screen.getByTestId("sales-protection-version")).toHaveTextContent("0.15.9666");
+    expect(screen.getByTestId("sales-protection-version")).toHaveTextContent("0.15.9965");
     expect(screen.getByTestId("sales-protection-license")).toBeInTheDocument();
     expect(screen.getByTestId("sales-protection-integrity")).toBeInTheDocument();
     expect(screen.getByTestId("sales-protection-save")).toBeInTheDocument();

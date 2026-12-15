@@ -1,4 +1,4 @@
-# PMO bundle J-5 — Sales readiness, on-prem (migrations 9661–9666, contracts 0.15.9661–0.15.9666)
+# PMO bundle J-5 — Sales readiness, on-prem (migrations 9960–9965, contracts 0.15.9960–0.15.9965)
 
 The last commercial item of the PMO proposal (§2.5, items 5.1–5.6): make the system sellable as an
 on-prem installation on the customer's own servers. The sale is on-prem — not cloud, not hosted — with
@@ -23,7 +23,7 @@ backup/restore journal, the sealed audit export and the support SLA. It builds n
 
 ## 1. The six items
 
-### 5.1 Installer (migration 9661, C-14)
+### 5.1 Installer (migration 9960, C-14)
 
 | | |
 |---|---|
@@ -32,7 +32,7 @@ backup/restore journal, the sealed audit export and the support SLA. It builds n
 | Upgraded feature | Numbered migrations + a change log with no upgrade/rollback procedure for the customer — upgraded to a recorded, visible upgrade path. |
 | Acceptance | Install + upgrade + rollback documented (`docs/ops/install-upgrade-rollback.md`, customer guide 10) and visible on the page. The API never runs an upgrade or a rollback itself. |
 
-### 5.2 License + activation (migration 9662, C-03 simplified)
+### 5.2 License + activation (migration 9961, C-03 simplified)
 
 | | |
 |---|---|
@@ -41,16 +41,16 @@ backup/restore journal, the sealed audit export and the support SLA. It builds n
 | Upgraded feature | No way to prove what was paid — upgraded to one license per installation, activated at setup. |
 | Acceptance | A key activates at setup; the page shows the state; the key itself appears nowhere. **The key is proof of purchase, not a kill-switch**: an installation without an activated license keeps working and the page shows "Not activated". There are no subscription, billing or usage columns, and the license caps no projects, sites or users. |
 
-### 5.3 Setup wizard at installation (migration 9663, C-02 + C-15)
+### 5.3 Setup wizard at installation (migration 9962, C-02 + C-15)
 
 | | |
 |---|---|
 | Spec | `installation_setup_steps`: one row per step (domain, branding, identity, mfa, license, backup) with status pending/done/skipped, the recorded choice and a detail. `installation.setup_completed_at` is stamped by `setup_complete()`, which refuses until domain, branding, identity and mfa are done and names the missing ones. License and backup are recommended, not blocking. `setup_status()` returns the steps, the completion time, whether the required steps are done, and `project_limit: null`. Setting `sales.setup.show_wizard` (bool, default true) shows the banner until completion. |
-| Links | Setup → domain/branding settings → identity (M365 SSO/SCIM on main, migration 8109) → MFA → license (9662) → backup (9664). |
+| Links | Setup → domain/branding settings → identity (M365 SSO/SCIM on main, migration 8109) → MFA → license (9961) → backup (9963). |
 | Upgraded feature | M365 SSO/SCIM on main (8109) with no guided setup — upgraded to a setup wizard at installation. No identity backend is rebuilt here: OIDC/SAML sign-in, SCIM provisioning and session revocation on deprovisioning are 8109's, reused as-is. |
 | Acceptance | The wizard completes end to end; the required steps gate completion; the wizard never asks for a project count. |
 
-### 5.4 Backup / restore (migration 9664, C-12)
+### 5.4 Backup / restore (migration 9963, C-12)
 
 | | |
 |---|---|
@@ -59,7 +59,7 @@ backup/restore journal, the sealed audit export and the support SLA. It builds n
 | Upgraded feature | A repo Drive copy only — upgraded to backup, restore, recovery and retention per installation, with drills that prove a backup can be read back. |
 | Acceptance | A restore is documented and provable by drill; a restore request without a fresh backup is refused while the rule is on. |
 
-### 5.5 Audit log (migration 9665, C-10 simplified)
+### 5.5 Audit log (migration 9964, C-10 simplified)
 
 | | |
 |---|---|
@@ -68,7 +68,7 @@ backup/restore journal, the sealed audit export and the support SLA. It builds n
 | Upgraded feature | A 10-year audit log with no per-installation export and no seal — upgraded to a sealed, verifiable export per installation. |
 | Acceptance | An export carries a checksum an auditor can recompute; a verify run reports match/mismatch; a seal covers every row since the previous seal. |
 
-### 5.6 Support (migration 9666, C-09 + C-06)
+### 5.6 Support (migration 9965, C-09 + C-06)
 
 | | |
 |---|---|
@@ -135,12 +135,12 @@ save with `is_default: true`.
 
 ## 6. Migration numbers (merge-time plan)
 
-9661–9666 are free on main (highest migration on main is 9611) and absent from the open-PR titles
+9960–9965 are free on main (highest migration on main is 9611) and absent from the open-PR titles
 checked 2026-12-11 (newest 800, plus the 96xx/97xx scan of the following pages). The parallel
-bundles J-1..J-4 were told to use numbers ≥9640; 9661–9666 sit above the live claims 9640/9641
-(#3903, #3909) and 9650 (#3807). If a parallel bundle claims a number in 9661–9666 first, this
-bundle renumbers before merge — only one PR per number can keep it. The bundle lands at 0.15.9666
-(migration 9666 moves the installation row there).
+bundles J-1..J-4 were told to use numbers ≥9640; 9960–9965 sit above the live claims 9640/9641
+(#3903, #3909) and 9650 (#3807). If a parallel bundle claims a number in 9960–9965 first, this
+bundle renumbers before merge — only one PR per number can keep it. The bundle lands at 0.15.9965
+(migration 9965 moves the installation row there).
 
 ## 7. What was verified live before this PR
 

@@ -1,7 +1,7 @@
 # Signed-license protection and protection screen
 
-Migration 9937, contract 0.15.9937, settings `sales.protection`. Ahmed order 2026-12-12 22:23 EET
-(protection items 1+4; direct install, no package). Stacked on the signed-update trust (9936) in the
+Migration 9968, contract 0.15.9968, settings `sales.protection`. Ahmed order 2026-12-12 22:23 EET
+(protection items 1+4; direct install, no package). Stacked on the signed-update trust (9967) in the
 same carrier; the installer scripts and integrity manifest files are not touched here.
 
 ## Item 1 — vendor-signed license with actual gates
@@ -11,7 +11,7 @@ same carrier; the installer scripts and integrity manifest files are not touched
   every module), `issued_at`, `expires_at` (null = perpetual), `grace_days` (0-365). Signature is
   base64 Ed25519 over the canonical JSON of the payload (keys sorted at every depth).
 - **Offline verification.** `POST /sales-readiness/license/import-signed` verifies the signature in
-  the API against the vendor public key — the signed-update key infrastructure (9936):
+  the API against the vendor public key — the signed-update key infrastructure (9967):
   `SHAM_VENDOR_PUBLIC_KEY_PEM` / `SHAM_VENDOR_PUBLIC_KEY_PATH`, else the embedded
   `tools/install/trusted-update-key.pub`. The private key stays offline with the vendor
   (`tools/vendor/sign-license.mjs` signs on the vendor machine only). While the release placeholder
@@ -23,13 +23,13 @@ same carrier; the installer scripts and integrity manifest files are not touched
   (`sales_license_imported`); re-importing the same document is idempotent.
 - **No unsigned path.** While `require_signed_license` is on (default), a database trigger refuses
   any change to seats/modules/edition/expiry/grace that does not arrive inside a signed import, so
-  the 9935 admin form can no longer forge entitlements.
+  the 9966 admin form can no longer forge entitlements.
 - **Actual gates, no kill-key.** Gates refuse only NEW use: a new active user past the signed seat
   limit (database trigger on user insert, every writer), a module outside the signed list
   (`license_module_gate`, and `license_module_allowed` re-pointed at the signed state), and new
   seat/module use after expiry plus grace. Existing users, data and the settings screens keep
   working; an admin can always import a renewed signed license or change the protection settings.
-  There is no remote switch and no kill-key. No signed license (or an unsigned 9662 key) sets no
+  There is no remote switch and no kill-key. No signed license (or an unsigned 9961 key) sets no
   gate at all.
 - **Grace and warnings.** `license_signed_state` reports active / in_grace / expired / unsigned /
   not_activated with seats used/remaining, modules, expiry, grace end and warnings (unsigned
@@ -44,7 +44,7 @@ same carrier; the installer scripts and integrity manifest files are not touched
 
 Settings > Data > Sales readiness > Protection (`GET /sales-readiness/protection`): installed
 version, vendor/update key fingerprint (and whether a real vendor key is installed, plus the
-trusted fingerprint from 9936), signed-license status with seats/modules/expiry/grace/warnings,
+trusted fingerprint from 9967), signed-license status with seats/modules/expiry/grace/warnings,
 integrity status (read from the integrity manifest file when present —
 `SHAM_INTEGRITY_MANIFEST_PATH` or `integrity-manifest.json` — else the integrity status field in the
 protection settings), the full protection settings form, the signed-license import form, and the

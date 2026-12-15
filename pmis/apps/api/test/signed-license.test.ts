@@ -7,7 +7,7 @@ import {
   verifySignedLicense,
 } from "../src/sales-readiness/signed-license";
 
-/** Signed-license protection (9937): real Ed25519 verification, offline, no database. */
+/** Signed-license protection (9968): real Ed25519 verification, offline, no database. */
 const vendor = generateKeyPairSync("ed25519");
 const attacker = generateKeyPairSync("ed25519");
 const vendorPem = vendor.publicKey.export({ type: "spki", format: "pem" }).toString();
@@ -30,7 +30,7 @@ function signed(doc: unknown, key = vendor.privateKey) {
   };
 }
 
-describe("signed license verification (9937)", () => {
+describe("signed license verification (9968)", () => {
   it("accepts a vendor-signed license and reports both fingerprints", () => {
     const out = verifySignedLicense(signed(payload), vendorPem);
     expect(out.payload.license_id).toBe("LIC-TEST-1");

@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 /**
- * PMO bundle J-5 (migrations 9661-9666): the sales-readiness API (installer, license, setup wizard,
+ * PMO bundle J-5 (migrations 9960-9965): the sales-readiness API (installer, license, setup wizard,
  * backup/restore, audit export, support/SLA). Every write carries a reason (3 to 500 characters) and
  * goes through a guarded database writer (admin.settings edit for all regions, audited); the license
  * key itself never reaches the database — the API hashes it (SHA-256) and sends only the fingerprint.
@@ -370,7 +370,7 @@ export const setCaseStatusSchema = z
   })
   .strict();
 
-/** Signed-update trust (migration 9936, settings sales.update_trust): signed updates required and
+/** Signed-update trust (migration 9967, settings sales.update_trust): signed updates required and
  * downgrades refused by default; only the trusted key fingerprint is stored, never a private key. */
 export const salesUpdateTrustSettingsSchema = z
   .object({
@@ -403,7 +403,7 @@ export const salesUpdateTrustSettingsStateSchema = z
   })
   .strict();
 
-/** Signed-license protection (migration 9937, settings sales.protection): vendor-signed license
+/** Signed-license protection (migration 9968, settings sales.protection): vendor-signed license
  * gates and the protection screen. Gates refuse only new use; there is no kill-key. */
 export const salesProtectionSettingsSchema = z
   .object({

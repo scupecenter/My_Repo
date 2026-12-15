@@ -4,7 +4,7 @@ import type { components } from "./schema";
 
 type S = components["schemas"];
 
-/** PMO bundle J-5 (migrations 9661-9666): the sales-readiness surface (installer, license, setup wizard, backup/restore, audit export, support/SLA). */
+/** PMO bundle J-5 (migrations 9960-9965): the sales-readiness surface (installer, license, setup wizard, backup/restore, audit export, support/SLA). */
 export type SalesReadinessStatus = S["SalesReadinessStatus"];
 export type SalesReadinessInstallerRun = S["SalesReadinessInstallerRun"];
 export type SalesReadinessLicense = S["SalesReadinessLicense"];
@@ -144,7 +144,7 @@ export function useSetSalesCaseStatus(caseId: string) {
   );
 }
 
-/** License entitlements, vendor support and offline packages (migration 9935, settings sales.entitlements, off by default). */
+/** License entitlements, vendor support and offline packages (migration 9966, settings sales.entitlements, off by default). */
 interface SalesEntitlementsSettings {
   enabled: boolean; enforce_seats: boolean; enforce_modules: boolean; grace_days: number;
   offline_activation: boolean; diagnostics_include: string[]; vendor_name: string;
@@ -176,7 +176,7 @@ export function useSaveSalesEntitlements(kind: string) {
     api.post(`/sales-readiness/entitlements/${kind}`, { body }));
 }
 
-/** Signed-update trust (migration 9936, settings sales.update_trust): signed updates required and
+/** Signed-update trust (migration 9967, settings sales.update_trust): signed updates required and
  * downgrades refused by default; only the trusted key fingerprint is entered or shown. */
 interface SalesUpdateTrustSettings {
   require_signed_updates: boolean; trusted_key_fingerprint: string;
@@ -191,7 +191,7 @@ export function useSaveSalesUpdateTrustSettings() {
     api.put("/sales-readiness/update-trust/settings", { body }));
 }
 
-/** Signed-license protection + protection screen (migration 9937, settings sales.protection):
+/** Signed-license protection + protection screen (migration 9968, settings sales.protection):
  * vendor-signed license gates (seats/modules/expiry plus grace, new use only, no kill-key),
  * version, update-key fingerprint, integrity status and the rejection/tamper log. */
 interface SalesProtectionSettings {

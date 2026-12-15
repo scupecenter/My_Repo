@@ -15,7 +15,7 @@ import {
 } from "../src/sales-readiness/sales-readiness.schema";
 
 /**
- * PMO bundle J-5 (migrations 9661-9666): the sales-readiness API (installer, license, setup wizard,
+ * PMO bundle J-5 (migrations 9960-9965): the sales-readiness API (installer, license, setup wizard,
  * backup/restore, audit export, support/SLA). Pure checks, no database: the service is a thin wrapper
  * over the guarded database writers, and the migrations carry the logic. The checks pin the contract:
  * every migration has its byte-identical db/sql mirror, every table is FORCE RLS with the backstop
@@ -40,23 +40,23 @@ const dataReset = readFileSync(join(root, "docs", "ops", "data-reset.md"), "utf8
 const spec = readFileSync(join(root, "docs", "specs", "pmo-bundle-j5-sales-readiness.md"), "utf8");
 
 const MIGRATIONS = [
-  "9661_installer_upgrade_rollback",
-  "9662_license_activation",
-  "9663_setup_wizard",
-  "9664_backup_restore",
-  "9665_audit_export",
-  "9666_support_sla",
+  "9960_installer_upgrade_rollback",
+  "9961_license_activation",
+  "9962_setup_wizard",
+  "9963_backup_restore",
+  "9964_audit_export",
+  "9965_support_sla",
 ];
 
 const statusSample = {
   installation: {
-    installed_version: "0.15.9666",
+    installed_version: "0.15.9965",
     installed_at: "2026-12-11T00:00:00.000Z",
     runs: 1,
     last_run: {
       kind: "upgrade",
       from_version: "0.15.9611",
-      to_version: "0.15.9666",
+      to_version: "0.15.9965",
       status: "ok",
       backup_ref: "/var/backups/sham/pre-update/sham-20261211.dump",
       recorded_at: "2026-12-11T00:00:00.000Z",
@@ -124,16 +124,16 @@ describe("sales readiness (PMO bundle J-5)", () => {
       expect(sql).toContain("log_audit_write(");
       expect(sql).not.toMatch(/DROP TABLE|DROP DATABASE|TRUNCATE /i);
     }
-    expect(mig("9661_installer_upgrade_rollback")).toContain("installer_run_record");
-    expect(mig("9662_license_activation")).toContain("license_activate");
-    expect(mig("9663_setup_wizard")).toContain("setup_complete");
-    expect(mig("9664_backup_restore")).toContain("backup_restore_request");
-    expect(mig("9665_audit_export")).toContain("audit_log_export");
-    expect(mig("9666_support_sla")).toContain("support_case_open");
+    expect(mig("9960_installer_upgrade_rollback")).toContain("installer_run_record");
+    expect(mig("9961_license_activation")).toContain("license_activate");
+    expect(mig("9962_setup_wizard")).toContain("setup_complete");
+    expect(mig("9963_backup_restore")).toContain("backup_restore_request");
+    expect(mig("9964_audit_export")).toContain("audit_log_export");
+    expect(mig("9965_support_sla")).toContain("support_case_open");
   });
 
   it("the installer builds on the existing scripts and never runs an upgrade itself", () => {
-    const sql = mig("9661_installer_upgrade_rollback");
+    const sql = mig("9960_installer_upgrade_rollback");
     expect(sql).toContain("tools/install/update.sh");
     expect(sql).toContain("tools/install/rollback.sh");
     expect(sql).toContain("tools/install/pre-update-backup.sh");
@@ -142,7 +142,7 @@ describe("sales readiness (PMO bundle J-5)", () => {
   });
 
   it("the license stores only the fingerprint, never the key, and has no billing or metering", () => {
-    const sql = mig("9662_license_activation");
+    const sql = mig("9961_license_activation");
     const table = sql.slice(sql.indexOf("CREATE TABLE public.installation_licenses"), sql.indexOf(");", sql.indexOf("CREATE TABLE public.installation_licenses")) + 2);
     expect(table).not.toMatch(/subscription|billing|metering|usage|seat|project_cap/i);
     expect(table).toContain("key_fingerprint char(64)");
@@ -167,14 +167,14 @@ describe("sales readiness (PMO bundle J-5)", () => {
   });
 
   it("there is no project cap anywhere: the wizard records no project limit and the license caps nothing", () => {
-    expect(mig("9663_setup_wizard")).toContain("'project_limit', NULL");
-    expect(mig("9663_setup_wizard")).toContain("no project-count step");
-    expect(mig("9662_license_activation")).toContain("no project, site or user cap");
+    expect(mig("9962_setup_wizard")).toContain("'project_limit', NULL");
+    expect(mig("9962_setup_wizard")).toContain("no project-count step");
+    expect(mig("9961_license_activation")).toContain("no project, site or user cap");
     expect(statusSample.setup.project_limit).toBeNull();
   });
 
   it("the setup wizard builds on the existing identity backends and does not rebuild them", () => {
-    const sql = mig("9663_setup_wizard");
+    const sql = mig("9962_setup_wizard");
     expect(sql).toContain("8109");
     expect(sql).not.toMatch(/CREATE TABLE .*sso|CREATE TABLE .*scim|CREATE TABLE .*saml/i);
     expect(sql).toContain("setup_complete(");
@@ -186,7 +186,7 @@ describe("sales readiness (PMO bundle J-5)", () => {
   });
 
   it("backup/restore builds on the existing server backup and the restore needs a fresh backup first", () => {
-    const sql = mig("9664_backup_restore");
+    const sql = mig("9963_backup_restore");
     expect(sql).toContain("backup_ok");
     expect(sql).toContain("db-backup");
     expect(sql).toContain("require_before_restore");
@@ -196,7 +196,7 @@ describe("sales readiness (PMO bundle J-5)", () => {
   });
 
   it("the audit export is sealed with one shared hash, capped, and verifiable", () => {
-    const sql = mig("9665_audit_export");
+    const sql = mig("9964_audit_export");
     expect(sql).toContain("audit_log_id_range_hash(");
     expect(sql).toContain("digest(");
     expect(sql).toContain("5000");
@@ -209,12 +209,12 @@ describe("sales readiness (PMO bundle J-5)", () => {
   });
 
   it("support cases carry SLA due times from the plan and only the allowed moves", () => {
-    const sql = mig("9666_support_sla");
+    const sql = mig("9965_support_sla");
     expect(sql).toContain("support_case_open(");
     expect(sql).toContain("support_case_set_status(");
     expect(sql).toContain("resolved_at");
     expect(sql).toContain("breached");
-    expect(sql).toContain("0.15.9666");
+    expect(sql).toContain("0.15.9965");
     expect(svc).toContain("support_sla_save(");
     expect(svc).toContain("support_case_open(");
   });
@@ -298,7 +298,7 @@ describe("sales readiness (PMO bundle J-5)", () => {
   it("the wiring is complete: module, contract, schema, settings page, handover, data reset", () => {
     expect(appModule).toContain("SalesReadinessController");
     expect(appModule).toContain("SalesReadinessService");
-    for (const n of ["9661", "9662", "9663", "9664", "9665", "9666"]) {
+    for (const n of ["9960", "9961", "9962", "9963", "9964", "9965"]) {
       expect(openapi).toContain(`0.15.${n}`);
     }
     expect(prisma).toContain("model Installation ");
@@ -318,7 +318,7 @@ describe("sales readiness (PMO bundle J-5)", () => {
     expect(schemaDts).toContain("/sales-readiness/status");
     expect(settingsTsx).toContain("SalesReadinessSettings");
     expect(settingsTsx).toContain("sales");
-    expect(handover).toContain("9666");
+    expect(handover).toContain("9965");
     for (const t of ["installation", "installer_runs", "installation_licenses", "installation_setup_steps",
       "installation_backups", "installation_restores", "installation_audit_exports", "installation_audit_seals",
       "support_sla_policies", "support_cases", "support_case_events"]) {
@@ -327,9 +327,9 @@ describe("sales readiness (PMO bundle J-5)", () => {
     }
   });
 
-  it("signed-update trust (9936) guards verified/applied packages and refuses downgrades by default", () => {
-    const sql = mig("9936_signed_update_trust");
-    expect(sql).toBe(mirror("9936_signed_update_trust"));
+  it("signed-update trust (9967) guards verified/applied packages and refuses downgrades by default", () => {
+    const sql = mig("9967_signed_update_trust");
+    expect(sql).toBe(mirror("9967_signed_update_trust"));
     expect(sql).toContain("SELECT set_config('app.region_ids', '*', true);");
     expect(sql).toContain("'sales.update_trust'");
     expect(sql).toContain('{"require_signed_updates": true, "trusted_key_fingerprint": "", "allow_downgrade": false, "notify_on_reject": true, "key_rotation_note": ""}');
@@ -346,7 +346,7 @@ describe("sales readiness (PMO bundle J-5)", () => {
     expect(sql).toContain("OWNER TO pmis_definer");
     expect(sql).toContain("log_audit_write(");
     expect(sql).not.toMatch(/DROP TABLE|DROP DATABASE|TRUNCATE /i);
-    expect(openapi).toContain("0.15.9936");
+    expect(openapi).toContain("0.15.9967");
     expect(openapi).toContain("/sales-readiness/update-trust/settings");
     expect(ctl).toContain(`@Get("update-trust/settings")`);
     expect(ctl).toContain(`@Put("update-trust/settings")`);
@@ -363,9 +363,9 @@ describe("sales readiness (PMO bundle J-5)", () => {
     }).success).toBe(false);
   });
 
-  it("signed-license protection (9937) gates new use only, with no kill-key", () => {
-    const sql = mig("9937_signed_license_protection");
-    expect(sql).toBe(mirror("9937_signed_license_protection"));
+  it("signed-license protection (9968) gates new use only, with no kill-key", () => {
+    const sql = mig("9968_signed_license_protection");
+    expect(sql).toBe(mirror("9968_signed_license_protection"));
     expect(sql).toContain("SELECT set_config('app.region_ids', '*', true);");
     expect(sql).toContain("'sales.protection'");
     expect(sql).toContain('{"enabled": true, "require_signed_license": true, "enforce_seats": true, "enforce_modules": true, "enforce_expiry": true, "warn_days": 30, "notify_on_reject": true, "notify_on_gate": true, "notify_on_import": true, "notify_license_expiry": true, "integrity_status": "unknown", "integrity_detail": "", "integrity_checked_at": null}');
@@ -388,7 +388,7 @@ describe("sales readiness (PMO bundle J-5)", () => {
     expect(sql).toContain("log_audit_write(");
     expect(sql).toContain("no kill-key");
     expect(sql).not.toMatch(/DROP TABLE|DROP DATABASE|TRUNCATE /i);
-    expect(openapi).toContain("0.15.9937");
+    expect(openapi).toContain("0.15.9968");
     expect(openapi).toContain("/sales-readiness/protection");
     expect(openapi).toContain("/sales-readiness/protection/settings");
     expect(openapi).toContain("/sales-readiness/license/import-signed");
@@ -428,7 +428,7 @@ describe("sales readiness (PMO bundle J-5)", () => {
     expect(update).toContain('git merge --ff-only "$PACKAGE_COMMIT"');
     expect(update).toContain('git merge-base --is-ancestor "$PACKAGE_COMMIT" "origin/$BRANCH"');
     expect(update).not.toContain("reset --hard");
-    // The global guard asks the non-raising gate check (9937) and answers
+    // The global guard asks the non-raising gate check (9968) and answers
     // 403 itself; undecorated routes pass untouched.
     expect(guard).toContain("license_gate_check('module'");
     expect(guard).toContain("license_module_not_licensed");

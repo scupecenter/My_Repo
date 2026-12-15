@@ -3,10 +3,10 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 /**
- * Vendor-signed license (migration 9937, protection item 1). The license document is
+ * Vendor-signed license (migration 9968, protection item 1). The license document is
  * { payload, signature } where signature is base64 Ed25519 over the canonical JSON of payload,
  * verified offline against the vendor public key — the same key infrastructure as signed updates
- * (9936): SHAM_VENDOR_PUBLIC_KEY_PEM / SHAM_VENDOR_PUBLIC_KEY_PATH, else the embedded
+ * (9967): SHAM_VENDOR_PUBLIC_KEY_PEM / SHAM_VENDOR_PUBLIC_KEY_PATH, else the embedded
  * tools/install/trusted-update-key.pub. The private key stays offline with the vendor and never
  * reaches an installation. While the placeholder key is in place every import is refused (fail
  * closed for new entitlements, never a kill-switch for existing use). Forged or unsigned

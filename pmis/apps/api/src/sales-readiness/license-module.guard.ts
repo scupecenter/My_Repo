@@ -10,7 +10,7 @@ export const LicenseModule = (module: string) => SetMetadata(LICENSE_MODULE_KEY,
 
 /**
  * The license module gate, wired as a global guard: undecorated routes pass
- * untouched; a decorated route asks license_gate_check (9937), the same
+ * untouched; a decorated route asks license_gate_check (9968), the same
  * judgement the seat trigger and license_module_allowed use. It refuses only
  * when a vendor-signed license is installed, protection enforcement is on
  * (sales.protection) and the module is not in the signed list (or the license

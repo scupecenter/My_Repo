@@ -4,7 +4,7 @@ import type { AuthContext } from "../auth/auth.types";
 import { SalesReadinessService } from "./sales-readiness.service";
 
 /**
- * PMO bundle J-5 (migrations 9661-9666): the sales-readiness surface (installer, license, setup
+ * PMO bundle J-5 (migrations 9960-9965): the sales-readiness surface (installer, license, setup
  * wizard, backup/restore, audit export, support/SLA). Reads need admin.settings view (enforced in the
  * service); writes go through the guarded database writers (admin.settings edit for all regions,
  * reason, audited). License revoke and restore request additionally require a fresh step-up
@@ -139,7 +139,7 @@ export class SalesReadinessController {
     return this.svc.setCaseStatus(id, body);
   }
 
-  // --- License entitlements, vendor support, offline packages (9935) ---
+  // --- License entitlements, vendor support, offline packages (9966) ---
   @Get("entitlements/settings")
   entitlementsSettings() { return this.svc.entitlementsSettings(); }
 
@@ -156,14 +156,14 @@ export class SalesReadinessController {
   @Get("entitlements/module/:module")
   moduleAllowed(@Param("module") module: string) { return this.svc.moduleAllowed(module); }
 
-  // --- Signed-update trust (9936) ---
+  // --- Signed-update trust (9967) ---
   @Get("update-trust/settings")
   updateTrustSettings() { return this.svc.updateTrustSettings(); }
 
   @Put("update-trust/settings")
   saveUpdateTrustSettings(@Body() body: unknown) { return this.svc.saveUpdateTrustSettings(body); }
 
-  // --- Signed-license protection + protection screen (9937) ---
+  // --- Signed-license protection + protection screen (9968) ---
   @Get("protection")
   protection() { return this.svc.protection(); }
 

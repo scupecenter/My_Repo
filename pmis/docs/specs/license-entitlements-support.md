@@ -1,6 +1,6 @@
 # License entitlements, vendor support and offline packages
 
-Migration 9935, settings `sales.entitlements`, off by default. The 9662 license stays proof of
+Migration 9966, settings `sales.entitlements`, off by default. The 9961 license stays proof of
 purchase, not a kill-switch.
 
 - **Seats, modules, expiry.** The active license carries `seat_limit`, `modules`, `edition`,

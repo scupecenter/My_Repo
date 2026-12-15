@@ -86,7 +86,7 @@ function toCsv(rows: SalesReadinessAuditExportResult["rows"]) {
 }
 
 /**
- * Settings > Data > Sales readiness (PMO bundle J-5, migrations 9661-9666). A System Admin page for
+ * Settings > Data > Sales readiness (PMO bundle J-5, migrations 9960-9965). A System Admin page for
  * one on-prem installation: the installed version and the upgrade/rollback journal, the license key
  * (only its fingerprint is ever stored or shown), the setup wizard, the backup/restore journal, the
  * sealed audit exports and seals, and the support SLA with its cases. Writes need a reason and are
@@ -94,7 +94,7 @@ function toCsv(rows: SalesReadinessAuditExportResult["rows"]) {
  * step_up_required). Nothing here activates JOBS, SMTP or VAPID, and nothing here caps projects.
  */
 
-/** License entitlements, vendor support, diagnostics and signed offline packages (9935). Off by default:
+/** License entitlements, vendor support, diagnostics and signed offline packages (9966). Off by default:
  * the admin only switches, chooses and adds data; enforcement stays opt-in and the license is never a
  * kill-switch. Only fingerprints of keys, requests, responses and signatures are entered or shown. */
 function EntitlementsSection() {
@@ -305,7 +305,7 @@ function EntitlementsSection() {
   );
 }
 
-/** Signed-update trust (9936). Always shown, not gated by the entitlements switch: the database
+/** Signed-update trust (9967). Always shown, not gated by the entitlements switch: the database
  * guard refuses verified/applied packages without trusted signature fingerprints and refuses
  * downgrades, whatever the entitlements settings say. Only fingerprints are entered or shown. */
 function UpdateTrustSection() {
@@ -347,7 +347,7 @@ function UpdateTrustSection() {
 }
 
 
-/** Protection (9937): vendor-signed license gates and the protection screen — installed version,
+/** Protection (9968): vendor-signed license gates and the protection screen — installed version,
  * vendor/update key fingerprint, signed-license status, integrity status (manifest file when
  * present, else the settings field), full protection settings, signed-license import, and the
  * rejection/tamper log. Gates refuse only new use; there is no kill-key. */

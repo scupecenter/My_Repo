@@ -1,7 +1,7 @@
 # Install, upgrade and rollback (on-prem)
 
 How one installation is put on the customer's server, moved to a newer release, and moved back.
-This is the operator procedure for PMO bundle J-5 (migrations 9661–9666, spec
+This is the operator procedure for PMO bundle J-5 (migrations 9960–9965, spec
 `docs/specs/pmo-bundle-j5-sales-readiness.md`). The database record of the installation lives in
 `installation` (the installed version) and `installer_runs` (the journal of runs), visible in
 Settings > Data > Sales readiness.
@@ -22,8 +22,8 @@ run when a recorded migration differs from the shipped file.
 
 After the install, the admin completes the setup wizard in Settings > Data > Sales readiness
 (domain, branding, identity, MFA; license and backup recommended), and activates the license key
-(see customer guide 10). The installation row records version `0.15.9666` once migrations
-9661–9666 have applied.
+(see customer guide 10). The installation row records version `0.15.9965` once migrations
+9960–9965 have applied.
 
 What the installer enforces, and what it does not claim: encryption at rest, RLS with
 definer-only writes, the append-only audit log with its hash chain, and step-up authentication

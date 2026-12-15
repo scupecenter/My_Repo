@@ -3,7 +3,7 @@
 // signed updates, see generate-update-key.sh). Run on the vendor's offline machine only: the
 // private key is read here and nowhere else, never committed and never shipped to a client.
 // Clients verify offline with the embedded public key (Settings > Data > Sales readiness >
-// Protection > Import signed license; migration 9937).
+// Protection > Import signed license; migration 9968).
 //
 // Usage:
 //   node sign-license.mjs --private-key /secure/offline/sham-update-signing-key.pem \

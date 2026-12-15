@@ -51,7 +51,7 @@ import {
 } from "./sales-readiness.schema";
 
 /**
- * PMO bundle J-5 (migrations 9661-9666): the sales-readiness API. One thin service over the guarded
+ * PMO bundle J-5 (migrations 9960-9965): the sales-readiness API. One thin service over the guarded
  * database writers: installer runs, license activation, the setup wizard, backup/restore records,
  * sealed audit exports and seals, SLA policies and support cases. Reads need admin.settings view;
  * writes are gated inside the database functions (admin.settings edit for all regions, reason,
@@ -327,7 +327,7 @@ export class SalesReadinessService {
     return parse(supportCaseSchema, j);
   }
 
-  // --- License entitlements, vendor support, offline packages (9935) ---
+  // --- License entitlements, vendor support, offline packages (9966) ---
   async entitlementsSettings() {
     await this.access.requireAdmin("admin.settings", "view");
     return this.call(Prisma.sql`SELECT sales_entitlements_settings_state() AS j`);
@@ -353,7 +353,7 @@ export class SalesReadinessService {
     return this.call(Prisma.sql`SELECT license_module_allowed(${module}::text) AS j`);
   }
 
-  // --- Signed-update trust (9936) ---
+  // --- Signed-update trust (9967) ---
   async updateTrustSettings() {
     await this.access.requireAdmin("admin.settings", "view");
     const j = await this.call(Prisma.sql`SELECT sales_update_trust_settings_state() AS j`);
@@ -366,7 +366,7 @@ export class SalesReadinessService {
     return parse(salesUpdateTrustSettingsStateSchema, j);
   }
 
-  // --- Signed-license protection + protection screen (9937) ---
+  // --- Signed-license protection + protection screen (9968) ---
   async protectionSettings() {
     await this.access.requireAdmin("admin.settings", "view");
     const j = await this.call(Prisma.sql`SELECT sales_protection_settings_state() AS j`);
