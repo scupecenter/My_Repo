@@ -4,7 +4,7 @@ import { useMe } from '@/api/hooks';
 import { useUiFeatures } from '@/api/uiFeatures';
 import { SETTINGS_GROUPS } from './settingsGroups';
 import { SettingsPmoPage } from './SettingsPmoPage';
-import { SETTINGS_TABS } from './Settings';
+import { SETTINGS_TABS } from './settingsTabs';
 import { changedSections } from './settingsDefaults';
 import { WHERE_USED } from './settingsWhereUsed';
 

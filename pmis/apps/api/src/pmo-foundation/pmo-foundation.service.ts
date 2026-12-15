@@ -24,6 +24,7 @@ import {
   strategyPutSchema,
   terminateSchema,
 } from "./pmo-foundation.schema";
+import { TELECOM_METRICS, TELECOM_METRICS_SETTINGS } from "./telecom-metrics.rules";
 
 const dateStringSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const scopeKeySchema = z.string().trim().min(1).max(100);
@@ -201,10 +202,12 @@ export class PmoFoundationService {
   /** GET /pmo/metrics/definitions */
   async metricDefinitions(auth: AuthContext) {
     await this.access.requireModuleView(auth, "dashboard");
-    return this.one<Record<string, unknown>>(
+    const r = await this.one<Record<string, unknown>>(
       this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
         SELECT pmo_metric_definitions_json() AS j`,
     );
+    // The telecom dictionary the seeded definitions mirror, one source.
+    return { ...r, telecom_dictionary: TELECOM_METRICS, telecom_settings: TELECOM_METRICS_SETTINGS };
   }
 
   /** GET /pmo/metrics/:key/value?scope=&ref_date= */

@@ -7,6 +7,7 @@ import { StepUpService } from '../auth/step-up.service';
 import { parseIfMatch } from '../common/etag';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
+import { GATE_ASSURANCE_SETTINGS } from './gate-assurance.rules';
 
 const uuid = z.string().uuid();
 const subjectKind = z.enum(['project', 'site']);
@@ -89,6 +90,7 @@ export class PmoStageGatesService {
       updated_at: d.maturity_updated_at ?? null,
       updated_by: d.maturity_updated_by ?? null,
       version: typeof d.maturity_version === 'number' ? d.maturity_version : 0,
+      gate_assurance: GATE_ASSURANCE_SETTINGS,
     };
   }
 
