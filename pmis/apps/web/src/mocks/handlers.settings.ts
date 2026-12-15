@@ -5147,6 +5147,7 @@ http.get(`${B}/settings/notifications-module`, () => { const g = needAdmin(); if
   http.get(`${B}/pmo-baseline/plc-budget/budgets`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: [] }); }),
   http.post(`${B}/pmo-baseline/plc-budget/assess`, async () => { const g = guard(); if (g) return g; return HttpResponse.json({ writes: false }); }),
   http.post(`${B}/pmo-baseline/procurement-match/assess`, async () => { const g = guard(); if (g) return g; return HttpResponse.json({ writes: false }); }),
+  http.post(`${B}/reports/ai/board-pack/assess`, async () => { const g = guard(); if (g) return g; return HttpResponse.json({ writes: false }); }),
   http.post(`${B}/pmo-baseline/plc-budget/budgets`, async () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ id: crypto.randomUUID() }, { status: 201 }); }),
   http.post(`${B}/pmo-baseline/plc-budget/budgets/:id/drawdown`, async ({ params }) => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ id: params.id }); }),
   http.post(`${B}/pmo-baseline/plc-governance/layer`, async () => { const g = guard(); if (g) return g; return HttpResponse.json({ layer: null }); }),

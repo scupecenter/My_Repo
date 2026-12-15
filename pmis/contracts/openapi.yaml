@@ -44490,6 +44490,18 @@ paths:
         '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /reports/ai/board-pack/assess:
+    post:
+      tags: [reports]
+      operationId: reportAiBoardPackAssess
+      summary: Assess board-pack assembly over the Report Center catalogue (compute only, writes nothing)
+      description: Ordered board-pack sections over existing catalogue reports plus narrative slots; a section whose report the caller may not view and required empty narratives are reported missing by name, never silently dropped. Settings are off by default; nothing is stored, sent or published.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /reports/ai/settings:
     get:
       tags: [reports]

@@ -802,7 +802,7 @@ describe('hybrid mode list', () => {
       'POST /reports/ai/anomalies/:id/acknowledge', 'POST /reports/ai/anomalies/:id/dismiss', 'GET /reports/ai/outputs',
       'GET /reports/ai/outputs/:id', 'POST /reports/ai/outputs/:id/confirm', 'POST /reports/ai/outputs/:id/send',
       'POST /reports/ai/outputs/:id/discard', 'GET /reports/ai/settings', 'PUT /reports/ai/settings',
-      'POST /reports/ai/field-evidence/assess', 'GET /exports/schedules', 'PUT /exports/schedules',
+      'POST /reports/ai/field-evidence/assess', 'POST /reports/ai/board-pack/assess', 'GET /exports/schedules', 'PUT /exports/schedules',
       'DELETE /exports/schedules/:id', 'POST /exports/schedules/test-send', 'POST /exports/schedules/:id/transfer',
       'GET /exports/schedules/calendar', 'GET /exports/calendar/settings', 'PUT /exports/calendar/settings',
       'GET /exports/subscriptions', 'PUT /exports/subscriptions', 'DELETE /exports/subscriptions/:id',

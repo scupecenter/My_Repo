@@ -15,6 +15,7 @@ import { assertCited, customDefinitionSchema, diffDefinitions, type Citation, ty
 import { applyConversationTurn, defaultConversationDefinition } from './report-conversation.rules';
 import { CONTRACT_FIELD_AI_DEFAULTS, diffClauses, dueObligationAlerts, ocrReview, photoQc, syncDecision, validateCoverage, validateSpatialPlan } from './contract-field-ai.rules';
 import { REPORT_AI_EVIDENCE_SETTINGS, coverageResult, defectProposalErrors, evidenceGate, faceRecognitionAllowed, fieldSyncDecision, mapQueryPlanErrors, photoQcSignals } from './report-ai-evidence.rules';
+import { BOARD_PACK_SECTIONS, BOARD_PACK_SETTINGS, assembleBoardPack } from './board-pack.rules';
 
 type Json = Record<string, unknown>;
 
@@ -567,6 +568,31 @@ export class ReportAiService {
       ...(b.offline_capture ? { sync_decision: syncDecision(b.offline_capture) } : {}),
       ...(b.field_sync ? { field_sync_decision: fieldSyncDecision(b.field_sync) } : {}),
       ...(b.evidence_numbers ? { evidence_gate: evidenceGate(b.evidence_numbers, now) } : {}),
+    } as unknown as Json;
+  }
+
+  /**
+   * Board-pack assembly assess (compute-only): one assembled pack over the Report
+   * Center catalogue, never a second report engine. Sections naming a report the
+   * caller may not view, and required narrative slots left empty, are reported
+   * missing by name, never silently dropped. Settings are off by default;
+   * nothing is stored, sent or published here.
+   */
+  async boardPackAssess(_auth: AuthContext, raw: unknown): Promise<Json> {
+    await this.access.requireRegions('reports', 'view');
+    const b = parse(z.object({
+      readable_report_keys: z.array(z.string().regex(/^[a-z][a-z0-9_]{1,59}$/)).max(200).default([]),
+      narratives: z.record(z.string().regex(/^[a-z][a-z0-9_]{1,59}$/),
+        z.string().max(20000).nullable()).default({}),
+    }).strict(), raw);
+    return {
+      settings: BOARD_PACK_SETTINGS,
+      sections: BOARD_PACK_SECTIONS,
+      assembly: assembleBoardPack({
+        readableReportKeys: b.readable_report_keys,
+        narratives: b.narratives,
+      }),
+      writes: false,
     } as unknown as Json;
   }
 

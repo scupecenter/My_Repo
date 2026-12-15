@@ -105,6 +105,12 @@ export class ReportAiController {
     return this.reportAi.fieldEvidenceAssess(auth, body);
   }
 
+  /** Board-pack assembly assess (compute-only; missing required sections named). */
+  @Post('board-pack/assess') @HttpCode(200)
+  boardPackAssess(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.reportAi.boardPackAssess(auth, body);
+  }
+
   /** A5: the report-AI settings (kill switch, confirmation rule, summary length, anomaly bands). */
   @Get('settings')
   async settings(@Res({ passthrough: true }) res: Response) {
