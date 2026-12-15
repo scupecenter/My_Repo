@@ -12,6 +12,7 @@ name: Code quality tools
 on:
   pull_request:
     branches: [main]
+    types: [opened, synchronize, reopened, labeled]
     paths:
       - 'pmis/apps/api/src/**'
       - 'pmis/apps/api/test/**'
@@ -109,7 +110,7 @@ jobs:
 
   sonar:
     name: SonarQube Community (temporary in-job server, advisory)
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'quality-sonar')
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
