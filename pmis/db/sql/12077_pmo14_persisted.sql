@@ -1,5 +1,5 @@
 -- 12077_pmo14_persisted: PMO missing-features completion (14 items) over the
--- ai48 persisted core carried by 12043 on this carrier: hierarchical stored
+-- ai48 persisted core (sole owner 12081 in #3916; core already on main): hierarchical stored
 -- settings (ai48.pmo14), scoped records with links/events/audit, notification
 -- outbox and trigger tick. No new table and no new permission key: item
 -- modules map to the real grid (risks/audit/sites/rf_design/library/quality).

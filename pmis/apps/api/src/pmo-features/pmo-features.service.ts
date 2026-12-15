@@ -13,6 +13,7 @@ import {
   type ProjectDependencyEdge,
 } from "./pmo-dependency-graph";
 import { DbService } from "../db/db.service";
+import { withControlledDocumentRefs } from "./pmo-controlled-documents";
 import {
   assessPlcChangeFeasibility,
   plcChangeSettingsFromStored,
@@ -1602,10 +1603,13 @@ export class PmoFeaturesService {
     const opt = (v: unknown) => (v === undefined || v === null || v === "" ? null : parse(uuidSchema, v));
     const gate = typeof q.gate_code === "string" && q.gate_code !== "" ? q.gate_code : null;
     const status = typeof q.status === "string" && q.status !== "" ? q.status : null;
-    return this.one<Record<string, unknown>>(
+    const payload = await this.one<Record<string, unknown>>(
       this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
         SELECT pmo_controlled_documents_json(${this.userId(auth)}::uuid, ${opt(q.portfolio)}::uuid, ${gate}::text, ${status}::text) AS j`,
     );
+    // One documents / e-sign vocabulary (#4028): each controlled document is
+    // named by its slot:<uuid> reference from engines/document-esign.
+    return withControlledDocumentRefs(payload);
   }
 
   /** POST /pmo-features/controlled-documents */
