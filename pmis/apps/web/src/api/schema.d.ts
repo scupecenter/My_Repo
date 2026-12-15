@@ -28242,6 +28242,131 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/portfolios": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The portfolios (FT-02, 0.15.4253)
+         * @description Every portfolio, with its site count and its latest status update. No progress here — the roll-up is computed on the detail. Needs `dashboard.view`.
+         */
+        get: operations["listPortfolios"];
+        put?: never;
+        /**
+         * Create a portfolio (FT-02, 0.15.4253)
+         * @description A dashboard editor only (403 `action_forbidden` otherwise). The owner must be an active user.
+         */
+        post: operations["createPortfolio"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portfolios/{portfolio_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                portfolio_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * The roll-up grid of a portfolio (FT-02, 0.15.4253)
+         * @description One row per member site in the caller's dashboard regions — rolled-up status, progress bar (progress % from the Project Status engine, group_by 'site'), planned %, SPI and its RAG colour from the saved progress-RAG thresholds, priority, owner, start/end dates from the site's tasks, and the open-task workload. The header carries the portfolio totals and the latest status update. Needs `dashboard.view`.
+         */
+        get: operations["getPortfolioGrid"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a portfolio (FT-02, 0.15.4253)
+         * @description A dashboard editor only. Its memberships and status updates go with it; the sites themselves are untouched.
+         */
+        delete: operations["deletePortfolio"];
+        options?: never;
+        head?: never;
+        /**
+         * Rename a portfolio or change its owner (FT-02, 0.15.4253)
+         * @description A dashboard editor only. If-Match carries the version last read (412 `precondition_failed` when stale).
+         */
+        patch: operations["updatePortfolio"];
+        trace?: never;
+    };
+    "/portfolios/{portfolio_id}/sites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                portfolio_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a site to a portfolio (FT-02, 0.15.4253)
+         * @description A dashboard editor only. Adding a site that is already a member changes nothing. Priority and owner are judgements of this portfolio, not attributes of the site.
+         */
+        post: operations["addPortfolioSite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portfolios/{portfolio_id}/sites/{site_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                portfolio_id: string;
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a site from a portfolio (FT-02, 0.15.4253)
+         * @description A dashboard editor only. The site itself is untouched.
+         */
+        delete: operations["removePortfolioSite"];
+        options?: never;
+        head?: never;
+        /**
+         * Change a member site's priority or owner in a portfolio (FT-02, 0.15.4253)
+         * @description A dashboard editor only. A field not sent keeps its value; sending owner_id null clears the row owner (the portfolio owner is then shown).
+         */
+        patch: operations["setPortfolioSite"];
+        trace?: never;
+    };
+    "/portfolios/{portfolio_id}/status-updates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                portfolio_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post a portfolio-level status update (FT-02, 0.15.4253)
+         * @description A dashboard editor only. The update is for the current week (Sunday to Saturday); a new post for a week supersedes the earlier one, and updates are never removed. Health is on_track, at_risk or off_track.
+         */
+        post: operations["postPortfolioStatusUpdate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/project-status": {
         parameters: {
             query?: never;
@@ -40378,6 +40503,138 @@ export interface components {
             /** Format: date-time */
             created_at: string;
         };
+        PortfolioSummary: {
+            /**
+             * @description Operational site grouping only; the project portfolio model is pmo_portfolios.
+             * @enum {string}
+             */
+            grouping_kind: "operational_site_group";
+            /** Format: uuid */
+            id: string;
+            name: string;
+            description: string | null;
+            owner: components["schemas"]["UserRef"];
+            /** @description Every member site, including ones outside the caller’s dashboard regions. */
+            site_count: number;
+            latest_status: components["schemas"]["PortfolioStatusUpdate"] | null;
+            version: number;
+            /** @description The caller is a dashboard editor. */
+            can_edit: boolean;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        PortfolioStatusUpdate: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: date
+             * @description The Sunday that opens the working week.
+             */
+            week_start: string;
+            /** @enum {string} */
+            health: "on_track" | "at_risk" | "off_track";
+            summary: string;
+            author: components["schemas"]["UserRef"];
+            /** Format: date-time */
+            created_at: string;
+        };
+        PortfolioSiteRow: {
+            site: {
+                /** Format: uuid */
+                id: string;
+                code: string;
+                name: string;
+                region_id: number;
+            };
+            /** @description The site overall_status: not_started, in_progress, on_hold, completed or cancelled. */
+            status: string;
+            /** @description The project phase, when set. */
+            phase: string | null;
+            /** @description Progress % from the Project Status engine; null when the site has nothing measured yet. */
+            progress_pct: number | null;
+            planned_pct: number | null;
+            /** @description Progress vs plan index (actual / planned). */
+            spi: number | null;
+            /**
+             * @description From the saved progress-RAG thresholds (the SPI item); null when the admin never turned the colouring on.
+             * @enum {string|null}
+             */
+            rag: "on_track" | "at_risk" | "off_track" | null;
+            /**
+             * @description The priority of this site in this portfolio.
+             * @enum {string}
+             */
+            priority: "low" | "medium" | "high" | "critical";
+            owner: components["schemas"]["UserRef"];
+            /**
+             * Format: date
+             * @description The earliest planned start of the site’s tasks.
+             */
+            start_date: string | null;
+            /**
+             * Format: date
+             * @description The latest due date of the site’s tasks.
+             */
+            end_date: string | null;
+            /** @description Tasks not yet decided (locked, open, entry, in review, in approval, suspended). */
+            open_tasks: number;
+            /** @description Open tasks whose due date has passed. */
+            overdue_tasks: number;
+        };
+        PortfolioDetail: WithRequired<components["schemas"]["PortfolioSummary"], "grouping_kind" | "id" | "name" | "description" | "owner" | "site_count" | "latest_status" | "version" | "can_edit" | "created_at" | "updated_at"> & {
+            /** @description Progress % of the whole portfolio (the engine over its visible sites). */
+            progress_pct: number | null;
+            planned_pct: number | null;
+            spi: number | null;
+            /** @enum {string|null} */
+            rag: "on_track" | "at_risk" | "off_track" | null;
+            /** @description One row per member site in the caller’s dashboard regions, by site code. */
+            rows: components["schemas"]["PortfolioSiteRow"][];
+            /** @description Newest first, at most 10. */
+            status_updates: components["schemas"]["PortfolioStatusUpdate"][];
+        };
+        PortfolioCreate: {
+            name: string;
+            description?: string;
+            /** Format: uuid */
+            owner_id: string;
+        };
+        PortfolioUpdate: {
+            name: string;
+            description?: string;
+            /** Format: uuid */
+            owner_id: string;
+        };
+        PortfolioAddSite: {
+            /** Format: uuid */
+            site_id: string;
+            /**
+             * @default medium
+             * @enum {string}
+             */
+            priority: "low" | "medium" | "high" | "critical";
+            /**
+             * Format: uuid
+             * @description The row owner; null clears it (the portfolio owner is then shown).
+             */
+            owner_id?: string | null;
+        };
+        PortfolioSetSite: {
+            /** @enum {string} */
+            priority?: "low" | "medium" | "high" | "critical";
+            /**
+             * Format: uuid
+             * @description Null clears the row owner.
+             */
+            owner_id?: string | null;
+        };
+        PortfolioStatusPost: {
+            /** @enum {string} */
+            health: "on_track" | "at_risk" | "off_track";
+            summary: string;
+        };
         MessageThread: {
             /** Format: uuid */
             id: string;
@@ -43446,6 +43703,7 @@ export interface components {
             quality_capa?: components["schemas"]["UiQualityCapa"];
             cpm?: components["schemas"]["UiCpm"];
             field_first?: components["schemas"]["UiFieldFirst"];
+            pmo_wbs?: components["schemas"]["UiPmoWbs"];
         };
         UiFeaturesSetting: {
             sections: components["schemas"]["UiFeatures"];
@@ -106098,6 +106356,258 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    listPortfolios: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The portfolios. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["PortfolioSummary"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createPortfolio: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PortfolioCreate"];
+            };
+        };
+        responses: {
+            /** @description Created. */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortfolioDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPortfolioGrid: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                portfolio_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The portfolio with its grid. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortfolioDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deletePortfolio: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                portfolio_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updatePortfolio: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                portfolio_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PortfolioUpdate"];
+            };
+        };
+        responses: {
+            /** @description Updated. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortfolioDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    addPortfolioSite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                portfolio_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PortfolioAddSite"];
+            };
+        };
+        responses: {
+            /** @description The portfolio with its grid. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortfolioDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    removePortfolioSite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                portfolio_id: string;
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    setPortfolioSite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                portfolio_id: string;
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PortfolioSetSite"];
+            };
+        };
+        responses: {
+            /** @description The portfolio with its grid. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortfolioDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    postPortfolioStatusUpdate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                portfolio_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PortfolioStatusPost"];
+            };
+        };
+        responses: {
+            /** @description Posted. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortfolioDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     getProjectStatus: {
         parameters: {
             query?: {
@@ -113024,3 +113534,6 @@ export interface operations {
         };
     };
 }
+type WithRequired<T, K extends keyof T> = T & {
+    [P in K]-?: T[P];
+};
