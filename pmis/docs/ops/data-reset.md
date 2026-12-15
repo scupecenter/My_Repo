@@ -720,6 +720,21 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | attachments | Attachment records; deleted with the sites part. |
 | attachment_downloads | Attachment download register; deleted with the sites part. |
 | label_drafts | Arabic label draft queue (migration 10970); deleted with the sites part. |
+| vendor_support_contracts | Deleted with the sites part | The vendor support contracts (9966). |
+| diagnostics_packages | Deleted with the sites part | The diagnostics package manifests (9966). |
+| offline_packages | Deleted with the sites part | The signed offline install/upgrade packages (9966). |
+| protection_events | KEEP | The protection rejection/tamper log (9968). |
+| installation | KEEP | The installation record (one row): the installed version and the default SLA plan. |
+| installer_runs | Deleted with the sites part | The journal of upgrades and rollbacks. |
+| installation_licenses | KEEP | The license fingerprint and state (the key itself is never stored). |
+| installation_setup_steps | KEEP | The setup wizard steps. |
+| installation_backups | Deleted with the sites part | The journal of backup runs. |
+| installation_restores | Deleted with the sites part | The journal of restore drills and restore requests. |
+| installation_audit_exports | KEEP | The sealed audit exports. |
+| installation_audit_seals | KEEP | The periodic audit seals. |
+| support_sla_policies | KEEP | The two SLA plans. |
+| support_cases | Deleted with the sites part | The support cases. |
+| support_case_events | Deleted with the sites part | The events of the support cases. |
 | pmo_demands | Deleted with the sites part | The demands, one open per site/requester/title. |
 | pmo_demand_scores | Deleted with the sites part | The criterion scores of the demands. |
 | pmo_funding_scenarios | Deleted with the sites part | The funding scenarios of the demands. |

@@ -281,6 +281,15 @@ historical exceptions so the gate can run on any tree.
 | 9957 | attendance_field_link | #3030 |
 | 9958 | pmo_value_control_registry_guard | #3915 (renumbered from 9948 on 2026-12-15) |
 | 9959 | settings_registry_pmo_exports | #3866 (renumbered from 9957, attendance_field_link keeper) |
+| 9960 | installer_upgrade_rollback | #3912 |
+| 9961 | license_activation | #3912 |
+| 9962 | setup_wizard | #3912 |
+| 9963 | backup_restore | #3912 |
+| 9964 | audit_export | #3912 |
+| 9965 | support_sla | #3912 |
+| 9966 | license_entitlements_support | #3912 |
+| 9967 | signed_update_trust | #3912 |
+| 9968 | signed_license_protection | #3912 |
 | 10810 | report_designs | #3962/#4015 |
 | 10900 | engine_unification_g | #2145 |
 | 10946 | launch_scenario_pack | #3873 |
