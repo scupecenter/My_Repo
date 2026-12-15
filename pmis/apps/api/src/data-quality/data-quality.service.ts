@@ -2,10 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
-import { parseIfMatch } from '../common/etag';
-import { problems } from '../common/problem';
 import { oneParam, Query } from '../common/query';
-import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { SettingsDoorService } from '../common/settings-door.service';
 import { AccessService } from '../access/access.service';
@@ -103,9 +100,9 @@ export class DataQualityService extends SettingsDoorService {
   }
 
   async setSettings(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<DataQualitySettingsDto> {
-    const { reason, ...body } = parse(putBody, raw);
+    const { reason, ...body } = this.parseBody(putBody, raw);
     await this.access.requireAdmin('settings', 'edit');
-    const etag = parseIfMatch(ifMatch);
+    const etag = this.versionOf(ifMatch);
     await this.stepUp.require(auth);
     return this.state(Prisma.sql`SELECT admin_set_data_quality(${JSON.stringify(body)}::jsonb, ${reason}::text, ${etag}::int) AS r`);
   }
@@ -115,9 +112,9 @@ export class DataQualityService extends SettingsDoorService {
   }
 
   async setTrendsSettings(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<DataQualityTrendsDto> {
-    const { reason, ...body } = parse(putTrendsBody, raw);
+    const { reason, ...body } = this.parseBody(putTrendsBody, raw);
     await this.access.requireAdmin('settings', 'edit');
-    const etag = parseIfMatch(ifMatch);
+    const etag = this.versionOf(ifMatch);
     await this.stepUp.require(auth);
     return this.trendsState(Prisma.sql`SELECT admin_set_data_quality_trends(${JSON.stringify(body)}::jsonb, ${reason}::text, ${etag}::int) AS r`);
   }
@@ -127,9 +124,9 @@ export class DataQualityService extends SettingsDoorService {
   }
 
   async setAnomalySettings(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<DataQualityAnomalySettingsDto> {
-    const { reason, ...body } = parse(putAnomalyBody, raw);
+    const { reason, ...body } = this.parseBody(putAnomalyBody, raw);
     await this.access.requireAdmin('settings', 'edit');
-    const etag = parseIfMatch(ifMatch);
+    const etag = this.versionOf(ifMatch);
     await this.stepUp.require(auth);
     return this.anomalyState(Prisma.sql`SELECT admin_set_data_quality_anomaly(${JSON.stringify(body)}::jsonb, ${reason}::text, ${etag}::int) AS r`);
   }
@@ -152,12 +149,12 @@ export class DataQualityService extends SettingsDoorService {
     const trends = await this.getTrendsSettings();
     const asked = oneParam(q, 'check');
     if (asked !== undefined && !(DQ_ALL_CHECKS as readonly string[]).includes(asked)) {
-      throw problems.validation([{ path: '/check', code: 'invalid', message: `check is one of ${DQ_ALL_CHECKS.join(', ')}.` }]);
+      throw this.problems.validation([{ path: '/check', code: 'invalid', message: `check is one of ${DQ_ALL_CHECKS.join(', ')}.` }]);
     }
     const rawRegion = oneParam(q, 'region_id');
-    if (rawRegion !== undefined && !/^[1-9][0-9]{0,3}$/.test(rawRegion)) throw problems.validation([{ path: '/region_id', code: 'invalid', message: 'A region id.' }]);
+    if (rawRegion !== undefined && !/^[1-9][0-9]{0,3}$/.test(rawRegion)) throw this.problems.validation([{ path: '/region_id', code: 'invalid', message: 'A region id.' }]);
     const region = rawRegion === undefined ? null : Number(rawRegion);
-    if (region !== null && regions !== null && !regions.includes(region)) throw problems.validation([{ path: '/region_id', code: 'invalid', message: 'Not one of your regions.' }]);
+    if (region !== null && regions !== null && !regions.includes(region)) throw this.problems.validation([{ path: '/region_id', code: 'invalid', message: 'Not one of your regions.' }]);
     if (!cfg.enabled) return { enabled: false, max_rows: cfg.max_rows, checks: [], anomalies: [] };
     const on = DQ_CHECKS.filter((c) => cfg.checks.includes(c) && (asked === undefined || asked === c));
     const lim = cfg.max_rows;
@@ -198,15 +195,15 @@ export class DataQualityService extends SettingsDoorService {
   async anomalies(q: Query): Promise<{ items: DataQualityAnomaly[]; counts: Record<string, number> }> {
     const check = oneParam(q, 'check');
     if (check !== undefined && !(DQ_CHECKS as readonly string[]).includes(check) && check !== 'register_stale') {
-      throw problems.validation([{ path: '/check', code: 'invalid', message: `check is one of ${DQ_CHECKS.join(', ')}, register_stale.` }]);
+      throw this.problems.validation([{ path: '/check', code: 'invalid', message: `check is one of ${DQ_CHECKS.join(', ')}, register_stale.` }]);
     }
     const status = oneParam(q, 'status');
     if (status !== undefined && !['open', 'acknowledged', 'muted'].includes(status)) {
-      throw problems.validation([{ path: '/status', code: 'invalid', message: 'status is open, acknowledged or muted.' }]);
+      throw this.problems.validation([{ path: '/status', code: 'invalid', message: 'status is open, acknowledged or muted.' }]);
     }
     const rawLimit = oneParam(q, 'limit');
     const limit = rawLimit === undefined ? 50 : Number(rawLimit);
-    if (!Number.isInteger(limit) || limit < 1 || limit > 200) throw problems.validation([{ path: '/limit', code: 'invalid', message: 'limit is a whole number from 1 to 200.' }]);
+    if (!Number.isInteger(limit) || limit < 1 || limit > 200) throw this.problems.validation([{ path: '/limit', code: 'invalid', message: 'limit is a whole number from 1 to 200.' }]);
     const r = (await this.db.tx.$queryRaw<{ r: { items: DataQualityAnomaly[]; counts: Record<string, number> | null } }[]>(
       Prisma.sql`SELECT data_quality_anomalies_json(${check ?? null}, ${status ?? null}, ${limit}) AS r`))[0]!.r;
     return { items: r.items ?? [], counts: r.counts ?? {} };
@@ -214,7 +211,7 @@ export class DataQualityService extends SettingsDoorService {
 
   /** Acknowledge one open anomaly (C5-9): a settings editor only, audited. */
   async acknowledgeAnomaly(auth: AuthContext, id: string): Promise<DataQualityAnomaly> {
-    const uuid = parse(uuidSchema, id);
+    const uuid = this.uuidOf(id);
     await this.access.requireAdmin('settings', 'edit');
     await this.stepUp.require(auth);
     return (await this.db.tx.$queryRaw<{ r: DataQualityAnomaly }[]>(
@@ -254,15 +251,15 @@ export class DataQualityService extends SettingsDoorService {
     await this.access.requireRegions('sites', 'view');
     const check = oneParam(q, 'check');
     if (check === undefined || !(DQ_ALL_CHECKS as readonly string[]).includes(check)) {
-      throw problems.validation([{ path: '/check', code: 'invalid', message: `check is one of ${DQ_ALL_CHECKS.join(', ')}.` }]);
+      throw this.problems.validation([{ path: '/check', code: 'invalid', message: `check is one of ${DQ_ALL_CHECKS.join(', ')}.` }]);
     }
     const scope = oneParam(q, 'scope') ?? 'general';
-    if (scope !== 'general' && scope !== 'pmo') throw problems.validation([{ path: '/scope', code: 'invalid', message: 'scope is general or pmo.' }]);
+    if (scope !== 'general' && scope !== 'pmo') throw this.problems.validation([{ path: '/scope', code: 'invalid', message: 'scope is general or pmo.' }]);
     const registerKey = oneParam(q, 'register_key') ?? '';
-    if (registerKey !== '' && !REGISTER_KEY.test(registerKey)) throw problems.validation([{ path: '/register_key', code: 'invalid', message: 'A register key.' }]);
+    if (registerKey !== '' && !REGISTER_KEY.test(registerKey)) throw this.problems.validation([{ path: '/register_key', code: 'invalid', message: 'A register key.' }]);
     const date = (v: string | undefined, path: string): string | null => {
       if (v === undefined) return null;
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) throw problems.validation([{ path, code: 'invalid', message: 'A date (YYYY-MM-DD).' }]);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) throw this.problems.validation([{ path, code: 'invalid', message: 'A date (YYYY-MM-DD).' }]);
       return v;
     };
     const from = date(oneParam(q, 'from'), '/from');
@@ -283,11 +280,11 @@ export class DataQualityService extends SettingsDoorService {
   async alerts(q: Query): Promise<{ items: DataQualityAlertItem[]; counts: Record<string, number> }> {
     const check = oneParam(q, 'check');
     if (check !== undefined && !(DQ_ALL_CHECKS as readonly string[]).includes(check)) {
-      throw problems.validation([{ path: '/check', code: 'invalid', message: `check is one of ${DQ_ALL_CHECKS.join(', ')}.` }]);
+      throw this.problems.validation([{ path: '/check', code: 'invalid', message: `check is one of ${DQ_ALL_CHECKS.join(', ')}.` }]);
     }
     const rawLimit = oneParam(q, 'limit');
     const limit = rawLimit === undefined ? 50 : Number(rawLimit);
-    if (!Number.isInteger(limit) || limit < 1 || limit > 200) throw problems.validation([{ path: '/limit', code: 'invalid', message: 'limit is a whole number from 1 to 200.' }]);
+    if (!Number.isInteger(limit) || limit < 1 || limit > 200) throw this.problems.validation([{ path: '/limit', code: 'invalid', message: 'limit is a whole number from 1 to 200.' }]);
     const r = (await this.db.tx.$queryRaw<{ r: { items: DataQualityAlertItem[]; counts: Record<string, number> | null } }[]>(
       Prisma.sql`SELECT data_quality_alerts_json(${check ?? null}, ${limit}) AS r`))[0]!.r;
     return { items: r.items ?? [], counts: r.counts ?? {} };

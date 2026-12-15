@@ -2,10 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
-import { parseIfMatch } from '../common/etag';
-import { problems } from '../common/problem';
 import { oneParam, Query } from '../common/query';
-import { parse, uuidSchema } from '../common/zod';
+import { uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { SettingsDoorService } from '../common/settings-door.service';
 import { AccessService } from '../access/access.service';
@@ -68,8 +66,8 @@ export class ScenarioService extends SettingsDoorService {
 
   /** PUT /settings/scope-flags */
   async putScopeFlags(ifMatch: string | undefined, raw: unknown) {
-    const version = parseIfMatch(ifMatch);
-    const b = parse(z.object({
+    const version = this.versionOf(ifMatch);
+    const b = this.parseBody(z.object({
       reason,
       flags: z.array(z.object({
         code: z.string().regex(FLAG_CODE), label_en: z.string().trim().min(1).max(80), label_ar: z.string().trim().min(1).max(80).nullable().optional(),
@@ -96,8 +94,8 @@ export class ScenarioService extends SettingsDoorService {
   async putRules(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<{ body: Record<string, unknown>; version: number }> {
     await this.access.requireAdmin('task_definitions', 'edit');
     await this.stepUp.require(auth);
-    const version = parseIfMatch(ifMatch);
-    const b = parse(putSchema, raw);
+    const version = this.versionOf(ifMatch);
+    const b = this.parseBody(putSchema, raw);
     await this.db.tx.$queryRaw(Prisma.sql`SELECT admin_save_scenario_rules(${JSON.stringify(b.rules)}::jsonb, ${b.reason}::text, ${version}::int)`);
     return this.rules(auth);
   }
@@ -117,8 +115,8 @@ export class ScenarioService extends SettingsDoorService {
   async putE2eBounds(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<{ body: Record<string, unknown>; version: number }> {
     await this.access.requireAdmin('task_definitions', 'edit');
     await this.stepUp.require(auth);
-    const version = parseIfMatch(ifMatch);
-    const b = parse(e2eSchema, raw);
+    const version = this.versionOf(ifMatch);
+    const b = this.parseBody(e2eSchema, raw);
     await this.db.tx.$queryRaw(Prisma.sql`SELECT admin_save_sla_e2e_bounds(${JSON.stringify(b.items)}::jsonb, ${b.reason}::text, ${version}::int)`);
     return this.e2eBounds(auth);
   }
@@ -141,10 +139,10 @@ export class ScenarioService extends SettingsDoorService {
   // ------------------------------------------------------------------ sites
   private async site(rawId: string): Promise<{ id: string; region_id: number }> {
     const regions = await this.access.requireRegions('sites', 'view');
-    const id = parse(uuidSchema, rawId);
+    const id = this.uuidOf(rawId);
     const rows = await this.db.tx.$queryRaw<{ id: string; region_id: number }[]>(Prisma.sql`
       SELECT id::text AS id, region_id FROM sites WHERE id = ${id}::uuid ${regions === null ? Prisma.empty : Prisma.sql`AND region_id = ANY(${regions}::int[])`}`);
-    if (!rows[0]) throw problems.notFound('The site does not exist or is not visible to you.');
+    if (!rows[0]) throw this.problems.notFound('The site does not exist or is not visible to you.');
     return rows[0];
   }
 
@@ -177,7 +175,7 @@ export class ScenarioService extends SettingsDoorService {
   /** POST /sites/{site_id}/applicability/apply (step-up) */
   async apply(auth: AuthContext, rawId: string, raw: unknown): Promise<Record<string, unknown>> {
     const s = await this.site(rawId);
-    const b = parse(applySchema, raw);
+    const b = this.parseBody(applySchema, raw);
     await this.stepUp.require(auth);
     const r = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>(Prisma.sql`SELECT admin_apply_applicability(${s.id}::uuid, ${b.reason}::text) AS r`);
     return { result: r[0]!.r, applicability: await this.applicability(s.id) };
@@ -186,7 +184,7 @@ export class ScenarioService extends SettingsDoorService {
   /** POST /sites/{site_id}/scope-exceptions (step-up) */
   async addException(auth: AuthContext, rawId: string, raw: unknown): Promise<Applicability> {
     const s = await this.site(rawId);
-    const b = parse(exceptionSchema, raw);
+    const b = this.parseBody(exceptionSchema, raw);
     await this.stepUp.require(auth);
     await this.db.tx.$queryRaw(Prisma.sql`
       SELECT admin_save_scope_exception(${s.id}::uuid, ${b.task_code}::text, ${b.change_request_id ?? null}::uuid, ${b.reason}::text)`);
@@ -196,10 +194,10 @@ export class ScenarioService extends SettingsDoorService {
   /** POST /sites/{site_id}/scope-exceptions/{exception_id}/revoke (step-up) */
   async revokeException(auth: AuthContext, rawId: string, rawEx: string, raw: unknown): Promise<Applicability> {
     const s = await this.site(rawId);
-    const ex = parse(uuidSchema, rawEx);
-    const b = parse(revokeSchema, raw);
+    const ex = this.uuidOf(rawEx);
+    const b = this.parseBody(revokeSchema, raw);
     const own = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`SELECT id::text AS id FROM site_scope_exceptions WHERE id = ${ex}::uuid AND site_id = ${s.id}::uuid`);
-    if (!own[0]) throw problems.notFound('The exception does not exist on this site.');
+    if (!own[0]) throw this.problems.notFound('The exception does not exist on this site.');
     await this.stepUp.require(auth);
     await this.db.tx.$queryRaw(Prisma.sql`SELECT admin_revoke_scope_exception(${ex}::uuid, ${b.reason}::text)::text AS done`);
     return this.applicability(s.id);
@@ -210,7 +208,7 @@ export class ScenarioService extends SettingsDoorService {
     void auth;
     const s = await this.site(rawId);
     const gate = oneParam(q, 'gate_code');
-    if (gate !== undefined && !/^G[0-9]{1,2}$/.test(gate)) throw problems.validation([{ path: '/gate_code', code: 'invalid', message: 'gate_code is a gate code such as G4.' }]);
+    if (gate !== undefined && !/^G[0-9]{1,2}$/.test(gate)) throw this.problems.validation([{ path: '/gate_code', code: 'invalid', message: 'gate_code is a gate code such as G4.' }]);
     const items = await this.db.tx.$queryRaw<unknown[]>(Prisma.sql`
       SELECT e.id::text AS id, e.gate_code, e.event, e.status, e.gate_date::text AS gate_date, e.previous_date::text AS previous_date, e.shifted, e.cause, e.at
       FROM site_gate_events e WHERE e.site_id = ${s.id}::uuid ${gate ? Prisma.sql`AND e.gate_code = ${gate}` : Prisma.empty}

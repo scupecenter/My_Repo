@@ -1,7 +1,12 @@
 import { Prisma } from '../generated/prisma/client';
 import type { DbService } from '../db/db.service';
 import { mapDbError } from './db-errors';
-import { ProblemException } from './problem';
+import { decodeCursor, encodeCursor, parseLimit } from './cursor';
+import { oneParam, type Query } from './query';
+import { ProblemException, problems } from './problem';
+import { parseIfMatch } from './etag';
+import { parse, uuidSchema } from './zod';
+import type { ZodTypeAny } from 'zod';
 
 /**
  * One owner for the database-door call (jscpd wave 2): run one door
@@ -63,6 +68,43 @@ export abstract class DoorService {
       extra?: (msg: string) => ProblemException | null;
     } = {},
   ) {}
+
+  /** The shared problem answers, body parsing and If-Match version every door service uses (jscpd wave 3). */
+  protected readonly problems = problems;
+
+  protected parseBody<T extends ZodTypeAny>(schema: T, raw: unknown) {
+    return parse(schema, raw);
+  }
+
+  protected versionOf(ifMatch: string | undefined): number | null {
+    return parseIfMatch(ifMatch);
+  }
+
+  protected uuidOf(raw: unknown): string {
+    return parse(uuidSchema, raw);
+  }
+
+  protected isUuid(value: unknown): boolean {
+    return uuidSchema.safeParse(value).success;
+  }
+
+  /** The list paging head: limit and cursor of a query, read the same way everywhere. */
+  protected pageOf(q: Query, cursorArity: number): { limit: number; cursor: string[] | null } {
+    return { limit: parseLimit(oneParam(q, 'limit')), cursor: decodeCursor(oneParam(q, 'cursor'), cursorArity) };
+  }
+
+  protected nextCursorOf<T>(rows: T[], limit: number, values: (last: T) => (string | number)[]): string | null {
+    const last = rows[limit - 1];
+    return rows.length > limit && last ? encodeCursor(values(last).map(String)) : null;
+  }
+
+  protected param(q: Query, key: string): string | undefined {
+    return oneParam(q, key);
+  }
+
+  protected mapError(e: unknown): ProblemException | null {
+    return mapDbError(e);
+  }
 
   /** The savepoint door shape: runDbDoor with this service's savepoint name, answering {} when no row answers. */
   protected savepointDoor(savepoint: string, sql: Prisma.Sql): Promise<Record<string, unknown>> {

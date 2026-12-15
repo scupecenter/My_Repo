@@ -3,10 +3,7 @@ import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
 import { decodeTypedCursor, encodeCursor, parseLimit } from '../common/cursor';
-import { parseIfMatch } from '../common/etag';
-import { problems } from '../common/problem';
 import { isCalendarDate, oneParam } from '../common/query';
-import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { DoorService } from '../common/db-door';
 import { TaskViewService, UserRefDto } from '../documents/task-view.service';
@@ -101,20 +98,20 @@ export class AbsencesService extends DoorService {
     const conds: Prisma.Sql[] = [Prisma.sql`true`];
     const user = oneParam(q, 'user_id');
     if (user !== undefined) {
-      if (!uuidSchema.safeParse(user).success) throw problems.validation([{ path: '/user_id', code: 'invalid', message: 'user_id is a uuid.' }]);
+      if (!this.isUuid(user)) throw this.problems.validation([{ path: '/user_id', code: 'invalid', message: 'user_id is a uuid.' }]);
       conds.push(Prisma.sql`ab.user_id = ${user}::uuid`);
     }
     for (const key of ['active_on', 'from', 'to'] as const) {
       const v = oneParam(q, key);
       if (v === undefined) continue;
-      if (!isCalendarDate(v)) throw problems.validation([{ path: `/${key}`, code: 'invalid', message: `${key} is a date.` }]);
+      if (!isCalendarDate(v)) throw this.problems.validation([{ path: `/${key}`, code: 'invalid', message: `${key} is a date.` }]);
       if (key === 'active_on') conds.push(Prisma.sql`${v}::date BETWEEN ab.from_date AND ab.to_date`);
       if (key === 'from') conds.push(Prisma.sql`ab.to_date >= ${v}::date`);
       if (key === 'to') conds.push(Prisma.sql`ab.from_date <= ${v}::date`);
     }
     const kind = oneParam(q, 'kind');
     if (kind !== undefined) {
-      if (!(KINDS as readonly string[]).includes(kind)) throw problems.validation([{ path: '/kind', code: 'invalid', message: 'kind is annual, sick, emergency or other.' }]);
+      if (!(KINDS as readonly string[]).includes(kind)) throw this.problems.validation([{ path: '/kind', code: 'invalid', message: 'kind is annual, sick, emergency or other.' }]);
       conds.push(Prisma.sql`ab.kind = ${kind}`);
     }
     if (cursor) conds.push(Prisma.sql`(ab.from_date, ab.id) < (${cursor[0] as string}::date, ${cursor[1] as string}::uuid)`);
@@ -125,29 +122,29 @@ export class AbsencesService extends DoorService {
   }
 
   async get(_auth: AuthContext, id: string): Promise<AbsenceDto> {
-    if (!uuidSchema.safeParse(id).success) throw problems.notFound();
+    if (!this.isUuid(id)) throw this.problems.notFound();
     const [dto] = await this.dtos(await this.select(Prisma.sql`ab.id = ${id}::uuid`));
-    if (!dto) throw problems.notFound();
+    if (!dto) throw this.problems.notFound();
     return dto;
   }
 
   async create(auth: AuthContext, raw: unknown): Promise<AbsenceDto> {
-    const b = parse(inputSchema, raw);
+    const b = this.parseBody(inputSchema, raw);
     const id = await this.run<string>(Prisma.sql`SELECT ops_save_absence(NULL::uuid, NULL::int, ${JSON.stringify(b)}::jsonb)::text AS r`);
     return this.get(auth, id);
   }
 
   async patch(auth: AuthContext, id: string, ifMatch: string | undefined, raw: unknown): Promise<AbsenceDto> {
-    const version = parseIfMatch(ifMatch);
-    const b = parse(patchSchema, raw);
-    if (!uuidSchema.safeParse(id).success) throw problems.notFound();
+    const version = this.versionOf(ifMatch);
+    const b = this.parseBody(patchSchema, raw);
+    if (!this.isUuid(id)) throw this.problems.notFound();
     await this.run<string>(Prisma.sql`SELECT ops_save_absence(${id}::uuid, ${version}::int, ${JSON.stringify(b)}::jsonb)::text AS r`);
     return this.get(auth, id);
   }
 
   async remove(_auth: AuthContext, id: string, ifMatch: string | undefined): Promise<void> {
-    const version = parseIfMatch(ifMatch);
-    if (!uuidSchema.safeParse(id).success) throw problems.notFound();
+    const version = this.versionOf(ifMatch);
+    if (!this.isUuid(id)) throw this.problems.notFound();
     await this.run<unknown>(Prisma.sql`SELECT true AS r FROM (SELECT ops_delete_absence(${id}::uuid, ${version}::int)) x`);
   }
 }
