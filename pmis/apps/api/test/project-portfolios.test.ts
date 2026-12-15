@@ -48,6 +48,12 @@ describe('portfolios unify projects (P-03)', () => {
     const ins = await db.query(`INSERT INTO projects (code, name_en, name_ar) VALUES ('SECOND', 'Second', 'الثاني') RETURNING id`);
     secondId = ins.rows[0].id as string;
     await db.query(`UPDATE sites SET project_id = $1 WHERE site_code IN ('DASH-B1', 'DASH-B2')`, [secondId]);
+    // Activation contract (12085): a project is created as a draft and only an
+    // activated project is a rollup row, so the fixture's operational projects
+    // are activated through the same flag the activation decision sets.
+    await db.query(`SELECT set_config('app.project_activation', '1', false)`);
+    await db.query(`UPDATE projects SET status = 'active' WHERE code IN ('PMIS', 'SECOND')`);
+    await db.query(`SELECT set_config('app.project_activation', '', false)`);
     // A project's figures reach only its members and System Admins (2640/9183), so the
     // region-restricted viewer is a member of both projects: region scope alone must
     // then keep the region-5 project (SECOND) out of their rollup below.
