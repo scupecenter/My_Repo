@@ -82,6 +82,36 @@ export class PdfService {
     }
   }
 
+  /** A PNG picture of the same page, made by the same engine and with the same limits. `height` is the picture height in pixels (600 to 8000). */
+  async renderPng(html: string, opts: PdfOptions & { height?: number } = {}): Promise<Buffer> {
+    const bin = this.binary();
+    if (!bin) throw new ProblemException(503, 'internal_error', { detail: PDF_UNAVAILABLE_DETAIL });
+    await this.slot();
+    const dir = await mkdtemp(join(tmpdir(), 'pmis-png-'));
+    try {
+      const src = join(dir, 'in.html');
+      const out = join(dir, 'out.png');
+      await writeFile(src, this.wrap(html, { ...opts, footer: false }), 'utf8');
+      const h = Math.min(8000, Math.max(600, Math.round(opts.height ?? 1200)));
+      const args = [
+        '--headless=new', '--disable-gpu', '--disable-extensions', '--disable-dev-shm-usage', '--no-first-run', '--hide-scrollbars',
+        '--disable-features=Translate,MediaRouter', '--host-resolver-rules=MAP * ~NOTFOUND', '--run-all-compositor-stages-before-draw',
+        `--window-size=1240,${h}`, `--user-data-dir=${join(dir, 'profile')}`, `--screenshot=${out}`, ...(this.noSandboxArgs()), `file://${src}`,
+      ];
+      await new Promise<void>((resolve, reject) => {
+        execFile(bin, args, { timeout: TIMEOUT_MS, killSignal: 'SIGKILL', env: { PATH: process.env.PATH ?? '', HOME: dir } }, (err) => (err ? reject(err) : resolve()));
+      }).catch(() => {
+        throw new ProblemException(502, 'internal_error', { detail: 'The picture engine could not render this report.' });
+      });
+      const buf = await readFile(out).catch(() => null);
+      if (!buf || buf.subarray(1, 4).toString() !== 'PNG') throw new ProblemException(502, 'internal_error', { detail: 'The picture engine could not render this report.' });
+      return buf;
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+      this.release();
+    }
+  }
+
   private readonly logger = new Logger('PdfService');
 
   private noSandboxArgs(): string[] {

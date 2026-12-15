@@ -27,6 +27,13 @@ import { ConnectManifestSync } from '@/components/ConnectManifestSync';
 import { RouteErrorBoundary, ScreenSkeleton } from '@/components/States';
 
 /* Non-critical routes load as their own chunk when opened; the boot/session-gate screens above stay in the entry chunk (never lazy). */
+const AiDesign48Domain = lazy(() => import('@/pages/AiDesign48Domain').then((m) => ({ default: m.AiDesign48Domain })));
+const Pmo14Page = lazy(() => import('@/pages/Pmo14Page').then((m) => ({ default: m.Pmo14Page })));
+const PmoInitiation = lazy(() => import('@/pages/PmoInitiation').then((m) => ({ default: m.PmoInitiation })));
+const PlcSurfaces15 = lazy(() => import('@/pages/PlcSurfaces15').then((m) => ({ default: m.PlcSurfaces15 })));
+const PmoPlcAutomation = lazy(() => import('@/pages/PmoPlcAutomation').then((m) => ({ default: m.PmoPlcAutomation })));
+const PlcCreation22 = lazy(() => import('@/pages/PlcCreation22').then((m) => ({ default: m.PlcCreation22 })));
+const PlcFoundation28 = lazy(() => import('@/pages/PlcFoundation28').then((m) => ({ default: m.PlcFoundation28 })));
 const AiDesign48Connect = lazy(() => import('@/pages/AiDesign48Connect').then((m) => ({ default: m.AiDesign48Connect })));
 const PortfolioDetail = lazy(() => import('@/pages/PortfolioDetail').then((m) => ({ default: m.PortfolioDetail })));
 const Portfolios = lazy(() => import('@/pages/Portfolios').then((m) => ({ default: m.Portfolios })));
@@ -221,6 +228,8 @@ function staffRoutes() {
         <Route path="perf/settings" element={<PerfSettings />} />
             <Route path="ai/design48/connect" element={<AiDesign48Connect />} />
             <Route path={DESIGN48_FOUNDATION_ROUTE.slice(1)} element={<AiDesign48Foundation />} />
+            <Route path="ai/design48/domain" element={<AiDesign48Domain />} />
+            <Route path="ai/design48/pmo14" element={<Pmo14Page />} />
         <Route path="wiki" element={<Wiki />} />
         <Route path="wiki/:id" element={<Wiki />} />
         <Route path="my-work" element={<MyWork />} />
@@ -254,6 +263,7 @@ function staffRoutes() {
         <Route path="ask/shared/:token" element={<Ask />} />
         <Route path="pmo" element={<Pmo />} />
         <Route path="settings/engines-hub" element={<EnginesHubPage />} />
+        <Route path="pmo/initiation" element={<PmoInitiation />} />
         <Route path="pmo/foundation" element={<PmoDashboard />} />
         <Route path="pmo/projects/:projectId" element={<PmoProjectSites />} />
         <Route path="pmo/regions/:regionId" element={<PmoRegionSites />} />
@@ -262,6 +272,10 @@ function staffRoutes() {
         <Route path="pmo/benefits" element={<PmoBenefits />} />
         <Route path="pmo/benefits/complete" element={<PmoBenefitsComplete />} />
         <Route path="pmo/gates" element={<PmoGates />} />
+        <Route path="pmo/plc-surfaces" element={<PlcSurfaces15 />} />
+        <Route path="pmo/plc-automation" element={<PmoPlcAutomation />} />
+        <Route path="pmo/plc-creation" element={<PlcCreation22 />} />
+        <Route path="pmo/plc-foundation" element={<PlcFoundation28 />} />
         <Route path="dashboard/shared/:token" element={<SharedDashboard />} />
         <Route path="dashboard/manual-items" element={<ManualItems />} />
         <Route path="sites" element={<Sites />} />

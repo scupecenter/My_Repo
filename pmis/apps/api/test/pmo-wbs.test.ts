@@ -1,7 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { startApp, superDb } from './helpers';
+import { releaseUiFeaturesLock, startApp, superDb, uiFeaturesLock } from './helpers';
 import { G } from './reg-helpers';
 import { actor, makeSite, plainAdmin } from './wf-helpers';
 import { putUiFeatures } from './ui-features-write';
@@ -14,12 +14,15 @@ import { putUiFeatures } from './ui-features-write';
 const REGION = 8;
 let app: NestExpressApplication;
 let db: PgClient;
+let uiLock: PgClient;
 
 beforeAll(async () => {
+  // Serialise with the other suites that write the shared ui.features row (see helpers).
+  uiLock = await uiFeaturesLock();
   app = await startApp();
   db = await superDb();
   await db.query(`INSERT INTO regions (id, code, name_en) VALUES (8, 'TEST8', 'Test 8') ON CONFLICT (id) DO NOTHING`);
-});
+}, 600_000);   // waiting for the ui.features lock can outlast the 120 s hook timeout
 afterAll(async () => {
     // the shared database keeps its 7 seeded regions: drop this suite's region 8 and everything under it
     await db.query(`DELETE FROM pmo_schedule_runs WHERE site_id IN (SELECT id FROM sites WHERE region_id = 8)`);
@@ -55,6 +58,7 @@ afterAll(async () => {
     await db.query(`DELETE FROM regions WHERE id = 8`);
   await db.end();
   await app.close();
+  await releaseUiFeaturesLock(uiLock);
 });
 
 /** The next Monday (YYYY-MM-DD) after today: always the second Monday of the level horizon. */

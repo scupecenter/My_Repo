@@ -1024,6 +1024,147 @@ const mpaRelView = (r: MpaRel) => { const why = mpaCompat(r); return { ...r, com
 const mpaMe = () => uid(viewer()?.employee_id ?? '9999');
 const mpaExpire = () => { const now = Date.now(); for (const r of mpaReqs) if (r.status === 'open' && Date.parse(r.expires_at) < now) { r.status = 'expired'; r.decided_at = new Date().toISOString(); r.row_version += 1; } };
 
+/** PMO bundle J-2 (contracts 0.15.9670-0.15.9677): the path and automation mock state (one on-prem installation). */
+interface PmoPathTickRow { code: string; name_en: string; name_ar: string; enabled: boolean; schedule: string; last_run_at: string | null; last_result: Record<string, unknown> | null }
+interface PmoPathFlowRow { id: string; code: string; name_en: string; name_ar: string; kind: string; trigger: Record<string, unknown>; actions: Record<string, unknown>[]; enabled: boolean; version: number; created_at: string; updated_at: string }
+const PP = () => (C() as ReturnType<typeof C> & { pmoPath?: {
+  settings: { version: number; demand: { intake_max_open_per_site: number; auto_create: boolean; dedup_window_days: number }; gates: { notify_on_decision: boolean; due_default_days: number; late_threshold_days: number; kill_requires_manual_execution: boolean }; automation: { enabled: boolean }; ticks: { contract: { notice_days: number; auto_terminate_expired: boolean }; portfolio_review: { cadence_days: number; notice_days: number; escalation_days: number; notify_board: boolean; include_benefits: boolean; include_gates: boolean; include_finance: boolean; include_demands: boolean } }; governance: { board_seat_default: string }; approvals: { pmo_areas_enabled: boolean } };
+  metrics: { demands_by_status: Record<string, number>; demands_total: number; projects_from_demands: number; gate_decisions_total: number; gate_deliveries: Record<string, number>; gate_kill_recorded: number; gate_hold_recorded: number; automation_flows: number; automation_flows_enabled: number; automation_fires: number; tick_runs_24h: Record<string, number>; settlements_by_status: Record<string, number>; last_reconciliation: Record<string, unknown> | null; measured_at: string };
+  ticks: PmoPathTickRow[];
+  flows: PmoPathFlowRow[];
+  settlements: { id: string; allocation_id: string; site_id: string; status: string; amount: number | null; currency: string; settled_at: string | null; void_reason: string | null; version: number; created_at: string; allocation_status: string; allocation_skill: string }[];
+  dues: { id: string; gate_key: string; subject_kind: string; subject_id: string; due_date: string; status: string; computed_status: string; days_until: number }[];
+  reviews: { id: string; portfolio_id: string | null; cycle_key: string; period_start: string; period_end: string; due_date: string; status: string; scope: Record<string, unknown>; outcome: string | null; rationale: string | null; conditions: string | null; decided_by: string | null; decided_at: string | null }[];
+  recRuns: { id: string; run_date: string; entries_total: number; matched_total: number; unmatched_total: number; overrun_checked: boolean; overrun_reason: string | null; result: Record<string, unknown>; created_at: string }[];
+} }).pmoPath ??= {
+  settings: { version: 1, demand: { intake_max_open_per_site: 5, auto_create: true, dedup_window_days: 90 }, gates: { notify_on_decision: true, due_default_days: 14, late_threshold_days: 7, kill_requires_manual_execution: true }, automation: { enabled: false }, ticks: { contract: { notice_days: 30, auto_terminate_expired: false }, portfolio_review: { cadence_days: 90, notice_days: 14, escalation_days: 7, notify_board: true, include_benefits: true, include_gates: true, include_finance: true, include_demands: true } }, governance: { board_seat_default: "member" }, approvals: { pmo_areas_enabled: true } },
+  metrics: { demands_by_status: { submitted: 1, accepted: 1 }, demands_total: 2, projects_from_demands: 1, gate_decisions_total: 1, gate_deliveries: { delivered: 1 }, gate_kill_recorded: 0, gate_hold_recorded: 0, automation_flows: 1, automation_flows_enabled: 0, automation_fires: 0, tick_runs_24h: {}, settlements_by_status: { pending: 1 }, last_reconciliation: null, measured_at: "2026-12-11T00:00:00.000Z" },
+  ticks: ([
+    ["risk_snapshot", "Risk snapshot", "لقطة المخاطر"],
+    ["contract_expiry", "Contract expiry", "انتهاء العقود"],
+    ["allocation_expiry", "Allocation expiry", "انتهاء التخصيصات"],
+    ["finance_overrun", "Financial overrun", "تجاوز مالي"],
+    ["benefit_review_due", "Benefit review due", "مراجعة المنافع المستحقة"],
+    ["gate_due", "Gate due", "استحقاق البوابات"],
+    ["portfolio_review", "Portfolio review cycle", "دورة مراجعة المحفظة"],
+  ] as const).map(([code, name_en, name_ar]) => ({ code, name_en, name_ar, enabled: false, schedule: "daily", last_run_at: null, last_result: null })),
+  flows: [{ id: "00000000-0000-0000-0000-000000000001", code: "pmo-demand-accepted-demo", name_en: "Demo demand accepted", name_ar: "قبول طلب تجريبي", kind: "demand_accepted", trigger: { kind: "pmo_event", event: "demand_accepted" }, actions: [{ type: "notify", audience: { type: "explicit" }, title_en: "Demand accepted", title_ar: "قُبل الطلب", body_en: "The demand was accepted.", body_ar: "قُبل الطلب." }], enabled: false, version: 1, created_at: "2026-12-11T00:00:00.000Z", updated_at: "2026-12-11T00:00:00.000Z" }],
+  settlements: [{ id: "00000000-0000-0000-0000-000000000002", allocation_id: "00000000-0000-0000-0000-000000000003", site_id: "00000000-0000-0000-0000-000000000004", status: "pending", amount: null, currency: "LYD", settled_at: null, void_reason: null, version: 1, created_at: "2026-12-11T00:00:00.000Z", allocation_status: "committed", allocation_skill: "pm" }],
+  dues: [{ id: "00000000-0000-0000-0000-000000000005", gate_key: "plan", subject_kind: "site", subject_id: "00000000-0000-0000-0000-000000000004", due_date: "2026-12-14", status: "at_risk", computed_status: "at_risk", days_until: 3 }],
+  recRuns: [],
+  reviews: [{ id: "00000000-0000-0000-0000-000000000006", portfolio_id: null, cycle_key: "estate:2026-10-01:90", period_start: "2026-10-01", period_end: "2026-12-29", due_date: "2026-12-29", status: "open", scope: { benefits: { basis: "live", due: 1 }, gates: { basis: "live", due_or_late: 1 } }, outcome: null, rationale: null, conditions: null, decided_by: null, decided_at: null }],
+};
+const ppTicks = () => ({ ticks: PP().ticks, runs_24h: PP().ticks.reduce((n, t) => n + (t.last_run_at ? 1 : 0), 0) });
+const ppFlows = () => ({ flows: PP().flows, kinds: ppKinds() });
+const ppKinds = () => ([
+  { kind: "gate_decided", name_en: "Gate decided", name_ar: "صدر قرار بوابة", event: "gate_decided", subject: "stage_gate_decision", dedupe: "decision", notify_kind: "pmo_gate_decision", description_en: "A stage gate decision was recorded for a project or a site.", description_ar: "سُجِّل قرار بوابة مرحلة لمشروع أو موقع." },
+  { kind: "demand_accepted", name_en: "Demand accepted", name_ar: "قُبل طلب", event: "demand_accepted", subject: "pmo_demand", dedupe: "demand", notify_kind: "pmo_demand_accepted", description_en: "A demand was accepted and exactly one project was created for it.", description_ar: "قُبل طلب وأُنشئ له مشروع واحد بالضبط." },
+] as const);
+const ppGovernance = () => ({
+  current: "controlling",
+  types: ([
+    ["supportive", "project", false, false, "project", "The project decides; the PMO advises and supports.", "المشروع يقرر؛ ومكتب إدارة المشاريع يرشد ويدعم."],
+    ["controlling", "pmo_approval", true, false, "pmo", "The PMO members approve; the project executes.", "أعضاء مكتب إدارة المشاريع يعتمدون؛ والمشروع ينفذ."],
+    ["directive", "pmo_decides", true, true, "pmo", "The PMO office decides and manages directly.", "مكتب إدارة المشاريع يقرر ويدير مباشرة."],
+    ["strategic", "portfolio_board", true, false, "portfolio_board", "The named portfolio-board members decide; the PMO coordinates.", "أعضاء مجلس المحفظة المسمّون يقررون؛ ومكتب إدارة المشاريع ينسق."],
+  ] as const).map(([type, approval_routing, compliance_mandatory, direct_management, decision_rights, description_en, description_ar]) => ({ type, approval_routing, compliance_mandatory, direct_management, decision_rights, description_en, description_ar })),
+});
+const ppAreas = () => {
+  const rows = ([
+    ["workflow_task", "workflow_steps", "action", "level", "Workflow tasks", "مهام سير العمل"],
+    ["register_record", "register_records", "state", "level", "Register records", "سجلات السجلات"],
+    ["snag", "snags", "status", "level", "Snags", "الملاحظات"],
+    ["snag_evidence", "snag_photos", "evidence_status", "single", "Snag evidence", "أدلة الملاحظات"],
+    ["document_slot", "document_slots", "status", "single", "Document slots", "مستندات"],
+    ["site_draft", "site_drafts", "status", "single", "Site drafts", "مسودات المواقع"],
+    ["form_template", "library_form_templates", "status", "single", "Library form templates", "قوالب النماذج"],
+    ["data_reset", "data_reset_requests", "status", "single", "Data reset requests", "طلبات إعادة ضبط البيانات"],
+    ["access_request", "access_requests", "status", "single", "Access requests", "طلبات الوصول"],
+    ["delay_period", "task_delay_periods", "status", "single", "Delay periods", "فترات التأخير"],
+    ["structure_proposal", "structure_proposals", "status", "single", "Structure proposals", "مقترحات الهيكل"],
+    ["import_intake", "intake_staged", "status", "single", "Master import intake", "استلام الاستيراد"],
+    ["import_batch", "import_batches", "status", "level", "Template import batches", "دفعات استيراد القوالب"],
+    ["email_change", "email_change_requests", "status", "single", "Email change requests", "طلبات تغيير البريد"],
+    ["phone_change", "phone_change_requests", "status", "single", "Phone change requests", "طلبات تغيير الهاتف"],
+    ["admin_override", "admin_overrides", "kind", "bypass", "Direct and historical approval", "الاعتماد المباشر والتاريخي"],
+    ["pmo_demand", "pmo_demands", "status", "level", "PMO demands", "طلبات مكتب إدارة المشاريع"],
+    ["pmo_stage_gate", "pmo_stage_gate_decisions", "decision", "single", "PMO stage gates", "بوابات مراحل مكتب إدارة المشاريع"],
+    ["pmo_allocation", "pmo_allocations", "status", "single", "PMO allocations", "تخصيصات مكتب إدارة المشاريع"],
+    ["pmo_contract", "pmo_contracts", "state", "single", "PMO contracts", "عقود مكتب إدارة المشاريع"],
+  ] as const).map(([key, table, state_col, kind, name_en, name_ar]) => ({ key, table, state_col, kind, name_en, name_ar }));
+  return { areas: rows, pmo_areas: rows.filter((r) => r.key.startsWith("pmo_")) };
+};
+
+/** PMO-15 (migration 9614): the connector registry mock. Same contract as the API: each
+ * connector carries a live probe; the effective state is probe-derived until an admin
+ * sets one explicitly (admin_set), and a capability absent from the database stays
+ * pending/unmerged_dependency even if an admin stored another state (the stored state
+ * takes effect once the capability is present). */
+type PmoMockConnector = { key: string; kind: string; display_name_en: string; display_name_ar: string; source_pr: number | null; source_ref: string | null; state: string; health: string; error_code: string | null; error_message: string | null; error_since: string | null; last_seen_at: string | null; sort_order: number; updated_at: string; probe_present: boolean; admin_set?: boolean };
+const pmoConnectors: PmoMockConnector[] = [
+  { key: 'erp', kind: 'erp', display_name_en: 'ERP', display_name_ar: 'نظام تخطيط الموارد', source_pr: 3862, source_ref: 'integration_links (#3862)', state: 'pending', health: 'unknown', error_code: 'unmerged_dependency', error_message: 'The ERP integration capability is not present in this database yet.', error_since: '2026-12-15T00:00:00.000Z', last_seen_at: null, sort_order: 10, updated_at: '2026-12-15T00:00:00.000Z', probe_present: true },
+  { key: 'dashboard', kind: 'erp_screens', display_name_en: 'Dashboard (ERP screens)', display_name_ar: 'لوحة التحكم (شاشات النظام)', source_pr: 3784, source_ref: 'ERP screens (#3784), web-only; state set by a settings admin', state: 'pending', health: 'unknown', error_code: 'unmerged_dependency', error_message: 'The ERP screens are not confirmed present yet; a settings admin confirms them here.', error_since: '2026-12-15T00:00:00.000Z', last_seen_at: null, sort_order: 20, updated_at: '2026-12-15T00:00:00.000Z', probe_present: false },
+  { key: 'connect', kind: 'connect', display_name_en: 'Connect', display_name_ar: 'الاتصال', source_pr: 3813, source_ref: 'Connect (#3812, #3813, #3814)', state: 'pending', health: 'unknown', error_code: 'unmerged_dependency', error_message: 'The Connect capability is not present in this database yet.', error_since: '2026-12-15T00:00:00.000Z', last_seen_at: null, sort_order: 30, updated_at: '2026-12-15T00:00:00.000Z', probe_present: true },
+  { key: 'mobile', kind: 'mobile', display_name_en: 'Mobile', display_name_ar: 'الجوال', source_pr: 3856, source_ref: 'Mobile (#3856); connect-mobile devices/push/sync', state: 'pending', health: 'unknown', error_code: 'unmerged_dependency', error_message: 'The mobile capability is not present in this database yet.', error_since: '2026-12-15T00:00:00.000Z', last_seen_at: null, sort_order: 40, updated_at: '2026-12-15T00:00:00.000Z', probe_present: true },
+  { key: 'odata_bi', kind: 'odata', display_name_en: 'OData / BI feed', display_name_ar: 'تغذية البيانات', source_pr: 3849, source_ref: 'OData/BI feed (#3849)', state: 'pending', health: 'unknown', error_code: 'unmerged_dependency', error_message: 'The OData/BI feed capability is not present in this database yet.', error_since: '2026-12-15T00:00:00.000Z', last_seen_at: null, sort_order: 50, updated_at: '2026-12-15T00:00:00.000Z', probe_present: false },
+];
+const pmoConnectorView = (c: PmoMockConnector) => {
+  const { admin_set, ...rest } = c;
+  if (c.key === 'dashboard') return rest.state === 'pending' && rest.error_code === 'unmerged_dependency' ? { ...rest, error_code: 'missing_erp_contract' } : rest;
+  if (!c.probe_present) return { ...rest, state: 'pending', health: 'unknown', error_code: 'unmerged_dependency', error_message: `The ${c.display_name_en} capability is not present in this database yet.` };
+  if (admin_set) return rest;
+  if (c.key === 'erp') return { ...rest, state: 'not_configured', health: 'unknown', error_code: 'not_configured', error_message: 'ERP integration is present but no integration link is configured.' };
+  return { ...rest, state: 'active', health: 'ok', error_code: null, error_message: null, error_since: null, last_seen_at: new Date().toISOString() };
+};
+const pmoConnectorsView = () => pmoConnectors.map(pmoConnectorView);
+const PMO_WIRING_MODULES = [
+  { key: 'entry', title: 'PMO entry + portfolio dashboard', pr: 3870, migration: 11614, status: 'verified', detail: 'All 2 probes exist in this database.', evidence: 'portfolio_insight_json(), portfolio_exceptions_json()' },
+  { key: 'demand', title: 'Intake + scoring + funding + scenarios', pr: 3863, migration: 9612, status: 'pending', detail: 'None of its 3 probes exist in this database yet.', evidence: 'Missing: pmo_demands, pmo_demand_scores, pmo_funding_scenarios' },
+  { key: 'gates', title: 'Stage gates + decision rights + maturity ladder', pr: 3871, migration: 9795, status: 'pending', detail: 'None of its 2 probes exist in this database yet.', evidence: 'Missing: pmo_stage_gate_definitions, pmo_stage_gate_decisions' },
+  { key: 'allocation', title: 'Allocation + skills + levelling + request-and-commit', pr: 3868, migration: 9647, status: 'pending', detail: 'None of its 2 probes exist in this database yet.', evidence: 'Missing: pmo_allocations, pmo_allocation_simulations' },
+  { key: 'risk', title: 'Cross-project risk response + aggregation', pr: 3869, migration: 9794, status: 'pending', detail: 'None of its 2 probes exist in this database yet.', evidence: 'Missing: pmo_risk_responses, pmo_risk_exposure_snapshots' },
+  { key: 'wbs', title: 'WBS + what-if + resource-levelled scheduling', pr: 3873, migration: 9648, status: 'pending', detail: 'None of its 3 probes exist in this database yet.', evidence: 'Missing: pmo_wbs_nodes, pmo_wbs_dependencies, pmo_schedule_runs' },
+  { key: 'finance', title: 'Finance (funding + currencies + CapEx/OpEx + ledger)', pr: 3872, migration: 9613, status: 'pending', detail: 'None of its 3 probes exist in this database yet.', evidence: 'Missing: pmo_funding_sources, pmo_ledger_entries, pmo_fx_rates' },
+  { key: 'reports', title: 'Reports (metrics dictionary + OData v4 + scheduled)', pr: 3874, migration: 9649, status: 'pending', detail: 'None of its 2 probes exist in this database yet.', evidence: 'Missing: pmo_report_runs, pmo_reports_state()' },
+  { key: 'exports', title: 'Export (site PDF package + bulk export)', pr: 3866, migration: 9630, status: 'pending', detail: 'None of its 1 probes exist in this database yet.', evidence: 'Missing: pmo_export_settings_json()' },
+  { key: 'benefits', title: 'Benefits realization (BRM)', pr: 3864, migration: 9628, status: 'pending', detail: 'None of its 1 probes exist in this database yet.', evidence: 'Missing: benefits_realization_rules()' },
+  { key: 'contracts', title: 'Contract lifecycle', pr: 3867, migration: 9636, status: 'pending', detail: 'None of its 2 probes exist in this database yet.', evidence: 'Missing: pmo_contracts, pmo_contract_events' },
+  { key: 'pmo_type', title: 'PMO type + admin settings', pr: 3865, migration: 9629, status: 'pending', detail: 'None of its 2 probes exist in this database yet.', evidence: 'Missing: pmo_type_get(), pmo_types_all()' },
+  { key: 'erp_silence', title: 'ERP verification fixes (alert muting)', pr: 3862, migration: 9793, status: 'verified', detail: 'All 2 probes exist in this database.', evidence: 'integration_links, integration_links_json()' },
+];
+const PMO_WIRING_LINKS = [
+  { key: 'entry->demand', from: 'entry', to: 'demand', via: 'The entry page opens the intake of the picked project/site.', status: 'pending', detail: 'Waiting on the unverified end (entry: verified, demand: pending).', evidence: 'entry: verified; demand: pending', flow_proven: false, flow_rows: null as number | null },
+  { key: 'demand->gates', from: 'demand', to: 'gates', via: 'An approved demand enters the first stage gate (idea) of the same site.', status: 'pending', detail: 'Waiting on the unverified end (demand: pending, gates: pending).', evidence: 'demand: pending; gates: pending', flow_proven: false, flow_rows: null as number | null },
+  { key: 'gates->allocation', from: 'gates', to: 'allocation', via: 'A gate decision to go releases the allocation request of the same site.', status: 'pending', detail: 'Waiting on the unverified end (gates: pending, allocation: pending).', evidence: 'gates: pending; allocation: pending', flow_proven: false, flow_rows: null as number | null },
+  { key: 'allocation->wbs', from: 'allocation', to: 'wbs', via: 'Committed allocations feed the WBS effort and skill of the same site.', status: 'pending', detail: 'Waiting on the unverified end (allocation: pending, wbs: pending).', evidence: 'allocation: pending; wbs: pending', flow_proven: false, flow_rows: null as number | null },
+  { key: 'wbs->finance', from: 'wbs', to: 'finance', via: 'WBS work packages carry the cost class the finance ledger reconciles.', status: 'pending', detail: 'Waiting on the unverified end (wbs: pending, finance: pending).', evidence: 'wbs: pending; finance: pending', flow_proven: false, flow_rows: null as number | null },
+  { key: 'finance->risk', from: 'finance', to: 'risk', via: 'Funding and ledger gaps surface as cross-project risk exposure.', status: 'pending', detail: 'Waiting on the unverified end (finance: pending, risk: pending).', evidence: 'finance: pending; risk: pending', flow_proven: false, flow_rows: null as number | null },
+  { key: 'risk->reports', from: 'risk', to: 'reports', via: 'Risk exposure snapshots feed the metrics dictionary and the scheduled reports.', status: 'pending', detail: 'Waiting on the unverified end (risk: pending, reports: pending).', evidence: 'risk: pending; reports: pending', flow_proven: false, flow_rows: null as number | null },
+  { key: 'reports->exports', from: 'reports', to: 'exports', via: 'A scheduled report run is what the site PDF package exports.', status: 'pending', detail: 'Waiting on the unverified end (reports: pending, exports: pending).', evidence: 'reports: pending; exports: pending', flow_proven: false, flow_rows: null as number | null },
+  { key: 'exports->contracts', from: 'exports', to: 'contracts', via: 'The exported package carries the contract state (expiry, renewal) of the site.', status: 'pending', detail: 'Waiting on the unverified end (exports: pending, contracts: pending).', evidence: 'exports: pending; contracts: pending', flow_proven: false, flow_rows: null as number | null },
+  { key: 'contracts->benefits', from: 'contracts', to: 'benefits', via: 'A contract delivers the benefits registered against the same site.', status: 'pending', detail: 'Waiting on the unverified end (contracts: pending, benefits: pending).', evidence: 'contracts: pending; benefits: pending', flow_proven: false, flow_rows: null as number | null },
+  { key: 'benefits->pmo_type', from: 'benefits', to: 'pmo_type', via: 'Benefit reviews follow the governance of the current PMO type setting.', status: 'pending', detail: 'Waiting on the unverified end (benefits: pending, pmo_type: pending).', evidence: 'benefits: pending; pmo_type: pending', flow_proven: false, flow_rows: null as number | null },
+];
+const pmoConnectorIsGap = (c: { state: string; health: string; error_code: string | null }) =>
+  Boolean(c.error_code) || c.state === 'paused' || c.state === 'down' || c.health !== 'ok';
+const pmoGaps = () => PMO_WIRING_MODULES.filter((m) => m.status !== 'verified').length
+  + PMO_WIRING_LINKS.filter((l) => l.status !== 'verified').length
+  + pmoConnectorsView().filter(pmoConnectorIsGap).length;
+const pmoWiringChecks: { id: string; checked_at: string; checked_by: string | null; kind: string; item_key: string; status: string; detail: string; evidence: string }[] = [];
+const pmoWiringView = () => ({ checked_at: new Date().toISOString(), modules: PMO_WIRING_MODULES, links: PMO_WIRING_LINKS, connectors: pmoConnectorsView(), gaps: pmoGaps() });
+const pmoErrorStatesView = () => {
+  const errors = [
+    ...PMO_WIRING_MODULES.filter((m) => m.status !== 'verified').map((m) => ({ scope: 'module', key: m.key, title: m.title, code: m.status === 'pending' ? 'unmerged_dependency' : 'data_unavailable', message: m.detail, pr: m.pr })),
+    ...PMO_WIRING_LINKS.filter((l) => l.status !== 'verified').map((l) => ({ scope: 'link', key: l.key, title: l.key, code: l.status === 'pending' ? 'unmerged_dependency' : 'data_unavailable', message: l.detail, pr: null })),
+    ...pmoConnectorsView().filter(pmoConnectorIsGap).map((c) => ({ scope: 'connector', key: c.key, title: c.display_name_en, title_ar: c.display_name_ar, code: c.error_code ?? (c.state === 'down' || c.health === 'down' ? 'connector_down' : 'data_unavailable'), message: c.error_message ?? `Connector is ${c.state} with health ${c.health}.`, pr: null })),
+  ];
+  return {
+    unavailable: errors.length > 0,
+    dashboard_rule: 'Show data-unavailable, never zero, for any module, link or connector that is not verified.',
+    gaps: pmoGaps(),
+    errors,
+  };
+};
 /** PMO bundle J-3 (contracts 0.15.9680-0.15.9686): the baseline and measurement mock state. */
 interface PmoBaselineEntry { site_id: string; milestone_code: string; baseline_date: string | null }
 interface PmoBaselineCostRow { site_id: string; currency: string; planned_cost: number }
@@ -1081,6 +1222,56 @@ const pbStatus = () => ({
 });
 
 const savedAiAnswers: { id: string; title: string; question: string; answer: string; sources: { entity: string; id: string; display: string }[]; ai_call_id: string | null; created_at: string }[] = [];
+/**
+ * PMO bundle J-4 (contracts 0.15.9690-0.15.9699): the PMO-features mock state.
+ * The settings document, the live dependency record, and the programmes.
+ */
+const PF = () => (C() as ReturnType<typeof C> & { pmoFeatures?: {
+  settings: {
+    version: number; programmes: { enabled: boolean; rollup_enabled: boolean; require_sponsor_on_active: boolean; require_benefits_owner_on_close: boolean }; dependencies: { board_enabled: boolean };
+    change_control: { require_ccb_decision: boolean; enforcement_enabled: boolean; plc_change_enabled: boolean; plc_kill_switch: boolean; plc_require_all_impacts: boolean; plc_new_baseline_on_approval: boolean; plc_retain_previous_baseline: boolean; plc_requester_cannot_approve: boolean; plc_mandatory_gate_feasibility: boolean; plc_feasibility_evidence_required: boolean; plc_updated_rationale_required: boolean; plc_stop_blocks_gate: boolean };
+    monte_carlo: { enabled: boolean; iterations: number; confidence_pct: number };
+    optimization: { enabled: boolean }; capacity: { heatmap_enabled: boolean; forecast_horizon_weeks: number };
+    ai: { forecast_enabled: boolean; assistant_enabled: boolean }; stakeholders: { enabled: boolean };
+    audit: { packages_enabled: boolean }; roadmap: { enabled: boolean };
+    lessons: { mandatory_at_gate: boolean; mandatory_at_closure: boolean; auto_suggest_enabled: boolean };
+    benefits: { rollup_enabled: boolean }; comments: { enabled: boolean };
+    documents: { controlled_enabled: boolean }; portal: { enabled: boolean };
+    updated_at: string | null; updated_by: string | null;
+  };
+  refs: { key: string; carrier: string; present: boolean; note: string }[];
+  programmes: { id: string; portfolio_id: string; code: string; name_en: string; name_ar: string | null; status: string; project_count: number; created_at: string }[];
+} }).pmoFeatures ??= {
+  settings: {
+    version: 0, programmes: { enabled: false, rollup_enabled: false, require_sponsor_on_active: false, require_benefits_owner_on_close: false }, dependencies: { board_enabled: false },
+    change_control: { require_ccb_decision: true, enforcement_enabled: false, plc_change_enabled: false, plc_kill_switch: false, plc_require_all_impacts: true, plc_new_baseline_on_approval: true, plc_retain_previous_baseline: true, plc_requester_cannot_approve: true, plc_mandatory_gate_feasibility: true, plc_feasibility_evidence_required: true, plc_updated_rationale_required: true, plc_stop_blocks_gate: true },
+    monte_carlo: { enabled: false, iterations: 2000, confidence_pct: 80 },
+    optimization: { enabled: false }, capacity: { heatmap_enabled: false, forecast_horizon_weeks: 8 },
+    ai: { forecast_enabled: false, assistant_enabled: false }, stakeholders: { enabled: false },
+    audit: { packages_enabled: false }, roadmap: { enabled: false },
+    lessons: { mandatory_at_gate: false, mandatory_at_closure: false, auto_suggest_enabled: true },
+    benefits: { rollup_enabled: false }, comments: { enabled: false },
+    documents: { controlled_enabled: false }, portal: { enabled: false },
+    updated_at: null, updated_by: null,
+  },
+  refs: [
+    { key: "j1_projects", carrier: "J-1 projects", present: false, note: "The project object lives in bundle J-1; before it merges, programme rollups record unavailable_until_j1." },
+    { key: "j1_portfolios", carrier: "J-1 portfolios", present: false, note: "The portfolio object lives in bundle J-1." },
+    { key: "j1_benefit_reviews", carrier: "J-1 benefit reviews", present: false, note: "Benefit reviews live in bundle J-1; the benefits rollup aggregates them." },
+    { key: "j1_benefit_goal_links", carrier: "J-1 benefit-goal links", present: false, note: "Benefit-to-goal links live in bundle J-1." },
+    { key: "dep_links_3722", carrier: "PR #3722 task links", present: false, note: "Typed task links; the dependency vocabulary (FS/SS/FF/SF) reuses it." },
+    { key: "schedule_risk_feed", carrier: "PR #3393 per-site Monte Carlo", present: false, note: "The per-site Monte Carlo feed for portfolio-level runs." },
+    { key: "capacity_plan_1550", carrier: "PR #1550 person capacity", present: false, note: "The capacity plan that feeds heatmaps and forecasts." },
+    { key: "ai_ask_3799", carrier: "PR #3799 AI ask", present: false, note: "The AI ask endpoint the PMO assistant links to." },
+    { key: "retention_2928", carrier: "PR #2928 retention", present: false, note: "The audit-log archive that retention packages cite." },
+    { key: "what_if_1933", carrier: "PR #1933 what-if", present: false, note: "What-if scenarios that portfolio scenarios link to." },
+    { key: "benefits_register_3864", carrier: "PR #3864 benefits register", present: false, note: "The benefits register the rollup reads." },
+    { key: "bundle_j2", carrier: "Bundle J-2", present: false, note: "Audit and gates, built in parallel." },
+    { key: "bundle_j3", carrier: "Bundle J-3", present: false, note: "Baselines and actuals (H-08), built in parallel." }
+  ],
+  programmes: [],
+};
+
 
 // API performance measurement (9612): settings, per-route percentiles and one open N+1 alert.
 const apiPerfState = {
@@ -5172,6 +5363,34 @@ http.get(`${B}/settings/notifications-module`, () => { const g = needAdmin(); if
     C().sessions = C().sessions.filter((x) => !rows.includes(x)); save();
     return HttpResponse.json({ user: ref(rows[0]?.emp ?? '1001'), revoked_count: rows.length });
   }),
+  http.get(`${B}/settings/pmo-exports`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ default_format: 'pdf', pdf_orientation: 'portrait', site_row_cap: 1500, bulk_max_sites: 50, include_cover: true, notify_on_done: false, updated_at: null, updated_by: null, version: 1, can_edit: true }); }),
+  http.put(`${B}/settings/pmo-exports`, async ({ request }) => { const g = needAdmin(); if (g) return g; const b = await body<Record<string, unknown>>(request); return HttpResponse.json({ ...b, updated_at: new Date().toISOString(), updated_by: null, version: 2, can_edit: true }); }),
+  http.post(`${B}/pmo/exports/site-package`, async ({ request }) => { const g = guard(); if (g) return g; const b = await body<{ site_id: string; format?: string }>(request); return HttpResponse.json({ id: '00000000-0000-4000-8000-0000000000b1', kind: 'pmo_export', export_kind: 'site_package', format: b.format ?? 'pdf', parts: ['tasks'], site_id: b.site_id, site_code: 'S-001', status: 'queued', progress: 0, row_count: null, created_at: new Date().toISOString(), finished_at: null, expires_at: null }, { status: 202 }); }),
+  http.post(`${B}/pmo/exports/bulk`, async ({ request }) => { const g = guard(); if (g) return g; const b = await body<{ site_ids: string[]; format?: string }>(request); return HttpResponse.json({ id: '00000000-0000-4000-8000-0000000000b2', kind: 'pmo_export', export_kind: 'bulk', format: b.format ?? 'pdf', parts: ['tasks'], site_ids: b.site_ids, skipped: [], status: 'queued', progress: 0, row_count: null, created_at: new Date().toISOString(), finished_at: null, expires_at: null }, { status: 202 }); }),
+  http.get(`${B}/pmo/exports`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: [], page: { limit: 50, next_cursor: null } }); }),
+  http.get(`${B}/pmo-integration/connectors`, () => { const g = guard(); if (g) return g; return HttpResponse.json(pmoConnectorsView()); }),
+  http.patch(`${B}/pmo-integration/connectors/:key`, async ({ params, request }) => {
+    const g = needAdmin(); if (g) return g;
+    const c = pmoConnectors.find((x) => x.key === params.key); if (!c) return problem(404, 'not_found', 'Unknown connector');
+    const b = await body<{ state?: string; health?: string; error_code?: string | null; error_message?: string | null; reason?: string }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    if (!['pending', 'active', 'paused', 'down', 'not_configured'].includes(b.state ?? '')) return problem(422, 'validation', 'Unknown connector state');
+    if (!['ok', 'degraded', 'down', 'unknown'].includes(b.health ?? '')) return problem(422, 'validation', 'Unknown connector health');
+    if (b.error_code != null && !['unmerged_dependency', 'connector_down', 'missing_erp_contract', 'data_unavailable', 'not_configured'].includes(b.error_code)) return problem(422, 'validation', 'Unknown connector error code');
+    if (b.state === 'active' && b.health === 'ok' && b.error_code) return problem(422, 'validation', 'An active and healthy connector carries no error');
+    if (b.error_code && !(b.error_message ?? '').trim()) return problem(422, 'validation', 'An error message is required with an error code');
+    c.state = b.state as PmoMockConnector['state']; c.health = b.health as PmoMockConnector['health'];
+    c.error_code = b.error_code ?? null; c.error_message = b.error_code ? (b.error_message ?? null) : null;
+    c.error_since = c.error_code ? (c.error_since ?? new Date().toISOString()) : null;
+    if (c.state === 'active') c.last_seen_at = new Date().toISOString();
+    c.updated_at = new Date().toISOString();
+    c.admin_set = true;
+    return HttpResponse.json(pmoConnectorView(c));
+  }),
+  http.get(`${B}/pmo-integration/wiring`, () => { const g = guard(); if (g) return g; return HttpResponse.json(pmoWiringView()); }),
+  http.post(`${B}/pmo-integration/wiring/verify`, () => { const g = guard(); if (g) return g; const at = new Date().toISOString(); for (const m of PMO_WIRING_MODULES) pmoWiringChecks.unshift({ id: `chk-${pmoWiringChecks.length}`, checked_at: at, checked_by: null, kind: 'module', item_key: m.key, status: m.status, detail: m.detail, evidence: m.evidence }); for (const l of PMO_WIRING_LINKS) pmoWiringChecks.unshift({ id: `chk-${pmoWiringChecks.length}`, checked_at: at, checked_by: null, kind: 'link', item_key: l.key, status: l.status, detail: l.detail, evidence: l.evidence }); return HttpResponse.json(pmoWiringView()); }),
+  http.get(`${B}/pmo-integration/wiring/checks`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: pmoWiringChecks.slice(0, 100) }); }),
+  http.get(`${B}/pmo-integration/error-states`, () => { const g = guard(); if (g) return g; return HttpResponse.json(pmoErrorStatesView()); }),
   // ------------------------------------------------------------------ pmo baseline (PMO bundle J-3, contracts 0.15.9680-0.15.9686)
   http.get(`${B}/pmo-baseline/status`, () => { const g = guard(); if (g) return g; return HttpResponse.json(pbStatus()); }),
   http.get(`${B}/pmo-baseline/versions`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ versions: [...PB().versions].reverse() }); }),
@@ -5453,6 +5672,173 @@ http.get(`${B}/settings/notifications-module`, () => { const g = needAdmin(); if
     };
     return HttpResponse.json(askView(), tag(askState.version));
   }),
+  // ------------------------------------------------------------------ PMO bundle J-2 (contracts 0.15.9670-0.15.9677): the path and automation
+  http.get(`${B}/settings/pmo-path`, () => { const g = needAdmin(); if (g) return g; const j = PP().settings; return HttpResponse.json(j, tag(j.version)); }),
+  http.put(`${B}/settings/pmo-path`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<Record<string, unknown> & { reason?: string }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const s = PP().settings; const p = ver(request, s.version); if (p) return p;
+    const merge = (base: Record<string, unknown>, patch: Record<string, unknown>): Record<string, unknown> => {
+      const out = { ...base };
+      for (const [k, v] of Object.entries(patch)) {
+        if (v !== null && typeof v === 'object' && !Array.isArray(v) && base[k] !== null && typeof base[k] === 'object' && !Array.isArray(base[k])) out[k] = merge(base[k] as Record<string, unknown>, v as Record<string, unknown>);
+        else out[k] = v;
+      }
+      return out;
+    };
+    const { reason, ...patch } = b;
+    void reason;
+    const next = merge(s as unknown as Record<string, unknown>, patch) as unknown as typeof s;
+    next.version = s.version + 1;
+    (PP() as { settings: typeof s }).settings = next;
+    return HttpResponse.json({ settings: next, version: next.version }, tag(next.version));
+  }),
+  http.get(`${B}/pmo/path/metrics`, () => { const g = guard(); if (g) return g; return HttpResponse.json(PP().metrics); }),
+  // ISDP-01 rollout plan (9799): off by default in the mock, like the real settings document.
+  http.get(`${B}/settings/rollout-plan`, () => { const g = guard(); if (g) return g;
+    return HttpResponse.json({ settings: { enabled: false,
+      import: { max_lines: 5000, require_source_hash: true, allow_unmatched_sites: false, duplicate_policy: 'reject' },
+      generation: { create_task_instances: true, create_wbs_nodes: true, require_wbs_enabled: true,
+        update_planned_dates: true, never_touch_done: true, hide_removed_lines: false },
+      approval: { require_approval: true, separation_of_duties: true, ai_draft_requires_human: true },
+      notifications: { notify_on_preview: true, notify_on_approved: true, notify_on_applied: true,
+        notify_project_members: true, notify_system_admins: true },
+      ai: { enabled: false, draft_only: true }, dashboard: { show_in_pmo: true },
+      retention: { keep_versions: 20 } }, version: 1, updated_at: null }, tag(1)); }),
+  http.put(`${B}/settings/rollout-plan`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<Record<string, unknown> & { reason?: string }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const { reason, ...patch } = b; void reason;
+    return HttpResponse.json({ settings: patch, version: 2 }, tag(2));
+  }),
+  http.get(`${B}/pmo/rollout-plans`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: [] }); }),
+  http.get(`${B}/pmo/rollout-plans/metrics`, () => { const g = guard(); if (g) return g;
+    return HttpResponse.json({ plans_by_status: {}, lines: 0, generated_tasks: 0, generated_wbs_nodes: 0, error_lines: 0 }); }),
+  http.get(`${B}/pmo/ticks`, () => { const g = guard(); if (g) return g; return HttpResponse.json(ppTicks()); }),
+  http.get(`${B}/pmo/portfolio-reviews`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ reviews: PP().reviews }); }),
+  http.post(`${B}/pmo/portfolio-reviews/:id/decide`, async ({ request, params }) => {
+    const g = guard(); if (g) return g;
+    const body = await request.json() as { outcome: string; rationale: string; conditions?: string | null };
+    const r = PP().reviews.find((x) => x.id === params.id);
+    if (!r) return HttpResponse.json({ error: "not_found" }, { status: 404 });
+    if (r.status === "decided") return HttpResponse.json({ error: "already_decided" }, { status: 422 });
+    r.status = "decided"; r.outcome = body.outcome; r.rationale = body.rationale;
+    r.conditions = body.conditions ?? null; r.decided_at = new Date().toISOString();
+    return HttpResponse.json(r);
+  }),
+  http.post(`${B}/pmo/ticks/run-all`, async () => {
+    const g = needAdmin(); if (g) return g;
+    const ran = PP().ticks.filter((t) => t.enabled);
+    for (const t of ran) { t.last_run_at = new Date().toISOString(); t.last_result = { ran: 1 }; }
+    return HttpResponse.json({ date: TODAY, ran: ran.length, done: ran.length, skipped: 0, errors: 0, ticks: ran.map((t) => ({ tick: t.code, status: 'done', result: { ran: 1 } })) });
+  }),
+  http.post(`${B}/pmo/ticks/:code/run`, async ({ params }) => {
+    const g = needAdmin(); if (g) return g;
+    const t = PP().ticks.find((x) => x.code === params.code);
+    if (!t) return problem(422, 'validation_failed', 'Unknown tick');
+    if (!t.enabled) return HttpResponse.json({ tick: t.code, status: 'skipped', reason: 'tick_disabled' });
+    t.last_run_at = new Date().toISOString(); t.last_result = { ran: 1 };
+    return HttpResponse.json({ tick: t.code, status: 'done', result: { ran: 1 } });
+  }),
+  http.post(`${B}/pmo/ticks/:code/enable`, async ({ request, params }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ reason?: string; enabled?: boolean }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    const t = PP().ticks.find((x) => x.code === params.code);
+    if (!t) return problem(422, 'validation_failed', 'Unknown tick');
+    if (typeof b.enabled !== 'boolean') return fields({ path: '/enabled', code: 'required' });
+    t.enabled = b.enabled;
+    return HttpResponse.json({ code: t.code, enabled: t.enabled });
+  }),
+  http.get(`${B}/pmo/automation/kinds`, () => { const g = guard(); if (g) return g; return HttpResponse.json(ppKinds()); }),
+  http.get(`${B}/pmo/automation/flows`, () => { const g = guard(); if (g) return g; return HttpResponse.json(ppFlows()); }),
+  http.post(`${B}/pmo/automation/flows`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ reason?: string; kind?: string; code?: string; name_en?: string; name_ar?: string; actions?: Record<string, unknown>[] }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    if (b.kind !== 'gate_decided' && b.kind !== 'demand_accepted') return fields({ path: '/kind', code: 'invalid' });
+    if (!/^[a-z0-9][a-z0-9-]{1,60}$/.test(b.code ?? '')) return fields({ path: '/code', code: 'invalid' });
+    if (PP().flows.some((f) => f.code === b.code)) return problem(409, 'duplicate', 'A flow with this code exists.');
+    if (!Array.isArray(b.actions) || b.actions.length < 1 || b.actions.length > 10) return fields({ path: '/actions', code: 'invalid' });
+    const row: PmoPathFlowRow = { id: crypto.randomUUID(), code: b.code!, name_en: b.name_en ?? '', name_ar: b.name_ar ?? '', kind: b.kind, trigger: { kind: 'pmo_event', event: b.kind }, actions: b.actions, enabled: false, version: 1, created_at: new Date().toISOString(), updated_at: new Date().toISOString() };
+    PP().flows.push(row);
+    PP().metrics.automation_flows = PP().flows.length;
+    return HttpResponse.json(row, { status: 201 });
+  }),
+  http.post(`${B}/pmo/automation/flows/:id/enable`, async ({ request, params }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ reason?: string; enabled?: boolean }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    const f = PP().flows.find((x) => x.id === params.id);
+    if (!f) return problem(404, 'not_found', 'No such flow.');
+    if (typeof b.enabled !== 'boolean') return fields({ path: '/enabled', code: 'required' });
+    f.enabled = b.enabled; f.version += 1; f.updated_at = new Date().toISOString();
+    PP().metrics.automation_flows_enabled = PP().flows.filter((x) => x.enabled).length;
+    return HttpResponse.json({ id: f.id, code: f.code, enabled: f.enabled, version: f.version });
+  }),
+  http.post(`${B}/pmo/automation/emit`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ kind?: string; subject?: Record<string, unknown> }>(request);
+    if (b.kind !== 'gate_decided' && b.kind !== 'demand_accepted') return fields({ path: '/kind', code: 'invalid' });
+    const enabled = PP().flows.filter((f) => f.enabled && f.kind === b.kind);
+    const fired = enabled.length > 0 ? enabled.length : 0;
+    PP().metrics.automation_fires += fired;
+    return HttpResponse.json({ kind: b.kind, flows: enabled.length, fired, notified: fired, errors: [] });
+  }),
+  http.get(`${B}/pmo/governance/types`, () => { const g = guard(); if (g) return g; return HttpResponse.json(ppGovernance()); }),
+  http.get(`${B}/pmo/approval-areas`, () => { const g = guard(); if (g) return g; return HttpResponse.json(ppAreas()); }),
+  http.get(`${B}/pmo/settlements`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ settlements: PP().settlements }); }),
+  http.post(`${B}/pmo/settlements/:id/settle`, async ({ request, params }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ reason?: string; amount?: number; currency?: string }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    const s = PP().settlements.find((x) => x.id === params.id);
+    if (!s) return problem(404, 'not_found', 'No such settlement.');
+    if (s.status !== 'pending') return fields({ path: '/status', code: 'invalid' });
+    if (typeof b.amount !== 'number' || b.amount <= 0) return fields({ path: '/amount', code: 'invalid' });
+    if (!/^[A-Z]{3}$/.test(b.currency ?? '')) return fields({ path: '/currency', code: 'invalid' });
+    s.status = 'settled'; s.amount = b.amount; s.currency = b.currency!; s.settled_at = new Date().toISOString(); s.version += 1;
+    PP().metrics.settlements_by_status = { ...PP().metrics.settlements_by_status, pending: (PP().metrics.settlements_by_status.pending ?? 1) - 1, settled: (PP().metrics.settlements_by_status.settled ?? 0) + 1 };
+    return HttpResponse.json({ id: s.id, allocation_id: s.allocation_id, status: 'settled', amount: s.amount, currency: s.currency });
+  }),
+  http.get(`${B}/pmo/gate-due`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ dues: PP().dues, late_threshold_days: PP().settings.gates.late_threshold_days }); }),
+  http.get(`${B}/pmo/reconciliation-runs`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ runs: PP().recRuns }); }),
+  // ------------------------------------------------------------------ PMO features (bundle J-4, contracts 0.15.9690-0.15.9699)
+  http.get(`${B}/settings/pmo-features`, () => { const g = guard(); if (g) return g; return HttpResponse.json(PF().settings); }),
+  http.put(`${B}/settings/pmo-features`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ reason?: string; version?: number; programmes?: object; dependencies?: object; change_control?: object; monte_carlo?: object; optimization?: object; capacity?: object; ai?: object; stakeholders?: object; audit?: object; roadmap?: object; lessons?: object; benefits?: object; comments?: object; documents?: object; portal?: object }>(request);
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required');
+    const s = PF();
+    if (typeof b.version === 'number' && b.version !== s.settings.version) return problem(412, 'precondition_failed', 'The settings changed since you loaded them');
+    for (const sec of ['programmes', 'dependencies', 'change_control', 'monte_carlo', 'optimization', 'capacity', 'ai', 'stakeholders', 'audit', 'roadmap', 'lessons', 'benefits', 'comments', 'documents', 'portal'] as const) {
+      if (b[sec]) (s.settings as unknown as Record<string, object>)[sec] = { ...(s.settings as unknown as Record<string, object>)[sec], ...(b[sec] as object) };
+    }
+    s.settings.version += 1;
+    s.settings.updated_at = new Date().toISOString();
+    return HttpResponse.json(s.settings);
+  }),
+  http.get(`${B}/pmo-features/governance/settings`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ settings: { enabled: false, currency: 'USD', discount_rate_pct: 8, hurdle_rate_pct: 10, require_red_narrative: true, red_narrative_min_chars: 80, tolerance_defaults: { cost_pct: 10, schedule_days: 10, scope_pct: 5, benefit_pct: 10, risk_exposure_pct: 15 }, escalation_roles: ['sponsor', 'programme_manager', 'pmo_lead'] }, version: 1, updated_at: null }); }),
+  http.put(`${B}/pmo-features/governance/settings`, async ({ request }) => { const g = needAdmin(); if (g) return g; const b = await body<{ settings?: object; reason?: string; version?: number }>(request); if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required'); return HttpResponse.json({ settings: b.settings, version: (b.version ?? 1) + 1, updated_at: new Date().toISOString() }); }),
+  http.get(`${B}/pmo-features/plc-change/settings`, () => { const g = guard(); if (g) return g; const cc = PF().settings.change_control; return HttpResponse.json({ items: ['PLC-072', 'PLC-073'], settings: { plc_change_enabled: cc.plc_change_enabled, plc_kill_switch: cc.plc_kill_switch, plc_require_all_impacts: true, plc_new_baseline_on_approval: true, plc_retain_previous_baseline: true, plc_requester_cannot_approve: true, plc_mandatory_gate_feasibility: true, plc_feasibility_evidence_required: true, plc_updated_rationale_required: true, plc_stop_blocks_gate: true } }); }),
+  http.post(`${B}/pmo-features/plc-change/assess`, async ({ request }) => { const g = guard(); if (g) return g; const cc = PF().settings.change_control; if (!cc.plc_change_enabled || cc.plc_kill_switch) return problem(422, 'validation_failed', 'PLC change/feasibility assessment is disabled in the stored settings (PLC-072/073)'); const b = await body<{ approved?: boolean; current_baseline_version?: number; gate_mandatory?: boolean; review?: { verdict?: string } | null }>(request); if (b.gate_mandatory && !b.review) return problem(422, 'validation_failed', 'feasibility is re-reviewed at every mandatory gate before it proceeds (PLC-073)'); return HttpResponse.json({ items: ['PLC-072', 'PLC-073'], changeAssessed: true, newBaselineVersion: b.approved ? (b.current_baseline_version ?? 1) + 1 : null, previousBaselineVersion: b.current_baseline_version ?? 1, feasibilityVerdict: b.review?.verdict ?? null, gateMayProceed: b.review?.verdict !== 'stop', writes: false }); }),
+  http.get(`${B}/pmo-features/refs`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ dependencies: PF().refs }); }),
+  http.get(`${B}/pmo-features/programmes`, () => { const g = guard(); if (g) return g; const s = PF(); return HttpResponse.json({ programmes: s.programmes, total: s.programmes.length }); }),
+  http.post(`${B}/pmo-features/programmes`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ portfolio_id?: string; code?: string; name_en?: string; name_ar?: string | null; reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required');
+    if (!b.portfolio_id || !(b.code ?? '').trim() || !(b.name_en ?? '').trim()) return problem(422, 'validation_failed', 'Portfolio, code and name are required');
+    const s = PF();
+    const row = { id: crypto.randomUUID(), portfolio_id: b.portfolio_id, code: (b.code ?? '').trim(), name_en: (b.name_en ?? '').trim(), name_ar: b.name_ar ?? null, status: 'draft', project_count: 0, created_at: new Date().toISOString() };
+    s.programmes.push(row);
+    return HttpResponse.json(row, { status: 201 });
+  }),
+
 ];
 
 import { SEC_LOG } from './settingsData';

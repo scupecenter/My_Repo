@@ -501,6 +501,9 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | pmo_maturity_assessments | KEEP | PMO maturity assessments (9795): governance records. |
 | pmo_gate_assurance | DELETE | PMO gate assurance register (11620): operational records. |
 | pmo_decision_register | DELETE | PMO unified decision register (11620): operational records. |
+| pmo_business_cases | DELETE | PMO business cases (11720): operational records, deleted with the sites part. |
+| pmo_readiness_assessments | DELETE | PMO readiness assessments (11720): operational records, deleted with the sites part. |
+| pmo_reprioritization_proposals | DELETE | PMO reprioritization proposals (11720): operational records, deleted with the sites part. |
 | project_members | KEEP | Who belongs to which project and each user's default project (7226): configuration, row-level security on and forced. The reset role holds SELECT and UPDATE on it for the `LOCK ... IN SHARE MODE` of the plan. |
 | project_portfolios | KEEP | Portfolios (9343): named groups of projects. Configuration, seeded empty; the rollup one layer up reads them. |
 | project_portfolio_projects | KEEP | Which project is in which portfolio (9343). Configuration with its portfolio. |
@@ -717,12 +720,69 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | attachments | Attachment records; deleted with the sites part. |
 | attachment_downloads | Attachment download register; deleted with the sites part. |
 | label_drafts | Arabic label draft queue (migration 10970); deleted with the sites part. |
+| pmo_demands | Deleted with the sites part | The demands, one open per site/requester/title. |
+| pmo_demand_scores | Deleted with the sites part | The criterion scores of the demands. |
+| pmo_funding_scenarios | Deleted with the sites part | The funding scenarios of the demands. |
+| pmo_demand_projects | Deleted with the sites part | The one project created per accepted demand. |
+| pmo_demand_project_queue | Deleted with the sites part | The demands waiting for the project object. |
+| pmo_gate_decision_deliveries | Deleted with the sites part | The delivery rows of the gate decisions. |
+| pmo_gate_execution_queue | Deleted with the sites part | The kill/hold decisions waiting for manual execution. |
+| pmo_allocations | Deleted with the sites part | The allocations. |
+| pmo_contracts | Deleted with the sites part | The contracts. |
+| pmo_risk_exposure_snapshots | LOG | The risk-exposure snapshots. |
+| pmo_ticks | KEEP | The six scheduled ticks (all off). |
+| pmo_tick_runs | LOG | The tick runs. |
+| pmo_settlements | Deleted with the sites part | The settlements linked to allocations. |
+| pmo_reconciliation_runs | LOG | The scheduled reconciliation runs. |
+| pmo_gate_due_dates | Deleted with the sites part | The gate due dates. |
+| pmo_delegation_limits | Deleted with the sites part | The financial delegation limits (9922). |
+| pmo_tolerances | Deleted with the sites part | The management-by-exception tolerances (9922). |
+| pmo_investment_appraisals | Deleted with the sites part | The NPV/IRR investment appraisals (9922). |
+| pmo_status_reports | Deleted with the sites part | The status reports with the red narrative (9922). |
+| pmo_programmes | KEEP | The programmes (configuration). |
+| pmo_programme_projects | Deleted with the sites part | Which projects sit in which programme. |
+| pmo_project_dependencies | Deleted with the sites part | The cross-project dependencies. |
+| pmo_dependency_impacts | Deleted with the sites part | The propagated impacts of dependencies. |
+| pmo_change_control_boards | KEEP | The change control boards (configuration). |
+| pmo_ccb_members | KEEP | The named members of the change control boards. |
+| pmo_change_requests | Deleted with the sites part | The change requests. |
+| pmo_change_decisions | Deleted with the sites part | The decisions on change requests. |
+| pmo_portfolio_change_log | Deleted with the sites part | The portfolio change log. |
+| pmo_monte_carlo_runs | Deleted with the sites part | The portfolio-level Monte Carlo runs. |
+| pmo_monte_carlo_inputs | Deleted with the sites part | The inputs of the Monte Carlo runs. |
+| pmo_monte_carlo_results | Deleted with the sites part | The stored P50/P80/P95 results of the Monte Carlo runs. |
+| pmo_portfolio_scenarios | Deleted with the sites part | The portfolio scenarios. |
+| pmo_scenario_projects | Deleted with the sites part | The funded projects of the portfolio scenarios. |
+| pmo_optimization_runs | Deleted with the sites part | The optimization runs and their chosen funding. |
+| pmo_capacity_heatmaps | Deleted with the sites part | The four-week capacity heatmaps. |
+| pmo_resource_forecasts | Deleted with the sites part | The future resource forecasts. |
+| pmo_ai_forecasts | Deleted with the sites part | The AI delay and cost forecasts. |
+| pmo_ai_next_actions | Deleted with the sites part | The AI next-best actions. |
+| pmo_ai_assist_calls | Deleted with the sites part | The links from the PMO assistant to ask calls. |
+| pmo_stakeholders | Deleted with the sites part | The stakeholder register. |
+| pmo_communication_plans | Deleted with the sites part | The communication plans. |
+| pmo_communication_items | Deleted with the sites part | The communication items. |
+| pmo_audit_packages | KEEP | The scheduled audit/compliance report packages (evidence). |
+| pmo_audit_package_items | KEEP | The evidence items of the audit packages. |
+| pmo_gate_evidence | Deleted with the sites part | The evidence linked to gates. |
+| pmo_roadmap_items | Deleted with the sites part | The portfolio roadmap items. |
+| pmo_roadmap_scenarios | Deleted with the sites part | The roadmap scenarios (draft date moves). |
+| pmo_roadmap_moves | Deleted with the sites part | The date moves inside roadmap scenarios. |
+| pmo_lessons | Deleted with the sites part | The lessons learned. |
+| pmo_lesson_suggestions | Deleted with the sites part | The auto-suggested lessons. |
+| pmo_portal_grants | Deleted with the sites part | The executive/funder portal grants. |
 | baseline_entries | Baseline dates per site. |
+| pmo_wiring_checks | The PMO wiring verification journal (migration 9614): deleted with the sites part. |
+| pmo_connectors | The PMO connector registry (migration 9614): deleted with the sites part; reseeds itself on the next read or write. |
 | report_alert_pending | The report alert pending clock (migration 0900): when a condition first held, per rule and target; deleted with the sites part. |
 | plan_freezes | Frozen plans (a named copy of the baseline dates). |
 | plan_freeze_rows | The frozen baseline dates per site and milestone. |
 | pmo_wbs_dependencies | WBS dependencies between work packages. |
 | pmo_wbs_nodes | WBS work packages per site. |
+| rollout_plans | Rollout plan versions per project (9799); deleted with the sites part. |
+| rollout_plan_lines | Staged network-planning lines with generated task/WBS links (9799); deleted with the sites part, before the plans. |
+| rollout_plan_events | Rollout transactional outbox (9799); deleted with the sites part, before the plans. |
+| rollout_setting_overrides | Scoped rollout settings layers (9799); configuration, kept. |
 | pmo_schedule_runs | WBS schedule simulation runs (journal only). |
 | pmo_allocations | Dated allocations (migration 9669); they follow their site. |
 | pmo_allocation_simulations | Saved allocation simulations (migration 9669); they follow their region. |
@@ -866,4 +926,12 @@ The approval does not open the run at once. Settings > Data > Data reset has a s
 ## Custom registers (migration 0592)
 
 The records of the custom registers (keys `custom_...`) are one part, `custom_registers`. Their definitions and columns are settings and stay.
+- pmo_business_cases, pmo_readiness_assessments, pmo_workforce_plan and pmo_reprioritization_proposals (11720) are records: DELETE with project data; pmo.governance setting KEEP.
+
+- `plc22_initiation_packages`, `plc22_initiation_assignments`,
+  `plc22_steering_committees`, `plc22_steering_members`,
+  `plc22_steering_meetings`, `plc22_steering_attendance`, `plc22_steering_votes`,
+  `plc22_initiation_decisions` and `plc22_initiation_ai_drafts` (12083) are
+  project records: DELETE with project data, children before parents;
+  initiation settings in `plc22.creation` are KEEP.
 - pmo_board_packs (11722) are records: DELETE with project data; reports.board_pack setting KEEP.

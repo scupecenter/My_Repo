@@ -86,6 +86,27 @@ export async function releaseNotificationSettingsLock(c: PgClient): Promise<void
   }
 }
 
+/**
+ * Several suites write sections of the one shared ui.features setting row (avatars, contract_lifecycle,
+ * data_hub, field_pwa, map, finance_hub, time_tracking, pmo_wbs, comment_engine, due_dates) while
+ * ui-features asserts the whole sections object and settings-defaults asserts the shipped/current
+ * avatars: a parallel suite's save (or its restore) lands inside those assertions. Those suites
+ * serialise on this one advisory lock for their whole file, like the notification-settings suites
+ * above; callers restore the sections they switched before releasing.
+ */
+export async function uiFeaturesLock(): Promise<PgClient> {
+  const c = await superDb();
+  await c.query(`SELECT pg_advisory_lock(hashtext('ui.features.suites'))`);
+  return c;
+}
+export async function releaseUiFeaturesLock(c: PgClient): Promise<void> {
+  try {
+    await c.query(`SELECT pg_advisory_unlock(hashtext('ui.features.suites'))`);
+  } finally {
+    await c.end();
+  }
+}
+
 /** Superuser connection to the F20 counters database (migration 0113; see global-setup). */
 export async function superDbF20K(): Promise<PgClient> {
   const c = new PgClient({ connectionString: process.env.TEST_SUPER_URL_F20K });
