@@ -20,7 +20,7 @@ export function QalAccessLayer({ contextLabel }: { contextLabel?: string }) {
   const { t } = useTranslation();
   const location = useLocation();
   const [open, setOpen] = useState(false);
-  const [chips, setChips] = useState<string[]>([]);
+  const [removedChip, setRemovedChip] = useState<string | null>(null);
   const [question, setQuestion] = useState('');
   const [answer, setAnswer] = useState('');
   const [width, setWidth] = useState(400);
@@ -28,9 +28,8 @@ export function QalAccessLayer({ contextLabel }: { contextLabel?: string }) {
   const reduced = typeof window !== 'undefined'
     && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
-  useEffect(() => {
-    setChips(contextLabel ? [contextLabel] : [location.pathname]);
-  }, [contextLabel, location.pathname]);
+  const contextChip = contextLabel ?? location.pathname;
+  const chips = removedChip === contextChip ? [] : [contextChip];
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -104,7 +103,7 @@ export function QalAccessLayer({ contextLabel }: { contextLabel?: string }) {
                 <button
                   type="button"
                   aria-label={`${t('qal.remove_context')} ${chip}`}
-                  onClick={() => setChips(chips.filter((c) => c !== chip))}
+                  onClick={() => setRemovedChip(chip)}
                 >
                   <X size={12} aria-hidden />
                 </button>

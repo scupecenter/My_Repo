@@ -175,15 +175,3 @@ export const useAiSaveAnswer = () => {
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['ai-answers'] }); },
   });
 };
-export const useAiAnswers = (enabled = true) => useQuery({
-  queryKey: ['ai-answers'],
-  enabled,
-  queryFn: () => api.get<{ total: number; items: AiSavedAnswer[] }>('/ai/answers'),
-});
-export const useAiDeleteAnswer = () => {
-  const qc = useQueryClient();
-  return useMutation<unknown, ApiError, string>({
-    mutationFn: (id) => api.del(`/ai/answers/${id}`),
-    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['ai-answers'] }); },
-  });
-};
