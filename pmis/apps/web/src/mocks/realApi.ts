@@ -2131,6 +2131,16 @@ export const REAL_API_AUTH_USERS = [
   // PMO-13 (migration 9629; apps/api: settings): PMO type setting routes.
   ['post', '/project-portfolios'],
   ['post', '/project-portfolios/assign'],
+  // FT-02 (migration 4253; apps/api: portfolios): the portfolio roll-up grid and its status updates.
+  ['get', '/portfolios'],
+  ['post', '/portfolios'],
+  ['get', '/portfolios/:id'],
+  ['patch', '/portfolios/:id'],
+  ['delete', '/portfolios/:id'],
+  ['post', '/portfolios/:id/sites'],
+  ['patch', '/portfolios/:id/sites/:siteId'],
+  ['delete', '/portfolios/:id/sites/:siteId'],
+  ['post', '/portfolios/:id/status-updates'],
 ] as const;
 
 /** `GET /users/deleted` and `GET /users/picker` are other operations that the `:id` pattern would swallow; they stay mocked. */
@@ -2173,3 +2183,4 @@ export function notAvailableHandlers(on = HYBRID, routes: typeof NOT_AVAILABLE =
     ),
   );
 }
+
