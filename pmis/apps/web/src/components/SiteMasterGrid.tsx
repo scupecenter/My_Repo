@@ -736,6 +736,8 @@ export function SiteMasterGrid({
       <div
         className="overflow-auto"
         style={{ maxHeight: 560 }}
+        role="region"
+        aria-label={ar ? menu.name_ar : menu.name_en}
         tabIndex={rangeEdit ? 0 : undefined}
         data-range-edit={rangeEdit ? "true" : undefined}
         data-testid={`${testid}-scroll`}
@@ -823,7 +825,7 @@ export function SiteMasterGrid({
                       {isEditing && target ? (
                         (() => {
                           const editProps = {
-                            autoFocus: true,
+                            ref: (el: HTMLInputElement | null) => { el?.focus(); },
                             "aria-label": col.header,
                             "data-testid": `${testid}-input-${row.site_code}-${ord}`,
                             className: "h-6 w-full bg-transparent text-xs outline-none",
