@@ -13,6 +13,9 @@ export interface WorkOrderSettings {
   enabled: boolean;
   sla_hours: Record<string, number>;
   require_evidence_on_close: boolean;
+  require_before_evidence_on_close: boolean;
+  require_gps_on_close: boolean;
+  require_offline_capture_on_close: boolean;
   require_independent_verifier: boolean;
   require_esar_on_close: boolean;
   subcontractor_requires_approval: boolean;
@@ -32,6 +35,9 @@ export const WORK_ORDER_SEED: WorkOrderSettings = {
   enabled: true,
   sla_hours: { Critical: 4, High: 24, Medium: 72, Low: 168 },
   require_evidence_on_close: true,
+  require_before_evidence_on_close: true,
+  require_gps_on_close: true,
+  require_offline_capture_on_close: true,
   require_independent_verifier: true,
   require_esar_on_close: true,
   subcontractor_requires_approval: true,
@@ -66,6 +72,9 @@ export function workOrderSettings(rules: unknown): WorkOrderSettings {
   return {
     enabled: bool('enabled'), sla_hours: sla,
     require_evidence_on_close: bool('require_evidence_on_close'),
+    require_before_evidence_on_close: bool('require_before_evidence_on_close'),
+    require_gps_on_close: bool('require_gps_on_close'),
+    require_offline_capture_on_close: bool('require_offline_capture_on_close'),
     require_independent_verifier: bool('require_independent_verifier'),
     require_esar_on_close: bool('require_esar_on_close'),
     subcontractor_requires_approval: bool('subcontractor_requires_approval'),
@@ -87,15 +96,36 @@ const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFi
 const norm = (v: unknown): string => text(v).toLowerCase();
 const samePerson = (a: unknown, b: unknown): boolean => text(a) !== '' && norm(a) === norm(b);
 
+const dateOnly = (v: unknown): string => {
+  const d = text(v).slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return '';
+  const parsed = new Date(`${d}T00:00:00Z`);
+  return Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== d ? '' : d;
+};
+
 /** SLA due date (ISO date) from the reported date and the priority policy; null when either is unknown. */
 export function slaDueDate(s: WorkOrderSettings, data: Record<string, unknown>): string | null {
-  const reported = text(data.reported_date).slice(0, 10);
-  const hours = s.sla_hours[text(data.priority)];
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(reported) || !hours) return null;
+  const reported = dateOnly(data.reported_date);
+  const priority = text(data.priority);
+  const hours = s.sla_hours[priority]
+    ?? Object.entries(s.sla_hours).find(([k]) => k.toLowerCase() === priority.toLowerCase())?.[1];
+  if (!reported || !hours) return null;
   const d = new Date(`${reported}T00:00:00Z`);
-  if (Number.isNaN(d.getTime())) return null;
   d.setUTCHours(d.getUTCHours() + hours);
   return d.toISOString().slice(0, 10);
+}
+
+/**
+ * The record data with `sla_due_date` derived from `reported_date` + the
+ * priority `sla_hours` policy, so the stored value the expiry radar reads is
+ * always the policy value: an explicit value that already equals the derived
+ * date is kept as-is, a stale or hand-written different value is corrected,
+ * and when the policy cannot derive a date (unknown priority or reported
+ * date) the data is returned unchanged.
+ */
+export function withSlaDueDate(s: WorkOrderSettings, data: Record<string, unknown>): Record<string, unknown> {
+  const due = slaDueDate(s, data);
+  return due ? { ...data, sla_due_date: due } : { ...data };
 }
 
 export function isSlaBreached(data: Record<string, unknown>, today: string): boolean {
@@ -103,12 +133,11 @@ export function isSlaBreached(data: Record<string, unknown>, today: string): boo
   return due !== '' && !['closed', 'cancelled'].includes(norm(data.status)) && today.slice(0, 10) > due;
 }
 
-const dateOnly = (v: unknown): string => {
-  const d = text(v).slice(0, 10);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return '';
-  const parsed = new Date(`${d}T00:00:00Z`);
-  return Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== d ? '' : d;
-};
+/** An offline capture stamp is an ISO date or date-time that parses to a real moment. */
+const isValidCaptureTime = (v: string): boolean =>
+  /^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}(:\d{2})?(\.\d+)?(Z|[+-]\d{2}:?\d{2})?)?$/.test(v)
+  && dateOnly(v) !== '' && !Number.isNaN(Date.parse(v.replace(' ', 'T')));
+
 const daysBetween = (from: string, to: string): number =>
   Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
 
@@ -159,8 +188,13 @@ export function workOrderErrors(s: WorkOrderSettings, data: Record<string, unkno
   }
   if (DONE.includes(status)) {
     if (s.require_evidence_on_close && text(data.closure_evidence).length < 3) e.push('closure_evidence_required');
+    if (s.require_before_evidence_on_close && text(data.before_evidence).length < 3) e.push('before_evidence_required');
+    if (s.require_gps_on_close && (num(data.gps_lat) === null || num(data.gps_lng) === null)) e.push('gps_required');
+    if (s.require_offline_capture_on_close && !text(data.offline_captured_at)) e.push('offline_captured_at_required');
     if (!text(data.actual_end) && !text(data.closed_date)) e.push('actual_end_required');
   }
+  const captured = text(data.offline_captured_at);
+  if (captured && !isValidCaptureTime(captured)) e.push('offline_captured_at_invalid');
   if (['verified', 'closed'].includes(status) || norm(data.verification_result) === 'passed') {
     if (norm(data.verification_result) !== 'passed') e.push('verification_required');
     if (!text(data.verifier_ref)) e.push('verifier_required');
@@ -231,20 +265,38 @@ export function workOrderErrors(s: WorkOrderSettings, data: Record<string, unkno
       else if (samePerson(evaluator, executor)) e.push('performance_evaluator_not_independent');
       if (!evalDateRaw) e.push('performance_date_required');
       else if (!dateOnly(evalDateRaw)) e.push('performance_date_invalid');
+      if (text(data.subcontractor_performance_notes).length < 3) e.push('performance_notes_required');
+      if (!text(data.subcontractor_performance_evidence_ref)) e.push('performance_evidence_required');
     }
   }
-  // Contract / PR / PO / budget / payments (ISDP-03)
+  // Contract / PR / PO / budget / payments (ISDP-03). A positive paid amount
+  // is money already out of the door, so it can never ride on an unclaimed /
+  // missing payment state or on missing paperwork: any paid_amount > 0
+  // requires a claimed amount at least as large, a contract, a PO, ESAR
+  // acceptance, a budget that covers it, and the Approved or Paid state.
+  // The settings below only govern approval before any money moves; they
+  // cannot relax the paid-amount gate.
   const claimed = num(data.claimed_amount); const paid = num(data.paid_amount);
   const budget = num(data.budget_amount); const total = num(data.total_cost);
   const payState = norm(data.payment_state);
-  if (['claimed', 'approved', 'paid'].includes(payState)) {
+  const hasPaid = paid !== null && paid > 0;
+  if (text(data.paid_amount) !== '' && paid === null) e.push('paid_amount_invalid');
+  if (['claimed', 'approved', 'paid'].includes(payState) || hasPaid) {
     if (!text(data.contract_ref) && !text(data.contract_boq_record_id)) e.push('contract_required_for_payment');
     if (!text(data.procurement_record_id) && !text(data.po_no)) e.push('po_required_for_payment');
   }
-  if (s.payment_requires_esar && ['approved', 'paid'].includes(payState) && !ESAR_OK.includes(esar)) {
+  if (hasPaid) {
+    if (!['approved', 'paid'].includes(payState)) e.push('payment_state_required_for_paid');
+    if (claimed === null) e.push('claimed_amount_required');
+    if (!ESAR_OK.includes(esar)) e.push('esar_required_for_payment');
+    if (budget === null) e.push('budget_amount_required');
+    else if (paid > budget) e.push('budget_exceeded');
+  } else if (s.payment_requires_esar && ['approved', 'paid'].includes(payState) && !ESAR_OK.includes(esar)) {
     e.push('esar_required_for_payment');
   }
   if (paid !== null && paid < 0) e.push('paid_amount_negative');
+  if (claimed !== null && claimed < 0) e.push('claimed_amount_negative');
+  if (budget !== null && budget < 0) e.push('budget_amount_negative');
   if (paid !== null && claimed !== null && paid > claimed) e.push('paid_exceeds_claimed');
   if (s.budget_overrun_blocks_payment && budget !== null && ((claimed ?? 0) > budget || (paid ?? 0) > budget || (total ?? 0) > budget)
       && ['approved', 'paid'].includes(payState)) e.push('budget_exceeded');

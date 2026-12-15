@@ -20,7 +20,7 @@ import { resolveMentions } from '../db/mentions';
 import { commentRowById, commentSchema, commentPostSql, listCommentRows } from '../comments/comment-engine';
 import { evidenceDot } from '../site-master/evidence-dot';
 import { normaliseNumber } from './duplicate-numbers';
-import { workOrderAiDraft, workOrderErrors, workOrderSettings, workOrderSummary } from './work-orders.rules';
+import { withSlaDueDate, workOrderAiDraft, workOrderErrors, workOrderSettings, workOrderSummary, type WorkOrderSettings } from './work-orders.rules';
 import { blockingNcrs, capaClosureErrorsFor, capaDueDate, failureEventKey, qualityCapaSettings, reinspectionGate, severityOpensNcr, type QualityCapaSettings } from './quality-capa.rules';
 import {
   INITIATION_QUALITY_PERMISSIONS, INITIATION_QUALITY_ROLE_MATRIX, assessInitiationQualityPlan,
@@ -240,12 +240,34 @@ export class RegistersService {
     await this.finance.assertPaymentAllowed(typeof d.procurement_record_id === 'string' ? d.procurement_record_id : null);
   }
 
+  private async loadWorkOrderSettings(): Promise<WorkOrderSettings> {
+    const rows = await this.db.tx.$queryRaw<{ rules: unknown }[]>(Prisma.sql`
+      SELECT rules FROM register_definitions WHERE register_key = 'corrective_work_orders'`);
+    return workOrderSettings(rows[0]?.rules);
+  }
+
+  /**
+   * ISDP-02 (8102): `sla_due_date` is derived from `reported_date` + the
+   * priority `sla_hours` policy and stored on the record at create and at
+   * every update, so the expiry radar always reads the policy date. On a
+   * partial update the derivation reads the merged record (stored values
+   * under the patch), and only the derived date is added to the patch.
+   */
+  private async workOrderData(
+    key: string,
+    data: Record<string, unknown>,
+    existing?: Record<string, unknown>,
+  ): Promise<Record<string, unknown>> {
+    if (key !== 'corrective_work_orders') return data;
+    const derived = withSlaDueDate(await this.loadWorkOrderSettings(), { ...(existing ?? {}), ...data });
+    return derived.sla_due_date && derived.sla_due_date !== data.sla_due_date
+      ? { ...data, sla_due_date: derived.sla_due_date } : data;
+  }
+
   /** ISDP-02/03 (8102): a field work order is refused while a gate fails (evidence, independent verifier, ESAR, subcontractor chain, contract/PR/PO/budget/payment); the save rolls back with the request. */
   private async workOrderGuard(key: string, rec: Record<string, unknown>): Promise<void> {
     if (key !== 'corrective_work_orders') return;
-    const rows = await this.db.tx.$queryRaw<{ rules: unknown }[]>(Prisma.sql`
-      SELECT rules FROM register_definitions WHERE register_key = 'corrective_work_orders'`);
-    const errors = workOrderErrors(workOrderSettings(rows[0]?.rules), (rec.data ?? {}) as Record<string, unknown>);
+    const errors = workOrderErrors(await this.loadWorkOrderSettings(), (rec.data ?? {}) as Record<string, unknown>);
     if (errors.length) throw new ProblemException(422, 'validation_failed', {
       detail: `This work order cannot be saved yet: ${errors.join(', ')}.`,
       errors: errors.map((code) => ({ path: '/data', code, message: code })),
@@ -986,9 +1008,10 @@ export class RegistersService {
   async create(auth: AuthContext, key: string, rawBody: unknown): Promise<Record<string, unknown>> {
     const def = await this.definition(key);
     const body = parse(createSchema, rawBody);
+    const data = await this.workOrderData(key, body.data);
     const id = await this.call<string>(
       auth,
-      Prisma.sql`SELECT reg_save_record(${key}::text, NULL::uuid, NULL::int, ${body.site_id ?? null}::uuid, ${body.record_type ?? null}::text, ${JSON.stringify(body.data)}::jsonb,
+      Prisma.sql`SELECT reg_save_record(${key}::text, NULL::uuid, NULL::int, ${body.site_id ?? null}::uuid, ${body.record_type ?? null}::text, ${JSON.stringify(data)}::jsonb,
         ${body.custom ? JSON.stringify(body.custom) : null}::jsonb, ${body.external_party_id ?? null}::uuid, false)::text AS r`,
     );
     void def;
@@ -1004,10 +1027,11 @@ export class RegistersService {
   async update(auth: AuthContext, key: string, id: string, ifMatch: string | undefined, rawBody: unknown): Promise<Record<string, unknown>> {
     const version = parseIfMatch(ifMatch);
     const body = parse(patchSchema, rawBody);
-    await this.rowFor(auth, key, id);
+    const { row } = await this.rowFor(auth, key, id);
+    const data = body.data ? await this.workOrderData(key, body.data, row.data ?? {}) : undefined;
     await this.call<string>(
       auth,
-      Prisma.sql`SELECT reg_save_record(${key}::text, ${id}::uuid, ${version}::int, NULL::uuid, NULL::text, ${body.data ? JSON.stringify(body.data) : null}::jsonb,
+      Prisma.sql`SELECT reg_save_record(${key}::text, ${id}::uuid, ${version}::int, NULL::uuid, NULL::text, ${data ? JSON.stringify(data) : null}::jsonb,
         ${body.custom ? JSON.stringify(body.custom) : null}::jsonb, ${body.external_party_id ?? null}::uuid, ${body.external_party_id === null}::boolean)::text AS r`,
     );
     const saved = await this.get(auth, key, id);
