@@ -965,7 +965,10 @@ describe('hybrid mode list', () => {
       'POST /ai/design48/mobile/records', 'POST /ai/design48/mobile/records/:id/transition',
       'POST /ai/design48/mobile/run', 'POST /ai/design48/mobile/settings/rollback', 'POST /ai/design48/mobile/tick',
       'PUT /ai/design48/mobile/settings', 'GET /perf/settings', 'GET /perf/settings/export', 'PUT /perf/settings',
-      'POST /perf/settings/rollback', 'POST /perf/plan',
+      'POST /perf/settings/rollback', 'POST /perf/plan', 'GET /portfolios', 'POST /portfolios',
+      'GET /portfolios/:id', 'PATCH /portfolios/:id', 'DELETE /portfolios/:id', 'POST /portfolios/:id/sites',
+      'PATCH /portfolios/:id/sites/:siteId', 'DELETE /portfolios/:id/sites/:siteId',
+      'POST /portfolios/:id/status-updates',
     ]);
     expect(realApiHandlers(false)).toHaveLength(0);
     expect(realApiHandlers(true)).toHaveLength(REAL_API_AUTH_USERS.length);
