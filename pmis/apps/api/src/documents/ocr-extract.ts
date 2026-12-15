@@ -1,4 +1,4 @@
-import { readEnvWithFallback } from '../config/env-fallback';
+import { readEnvWithFallback } from '../common/env-fallback';
 import { resolve } from 'node:path';
 import { PDFParse } from 'pdf-parse';
 import { createWorker } from 'tesseract.js';

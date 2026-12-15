@@ -1,11 +1,11 @@
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
-import { encryptSecret, parseEncKey } from './totp';
+import { encryptSecret, parseEncKey } from '../common/totp';
 import type { AppConfig } from '../config/config';
-import type { DbService } from '../db/db.service';
-import { mapDbError } from './db-errors';
-import { problems } from './problem';
-import { parse } from './zod';
+import type { DbService } from './db.service';
+import { mapDbError } from '../common/db-errors';
+import { problems } from '../common/problem';
+import { parse } from '../common/zod';
 
 /**
  * The sealed dormant store for the SMTP and VAPID settings (migration 12225). The admin enters the complete

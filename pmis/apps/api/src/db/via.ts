@@ -1,6 +1,6 @@
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
-import type { Tx } from '../db/db.service';
+import type { Tx } from './db.service';
 
 /** DD6: how a workflow action was started. Recorded in the audit row by wf_audit / reg_audit; it changes no rule. */
 export const viaSchema = z.enum(['button', 'drag', 'bulk']);

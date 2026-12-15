@@ -13,8 +13,8 @@ import { BUCKETS, siteLocksGapsConds, siteStageIds } from '../sites/sites.servic
 import { evidenceDot, type EvidenceDot } from './evidence-dot';
 
 export { evidenceDot, type EvidenceDot } from './evidence-dot';
-import { COLUMNS_SQL } from './site-master-columns-sql';
-import { buildMenu, buildSiteMaster, SITE_MASTER_MOVABLE, type SiteMasterColumnRow, type SiteMasterMenu, type SiteMasterMenuItem, type SiteMasterSourceKind } from './site-master-sections';
+import { COLUMNS_SQL } from '../views/site-master-columns-sql';
+import { buildMenu, buildSiteMaster, SITE_MASTER_MOVABLE, type SiteMasterColumnRow, type SiteMasterMenu, type SiteMasterMenuItem, type SiteMasterSourceKind } from '../views/site-master-sections';
 
 const setSchema = z.object({
   sections: z.array(z.enum(SITE_MASTER_MOVABLE)).min(1).max(7),
