@@ -46156,7 +46156,7 @@ components:
     NotificationIntelligenceState:
       type: object
       description: '0.15.11730. Setting `notifications.intelligence` (migration 11730) with the scored inbox while enabled.'
-      required: [enabled, fatigue_cap_per_day, collapse_window_minutes, urgent_score_floor, kind_weights, version, can_edit, items]
+      required: [enabled, fatigue_cap_per_day, collapse_window_minutes, urgent_score_floor, kind_weights, role_weights, deadline_window_hours, deadline_boost, fatigue_cap_by_role, smart_send_time_enabled, quiet_start_hour, quiet_end_hour, send_step_minutes, max_defer_hours, conflict_notify_owner, conflict_dedupe_window_hours, version, can_edit, items]
       properties:
         enabled: { type: boolean }
         fatigue_cap_per_day: { type: integer, minimum: 1, maximum: 10000 }
