@@ -15,8 +15,8 @@ import { actor, makeSite, plainAdmin } from "./wf-helpers";
  *
  * J-1 is merged, so the test builds one real portfolio with three real projects and the dependency
  * record says so: programme and dependency links resolve against them, Kill enforcement terminates
- * the project, and only the still-unmerged benefits register (#3864) answers with an unavailable
- * basis instead of an invented number. The database checks the rules again.
+ * the project, and the benefits rollup reads the merged #3864 benefits register. The database
+ * checks the rules again.
  */
 let app: NestExpressApplication;
 let db: PgClient;
@@ -392,11 +392,12 @@ describe("pmo features (contract 0.15.9690)", () => {
       reason: REASON, project_id: projectB, suggestion: "Order the vendor a month earlier.",
     })).status).toBe(200);
 
-    // H-15 benefits rollup: the benefits register (#3864) is not merged yet, so no invented totals
+    // H-15 benefits rollup: computed read-only over the merged #3864 benefits register
     const roll = await admin.api.call("post", "/pmo-features/benefits/rollup", { reason: REASON, portfolio_id: portfolioId });
     expect(roll.status).toBe(200);
-    expect(roll.body.basis).toBe("unavailable_until_brm_3864");
-    expect(roll.body.realized_total).toBe(null);
+    expect(roll.body.basis).toBe("benefit_registers_3864");
+    expect(Number(roll.body.realized_total)).toBeGreaterThanOrEqual(0);
+    expect(Number(roll.body.target_total)).toBeGreaterThanOrEqual(0);
 
     // H-12 comments on PMO records, with @-mentions
     await db.query(
@@ -426,7 +427,7 @@ describe("pmo features (contract 0.15.9690)", () => {
     expect(portal.status).toBe(200);
     expect(portal.body.role).toBe("read_only");
     expect(portal.body.project_count).toBe(3);
-    expect(portal.body.latest_benefits_rollup.basis).toBe("unavailable_until_brm_3864");
+    expect(portal.body.latest_benefits_rollup.basis).toBe("benefit_registers_3864");
     expect((await outsider.entry.api.call("get", `/pmo-features/portal/view?portfolio=${portfolioId}`)).status).toBe(404);
   });
 });

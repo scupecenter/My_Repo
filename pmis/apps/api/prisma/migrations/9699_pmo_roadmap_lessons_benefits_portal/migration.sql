@@ -404,11 +404,17 @@ CREATE OR REPLACE FUNCTION public.pmo_benefits_rollup_compute(p_portfolio uuid, 
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE realized numeric; target numeric;
 BEGIN
-  -- Computed read-only over #3864 registers (benefits_realization/benefit_reviews); stores nothing.
-  IF to_regclass('public.benefits_realization') IS NOT NULL THEN
-    BEGIN
-      EXECUTE $q$SELECT coalesce(sum((data->>'realized')::numeric),0), coalesce(sum((data->>'target')::numeric),0) FROM public.benefits_realization$q$ INTO realized,target;
-    EXCEPTION WHEN OTHERS THEN realized := NULL; target := NULL; END;
+  -- Computed read-only over the #3864 benefits register (register_records under the
+  -- benefits_realization key, fields realized_value/target_value); stores nothing. While the
+  -- register definition is absent the basis says so and no total is invented.
+  IF EXISTS (SELECT 1 FROM public.register_definitions d WHERE d.register_key = 'benefits_realization') THEN
+    SELECT coalesce(sum(CASE WHEN (r.data ->> 'realized_value') ~ '^-?[0-9]+(\.[0-9]+)?$'
+                             THEN (r.data ->> 'realized_value')::numeric ELSE 0 END), 0),
+           coalesce(sum(CASE WHEN (r.data ->> 'target_value') ~ '^-?[0-9]+(\.[0-9]+)?$'
+                             THEN (r.data ->> 'target_value')::numeric ELSE 0 END), 0)
+      INTO realized, target
+      FROM public.register_records r
+     WHERE r.register_key = 'benefits_realization' AND r.is_current AND r.state <> 'voided';
   END IF;
   RETURN jsonb_build_object('id',NULL,'portfolio_id',p_portfolio,'goal_id',p_goal,'realized_total',realized,
     'target_total',target,'variance',CASE WHEN realized IS NULL OR target IS NULL THEN NULL ELSE realized-target END,

@@ -282,7 +282,7 @@ BEGIN
     jsonb_build_object('key', 'ai_ask_3799', 'carrier', '#3799 (9588)', 'present', to_regprocedure('public.ai_call_begin(text,text,text,integer,text)') IS NOT NULL, 'note', 'Free-form ask; H-09 links assistant turns to an ask call when one is supplied.'),
     jsonb_build_object('key', 'retention_2928', 'carrier', '#2928 (2928) or #3829 (1844, HELD)', 'present', to_regclass('public.audit_log_archive') IS NOT NULL, 'note', 'Audit-log retention with archive-before-purge; H-10 evidence bundles cite it.'),
     jsonb_build_object('key', 'what_if_1933', 'carrier', '#1933 (2681)', 'present', to_regclass('public.what_if_scenarios') IS NOT NULL, 'note', 'What-if scenarios; H-05 portfolio scenarios link to one when it exists.'),
-    jsonb_build_object('key', 'benefits_register_3864', 'carrier', '#3864 (9612)', 'present', to_regclass('public.pmo_benefits') IS NOT NULL, 'note', 'The benefits register; benefit ids are logical references until it merges.'),
+    jsonb_build_object('key', 'benefits_register_3864', 'carrier', '#3864 (9628)', 'present', EXISTS (SELECT 1 FROM public.register_definitions d WHERE d.register_key = 'benefits_realization'), 'note', 'The benefits register (register_records); benefit ids are logical references to it.'),
     jsonb_build_object('key', 'bundle_j2', 'carrier', 'PMO bundle J-2 (gates, automation)', 'present', false, 'note', 'Gate decisions and the automation log feed H-07, H-10, H-13 and H-14 when J-2 lands.'),
     jsonb_build_object('key', 'bundle_j3', 'carrier', 'PMO bundle J-3 (baseline writer, H-08 actuals)', 'present', false, 'note', 'The approved baseline writer and the actuals feed feed H-07 re-freeze and H-04/H-15 inputs when J-3 lands.')
   ));

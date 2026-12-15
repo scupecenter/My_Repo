@@ -37,7 +37,7 @@ export interface PmoSettingsArea { key: string; brings: string; to?: string }
 export const PMO_SETTINGS_AREAS: readonly PmoSettingsArea[] = [
   { key: 'type', brings: 'PMO-13 (PMO type)', to: '/admin/settings/data/pmo-type' },
   { key: 'gates', brings: 'PMO-03 (stage gates)', to: '/admin/settings/workflow/advanced-ops' },
-  { key: 'benefits', brings: 'PMO-11 (benefits)' },
+  { key: 'benefits', brings: 'PMO-11 (benefits)', to: '/admin/settings/screens/pmo-benefits' },
   { key: 'risks', brings: 'PMO-05 (risks across projects)' },
   { key: 'evm', brings: 'PMO EVM thresholds (earned value)', to: '/admin/settings/data/pmo-baseline' },
   { key: 'reports', brings: 'PMO-09 (PMO reports)', to: '/admin/settings/pmo/reports' },

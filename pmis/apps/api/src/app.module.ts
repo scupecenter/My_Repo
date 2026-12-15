@@ -243,8 +243,8 @@ import { PmoBaselineService } from './pmo-baseline/pmo-baseline.service';
 import { PmoFeaturesController } from './pmo-features/pmo-features.controller';
 import { PmoFeaturesSettingsController } from './pmo-features/pmo-features-settings.controller';
 import { PmoFeaturesService } from './pmo-features/pmo-features.service';
-import { Pmo14Controller } from './pmo-features/pmo14.controller';
-import { Pmo14Service } from './pmo-features/pmo14.service';
+import { Pmo14Controller as Pmo14FeaturesController } from './pmo-features/pmo14.controller';
+import { Pmo14Service as Pmo14FeaturesService } from './pmo-features/pmo14.service';
 import { ScopedSettingsController } from './settings/scoped-settings.controller';
 import { SettingsEngineController } from './settings/settings-engine.controller';
 import { SettingsEngineService } from './settings/settings-engine.service';
@@ -464,6 +464,10 @@ import { ScenarioSettingsController, SiteApplicabilityController } from './scena
 import { ScenarioService } from './scenario/scenario.service';
 import { PmoDemandSettingsController, PmoDemandsController, PmoFundingScenariosController } from './pmo-demand/pmo-demand.controller';
 import { PmoDemandService } from './pmo-demand/pmo-demand.service';
+import { PmoBusinessCaseSettingsController, PmoBusinessCasesController } from './pmo-benefits/business-case.controller';
+import { PmoBusinessCaseService } from './pmo-benefits/business-case.service';
+import { Pmo14Controller } from './pmo14/pmo14.controller';
+import { Pmo14Service } from './pmo14/pmo14.service';
 import { IntegrityService } from './logs/integrity.service';
 import { HealthController, MailController } from './mail/mail.controller';
 import { MailService } from './mail/mail.service';
@@ -604,7 +608,7 @@ GuestAccessController,
       FieldFormsController, // 0.15.1496
       SystemValuesController, // 0.15.2785 (own line)
       PmoBaselineController, // PMO bundle J-3 (own line)
-      PmoFeaturesController, PmoFeaturesSettingsController, Pmo14Controller, // PMO bundle J-4 + pmo14 completion (own line)
+      PmoFeaturesController, PmoFeaturesSettingsController, Pmo14FeaturesController, // PMO bundle J-4 + pmo14 completion (own line)
       ScopedSettingsController, // 0.15.9152 (own line)
       SettingsEngineController, // 0.15.9640 (own line)
       PmoTypeController, // PMO-13 (own line)
@@ -621,6 +625,7 @@ GuestAccessController,
       DuplicateRowsSettingsController,
       ScenarioSettingsController, SiteApplicabilityController, // P1 (0052)
       PmoDemandSettingsController, PmoDemandsController, PmoFundingScenariosController, // PMO-02 (9612)
+      PmoBusinessCaseSettingsController, PmoBusinessCasesController, Pmo14Controller, // business case/economics/PIR (11624)
       MailController, HealthController,
       ListCataloguesController,
       MasterImportController, TemplateMappingController,
@@ -724,7 +729,7 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       FieldFormsService, // 0.15.1496
       SystemValuesService, // 0.15.2785 (own line)
       PmoBaselineService, // PMO bundle J-3 (own line)
-      PmoFeaturesService, Pmo14Service, // PMO bundle J-4 + pmo14 completion (own line)
+      PmoFeaturesService, Pmo14FeaturesService, // PMO bundle J-4 + pmo14 completion (own line)
       ScopedSettingsService, // 0.15.9152 (own line)
       SettingsEngineService, // 0.15.9640 (own line)
       PmoTypeService, // PMO-13 (own line)
@@ -737,6 +742,7 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       TemplateNoticeSettingsService,
       ScenarioService, // P1 (0052)
       PmoDemandService, // PMO-02 (9612)
+      PmoBusinessCaseService, Pmo14Service, // business case/economics/PIR (11624)
       ListCataloguesService,
       // P8 mails (MailPort) go through P9's mail outbox
       { provide: MailPort, useClass: OutboxMail },

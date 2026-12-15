@@ -45,6 +45,8 @@ import { PmoProjectSites } from '@/pages/PmoProjectSites';
 import { PmoRegionSites } from '@/pages/PmoRegionSites';
 import { Portfolio } from '@/pages/Portfolio';
 import { ProjectPicker } from '@/pages/ProjectPicker';
+import { PmoBenefits } from '@/pages/PmoBenefits';
+import { PmoBenefitsComplete } from '@/pages/PmoBenefitsComplete';
 import { PmoGates } from '@/pages/PmoGates';
 import { SharedDashboard } from '@/pages/SharedDashboard';
 import { ManualItems } from '@/pages/ManualItems';
@@ -248,6 +250,8 @@ function staffRoutes() {
         <Route path="pmo/regions/:regionId" element={<PmoRegionSites />} />
         <Route path="portfolio" element={<Portfolio />} />
         <Route path="projects" element={<ProjectPicker />} />
+        <Route path="pmo/benefits" element={<PmoBenefits />} />
+        <Route path="pmo/benefits/complete" element={<PmoBenefitsComplete />} />
         <Route path="pmo/gates" element={<PmoGates />} />
         <Route path="dashboard/shared/:token" element={<SharedDashboard />} />
         <Route path="dashboard/manual-items" element={<ManualItems />} />
