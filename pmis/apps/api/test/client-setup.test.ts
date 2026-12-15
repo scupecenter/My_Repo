@@ -175,6 +175,7 @@ describe('Client Setup (10860)', () => {
     expect(a.status).toBe(200);
     expect(a.body).toMatchObject({ identifier: 'Sham', year: new Date().getFullYear(), system_version: '0.15.12226', can_edit: true });
     expect(Object.keys(a.body.links).sort()).toEqual(['cookies', 'do_not_share', 'documentation', 'privacy', 'security', 'status', 'support', 'terms']);
+    expect((await readFooter(plain)).status).toBe(403);
     const pub = await plain.api.call('get', '/ui/public/system-footer');
     expect(pub.status).toBe(200);
     expect(pub.body).toMatchObject({ identifier: 'Sham', year: new Date().getFullYear(), system_version: '0.15.12226' });

@@ -33,7 +33,7 @@ export function SystemFooter({ surface, compact = false }: { surface: SystemFoot
             ? <a key={key} data-testid={`system-footer-${key}`} href={href} target="_blank" rel="noopener noreferrer" className="font-semibold text-link hover:underline">{label}</a>
             : <Link key={key} data-testid={`system-footer-${key}`} to={href} className="font-semibold text-link hover:underline">{label}</Link>;
         })}
-        {data.system_version && <span data-testid="system-footer-version">{t('systemFooter.version', { version: data.system_version })}</span>}
+        {data.system_version && <Link to="/legal/version" data-testid="system-footer-version" className="font-semibold text-link hover:underline">{t('systemFooter.version', { version: data.system_version })}</Link>}
       </nav>
       {(entity || data.contact_email || contactUrl) && (
         <p className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1" data-testid="system-footer-entity">

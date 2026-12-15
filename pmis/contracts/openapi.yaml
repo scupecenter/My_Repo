@@ -9982,7 +9982,7 @@ paths:
       tags: [settings]
       operationId: getSystemFooter
       summary: Standard system footer settings
-      description: '0.15.12226. Sham and the current year are fixed and derived; they are not settings. Returns every footer link, including hidden links, for Settings.'
+      description: '0.15.12226. System Admin or an all-regions delegate of `settings` edit only. Sham and the current year are fixed and derived; they are not settings. Returns every footer link, including hidden links, for Settings.'
       x-db-path: system_footer_state
       responses:
         '200':

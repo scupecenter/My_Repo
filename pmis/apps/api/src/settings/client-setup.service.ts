@@ -236,8 +236,9 @@ export class ClientSetupService {
     return { ...r, identifier: 'Sham', year: new Date().getFullYear(), system_version: SYSTEM_VERSION };
   }
 
-  /** GET /settings/client-setup/footer */
+  /** GET /settings/client-setup/footer: the full settings read, including hidden links, is for footer editors only. */
   async footer(): Promise<SystemFooterDto> {
+    await this.access.requireAdmin('settings', 'edit');
     const rows = await this.db.tx.$queryRaw<{ r: SystemFooterDto }[]>(Prisma.sql`SELECT system_footer_state() AS r`);
     return this.footerDto(rows[0]!.r);
   }

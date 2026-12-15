@@ -97,7 +97,7 @@ function AuthFooter() {
   const links = cfg.data?.support_links ?? [];
   const ar = i18n.language === 'ar';
   return (
-    <footer className="space-y-2 text-center text-xs text-faint">
+    <div className="space-y-2 text-center text-xs text-faint">
       <p className="flex items-center justify-center gap-2" data-testid="auth-status" data-state={state}>
         <span aria-hidden className={`inline-block h-2 w-2 rounded-full ${state === 'available' ? 'bg-done' : state === 'unavailable' ? 'bg-late' : 'bg-mute animate-pulse motion-reduce:animate-none'}`} />
         {t(`auth.status_${state}`)}
@@ -112,7 +112,7 @@ function AuthFooter() {
         </nav>
       )}
       <SystemFooter surface="login" />
-    </footer>
+    </div>
   );
 }
 

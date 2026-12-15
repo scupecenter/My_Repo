@@ -1939,7 +1939,8 @@ export const settingsHandlers = [
     const j = clientSetupView(); return HttpResponse.json(j, tag(j.trial.version));
   }),
 
-  http.get(`${B}/settings/client-setup/footer`, () => { const g = guard(); if (g) return g; const j = systemFooterView(); return HttpResponse.json(j, tag(j.version)); }),
+  http.get(`${B}/settings/client-setup/footer`, () => { const g = needAdmin(); if (g) return g; const j = systemFooterView(); return HttpResponse.json(j, tag(j.version)); }),
+  http.get(`${B}/health`, () => HttpResponse.json({ status: 'ok', checks: { database: 'ok', migrations: 'ok', storage: 'ok', mail: 'ok', integrity: 'ok', jobs: 'ok', pdf: 'ok' } })),
   http.put(`${B}/settings/client-setup/footer`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     const b = await body<Record<string, unknown>>(request);

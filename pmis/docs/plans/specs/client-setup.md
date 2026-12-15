@@ -42,8 +42,9 @@ key, role or grant change beyond the function EXECUTE grants.
 The standard footer always reads **© {current year} Sham**. Sham is the fixed identifier and the year is derived at
 render/read time; neither is stored in settings and neither can be changed through Settings, the API, or the
 `system.footer` value. Beside the notice are real links to **Terms**, **Privacy**, **Security**, **Support**,
-**Documentation**, **System status**, **Cookie preferences**, and **Do not share my personal information**, plus the
-system version. It shows on sign-in/legal pages, in Settings, and in reports/print, subject to its surface settings.
+**Documentation**, **System status**, **Cookie preferences**, and **Do not share my personal information**, plus a
+**System version** link and page. The status page reads the existing general health word only, and Documentation
+links to the existing in-system Guide. It shows on sign-in/legal pages, in Settings, and in reports/print, subject to its surface settings.
 
 Every link opens a complete built-in Arabic/English page by default. The standard Terms reserve Sham rights and,
 except under a written licence or where law expressly permits otherwise, prohibit copying, redistribution, reverse
@@ -58,7 +59,7 @@ address, jurisdiction, effective date, the three surfaces, each link's visibilit
 and optional bilingual title/body. Empty title/body uses the standard text; empty address uses the built-in page.
 Unsafe or non-https external addresses are refused in the API and database and ignored on read.
 
-Doors: `GET /settings/client-setup/footer` (signed-in settings read, every link), `PUT
+Doors: `GET /settings/client-setup/footer` (footer editors only, every link including hidden links), `PUT
 /settings/client-setup/footer` (System Admin or an all-regions delegate of `settings` edit, reason, step-up,
 If-Match, database validation, audit `system_footer_update`), and `GET /ui/public/system-footer` (public, rate
 limited, visible links only). Setting key `system.footer`, guarded and declared once in the central settings
