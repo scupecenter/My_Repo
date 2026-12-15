@@ -1,5 +1,5 @@
 import { createHmac } from 'node:crypto';
-import type { Tx } from './tx';
+import type { Tx } from './db.service';
 
 /**
  * The verified session context (migration 0069, ADR 0003 section 6).

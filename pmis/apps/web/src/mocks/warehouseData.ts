@@ -1,5 +1,5 @@
 import type { AsBuiltItem, SiteDispatch, StockLevel, StockMovement, WarehouseConfigGaps, WarehouseItem } from '@/api/types';
-import { siteMeta } from './siteMeta';
+import { siteMeta } from './sites';
 
 /** Mock Warehouse (item master, DN/RN movements, stock) and As-Built items, in the shapes of contract 0.4.8, 0.12.1 (P7: quarantine, code source, need
  * status, numbering lock, TE dispatch, missing configuration) and 0.13.1 (Q270: quarantine exits, pending quarantine; synthetic data). */

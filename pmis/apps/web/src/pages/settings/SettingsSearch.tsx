@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { useMe } from "@/api/hooks";
 import { WHERE_USED } from "./settingsWhereUsed";
-import { SETTINGS_TABS } from "./settingsTabs";
+import { SETTINGS_TABS } from "./Settings";
 
 export interface SettingsHit { tab: string; section: string | null; to: string; haystack: string }
 
@@ -46,7 +46,7 @@ export function SettingsSearch() {
       <input
         id="settings-search-input"
         type="search"
-        className="input w-full pe-10" role="combobox" aria-expanded={q.trim() !== ""} aria-controls="settings-search-results" aria-activedescendant={hits[active] ? `settings-search-option-${active}` : undefined}
+        className="input w-full"
         placeholder={t("settingsSearch.placeholder")}
         title={t("settingsSearch.hint")}
         data-testid="settings-search-input"
@@ -59,13 +59,12 @@ export function SettingsSearch() {
           else if (e.key === "Enter" && hits[active]) { document.querySelector<HTMLAnchorElement>(`[data-testid="settings-search-hit-${active}"]`)?.click(); }
         }}
       />
-      <kbd aria-hidden className="pointer-events-none absolute end-2 top-1/2 -translate-y-1/2 rounded border border-line bg-card2 px-1.5 text-xs text-mute" data-testid="settings-search-kbd">/</kbd>
       {q.trim() !== "" && (
-        <ul id="settings-search-results" className="card absolute z-20 mt-1 max-h-80 w-full overflow-auto border border-line p-1 text-sm shadow-lg" role="listbox" data-testid="settings-search-results">
+        <ul className="card absolute z-20 mt-1 max-h-80 w-full overflow-auto p-1 text-sm" role="listbox" data-testid="settings-search-results">
           {hits.length === 0 && <li className="p-2 text-mute" data-testid="settings-search-none">{t("settingsSearch.none")}</li>}
           {hits.map((h, i) => (
-            <li key={h.to} id={`settings-search-option-${i}`} role="option" aria-selected={i === active}>
-              <Link to={h.to} data-testid={`settings-search-hit-${i}`} className={`block rounded px-2 py-1.5 ${i === active ? "bg-accentSoft font-semibold text-accentText" : "hover:bg-hover"}`} onClick={() => setQ("")}>
+            <li key={h.to} role="option" aria-selected={i === active}>
+              <Link to={h.to} data-testid={`settings-search-hit-${i}`} className={`block rounded px-2 py-1 ${i === active ? "bg-accentSoft text-accentText" : ""}`} onClick={() => setQ("")}>
                 {nameOf(h)}
               </Link>
             </li>
