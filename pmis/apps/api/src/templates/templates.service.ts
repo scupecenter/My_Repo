@@ -248,7 +248,7 @@ export class TemplatesService {
     if (t.kind === 'company_contacts' || t.kind === 'company_documents' || t.kind === 'company_onboarding') return this.downloadCompany(auth, t, q);
     if (t.kind !== 'register' || !t.register_key || !t.module_key) throw problems.notFound('This template cannot be downloaded yet.');
     const regs = await this.access.requireRegions(t.module_key, 'view');
-    if (!(await this.access.hasGrant(auth, 'templates', 'download_documents'))) throw problems.forbidden('action_forbidden', 'You need to download documents on templates.');
+    await this.requireDownloadGrant(auth);
 
     const taskId = oneParam(q, 'task_id');
     const siteIds = this.siteIds(q);
@@ -297,19 +297,37 @@ export class TemplatesService {
     return { buffer, fileName: name };
   }
 
+  /** The download_documents grant every template download needs, after its own gate. */
+  private async requireDownloadGrant(auth: AuthContext): Promise<void> {
+    await this.requireDownloadGrant(auth);
+  }
+
+  /** Build, audit and name one template download; the audit payload and file name stay the caller's. */
+  private async finishDownload(
+    t: TemplateRow,
+    rows: Record<string, unknown>[],
+    opts: { prefill: boolean; employeeId: string | null },
+    audit: Record<string, unknown>,
+    fileName: (issuedAt: Date) => string,
+  ): Promise<{ buffer: Buffer; fileName: string }> {
+    const issuedAt = new Date();
+    const buffer = await this.build(t, t.columns, rows, { prefill: opts.prefill, employeeId: opts.employeeId, issuedAt });
+    await this.db.tx.$queryRaw(Prisma.sql`SELECT log_audit_write('template_download', 'template', ${t.template_id}::text, NULL,
+        ${JSON.stringify(audit)}::jsonb, NULL)`);
+    return { buffer, fileName: fileName(issuedAt) };
+  }
+
   /**
    * TPL-NEW-SITES (0.14.0, Q460): one row per new site, empty (a new site has nothing to pre-fill). The columns are the identity and scope of a site; there is no landlord,
    * contact, phone or e-mail column (Q469). The upload becomes a batch whose rows are site drafts for L2.
    */
   private async downloadNewSites(auth: AuthContext, t: TemplateRow): Promise<{ buffer: Buffer; fileName: string }> {
     await this.access.requireRegions('sites', 'create');
-    if (!(await this.access.hasGrant(auth, 'templates', 'download_documents'))) throw problems.forbidden('action_forbidden', 'You need to download documents on templates.');
+    await this.requireDownloadGrant(auth);
     const me = await this.db.tx.$queryRaw<{ employee_id: string | null }[]>(Prisma.sql`SELECT employee_id FROM users WHERE id = ${auth.user.id}::uuid`);
-    const issuedAt = new Date();
-    const buffer = await this.build(t, t.columns, [], { prefill: false, employeeId: me[0]?.employee_id?.trim() ?? null, issuedAt });
-    await this.db.tx.$queryRaw(Prisma.sql`SELECT log_audit_write('template_download', 'template', ${t.template_id}::text, NULL,
-        ${JSON.stringify({ version: t.current_version, prefill: false, rows: 0, kind: t.kind })}::jsonb, NULL)`);
-    return { buffer, fileName: `${t.template_id}_v${t.current_version}_${issuedAt.toISOString().slice(0, 10)}.xlsx` };
+    return this.finishDownload(t, [], { prefill: false, employeeId: me[0]?.employee_id?.trim() ?? null },
+      { version: t.current_version, prefill: false, rows: 0, kind: t.kind },
+      (issuedAt) => `${t.template_id}_v${t.current_version}_${issuedAt.toISOString().slice(0, 10)}.xlsx`);
   }
 
   /** 0105 (F17): the approved template of a list's values. One row per value; the import reads it back (list-catalogues service). */
@@ -319,7 +337,7 @@ export class TemplatesService {
    */
   private async downloadListValues(auth: AuthContext, t: TemplateRow, q: Record<string, unknown>): Promise<{ buffer: Buffer; fileName: string }> {
     await this.access.requireAdmin('fields', 'edit');
-    if (!(await this.access.hasGrant(auth, 'templates', 'download_documents'))) throw problems.forbidden('action_forbidden', 'You need to download documents on templates.');
+    await this.requireDownloadGrant(auth);
     const list = oneParam(q, 'list');
     let rows: Record<string, unknown>[] = [];
     if (list !== undefined) {
@@ -332,11 +350,9 @@ export class TemplatesService {
         WHERE v.catalogue_code = ${list} AND v.is_active ORDER BY v.sort_order, v.code COLLATE "C" LIMIT 5000`);
       rows = vals.map((v) => ({ code: v.code, label_en: v.label_en, label_ar: v.label_ar, aliases: (v.aliases ?? []).join(';'), colour: v.colour, parent_code: v.parent_code, sort_order: v.sort_order }));
     }
-    const issuedAt = new Date();
-    const buffer = await this.build(t, t.columns, rows, { prefill: list !== undefined, employeeId: null, issuedAt });
-    await this.db.tx.$queryRaw(Prisma.sql`SELECT log_audit_write('template_download', 'template', ${t.template_id}::text, NULL,
-        ${JSON.stringify({ version: t.current_version, prefill: list !== undefined, rows: rows.length, kind: t.kind, list: list ?? null })}::jsonb, NULL)`);
-    return { buffer, fileName: `${t.template_id}${list ? `_${list}` : ''}_v${t.current_version}_${issuedAt.toISOString().slice(0, 10)}.xlsx` };
+    return this.finishDownload(t, rows, { prefill: list !== undefined, employeeId: null },
+      { version: t.current_version, prefill: list !== undefined, rows: rows.length, kind: t.kind, list: list ?? null },
+      (issuedAt) => `${t.template_id}${list ? `_${list}` : ''}_v${t.current_version}_${issuedAt.toISOString().slice(0, 10)}.xlsx`);
   }
 
   /**
@@ -345,7 +361,7 @@ export class TemplatesService {
    */
   private async downloadDailyPlan(auth: AuthContext, t: TemplateRow, q: Record<string, unknown>): Promise<{ buffer: Buffer; fileName: string }> {
     if (!(await this.usable(t, auth))) throw problems.notFound('This template does not exist.');
-    if (!(await this.access.hasGrant(auth, 'templates', 'download_documents'))) throw problems.forbidden('action_forbidden', 'You need to download documents on templates.');
+    await this.requireDownloadGrant(auth);
     const date = oneParam(q, 'date');
     let rows: Record<string, unknown>[] = [];
     if (date !== undefined) {
@@ -361,11 +377,9 @@ export class TemplatesService {
         actual_work: r.values.actual_work, reason: r.reason, remark: r.remark, remove: '',
       }));
     }
-    const issuedAt = new Date();
-    const buffer = await this.build(t, t.columns, rows, { prefill: date !== undefined, employeeId: null, issuedAt });
-    await this.db.tx.$queryRaw(Prisma.sql`SELECT log_audit_write('template_download', 'template', ${t.template_id}::text, NULL,
-        ${JSON.stringify({ version: t.current_version, prefill: date !== undefined, rows: rows.length, kind: t.kind, date: date ?? null })}::jsonb, NULL)`);
-    return { buffer, fileName: `${t.template_id}${date ? `_${date}` : ''}_v${t.current_version}_${issuedAt.toISOString().slice(0, 10)}.xlsx` };
+    return this.finishDownload(t, rows, { prefill: date !== undefined, employeeId: null },
+      { version: t.current_version, prefill: date !== undefined, rows: rows.length, kind: t.kind, date: date ?? null },
+      (issuedAt) => `${t.template_id}${date ? `_${date}` : ''}_v${t.current_version}_${issuedAt.toISOString().slice(0, 10)}.xlsx`);
   }
 
   /**
@@ -374,7 +388,7 @@ export class TemplatesService {
    */
   private async downloadCompany(auth: AuthContext, t: TemplateRow, q: Record<string, unknown>): Promise<{ buffer: Buffer; fileName: string }> {
     if (!(await this.usable(t, auth))) throw problems.notFound('This template does not exist.');
-    if (!(await this.access.hasGrant(auth, 'templates', 'download_documents'))) throw problems.forbidden('action_forbidden', 'You need to download documents on templates.');
+    await this.requireDownloadGrant(auth);
     const raw = q.party_ids ?? q['party_ids[]'];
     const parties = raw === undefined ? [] : (Array.isArray(raw) ? raw : [raw]).flatMap((x) => (typeof x === 'string' ? x.split(',') : [])).map((s) => s.trim()).filter(Boolean);
     if (parties.length > 200) throw problems.validation([{ path: '/party_ids', code: 'too_many', message: 'At most 200 companies.' }]);
@@ -386,22 +400,18 @@ export class TemplatesService {
         SELECT company_export_rows(${t.kind}::text, ${parties.length ? parties : null}::uuid[]) AS r`);
       rows = (r[0]?.r ?? []).slice(0, importMaxRows());
     }
-    const issuedAt = new Date();
-    const buffer = await this.build(t, t.columns, rows, { prefill, employeeId: null, issuedAt });
-    await this.db.tx.$queryRaw(Prisma.sql`SELECT log_audit_write('template_download', 'template', ${t.template_id}::text, NULL,
-        ${JSON.stringify({ version: t.current_version, prefill, rows: rows.length, kind: t.kind, companies: parties.length })}::jsonb, NULL)`);
-    return { buffer, fileName: `${t.template_id}_v${t.current_version}_${issuedAt.toISOString().slice(0, 10)}.xlsx` };
+    return this.finishDownload(t, rows, { prefill, employeeId: null },
+      { version: t.current_version, prefill, rows: rows.length, kind: t.kind, companies: parties.length },
+      (issuedAt) => `${t.template_id}_v${t.current_version}_${issuedAt.toISOString().slice(0, 10)}.xlsx`);
   }
 
   /** 0145 (B12, ADR 0011): the empty TPL-HOLIDAYS workbook, for a System Admin or a delegate of the calendar. */
   private async downloadHolidays(auth: AuthContext, t: TemplateRow): Promise<{ buffer: Buffer; fileName: string }> {
     await this.access.requireAdmin('calendars', 'edit');
-    if (!(await this.access.hasGrant(auth, 'templates', 'download_documents'))) throw problems.forbidden('action_forbidden', 'You need to download documents on templates.');
-    const issuedAt = new Date();
-    const buffer = await this.build(t, t.columns, [], { prefill: false, employeeId: null, issuedAt });
-    await this.db.tx.$queryRaw(Prisma.sql`SELECT log_audit_write('template_download', 'template', ${t.template_id}::text, NULL,
-        ${JSON.stringify({ version: t.current_version, prefill: false, rows: 0, kind: t.kind })}::jsonb, NULL)`);
-    return { buffer, fileName: `${t.template_id}_v${t.current_version}_${issuedAt.toISOString().slice(0, 10)}.xlsx` };
+    await this.requireDownloadGrant(auth);
+    return this.finishDownload(t, [], { prefill: false, employeeId: null },
+      { version: t.current_version, prefill: false, rows: 0, kind: t.kind },
+      (issuedAt) => `${t.template_id}_v${t.current_version}_${issuedAt.toISOString().slice(0, 10)}.xlsx`);
   }
 
   /** The ids of the sites the Sites list shows for these filters (JSON object of the list's query), at most the prefill.max_sites limit. */
@@ -508,7 +518,7 @@ export class TemplatesService {
    */
   private async downloadSite(auth: AuthContext, t: TemplateRow, q: Record<string, unknown>): Promise<{ buffer: Buffer; fileName: string }> {
     const regs = await this.access.requireRegions('sites', 'view');
-    if (!(await this.access.hasGrant(auth, 'templates', 'download_documents'))) throw problems.forbidden('action_forbidden', 'You need to download documents on templates.');
+    await this.requireDownloadGrant(auth);
     const taskId = oneParam(q, 'task_id');
     const siteIds = this.siteIds(q);
     const regionParam = oneParam(q, 'region_id');

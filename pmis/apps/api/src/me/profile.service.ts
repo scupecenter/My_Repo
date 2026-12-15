@@ -531,6 +531,17 @@ function statusParam(q: Record<string, unknown>): string | null {
   return raw === 'all' ? null : raw;
 }
 
+/** The one change-requests list page: users edit, status filter, first 200. */
+async function changeListPage<D>(
+  access: AccessService,
+  q: Record<string, unknown>,
+  rows: (status: string | null) => Promise<D[]>,
+): Promise<{ items: D[]; page: { limit: number; next_cursor: null; total: number } }> {
+  await access.requireAdmin('users', 'edit');
+  const items = (await rows(statusParam(q))).slice(0, 200);
+  return { items, page: { limit: 200, next_cursor: null, total: items.length } };
+}
+
 /** GET /email-change-requests and POST /email-change-requests/{id}/decide (System Admin, or a delegate holding users.edit for all regions). */
 @Injectable()
 export class EmailChangesService {
@@ -556,10 +567,8 @@ export class EmailChangesService {
     }));
   }
 
-  async list(q: Record<string, unknown>): Promise<{ items: EmailChangeAdminDto[]; page: { limit: number; next_cursor: null; total: number } }> {
-    await this.access.requireAdmin('users', 'edit');
-    const items = (await this.rows(statusParam(q))).slice(0, 200);
-    return { items, page: { limit: 200, next_cursor: null, total: items.length } };
+  list(q: Record<string, unknown>): Promise<{ items: EmailChangeAdminDto[]; page: { limit: number; next_cursor: null; total: number } }> {
+    return changeListPage(this.access, q, (status) => this.rows(status));
   }
 
   /**
@@ -619,10 +628,8 @@ export class PhoneChangesService {
     }));
   }
 
-  async list(q: Record<string, unknown>): Promise<{ items: PhoneChangeAdminDto[]; page: { limit: number; next_cursor: null; total: number } }> {
-    await this.access.requireAdmin('users', 'edit');
-    const items = (await this.rows(statusParam(q))).slice(0, 200);
-    return { items, page: { limit: 200, next_cursor: null, total: items.length } };
+  list(q: Record<string, unknown>): Promise<{ items: PhoneChangeAdminDto[]; page: { limit: number; next_cursor: null; total: number } }> {
+    return changeListPage(this.access, q, (status) => this.rows(status));
   }
 
   async decide(auth: AuthContext, id: string, raw: unknown): Promise<PhoneChangeAdminDto> {

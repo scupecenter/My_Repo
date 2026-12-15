@@ -17,19 +17,10 @@
  * proposal + diff + draft only; no write outside the system in the
  * first release. No completion claim.
  */
+import { makeRuleGuards } from './rules-helpers';
 
-function fail(message: string): never {
-  throw new Error(`plc wbs/sequence: ${message}`);
-}
-function req(value: string | null | undefined, label: string): string {
-  if (!value || !value.trim()) fail(`${label} is required`);
-  return value;
-}
-function iso(value: string, label: string): number {
-  const t = Date.parse(value);
-  if (Number.isNaN(t)) fail(`${label} must be an ISO instant`);
-  return t;
-}
+
+const { fail, req, iso } = makeRuleGuards('plc wbs/sequence');
 
 /* PLC-029: a WBS package is fully defined. */
 export interface PlcWbsPackage {

@@ -133,8 +133,7 @@ const baselineMatchSchema = z
   })
   .strict();
 
-export const baselineVersionSchema = z
-  .object({
+const baselineVersionHead = {
     id: z.string(),
     version: z.number().int(),
     label: nullableString,
@@ -144,6 +143,11 @@ export const baselineVersionSchema = z
     approved_by: nullableString,
     approved_at: nullableString,
     created_at: z.string(),
+};
+
+export const baselineVersionSchema = z
+  .object({
+    ...baselineVersionHead,
     entries: z.array(baselineEntrySchema),
     costs: z.array(baselineCostSchema),
     matches: z.array(baselineMatchSchema),
@@ -153,15 +157,7 @@ export const baselineVersionSchema = z
 
 const baselineVersionSummarySchema = z
   .object({
-    id: z.string(),
-    version: z.number().int(),
-    label: nullableString,
-    status: z.enum(["draft", "approved", "superseded"]),
-    cut_off_date: nullableString,
-    project_id: nullableString,
-    approved_by: nullableString,
-    approved_at: nullableString,
-    created_at: z.string(),
+    ...baselineVersionHead,
     entries: z.number().int(),
     sites: z.number().int(),
   })

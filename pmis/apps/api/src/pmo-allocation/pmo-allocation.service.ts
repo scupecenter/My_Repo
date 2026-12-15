@@ -31,21 +31,6 @@ const date = z.string().regex(dateRe);
 const personId = uuidSchema.nullable().optional();
 const personName = z.string().trim().min(1).max(120).nullable().optional();
 const mode = z.enum(['hours', 'percentages']);
-const proposal = z.object({
-  site_id: uuidSchema,
-  person_id: uuidSchema.nullable().optional(),
-  person_name: z.string().trim().min(1).max(120).nullable().optional(),
-  skill_code: z.string().regex(/^[a-z0-9_]{2,30}$/),
-  mode,
-  hours: z.number().gt(0).max(10000).nullable().optional(),
-  pct: z.number().int().min(1).max(100).nullable().optional(),
-  start_date: date,
-  end_date: date,
-  note: z.string().max(1000).nullable().optional(),
-}).strict().refine((p) => (p.mode === 'hours' ? p.hours !== undefined && p.hours !== null : p.pct !== undefined && p.pct !== null), {
-  message: 'hours mode needs hours, percentages mode needs pct.',
-});
-const proposals = z.array(proposal).max(20);
 const requestSchema = z.object({
   site_id: uuidSchema,
   person_id: personId,
@@ -60,6 +45,7 @@ const requestSchema = z.object({
 }).strict().refine((p) => (p.mode === 'hours' ? p.hours !== undefined && p.hours !== null : p.pct !== undefined && p.pct !== null), {
   message: 'hours mode needs hours, percentages mode needs pct.',
 });
+const proposals = z.array(requestSchema).max(20);
 const decisionSchema = z.object({ version: z.number().int().min(1), reason: z.string().trim().min(3).max(1000) }).strict();
 const resolveSchema = z.object({
   version: z.number().int().min(1),
