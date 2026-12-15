@@ -6,6 +6,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { SyslogService } from '../auth/syslog.service';
 import { ProblemException } from '../common/problem';
 import { limit } from '../ops/ops-limits';
+import { readEnvWithFallback } from '../config/env-fallback';
 
 export interface UploadedFile {
   originalname: string;
@@ -15,12 +16,13 @@ export interface UploadedFile {
 }
 
 /** Largest accepted template file, and the most data rows (environment overrides are for tests and the installer). */
-const envInt = (name: string, fallback: number): number => {
-  const v = Number(process.env[name]);
+const envInt = (newName: string, oldName: string, fallback: number): number => {
+  const raw = readEnvWithFallback(newName, oldName);
+  const v = raw === undefined ? NaN : Number(raw);
   return Number.isFinite(v) && v > 0 ? Math.floor(v) : fallback;
 };
-export const importMaxBytes = (): number => envInt('PMIS_IMPORT_MAX_BYTES', 5 * 1024 * 1024);
-/** Setting import.max_rows (Settings > Security > Limits); PMIS_IMPORT_MAX_ROWS is only its default. */
+export const importMaxBytes = (): number => envInt('SHAM_IMPORT_MAX_BYTES', 'PMIS_IMPORT_MAX_BYTES', 5 * 1024 * 1024);
+/** Setting import.max_rows (Settings > Security > Limits); SHAM_IMPORT_MAX_ROWS is only its default. */
 export const importMaxRows = (): number => limit('import.max_rows');
 
 /**

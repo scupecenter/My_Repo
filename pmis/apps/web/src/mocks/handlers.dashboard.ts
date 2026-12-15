@@ -104,7 +104,7 @@ function manualList() {
     without_value: items.filter((i) => i.weight > 0 && !i.current).length, without_plan: items.filter((i) => i.weight > 0 && !i.plan).length };
 }
 
-const PARTIES: DelayParty[] = ['gecol', 'hlc', 'client', 'contractor', 'external', 'aljeel'];
+const PARTIES: DelayParty[] = ['gecol', 'hlc', 'client', 'contractor', 'external', 'sham'];
 const me = () => { const v = viewer(); return { id: v?.key ?? 'user', display_name: v?.name ?? 'User', employee_id: v?.employee_id ?? null }; };
 
 // Mock of GET /dashboard (contract 0.7.2, 0.11.0). An account without `dashboard` in its navigation gets the module_forbidden answer.
@@ -167,6 +167,8 @@ const widgetHandlers = [
 ];
 
 export const dashboardHandlers = [
+  // 0.15.402 (0561): dashboard share links (M9: the GET handler was missing; the list starts empty).
+  http.get(`${B}/dashboard/share-links`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: [] }); }),
   http.get(`${B}/dashboard`, ({ request }) => {
     const g = guard(); if (g) return g;
     if (!canUse()) return problem(403, 'module_forbidden', 'You cannot use dashboard');
@@ -277,6 +279,7 @@ export const dashboardHandlers = [
     return HttpResponse.json({
       code: w.code, name_en: w.name_en, name_ar: w.name_ar ?? '', register_key: w.register_key, measure: w.measure, chart: w.chart ?? 'none',
       available: true, reason: null, value, unit: w.measure === 'count' ? 'count' : w.measure === 'share' ? 'pct' : 'days', matching: 17, total: 40, by_state,
+      ...(w.chart === 'list' ? { rows: [{ entity_id: '00000000-0000-4000-8000-000000000001', site_code: 'S-001', state: 'approved', updated_at: '2026-11-29T08:00:00Z' }, { entity_id: '00000000-0000-4000-8000-000000000002', site_code: 'S-002', state: 'entry', updated_at: '2026-11-28T08:00:00Z' }] } : {}),
     });
   }),
   http.get(`${B}/dashboard/ops`, () => {
@@ -331,7 +334,7 @@ export const dashboardHandlers = [
       // 0.15.202: the contractor and supplier scorecard, synthetic figures, no amounts
       contractor_scorecard: {
         available: true, parties: 12,
-        by_level: { ok: 7, amber: 3, red: 1, insufficient: 1 },
+        by_level: { green: 7, amber: 3, red: 1, none: 1 },
         avg_delay_days: 6.4, on_time_pct: 81.2, quality_fail_pct: 4.8,
         snags: { total: 160, open: 34, overdue: 30, returned: 12 },
         quality: { total: 125, failed: 6 },
@@ -339,8 +342,8 @@ export const dashboardHandlers = [
           { party_id: '00000000-0000-4000-8000-000000000201', name: 'A&T Global', type: 'contractor', level: 'red', delay_days: 21, snags_overdue: 12, quality_failed: 3 },
           { party_id: '00000000-0000-4000-8000-000000000202', name: 'Delta Towers', type: 'contractor', level: 'amber', delay_days: 9, snags_overdue: 7, quality_failed: 1 },
           { party_id: '00000000-0000-4000-8000-000000000203', name: 'Sahara Power', type: 'supplier', level: 'amber', delay_days: 5, snags_overdue: 4, quality_failed: 2 },
-          { party_id: '00000000-0000-4000-8000-000000000204', name: 'Nile Works', type: 'contractor', level: 'ok', delay_days: 2, snags_overdue: 3, quality_failed: 0 },
-          { party_id: '00000000-0000-4000-8000-000000000205', name: 'Med Links', type: 'supplier', level: 'ok', delay_days: 0, snags_overdue: 2, quality_failed: 0 },
+          { party_id: '00000000-0000-4000-8000-000000000204', name: 'Nile Works', type: 'contractor', level: 'green', delay_days: 2, snags_overdue: 3, quality_failed: 0 },
+          { party_id: '00000000-0000-4000-8000-000000000205', name: 'Med Links', type: 'supplier', level: 'green', delay_days: 0, snags_overdue: 2, quality_failed: 0 },
         ],
       },
       // 0.15.203: quality, snags and NCR, synthetic figures
@@ -357,7 +360,7 @@ export const dashboardHandlers = [
           { party_id: '00000000-0000-4000-8000-000000000201', name: 'A&T Global', type: 'contractor', level: 'red', delay_days: 21, snags_open: 14, snags_overdue: 12, quality_total: 30, quality_failed: 3, quality_fail_pct: 10 },
           { party_id: '00000000-0000-4000-8000-000000000202', name: 'Delta Towers', type: 'contractor', level: 'amber', delay_days: 9, snags_open: 9, snags_overdue: 7, quality_total: 25, quality_failed: 1, quality_fail_pct: 4 },
           { party_id: '00000000-0000-4000-8000-000000000203', name: 'Sahara Power', type: 'supplier', level: 'amber', delay_days: 5, snags_open: 6, snags_overdue: 4, quality_total: 20, quality_failed: 2, quality_fail_pct: 10 },
-          { party_id: '00000000-0000-4000-8000-000000000204', name: 'Nile Works', type: 'contractor', level: 'ok', delay_days: 2, snags_open: 4, snags_overdue: 3, quality_total: 40, quality_failed: 0, quality_fail_pct: 0 },
+          { party_id: '00000000-0000-4000-8000-000000000204', name: 'Nile Works', type: 'contractor', level: 'green', delay_days: 2, snags_open: 4, snags_overdue: 3, quality_total: 40, quality_failed: 0, quality_fail_pct: 0 },
         ],
       },
       // 0.15.206: restricted financial summary, synthetic figures (the mock viewer is a configured reader)
@@ -481,11 +484,11 @@ export const dashboardHandlers = [
     const d = buildDashboard(q);
     if (fmt === 'csv') {
       const csv = `${String.fromCharCode(0xfeff)}section,item,metric,value\r\nheadline,sites,active,${d.headline.sites_total}\r\n`;
-      return new HttpResponse(csv, { headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="GSDN_Dashboard_${d.basis.ref_date}.csv"` } });
+      return new HttpResponse(csv, { headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="PMIS_Dashboard_${d.basis.ref_date}.csv"` } });
     }
     // the mock does not build a workbook: a placeholder body with the real content type and name
     return new HttpResponse(new Uint8Array([0x50, 0x4b, 0x03, 0x04]), {
-      headers: { 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Content-Disposition': `attachment; filename="GSDN_Dashboard_${d.basis.ref_date}.xlsx"` },
+      headers: { 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Content-Disposition': `attachment; filename="PMIS_Dashboard_${d.basis.ref_date}.xlsx"` },
     });
   }),
 

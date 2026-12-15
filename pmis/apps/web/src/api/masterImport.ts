@@ -80,7 +80,7 @@ export function useUploadLegacyMaster() {
 /** Apply a previewed run (reason; the step-up dialog opens when the server asks). */
 export function useApplyRun() {
   const qc = useQueryClient();
-  // 0.15.73 (owner request 2026-11-25): create_sites creates the sites of the file that are not in GSDN Workspace first
+  // 0.15.73 (owner request 2026-11-25): create_sites creates the sites of the file that are not in Sham PMIS first
   return useMutation<MasterImportRun & { outcome?: MasterImportOutcome }, ApiError, { run: MasterImportRun; mode: 'submit' | 'draft'; reason: string; historical_load?: { reason: string; approve_directly?: boolean; registers?: boolean; reapply?: boolean }; create_sites?: boolean }>({
     mutationFn: ({ run, mode, reason, historical_load, create_sites }) => api.post(`/master-import/runs/${run.id}/apply`,
       { version: run.version, body: { mode, reason, ...(historical_load ? { historical_load } : {}), ...(create_sites ? { create_sites: true } : {}) } }),
@@ -122,8 +122,9 @@ export function useSaveAlias() {
 }
 
 /** DI-3: the review queue of the data intake. Staging and deciding both refresh the queue and the alias lists (an accepted row is an alias). */
-export const useIntakeQueue = (status: 'pending' | 'accepted' | 'rejected' | 'conflict') =>
-  useQuery({ queryKey: ['import-intake', status], retry: false, queryFn: () => api.get<IntakeQueue>('/import-intake', { query: { status } }) });
+/** DI-8 (10210): the review queue, optionally filtered to one kind (the Data quality report links here per kind). */
+export const useIntakeQueue = (status: 'pending' | 'accepted' | 'rejected' | 'conflict', kind?: string) =>
+  useQuery({ queryKey: ['import-intake', status, kind ?? ''], retry: false, queryFn: () => api.get<IntakeQueue>('/import-intake', { query: { status, ...(kind ? { kind } : {}) } }) });
 export function useStageIntake() {
   const qc = useQueryClient();
   return useMutation<IntakeStageResult, ApiError, IntakeStageInput>({

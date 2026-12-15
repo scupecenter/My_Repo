@@ -18,6 +18,7 @@ import { useToast } from "@/components/Toast";
 import { moveRow, setSection, tabRows, toggleWidth, toLayout, type CardRow } from "../dashboardLayout";
 import { QueryFallback } from '@/components/States';
 import { FinanceReadersPanel } from "./FinanceReadersPanel";
+import { PortfolioSettings } from "./PortfolioSettings";
 import { ProgressRag } from "./ProgressRag";
 import { SettingsChangeLog } from "./SettingsChangeLog";
 import { CurveSource } from "./CurveSource";
@@ -25,9 +26,11 @@ import { ForecastMethod } from "./ForecastMethod";
 import { ForecastWindow } from "./ForecastWindow";
 import { SnapshotSchedule } from "./SnapshotSchedule";
 import { TabActivities } from "./TabActivities";
+import { SiteComplexitySwitch } from "./SiteComplexitySwitch";
 import { HealthBands } from "./HealthBands";
 import { CustomWidgets } from "./CustomWidgets";
 import { ShareLinksCard } from '@/components/DashboardShare';
+import { Switch } from '@/components/ui';
 
 const TABS: DashboardTab[] = ["pmo", "cw", "te"];
 type Thresholds = DashboardSettingsInput["thresholds"];
@@ -165,6 +168,8 @@ export function DashboardSettings() {
 
       <SnapshotSchedule />
       <TabActivities />
+      <SiteComplexitySwitch />
+      <PortfolioSettings />
       <ProgressRag />
       <CurveSource />
       <ForecastMethod />
@@ -265,24 +270,7 @@ export function DashboardSettings() {
                   className="flex flex-wrap items-center gap-2"
                   data-testid={`dsettings-row-${tab}-${r.code}`}
                 >
-                  <label className="flex items-center gap-2">
-                    <input
-                      type="checkbox"
-                      data-testid={`dsettings-shown-${tab}-${r.code}`}
-                      checked={r.shown}
-                      onChange={(e) =>
-                        setTab(
-                          tab,
-                          rows.map((x) =>
-                            x.code === r.code
-                              ? { ...x, shown: e.target.checked }
-                              : x,
-                          ),
-                        )
-                      }
-                    />
-                    {label(cardsOf[r.code]!)}
-                  </label>
+                  <Switch label={label(cardsOf[r.code]!)} data-testid={`dsettings-shown-${tab}-${r.code}`} checked={r.shown} onChange={(e) => setTab( tab, rows.map((x) => x.code === r.code ? { ...x, shown: e.target.checked } : x, ), ) } />
                   <button
                     type="button"
                     className="btn btn-ghost p-1"
@@ -378,7 +366,7 @@ export function DashboardSettings() {
       <UnsavedGuard scope="settings" dirty={!!draft && !invalid} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: s.version, body: { ...toInput(cur), reason } }, { onSuccess: () => { setDraft(null); res(true); }, onError: () => res(false) }))} />
       <button
         className="btn btn-accent"
-        data-testid="dsettings-save"
+        data-testid="dsettings-save" data-sui-save=""
         disabled={!draft || invalid}
         onClick={() => setOpen(true)}
       >

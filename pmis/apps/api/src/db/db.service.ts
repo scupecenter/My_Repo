@@ -6,6 +6,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import type { RequestContext } from '../logs/context';
 import { parseContextKey, setContextKey } from './session-context';
+import { instrumentTx } from '../perf/api-perf';
 
 export type Tx = Prisma.TransactionClient;
 
@@ -39,7 +40,7 @@ export class DbService implements OnModuleDestroy {
 
   constructor(@Inject(APP_CONFIG) config: AppConfig) {
     const key = parseContextKey(config.contextKey);
-    if (!key) throw new Error('PMIS_CONTEXT_KEY is missing or not 64 hex characters');
+    if (!key) throw new Error('SHAM_CONTEXT_KEY is missing or not 64 hex characters');
     setContextKey(key);
     // Prisma 7: the connection goes through a driver adapter. The pool size is
     // the pg Pool `max` (withPoolSize still appends `connection_limit` to the
@@ -59,7 +60,9 @@ export class DbService implements OnModuleDestroy {
   }
 
   get tx(): Tx {
-    return als.getStore()?.tx ?? this.client;
+    // 11987: inside a measured request the transaction client is instrumented
+    // (query count, database time, N+1 shapes); outside one it is untouched.
+    return instrumentTx(als.getStore()?.tx ?? this.client);
   }
 
   get inRequestTx(): boolean {

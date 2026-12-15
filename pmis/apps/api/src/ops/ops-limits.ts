@@ -3,7 +3,10 @@
  * OpsLimitsService refreshes from the database (on start, every 30 seconds, and right after a save). Until the first refresh, and when the database cannot be read,
  * the default applies, which is the number the code used before. The same defaults are in ops_limits_catalogue() in SQL; a test compares them.
  */
+import { readEnvWithFallback } from '../config/env-fallback';
+
 export const OPS_LIMIT_DEFAULTS = {
+  'users.return_claims_on_deactivation': 1,
   'session.idle_hours': 8,
   'session.absolute_hours': 12,
   'stepup.seconds': 300,
@@ -27,16 +30,19 @@ export const OPS_LIMIT_DEFAULTS = {
   'rate.import_per_minute': 10,
   'rate.search_per_minute': 60,
   'registers.custom_max': 20,
+  // 1636 (Settings deep review item 12A): the failed-jobs lookback of the admin alerts strip
+  'jobs.alert_lookback_hours': 24,
 } as const;
 
 export type OpsLimitKey = keyof typeof OPS_LIMIT_DEFAULTS;
 
 let current: Partial<Record<OpsLimitKey, number>> = {};
 
-/** The installer and tests may still set PMIS_IMPORT_MAX_ROWS; it is the default for import.max_rows until an admin saves a value. */
+/** The installer and tests may still set SHAM_IMPORT_MAX_ROWS; it is the default for import.max_rows until an admin saves a value. */
 function defaultFor(key: OpsLimitKey): number {
   if (key === 'import.max_rows') {
-    const v = Number(process.env.PMIS_IMPORT_MAX_ROWS);
+    const raw = readEnvWithFallback('SHAM_IMPORT_MAX_ROWS', 'PMIS_IMPORT_MAX_ROWS');
+    const v = raw === undefined ? NaN : Number(raw);
     if (Number.isFinite(v) && v > 0) return Math.floor(v);
   }
   return OPS_LIMIT_DEFAULTS[key];

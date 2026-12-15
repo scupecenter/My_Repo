@@ -382,7 +382,7 @@ WHERE p.pronamespace = 'public'::regnamespace
     'imp_decide_stream_rows', 'imp_decide_stream_finish', 'imp_decide_stream_batch', 'imp_batch_kind', 'imp_async_start_rs', 'imp_async_start', 'imp_async_chunk_tasks',
     'imp_async_step', 'imp_async_close', 'imp_batch_job_json', 'imports_async_json', 'admin_set_imports_async_rows', 'mi_run_progress_json', 'mi_apply_run',
     'wf_user_in_scope', 'reg_user_in_scope', 'reg_eligible_cell', 'reg_cell_row', 'wf_cell', 'reg_module', 'reg_row_key', 'reg_cell')
-  AND NOT (p.prosecdef AND pg_get_userbyid(p.proowner) = 'pmis_definer'
+  AND NOT (p.prosecdef AND pg_get_userbyid(p.proowner) = 'sham_definer'
            AND EXISTS (SELECT 1 FROM unnest(p.proconfig) c WHERE c = 'search_path=pg_catalog, public, pg_temp')
            AND NOT has_function_privilege('public', p.oid, 'EXECUTE'));
 -- @end
@@ -399,7 +399,7 @@ WHERE p.pronamespace = 'public'::regnamespace
     'imp_submit_stream_rows', 'imp_stream_status_after_send', 'imp_submit_stream_finish', 'imp_decide_stream_rows', 'imp_decide_stream_finish', 'imp_batch_kind',
     'imp_async_chunk_size', 'imp_async_start_rs', 'imp_async_start', 'imp_async_chunk_tasks', 'imp_async_step', 'imp_async_close', 'imp_batch_job_json', 'imports_async_json',
     'admin_set_imports_async_rows', 'mi_run_progress_json')
-  AND has_function_privilege('pmis_app', p.oid, 'EXECUTE');
+  AND has_function_privilege('sham_app', p.oid, 'EXECUTE');
 -- @end
 
 -- @case RB-62
@@ -409,7 +409,7 @@ WHERE p.pronamespace = 'public'::regnamespace
 -- @region 1
 -- @expect output 5,6,7,8
 SELECT string_agg(p.pronargs::text, ',' ORDER BY p.pronargs) FROM pg_proc p
-WHERE p.pronamespace = 'public'::regnamespace AND p.proname = 'mi_apply_run' AND has_function_privilege('pmis_app', p.oid, 'EXECUTE');
+WHERE p.pronamespace = 'public'::regnamespace AND p.proname = 'mi_apply_run' AND has_function_privilege('sham_app', p.oid, 'EXECUTE');
 -- @end
 
 -- @case RB-63
@@ -418,6 +418,6 @@ WHERE p.pronamespace = 'public'::regnamespace AND p.proname = 'mi_apply_run' AND
 -- @actor ALICE
 -- @region 1
 -- @expect output false|false|false|false
-SELECT has_table_privilege('pmis_app', 'import_batch_jobs', 'SELECT')::text || '|' || has_table_privilege('pmis_app', 'import_batch_jobs', 'INSERT')::text || '|' ||
-       has_table_privilege('pmis_app', 'import_batch_jobs', 'UPDATE')::text || '|' || has_table_privilege('pmis_app', 'import_batch_jobs', 'DELETE')::text;
+SELECT has_table_privilege('sham_app', 'import_batch_jobs', 'SELECT')::text || '|' || has_table_privilege('sham_app', 'import_batch_jobs', 'INSERT')::text || '|' ||
+       has_table_privilege('sham_app', 'import_batch_jobs', 'UPDATE')::text || '|' || has_table_privilege('sham_app', 'import_batch_jobs', 'DELETE')::text;
 -- @end

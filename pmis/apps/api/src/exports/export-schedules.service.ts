@@ -10,6 +10,12 @@ import { mapDbError } from '../common/db-errors';
 import { DbService } from '../db/db.service';
 import { applyContext, jobContext } from '../logs/context';
 import { MasterExportService } from './master-export.service';
+import { JobRunsService } from '../logs/job-runs.service';
+import { gated } from '../jobs/job-gate';
+import {
+  CALENDAR_DEFAULTS, buildCalendar, calendarSettingsSchema, nextDue, subscriptionSchema,
+  type CalendarItem, type CalendarSettings,
+} from './report-calendar.rules';
 
 const itemSchema = z.object({
   id: z.string().uuid().optional(),
@@ -20,7 +26,7 @@ const itemSchema = z.object({
   // 0659: `view` is one register or Master view, the same body as POST /exports/master (checked again when the schedule starts)
   spec: z.object({
     parts: z.array(z.string().max(60)).max(40).optional(),
-    regions: z.array(z.number().int().min(1).max(99)).min(1).optional(),
+    regions: z.array(z.number().int().min(1).max(99)).min(1).max(7).optional(),
     view: z.object({ source: z.string().max(60), filters: z.record(z.string(), z.unknown()), columns: z.array(z.string().max(80)).min(1).max(400), sort: z.string().max(100).optional() }).strict().optional(),
     // dashboard item 7: the executive weekly pack (xlsx or pdf); the schedule sends the same body as POST /exports/master
     pack: z.literal('weekly').optional(),
@@ -29,11 +35,26 @@ const itemSchema = z.object({
   enabled: z.boolean().optional(),
   mail: z.boolean().optional(),
   unattended: z.boolean().optional(),
+  // R1-3 (0896): the send hour (00:00-23:00 Libya time, default 08:00), the recipients (active users holding read
+  // grants on the report, at most 20), the schedule kind (a register view or one of the scheduled PMO packs), the
+  // soft-delete flag, and the alert slot (evaluated after a run; the general engine alternative is 0900).
+  send_time: z.number().int().min(0).max(23).optional(),
+  recipients: z.array(z.string().uuid()).max(20).optional(),
+  kind: z.enum(['report', 'pmo_portfolio_pack', 'pmo_gate_pack', 'pmo_benefits_pack']).optional(),
+  deleted: z.boolean().optional(),
+  alert: z.object({
+    metric: z.string().max(40),
+    op: z.enum(['gt', 'gte', 'lt', 'lte']),
+    value: z.number(),
+    pending_minutes: z.number().int().min(0).max(1440).optional(),
+    cooldown_hours: z.number().int().min(1).max(720).optional(),
+    channels: z.enum(['in_app', 'mail', 'both']).optional(),
+  }).strict().optional(),
 }).strict();
 
 interface ScheduleSpec { parts?: string[]; regions?: number[]; view?: unknown; pack?: 'weekly'; format?: 'xlsx' | 'pdf' }
-interface ScheduleRow { id: string; name: string; spec: ScheduleSpec; due: boolean; next_due_at: string; enabled: boolean; mail?: boolean }
-interface UnattendedRow { id: string; owner_id: string; name: string; spec: ScheduleSpec; mail: boolean; next_due_at: string }
+interface ScheduleRow { id: string; name: string; spec: ScheduleSpec; due: boolean; next_due_at: string; enabled: boolean; mail?: boolean; kind?: string; recipients?: string[]; deleted?: boolean; send_time?: number; retries?: number; last_error?: string | null }
+interface UnattendedRow { id: string; owner_id: string; name: string; spec: ScheduleSpec; mail: boolean; next_due_at: string; kind?: string; recipients?: string[]; retries?: number }
 const UNATTENDED_EVERY_MS = 60 * 60 * 1000;
 const bodyOf = (spec: ScheduleSpec): Record<string, unknown> => ({ ...(spec.parts?.length ? { parts: spec.parts } : {}), ...(spec.regions ? { regions: spec.regions } : {}), ...(spec.pack ? { pack: spec.pack, ...(spec.format ? { format: spec.format } : {}) } : {}), ...(spec.view ? { view: spec.view } : {}) });
 
@@ -49,11 +70,11 @@ export class ExportSchedulesService implements OnApplicationBootstrap, OnModuleD
   private timer: NodeJS.Timeout | undefined;
   private inflight: Promise<number> | null = null;
 
-  constructor(private readonly db: DbService, private readonly exports: MasterExportService, @Inject(APP_CONFIG) private readonly config: AppConfig) {}
+  constructor(private readonly db: DbService, private readonly exports: MasterExportService, @Inject(APP_CONFIG) private readonly config: AppConfig, private readonly runs: JobRunsService) {}
 
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
-    this.timer = setInterval(() => void this.runUnattended(), UNATTENDED_EVERY_MS);
+    this.timer = setInterval(() => void gated(this.db, 'export_schedules', () => this.runUnattended()), UNATTENDED_EVERY_MS);
     this.timer.unref();
   }
 
@@ -99,6 +120,46 @@ export class ExportSchedulesService implements OnApplicationBootstrap, OnModuleD
     return this.one(Prisma.sql`SELECT export_schedule_delete(${u}::uuid) AS r`);
   }
 
+  /** POST /exports/schedules/test-send (m-18): start the draft schedule's export now, without saving or marking it. */
+  async testSend(auth: AuthContext, raw: unknown, onStarted: (go: () => void) => void): Promise<{ job_id: string | null }> {
+    const b = parse(itemSchema.omit({ id: true }), raw);
+    if (b.recipients?.length) await this.checkRecipients(b.recipients);
+    const r = await this.exports.start(auth, bodyOf(b.spec), `test-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, onStarted, b.mail ? { name: `Test: ${b.name}` } : undefined);
+    return { job_id: r?.id ? String(r.id) : null };
+  }
+
+  /** POST /exports/schedules/:id/transfer (m-24): move a schedule to a new owner. */
+  async transfer(id: string, raw: unknown): Promise<{ items: unknown[] }> {
+    const u = parse(z.string().uuid(), id);
+    const b = parse(z.object({ new_owner_id: z.string().uuid(), reason: z.string().trim().min(3).max(1000) }).strict(), raw);
+    return this.one(Prisma.sql`SELECT export_schedule_transfer(${u}::uuid, ${b.new_owner_id}::uuid, ${b.reason}::text) AS r`);
+  }
+
+  /** The recipients of a draft (test send): every one active and holding read grants on the report. */
+  private async checkRecipients(recipients: string[]): Promise<void> {
+    const rows = await this.db.tx.$queryRaw<{ n: number }[]>(Prisma.sql`
+      SELECT count(*)::int AS n FROM unnest(${recipients}::uuid[]) r(id)
+      JOIN public.users u ON u.id = r.id AND u.status = 'active' AND u.deleted_at IS NULL
+      WHERE public.app_has_permission(r.id, 'reports', 'view'::"PermissionAction")`);
+    if ((rows[0]?.n ?? 0) !== recipients.length) {
+      throw new ProblemException(422, 'validation_failed', { errors: [{ path: '/recipients', code: 'invalid', message: 'Recipients are active users holding read grants on the report.' }] });
+    }
+  }
+
+  /** A PMO pack runs only when its backing content has landed; otherwise the schedule stays due and is retried. */
+  private async packReady(kind: string | undefined): Promise<boolean> {
+    if (!kind || kind === 'report') return true;
+    try {
+      const r = await this.db.tx.$queryRaw<{ r: { ready: boolean } }[]>(Prisma.sql`SELECT report_pmo_pack_ready(${kind}::text) AS r`);
+      return r[0]?.r?.ready === true;
+    } catch { return false; }
+  }
+
+  /** Drop the recipients who lost their read grants (m-15, at every run). Never throws. */
+  private async pruneRecipients(id: string): Promise<void> {
+    try { await this.db.tx.$executeRaw(Prisma.sql`SELECT export_schedule_prune_recipients(${id}::uuid)`); } catch { /* the schedule stays due; the next run tries again */ }
+  }
+
   /** Starts the due schedules of the caller. Never throws: a failure is recorded on the schedule. */
   async runDue(auth: AuthContext, onStarted: (go: () => void) => void): Promise<void> {
     let items: ScheduleRow[];
@@ -110,18 +171,39 @@ export class ExportSchedulesService implements OnApplicationBootstrap, OnModuleD
       if (lock[0]?.on) return;
     } catch { return; }
     for (const s of items) {
+      // A PMO pack whose backing content has not landed stays due and is retried; nothing half-built starts.
+      if (!(await this.packReady(s.kind))) continue;
+      // m-15: the recipients are re-checked at every run; whoever lost the grant is dropped and the drop is logged.
+      await this.pruneRecipients(s.id);
       const body = bodyOf(s.spec);
+      // A retry is a new attempt, not the same start: its own idempotency key, so a failed first attempt never stands in for it.
+      const key = `sched-${s.id}-${new Date(s.next_due_at).toISOString()}${s.retries ? '-retry' : ''}`;
       await this.db.tx.$executeRaw`SAVEPOINT export_sched`;
       try {
-        const r = await this.exports.start(auth, body, `sched-${s.id}-${new Date(s.next_due_at).toISOString()}`, onStarted, s.mail ? { name: s.name } : undefined);
+        const r = await this.exports.start(auth, body, key, onStarted, { name: s.name, scheduleId: s.id, mail: s.mail === true });
         await this.db.tx.$executeRaw`RELEASE SAVEPOINT export_sched`;
-        await this.db.tx.$executeRaw(Prisma.sql`SELECT export_schedule_mark(${s.id}::uuid, ${String(r.id)}::uuid, NULL)`);
+        await this.markAttempt(s.id, String(r.id), null, false);
       } catch (e) {
         await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT export_sched`;
         const msg = e instanceof ProblemException ? ((e.getResponse() as { detail?: string; code?: string }).detail ?? e.message) : (e instanceof Error ? e.message : 'failed');
-        await this.db.tx.$executeRaw(Prisma.sql`SELECT export_schedule_mark(${s.id}::uuid, NULL, ${String(msg).slice(0, 300)}::text)`);
+        // m-16: a first failure keeps the schedule due for one retry; the second failure advances it and notifies the owner.
+        await this.markAttempt(s.id, null, String(msg).slice(0, 300), true);
       }
     }
+  }
+
+  /** Record an attempt without ever throwing (runDue never throws). */
+  private async markAttempt(id: string, job: string | null, error: string | null, retry: boolean): Promise<void> {
+    try {
+      const sql = job === null
+        ? (error === null
+          ? Prisma.sql`SELECT export_schedule_mark_attempt(${id}::uuid, NULL, NULL, ${retry}::boolean)`
+          : Prisma.sql`SELECT export_schedule_mark_attempt(${id}::uuid, NULL, ${error}::text, ${retry}::boolean)`)
+        : (error === null
+          ? Prisma.sql`SELECT export_schedule_mark_attempt(${id}::uuid, ${job}::uuid, NULL, ${retry}::boolean)`
+          : Prisma.sql`SELECT export_schedule_mark_attempt(${id}::uuid, ${job}::uuid, ${error}::text, ${retry}::boolean)`);
+      await this.db.tx.$executeRaw(sql);
+    } catch { /* the schedule stays as it was; the next run tries again */ }
   }
 
   /**
@@ -139,10 +221,36 @@ export class ExportSchedulesService implements OnApplicationBootstrap, OnModuleD
   }
 
   private async unattendedStep(): Promise<number> {
+    // Report2 A2: one job_runs row per hourly pass, including a pass with nothing due.
+    const run = await this.runs.start('export_schedules');
+    try {
+      const started = await this.unattendedPass();
+      await this.runs.finish(run, 'ok', started, null);
+      return started;
+    } catch (e) {
+      await this.runs.finish(run, 'failed', null, e instanceof Error ? e.message.split('\n')[0] ?? 'failed' : 'failed');
+      throw e;
+    }
+  }
+
+  private async unattendedPass(): Promise<number> {
     const due = await this.db.client.$transaction(async (tx) => {
       await applyContext(tx, jobContext('export_schedules'));
-      const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext('pmis.export_schedules')) AS ok`;
+      const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext('sham.export_schedules')) AS ok`;
       if (!lock[0]?.ok) return [] as UnattendedRow[];
+      // m-24 auto-stop: pause the schedules of owners who are no longer active before the pass (job context, no actor).
+      await tx.$executeRaw`SAVEPOINT export_autopause`;
+      try {
+        await tx.$executeRaw(Prisma.sql`SELECT export_schedule_autopause_inactive()`);
+        await tx.$executeRaw`RELEASE SAVEPOINT export_autopause`;
+      } catch { await tx.$executeRaw`ROLLBACK TO SAVEPOINT export_autopause`; }
+      // 8424 missed-run alerts: overdue schedules notify their owner once per
+      // due instant (idempotent in the database; never blocks the pass).
+      await tx.$executeRaw`SAVEPOINT export_missed_alerts`;
+      try {
+        await tx.$executeRaw(Prisma.sql`SELECT report_calendar_missed_alerts()`);
+        await tx.$executeRaw`RELEASE SAVEPOINT export_missed_alerts`;
+      } catch { await tx.$executeRaw`ROLLBACK TO SAVEPOINT export_missed_alerts`; }
       return (await tx.$queryRaw<{ r: UnattendedRow[] }[]>`SELECT export_schedules_due_unattended() AS r`)[0]?.r ?? [];
     }, { maxWait: 10_000, timeout: 30_000 });
     let started = 0;
@@ -158,13 +266,19 @@ export class ExportSchedulesService implements OnApplicationBootstrap, OnModuleD
             const auth = { user: { id: s.owner_id } } as unknown as AuthContext;
             await this.db.tx.$executeRaw`SAVEPOINT export_sched`;
             try {
-              const r = await this.exports.start(auth, bodyOf(s.spec), `sched-${s.id}-${new Date(s.next_due_at).toISOString()}`, (go) => { gos.push(go); }, s.mail ? { name: s.name } : undefined);
+              // A PMO pack whose backing content has not landed stays due and is retried; nothing half-built starts.
+              if (!(await this.packReady(s.kind))) { await this.db.tx.$executeRaw`RELEASE SAVEPOINT export_sched`; return true; }
+              await this.pruneRecipients(s.id);
+              // A retry is a new attempt, not the same start: its own idempotency key, so a failed first attempt never stands in for it.
+              const key = `sched-${s.id}-${new Date(s.next_due_at).toISOString()}${s.retries ? '-retry' : ''}`;
+              const r = await this.exports.start(auth, bodyOf(s.spec), key, (go) => { gos.push(go); }, { name: s.name, scheduleId: s.id, mail: s.mail === true });
               await this.db.tx.$executeRaw`RELEASE SAVEPOINT export_sched`;
-              await this.db.tx.$executeRaw(Prisma.sql`SELECT export_schedule_mark(${s.id}::uuid, ${String(r.id)}::uuid, NULL)`);
+              await this.markAttempt(s.id, String(r.id), null, false);
             } catch (e) {
               await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT export_sched`;
               const msg = e instanceof ProblemException ? ((e.getResponse() as { detail?: string }).detail ?? e.message) : (e instanceof Error ? e.message : 'failed');
-              await this.db.tx.$executeRaw(Prisma.sql`SELECT export_schedule_mark(${s.id}::uuid, NULL, ${String(msg).slice(0, 300)}::text)`);
+              // m-16: a first failure keeps the schedule due for one retry; the second failure advances it and notifies the owner.
+              await this.markAttempt(s.id, null, String(msg).slice(0, 300), true);
               gos.length = 0;
             }
             return true;
@@ -191,5 +305,107 @@ export class ExportSchedulesService implements OnApplicationBootstrap, OnModuleD
       await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT export_sched_call`;
       throw p;
     }
+  }
+
+  /** Calendar settings (11712); defaults stand until the migration has landed. */
+  async calendarSettings(): Promise<CalendarSettings & { version: number; can_edit: boolean }> {
+    try {
+      const rows = await this.db.tx.$queryRaw<{ r: CalendarSettings & { version: number; can_edit: boolean } }[]>(
+        Prisma.sql`SELECT reports_calendar_state() AS r`);
+      return { ...CALENDAR_DEFAULTS, ...rows[0]!.r };
+    } catch { return { ...CALENDAR_DEFAULTS, version: 0, can_edit: false }; }
+  }
+
+  async saveCalendarSettings(ifMatch: string | undefined, raw: unknown) {
+    const { reason, ...cfg } = parse(calendarSettingsSchema.extend({ reason: z.string().trim().min(3).max(1000) }).strict(), raw);
+    const version = ifMatch === undefined ? null : parseIfMatch(ifMatch);
+    try {
+      const rows = await this.db.tx.$queryRaw<{ r: unknown }[]>(
+        Prisma.sql`SELECT admin_set_reports_calendar(${JSON.stringify(cfg)}::jsonb, ${reason}::text, ${version}::int) AS r`);
+      return rows[0]!.r;
+    } catch (e) { throw mapDbError(e) ?? e; }
+  }
+
+  /** Delivery subscriptions of the caller (11712), each with its next due day. */
+  async listSubscriptions() {
+    const rows = await this.db.tx.$queryRaw<{ r: { items: Record<string, unknown>[] } }[]>(
+      Prisma.sql`SELECT report_subscription_list() AS r`);
+    return {
+      items: rows[0]!.r.items.map((i): Record<string, unknown> => ({
+        ...i,
+        next_due: i.paused ? null : nextDue({
+          cadence: i.cadence as CalendarItem['cadence'],
+          weekday: (i.weekday as number | null) ?? undefined,
+          day_of_month: (i.day_of_month as number | null) ?? undefined,
+        }),
+      })),
+    };
+  }
+
+  async saveSubscription(raw: unknown) {
+    const b = parse(subscriptionSchema, raw);
+    if (b.cadence === 'weekly' && b.weekday === undefined) {
+      throw new ProblemException(422, 'validation_failed', { errors: [{ path: '/weekday', code: 'invalid', message: 'A weekly subscription needs a weekday.' }] });
+    }
+    if (b.cadence === 'monthly' && b.day_of_month === undefined) {
+      throw new ProblemException(422, 'validation_failed', { errors: [{ path: '/day_of_month', code: 'invalid', message: 'A monthly subscription needs a day of month.' }] });
+    }
+    try {
+      const rows = await this.db.tx.$queryRaw<{ r: unknown }[]>(
+        Prisma.sql`SELECT report_subscription_save(${JSON.stringify(b)}::jsonb) AS r`);
+      return rows[0]!.r;
+    } catch (e) { throw mapDbError(e) ?? e; }
+  }
+
+  async removeSubscription(id: string): Promise<void> {
+    const u = parse(z.string().uuid(), id);
+    try {
+      await this.db.tx.$executeRaw(Prisma.sql`SELECT report_subscription_remove(${u}::uuid)`);
+    } catch (e) { throw mapDbError(e) ?? e; }
+  }
+
+  /**
+   * The scheduling calendar (11712): the caller's schedules and subscriptions
+   * expanded over a window (at most 62 days), grouped by day with load,
+   * weekend flags and same-hour conflicts.
+   */
+  async calendar(fromRaw?: string, toRaw?: string) {
+    const cfg = await this.calendarSettings();
+    if (!cfg.calendar_enabled) {
+      throw new ProblemException(422, 'validation_failed', { errors: [{ path: '/calendar_enabled', code: 'disabled', message: 'The scheduling calendar is off in Settings.' }] });
+    }
+    const today = new Date().toISOString().slice(0, 10);
+    const from = fromRaw ?? today;
+    const to = toRaw ?? new Date(Date.parse(today) + 29 * 86400000).toISOString().slice(0, 10);
+    const span = (Date.parse(to) - Date.parse(from)) / 86400000;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to) || Number.isNaN(span) || span < 0 || span > 61) {
+      throw new ProblemException(422, 'validation_failed', { errors: [{ path: '/to', code: 'invalid', message: 'The calendar window is 1 to 62 days.' }] });
+    }
+    const schedules = ((await this.list()).items as Record<string, unknown>[]).map((i): CalendarItem => ({
+      id: String(i.id), name: String(i.name), kind: String(i.kind ?? 'report'),
+      cadence: i.cadence as CalendarItem['cadence'],
+      weekday: (i.weekday as number | undefined), day_of_month: (i.day_of_month as number | undefined),
+      send_time: (i.send_time as number | undefined) ?? cfg.default_send_time,
+      enabled: i.enabled !== false, deleted: i.deleted === true,
+      recipients: Array.isArray(i.recipients) ? (i.recipients as string[]) : [],
+      next_due_at: (i.next_due_at as string | null) ?? null,
+      last_error: (i.last_error as string | null) ?? null,
+      definition_version: (i.definition_version as number | null) ?? null,
+      version_mode: (i.version_mode as 'follow' | 'pin' | undefined) ?? cfg.schedule_version_mode,
+    }));
+    let subs: CalendarItem[] = [];
+    try {
+      subs = (await this.listSubscriptions()).items.map((i): CalendarItem => ({
+        id: String(i.id), name: String(i.name), kind: `subscription:${String(i.target_kind)}`,
+        cadence: i.cadence as CalendarItem['cadence'],
+        weekday: (i.weekday as number | null) ?? undefined,
+        day_of_month: (i.day_of_month as number | null) ?? undefined,
+        send_time: (i.send_time as number | undefined) ?? cfg.default_send_time,
+        paused: i.paused === true,
+        definition_version: (i.definition_version as number | null) ?? null,
+        version_mode: (i.version_mode as 'follow' | 'pin' | undefined) ?? cfg.schedule_version_mode,
+      }));
+    } catch { subs = []; }
+    return { settings: cfg, ...buildCalendar([...schedules, ...subs], from, to, cfg) };
   }
 }

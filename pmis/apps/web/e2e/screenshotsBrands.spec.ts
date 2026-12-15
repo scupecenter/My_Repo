@@ -2,16 +2,16 @@ import { test } from '@playwright/test';
 import path from 'node:path';
 import { login } from './helpers';
 
-// Run with: SHOTS=1 npx playwright test e2e/screenshotsBrands.spec.ts   (the two designs of 0164 on My Work and the Dashboard; EN/AR, light/dark)
+// Run with: SHOTS=1 npx playwright test e2e/screenshotsBrands.spec.ts   (the designs of 0164 and 9667 on My Work and the Dashboard; EN/AR, light/dark)
 const OUT = process.env.SHOTS_OUT ?? path.resolve('../../design/screens/brands');
 test.skip(!process.env.SHOTS, 'screenshots are generated on demand');
 
-for (const brand of ['obsidian', 'sahara'] as const) {
+for (const brand of ['obsidian', 'sahara', 'primer'] as const) {
   for (const locale of ['en', 'ar'] as const) {
     for (const theme of ['light', 'dark'] as const) {
       test(`design ${brand} ${locale} ${theme}`, async ({ page }) => {
         await page.setViewportSize({ width: 1440, height: 900 });
-        await page.addInitScript(([l, t, b]) => { localStorage.setItem('pmis.locale', l); localStorage.setItem('pmis.theme', t); localStorage.setItem('pmis.brand', b); }, [locale, theme, brand]);
+        await page.addInitScript(([l, t, b]) => { localStorage.setItem('sham.locale', l); localStorage.setItem('sham.theme', t); localStorage.setItem('sham.brand', b); }, [locale, theme, brand]);
         await login(page, 'pm');
         await page.getByTestId('page-my-work').waitFor({ timeout: 15000 }).catch(() => undefined);
         await page.evaluate((b) => document.documentElement.setAttribute('data-brand', b), brand);
