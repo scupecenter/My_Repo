@@ -62,13 +62,15 @@ ALTER TABLE ai_saved_answers OWNER TO pmis_definer;
 REVOKE ALL ON ai_saved_answers FROM PUBLIC;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.ai_saved_answers TO pmis_definer;
 
--- The gate every door shares: a signed-in person, the ai view right, a mode that is read_write.
+-- The gate every door shares: a signed-in person, the ai view right, a mode that is read_write. The right is the
+-- assignment one (app_has_permission, as in ai_can_read 9592), not app_can(): app_can() counts a right only when held
+-- for ALL regions, which would lock every region-scoped person out of saving their own answers.
 CREATE OR REPLACE FUNCTION ai_answer_gate() RETURNS uuid
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE a uuid := public.app_actor();
 BEGIN
   IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
-  IF NOT public.app_can('ai', 'view') THEN RAISE EXCEPTION 'No right to use AI features.' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF NOT public.app_has_permission(a, 'ai', 'view') THEN RAISE EXCEPTION 'No right to use AI features.' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF coalesce(public.ai_cfg() ->> 'access', 'off') <> 'read_write' THEN
     RAISE EXCEPTION 'AI write access is off.' USING ERRCODE = 'insufficient_privilege';
   END IF;
