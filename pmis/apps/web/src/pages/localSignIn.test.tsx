@@ -667,7 +667,7 @@ describe('hybrid mode list', () => {
       'GET /settings/dashboard/portfolio-exceptions', 'PUT /settings/dashboard/portfolio-exceptions', 'GET /settings/dashboard/portfolio-insight',
       'PUT /settings/dashboard/portfolio-insight', 'GET /portfolio/insight', 'GET /portfolio/insight/stakeholder-engagement',
       'GET /portfolio/insight/benchmark', 'GET /portfolio/insight/capability-map', 'GET /portfolio/insight/contractor-360',
-      'GET /portfolio/insight/coverage-layer', 'GET /portfolio/insight/lessons', 'POST /portfolio/insight/:kind',
+      'GET /portfolio/insight/coverage-layer', 'GET /portfolio/insight/lessons', 'POST /portfolio/insight/assess', 'POST /portfolio/insight/:kind',
       'GET /project-portfolios/rollup', 'GET /project-portfolios', 'GET /settings/pmo-type',
       'PUT /settings/pmo-type', 'GET /settings/rag-thresholds', 'PUT /settings/rag-thresholds',
       'GET /settings/dashboard/site-complexity-weighting', 'PUT /settings/dashboard/site-complexity-weighting', 'GET /settings/integrations/outbound',

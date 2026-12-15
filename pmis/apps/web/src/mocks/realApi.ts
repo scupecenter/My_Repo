@@ -1495,6 +1495,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/portfolio/insight/contractor-360'],
   ['get', '/portfolio/insight/coverage-layer'],
   ['get', '/portfolio/insight/lessons'],
+  ['post', '/portfolio/insight/assess'],
   ['post', '/portfolio/insight/:kind'],
   ['get', '/project-portfolios/rollup'],
   ['get', '/project-portfolios'],
