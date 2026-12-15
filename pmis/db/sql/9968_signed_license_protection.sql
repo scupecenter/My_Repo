@@ -522,7 +522,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON public.protection_events TO pmis_definer
 GRANT SELECT, INSERT, UPDATE ON public.settings TO pmis_definer;
 GRANT SELECT ON public.users, public.installation TO pmis_definer;
 GRANT SELECT, INSERT, UPDATE ON public.installation_licenses TO pmis_definer;
--- keep-classified evidence: the reset owner may read it for the plan check, never update or delete it.
+-- keep-classified evidence: the reset owner reads it for the plan check; UPDATE is required by data_reset_core for keep tables, while DELETE is withheld and no INSERT is granted.
 GRANT SELECT, UPDATE ON public.protection_events TO pmis_reset_owner;
 DO $$
 DECLARE f text;
