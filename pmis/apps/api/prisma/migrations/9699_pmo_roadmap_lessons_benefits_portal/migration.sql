@@ -189,14 +189,16 @@ CREATE OR REPLACE FUNCTION public.pmo_comments_json(p_user uuid, p_record_type t
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE rows jsonb := '[]'::jsonb;
 BEGIN
-  -- Consumer over the one comment engine (#1941/main comment_threads+comments); no PMO link store.
-  IF to_regclass('public.comment_threads') IS NOT NULL THEN
-    BEGIN
-      EXECUTE $q$SELECT coalesce(jsonb_agg(jsonb_build_object('id',c.id,'author_id',c.author_id,'body',c.body,'created_at',c.created_at) ORDER BY c.created_at),'[]'::jsonb)
-        FROM public.comment_threads th JOIN public.comments c ON c.thread_id = th.id
-        WHERE th.record_type = $1 AND th.record_id = $2$q$ INTO rows USING p_record_type, p_record_id;
-    EXCEPTION WHEN OTHERS THEN rows := '[]'::jsonb; END;
-  END IF;
+  -- Consumer over the one comment engine (#1941): comments carry entity_type/entity_id and their
+  -- @-mentions live in comment_mentions; there is no PMO link store and no comment_threads table.
+  SELECT coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'author_id', c.author_id, 'body', c.body,
+      'created_at', c.created_at,
+      'mentions', coalesce((SELECT jsonb_agg(cm.user_id ORDER BY cm.user_id)
+                              FROM public.comment_mentions cm WHERE cm.comment_id = c.id), '[]'::jsonb))
+    ORDER BY c.created_at), '[]'::jsonb)
+    INTO rows
+    FROM public.comments c
+   WHERE c.entity_type = p_record_type AND c.entity_id = p_record_id;
   RETURN jsonb_build_object('record_type',p_record_type,'record_id',p_record_id,'comments',rows,'total',jsonb_array_length(rows),'source','comment_engine_1941');
 END $$;
 

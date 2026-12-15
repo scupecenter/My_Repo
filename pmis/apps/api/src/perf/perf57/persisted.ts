@@ -3,7 +3,7 @@ import type { AccessService, DbAction } from '../../access/access.service';
 import type { AuthContext } from '../../auth/auth.types';
 import { ProblemException } from '../../common/problem';
 import type { DbService } from '../../db/db.service';
-import { beginContext } from '../../db/session-context';
+import { beginContext } from '../../common/session-context';
 
 /**
  * Persisted perf57 measurement core (PERF-05/PERF-07 completion over the api-perf measurement in this carrier): hierarchical

@@ -13,8 +13,8 @@ import { parseIfMatch } from '../common/etag';
 import { ProblemException } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { importMaxRows, type UploadedFile } from '../templates/upload.interceptor';
-import { guardXlsx, normalizeSpreadsheetPrefixes } from '../templates/xlsx-guard';
+import { importMaxRows, type UploadedFile } from '../imports/upload.interceptor';
+import { guardXlsx, normalizeSpreadsheetPrefixes } from '../imports/xlsx-guard';
 
 type Json = Record<string, unknown>;
 

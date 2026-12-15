@@ -3,7 +3,7 @@
  * OpsLimitsService refreshes from the database (on start, every 30 seconds, and right after a save). Until the first refresh, and when the database cannot be read,
  * the default applies, which is the number the code used before. The same defaults are in ops_limits_catalogue() in SQL; a test compares them.
  */
-import { readEnvWithFallback } from '../config/env-fallback';
+import { readEnvWithFallback } from './env-fallback';
 
 export const OPS_LIMIT_DEFAULTS = {
   'users.return_claims_on_deactivation': 1,

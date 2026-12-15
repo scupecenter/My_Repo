@@ -8,8 +8,8 @@ import { parseIfMatch } from '../common/etag';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { AccessService } from '../access/access.service';
-import { exifWallToInstant, readExifDate } from '../documents/exif';
-import { StorageService } from '../documents/storage.service';
+import { exifWallToInstant, readExifDate } from './exif';
+import { StorageService } from './storage.service';
 import { GeoCfg, readMediaGeo } from './geo';
 
 /**

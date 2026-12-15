@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { StepUpService } from '../auth/step-up.service';
 import type { AuthContext } from '../auth/auth.types';
 import { decodeCursor, encodeCursor, parseLimit } from '../common/cursor';
-import { resolveMentions } from '../common/mentions';
+import { resolveMentions } from '../db/mentions';
 import { ProblemException, problems } from '../common/problem';
 import { boolParam, oneParam, Query, TS_TEXT } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
@@ -17,14 +17,14 @@ import { DbService } from '../db/db.service';
 import { AccessService } from '../access/access.service';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { extractUrls, fetchPreview } from './link-previews';
-import { applyContext, jobContext } from '../logs/context';
+import { applyContext, jobContext } from '../common/context';
 import { attachmentHeader, cleanOriginalName } from '../documents/naming';
 import { sniff } from '../documents/sniff';
 import { StorageService, newObjectKey } from '../documents/storage.service';
 import { MailService } from '../mail/mail.service';
 import { PasswordService } from '../auth/password.service';
 import { passwordPolicyErrors } from '../auth/password.policy';
-import type { UserRef } from '../users/users.repo';
+import type { UserRef } from '../me/users.repo';
 
 /** FT-10 (0.15.4256): one file may be 25 MB at most, ten files on one message. */
 export const CHAT_MAX_FILE_BYTES = 25 * 1024 * 1024;

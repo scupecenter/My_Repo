@@ -13,10 +13,10 @@ import { actor, makeSite, plainAdmin } from "./wf-helpers";
  * stakeholders and communications, audit packages with seals, roadmap scenarios, lessons with mandatory
  * capture, benefits rollup, comments on PMO records, controlled documents, executive portal.
  *
- * J-1 has not merged on this branch, so the project object, the portfolios and the benefit reviews do
- * not exist yet: the dependency record says so, the programme rollup and the benefits rollup answer
- * with an unavailable basis instead of an invented number, and Kill enforcement records the decision
- * and the log while answering blocked_until_j1. The database checks the rules again.
+ * J-1 is merged, so the test builds one real portfolio with three real projects and the dependency
+ * record says so: programme and dependency links resolve against them, Kill enforcement terminates
+ * the project, and only the still-unmerged benefits register (#3864) answers with an unavailable
+ * basis instead of an invented number. The database checks the rules again.
  */
 let app: NestExpressApplication;
 let db: PgClient;
@@ -38,10 +38,18 @@ describe("pmo features (contract 0.15.9690)", () => {
     const grants: [string, string][] = [["grid_power", "view"], ["grid_power", "create"], ["grid_power", "edit"]];
     const a = { entry: await actor(app, db, { level: "entry", grants, regions: [7], modules: null }) };
     const outsider = { entry: await actor(app, db, { level: "entry", grants, regions: [7], modules: null }) };
-    const portfolioId = randomUUID();
-    const projectA = randomUUID();
-    const projectB = randomUUID();
-    const projectC = randomUUID();
+    // one real J-1 portfolio with three real projects (any project count works; three here)
+    const pf = await admin.api.call("post", "/pmo/portfolios", { reason: REASON, code: "PF-J4", name_en: "Features portfolio", name_ar: "محفظة المزايا" });
+    expect(pf.status, JSON.stringify(pf.body)).toBe(201);
+    const portfolioId = pf.body.id as string;
+    const mkProject = async (code: string, name: string) => {
+      const r = await admin.api.call("post", "/pmo/projects", { reason: REASON, code, name_en: name, status: "active", portfolio_id: portfolioId });
+      expect(r.status, JSON.stringify(r.body)).toBe(201);
+      return r.body.id as string;
+    };
+    const projectA = await mkProject("PRJ-J4-A", "Features project A");
+    const projectB = await mkProject("PRJ-J4-B", "Features project B");
+    const projectC = await mkProject("PRJ-J4-C", "Features project C");
 
     // the settings document starts at version 0 with every behaviour gate OFF
     const settings = await admin.api.call("get", "/settings/pmo-features");
@@ -78,13 +86,13 @@ describe("pmo features (contract 0.15.9690)", () => {
     expect(saved.body.version).toBe(1);
     expect(saved.body.monte_carlo.enabled).toBe(true);
 
-    // the dependency record: J-1 absent, typed links present, retention and what-if absent
+    // the dependency record: J-1, typed links and retention present; what-if still absent
     const refs = await admin.api.call("get", "/pmo-features/refs");
     expect(refs.status).toBe(200);
     const byKey = Object.fromEntries((refs.body.dependencies as { key: string; present: boolean }[]).map((d) => [d.key, d.present]));
-    expect(byKey.j1_projects).toBe(false);
+    expect(byKey.j1_projects).toBe(true);
     expect(byKey.dep_links_3722).toBe(true);
-    expect(byKey.retention_2928).toBe(false);
+    expect(byKey.retention_2928).toBe(true);
     expect(byKey.what_if_1933).toBe(false);
 
     // H-01 programmes: one programme, three projects, no fixed limit; a project sits in one programme
@@ -105,7 +113,7 @@ describe("pmo features (contract 0.15.9690)", () => {
     })).status).toBe(422);
     const programmeId = prog.body.id as string;
     expect(prog.body.row_version).toBe(1);
-    expect(prog.body.portfolio_basis).toBe("unresolved_until_j1");
+    expect(prog.body.portfolio_basis).toBe("resolved");
     for (const p of [projectA, projectB, projectC]) {
       expect((await admin.api.call("post", `/pmo-features/programmes/${programmeId}/projects`, { reason: REASON, project_id: p })).status).toBe(200);
     }
@@ -117,8 +125,8 @@ describe("pmo features (contract 0.15.9690)", () => {
     const rollup = await admin.api.call("get", `/pmo-features/programmes/${programmeId}/rollup`);
     expect(rollup.status).toBe(200);
     expect(rollup.body.project_count).toBe(3);
-    expect(rollup.body.site_count).toBe(null);
-    expect(rollup.body.site_basis).toBe("unavailable_until_j1");
+    expect(rollup.body.site_count).toBe(0);
+    expect(rollup.body.site_basis).toBe("sites");
     expect(rollup.body.benefits.basis).toBe("unavailable_until_j1");
 
     // H-03 dependencies: typed links, no self link, no active duplicate, board, propagation, closure
@@ -139,7 +147,7 @@ describe("pmo features (contract 0.15.9690)", () => {
     const board = await admin.api.call("get", `/pmo-features/dependencies/board?portfolio=${portfolioId}`);
     expect(board.status).toBe(200);
     expect(board.body.total).toBe(2);
-    expect(board.body.board_basis).toBe("unresolved_until_j1");
+    expect(board.body.board_basis).toBe("resolved");
     const prop = await admin.api.call("post", `/pmo-features/dependencies/${depId}/propagate`, { reason: REASON });
     expect(prop.status).toBe(200);
     expect(prop.body.impacted).toBe(2);
@@ -155,7 +163,7 @@ describe("pmo features (contract 0.15.9690)", () => {
     expect(cyclic.status).toBe(422);
     expect(JSON.stringify(cyclic.body)).toContain("cycle");
 
-    // H-07 change control: board, change, decision, enforcement (blocked until J-1), change log
+    // H-07 change control: board, change, decision, enforcement (kill terminates the project), change log
     const ccb = await admin.api.call("post", "/pmo-features/change-boards", {
       reason: REASON, portfolio_id: portfolioId, code: "CCB-J4", name_en: "Features board",
     });
@@ -187,8 +195,9 @@ describe("pmo features (contract 0.15.9690)", () => {
       reason: REASON, project_id: projectA, gate_code: "G3", decision: "kill", change_id: changeId,
     });
     expect(enforced.status).toBe(200);
-    expect(enforced.body.enforced).toBe(false);
-    expect(enforced.body.basis).toBe("blocked_until_j1");
+    expect(enforced.body.enforced).toBe(true);
+    expect(enforced.body.basis).toBe("enforced");
+    expect(enforced.body.project_status).toBe("terminated");
     const log = await admin.api.call("get", `/pmo-features/change-log?portfolio=${portfolioId}`);
     expect(log.status).toBe(200);
     expect((log.body.log as { action: string }[]).map((l) => l.action)).toEqual(expect.arrayContaining(["decided", "enforced"]));
@@ -233,23 +242,24 @@ describe("pmo features (contract 0.15.9690)", () => {
     expect(opt.body.result_jsonb.frontier.length).toBeGreaterThan(0);
     expect(opt.body.result_jsonb.chosen).toContain(projectA);
 
-    // H-06 capacity: allocations, heatmap from the plan, forecast over the horizon
+    // H-06 capacity: allocations are owned by the allocation engine (#3868), so this door refuses
+    // writes; the heatmap and forecast read the committed allocations from there
     const monday = "2026-12-07";
     expect((await admin.api.call("post", "/pmo-features/capacity/allocations", {
       reason: REASON, portfolio_id: portfolioId, project_id: projectA, user_id: a.entry.user.id, week_start: monday, hours: 30,
-    })).status).toBe(200);
+    })).status).toBe(422);
     const heat = await admin.api.call("post", "/pmo-features/capacity/heatmap/compute", {
       reason: REASON, portfolio_id: portfolioId, ref_date: monday,
     });
     expect(heat.status).toBe(200);
-    expect(heat.body.basis).toBe("unavailable_capacity_plan");
-    expect((heat.body.bucket_jsonb.buckets as unknown[])).toHaveLength(0);
+    expect(heat.body.basis).toBe("capacity_plan_0666");
+    expect(Array.isArray(heat.body.bucket_jsonb.buckets)).toBe(true);
     const fc = await admin.api.call("post", "/pmo-features/capacity/forecast", {
       reason: REASON, portfolio_id: portfolioId, horizon_weeks: 4,
     });
     expect(fc.status).toBe(200);
-    expect(fc.body.basis).toBe("allocations_only");
-    expect(fc.body.forecast_jsonb.weeks).toHaveLength(4);
+    expect(["allocations_3868", "no_allocations"]).toContain(fc.body.basis);
+    expect(fc.body.forecast_jsonb.weeks).toHaveLength(fc.body.basis === "allocations_3868" ? 4 : 0);
 
     // H-09 AI: delay from progress, cost unavailable, next actions, assistant linked to nothing yet
     const delay = await admin.api.call("post", "/pmo-features/ai/forecasts/compute", {
@@ -285,7 +295,7 @@ describe("pmo features (contract 0.15.9690)", () => {
     });
     expect(assist.status).toBe(200);
     expect(assist.body.summary).toContain("Which project needs attention first?");
-    expect(assist.body.link.basis).toBe("unlinked_until_3799");
+    expect(assist.body.link.basis).toBe("linked");
 
     // H-02 stakeholders: register, influence/interest map, communications plan
     const sh = await admin.api.call("post", "/pmo-features/stakeholders", {
@@ -318,7 +328,7 @@ describe("pmo features (contract 0.15.9690)", () => {
       reason: REASON, portfolio_id: portfolioId, kind: "retention", period_start: "2026-12-01", period_end: "2026-12-11",
     });
     expect(ret.status).toBe(200);
-    expect(ret.body.retention_basis).toBe("unavailable_until_2928");
+    expect(ret.body.retention_basis).toBe("retention_2928");
     const docType = await db.query(
       "INSERT INTO document_types (code, name_en) VALUES ($1, $2) RETURNING id",
       [`J4-${randomUUID().slice(0, 8)}`, "J4 test type"],
@@ -382,10 +392,10 @@ describe("pmo features (contract 0.15.9690)", () => {
       reason: REASON, project_id: projectB, suggestion: "Order the vendor a month earlier.",
     })).status).toBe(200);
 
-    // H-15 benefits rollup: unavailable until J-1, with no invented totals
+    // H-15 benefits rollup: the benefits register (#3864) is not merged yet, so no invented totals
     const roll = await admin.api.call("post", "/pmo-features/benefits/rollup", { reason: REASON, portfolio_id: portfolioId });
     expect(roll.status).toBe(200);
-    expect(roll.body.basis).toBe("unavailable_until_j1");
+    expect(roll.body.basis).toBe("unavailable_until_brm_3864");
     expect(roll.body.realized_total).toBe(null);
 
     // H-12 comments on PMO records, with @-mentions
@@ -399,9 +409,10 @@ describe("pmo features (contract 0.15.9690)", () => {
     );
     const commentId = commentRow.rows[0].id as string;
     await db.query("INSERT INTO comment_mentions (comment_id, user_id) VALUES ($1, $2)", [commentId, a.entry.user.id]);
+    // no PMO link store: comments attach through the one comment engine, so the link door refuses
     expect((await admin.api.call("post", "/pmo-features/comments", {
       reason: REASON, comment_id: commentId, record_type: "programme", record_id: programmeId,
-    })).status).toBe(200);
+    })).status).toBe(422);
     const linked = await admin.api.call("get", `/pmo-features/comments?record_type=programme&record_id=${programmeId}`);
     expect(linked.status).toBe(200);
     expect(linked.body.total).toBe(1);
@@ -415,7 +426,7 @@ describe("pmo features (contract 0.15.9690)", () => {
     expect(portal.status).toBe(200);
     expect(portal.body.role).toBe("read_only");
     expect(portal.body.project_count).toBe(3);
-    expect(portal.body.latest_benefits_rollup.basis).toBe("unavailable_until_j1");
+    expect(portal.body.latest_benefits_rollup.basis).toBe("unavailable_until_brm_3864");
     expect((await outsider.entry.api.call("get", `/pmo-features/portal/view?portfolio=${portfolioId}`)).status).toBe(404);
   });
 });

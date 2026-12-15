@@ -2,13 +2,13 @@ import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } f
 import { Prisma } from "../generated/prisma/client";
 import { createHash, randomBytes } from "node:crypto";
 import { AccessService } from "../access/access.service";
-import { decryptSecret, encryptSecret, parseEncKey } from "../auth/totp";
+import { decryptSecret, encryptSecret, parseEncKey } from "../common/totp";
 import { parseIfMatch } from "../common/etag";
 import { parse } from "../common/zod";
 import { APP_CONFIG, AppConfig } from "../config/config";
 import { DbService } from "../db/db.service";
-import { applyContext, jobContext } from "../logs/context";
-import { JobRunsService } from "../logs/job-runs.service";
+import { applyContext, jobContext } from "../common/context";
+import { JobRunsService } from "../jobs/job-runs.service";
 import { requestPinnedHttps, resolveWebhookUrl, signPayload } from "./outbound.service";
 import {
   integrationArchiveSchema,

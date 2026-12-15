@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { createHash } from 'node:crypto';
-import { DbService } from '../db/db.service';
-import { limit } from '../ops/ops-limits';
-import { ProblemException, problems } from './problem';
+import { DbService } from './db.service';
+import { limit } from '../common/ops-limits';
+import { ProblemException, problems } from '../common/problem';
 
 /** A request that never finished (the API stopped in the middle of it) frees its key after this long. */
 const PENDING_STALE_MS = 10 * 60 * 1000;

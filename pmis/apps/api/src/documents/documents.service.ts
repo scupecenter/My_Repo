@@ -1,5 +1,5 @@
-import { burnStamp, parseStamp, serverStamp } from '../media/photo-stamp';
-import { GeoService } from '../media/geo.service';
+import { burnStamp, parseStamp, serverStamp } from '../common/photo-stamp';
+import { GeoService } from './geo.service';
 import { Injectable, StreamableFile } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { createHash } from 'node:crypto';
@@ -12,13 +12,13 @@ import { ProblemException, problems } from '../common/problem';
 import { boolParam, oneParam, Query } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { TaskViewService, UserRefDto } from '../workflow/task-view.service';
+import { TaskViewService, UserRefDto } from './task-view.service';
 import { readExifDate } from './exif';
 import { attachmentHeader, cleanOriginalName, displayName, NameParts } from './naming';
 import { evalRule } from './rules';
 import { formatAllowed, sniff } from './sniff';
 import { StorageService, newObjectKey } from './storage.service';
-import { thumbKeysOf } from '../media/thumbs';
+import { thumbKeysOf } from '../common/thumbs';
 import { suggestSlots } from './suggest';
 import { photoMinCount, photosMissing } from './photo-missing.rules';
 

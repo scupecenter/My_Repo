@@ -10,7 +10,7 @@ import { ProblemException, problems } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { runTemplateImport, type ImportProfile } from '../imports/import-runner';
-import { importMaxRows, type UploadedFile } from '../templates/upload.interceptor';
+import { importMaxRows, type UploadedFile } from '../imports/upload.interceptor';
 
 type Json = Record<string, unknown>;
 const text = (n: number) => z.string().trim().max(n);

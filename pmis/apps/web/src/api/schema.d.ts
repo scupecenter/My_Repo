@@ -15866,6 +15866,98 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ai/ask": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask a free-form question over records of the AI record reader (0.15.9588, citations spec)
+         * @description The free-form ask on the reader layer. With records (up to the record cap) the answer is about exactly those anchor records - the Ask about this record button sends them; without records the question's significant words (4+ letters, at most 5) are the text filter across the five kinds (a per-kind share of the cap). Every record is read as the caller through the reader: row security is the gate, masked field codes are omitted, a hidden or missing record is silently dropped, never revealed. The answer cites the records it read; an answer built on no records says so plainly. Audited as an ai_calls row (feature ask, its own switch in ai.config, default off). Needs the ai view right and a mode that is not off.
+         */
+        post: operations["postAiAsk"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/ask/convert": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Convert an ask answer to a proposed task, report or decision (0.15.9734)
+         * @description Proposal only: the proposal is stored in the caller's own session state and audited (ai_ask_proposal_create); creating the real task or report, or taking the decision, stays with its own domain door, permission and approval. Owner only (404 otherwise); refused while ai.config memory.proposals_enabled is off.
+         */
+        post: operations["convertAiAsk"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/ask/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List my ask sessions (0.15.9734, ask memory)
+         * @description The caller's own live sessions, newest first, at most 20; the expired are excluded. No region scope: a session is the caller's, region-independent; the records read inside each turn still pass the reader's own gates at read time.
+         */
+        get: operations["listAskSessions"];
+        put?: never;
+        /**
+         * Open an ask session (0.15.9734, ask memory)
+         * @description Opens a short multi-turn session for the free-form ask (ITEM-ASK-MEMORY, migration 9734). The session belongs to its owner alone - nobody else lists, reads, continues or deletes it, a System Admin included - and expires 24 hours after its last turn (the daily ai_ask_memory sweep removes the expired; a data reset wipes them). At most 20 live sessions per user: the 21st create expires the caller's own oldest, so starting a conversation never fails. Needs the ai view right, a mode that is not off, and the ask and ask_memory feature switches on (both default off; ask_memory needs ask - saving one without the other is refused at the config door).
+         */
+        post: operations["createAskSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/ask/sessions/{session_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read one of my ask sessions with its turns (0.15.9734, ask memory)
+         * @description The session and its turns in seq order. Owner only: anyone else - and an expired session - answers 404, the same shape as a session that does not exist, so existence is never leaked.
+         */
+        get: operations["getAskSession"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete one of my ask sessions (0.15.9734, ask memory)
+         * @description Deletes the caller's own session, one click, no reason - personal working data, like a draft. The turns go with it. Owner only, 404-shaped refusal otherwise.
+         */
+        delete: operations["deleteAskSession"];
+        options?: never;
+        head?: never;
+        /**
+         * Rename one of my ask sessions (0.15.9734, ask memory)
+         * @description Gives the caller's own live session a working title (1..120 characters, audited). Owner only: anyone else - and an expired session - answers 404, so existence is never leaked.
+         */
+        patch: operations["renameAskSession"];
+        trace?: never;
+    };
     "/ai/records/{kind}/{id}": {
         parameters: {
             query?: never;
@@ -16084,6 +16176,46 @@ export interface paths {
          * @description The Connect Ask surface is a consumer of the one Ask answer path: the question is answered exactly as POST /ask (read as the caller, citations verified, audited, ask switch and settings enforced) and the answer is written through the surface answer door (ask_answer_write) with labelled citations. Guarded: while the Connect Ask surface has not merged the answer is 200 written false reason connect_ask_surface_not_merged, and an answer built on no record read is never written (written false reason no_citations, the door refuses citation-less answers by design); the queued question itself is never failed by this bridge. Needs the ai view right and a mode that is not off.
          */
         post: operations["postAiAskConnectThread"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/training/modules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Approved simulation training modules for the caller (AI-11.01)
+         * @description In-system training on simulation data only: approved, versioned modules with quizzes; correct options never leave the server. Behind the ask gate (ai.config mode not off, ask switch on, ai view right). No production record is read.
+         */
+        get: operations["getAiTrainingModules"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/training/grade": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Grade one simulation training quiz for the caller (AI-11.01)
+         * @description Server-side grading against the approved catalogue; returns score, pass verdict and the caller own completed module ids. Behind the ask gate. No production record is read or written.
+         */
+        post: operations["postAiTrainingGrade"];
         delete?: never;
         options?: never;
         head?: never;
@@ -34308,6 +34440,50 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description One turn of an ask session (0.15.9734). */
+        AiAskTurn: {
+            seq: number;
+            question: string;
+            answer: string;
+            sources: components["schemas"]["AiSource"][];
+            /** Format: date-time */
+            created_at: string;
+        };
+        /** @description The free-form ask answer with its unified bundle; id is null on a clarification (no model call was made). */
+        AiAskAnswer: {
+            /** Format: uuid */
+            id: string | null;
+            text: string;
+            sources: components["schemas"]["AiSource"][];
+            bundle: components["schemas"]["AiAskBundle"];
+        };
+        /** @description INT-02 unified result bundle: version, request_id, execution_status (answered, needs_clarification, no_evidence), answer, deterministic table and chart (every number traces to citation_ids), openable citations (reader-door api path plus web path when one exists, as_of), query plan (intent, entities, filters, period, grain, limit, records_read, semantic, as_of), qc_warnings, clarification options, proposed_actions and the visible dialogue state. */
+        AiAskBundle: {
+            [key: string]: unknown;
+        };
+        /** @description An ask session without its turns (0.15.9734). */
+        AiAskSessionSummary: {
+            /** Format: uuid */
+            id: string;
+            /** @description The first question, trimmed to 120 characters. */
+            title: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            /**
+             * Format: date-time
+             * @description 24 hours after the last turn.
+             */
+            expires_at: string;
+            /** @description Structured visible dialogue state: context envelope, clarification answer, proposals, turn count, last sources. */
+            state?: {
+                [key: string]: unknown;
+            };
+        };
+        AiAskSession: components["schemas"]["AiAskSessionSummary"] & {
+            turns: components["schemas"]["AiAskTurn"][];
+        };
         AssetLifecyclePicture: {
             warranty_alert_days: number;
             maintenance_alert_days: number;
@@ -59923,9 +60099,73 @@ export interface components {
             /** Format: uuid */
             user_id: string;
             /** @enum {string} */
-            role: "executive" | "funder";
+            mode: "text" | "html";
         };
     };
+        IntegrationLinkHealthRun: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "pull" | "push" | "reconciliation" | "health" | "rollback";
+            /** @enum {string} */
+            status: "queued" | "running" | "ok" | "failed" | "rolled_back";
+            /** Format: date-time */
+            started_at: string | null;
+            /** Format: date-time */
+            finished_at: string | null;
+            /** @description Existing run counts JSON, passed through unchanged. */
+            counts: unknown;
+            error: string | null;
+        };
+        IntegrationLinkHealth: {
+            /** Format: uuid */
+            link_id: string;
+            code: string;
+            enabled: boolean;
+            /** @enum {string} */
+            mode: "test" | "live";
+            last_run: components["schemas"]["IntegrationLinkHealthRun"] | null;
+            /** Format: date-time */
+            last_success_at: string | null;
+            /** Format: int64 */
+            queue_depth: number;
+            /** Format: int64 */
+            dead_count: number;
+            /** Format: int64 */
+            deliveries_24h: number;
+            /** Format: int64 */
+            errors_24h: number;
+            error_rate_24h: number;
+            /** @description Existing stored health JSON, passed through unchanged. */
+            health: unknown;
+            /** Format: int64 */
+            outbound_lag_seconds?: number | null;
+        };
+        IntegrationCredentialsExpiring: {
+            warn_days: number;
+            identities: components["schemas"]["IntegrationExpiringIdentity"][];
+            inbound_keys: components["schemas"]["IntegrationExpiringInboundKey"][];
+        };
+        IntegrationHealthOverview: {
+            links: components["schemas"]["IntegrationLinkHealth"][];
+            expiring: components["schemas"]["IntegrationCredentialsExpiring"];
+        };
+        IntegrationExpiringIdentity: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            link_id: string;
+            label: string;
+            /** Format: date-time */
+            expires_at: string;
+        };
+        IntegrationExpiringInboundKey: {
+            key_id: string;
+            /** Format: uuid */
+            source_id: string;
+            /** Format: date-time */
+            expires_at: string;
+        };
     responses: {
         /** @description Malformed request. */
         BadRequest: {
@@ -87991,6 +88231,230 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    postAiAsk: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    question: string;
+                    /**
+                     * Format: uuid
+                     * @description 0.15.9734: continue this ask session (needs the ask_memory switch); without it the ask is stateless. The last 10 turns (6000 characters at most, oldest dropped first) are prepended to the prompt; the turn is stored on success.
+                     */
+                    session_id?: string;
+                    /** @description AI-02/ASK/QAL-03 structured context envelope {surface, selection[{kind,id}], filters, period{from,to}, language}; the server validates it, caps the selection by ai.config memory.context_max_selection and re-reads every selected record as the caller - forged or hidden ids never enter the state, plan or prompt. Filters and period narrow the records read and stay visible in the bundle state. */
+                    context?: {
+                        [key: string]: unknown;
+                    };
+                    /** @description ASK-03: the chosen clarification option id; recorded in the visible state. */
+                    clarification_answer?: string;
+                    /** @description Anchor records; more than the record cap in force is 422 naming the cap. */
+                    records?: {
+                        /** @enum {string} */
+                        kind: "register-record" | "task" | "document" | "company" | "warehouse-item";
+                        id: string;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description The answer, the records it read and the unified INT-02 bundle (table, chart, openable citations, query plan, QC warnings, clarification, proposed actions, execution status, visible state). An ambiguous question answers needs_clarification with options and no model call (id null). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiAskAnswer"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    convertAiAsk: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    session_id: string;
+                    /** @enum {string} */
+                    kind: "task" | "report" | "decision";
+                    title: string;
+                    note?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The stored proposal and its execution status (proposed, never executed here). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        proposal: {
+                            [key: string]: unknown;
+                        };
+                        /** @enum {string} */
+                        execution_status: "proposed";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listAskSessions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caller's live sessions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiAskSessionSummary"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createAskSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @description Optional starting context envelope, validated and re-read as the caller, stored as the visible dialogue state. */
+                    context?: {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description The new session (untitled until its first turn). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiAskSessionSummary"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getAskSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The session with its turns. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiAskSession"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteAskSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ok: boolean;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    renameAskSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    title: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The renamed session. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiAskSessionSummary"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     getAiRecord: {
         parameters: {
             query?: never;
@@ -88350,6 +88814,90 @@ export interface operations {
                         reason?: "no_citations" | "connect_ask_surface_not_merged";
                         /** Format: uuid */
                         id?: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getAiTrainingModules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The servable training modules with simulation badges. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            module_id: string;
+                            title_ar: string;
+                            title_en: string;
+                            content_version: number;
+                            /** @enum {string} */
+                            data_source: "simulation";
+                            simulation_badge_ar?: string;
+                            simulation_badge_en?: string;
+                            pass_score_percent: number;
+                            quiz: {
+                                question_id: string;
+                                prompt_ar: string;
+                                prompt_en: string;
+                                options: {
+                                    id: string;
+                                    labelAr: string;
+                                    labelEn: string;
+                                }[];
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    postAiTrainingGrade: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    module_id: string;
+                    answers: {
+                        [key: string]: string;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description The grade and the caller completion state for the module. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        module_id: string;
+                        content_version: number;
+                        answered: number;
+                        correct: number;
+                        score_percent: number;
+                        passed: boolean;
+                        completed_module_ids: string[];
                     };
                 };
             };
@@ -116412,7 +116960,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["IntegrationHealthOverview"];
+                };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
@@ -116429,12 +116979,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK. */
+            /** @description Existing link returns the JSON health object. An unknown well-formed link UUID returns an empty body with no Content-Type. This is not a JSON null response. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["IntegrationLinkHealth"];
+                };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];

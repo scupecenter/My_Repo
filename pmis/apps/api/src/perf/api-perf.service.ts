@@ -1,12 +1,12 @@
 import { HttpException, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { DbService } from '../db/db.service';
-import { applyContext, jobContext } from '../logs/context';
+import { applyContext, jobContext } from '../common/context';
 import {
   API_PERF_DEFAULTS, RequestPerf, aggregateViolations, isExcludedRoute, mergeApiPerfSettings,
   routeTemplate, runWithPerf,
   type ApiPerfSettings, type PerfSample, type PerfViolation,
-} from './api-perf';
+} from '../common/api-perf';
 
 /**
  * Owns the measurement buffer and its flush (migration 11987). Samples and
