@@ -16,7 +16,7 @@ SELECT set_config('app.region_ids', '*', true);
 
 INSERT INTO public.settings_registry
   (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
-  ('client.branding', 'client-setup', 'object',
+  ('client.branding', 'client_setup', 'object',
    '{"enabled": false, "short_name": "", "primary_color": "", "accent_color": "", "show_on_login": true, "show_in_app": true, "show_in_reports": true, "show_in_emails": true, "footer_text": "", "support_email": "", "website": ""}'::jsonb,
    'admin_set_client_branding', '/settings/client-setup/branding',
    'Client branding (white-label) of Settings > Client Setup: client name, colours and the surfaces the client fingerprint shows on. Off by default.',
@@ -25,7 +25,7 @@ INSERT INTO public.settings_registry
    '{"control":"json","section":"client-setup/branding","label_en":"Client branding","label_ar":"بصمة العميل","order":100}'::jsonb,
    '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb,
    '[{"surface":"web","route":"/admin/settings/client-setup/branding","en":"Client branding settings","ar":"إعدادات بصمة العميل"},{"surface":"web","route":"/login","en":"Sign-in client fingerprint","ar":"بصمة العميل في صفحة الدخول"}]'::jsonb),
-  ('client.trial', 'client-setup', 'object',
+  ('client.trial', 'client_setup', 'object',
    '{"enabled": false, "duration_days": 30, "started_at": null, "demo_data": "none", "demo_seeded_at": null, "show_banner": true, "banner_text": "", "warn_days": 7, "expiry_behaviour": "notify_only", "visible_to": "all"}'::jsonb,
    'admin_set_client_trial', '/settings/client-setup/trial',
    'Trial period of Settings > Client Setup: duration, demo data, banner, audience and expiry behaviour. Off by default.',
@@ -34,7 +34,7 @@ INSERT INTO public.settings_registry
    '{"control":"json","section":"client-setup/trial","label_en":"Trial period","label_ar":"الفترة التجريبية","order":101}'::jsonb,
    '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb,
    '[{"surface":"web","route":"/admin/settings/client-setup/trial","en":"Trial period settings","ar":"إعدادات الفترة التجريبية"}]'::jsonb),
-  ('system.footer', 'client-setup', 'object',
+  ('system.footer', 'client_setup', 'object',
    '{"responsible_entity_en": "", "responsible_entity_ar": "", "contact_email": "", "contact_url": "", "jurisdiction_en": "", "jurisdiction_ar": "", "effective_date": "", "show_on_login": true, "show_in_settings": true, "show_in_reports": true, "links": {"terms": {"visible": true, "url": "", "title_en": "", "title_ar": "", "body_en": "", "body_ar": ""}, "privacy": {"visible": true, "url": "", "title_en": "", "title_ar": "", "body_en": "", "body_ar": ""}, "security": {"visible": true, "url": "", "title_en": "", "title_ar": "", "body_en": "", "body_ar": ""}, "support": {"visible": true, "url": "", "title_en": "", "title_ar": "", "body_en": "", "body_ar": ""}, "documentation": {"visible": true, "url": "", "title_en": "", "title_ar": "", "body_en": "", "body_ar": ""}, "status": {"visible": true, "url": "", "title_en": "", "title_ar": "", "body_en": "", "body_ar": ""}, "cookies": {"visible": true, "url": "", "title_en": "", "title_ar": "", "body_en": "", "body_ar": ""}, "do_not_share": {"visible": true, "url": "", "title_en": "", "title_ar": "", "body_en": "", "body_ar": ""}}}'::jsonb,
    'admin_set_system_footer', '/settings/client-setup/footer',
    'Standard system footer: fixed Sham notice with the current year, legal/support/status links, built-in pages, and bilingual custom text. Sham and the year are not settings.',

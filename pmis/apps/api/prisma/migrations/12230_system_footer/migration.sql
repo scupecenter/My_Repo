@@ -218,7 +218,7 @@ BEGIN
     EXECUTE $reg$
 INSERT INTO public.settings_registry
   (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
-  ('system.footer', 'client-setup', 'object', public.system_footer_default(), 'admin_set_system_footer', '/settings/client-setup/footer',
+  ('system.footer', 'client_setup', 'object', public.system_footer_default(), 'admin_set_system_footer', '/settings/client-setup/footer',
    'Standard system footer: fixed Sham notice with the current year, legal/support/status links, built-in pages, and bilingual custom text. Sham and the year are not settings.',
    'system footer (12230): guarded setting declared with its complete seed default', now(), ARRAY['global'],
    '{"required_keys":["responsible_entity_en","responsible_entity_ar","contact_email","contact_url","jurisdiction_en","jurisdiction_ar","effective_date","show_on_login","show_in_settings","show_in_reports","links"]}'::jsonb,
