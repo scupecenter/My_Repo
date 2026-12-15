@@ -3,8 +3,11 @@
   answered pass/fail with a mandatory photo for every answered point
   (optional non-critical points, measurement acceptance limits, a
   comment on failure, sampling and acceptance-limit settings, and the
-  template version pinned per point), a failed point records its Snag
-  and/or NCR/CAPA follow-up in the existing Quality register, and
-  approval, rejection or rework is per point by somebody other than
-  the executor. Site QC report and an AI draft summary are included.
+  template version pinned per point), a failed point creates its Snag
+  (configured active type and stream) and/or its Quality NCR record
+  (configured stage and target days) automatically at the failure,
+  linked from the point with no duplicates on replay, and approval,
+  rejection or rework is per point by somebody other than the
+  executor. Site QC report, the Dashboard quality card section for the
+  points, central notifications and an AI draft summary are included.
   Forms without a control point behave as before.

@@ -4,7 +4,8 @@
  * (qc/itp/snag/ncr, NCR/CAPA on main). No parallel register or engine:
  * a control point is a `check` field of a field-form template carrying a
  * `qc` setting; its photo is mandatory for every point, pass or fail;
- * a failed point raises the configured Snag and/or NCR/CAPA follow-up;
+ * a failed point creates the configured Snag and/or NCR record at once,
+ * in the same transaction as the submission, and the point links to it;
  * approval is per point by somebody other than the executor.
  */
 export type QcKind = 'kcp' | 'smart_qc';
@@ -19,6 +20,10 @@ export interface QcMeasurementSetting {
   required: boolean;
 }
 
+export type QcSnagScope = 'CW' | 'TE';
+export type QcNcrStage = 'CW QC' | 'TE QC' | 'CW PAC' | 'CW FAC' | 'TE PAC' | 'TE FAC';
+export const QC_NCR_STAGES: QcNcrStage[] = ['CW QC', 'TE QC', 'CW PAC', 'CW FAC', 'TE PAC', 'TE FAC'];
+
 export interface QcPointSetting {
   kind: QcKind;
   severity: QcSeverity;
@@ -31,6 +36,17 @@ export interface QcPointSetting {
   measurement?: QcMeasurementSetting | null;
   /** A comment is required when the point fails (default true). */
   comment_required_on_fail?: boolean;
+  /** Snag follow-up: the code of an active snag type and its stream.
+   *  Required when on_fail opens a Snag; the database re-checks that the
+   *  type exists, is active and allows the stream, at template save and
+   *  again at submit. */
+  snag_type_code?: string;
+  snag_scope?: QcSnagScope;
+  /** NCR follow-up: the Quality register stage of the created NCR record
+   *  and its target in days from the failure. Required when on_fail opens
+   *  an NCR. */
+  ncr_stage?: QcNcrStage;
+  ncr_target_days?: number;
 }
 
 export interface QcFormSettings {
@@ -111,6 +127,14 @@ export function qcTemplateErrors(fields: QcField[], settings: QcFormSettings): s
     if (!['critical', 'major', 'minor'].includes(f.qc!.severity)) errs.push(`qc_severity_invalid:${f.key}`);
     if (!['none', 'snag', 'ncr', 'snag_ncr'].includes(f.qc!.on_fail)) errs.push(`qc_on_fail_invalid:${f.key}`);
     if (f.qc!.severity === 'critical' && f.qc!.on_fail === 'none') errs.push(`qc_critical_needs_followup:${f.key}`);
+    if (f.qc!.on_fail === 'snag' || f.qc!.on_fail === 'snag_ncr') {
+      if (!/^[A-Z][A-Z0-9_]{1,30}$/.test(f.qc!.snag_type_code ?? '')) errs.push(`qc_snag_type_required:${f.key}`);
+      if (!['CW', 'TE'].includes(f.qc!.snag_scope ?? '')) errs.push(`qc_snag_scope_required:${f.key}`);
+    }
+    if (f.qc!.on_fail === 'ncr' || f.qc!.on_fail === 'snag_ncr') {
+      if (!QC_NCR_STAGES.includes(f.qc!.ncr_stage as QcNcrStage)) errs.push(`qc_ncr_stage_required:${f.key}`);
+      if (!Number.isInteger(f.qc!.ncr_target_days) || (f.qc!.ncr_target_days as number) < 0 || (f.qc!.ncr_target_days as number) > 365) errs.push(`qc_ncr_target_days_required:${f.key}`);
+    }
   }
   if (settings.enabled && points.length === 0) errs.push('qc_no_control_points');
   return errs;
@@ -226,6 +250,32 @@ export function evaluateQc(
   };
 }
 
+/** What a failed point creates, from its template setting: the Snag of
+ *  the configured type/stream/severity and/or the Quality NCR record of
+ *  the configured stage with its target date. The database door creates
+ *  both in the submission transaction and links the point to them; a
+ *  replay of the submission creates nothing twice. */
+export function qcFollowupPlan(
+  field: { key: string; label_en?: string; qc?: QcPointSetting }, failedOnIso: string,
+): { snag: { snag_type_code: string; scope: QcSnagScope; severity: QcSeverity; title: string } | null;
+     ncr: { stage: QcNcrStage; severity: QcSeverity; target_date: string; description: string } | null } {
+  const qc = field.qc;
+  const label = (field.label_en ?? field.key).trim() || field.key;
+  const day = failedOnIso.slice(0, 10);
+  const target = new Date(`${day}T00:00:00Z`);
+  target.setUTCDate(target.getUTCDate() + (qc?.ncr_target_days ?? 0));
+  return {
+    snag: qc && (qc.on_fail === 'snag' || qc.on_fail === 'snag_ncr') && qc.snag_type_code && qc.snag_scope
+      ? { snag_type_code: qc.snag_type_code, scope: qc.snag_scope, severity: qc.severity,
+          title: `${qc.kind === 'kcp' ? 'KCP' : 'Smart QC'} failed: ${label}`.slice(0, 200) }
+      : null,
+    ncr: qc && (qc.on_fail === 'ncr' || qc.on_fail === 'snag_ncr') && qc.ncr_stage
+      ? { stage: qc.ncr_stage, severity: qc.severity, target_date: target.toISOString().slice(0, 10),
+          description: `${qc.kind === 'kcp' ? 'KCP' : 'Smart QC'} control point "${label}" (${field.key}) failed; photo evidence is on the field-form submission.` }
+      : null,
+  };
+}
+
 export interface QcDecisionInput {
   executor_id: string; approver_id: string;
   point: { key: string; result: 'pass' | 'fail'; severity: QcSeverity; status: string };
@@ -252,6 +302,7 @@ export interface QcPointState {
   result: 'pass' | 'fail' | 'skipped';
   status: 'pending' | 'approved' | 'rejected' | 'rework' | 'skipped';
   submitted_at?: string | null;
+  snag_id?: string | null; ncr_record_id?: string | null;
 }
 
 /** Overall state of one submission and whether acceptance may proceed.
@@ -298,6 +349,7 @@ export function qcReport(points: QcPointState[], todayIso: string, slaDays: numb
     critical_failed: by((p) => p.severity === 'critical' && p.result === 'fail'),
     blocking_open: by((p) => p.blocking && p.status !== 'approved'),
     overdue_pending: overdue,
+    snags_created: by((p) => !!p.snag_id), ncrs_created: by((p) => !!p.ncr_record_id),
     pass_rate: by((p) => p.result !== 'skipped')
       ? Math.round((by((p) => p.result === 'pass') / by((p) => p.result !== 'skipped')) * 1000) / 10 : null,
   };

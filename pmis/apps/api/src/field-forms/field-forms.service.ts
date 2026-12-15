@@ -21,6 +21,10 @@ const qcDef = z.object({
     required: z.boolean(),
   }).strict().nullable().optional(),
   comment_required_on_fail: z.boolean().optional(),
+  snag_type_code: z.string().regex(/^[A-Z][A-Z0-9_]{1,30}$/).optional(),
+  snag_scope: z.enum(['CW', 'TE']).optional(),
+  ncr_stage: z.enum(['CW QC', 'TE QC', 'CW PAC', 'CW FAC', 'TE PAC', 'TE FAC']).optional(),
+  ncr_target_days: z.number().int().min(0).max(365).optional(),
 }).strict();
 const qualityDef = z.object({
   enabled: z.boolean(), independent_approver: z.boolean(), require_task: z.boolean(),

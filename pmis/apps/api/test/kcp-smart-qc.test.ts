@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { checkAnswers, checkPhotos, type FieldForm } from '../src/field-forms/field-forms.service';
 import {
-  evaluateQc, qcAiDraft, qcDecisionErrors, qcFormSettings, qcLinkErrors, qcSampled,
+  evaluateQc, qcAiDraft, qcDecisionErrors, qcFollowupPlan, qcFormSettings, qcLinkErrors, qcSampled,
   qcOverall, qcReport, qcTemplateErrors,
 } from '../src/field-forms/kcp-smart-qc.rules';
 
@@ -11,9 +11,9 @@ const FORM = {
   quality: { ...qcFormSettings(undefined), require_task: true, ai_draft_enabled: true },
   fields: [
     { key: 'anchor', label_en: 'Anchor torque', label_ar: '', type: 'check', required: true, options: [], photo: 'required',
-      qc: { kind: 'kcp', severity: 'critical', on_fail: 'snag_ncr', blocking: true } },
+      qc: { kind: 'kcp', severity: 'critical', on_fail: 'snag_ncr', blocking: true, comment_required_on_fail: false, snag_type_code: 'TOWER_CW', snag_scope: 'CW', ncr_stage: 'CW QC', ncr_target_days: 14 } },
     { key: 'paint', label_en: 'Paint finish', label_ar: '', type: 'check', required: true, options: [], photo: 'required',
-      qc: { kind: 'smart_qc', severity: 'minor', on_fail: 'snag', blocking: false } },
+      qc: { kind: 'smart_qc', severity: 'minor', on_fail: 'snag', blocking: false, snag_type_code: 'PAINT_CW', snag_scope: 'CW' } },
   ],
 } as unknown as FieldForm;
 
@@ -25,6 +25,27 @@ describe('KCP/Smart QC template', () => {
     const noFollow = FORM.fields.map((f) => f.key === 'anchor' ? { ...f, qc: { ...f.qc!, on_fail: 'none' as const } } : f);
     expect(qcTemplateErrors(noFollow, qcFormSettings(FORM.quality))).toContain('qc_critical_needs_followup:anchor');
     expect(qcTemplateErrors([], qcFormSettings(undefined))).toContain('qc_no_control_points');
+  });
+
+  it('a follow-up needs its creation settings: snag type and stream, NCR stage and target days', () => {
+    const bare = FORM.fields.map((f) => ({ ...f, qc: { kind: f.qc!.kind, severity: f.qc!.severity, on_fail: f.qc!.on_fail, blocking: f.qc!.blocking } }));
+    const errs = qcTemplateErrors(bare as typeof FORM.fields, qcFormSettings(FORM.quality));
+    expect(errs).toContain('qc_snag_type_required:anchor');
+    expect(errs).toContain('qc_snag_scope_required:anchor');
+    expect(errs).toContain('qc_ncr_stage_required:anchor');
+    expect(errs).toContain('qc_ncr_target_days_required:anchor');
+    expect(errs).toContain('qc_snag_type_required:paint');
+    expect(errs).not.toContain('qc_ncr_stage_required:paint');
+  });
+
+  it('plans the records a failure creates: the configured Snag and the NCR with its target date', () => {
+    const plan = qcFollowupPlan(FORM.fields[0]!, '2026-12-15T10:00:00Z');
+    expect(plan.snag).toEqual({ snag_type_code: 'TOWER_CW', scope: 'CW', severity: 'critical', title: 'KCP failed: Anchor torque' });
+    expect(plan.ncr?.stage).toBe('CW QC');
+    expect(plan.ncr?.target_date).toBe('2026-12-29');
+    const snagOnly = qcFollowupPlan(FORM.fields[1]!, '2026-12-15');
+    expect(snagOnly.snag?.snag_type_code).toBe('PAINT_CW');
+    expect(snagOnly.ncr).toBeNull();
   });
 });
 
@@ -67,12 +88,12 @@ describe('KCP/Smart QC decision', () => {
 
   it('overall state, report aggregate and AI draft (never a decision)', () => {
     const points = [
-      { key: 'anchor', kind: 'kcp' as const, severity: 'critical' as const, blocking: true, result: 'fail' as const, status: 'pending' as const, submitted_at: '2026-12-01T00:00:00Z' },
+      { key: 'anchor', kind: 'kcp' as const, severity: 'critical' as const, blocking: true, result: 'fail' as const, status: 'pending' as const, submitted_at: '2026-12-01T00:00:00Z', snag_id: 's1', ncr_record_id: 'n1' },
       { key: 'paint', kind: 'smart_qc' as const, severity: 'minor' as const, blocking: false, result: 'pass' as const, status: 'approved' as const, submitted_at: '2026-12-01T00:00:00Z' },
     ];
     expect(qcOverall(points)).toEqual({ state: 'pending', acceptance_blocked: true });
     const r = qcReport(points, '2026-12-15', 3);
-    expect(r).toMatchObject({ total: 2, kcp: 1, smart_qc: 1, fail: 1, critical_failed: 1, overdue_pending: 1, pass_rate: 50 });
+    expect(r).toMatchObject({ total: 2, kcp: 1, smart_qc: 1, fail: 1, critical_failed: 1, overdue_pending: 1, pass_rate: 50, snags_created: 1, ncrs_created: 1 });
     expect(qcAiDraft(points, false)).toBeNull();
     expect(qcAiDraft(points, true)?.text).toContain('not a decision');
   });
@@ -82,9 +103,9 @@ describe('KCP/Smart QC completion: optional, measurement, sampling, rework', () 
   const fields = [
     { key: 'anchor', type: 'check', required: true, photo: 'required' as const,
       qc: { kind: 'kcp' as const, severity: 'critical' as const, on_fail: 'snag_ncr' as const, blocking: true,
-        measurement: { unit: 'Nm', min: 40, max: 60, required: true } } },
+        measurement: { unit: 'Nm', min: 40, max: 60, required: true }, snag_type_code: 'TOWER_CW', snag_scope: 'CW' as const, ncr_stage: 'CW QC' as const, ncr_target_days: 14 } },
     { key: 'paint', type: 'check', required: false, photo: 'required' as const,
-      qc: { kind: 'smart_qc' as const, severity: 'minor' as const, on_fail: 'snag' as const, blocking: false, optional: true } },
+      qc: { kind: 'smart_qc' as const, severity: 'minor' as const, on_fail: 'snag' as const, blocking: false, optional: true, snag_type_code: 'PAINT_CW', snag_scope: 'CW' as const } },
   ];
 
   it('an optional point may be skipped; a critical point may not be optional', () => {

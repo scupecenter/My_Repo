@@ -8,7 +8,12 @@ NCR/CAPA effectiveness) is reused; no parallel register or engine.
 - A `check` field may carry `qc`: `{kind: kcp|smart_qc, severity:
   critical|major|minor, on_fail: none|snag|ncr|snag_ncr, blocking,
   optional, measurement {unit, min, max, required},
-  comment_required_on_fail}`.
+  comment_required_on_fail, snag_type_code, snag_scope: CW|TE,
+  ncr_stage, ncr_target_days}`. A point whose `on_fail` creates a Snag
+  must name an active snag type code and its stream (the type must allow
+  that stream); a point whose `on_fail` creates an NCR must name its
+  stage (`CW QC`/`TE QC`/`CW PAC`/`CW FAC`/`TE PAC`/`TE FAC`) and target
+  days (0–365). Enforced in Settings, the API and the database door.
 - A required control point is answered pass/fail and its photo is
   mandatory, pass or fail. A non-critical point may be optional and left
   unanswered (recorded `skipped`); an answered point follows the same
@@ -33,9 +38,22 @@ NCR/CAPA effectiveness) is reused; no parallel register or engine.
   queued in the existing outbox, sent when online).
 - `POST /sites/{site_id}/field-forms` with `links {task_id,
   work_order_ref, acceptance_record_id}` writes one
-  `field_form_qc_points` row per point (pending), records the Snag
-  and/or NCR/CAPA follow-up of a failed point, and notifies through the
-  central notification engine. A replay never writes twice.
+  `field_form_qc_points` row per point (pending) and, for every failed
+  inspected point (a measurement-limit failure included; skipped points
+  create nothing), creates its follow-up records in the same
+  transaction: the Snag in `snags` (configured active type/stream,
+  severity mapped, raised by the System actor with the executor as
+  finder, linked task carried, snag entry level notified) and/or the
+  NCR record in `register_records` (Quality register, `record_type`
+  `ncr`, configured stage, Hold for KCP / Witness for Smart QC, target
+  date from `ncr_target_days`, entry state for the Quality entry
+  holders). The point links the created records (`snag_id`,
+  `ncr_record_id`, each unique, never replaced); a replay by `client_id`
+  creates nothing twice, and a follow-up that cannot be created (type
+  gone/inactive/wrong stream, severity inactive, Quality register
+  unavailable or out of scope) refuses the submission. The central
+  notification engine tells the admins (`quality_qc_submitted`) and the
+  Quality entry holders (`quality_qc_followup`).
 
 ## Decision
 - `POST /field-forms/{id}/qc-decision` approves, rejects or sends one
@@ -44,8 +62,10 @@ NCR/CAPA effectiveness) is reused; no parallel register or engine.
   blocked meanwhile):
   Quality approve right in the region, approver different from the
   executor (always for critical), a failed point is never approved, a
-  rejection needs a note, and an existing Snag / Quality NCR record may
-  be linked (`snag_id`, `ncr_record_id`). A decided point is history
+  rejection needs a note, and an existing Snag / Quality NCR record of
+  the same site may be linked (`snag_id`, `ncr_record_id`) only where
+  the point has none yet — an auto-created link is never replaced. A
+  decided point is history
   (trigger guard). The executor is notified centrally.
 - A blocking point that failed or is still pending blocks acceptance
   (`overall.acceptance_blocked`).
@@ -55,6 +75,12 @@ NCR/CAPA effectiveness) is reused; no parallel register or engine.
 - `GET /sites/{site_id}/field-forms/qc-report` — live aggregate by
   kind/result/status, critical failures, blocking open, overdue pending,
   pass rate (dashboard/report reading; no hand-written numbers).
+- The Dashboard quality card (`ops_quality`) shows the points live
+  (`quality.qc_points` in `GET /dashboard/ops`, through the
+  `field_form_qc_dashboard` door under the quality view): pass/fail and
+  pass rate (skipped points outside the denominator), waiting for
+  decision, KCP/Smart QC split, critical failures, blocking open, and
+  the Snags/NCRs created at failure.
 - `POST /field-forms/{id}/qc-ai-draft` — governed AI/Ask draft summary
   only when enabled; it never approves, rejects, or closes a Snag or
   an NCR/CAPA.

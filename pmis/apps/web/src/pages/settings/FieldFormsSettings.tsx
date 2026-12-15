@@ -12,9 +12,19 @@ import { UnsavedGuard } from '@/lib/unsavedGuard';
 const CODE = /^[a-z0-9_]{2,30}$/;
 const TYPES = ['text', 'longtext', 'number', 'yesno', 'choice', 'check'] as const;
 const QC_DEFAULT = { enabled: true, independent_approver: true, require_task: false, require_work_order: false, require_acceptance: false, decision_sla_days: 3, sample_rate_pct: 100, min_pass_rate_pct: 0, max_critical_failed: 0, ai_draft_enabled: false, notify_on_submit: true, notify_on_decision: true };
+const qcPointOk = (x: FieldFormField): boolean => !x.qc
+  || ((x.qc.on_fail !== 'snag' && x.qc.on_fail !== 'snag_ncr') || (/^[A-Z][A-Z0-9_]{1,30}$/.test(x.qc.snag_type_code ?? '') && !!x.qc.snag_scope))
+  && ((x.qc.on_fail !== 'ncr' && x.qc.on_fail !== 'snag_ncr') || (!!x.qc.ncr_stage && Number.isInteger(x.qc.ncr_target_days) && (x.qc.ncr_target_days ?? -1) >= 0 && (x.qc.ncr_target_days ?? 366) <= 365));
+const cleanQc = (x: FieldFormField) => x.qc && { ...x.qc,
+  ...((x.qc.on_fail === 'snag' || x.qc.on_fail === 'snag_ncr')
+    ? { snag_type_code: (x.qc.snag_type_code ?? '').trim().toUpperCase(), snag_scope: x.qc.snag_scope ?? 'CW' as const }
+    : { snag_type_code: undefined, snag_scope: undefined }),
+  ...((x.qc.on_fail === 'ncr' || x.qc.on_fail === 'snag_ncr')
+    ? { ncr_stage: x.qc.ncr_stage ?? 'CW QC' as const, ncr_target_days: x.qc.ncr_target_days ?? 14 }
+    : { ncr_stage: undefined, ncr_target_days: undefined }) };
 const clean = (forms: FieldFormKind[]): FieldFormKind[] => forms.map((f) => ({
   ...f, ...(f.fields.some((x) => x.qc) ? { quality: f.quality ?? QC_DEFAULT } : {}), name_en: f.name_en.trim(), name_ar: f.name_ar.trim(),
-  fields: f.fields.map((x) => ({ ...x, label_en: x.label_en.trim(), label_ar: x.label_ar.trim(), options: x.type === 'choice' ? x.options.map((o) => o.trim()) : [], ...(x.qc ? { photo: 'required' as const, required: x.qc.optional ? false : true, qc: x.qc } : x.type === 'check' && x.photo && x.photo !== 'none' ? { photo: x.photo, qc: undefined } : { photo: undefined, qc: undefined }) })),
+  fields: f.fields.map((x) => ({ ...x, label_en: x.label_en.trim(), label_ar: x.label_ar.trim(), options: x.type === 'choice' ? x.options.map((o) => o.trim()) : [], ...(x.qc ? { photo: 'required' as const, required: x.qc.optional ? false : true, qc: cleanQc(x) } : x.type === 'check' && x.photo && x.photo !== 'none' ? { photo: x.photo, qc: undefined } : { photo: undefined, qc: undefined }) })),
 }));
 
 /**
@@ -36,7 +46,7 @@ export function FieldFormsSettings() {
   const codes = forms.map((f) => f.code.trim());
   const ok = new Set(codes).size === codes.length && forms.every((f) => CODE.test(f.code.trim()) && f.name_en.trim()
     && new Set(f.fields.map((x) => x.key.trim())).size === f.fields.length
-    && f.fields.every((x) => CODE.test(x.key.trim()) && x.label_en.trim() && (x.type !== 'choice' || (x.options.length >= 2 && x.options.every((o) => o.trim())))));
+    && f.fields.every((x) => CODE.test(x.key.trim()) && x.label_en.trim() && qcPointOk(x) && (x.type !== 'choice' || (x.options.length >= 2 && x.options.every((o) => o.trim())))));
   const setForm = (i: number, p: Partial<FieldFormKind>) => setDraft(forms.map((f, j) => (j === i ? { ...f, ...p } : f)));
   const setField = (i: number, k: number, p: Partial<FieldFormField>) => setForm(i, { fields: forms[i]!.fields.map((x, j) => (j === k ? { ...x, ...p } : x)) });
   const save = (reason: string) => set.mutate({ version: cur.version, forms: clean(forms), reason }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); } });
@@ -89,7 +99,7 @@ export function FieldFormsSettings() {
                     <div className="flex flex-wrap items-center gap-3">
                     <label className="flex items-center gap-2 text-xs">{t('ffset.qc_kind')}
                       <select className="input" aria-label={t('ffset.qc_kind')} data-testid={`ffset-field-${i}-${k}-qc`} disabled={ro} value={x.qc?.kind ?? 'none'}
-                        onChange={(e) => setField(i, k, e.target.value === 'none' ? { qc: undefined } : { required: !(x.qc?.optional), photo: 'required', qc: { kind: e.target.value as 'kcp' | 'smart_qc', severity: x.qc?.severity ?? 'major', on_fail: x.qc?.on_fail ?? 'snag_ncr', blocking: x.qc?.blocking ?? true, optional: x.qc?.optional ?? false, measurement: x.qc?.measurement ?? null, comment_required_on_fail: x.qc?.comment_required_on_fail ?? true } })}
+                        onChange={(e) => setField(i, k, e.target.value === 'none' ? { qc: undefined } : { required: !(x.qc?.optional), photo: 'required', qc: { kind: e.target.value as 'kcp' | 'smart_qc', severity: x.qc?.severity ?? 'major', on_fail: x.qc?.on_fail ?? 'snag_ncr', blocking: x.qc?.blocking ?? true, optional: x.qc?.optional ?? false, measurement: x.qc?.measurement ?? null, comment_required_on_fail: x.qc?.comment_required_on_fail ?? true, snag_type_code: x.qc?.snag_type_code ?? '', snag_scope: x.qc?.snag_scope ?? 'CW', ncr_stage: x.qc?.ncr_stage ?? 'CW QC', ncr_target_days: x.qc?.ncr_target_days ?? 14 } })}
                         <option value="none">{t('ffset.qc_none')}</option><option value="kcp">{t('ffset.qc_kcp')}</option><option value="smart_qc">{t('ffset.qc_smart_qc')}</option>
                       </select>
                     </label>
@@ -107,6 +117,30 @@ export function FieldFormsSettings() {
                         </select>
                       </label>
                       <label className="flex items-center gap-1 text-xs"><input type="checkbox" data-testid={`ffset-field-${i}-${k}-qc-blocking`} disabled={ro} checked={x.qc.blocking} onChange={(e) => setField(i, k, { qc: { ...x.qc!, blocking: e.target.checked } })} />{t('ffset.qc_blocking')}</label>
+                      {(x.qc.on_fail === 'snag' || x.qc.on_fail === 'snag_ncr') && (<>
+                        <label className="flex items-center gap-2 text-xs" title={t('ffset.qc_snag_type_tip')}>{t('ffset.qc_snag_type')}
+                          <input className="input" dir="ltr" maxLength={31} placeholder="SNAG_TYPE" aria-label={t('ffset.qc_snag_type')} data-testid={`ffset-field-${i}-${k}-qc-snag-type`} disabled={ro} value={x.qc.snag_type_code ?? ''}
+                            onChange={(e) => setField(i, k, { qc: { ...x.qc!, snag_type_code: e.target.value.toUpperCase() } })} />
+                        </label>
+                        <label className="flex items-center gap-2 text-xs">{t('ffset.qc_snag_scope')}
+                          <select className="input" aria-label={t('ffset.qc_snag_scope')} data-testid={`ffset-field-${i}-${k}-qc-snag-scope`} disabled={ro} value={x.qc.snag_scope ?? 'CW'}
+                            onChange={(e) => setField(i, k, { qc: { ...x.qc!, snag_scope: e.target.value as 'CW' | 'TE' } })}>
+                            <option value="CW">CW</option><option value="TE">TE</option>
+                          </select>
+                        </label>
+                      </>)}
+                      {(x.qc.on_fail === 'ncr' || x.qc.on_fail === 'snag_ncr') && (<>
+                        <label className="flex items-center gap-2 text-xs">{t('ffset.qc_ncr_stage')}
+                          <select className="input" aria-label={t('ffset.qc_ncr_stage')} data-testid={`ffset-field-${i}-${k}-qc-ncr-stage`} disabled={ro} value={x.qc.ncr_stage ?? 'CW QC'}
+                            onChange={(e) => setField(i, k, { qc: { ...x.qc!, ncr_stage: e.target.value as NonNullable<FieldFormField['qc']>['ncr_stage'] } })}>
+                            {(['CW QC', 'TE QC', 'CW PAC', 'CW FAC', 'TE PAC', 'TE FAC'] as const).map((m) => <option key={m} value={m}>{m}</option>)}
+                          </select>
+                        </label>
+                        <label className="flex items-center gap-2 text-xs">{t('ffset.qc_ncr_target_days')}
+                          <input className="input" type="number" min={0} max={365} aria-label={t('ffset.qc_ncr_target_days')} data-testid={`ffset-field-${i}-${k}-qc-ncr-days`} disabled={ro} value={x.qc.ncr_target_days ?? 14}
+                            onChange={(e) => setField(i, k, { qc: { ...x.qc!, ncr_target_days: Number(e.target.value) } })} />
+                        </label>
+                      </>)}
                       <label className="flex items-center gap-1 text-xs"><input type="checkbox" data-testid={`ffset-field-${i}-${k}-qc-optional`} disabled={ro || x.qc.severity === 'critical'} checked={!!x.qc.optional} onChange={(e) => setField(i, k, { required: !e.target.checked, qc: { ...x.qc!, optional: e.target.checked } })} />{t('ffset.qc_optional')}</label>
                       <label className="flex items-center gap-1 text-xs"><input type="checkbox" data-testid={`ffset-field-${i}-${k}-qc-comment`} disabled={ro} checked={x.qc.comment_required_on_fail !== false} onChange={(e) => setField(i, k, { qc: { ...x.qc!, comment_required_on_fail: e.target.checked } })} />{t('ffset.qc_comment_on_fail')}</label>
                       <label className="flex items-center gap-1 text-xs"><input type="checkbox" data-testid={`ffset-field-${i}-${k}-qc-measurement`} disabled={ro} checked={!!x.qc.measurement} onChange={(e) => setField(i, k, { qc: { ...x.qc!, measurement: e.target.checked ? (x.qc!.measurement ?? { unit: '', min: null, max: null, required: true }) : null } })} />{t('ffset.qc_measurement')}</label>

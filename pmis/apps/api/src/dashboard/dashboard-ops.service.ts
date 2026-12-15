@@ -78,7 +78,9 @@ interface ShortageRow {
  *     the five worst parties. No amounts. Needs contractors view, else available false.
  *   - quality (0.15.203, item 6): the open snags and NCRs of the in-scope sites, the average closure age of each and
  *     the first-time acceptance rate (Pass over Pass + Fail of the decided inspections; the data keeps no
- *     re-inspection marker). Needs quality view, else available false.
+ *     re-inspection marker). Needs quality view, else available false. The same card carries the KCP/Smart QC
+ *     control points (ISDP-05, migration 1510): live pass/fail/pending, critical failures, blocking open and the
+ *     Snag/NCR records created at a failure, through field_form_qc_dashboard().
  *   - approvals (0.15.204, item 7): the tasks waiting for review or approval (the same population as the Approvals
  *     inbox), their ages in calendar days since the level opened (falling back to the last update, as the inbox
  *     orders), split review against approve and grouped by the ball-in-court role. Needs the approvals and the sites
@@ -252,6 +254,7 @@ export class DashboardOpsService {
         snags: quality?.snags ?? null,
         ncrs: quality?.ncrs ?? null,
         first_pass_pct: quality?.first_pass_pct ?? null,
+        qc_points: quality?.qc_points ?? null,
       },
       approvals: {
         available: approvalsOk,
@@ -552,6 +555,11 @@ export class DashboardOpsService {
     snags: { open: number; closed: number; avg_close_days: number | null; returned_open: number };
     ncrs: { open: number; closed: number; avg_close_days: number | null };
     first_pass_pct: number | null;
+    qc_points: {
+      total: number; kcp: number; smart_qc: number; pass: number; fail: number; pending: number;
+      approved: number; rejected: number; rework: number; skipped: number; critical_failed: number; blocking_open: number;
+      snags_created: number; ncrs_created: number; pass_rate: number | null;
+    };
   }> {
     const where = (alias: string) => Prisma.sql`
       ${scope === null ? Prisma.empty : Prisma.sql`AND ${Prisma.raw(alias)}.region_id = ANY(${scope}::int[])`}
@@ -587,6 +595,11 @@ export class DashboardOpsService {
       FROM quality_inspections q
       JOIN sites s ON s.id = q.site_id AND s.region_id = q.region_id
       WHERE s.is_active AND s.overall_status <> 'cancelled' AND lower(btrim(q.result)) IN ('pass', 'fail') ${where('q')}`);
+    const qcRows = await this.db.tx.$queryRaw<{ r: {
+      total: number; kcp: number; smart_qc: number; pass: number; fail: number; pending: number;
+      approved: number; rejected: number; rework: number; skipped: number; critical_failed: number; blocking_open: number;
+      snags_created: number; ncrs_created: number; pass_rate: number | null;
+    } }[]>(Prisma.sql`SELECT field_form_qc_dashboard(${scope}::int[], ${region}::int, ${phase}::text[]) AS r`);
     const sc = snagCounts[0] ?? { open: 0, closed: 0, returned_open: 0 };
     const nc = ncrCounts[0] ?? { open: 0, closed: 0, avg_close_days: null };
     const dc = decided[0] ?? { pass: 0, fail: 0 };
@@ -605,6 +618,10 @@ export class DashboardOpsService {
         avg_close_days: nc.avg_close_days === null ? null : Math.round(Number(nc.avg_close_days) * 10) / 10,
       },
       first_pass_pct: firstPassPct(dc.pass, dc.fail),
+      qc_points: qcRows[0]?.r ?? {
+        total: 0, kcp: 0, smart_qc: 0, pass: 0, fail: 0, pending: 0, approved: 0, rejected: 0, rework: 0, skipped: 0,
+        critical_failed: 0, blocking_open: 0, snags_created: 0, ncrs_created: 0, pass_rate: null,
+      },
     };
   }
 

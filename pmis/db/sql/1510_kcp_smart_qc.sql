@@ -4,20 +4,34 @@
 --
 -- WHAT. A `check` field of a field-form template may carry a `qc` setting
 -- {kind: kcp|smart_qc, severity, on_fail: none|snag|ncr|snag_ncr, blocking,
--- optional, measurement {unit, min, max, required}, comment_required_on_fail};
+-- optional, measurement {unit, min, max, required}, comment_required_on_fail,
+-- snag_type_code, snag_scope: CW|TE, ncr_stage, ncr_target_days};
 -- the form may carry `quality` settings (independent approver, required
 -- task/work-order/acceptance links, decision SLA, sampling rate, acceptance
 -- limits, AI draft, notifications). A required control point is answered
 -- pass/fail and always needs its photo, pass or fail; an optional point may
 -- be skipped, and a sampled-out point is recorded skipped. The template
 -- version and the point/quality snapshots are pinned on every row, so a
--- later template edit never changes a submitted point retroactively. On submit one field_form_qc_points row per point is written
--- (pending), a failed point records its Snag and/or NCR/CAPA follow-up, and
--- the central notification engine (notify_emit) tells the admins. Approval
--- is per point through field_form_qc_decide: Quality approve right in the
--- region, approver different from the executor, a failed point is never
--- approved, a rejection needs a note, and an existing Snag / Quality NCR
--- record may be linked. No parallel register or engine. Additive: forms
+-- later template edit never changes a submitted point retroactively. On
+-- submit one field_form_qc_points row per point is written and a failed
+-- point CREATES its Snag (snags, of the configured active type and stream,
+-- raised by the System actor of 1368 with the executor as finder) and/or
+-- its NCR record (register_records, register quality, record_type ncr, of
+-- the configured stage and target date) in the same transaction, linked
+-- from the point (snag_id / ncr_record_id, each unique); a replay of the
+-- submission (client_id) creates nothing twice, and a follow-up that
+-- cannot be created (type gone or inactive, severity inactive, Quality
+-- register unavailable) refuses the submission instead of being dropped
+-- silently. The central notification engine (notify_emit) tells the admins
+-- and the Quality entry holders; the snag entry level is told through
+-- qc_notify_level as for a hand-raised snag. Approval is per point through
+-- field_form_qc_decide: Quality approve right in the region, approver
+-- different from the executor, a failed point is never approved, a
+-- rejection needs a note, and an existing Snag / Quality NCR record may be
+-- linked only where the point has none yet, and only of the same site; an
+-- auto-created link is never replaced. The dashboard quality card reads
+-- field_form_qc_dashboard() (live aggregate, quality view). No parallel
+-- register or engine. Additive: forms
 -- without a qc point behave exactly as before. New table: RLS on, KEEP in
 -- data_reset_plan(), dual revoke in app_grants.sql.
 
@@ -57,6 +71,9 @@ CREATE TABLE IF NOT EXISTS field_form_qc_points (
 );
 COMMENT ON TABLE field_form_qc_points IS 'KCP/Smart QC control points (ISDP-05, migration 1510): one row per control point of a filled field form, photo in field_form_photos. Door table: written by field_form_submit(), decided by field_form_qc_decide().';
 CREATE INDEX IF NOT EXISTS field_form_qc_points_site_idx ON field_form_qc_points (site_id, status, created_at DESC);
+-- One created Snag / NCR record belongs to one control point, ever.
+CREATE UNIQUE INDEX IF NOT EXISTS field_form_qc_points_snag_uidx ON field_form_qc_points (snag_id) WHERE snag_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS field_form_qc_points_ncr_uidx ON field_form_qc_points (ncr_record_id) WHERE ncr_record_id IS NOT NULL;
 ALTER TABLE field_form_qc_points ENABLE ROW LEVEL SECURITY;
 ALTER TABLE field_form_qc_points FORCE ROW LEVEL SECURITY;
 DO $$ BEGIN
@@ -71,6 +88,10 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public,
 BEGIN
   IF OLD.status <> 'pending' AND (NEW.status <> OLD.status OR NEW.decided_by IS DISTINCT FROM OLD.decided_by) THEN
     PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'A decided control point is not decided again.'));
+  END IF;
+  IF (OLD.snag_id IS NOT NULL AND NEW.snag_id IS DISTINCT FROM OLD.snag_id)
+     OR (OLD.ncr_record_id IS NOT NULL AND NEW.ncr_record_id IS DISTINCT FROM OLD.ncr_record_id) THEN
+    PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'The Snag/NCR record a control point created is its history and is not replaced.'));
   END IF;
   IF NEW.status = 'approved' AND NEW.result = 'fail' THEN
     PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'A failed control point is never approved.'));
@@ -118,7 +139,7 @@ BEGIN
          OR jsonb_typeof(fl -> 'options') <> 'array'
          OR (fl ? 'photo' AND (jsonb_typeof(fl -> 'photo') <> 'string' OR (fl ->> 'photo') NOT IN ('none', 'optional', 'required') OR ((fl ->> 'photo') <> 'none' AND (fl ->> 'type') <> 'check')))
          OR (fl ? 'qc' AND (jsonb_typeof(fl -> 'qc') <> 'object'
-              OR EXISTS (SELECT 1 FROM jsonb_object_keys(fl -> 'qc') x WHERE x NOT IN ('kind', 'severity', 'on_fail', 'blocking', 'optional', 'measurement', 'comment_required_on_fail'))
+              OR EXISTS (SELECT 1 FROM jsonb_object_keys(fl -> 'qc') x WHERE x NOT IN ('kind', 'severity', 'on_fail', 'blocking', 'optional', 'measurement', 'comment_required_on_fail', 'snag_type_code', 'snag_scope', 'ncr_stage', 'ncr_target_days'))
               OR (fl -> 'qc' ->> 'kind') NOT IN ('kcp', 'smart_qc')
               OR (fl -> 'qc' ->> 'severity') NOT IN ('critical', 'major', 'minor')
               OR (fl -> 'qc' ->> 'on_fail') NOT IN ('none', 'snag', 'ncr', 'snag_ncr')
@@ -136,7 +157,16 @@ BEGIN
               OR ((fl ->> 'required')::boolean IS NOT TRUE AND coalesce((fl -> 'qc' ->> 'optional')::boolean, false) IS NOT TRUE)
               OR (coalesce((fl -> 'qc' ->> 'optional')::boolean, false) AND (fl -> 'qc' ->> 'severity') = 'critical')
               OR coalesce(fl ->> 'photo', 'none') <> 'required'
-              OR ((fl -> 'qc' ->> 'severity') = 'critical' AND (fl -> 'qc' ->> 'on_fail') = 'none')))
+              OR ((fl -> 'qc' ->> 'severity') = 'critical' AND (fl -> 'qc' ->> 'on_fail') = 'none')
+              OR ((fl -> 'qc' ->> 'on_fail') IN ('snag', 'snag_ncr') AND (
+                    coalesce(fl -> 'qc' ->> 'snag_type_code', '') !~ '^[A-Z][A-Z0-9_]{1,30}$'
+                    OR coalesce(fl -> 'qc' ->> 'snag_scope', '') NOT IN ('CW', 'TE')
+                    OR NOT EXISTS (SELECT 1 FROM public.snag_types st WHERE st.code = fl -> 'qc' ->> 'snag_type_code' AND st.is_active
+                                   AND (st.stream IS NULL OR st.stream = fl -> 'qc' ->> 'snag_scope'))))
+              OR ((fl -> 'qc' ->> 'on_fail') IN ('ncr', 'snag_ncr') AND (
+                    coalesce(fl -> 'qc' ->> 'ncr_stage', '') NOT IN ('CW QC', 'TE QC', 'CW PAC', 'CW FAC', 'TE PAC', 'TE FAC')
+                    OR jsonb_typeof(fl -> 'qc' -> 'ncr_target_days') <> 'number'
+                    OR coalesce(fl -> 'qc' ->> 'ncr_target_days', '') !~ '^([0-9]|[1-9][0-9]|[12][0-9][0-9]|3[0-5][0-9]|36[0-5])$')))
          OR ((fl ->> 'type') = 'choice' AND (jsonb_array_length(fl -> 'options') NOT BETWEEN 2 AND 20
               OR EXISTS (SELECT 1 FROM jsonb_array_elements(fl -> 'options') o WHERE jsonb_typeof(o) <> 'string' OR char_length(btrim(o #>> '{}')) NOT BETWEEN 1 AND 60)))
          OR ((fl ->> 'type') <> 'choice' AND jsonb_array_length(fl -> 'options') <> 0) THEN
@@ -170,6 +200,8 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public,
 DECLARE a uuid := public.app_actor(); regs int[]; reg int; frm jsonb; r public.field_form_submissions%ROWTYPE; fl jsonb; pk text; pv text;
         q jsonb; n_points int := 0; n_failed int := 0; n_inspected int := 0; n_passed int := 0; n_critical_failed int := 0;
         blocked boolean := false; recipients uuid[]; sampled boolean; res text; meas numeric; cmt text;
+        pt_id uuid; st public.snag_types%ROWTYPE; sev text; sid uuid; nid uuid; ent uuid; lbl text; descr text;
+        n_snags int := 0; n_ncrs int := 0; followups jsonb := '[]'::jsonb; qdef public.register_definitions%ROWTYPE; ndata jsonb;
 BEGIN
   IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   SELECT s.region_id INTO reg FROM public.sites s WHERE s.id = p_site;
@@ -180,7 +212,12 @@ BEGIN
   IF FOUND THEN
     IF r.submitted_by <> a OR r.site_id <> p_site THEN PERFORM public.wf_err('action_forbidden'); END IF;
     RETURN jsonb_build_object('id', r.id, 'replayed', true, 'submitted_at', r.submitted_at,
-      'qc_points', (SELECT count(*) FROM public.field_form_qc_points WHERE submission_id = r.id));
+      'qc_points', (SELECT count(*) FROM public.field_form_qc_points WHERE submission_id = r.id),
+      'qc_failed', (SELECT count(*) FROM public.field_form_qc_points WHERE submission_id = r.id AND result = 'fail'),
+      'snags_created', (SELECT count(*) FROM public.field_form_qc_points WHERE submission_id = r.id AND snag_id IS NOT NULL),
+      'ncrs_created', (SELECT count(*) FROM public.field_form_qc_points WHERE submission_id = r.id AND ncr_record_id IS NOT NULL),
+      'followups', coalesce((SELECT jsonb_agg(jsonb_build_object('key', p.field_key, 'snag_id', p.snag_id, 'ncr_record_id', p.ncr_record_id) ORDER BY p.field_key)
+        FROM public.field_form_qc_points p WHERE p.submission_id = r.id AND (p.snag_id IS NOT NULL OR p.ncr_record_id IS NOT NULL)), '[]'::jsonb));
   END IF;
   SELECT x INTO frm FROM jsonb_array_elements(public.field_forms_cfg() -> 'forms') x WHERE x ->> 'code' = p_form;
   IF frm IS NULL OR NOT (frm ->> 'enabled')::boolean THEN
@@ -249,7 +286,32 @@ BEGIN
       IF res = 'fail' AND coalesce((fl -> 'qc' ->> 'comment_required_on_fail')::boolean, true) AND cmt IS NULL THEN
         PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/answers/' || (fl ->> 'key') || '__comment', 'required', 'A failed control point needs its comment.')));
       END IF;
+      -- A failed point creates its Snag/NCR at once: the configured type,
+      -- stream, severity and register must still be usable, else the
+      -- submission is refused here instead of dropping the follow-up.
+      IF res = 'fail' AND coalesce(fl -> 'qc' ->> 'on_fail', 'none') <> 'none' THEN
+        IF public.qc_severity_code(fl -> 'qc' ->> 'severity') IS NULL THEN
+          PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/answers/' || (fl ->> 'key'), 'qc_severity_inactive', 'The severity of this control point is not an active snag severity.')));
+        END IF;
+        IF (fl -> 'qc' ->> 'on_fail') IN ('snag', 'snag_ncr') AND NOT EXISTS (
+            SELECT 1 FROM public.snag_types st2 WHERE st2.code = fl -> 'qc' ->> 'snag_type_code' AND st2.is_active
+              AND coalesce(fl -> 'qc' ->> 'snag_scope', '') IN ('CW', 'TE')
+              AND (st2.stream IS NULL OR st2.stream = fl -> 'qc' ->> 'snag_scope')) THEN
+          PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/answers/' || (fl ->> 'key'), 'qc_snag_type_unavailable', 'The snag type configured for this control point is missing, inactive or of another stream.')));
+        END IF;
+        IF (fl -> 'qc' ->> 'on_fail') IN ('ncr', 'snag_ncr') AND (
+            coalesce(fl -> 'qc' ->> 'ncr_stage', '') NOT IN ('CW QC', 'TE QC', 'CW PAC', 'CW FAC', 'TE PAC', 'TE FAC')
+            OR coalesce(fl -> 'qc' ->> 'ncr_target_days', '') !~ '^([0-9]|[1-9][0-9]|[12][0-9][0-9]|3[0-5][0-9]|36[0-5])$'
+            OR NOT EXISTS (SELECT 1 FROM public.register_definitions d WHERE d.register_key = 'quality' AND d.is_active AND d.enabled)
+            OR NOT public.reg_scope_ok('quality', p_site)) THEN
+          PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/answers/' || (fl ->> 'key'), 'qc_ncr_unavailable', 'The Quality register cannot take the NCR of this control point (stage, register or site scope).')));
+        END IF;
+      END IF;
     END LOOP;
+    IF nullif(p_links ->> 'task_id', '') IS NOT NULL AND NOT EXISTS (
+        SELECT 1 FROM public.task_instances t WHERE t.id = (p_links ->> 'task_id')::uuid AND t.site_id = p_site) THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/links/task_id', 'unknown_task', 'The linked task is not on this site.')));
+    END IF;
   END IF;
   INSERT INTO public.field_form_submissions (client_id, form_code, site_id, region_id, answers, signature, signer_name, captured_at, submitted_by)
   VALUES (p_client, p_form, p_site, reg, p_answers, p_signature, nullif(btrim(p_signer), ''), p_captured, a)
@@ -286,8 +348,59 @@ BEGIN
       public.settings_etag('field.forms'), fl, q,
       nullif(p_links ->> 'rework_of_submission_id', '')::uuid,
       a, nullif(p_links ->> 'task_id', '')::uuid, nullif(btrim(p_links ->> 'work_order_ref'), ''),
-      nullif(p_links ->> 'acceptance_record_id', '')::uuid);
+      nullif(p_links ->> 'acceptance_record_id', '')::uuid)
+    RETURNING id INTO pt_id;
     n_points := n_points + 1;
+    IF res = 'fail' AND coalesce(fl -> 'qc' ->> 'on_fail', 'none') <> 'none' THEN
+      sid := NULL; nid := NULL;
+      lbl := coalesce(nullif(btrim(fl ->> 'label_en'), ''), fl ->> 'key');
+      descr := (CASE WHEN fl -> 'qc' ->> 'kind' = 'kcp' THEN 'KCP' ELSE 'Smart QC' END)
+        || ' control point "' || lbl || '" (' || (fl ->> 'key') || ') of form ' || p_form
+        || ' failed on submission ' || r.id::text || '; the photo evidence is on that submission.'
+        || coalesce(' Measurement ' || meas::text || ' ' || nullif(btrim(coalesce(fl -> 'qc' -> 'measurement' ->> 'unit', '')), '') || '.', '')
+        || coalesce(' Comment: ' || cmt, '')
+        || coalesce(' Work order ' || nullif(btrim(p_links ->> 'work_order_ref'), '') || '.', '')
+        || coalesce(' Acceptance record ' || nullif(p_links ->> 'acceptance_record_id', '') || '.', '');
+      sev := public.qc_severity_code(fl -> 'qc' ->> 'severity');
+      IF (fl -> 'qc' ->> 'on_fail') IN ('snag', 'snag_ncr') THEN
+        SELECT * INTO st FROM public.snag_types WHERE code = fl -> 'qc' ->> 'snag_type_code' AND is_active;
+        INSERT INTO public.snags (site_id, region_id, task_id, snag_type_id, scope, description, title, severity, status, raised_by, found_by, raised_at, updated_at)
+        VALUES (p_site, reg, nullif(p_links ->> 'task_id', '')::uuid, st.id, fl -> 'qc' ->> 'snag_scope', descr,
+          left((CASE WHEN fl -> 'qc' ->> 'kind' = 'kcp' THEN 'KCP' ELSE 'Smart QC' END) || ' failed: ' || lbl, 200),
+          sev, 'open', public.system_user_id(), a, clock_timestamp(), clock_timestamp())
+        RETURNING id INTO sid;
+        INSERT INTO public.audit_log (action, entity_type, entity_id, site_id, region_id, before, after, reason, actor_id)
+        VALUES ('snag_raise', 'snag', sid::text, p_site, reg, NULL, public.qc_snag_snap(sid),
+          'automatic, failed control point ' || (fl ->> 'key') || ' of form ' || p_form, public.system_user_id());
+        PERFORM public.qc_notify_level(sid, 'entry', NULL, 'snag_raised', 'A snag waits for photos of the fix');
+        n_snags := n_snags + 1;
+      END IF;
+      IF (fl -> 'qc' ->> 'on_fail') IN ('ncr', 'snag_ncr') THEN
+        SELECT * INTO qdef FROM public.register_definitions WHERE register_key = 'quality';
+        ent := gen_random_uuid();
+        ndata := public.reg_merge_data('{}'::jsonb, public.reg_clean_data('quality', jsonb_build_object(
+          'record_code', 'NCR-QC-' || upper(substr(md5(r.id::text || ':' || (fl ->> 'key')), 1, 12)),
+          'stage', fl -> 'qc' ->> 'ncr_stage',
+          'point_type', CASE WHEN fl -> 'qc' ->> 'kind' = 'kcp' THEN 'Hold' ELSE 'Witness' END,
+          'description', left(descr, 2000), 'severity', sev,
+          'raised_date', current_date::text,
+          'target_date', (current_date + coalesce((fl -> 'qc' ->> 'ncr_target_days')::int, 0))::text,
+          'result', 'Fail',
+          'linked_record', coalesce(sid::text, r.id::text),
+          'remark', 'Created automatically at the failure of control point ' || (fl ->> 'key') || ' of form ' || p_form || '.')));
+        INSERT INTO public.register_records (entity_id, register_key, record_type, site_id, region_id, is_global, levels_required, data, custom, created_by, level_opened_at)
+        VALUES (ent, 'quality', 'ncr', p_site, reg, false, qdef.approval_levels, ndata, '{}'::jsonb, public.system_user_id(), now())
+        RETURNING id INTO nid;
+        PERFORM public.reg_step(nid, 1, 'create', public.system_user_id(), NULL, NULL, 'entry', false, false);
+        PERFORM public.reg_audit('register_record_create', nid, NULL, public.reg_snap(nid),
+          'automatic, failed control point ' || (fl ->> 'key') || ' of form ' || p_form);
+        n_ncrs := n_ncrs + 1;
+      END IF;
+      IF sid IS NOT NULL OR nid IS NOT NULL THEN
+        UPDATE public.field_form_qc_points SET snag_id = sid, ncr_record_id = nid WHERE id = pt_id;
+        followups := followups || jsonb_build_array(jsonb_build_object('key', fl ->> 'key', 'snag_id', sid, 'ncr_record_id', nid));
+      END IF;
+    END IF;
     IF res <> 'skipped' THEN
       n_inspected := n_inspected + 1;
       IF res = 'pass' THEN n_passed := n_passed + 1; ELSE n_failed := n_failed + 1; END IF;
@@ -302,17 +415,33 @@ BEGIN
     IF recipients IS NOT NULL THEN
       PERFORM public.notify_emit(recipients, 'quality_qc_submitted',
         'KCP/Smart QC submitted: ' || n_points || ' point(s), ' || n_failed || ' failed',
-        'Control points wait for an independent approve/reject decision. A failed point opens its Snag/NCR follow-up.',
+        'Control points wait for an independent approve/reject decision.'
+          || CASE WHEN n_snags + n_ncrs > 0 THEN ' Created at the failure: ' || n_snags || ' Snag(s), ' || n_ncrs || ' NCR record(s), linked from their points.' ELSE '' END,
         '/field', nullif(p_links ->> 'task_id', '')::uuid, reg, 'quality', 'none', NULL);
+    END IF;
+    IF n_snags + n_ncrs > 0 THEN
+      SELECT array_agg(DISTINCT x) INTO recipients FROM (
+        SELECT h.user_id AS x FROM public.reg_entry_holders('quality', reg) h
+        UNION SELECT y FROM public.notify_admin_ids() y
+          WHERE NOT EXISTS (SELECT 1 FROM public.reg_entry_holders('quality', reg))) u WHERE x <> a;
+      IF recipients IS NOT NULL THEN
+        PERFORM public.notify_emit(recipients, 'quality_qc_followup',
+          'Snag/NCR created from a failed control point: ' || n_snags || ' Snag(s), ' || n_ncrs || ' NCR record(s)',
+          'A KCP/Smart QC point failed and its follow-up record was created at once and linked from the point.',
+          CASE WHEN n_ncrs > 0 THEN '/registers/quality' ELSE '/field' END,
+          nullif(p_links ->> 'task_id', '')::uuid, reg, 'quality', 'none', NULL);
+      END IF;
     END IF;
   END IF;
   PERFORM public.log_audit_write('field_form_submitted', 'field_form', r.id::text, NULL,
     jsonb_build_object('form', p_form, 'signed', p_signature IS NOT NULL,
       'photos', (SELECT count(*) FROM jsonb_object_keys(p_photos)),
-      'qc_points', n_points, 'qc_failed', n_failed, 'acceptance_blocked', blocked),
+      'qc_points', n_points, 'qc_failed', n_failed, 'acceptance_blocked', blocked,
+      'snags_created', n_snags, 'ncrs_created', n_ncrs, 'followups', followups),
     'field form', p_site, reg);
   RETURN jsonb_build_object('id', r.id, 'replayed', false, 'submitted_at', r.submitted_at,
-    'qc_points', n_points, 'qc_failed', n_failed, 'acceptance_blocked', blocked);
+    'qc_points', n_points, 'qc_failed', n_failed, 'acceptance_blocked', blocked,
+    'snags_created', n_snags, 'ncrs_created', n_ncrs, 'followups', followups);
 END $$;
 
 CREATE OR REPLACE FUNCTION field_form_qc_state(p_id uuid) RETURNS jsonb
@@ -373,11 +502,17 @@ BEGIN
   IF p_decision IN ('reject', 'rework') AND coalesce(btrim(p_note), '') = '' THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/note', 'required', 'A rejection or rework decision needs a note.')));
   END IF;
-  IF p_snag IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.snags WHERE id = p_snag) THEN
-    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/snag_id', 'invalid', 'No such Snag.')));
+  IF p_snag IS NOT NULL AND p.snag_id IS NOT NULL AND p_snag <> p.snag_id THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/snag_id', 'qc_followup_already_created', 'This point already created its Snag at the failure; the link is not replaced.')));
   END IF;
-  IF p_ncr IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.register_records WHERE id = p_ncr AND register_key = 'quality' AND record_type = 'ncr') THEN
-    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/ncr_record_id', 'invalid', 'No such Quality NCR record.')));
+  IF p_ncr IS NOT NULL AND p.ncr_record_id IS NOT NULL AND p_ncr <> p.ncr_record_id THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/ncr_record_id', 'qc_followup_already_created', 'This point already created its NCR record at the failure; the link is not replaced.')));
+  END IF;
+  IF p_snag IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.snags WHERE id = p_snag AND site_id = p.site_id) THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/snag_id', 'invalid', 'No such Snag on this site.')));
+  END IF;
+  IF p_ncr IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.register_records WHERE id = p_ncr AND register_key = 'quality' AND record_type = 'ncr' AND site_id = p.site_id) THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/ncr_record_id', 'invalid', 'No such Quality NCR record on this site.')));
   END IF;
   UPDATE public.field_form_qc_points SET
     status = CASE p_decision WHEN 'approve' THEN 'approved' WHEN 'rework' THEN 'rework' ELSE 'rejected' END,
@@ -415,6 +550,51 @@ BEGIN
     FROM (SELECT * FROM public.field_form_qc_points WHERE site_id = p_site ORDER BY created_at DESC LIMIT 500) p), '[]'::jsonb));
 END $$;
 
+-- The visible Dashboard quality card (ops_quality): live KCP/Smart QC
+-- aggregate of the active, not cancelled sites in scope. The caller needs
+-- the quality view; the passed scope is intersected with it again here, so
+-- the door never widens what the dashboard service already narrowed.
+-- Skipped (optional or sampled-out) points never block and are not in the
+-- pass-rate denominator.
+CREATE OR REPLACE FUNCTION field_form_qc_dashboard(p_scope int[] DEFAULT NULL, p_region int DEFAULT NULL, p_phase text[] DEFAULT NULL) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE regs int[]; scope int[];
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  regs := public.wf_actor_regions('quality', 'view');
+  IF regs IS NOT NULL AND coalesce(array_length(regs, 1), 0) = 0 THEN
+    RETURN jsonb_build_object('total', 0, 'kcp', 0, 'smart_qc', 0, 'pass', 0, 'fail', 0, 'pending', 0,
+      'approved', 0, 'rejected', 0, 'rework', 0, 'skipped', 0, 'critical_failed', 0, 'blocking_open', 0,
+      'snags_created', 0, 'ncrs_created', 0, 'pass_rate', NULL);
+  END IF;
+  scope := CASE WHEN p_scope IS NULL THEN regs WHEN regs IS NULL THEN p_scope
+    ELSE ARRAY(SELECT x FROM unnest(p_scope) x WHERE x = ANY (regs)) END;
+  RETURN (SELECT jsonb_build_object(
+      'total', count(*)::int,
+      'kcp', count(*) FILTER (WHERE p.kind = 'kcp')::int,
+      'smart_qc', count(*) FILTER (WHERE p.kind = 'smart_qc')::int,
+      'pass', count(*) FILTER (WHERE p.result = 'pass')::int,
+      'fail', count(*) FILTER (WHERE p.result = 'fail')::int,
+      'pending', count(*) FILTER (WHERE p.status = 'pending')::int,
+      'approved', count(*) FILTER (WHERE p.status = 'approved')::int,
+      'rejected', count(*) FILTER (WHERE p.status = 'rejected')::int,
+      'rework', count(*) FILTER (WHERE p.status = 'rework')::int,
+      'skipped', count(*) FILTER (WHERE p.status = 'skipped')::int,
+      'critical_failed', count(*) FILTER (WHERE p.severity = 'critical' AND p.result = 'fail')::int,
+      'blocking_open', count(*) FILTER (WHERE p.blocking AND p.status NOT IN ('approved', 'skipped'))::int,
+      'snags_created', count(*) FILTER (WHERE p.snag_id IS NOT NULL)::int,
+      'ncrs_created', count(*) FILTER (WHERE p.ncr_record_id IS NOT NULL)::int,
+      'pass_rate', CASE WHEN count(*) FILTER (WHERE p.result <> 'skipped') > 0
+        THEN round(count(*) FILTER (WHERE p.result = 'pass')::numeric * 1000
+                   / count(*) FILTER (WHERE p.result <> 'skipped')) / 10 END)
+    FROM public.field_form_qc_points p
+    JOIN public.sites s ON s.id = p.site_id AND s.region_id = p.region_id
+    WHERE s.is_active AND s.overall_status <> 'cancelled'
+      AND (scope IS NULL OR p.region_id = ANY (scope))
+      AND (p_region IS NULL OR p.region_id = p_region)
+      AND (p_phase IS NULL OR coalesce(array_length(p_phase, 1), 0) = 0 OR s.project_phase = ANY (p_phase)));
+END $$;
+
 DO $$
 DECLARE def text;
 BEGIN
@@ -435,7 +615,7 @@ DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['field_form_submit(uuid,uuid,text,jsonb,text,text,timestamptz,jsonb,jsonb)',
     'field_form_qc_state(uuid)', 'field_form_qc_decide(uuid,text,text,text,uuid,uuid)',
-    'field_form_qc_report(uuid)', 'field_form_qc_point_guard()'] LOOP
+    'field_form_qc_report(uuid)', 'field_form_qc_dashboard(int[],int,text[])', 'field_form_qc_point_guard()'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
@@ -445,11 +625,12 @@ BEGIN
     GRANT EXECUTE ON FUNCTION field_form_qc_state(uuid) TO pmis_app;
     GRANT EXECUTE ON FUNCTION field_form_qc_decide(uuid, text, text, text, uuid, uuid) TO pmis_app;
     GRANT EXECUTE ON FUNCTION field_form_qc_report(uuid) TO pmis_app;
+    GRANT EXECUTE ON FUNCTION field_form_qc_dashboard(int[], int, text[]) TO pmis_app;
   END IF;
 END $$;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('kcp_smart_qc_applied', 'workflow', NULL,
         jsonb_build_object('table', 'field_form_qc_points',
-          'doors', jsonb_build_array('field_form_submit', 'field_form_qc_state', 'field_form_qc_decide', 'field_form_qc_report')),
+          'doors', jsonb_build_array('field_form_submit', 'field_form_qc_state', 'field_form_qc_decide', 'field_form_qc_report', 'field_form_qc_dashboard')),
         'KCP and Smart QC control points with a mandatory photo per point (ISDP-05, migration 1510).');

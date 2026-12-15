@@ -28256,6 +28256,12 @@ export interface components {
                 required: boolean;
             } | null;
             comment_required_on_fail?: boolean;
+            snag_type_code?: string;
+            /** @enum {string} */
+            snag_scope?: "CW" | "TE";
+            /** @enum {string} */
+            ncr_stage?: "CW QC" | "TE QC" | "CW PAC" | "CW FAC" | "TE PAC" | "TE FAC";
+            ncr_target_days?: number;
         };
         FieldFormQualitySettings: {
             enabled: boolean;
@@ -29639,6 +29645,23 @@ export interface components {
             } | null;
             /** @description The share of the decided inspections (result Pass or Fail) whose result is Pass, one decimal; null when no inspection is decided. The data keeps no re-inspection marker, so this is the acceptance rate of all decided inspections. */
             first_pass_pct: number | null;
+            qc_points: {
+                total: number;
+                kcp: number;
+                smart_qc: number;
+                pass: number;
+                fail: number;
+                pending: number;
+                approved: number;
+                rejected: number;
+                rework: number;
+                skipped: number;
+                critical_failed: number;
+                blocking_open: number;
+                snags_created: number;
+                ncrs_created: number;
+                pass_rate: number | null;
+            } | null;
         };
         /** @description 0.15.202: the contractor and supplier scorecard (dashboard proposals item 5), the aggregate of the contractor performance report. No amounts. */
         DashboardOpsScorecard: {

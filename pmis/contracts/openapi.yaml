@@ -85,7 +85,7 @@ info:
     - 0.15.1009 (2026-12-01): personal digest choice (FINAL-T5 (a), migration 1007, mirror `db/sql/1007_notification_digest_frequency.sql`). Additive. `NotificationPrefs.digest_frequency` (default, daily, weekly, off) and the same optional field on `PUT /me/notification-prefs`. No new endpoint, no permission change.
     - 0.15.1876 (2026-12-03): DAY1-50 phase 1, the dependency report of a register column (migration 1876, mirror `db/sql/1876_column_delete_dependencies.sql`). Additive. `getRegisterColumnImpact` answers `dependencies`: the computed columns of the register whose formula names the column, the derive rules that read it (the target's link field or the named source value), the link triggers that watch it, and whether the current register template carries it. Shown in the delete dialog before the reason; a delete or a deactivation is unchanged.
     - 0.15.1501 (2026-12-01): the team of a weekly status update is a code of the new critical list `StatusUpdateTeam` (audit B7; migration 1501, mirror `db/sql/1501_status_update_teams_list.sql`). The `team` query parameter and `StatusUpdateInput.team` lose the fixed enum `cw` / `te` and take any code of the list (seeded cw and te; admins manage the teams in Settings > Registers > Lists, a new team needs no deploy); the filter accepts an inactive code (a deactivated team keeps its updates). `x_status_post` validates against the list (`not_in_list`); the column CHECK is gone. Health, calendar kinds and label colours stay fixed.
-    - 0.15.1510 (2026-12-15): KCP and Smart QC control points (ISDP-05, migration 1510, mirror `db/sql/1510_kcp_smart_qc.sql`), on the visit checklists of 0.15.1507 and the existing Quality register. Additive. A `check` field may carry `qc` {kind kcp|smart_qc, severity, on_fail none|snag|ncr|snag_ncr, blocking} and the form `quality` settings; a required control point is answered pass/fail with a mandatory photo (an optional non-critical point may be skipped; sampling and acceptance limits are form settings; measurement limits fail a point; the template version and snapshots are pinned per point), a failed point records its Snag and/or NCR/CAPA follow-up, approval/rejection/rework is per point by somebody other than the executor (`POST /field-forms/{id}/qc-decision`, Quality approve right), `GET /field-forms/{id}/qc`, `GET /sites/{site_id}/field-forms/qc-report`, `POST /field-forms/{id}/qc-ai-draft` (draft only). `FieldFormSubmit.links` links task/work order/acceptance. Forms without a qc point are unchanged.
+    - 0.15.1510 (2026-12-15): KCP and Smart QC control points (ISDP-05, migration 1510, mirror `db/sql/1510_kcp_smart_qc.sql`), on the visit checklists of 0.15.1507 and the existing Quality register. Additive. A `check` field may carry `qc` {kind kcp|smart_qc, severity, on_fail none|snag|ncr|snag_ncr, blocking} and the form `quality` settings; a required control point is answered pass/fail with a mandatory photo (an optional non-critical point may be skipped; sampling and acceptance limits are form settings; measurement limits fail a point; the template version and snapshots are pinned per point), a failed point creates its Snag (configured active snag_type_code/snag_scope, System-raised, executor as finder) and/or its Quality NCR record (configured ncr_stage/ncr_target_days, entry state) at once in the submission transaction, linked from the point (unique links, replay creates nothing twice, an unusable follow-up configuration refuses the submission), approval/rejection/rework is per point by somebody other than the executor (`POST /field-forms/{id}/qc-decision`, Quality approve right), `GET /field-forms/{id}/qc`, `GET /sites/{site_id}/field-forms/qc-report`, `POST /field-forms/{id}/qc-ai-draft` (draft only). `FieldFormSubmit.links` links task/work order/acceptance. `DashboardOpsQuality.qc_points` shows the points live on the dashboard quality card (`field_form_qc_dashboard`, quality view); `NotificationKind` gains `quality_qc_submitted`, `quality_qc_decided`, `quality_qc_followup`. Forms without a qc point are unchanged.
     - 0.15.1507 (2026-11-29): visit checklists with a photo per item (N-075, migration 1507, mirror `db/sql/1507_visit_checklists.sql`), on the field forms of 0.15.1496. Additive. `FieldFormField.type` takes `check` (ticked or not, answer boolean) and the optional `photo` (`none`, `optional`, `required`; check items only); `FieldFormSubmit.photos` (field key to JPEG data URL, check items that take a photo only; a ticked item whose photo is required needs one, else 422); `FieldFormSubmission.photo_keys`; new `GET /field-forms/{id}/photos/{key}`. Forms saved before are unchanged.
     - 0.15.1076 (2026-11-30): DB-P15, dashboard print and export (migration 1076, mirror `db/sql/1076_dash_print.sql`). Additive. The interface features setting gains the section `dash_print`. No other operation changes.
     - 0.15.1075 (2026-11-30): DB-P14, dashboard keyboard and still page (migration 1075, mirror `db/sql/1075_dash_keyboard.sql`). Additive. The interface features setting gains the section `dash_keyboard`. No other operation changes.
@@ -38142,6 +38142,10 @@ components:
               required: { type: boolean }
           - { type: 'null' }
         comment_required_on_fail: { type: boolean, description: 'Default true.' }
+        snag_type_code: { type: string, pattern: '^[A-Z][A-Z0-9_]{1,30}$', description: 'Required when on_fail creates a Snag: the code of an active snag type; the failed point creates that Snag at once.' }
+        snag_scope: { type: string, enum: [CW, TE], description: 'Required with snag_type_code; the type must allow this stream.' }
+        ncr_stage: { type: string, enum: [CW QC, TE QC, CW PAC, CW FAC, TE PAC, TE FAC], description: 'Required when on_fail creates an NCR: the stage of the Quality NCR record created at the failure.' }
+        ncr_target_days: { type: integer, minimum: 0, maximum: 365, description: 'Required with ncr_stage: target date is the failure date plus this many days.' }
     FieldFormQualitySettings:
       type: object
       required: [enabled, independent_approver, require_task, require_work_order, require_acceptance, decision_sla_days, ai_draft_enabled, notify_on_submit, notify_on_decision]
@@ -39589,7 +39593,7 @@ components:
     DashboardOpsQuality:
       type: object
       description: "0.15.203 (item 6): the open snags and NCRs of the in-scope sites, the average closure age of each and the first-time acceptance rate."
-      required: [available, snags, ncrs, first_pass_pct]
+      required: [available, snags, ncrs, first_pass_pct, qc_points]
       properties:
         available: {type: boolean, description: "False when the caller lacks the quality view; every figure is then null."}
         snags:
@@ -39608,6 +39612,26 @@ components:
             closed: {type: integer, description: "Quality records of record type ncr with a closed_date."}
             avg_close_days: {type: [number, 'null'], description: "The mean days from raised_date to closed_date over the closed NCRs, one decimal; null when none closed."}
         first_pass_pct: {type: [number, 'null'], description: "The share of the decided inspections (result Pass or Fail) whose result is Pass, one decimal; null when no inspection is decided. The data keeps no re-inspection marker, so this is the acceptance rate of all decided inspections."}
+        qc_points:
+          type: [object, 'null']
+          description: "0.15.1510 (ISDP-05): the KCP/Smart QC control points of the in-scope sites, live; null without the quality view. Skipped points never block and are outside the pass-rate denominator."
+          required: [total, kcp, smart_qc, pass, fail, pending, approved, rejected, rework, skipped, critical_failed, blocking_open, snags_created, ncrs_created, pass_rate]
+          properties:
+            total: {type: integer}
+            kcp: {type: integer}
+            smart_qc: {type: integer}
+            pass: {type: integer}
+            fail: {type: integer}
+            pending: {type: integer, description: "Points waiting for the independent decision."}
+            approved: {type: integer}
+            rejected: {type: integer}
+            rework: {type: integer}
+            skipped: {type: integer}
+            critical_failed: {type: integer}
+            blocking_open: {type: integer, description: "Blocking points not approved and not skipped."}
+            snags_created: {type: integer, description: "Snags created automatically at a failed point and linked from it."}
+            ncrs_created: {type: integer, description: "Quality NCR records created automatically at a failed point and linked from it."}
+            pass_rate: {type: [number, 'null'], description: "Pass over inspected (non-skipped) points, one decimal; null when none inspected."}
     DashboardOpsScorecard:
       type: object
       description: '0.15.202: the contractor and supplier scorecard (dashboard proposals item 5), the aggregate of the contractor performance report. No amounts.'
@@ -42300,7 +42324,7 @@ components:
     # ---------------------------------------------------------- notifications and logs
     NotificationKind:
       type: string
-      enum: [task_assigned, task_returned, task_approved, approval_due, reassigned, absence_alert, idle_task_alert, no_holder, holiday_tentative, delegation, mfa_exemption, template_updated, import_batch, system, mention, followed_change, task_rejected, no_eligible_holder, register_assigned, register_rejected, gate_closed_again, sla_negative_duration, email_change_requested, email_change_decided, security_alert, snag_raised, snag_review, snag_rejected, snag_closed, levels_converted, permit_transferred, phone_change_requested, phone_change_decided, security_notice, site_region_moved, assignment_request, data_reset_request, triage_decision, alert_rule]
+      enum: [task_assigned, task_returned, task_approved, approval_due, reassigned, absence_alert, idle_task_alert, no_holder, holiday_tentative, delegation, mfa_exemption, template_updated, import_batch, system, mention, followed_change, task_rejected, no_eligible_holder, register_assigned, register_rejected, gate_closed_again, sla_negative_duration, email_change_requested, email_change_decided, security_alert, snag_raised, snag_review, snag_rejected, snag_closed, levels_converted, permit_transferred, phone_change_requested, phone_change_decided, security_notice, site_region_moved, assignment_request, data_reset_request, triage_decision, alert_rule, quality_qc_submitted, quality_qc_decided, quality_qc_followup]
     Notification:
       type: object
       required: [id, kind, title, created_at, read_at]
