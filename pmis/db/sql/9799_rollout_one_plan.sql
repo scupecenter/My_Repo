@@ -872,10 +872,7 @@ BEGIN
     EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC', t);
     EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.%I TO pmis_definer', t);
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-      EXECUTE format('REVOKE ALL ON public.%I FROM pmis_app', t);
-    END IF;
-    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
-      EXECUTE format('REVOKE ALL ON public.%I FROM sham_app', t);
+      EXECUTE format('REVOKE ALL ON public.%I FROM sham_app, pmis_app', t);
     END IF;
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
       EXECUTE format('GRANT SELECT, DELETE ON public.%I TO pmis_reset_owner', t);

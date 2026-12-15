@@ -2341,6 +2341,20 @@ export const REAL_API_AUTH_USERS = [
   ['patch', '/portfolios/:id/sites/:siteId'],
   ['delete', '/portfolios/:id/sites/:siteId'],
   ['post', '/portfolios/:id/status-updates'],
+  // PMO path assess doors and ISDP-01 rollout plan (9799) (#3916).
+  ['post', '/pmo/metrics/telecom/assess'],
+  ['post', '/pmo/stage-gates/assurance/assess'],
+  ['get', '/settings/rollout-plan'],
+  ['put', '/settings/rollout-plan'],
+  ['post', '/settings/rollout-plan/overrides'],
+  ['get', '/pmo/rollout-plans'],
+  ['post', '/pmo/rollout-plans/import'],
+  ['post', '/pmo/rollout-plans/ai-draft'],
+  ['get', '/pmo/rollout-plans/metrics'],
+  ['get', '/pmo/rollout-plans/:id'],
+  ['post', '/pmo/rollout-plans/:id/preview'],
+  ['post', '/pmo/rollout-plans/:id/decide'],
+  ['post', '/pmo/rollout-plans/:id/apply'],
 ] as const;
 
 /** `GET /users/deleted` and `GET /users/picker` are other operations that the `:id` pattern would swallow; they stay mocked. */

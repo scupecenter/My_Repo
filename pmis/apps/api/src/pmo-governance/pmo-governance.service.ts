@@ -11,6 +11,7 @@ import { assuranceCoverage, assuranceErrors, decisionErrors, evidencePackCheck, 
 import { appraise, businessCaseHealth, compareWorkforceScenarios, goalAlignmentScore, readinessGate, reprioritize, workforceGaps,
   type BusinessCaseInput, type Cashflow, type GoalLinks, type ReadinessAssessment, type WorkforceRow } from "./pmo-governance.rules";
 import type { AssuranceRecord, DecisionRecord } from "../pmo/gate-assurance.rules";
+import { mayWrite, ownershipErrors, resolveOwner } from "./ownership.rules";
 
 const uuid = z.string().uuid();
 const reason = z.string().trim().min(3).max(1000);
@@ -66,6 +67,12 @@ export class PmoGovernanceService {
   async getSettings(auth: AuthContext) { await this.access.requireModuleView(auth, "dashboard"); return this.settingsRaw(); }
   async putSettings(_auth: AuthContext, ifMatch: string | undefined, raw: unknown) {
     await this.access.requireAdmin("admin.settings", "edit");
+    // Single-owner registry (PMO8-20261214-05): governance routing has exactly
+    // one writer, this module; a second writer claim is an error, never a fork.
+    const ownership = ownershipErrors([{ concern: "governance_routing", module: "pmo-governance", access: "write" }]);
+    if (ownership.length || !mayWrite("governance_routing", "pmo-governance")) {
+      throw new ProblemException(500, "ownership_conflict", { detail: `governance_routing is owned by ${resolveOwner("governance_routing")}.` });
+    }
     const version = parseIfMatch(ifMatch); const { reason: r, ...cfg } = parse(settingsBody, raw);
     return this.one(Prisma.sql`SELECT admin_save_pmo_governance_settings(${JSON.stringify(cfg)}::jsonb, ${r}::text, ${version}::int) AS j`);
   }

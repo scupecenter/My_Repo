@@ -835,7 +835,11 @@ describe('hybrid mode list', () => {
       'POST /pmo/plc32/tick', 'PUT /pmo/plc-creation/settings', 'PUT /pmo/plc-foundation/settings', 'PUT /pmo/plc-surfaces/settings',
       'PUT /pmo/plc32/settings', 'PUT /settings/pmo-governance', 'GET /portfolios', 'POST /portfolios', 'GET /portfolios/:id',
       'PATCH /portfolios/:id', 'DELETE /portfolios/:id', 'POST /portfolios/:id/sites', 'PATCH /portfolios/:id/sites/:siteId',
-      'DELETE /portfolios/:id/sites/:siteId', 'POST /portfolios/:id/status-updates',
+      'DELETE /portfolios/:id/sites/:siteId', 'POST /portfolios/:id/status-updates', 'POST /pmo/metrics/telecom/assess',
+      'POST /pmo/stage-gates/assurance/assess', 'GET /settings/rollout-plan', 'PUT /settings/rollout-plan', 'POST /settings/rollout-plan/overrides',
+      'GET /pmo/rollout-plans', 'POST /pmo/rollout-plans/import', 'POST /pmo/rollout-plans/ai-draft', 'GET /pmo/rollout-plans/metrics',
+      'GET /pmo/rollout-plans/:id', 'POST /pmo/rollout-plans/:id/preview', 'POST /pmo/rollout-plans/:id/decide', 'POST /pmo/rollout-plans/:id/apply',
+
 
     ]);
     expect(realApiHandlers(false)).toHaveLength(0);

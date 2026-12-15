@@ -3,7 +3,7 @@ import type { AccessService, DbAction } from '../../access/access.service';
 import type { AuthContext } from '../../auth/auth.types';
 import { ProblemException } from '../../common/problem';
 import type { DbService } from '../../db/db.service';
-import { beginContext } from '../../db/session-context';
+import { beginContext } from '../../common/session-context';
 
 /**
  * Persisted plc-foundation28 core (replaces the constants/JSON slice): hierarchical
