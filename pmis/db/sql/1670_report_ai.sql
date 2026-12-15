@@ -349,7 +349,7 @@ GRANT EXECUTE ON FUNCTION report_ai_metric_values(text[]) TO pmis_app;
 -- cited sources, status). The service writes it right after runFeature returns.
 CREATE OR REPLACE FUNCTION report_ai_output_record(p_feature text, p_report_view_id uuid, p_scope jsonb, p_ai_call_id uuid, p_output_text text, p_sources jsonb, p_status text, p_grounding text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE a uuid := public.app_actor(); id uuid;
+DECLARE a uuid := public.app_actor(); v_id uuid;
 BEGIN
   IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF p_feature NOT IN ('report_summary', 'report_anomaly', 'report_variance', 'report_nl_query') THEN
@@ -366,14 +366,14 @@ BEGIN
   END IF;
   INSERT INTO public.report_ai_outputs (feature, report_view_id, scope, output_text, model, provider, ai_call_id, sources, status, grounding, created_by)
   SELECT p_feature, p_report_view_id, coalesce(p_scope, '{}'::jsonb), p_output_text,
-         coalesce((SELECT model FROM public.ai_calls WHERE id = p_ai_call_id), ''),
-         coalesce((SELECT provider FROM public.ai_calls WHERE id = p_ai_call_id), ''),
+         coalesce((SELECT c.model FROM public.ai_calls c WHERE c.id = p_ai_call_id), ''),
+         coalesce((SELECT c.provider FROM public.ai_calls c WHERE c.id = p_ai_call_id), ''),
          p_ai_call_id, coalesce(p_sources, '[]'::jsonb), p_status, p_grounding, a
-  RETURNING id INTO id;
-  PERFORM public.log_audit_write('report_ai_output_created', 'report_ai_output', id, NULL,
+  RETURNING report_ai_outputs.id INTO v_id;
+  PERFORM public.log_audit_write('report_ai_output_created', 'report_ai_output', v_id, NULL,
     jsonb_build_object('feature', p_feature, 'report_view_id', p_report_view_id, 'status', p_status, 'ai_call_id', p_ai_call_id),
     'AI output recorded (full audit row).');
-  RETURN jsonb_build_object('id', id, 'feature', p_feature, 'status', p_status, 'ai_call_id', p_ai_call_id);
+  RETURN jsonb_build_object('id', v_id, 'feature', p_feature, 'status', p_status, 'ai_call_id', p_ai_call_id);
 END $$;
 REVOKE ALL ON FUNCTION report_ai_output_record(text, uuid, jsonb, uuid, text, jsonb, text, text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION report_ai_output_record(text, uuid, jsonb, uuid, text, jsonb, text, text) TO pmis_app;
@@ -580,3 +580,6 @@ VALUES ('report_ai_applied', 'workflow', NULL,
           'features', ARRAY['report_summary', 'report_anomaly', 'report_variance', 'report_nl_query'],
           'note', 'AI features of the intelligence center: natural-language query through AI Ask, executive summary, anomaly and early warning feeding the alert engine, variance explainer, full AI settings and guardrails, a full audit row per AI output, human confirmation before sending, kill switch. The existing AI system is consumed; no parallel AI is built. Off by default.'),
         'AI features of the intelligence center (migration 1670, R1-11).');
+
+-- The report-AI settings door reads the settings version as the app role.
+GRANT EXECUTE ON FUNCTION public.settings_etag(text) TO pmis_app;

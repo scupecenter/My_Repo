@@ -74,7 +74,9 @@ describe('ai48 search14 persisted core', () => {
       "SELECT ai48_record_save($1,$2,NULL,$3,$4::jsonb,'[]'::jsonb,NULL,NULL,'open',NULL, now() - interval '1 hour') AS j",
       ['AI-02.01', 'acceptance-overdue', 'overdue item', '{}'],
     )).rows[0].j;
-    const tick = (await db.query('SELECT ai48_trigger_tick() AS j')).rows[0].j;
+    // ai48_trigger_tick takes an advisory xact lock; a parallel suite may hold it, so retry while locked.
+    let tick = (await db.query('SELECT ai48_trigger_tick() AS j')).rows[0].j;
+    for (let i = 0; i < 40 && tick.locked; i++) { await new Promise((r) => setTimeout(r, 250)); tick = (await db.query('SELECT ai48_trigger_tick() AS j')).rows[0].j; }
     expect(tick.escalated).toBeGreaterThanOrEqual(1);
     const notes = await db.query(
       "SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND module_key = 'ai' AND title LIKE 'Overdue AI item%'",

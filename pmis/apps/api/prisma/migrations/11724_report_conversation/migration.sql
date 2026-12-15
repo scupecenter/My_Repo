@@ -89,7 +89,8 @@ BEGIN
     (conversation_id, turn, message, definition, changes, clarifications, assumptions, preview, created_by)
   VALUES (p_id, next_turn, p_item ->> 'message', coalesce(p_item -> 'definition', rec.definition),
     coalesce(p_item -> 'changes', '[]'::jsonb), coalesce(p_item -> 'clarifications', '[]'::jsonb),
-    coalesce(p_item -> 'assumptions', '[]'::jsonb), p_item -> 'preview', a);
+    coalesce(p_item -> 'assumptions', '[]'::jsonb),
+    CASE WHEN jsonb_typeof(p_item -> 'preview') = 'object' THEN p_item -> 'preview' END, a);
   UPDATE public.report_conversations SET definition = coalesce(p_item -> 'definition', definition),
     definition_id = coalesce(nullif(p_item ->> 'definition_id', '')::uuid, definition_id),
     status = coalesce(p_item ->> 'status', status), turn_count = next_turn, updated_at = now()
