@@ -285,7 +285,7 @@ describe("pmo features (contract 0.15.9690)", () => {
       reason: REASON, portfolio_id: portfolioId, project_id: projectA, action: "Re-plan the late work",
       priority: "high", rationale: "The delay forecast is positive.",
     });
-    expect(action.status).toBe(200);
+    expect(action.status).toBe(201);
     expect((await admin.api.call("put", `/pmo-features/ai/next-actions/${action.body.id}`, {
       reason: REASON, portfolio_id: portfolioId, project_id: projectA, action: "Re-plan the late work",
       priority: "high", rationale: "The delay forecast is positive.", status: "done",

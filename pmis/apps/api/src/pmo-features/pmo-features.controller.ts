@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, Param, Post, Put, Query, Res } from "@nestjs/common";
+import { Body, Controller, Get, Headers, HttpCode, Param, Post, Put, Query, Res } from "@nestjs/common";
 import type { Response } from "express";
 import type { AuthContext } from "../auth/auth.types";
 import { Auth } from "../auth/decorators";
@@ -48,11 +48,13 @@ export class PmoFeaturesController {
   }
 
   @Post("programmes/:id/projects")
+  @HttpCode(200)
   async addProgrammeProject(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
     return this.svc.addProgrammeProject(auth, id, body);
   }
 
   @Post("programmes/:id/projects/remove")
+  @HttpCode(200)
   async removeProgrammeProject(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
     return this.svc.removeProgrammeProject(auth, id, body);
   }
@@ -96,6 +98,7 @@ export class PmoFeaturesController {
   }
 
   @Post("dependencies/:id/propagate")
+  @HttpCode(200)
   async propagateDependency(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
     return this.svc.propagateDependency(auth, id, body);
   }
@@ -116,6 +119,7 @@ export class PmoFeaturesController {
   }
 
   @Post("change-boards/:id/members")
+  @HttpCode(200)
   async saveCcbMember(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
     return this.svc.saveCcbMember(auth, id, body);
   }
@@ -149,16 +153,19 @@ export class PmoFeaturesController {
   }
 
   @Post("changes/:id/decide")
+  @HttpCode(200)
   async decideChange(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
     return this.svc.decideChange(auth, id, body);
   }
 
   @Post("changes/enforce")
+  @HttpCode(200)
   async enforceGate(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.svc.enforceGate(auth, body);
   }
 
   @Post("changes/refreeze")
+  @HttpCode(200)
   async refreezeBaseline(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.svc.refreezeBaseline(auth, body);
   }
@@ -169,26 +176,31 @@ export class PmoFeaturesController {
   }
 
   @Post("plc-change/assess")
+  @HttpCode(200)
   async assessPlcChange(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.svc.assessPlcChange(auth, body);
   }
 
   @Post("initiation/context-assess")
+  @HttpCode(200)
   async assessInitiationContext(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.svc.assessInitiationContext(auth, body);
   }
 
   @Post("initiation/context-apply")
+  @HttpCode(200)
   async applyInitiationContext(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.svc.applyInitiationContext(auth, body);
   }
 
   @Post("initiation/communications/release")
+  @HttpCode(200)
   async releaseInitiationCommunication(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.svc.releaseInitiationCommunication(auth, body);
   }
 
   @Post("initiation/context/:id/undo")
+  @HttpCode(200)
   async undoInitiationContext(
     @Auth() auth: AuthContext,
     @Param("id") id: string,
@@ -203,6 +215,7 @@ export class PmoFeaturesController {
   }
 
   @Post("monte-carlo/runs")
+  @HttpCode(200)
   async createMonteCarloRun(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.svc.createMonteCarloRun(auth, body);
   }
@@ -246,11 +259,13 @@ export class PmoFeaturesController {
   }
 
   @Post("scenarios/:id/projects")
+  @HttpCode(200)
   async saveScenarioProject(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
     return this.svc.saveScenarioProject(auth, id, body);
   }
 
   @Post("scenarios/:id/optimize")
+  @HttpCode(200)
   async optimizeScenario(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
     return this.svc.optimizeScenario(auth, id, body);
   }
@@ -261,6 +276,7 @@ export class PmoFeaturesController {
   }
 
   @Post("capacity/allocations")
+  @HttpCode(200)
   async saveCapacityAllocation(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.svc.saveCapacityAllocation(auth, body);
   }
@@ -271,11 +287,13 @@ export class PmoFeaturesController {
   }
 
   @Post("capacity/heatmap/compute")
+  @HttpCode(200)
   async computeCapacityHeatmap(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.svc.computeCapacityHeatmap(auth, body);
   }
 
   @Post("capacity/forecast")
+  @HttpCode(200)
   async createCapacityForecast(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.svc.createCapacityForecast(auth, body);
   }
@@ -286,6 +304,7 @@ export class PmoFeaturesController {
   }
 
   @Post("ai/forecasts/compute")
+  @HttpCode(200)
   async computeAiForecast(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.svc.computeAiForecast(auth, body);
   }
@@ -324,11 +343,13 @@ export class PmoFeaturesController {
   }
 
   @Post("ai/assistant")
+  @HttpCode(200)
   async aiAssistant(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.svc.aiAssistant(auth, body);
   }
 
   @Post("ai/assist-links")
+  @HttpCode(200)
   async linkAiAssist(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.svc.linkAiAssist(auth, body);
   }
@@ -385,6 +406,7 @@ export class PmoFeaturesController {
   }
 
   @Post("communication-plans/:id/items")
+  @HttpCode(200)
   async createCommsItem(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
     return this.svc.createCommsItem(auth, id, body);
   }
@@ -395,6 +417,7 @@ export class PmoFeaturesController {
   }
 
   @Post("audit-packages")
+  @HttpCode(200)
   async buildAuditPackage(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.svc.buildAuditPackage(auth, body);
   }
@@ -405,6 +428,7 @@ export class PmoFeaturesController {
   }
 
   @Post("audit-packages/:id/seal")
+  @HttpCode(200)
   async sealAuditPackage(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
     return this.svc.sealAuditPackage(auth, id, body);
   }
@@ -415,6 +439,7 @@ export class PmoFeaturesController {
   }
 
   @Post("gate-evidence")
+  @HttpCode(200)
   async saveGateEvidence(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.svc.saveGateEvidence(auth, body);
   }
@@ -425,6 +450,7 @@ export class PmoFeaturesController {
   }
 
   @Post("controlled-documents")
+  @HttpCode(200)
   async createControlledDocument(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.svc.createControlledDocument(auth, body);
   }
@@ -471,11 +497,13 @@ export class PmoFeaturesController {
   }
 
   @Post("roadmap/scenarios/:id/moves")
+  @HttpCode(200)
   async saveRoadmapMove(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
     return this.svc.saveRoadmapMove(auth, id, body);
   }
 
   @Post("roadmap/scenarios/:id/apply")
+  @HttpCode(200)
   async applyRoadmapScenario(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
     return this.svc.applyRoadmapScenario(auth, id, body);
   }
@@ -504,11 +532,13 @@ export class PmoFeaturesController {
   }
 
   @Post("lessons/:id/suggest")
+  @HttpCode(200)
   async suggestLesson(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
     return this.svc.suggestLesson(auth, id, body);
   }
 
   @Post("lessons/suggestions/:id/status")
+  @HttpCode(200)
   async setLessonSuggestionStatus(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
     return this.svc.setLessonSuggestionStatus(auth, id, body);
   }
@@ -519,6 +549,7 @@ export class PmoFeaturesController {
   }
 
   @Post("benefits/rollup")
+  @HttpCode(200)
   async computeBenefitsRollup(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.svc.computeBenefitsRollup(auth, body);
   }
@@ -529,6 +560,7 @@ export class PmoFeaturesController {
   }
 
   @Post("comments")
+  @HttpCode(200)
   async linkComment(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.svc.linkComment(auth, body);
   }
@@ -539,6 +571,7 @@ export class PmoFeaturesController {
   }
 
   @Post("portal/grants")
+  @HttpCode(200)
   async savePortalGrant(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.svc.savePortalGrant(auth, body);
   }
@@ -564,31 +597,37 @@ export class PmoFeaturesController {
   // settings defaults, value control, AI sector, AI scheduling): nothing is
   // written and no approval, payment or award is ever automatic.
   @Post("governance/assess")
+  @HttpCode(200)
   async assessGovernanceRules(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.svc.assessGovernanceRules(auth, body);
   }
 
   @Post("settings-defaults/assess")
+  @HttpCode(200)
   async assessSettingsDefaults(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.svc.assessSettingsDefaults(auth, body);
   }
 
   @Post("value-control/assess")
+  @HttpCode(200)
   async assessValueControl(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.svc.assessValueControl(auth, body);
   }
 
   @Post("ai-sector/assess")
+  @HttpCode(200)
   async assessAiSector(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.svc.assessAiSector(auth, body);
   }
 
   @Post("ai-scheduling/assess")
+  @HttpCode(200)
   async assessAiScheduling(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.svc.assessAiScheduling(auth, body);
   }
 
   @Post("governance/:kind")
+  @HttpCode(200)
   async saveGovernance(@Auth() auth: AuthContext, @Param("kind") kind: string, @Body() body: unknown) {
     return this.svc.saveGovernance(auth, kind, body);
   }
