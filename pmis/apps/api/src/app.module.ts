@@ -241,7 +241,7 @@ import { NewDeviceController } from './security/new-device.controller';
 import { NewDeviceService } from './security/new-device.service';
 import { PasskeyController, PasskeySettingController } from './security/passkeys.controller';
 import { PasskeyService } from './security/passkeys.service';
-import { ExportLockInterceptor } from './security/export-lock';
+import { ExportLockInterceptor } from './common/export-lock';
 import { UiIdentityService } from './settings/ui-identity.service';
 import { CapacityController } from './capacity/capacity.controller';
 import { CapacityService } from './capacity/capacity.service';

@@ -5,7 +5,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
 import { IdempotencyService } from '../common/idempotency.service';
-import { ExportAction } from '../security/export-lock';
+import { ExportAction } from '../common/export-lock';
 import { UploadInterceptor, type UploadedFile } from '../templates/upload.interceptor';
 import { XLSX_MIME } from '../templates/templates.service';
 import { RegisterColumnsService } from './register-columns.service';

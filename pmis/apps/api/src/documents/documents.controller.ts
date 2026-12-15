@@ -1,4 +1,4 @@
-import { ExportAction } from '../security/export-lock';
+import { ExportAction } from '../common/export-lock';
 import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Post, Query, Res, UploadedFile, UseInterceptors, Patch } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import type { Response } from 'express';

@@ -8,7 +8,7 @@ import { q } from './calc-helpers';
 import { Api, delegate, startApp, superDb } from './helpers';
 import { G } from './reg-helpers';
 import { Actor, actor, plainAdmin } from './wf-helpers';
-import { ExportAction, ExportLockInterceptor } from '../src/security/export-lock';
+import { ExportAction, ExportLockInterceptor } from '../src/common/export-lock';
 
 /**
  * Download lock categories (migration 0293, contract 0.15.193): GET / PUT /settings/download-locks. All three switches are off by default. Only a System Admin changes them

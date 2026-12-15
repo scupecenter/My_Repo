@@ -6,7 +6,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
 import { CompanyRecordsService, COMPANY_FILE_MAX_BYTES } from './company-records.service';
-import { ExportAction } from '../security/export-lock';
+import { ExportAction } from '../common/export-lock';
 
 const upload = () => FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: COMPANY_FILE_MAX_BYTES + 1024, files: 1, fields: 12, parts: 14 } });
 type Uploaded = { buffer: Buffer; originalname: string } | undefined;

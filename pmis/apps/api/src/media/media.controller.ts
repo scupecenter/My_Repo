@@ -3,7 +3,7 @@ import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
-import { ExportAction } from '../security/export-lock';
+import { ExportAction } from '../common/export-lock';
 import { MediaExportService } from './media-export.service';
 import { MediaService, MediaSettingsDto } from './media.service';
 

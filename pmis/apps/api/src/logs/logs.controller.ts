@@ -1,4 +1,4 @@
-import { ExportAction } from '../security/export-lock';
+import { ExportAction } from '../common/export-lock';
 import { Body, Controller, Get, Headers, HttpCode, Param, Post, Put, Query, Res, StreamableFile } from '@nestjs/common';
 import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
