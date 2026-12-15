@@ -147,29 +147,39 @@ export class PmoIntegrationService {
       return { key: m.key, title: m.title, pr: m.pr, migration: m.migration, status: 'missing' as WiringStatus, detail: `PR #${m.pr} is partly present (${present} of ${m.probes.length} probes): a merged PR must have all of them.`, evidence: `Missing: ${missing.map((p) => p.table ?? p.fn).join(', ')}` };
     });
     const byKey = new Map(modules.map((m) => [m.key, m.status]));
-    const links = await Promise.all(PMO_LINKS.map(async (l) => {
+    const links: { key: string; from: string; to: string; via: string; status: WiringStatus; detail: string; evidence: string; flow_proven: boolean; flow_rows: number | null }[] = [];
+    for (const l of PMO_LINKS) {
       const from = byKey.get(l.from) as WiringStatus;
       const to = byKey.get(l.to) as WiringStatus;
       const base = { key: l.key, from: l.from, to: l.to, via: l.via };
       if (from !== 'verified' || to !== 'verified') {
         if (from === 'missing' || to === 'missing') {
-          return { ...base, status: 'missing' as WiringStatus, detail: `One end is partly present (${l.from}: ${from}, ${l.to}: ${to}).`, evidence: `${l.from}: ${from}; ${l.to}: ${to}`, flow_proven: false, flow_rows: null as number | null };
+          links.push({ ...base, status: 'missing' as WiringStatus, detail: `One end is partly present (${l.from}: ${from}, ${l.to}: ${to}).`, evidence: `${l.from}: ${from}; ${l.to}: ${to}`, flow_proven: false, flow_rows: null as number | null });
+        } else {
+          links.push({ ...base, status: 'pending' as WiringStatus, detail: `Waiting on the unmerged end (${l.from}: ${from}, ${l.to}: ${to}).`, evidence: `${l.from}: ${from}; ${l.to}: ${to}`, flow_proven: false, flow_rows: null as number | null });
         }
-        return { ...base, status: 'pending' as WiringStatus, detail: `Waiting on the unmerged end (${l.from}: ${from}, ${l.to}: ${to}).`, evidence: `${l.from}: ${from}; ${l.to}: ${to}`, flow_proven: false, flow_rows: null as number | null };
+        continue;
       }
       // Both ends exist: the link is verified only when its flow query runs. The query counts the rows
       // flowing between the ends, so a reconciliation run distinguishes 'path proven, 0 rows flowing'
       // from 'N rows flowing'. A flow that cannot run (a join the database refuses) leaves the link
       // pending with the failure as evidence, never verified on existence alone.
+      // A flow query the database refuses (e.g. no SELECT right on a sibling table) aborts the
+      // surrounding transaction in PostgreSQL; run it behind a savepoint and roll back to it on
+      // failure so the verify journal insert that follows still works in the same transaction.
+      await this.db.tx.$executeRaw(Prisma.sql`SAVEPOINT pmo_flow`);
       try {
         const rows = await this.db.tx.$queryRaw<{ n: number }[]>(l.flow);
+        await this.db.tx.$executeRaw(Prisma.sql`RELEASE SAVEPOINT pmo_flow`);
         const n = Number(rows[0]?.n ?? 0);
-        return { ...base, status: 'verified' as WiringStatus, detail: `Both ends exist in this database; the flow query ran and found ${n} flowing row(s).`, evidence: `${l.from} verified; ${l.to} verified; flow_rows: ${n}`, flow_proven: true, flow_rows: n };
+        links.push({ ...base, status: 'verified' as WiringStatus, detail: `Both ends exist in this database; the flow query ran and found ${n} flowing row(s).`, evidence: `${l.from} verified; ${l.to} verified; flow_rows: ${n}`, flow_proven: true, flow_rows: n });
       } catch (e) {
+        await this.db.tx.$executeRaw(Prisma.sql`ROLLBACK TO SAVEPOINT pmo_flow`);
+        await this.db.tx.$executeRaw(Prisma.sql`RELEASE SAVEPOINT pmo_flow`);
         const msg = (e instanceof Error ? e.message : String(e)).slice(0, 200);
-        return { ...base, status: 'pending' as WiringStatus, detail: `Both ends exist but the flow query failed: ${msg}`, evidence: `${l.from} verified; ${l.to} verified; flow error: ${msg}`, flow_proven: false, flow_rows: null as number | null };
+        links.push({ ...base, status: 'pending' as WiringStatus, detail: `Both ends exist but the flow query failed: ${msg}`, evidence: `${l.from} verified; ${l.to} verified; flow error: ${msg}`, flow_proven: false, flow_rows: null as number | null });
       }
-    }));
+    }
     const gaps = modules.filter((m) => m.status !== 'verified').length + links.filter((l) => l.status !== 'verified').length
       + connectors.filter((c) => c.error_code).length;
     return { checked_at: new Date().toISOString(), modules, links, connectors, gaps };
