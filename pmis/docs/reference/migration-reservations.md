@@ -134,6 +134,8 @@ migrations are documented exceptions below, not renames.
 | 9732 | connect_mobile | main |
 | 9780 | integration_field_ownership | #3862 |
 | 9787 | deliverables_acceptance_document | main |
+| 9788 | integration_health_lag | main |
+| 9792 | integration_value_maps_definer_delete | main |
 | 9793 | integration_silence_enforcement | #3862 |
 | 9794 | pmo_cross_project_risk | #3869 |
 | 9795 | pmo_stage_gates | #3871 |

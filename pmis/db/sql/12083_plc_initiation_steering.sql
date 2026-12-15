@@ -1286,7 +1286,7 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public 
 DECLARE actor uuid := public.plc22_initiation_actor('view');
   p public.plc22_initiation_packages; c public.plc22_steering_committees;
   m public.plc22_steering_members; seat uuid := coalesce(p_on_behalf, actor);
-  policy jsonb; pol record; policy_id uuid := p_quorum_policy; -- approval_quorum_policies (9124) sorts after 12083 lexically; record avoids a creation-time type lookup
+  policy jsonb; pol record; v_policy_id uuid := p_quorum_policy; -- approval_quorum_policies (9124) sorts after 12083 lexically; record avoids a creation-time type lookup
   evaluation jsonb; preview jsonb; vote_id uuid; subject_id text;
 BEGIN
   IF p_kind NOT IN ('initiation_package','business_case','charter','stage_gate',
@@ -1372,15 +1372,15 @@ BEGIN
   -- With no policy bound yet the vote stands as a live steering vote and
   -- is registered when the decision door binds its policy.
   policy := public.plc22_initiation_policy(p.code);
-  IF policy_id IS NULL
+  IF v_policy_id IS NULL
      AND coalesce(policy ->> 'defaultQuorumPolicyId', '')
        ~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$' THEN
-    policy_id := (policy ->> 'defaultQuorumPolicyId')::uuid;
+    v_policy_id := (policy ->> 'defaultQuorumPolicyId')::uuid;
   END IF;
   preview := public.plc22_steering_quorum(c.id, p_kind, btrim(p_subject_ref));
-  IF policy_id IS NOT NULL AND p_vote <> 'recused' THEN
+  IF v_policy_id IS NOT NULL AND p_vote <> 'recused' THEN
     SELECT * INTO pol FROM public.approval_quorum_policies
-     WHERE id = policy_id AND is_active;
+     WHERE id = v_policy_id AND is_active;
     IF pol IS NULL THEN
       RAISE EXCEPTION 'initiation: quorum policy not found or inactive' USING ERRCODE = 'raise_exception'; END IF;
     IF NOT (seat = ANY (pol.eligible_user_ids)) THEN
@@ -1400,7 +1400,7 @@ BEGIN
       'round', greatest(1, coalesce(p_quorum_round, 1))));
   END IF;
   RETURN preview || jsonb_build_object(
-    'quorum_policy_id', policy_id, 'evaluation', evaluation,
+    'quorum_policy_id', v_policy_id, 'evaluation', evaluation,
     'verdict', evaluation ->> 'state');
 END $$;
 
@@ -1589,23 +1589,23 @@ CREATE OR REPLACE FUNCTION public.plc22_steering_quorum_policy_eval(
 RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, public AS $$
 DECLARE c public.plc22_steering_committees; pol record; -- approval_quorum_policies (9124) sorts after 12083 lexically; record avoids a creation-time type lookup
-  policy_id uuid := p_named_policy; qeval jsonb; source text;
+  v_policy_id uuid := p_named_policy; qeval jsonb; source text;
   verdict text; veto_counted boolean;
 BEGIN
   SELECT * INTO c FROM public.plc22_steering_committees WHERE id = p_committee;
   IF c IS NULL THEN RAISE EXCEPTION 'initiation: committee not found' USING ERRCODE = 'raise_exception'; END IF;
-  IF policy_id IS NULL
+  IF v_policy_id IS NULL
      AND coalesce(p_policy ->> 'defaultQuorumPolicyId', '') ~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$' THEN
-    policy_id := (p_policy ->> 'defaultQuorumPolicyId')::uuid;
+    v_policy_id := (p_policy ->> 'defaultQuorumPolicyId')::uuid;
     source := 'stored_default_policy';
-  ELSIF policy_id IS NOT NULL THEN
+  ELSIF v_policy_id IS NOT NULL THEN
     source := 'named_policy';
   END IF;
-  IF policy_id IS NULL THEN
+  IF v_policy_id IS NULL THEN
     RAISE EXCEPTION 'initiation: quorum policy required: name an active quorum policy or store an active defaultQuorumPolicyId'
       USING ERRCODE = 'raise_exception'; END IF;
   SELECT * INTO pol FROM public.approval_quorum_policies
-   WHERE id = policy_id AND is_active;
+   WHERE id = v_policy_id AND is_active;
   IF pol IS NULL THEN
     RAISE EXCEPTION 'initiation: quorum policy not found or inactive' USING ERRCODE = 'raise_exception'; END IF;
   -- Counted votes are the live-valid seats: active, voting, not

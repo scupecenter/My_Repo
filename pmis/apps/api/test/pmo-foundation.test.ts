@@ -142,7 +142,9 @@ describe("pmo foundation (contract 0.15.9643)", () => {
     const value = await admin.api.call("get", `/pmo/metrics/project_count/value?scope=portfolio:${portfolioId}&ref_date=2026-12-11`);
     expect(value.status).toBe(200);
     expect(value.body).toMatchObject({ scope_key: `portfolio:${portfolioId}`, metric_key: "project_count", ref_date: "2026-12-11" });
-    expect(Number(value.body.value)).toBe(3);
+    // activation contract: the three draft projects are excluded from metrics and named, never counted
+    expect((computed.body.excluded_projects as unknown[]).length).toBe(3);
+    expect(Number(value.body.value)).toBe(0);
     expect(value.body.computed_at).toBeTruthy();
 
     // the live reconciliation check agrees with the rollup within the recorded bound

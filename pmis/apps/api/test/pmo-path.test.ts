@@ -78,11 +78,12 @@ const mkDecision = async (o: {
   decision: string;
   decidedBy: string;
   evidence: string;
+  round?: number;
 }): Promise<string> => {
   const r = await db.query(
     `INSERT INTO pmo_stage_gate_decisions (gate_key, subject_kind, subject_id, round, decision, decided_by, note, evidence)
-     VALUES ($1, $7, $2, 1, $3, $4, $5, $6::jsonb) RETURNING id`,
-    [o.gate, o.subjectId, o.decision, o.decidedBy, `J2 ${o.decision} decision`, o.evidence, o.subjectKind ?? "site"],
+     VALUES ($1, $7, $2, $8, $3, $4, $5, $6::jsonb) RETURNING id`,
+    [o.gate, o.subjectId, o.decision, o.decidedBy, `J2 ${o.decision} decision`, o.evidence, o.subjectKind ?? "site", o.round ?? 1],
   );
   return r.rows[0].id as string;
 };
@@ -234,7 +235,7 @@ describe("pmo path and automation (contract 0.15.9670)", () => {
     expect(notifiedAgain.body).toMatchObject({ notified: 0, already_delivered: 1 });
     const deliveries = await admin.api.call("get", `/pmo/gate-decisions/${go}/deliveries`);
     expect(deliveries.status).toBe(200);
-    expect((deliveries.body.deliveries as unknown[]).length).toBe(1);
+    expect((deliveries.body as unknown[]).length).toBe(1); // contract PmoGateDeliveries is an array
 
     // a kill is recorded and escalated; the decision alone executes nothing live
     const kill = await mkDecision({ gate: "execution", subjectId: a.site.id, decision: "kill", decidedBy: admin.user.id, evidence: "{}" });
@@ -285,7 +286,7 @@ describe("pmo path and automation (contract 0.15.9670)", () => {
 
     const kinds = await admin.api.call("get", "/pmo/automation/kinds");
     expect(kinds.status).toBe(200);
-    expect((kinds.body as { kind: string }[]).map((k) => k.kind).sort()).toEqual(["demand_accepted", "gate_decided"]);
+    expect((kinds.body as { kind: string }[]).map((k) => k.kind).sort()).toEqual(["demand_accepted", "gate_decided", "rollout_plan_applied", "rollout_plan_approved"]);
 
     const flowBody = {
       reason: REASON,
@@ -377,11 +378,12 @@ describe("pmo path and automation (contract 0.15.9670)", () => {
     );
     await admin.api.call("post", "/pmo/ticks/contract_expiry/enable", { reason: REASON, enabled: true });
     const contractRun = await admin.api.call("post", "/pmo/ticks/contract_expiry/run");
+    const contract = await db.query("SELECT state FROM pmo_contracts WHERE contract_ref = 'J2-C1'");
+    await db.query("DELETE FROM pmo_contracts WHERE contract_ref = 'J2-C1'"); // never pollute contract-lifecycle counts
     expect(contractRun.status).toBe(200);
-    expect(contractRun.body).toMatchObject({ tick: "contract_expiry", status: "done" });
+    expect(contractRun.body, JSON.stringify(contractRun.body)).toMatchObject({ tick: "contract_expiry", status: "done" });
     expect((contractRun.body.result as { notified: number; terminated: number }).notified).toBeGreaterThan(0);
     expect((contractRun.body.result as { terminated: number }).terminated).toBe(0);
-    const contract = await db.query("SELECT state FROM pmo_contracts WHERE contract_ref = 'J2-C1'");
     expect(contract.rows[0].state).toBe("active");
     }
 
@@ -559,7 +561,9 @@ describe("pmo path and automation (contract 0.15.9670)", () => {
     expect((route.body.deciders as string[]).includes(admin.user.id)).toBe(true);
 
     // the named board: seat, move the seat, remove — never a duplicate member
-    const portfolioId = randomUUID();
+    const pf = await admin.api.call("post", "/pmo/portfolios", { reason: REASON, code: `P-J2-${randomUUID().slice(0, 8)}`, name_en: "J2 board portfolio" });
+    expect(pf.status).toBe(201);
+    const portfolioId = pf.body.id as string;
     const seated = await admin.api.call("post", `/pmo/portfolios/${portfolioId}/board`, { reason: REASON, user_id: a.entry.user.id, seat: "chair" });
     expect(seated.status).toBe(201);
     expect(seated.body).toMatchObject({ portfolio_id: portfolioId, user_id: a.entry.user.id, seat: "chair" });
@@ -672,7 +676,7 @@ describe("pmo path and automation (contract 0.15.9670)", () => {
     expect(badThreshold.status).toBe(422);
 
     await mkDecision({ gate: "plan", subjectId: a.site.id, decision: "go", decidedBy: admin.user.id, evidence: '{"reviewed": true}' });
-    await mkDecision({ gate: "plan", subjectId: a.site.id, decision: "go", decidedBy: admin.user.id, evidence: '{"reviewed": true}' });
+    await mkDecision({ gate: "plan", subjectId: a.site.id, decision: "go", decidedBy: admin.user.id, evidence: '{"reviewed": true}', round: 2 });
     const metrics = await admin.api.call("get", "/pmo/path/metrics");
     expect(metrics.status).toBe(200);
     expect((metrics.body.demands_total as number)).toBeGreaterThanOrEqual(5);

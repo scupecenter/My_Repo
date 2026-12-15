@@ -59,7 +59,7 @@ export function rolloutLineErrors(lines: RolloutLineInput[]): RolloutLineError[]
   for (const [site, activities] of activitiesBySite) {
     const edges = new Map<string, string[]>();
     for (const line of lines.filter((l) => l.site_code === site)) {
-      edges.set(line.activity_code, (line.predecessor_activity_codes ?? []).filter((p) => activities.has(p)));
+      edges.set(line.activity_code, [...new Set([...(edges.get(line.activity_code) ?? []), ...(line.predecessor_activity_codes ?? []).filter((p) => activities.has(p))])]);
     }
     const state = new Map<string, number>(); // 1 visiting, 2 done
     const visit = (node: string, path: string[]): boolean => {

@@ -877,6 +877,9 @@ BEGIN
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
       EXECUTE format('GRANT SELECT, DELETE ON public.%I TO pmis_reset_owner', t);
     END IF;
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_reset_owner') THEN
+      EXECUTE format('GRANT SELECT, DELETE ON public.%I TO sham_reset_owner', t);
+    END IF;
   END LOOP;
   EXECUTE 'GRANT SELECT, INSERT, UPDATE ON public.task_instances, public.pmo_wbs_nodes, public.pmo_wbs_dependencies TO pmis_definer';
   EXECUTE 'GRANT SELECT ON public.sites, public.projects, public.task_definitions, public.stage_definitions, public.settings, public.users TO pmis_definer';
