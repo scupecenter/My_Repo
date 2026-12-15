@@ -16,6 +16,8 @@ import { AiService } from "./ai.service";
 import { evaluateOutputQc, evaluateQc, QC_DEFAULTS, type QcConfig } from "./ai-qc";
 import { planOps } from "./ai-ops";
 import { plcExternalAssess, PLC_EXTERNAL_SETTINGS_DEFAULT, PLC_EXTERNAL_STORAGE, type PlcExternalSettings } from "./plc-external-read.rules";
+import { meetingTranscriptionGate } from "./meeting-mail-guard";
+import { APPROVED_TONE_PROFILES } from "./writing-translation-tone";
 
 export const WRITE_SCOPES = ["draft_records", "comments", "status_moves", "documents"] as const;
 export type WriteScope = (typeof WRITE_SCOPES)[number];
@@ -147,8 +149,23 @@ export class AiWriteService {
     return rows[0]!.r;
   }
 
-  state(): Promise<Record<string, unknown>> {
-    return this.one(Prisma.sql`SELECT ai_write_state() AS r`);
+  async state(): Promise<Record<string, unknown>> {
+    const r = await this.one<Record<string, unknown>>(Prisma.sql`SELECT ai_write_state() AS r`);
+    // AI-07/AI-13 guardrails ride the same state door: transcription is off
+    // until notice/consent settings say otherwise, and writing uses only the
+    // centrally approved tone profiles.
+    return {
+      ...r,
+      meeting_mail_guard: {
+        transcription: meetingTranscriptionGate({
+          settings: { transcriptionEnabled: false, mode: "consent" },
+          participantIds: [], notifiedParticipantIds: [], consentedParticipantIds: [],
+        }),
+        inbound_mail_is_untrusted: true,
+        triage_is_proposal_only: true,
+      },
+      writing: { approved_tone_profiles: APPROVED_TONE_PROFILES.map((p) => p.id) },
+    };
   }
 
   async set(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown>> {
