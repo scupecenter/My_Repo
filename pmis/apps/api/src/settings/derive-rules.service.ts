@@ -40,5 +40,4 @@ export class DeriveRulesService extends RulesSettingService<CfgJson, typeof putS
         SELECT admin_save_derive_rules(${JSON.stringify({ rules: b.rules })}::jsonb, ${b.reason}::text, ${version}::int) AS j`,
       dto: (j, updated_by) => ({ rules: j.rules, registers: j.registers, version: j.version, updated_at: j.updated_at, updated_by }),
     });
-  }
-}
+  }}

@@ -85,6 +85,18 @@ export abstract class DoorService {
     return this.run<T>(sql);
   }
 
+  /** The raw `AS r` shape with a fallback, no error mapping (services whose door errors already surface as-is). */
+  protected async rawR<T>(sql: Prisma.Sql, fallback: T): Promise<T> {
+    const rows = await this.db.tx.$queryRaw<{ r: T }[]>(sql);
+    return rows[0]?.r ?? fallback;
+  }
+
+  /** The raw `AS j` shape, no error mapping. */
+  protected async rawJ<T>(sql: Prisma.Sql): Promise<T> {
+    const rows = await this.db.tx.$queryRaw<{ j: T }[]>(sql);
+    return rows[0]!.j;
+  }
+
   /** The `AS j` door shape: the JSON value, or null when no row answers. */
   protected async callJ(sql: Prisma.Sql): Promise<unknown> {
     try {

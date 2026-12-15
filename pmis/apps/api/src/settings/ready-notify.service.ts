@@ -38,5 +38,4 @@ export class ReadyNotifyService extends RulesSettingService<CfgJson, typeof putS
         SELECT admin_save_ready_notify(${JSON.stringify({ rules: b.rules })}::jsonb, ${b.reason}::text, ${version}::int) AS j`,
       dto: (j, updated_by) => ({ rules: j.rules, registers: j.registers, version: j.version, updated_at: j.updated_at, updated_by }),
     });
-  }
-}
+  }}

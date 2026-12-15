@@ -9,6 +9,7 @@ import { problems } from '../common/problem';
 import { oneParam, Query } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
+import { DoorService } from '../common/db-door';
 
 const reason = z.string().trim().min(3).max(1000);
 const SCENARIOS = ['new_build', 'expansion', 'hot_swap', 'cold_swap', 'relocation'] as const;
@@ -53,19 +54,20 @@ interface Applicability {
  * The database decides every rule; writes go through the audited admin_* functions (owner sham_definer).
  */
 @Injectable()
-export class ScenarioService {
+export class ScenarioService extends DoorService {
   constructor(
-    private readonly db: DbService,
+    db: DbService,
     private readonly access: AccessService,
     private readonly stepUp: StepUpService,
-  ) {}
+  ) {
+    super(db);
+  }
 
   // ------------------------------------------------------------------ settings
   /** GET /settings/scope-flags (LS-6, 0.15.1093): the Settings-managed workflow scope flag list. */
   async scopeFlags(auth: AuthContext) {
     await this.access.requireModuleView(auth, 'admin.settings');
-    const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`SELECT scope_flags_json() AS j`);
-    return r[0]!.j;
+    return this.rawJ(Prisma.sql`SELECT scope_flags_json() AS j`);
   }
 
   /** PUT /settings/scope-flags */
@@ -78,9 +80,8 @@ export class ScenarioService {
         expr_cols: z.array(z.string()).max(6).optional(), is_active: z.boolean().optional(),
       }).strict()).max(40),
     }).strict(), raw);
-    const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`
+    return this.rawJ(Prisma.sql`
       SELECT admin_save_scope_flags(${JSON.stringify(b.flags)}::jsonb, ${b.reason}::text, ${version}::int) AS j`);
-    return r[0]!.j;
   }
 
   /** GET /settings/scenario-rules */

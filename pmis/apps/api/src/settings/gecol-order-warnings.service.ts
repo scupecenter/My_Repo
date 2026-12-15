@@ -36,5 +36,4 @@ export class GecolOrderWarningsService extends RulesSettingService<CfgJson, type
         SELECT admin_save_gecol_order_warnings(${JSON.stringify({ enabled: b.enabled, chains: b.chains, billing_after: b.billing_after })}::jsonb, ${b.reason}::text, ${version}::int) AS j`,
       dto: (j, updated_by) => ({ enabled: j.enabled, chains: j.chains, billing_after: j.billing_after ?? null, fields: j.fields, version: j.version, updated_at: j.updated_at, updated_by }),
     });
-  }
-}
+  }}

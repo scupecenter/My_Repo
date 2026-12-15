@@ -9,6 +9,7 @@ import { problems } from '../common/problem';
 import { oneParam, Query } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
+import { DoorService } from '../common/db-door';
 
 const DQ_CHECKS = ['site_required_empty', 'dates_out_of_order', 'site_without_contractor', 'orphan_ids', 'missing_photos', 'register_required_empty', 'intake_waiting', 'pmo_data_freshness'] as const;
 type Check = (typeof DQ_CHECKS)[number];
@@ -84,8 +85,10 @@ const putAnomalyBody = z.object({
  * on, one notice. Before C5-8 lands there are no snapshots, so the scan answers nothing — the door guards on the table itself.
  */
 @Injectable()
-export class DataQualityService {
-  constructor(private readonly db: DbService, private readonly access: AccessService, private readonly stepUp: StepUpService) {}
+export class DataQualityService extends DoorService {
+  constructor(db: DbService, private readonly access: AccessService, private readonly stepUp: StepUpService) {
+    super(db);
+  }
 
   getSettings(): Promise<DataQualitySettingsDto> {
     return this.state(Prisma.sql`SELECT data_quality_state() AS r`);
@@ -123,16 +126,16 @@ export class DataQualityService {
     return this.anomalyState(Prisma.sql`SELECT admin_set_data_quality_anomaly(${JSON.stringify(body)}::jsonb, ${reason}::text, ${etag}::int) AS r`);
   }
 
-  private async state(sql: Prisma.Sql): Promise<DataQualitySettingsDto> {
-    return (await this.db.tx.$queryRaw<{ r: DataQualitySettingsDto }[]>(sql))[0]!.r;
+  private state(sql: Prisma.Sql): Promise<DataQualitySettingsDto> {
+    return this.rawR(sql, undefined as unknown as DataQualitySettingsDto);
   }
 
-  private async trendsState(sql: Prisma.Sql): Promise<DataQualityTrendsDto> {
-    return (await this.db.tx.$queryRaw<{ r: DataQualityTrendsDto }[]>(sql))[0]!.r;
+  private trendsState(sql: Prisma.Sql): Promise<DataQualityTrendsDto> {
+    return this.rawR(sql, undefined as unknown as DataQualityTrendsDto);
   }
 
-  private async anomalyState(sql: Prisma.Sql): Promise<DataQualityAnomalySettingsDto> {
-    return (await this.db.tx.$queryRaw<{ r: DataQualityAnomalySettingsDto }[]>(sql))[0]!.r;
+  private anomalyState(sql: Prisma.Sql): Promise<DataQualityAnomalySettingsDto> {
+    return this.rawR(sql, undefined as unknown as DataQualityAnomalySettingsDto);
   }
 
   async report(q: Query): Promise<{ enabled: boolean; max_rows: number; checks: DataQualityCheckResult[]; anomalies: DataQualityAnomaly[] }> {

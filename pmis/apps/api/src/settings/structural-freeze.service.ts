@@ -8,6 +8,7 @@ import { parseIfMatch } from '../common/etag';
 import { ProblemException } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
+import { DoorService } from '../common/db-door';
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'A date as YYYY-MM-DD.');
 const reason = z.string().trim().min(3).max(1000);
@@ -21,12 +22,13 @@ type Json = Record<string, unknown>;
  * for all regions; lifting is System Admin only with the typed confirmation `structural-freeze`. Both need a reason, a step-up and If-Match; the database audits.
  */
 @Injectable()
-export class StructuralFreezeService {
-  constructor(private readonly db: DbService, private readonly access: AccessService, private readonly stepUp: StepUpService) {}
+export class StructuralFreezeService extends DoorService {
+  constructor(db: DbService, private readonly access: AccessService, private readonly stepUp: StepUpService) {
+    super(db);
+  }
 
-  private async one(sql: Prisma.Sql): Promise<Json> {
-    const rows = await this.db.tx.$queryRaw<{ r: Json }[]>(sql);
-    return rows[0]?.r ?? {};
+  private one(sql: Prisma.Sql): Promise<Json> {
+    return this.rawR(sql, {});
   }
 
   get(): Promise<Json> {

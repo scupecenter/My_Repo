@@ -22,42 +22,65 @@ export const settingCode = z.string().trim().min(1).max(60);
 /** The audited reason every settings write carries. */
 export const settingReason = z.string().trim().min(3).max(1000);
 
+/** Resolve the updated-by user the same way in every settings DTO. */
+export async function resolveUpdatedBy(db: DbService, id: string | null): Promise<UpdatedBy | null> {
+  if (!id) return null;
+  const u = await db.tx.$queryRaw<{ display_name: string; employee_id: string | null }[]>`SELECT display_name, employee_id FROM users WHERE id = ${id}::uuid`;
+  return { id, display_name: u[0]?.display_name ?? '', employee_id: u[0]?.employee_id?.trim() ?? null };
+}
+
 /**
- * One owner for the admin.settings rules services (jscpd wave 3):
- * reads need the Settings screen (admin.settings view), writes need
- * admin.settings edit with a reason and If-Match through the owning
- * database door, and the DTO resolves updated_by the same way. Each
- * service keeps its schema, its door names and its DTO fields.
+ * One owner for the settings services (jscpd wave 3): read the JSON
+ * door, write through the owning door with a reason and If-Match,
+ * and resolve updated_by the same way. Each service keeps its
+ * schema, door names, DTO fields and its exact guards: the default
+ * read is admin.settings view and the default write is
+ * admin.settings edit; a service with a different gate (System
+ * Admin only, open read, step-up) passes its guard, which runs in
+ * the same position the inline code ran it (before validation).
  */
 export abstract class RulesSettingService<J extends SettingJson, S extends ZodTypeAny> {
   protected constructor(
     protected readonly db: DbService,
-    private readonly access: AccessService,
+    protected readonly access: AccessService,
     private readonly cfg: {
       schema: S;
       getSql: Prisma.Sql;
       saveSql: (body: z.infer<S>, version: number) => Prisma.Sql;
       dto: (j: J, updatedBy: UpdatedBy | null) => unknown;
+      readGuard?: (auth: AuthContext | undefined) => Promise<void>;
+      writeGuard?: (auth: AuthContext | undefined) => Promise<void>;
     },
   ) {}
 
   private async dto(j: J) {
-    let updatedBy: UpdatedBy | null = null;
-    if (j.updated_by) {
-      const u = await this.db.tx.$queryRaw<{ display_name: string; employee_id: string | null }[]>`SELECT display_name, employee_id FROM users WHERE id = ${j.updated_by}::uuid`;
-      updatedBy = { id: j.updated_by, display_name: u[0]?.display_name ?? '', employee_id: u[0]?.employee_id?.trim() ?? null };
-    }
-    return this.cfg.dto(j, updatedBy);
+    return this.cfg.dto(j, await resolveUpdatedBy(this.db, j.updated_by));
   }
 
-  async get(auth: AuthContext) {
-    await this.access.requireModuleView(auth, 'admin.settings');
+  /** Read; services whose read is open call it with no auth. */
+  get(auth?: AuthContext) {
+    return this.readSetting(auth);
+  }
+
+  /**
+   * Write, in either call shape the controllers use:
+   * put(auth, ifMatch, raw) or put(ifMatch, raw).
+   */
+  put(authOrIfMatch: AuthContext | string | undefined, ifMatchOrRaw: string | unknown, raw?: unknown) {
+    if (raw !== undefined) return this.writeSetting(authOrIfMatch as AuthContext, ifMatchOrRaw as string | undefined, raw);
+    return this.writeSetting(undefined, authOrIfMatch as string | undefined, ifMatchOrRaw);
+  }
+
+  protected async readSetting(auth?: AuthContext) {
+    if (this.cfg.readGuard) await this.cfg.readGuard(auth);
+    else await this.access.requireModuleView(auth as AuthContext, 'admin.settings');
     const r = await this.db.tx.$queryRaw<{ j: J }[]>(this.cfg.getSql);
     return this.dto(r[0]!.j);
   }
 
-  async put(_auth: AuthContext, ifMatch: string | undefined, raw: unknown) {
-    await this.access.requireAdmin('admin.settings', 'edit');
+  protected async writeSetting(auth: AuthContext | undefined, ifMatch: string | undefined, raw: unknown) {
+    if (this.cfg.writeGuard) await this.cfg.writeGuard(auth);
+    else await this.access.requireAdmin('admin.settings', 'edit');
     const version = parseIfMatch(ifMatch);
     const b = parse(this.cfg.schema, raw);
     const r = await this.db.tx.$queryRaw<{ j: J }[]>(this.cfg.saveSql(b, version));
