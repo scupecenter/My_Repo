@@ -116,6 +116,7 @@ import { ScopedSettings } from './ScopedSettings';
 import { PmoType } from './PmoType';
 import { MeetingCarrySettings } from './MeetingCarrySettings';
 import { SystemValues } from './SystemValues';
+import { PmoBaselineSettings } from './PmoBaselineSettings';
 import { EnginesSettings } from './EnginesSettings';
 import { OpsLimits } from './OpsLimits';
 import { SchedulesSettings } from './SchedulesSettings';
@@ -593,6 +594,7 @@ export function SettingsRoutes() {
           <Route path="scoped" element={<ScopedSettings />} />
           <Route path="pmo-type" element={<PmoType />} />
           <Route path="values" element={<SystemValues />} />
+          <Route path="pmo-baseline" element={<PmoBaselineSettings />} />
           <Route path="engines" element={<EnginesSettings />} />
           <Route path="registry" element={<SettingsRegistryScreen />} />
           <Route path="changes" element={<ConfigChanges />} />
