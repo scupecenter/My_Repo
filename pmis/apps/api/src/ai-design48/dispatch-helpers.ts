@@ -25,6 +25,11 @@ export const num = (b: Body, k: string): number => {
 };
 export const hash = (s: string): string => createHash('sha256').update(s).digest('hex');
 export const lines = (s: string): string[] => s.split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
+export const numOrZero = (b: Body, k: string): number =>
+  typeof b[k] === 'number' && Number.isFinite(b[k] as number) ? (b[k] as number) : 0;
+export const strictBool = (b: Body, k: string): boolean => b[k] === true;
+export const listText = (b: Body, k: string): string[] =>
+  opt(b, k).split(/[,\n]/).map((x) => x.trim()).filter(Boolean);
 export const numbersIn = (text: string): string[] => text.match(/\d+(?:[.,]\d+)?%?/g) ?? [];
 
 /** The dispatch head: find the operation, require its permission, and bind the record saver to its item. */

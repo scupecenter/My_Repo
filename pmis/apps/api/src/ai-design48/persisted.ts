@@ -55,7 +55,6 @@ const AI48_ITEM_MODULE: Record<string, string> = {
   'AI-13.06': 'templates', 'AI-13.09': 'approvals', 'AI-13.10': 'messages', 'PLATREV-08': 'my_work',
 };
 
-export const ai48Module = (item: string): string => AI48_ITEM_MODULE[item] ?? 'ai';
 
 /**
  * One persisted-store owner (jscpd wave 2): ai48 and perf57 keep their own
@@ -64,7 +63,7 @@ export const ai48Module = (item: string): string => AI48_ITEM_MODULE[item] ?? 'a
  * constant, never caller input, so it is safe as a SQL identifier.
  */
 export interface PersistedStoreConfig {
-  prefix: 'ai48' | 'perf57';
+  prefix: 'ai48' | 'perf57' | 'plc15' | 'plc22' | 'plc28';
   itemModule: Record<string, string>;
   defaultModule: string;
   fallbackGrant?: string;
@@ -85,8 +84,8 @@ const ACTIONS: DbAction[] = ['view', 'create', 'edit', 'delete', 'approve', 'exp
 
 export class Ai48Store {
   constructor(
-    private readonly db: DbService,
-    private readonly access: AccessService,
+    protected readonly db: DbService,
+    protected readonly access: AccessService,
     protected readonly cfg: PersistedStoreConfig = AI48_STORE_CONFIG,
   ) {}
 
@@ -94,11 +93,11 @@ export class Ai48Store {
     return this.cfg.itemModule[item] ?? this.cfg.defaultModule;
   }
 
-  private fn(name: string): Prisma.Sql {
+  protected fn(name: string): Prisma.Sql {
     return Prisma.raw(`${this.cfg.prefix}_${name}`);
   }
 
-  private async one<T>(sql: Prisma.Sql): Promise<T> {
+  protected async one<T>(sql: Prisma.Sql): Promise<T> {
     const rows = await this.db.tx.$queryRaw<{ r: T }[]>(sql);
     return rows[0]!.r;
   }

@@ -40,6 +40,16 @@ export interface Design48SurfaceConfig {
   itemMax?: number;
   /** Real grants resolved beside the item modules (wbs21 draft approval). */
   extraGrants?: readonly (readonly [string, DbAction])[];
+  /** A store subclass with extra doors (plc22 initiation); default Ai48Store. */
+  store?: Ai48Store;
+  /** Env flag that disables the background tick; default AI48_TICK_DISABLED. */
+  tickDisabledEnv?: string;
+  /** Background tick failure handler; default swallow (plc22 logs). */
+  onTickError?: (error: unknown) => void;
+  /** Extra surface payload beside the shared shape (plc22 initiation). */
+  surfaceExtra?: (settings: Record<string, unknown>) => Record<string, unknown>;
+  /** Guard on settings save with the parsed body (plc22 initiation policy). */
+  settingsSaveGuard?: (ctx: Ai48Ctx, body: { scope: string; value: Record<string, unknown> }) => void;
 }
 
 const runBody = z.object({ op: z.string().trim().min(1).max(64), body: z.record(z.string(), z.unknown()).default({}) }).strict();
@@ -61,16 +71,18 @@ export abstract class Design48SurfaceService implements OnModuleInit, OnModuleDe
   protected readonly store: Ai48Store;
   private timer: NodeJS.Timeout | undefined;
   constructor(db: DbService, protected readonly access: AccessService, protected readonly cfg: Design48SurfaceConfig) {
-    this.store = new Ai48Store(db, access, cfg.storeConfig);
+    this.store = cfg.store ?? new Ai48Store(db, access, cfg.storeConfig);
   }
   onModuleInit(): void {
-    if (process.env.AI48_TICK_DISABLED === '1' || process.env.NODE_ENV === 'test') return;
-    this.timer = setInterval(() => { void this.store.backgroundTick().catch(() => undefined); }, 5 * 60_000);
+    if (process.env[this.cfg.tickDisabledEnv ?? 'AI48_TICK_DISABLED'] === '1' || process.env.NODE_ENV === 'test') return;
+    this.timer = setInterval(() => {
+      void this.store.backgroundTick().catch((error: unknown) => { this.cfg.onTickError?.(error); });
+    }, 5 * 60_000);
     this.timer.unref?.();
   }
   onModuleDestroy(): void { if (this.timer) clearInterval(this.timer); }
 
-  private async ctx(auth: AuthContext): Promise<Ai48Ctx> {
+  protected async ctx(auth: AuthContext): Promise<Ai48Ctx> {
     const ctx = await this.store.context(auth, [...this.cfg.items]);
     for (const [module_, action] of this.cfg.extraGrants ?? []) {
       const grant = `${module_}.${action}`;
@@ -80,7 +92,7 @@ export abstract class Design48SurfaceService implements OnModuleInit, OnModuleDe
     }
     return ctx;
   }
-  private item(item: string): string {
+  protected item(item: string): string {
     if (!(this.cfg.items as readonly string[]).includes(item)) {
       throw new ProblemException(422, 'validation_failed', { detail: `item ${item} is not part of the ${this.cfg.surfaceLabel ?? this.cfg.group} surface` });
     }
@@ -100,6 +112,7 @@ export abstract class Design48SurfaceService implements OnModuleInit, OnModuleDe
       grants: ctx.grants, settings, settingsLayers: resolved.layers ?? [],
       settingsScopes: ['global', 'tenant', 'project', 'role', 'user'],
       operations: this.cfg.operations, outOfScope: this.cfg.outOfScope,
+      ...(this.cfg.surfaceExtra ? this.cfg.surfaceExtra(settings) : {}),
     };
   }
 
@@ -113,6 +126,7 @@ export abstract class Design48SurfaceService implements OnModuleInit, OnModuleDe
     const ctx = await this.ctx(auth);
     this.cfg.settingsGuard?.(ctx, 'save');
     const b = parse(settingsSave, raw);
+    this.cfg.settingsSaveGuard?.(ctx, b);
     return this.store.saveSettings(b.scope, b.scopeId, this.cfg.settingsKey, b.value, b.reason);
   }
   async rollbackSettings(auth: AuthContext, raw: unknown) {

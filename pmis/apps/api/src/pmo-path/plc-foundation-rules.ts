@@ -20,20 +20,12 @@
  * draft only; external data is governed read; no write outside the
  * system in the first release. No completion claim.
  */
+import { makeRuleGuards } from '../pmo-wbs/rules-helpers';
 import { plcFingerprint } from './plc-core';
 
-function fail(message: string): never {
-  throw new Error(`plc foundation: ${message}`);
-}
-function req(value: string | null | undefined, label: string): string {
-  if (!value || !value.trim()) fail(`${label} is required`);
-  return value;
-}
-function iso(value: string, label: string): number {
-  const t = Date.parse(value);
-  if (Number.isNaN(t)) fail(`${label} must be an ISO instant`);
-  return t;
-}
+const guards = makeRuleGuards('plc foundation');
+const fail: (message: string) => never = guards.fail;
+const { req, iso } = guards;
 
 /* PLC-002: fixed, separated definitions; never synonyms. */
 export const PLC_CONCEPT_KINDS = {
@@ -607,7 +599,7 @@ export function assessPlcFieldRequirement(input: {
 }
 
 /* PLC-060: defined evidence; expired or stale never satisfies. */
-export type PlcEvidenceKind =
+type PlcEvidenceKind =
   | 'document' | 'photo' | 'measurement' | 'minutes' | 'signature' | 'record_link' | 'attestation';
 export interface PlcEvidenceItem {
   kind: PlcEvidenceKind; ownerId: string; datedAt: string; version: number;
@@ -636,10 +628,7 @@ export function buildPlcGapList(gaps: PlcGap[]): PlcGap[] {
 }
 
 /* PLC-062: sensitive fields are tagged and masked per surface. */
-export const PLC_MASKING_SURFACES = [
-  'ui', 'search', 'export', 'notification', 'ai', 'external',
-] as const;
-export type PlcMaskingSurface = (typeof PLC_MASKING_SURFACES)[number];
+export type PlcMaskingSurface = 'ui' | 'search' | 'export' | 'notification' | 'ai' | 'external';
 export function plcFieldVisibleOnSurface(input: {
   sensitivity: PlcFieldDefinition['sensitivity'];
   surface: PlcMaskingSurface;
@@ -758,7 +747,7 @@ export function activatePlcAlternate(input: {
 }
 
 /* PLC-068: graded escalation; expiry escalates, never approves. */
-export const PLC_ESCALATION_LADDER = [
+const PLC_ESCALATION_LADDER = [
   'reminder', 'alternate', 'higher_authority', 'committee_or_portfolio_owner',
 ] as const;
 export type PlcEscalationStep = (typeof PLC_ESCALATION_LADDER)[number];
