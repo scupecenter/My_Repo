@@ -137,7 +137,13 @@ BEGIN
   END IF;
   notify_kind := kind_row ->> 'notify_kind';
   target := coalesce(p_subject ->> 'decision_id', p_subject ->> 'demand_id', p_subject ->> 'subject_id', p_subject ->> 'target', '');
-  period_key := to_char(public.cal_today(), 'YYYY-MM-DD') || ':' || p_kind || ':' || target;
+  -- Canonical root-event claim (ARCHPLAN-06/AUTO-01): the same period_key the one intake
+  -- automation_emit_event uses ('event:' || occurrence_key), so whichever door emits a root
+  -- event first claims the fire row and the other door is a no-op — one channel per event.
+  period_key := 'event:' || coalesce(nullif(btrim(p_subject ->> 'occurrence_key'), ''),
+    CASE p_kind WHEN 'gate_decided' THEN 'gate-decision:' || target
+                WHEN 'demand_accepted' THEN 'demand-accepted:' || target
+                ELSE p_kind || ':' || target END);
   FOR f IN SELECT * FROM public.automation_flows x
            WHERE x.enabled AND x.trigger ->> 'kind' = 'pmo_event' AND x.trigger ->> 'event' = p_kind ORDER BY x.code LOOP
     flows_n := flows_n + 1;
