@@ -7,7 +7,7 @@ import { parseIfMatch } from '../common/etag';
 import { parse } from '../common/zod';
 import { AccessService } from '../access/access.service';
 import { DbService } from '../db/db.service';
-import { applyLimits } from './ops-limits';
+import { applyLimits } from '../common/ops-limits';
 
 const putBody = z.object({
   values: z.record(z.string(), z.number()),

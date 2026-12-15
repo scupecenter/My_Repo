@@ -1,10 +1,10 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
 import { connect as http2Connect } from 'node:http2';
 import { Prisma } from '../generated/prisma/client';
-import { applyContext, jobContext } from '../logs/context';
+import { applyContext, jobContext } from '../common/context';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
-import { JobRunsService } from '../logs/job-runs.service';
+import { JobRunsService } from '../jobs/job-runs.service';
 import {
   apnsPayload, apnsProviderToken, fcmMessage, fcmOAuthAssertion, openPushKey, parseFcmServiceAccount,
   type FcmServiceAccount, type MobilePushData,

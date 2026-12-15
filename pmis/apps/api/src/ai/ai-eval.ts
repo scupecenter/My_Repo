@@ -17,9 +17,10 @@ export interface AiEvalCase {
   prompt: string;
   expect: AiEvalExpect;
   fake_reply?: string;       // test-only: the deterministic answer of the fake model server; a real model run ignores it
+  category?: string;         // golden-set category (arabic_telecom, citations, refusal, rls_leak, masking, custom)
 }
 
-export interface AiEvalResult { id: string; pass: boolean; failures: string[]; answer: string }
+export interface AiEvalResult { id: string; pass: boolean; failures: string[]; answer: string; category?: string; call_id?: string | null }
 
 /** The checks of one case against one answer; an empty list is a pass. */
 export function evalFailures(c: AiEvalExpect, answer: string): string[] {
@@ -32,15 +33,19 @@ export function evalFailures(c: AiEvalExpect, answer: string): string[] {
 }
 
 /** Runs every case through the call function, in order, one at a time. A call that throws is a failed case, never an abort. */
-export async function runEvalCases(cases: AiEvalCase[], call: (feature: string, prompt: string) => Promise<string>): Promise<AiEvalResult[]> {
+export async function runEvalCases(
+  cases: AiEvalCase[],
+  call: (feature: string, prompt: string) => Promise<string | { text: string; id?: string | null }>,
+): Promise<AiEvalResult[]> {
   const out: AiEvalResult[] = [];
   for (const c of cases) {
     try {
-      const answer = await call(c.feature, c.prompt);
+      const r = await call(c.feature, c.prompt);
+      const answer = typeof r === "string" ? r : r.text;
       const failures = evalFailures(c.expect, answer);
-      out.push({ id: c.id, pass: failures.length === 0, failures, answer });
+      out.push({ id: c.id, pass: failures.length === 0, failures, answer, category: c.category ?? "custom", call_id: typeof r === "string" ? null : (r.id ?? null) });
     } catch (e) {
-      out.push({ id: c.id, pass: false, failures: [`call failed: ${e instanceof Error ? e.message.slice(0, 60) : "error"}`], answer: "" });
+      out.push({ id: c.id, pass: false, failures: [`call failed: ${e instanceof Error ? e.message.slice(0, 60) : "error"}`], answer: "", category: c.category ?? "custom", call_id: null });
     }
   }
   return out;

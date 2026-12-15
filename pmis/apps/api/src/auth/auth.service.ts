@@ -13,12 +13,12 @@ import { SessionService } from './session.service';
 import { StepUpService } from './step-up.service';
 import { SyslogService } from './syslog.service';
 import { UserStateService } from './user-state.service';
-import { limit, loginLimits } from '../ops/ops-limits';
+import { limit, loginLimits } from '../common/ops-limits';
 import { CodeInput, TwoFactorService, TWO_FACTOR_PARAMS } from './two-factor.service';
-import { SecurityLogService } from '../logs/security-log.service';
-import { applyContext, RequestContext, UA_MAX } from '../logs/context';
-import { deviceCodeBody, NewDeviceService, newDeviceMailText } from '../security/new-device.service';
-import { PasskeyService, passkeySignInBody } from '../security/passkeys.service';
+import { SecurityLogService } from './security-log.service';
+import { applyContext, RequestContext, UA_MAX } from '../common/context';
+import { deviceCodeBody, NewDeviceService, newDeviceMailText } from './new-device.service';
+import { PasskeyService, passkeySignInBody } from './passkeys.service';
 
 /** The context of a sign-in request that has no session yet. */
 const signInCtx = (ip: string | null, userAgent: string | undefined, requestId: string, sessionId?: string): RequestContext => ({
@@ -85,6 +85,8 @@ export interface SessionBody {
   two_factor: { enabled: boolean; recovery_codes_remaining: number; enforced: boolean };
   stepup_valid_until: Date | null;
   expires_at: Date;
+  /** 8078: the account is an external-channel guest (no assignment; it sees exactly its channel). */
+  external_guest: boolean;
 }
 
 /** Phones are typed in many ways; the database looks up the E.164 form only. */
@@ -131,6 +133,7 @@ export class AuthService {
       two_factor: { enabled: tf.required && tf.enrolled, recovery_codes_remaining: tf.recovery_remaining, enforced: tf.required ? await this.twoFactor.enforced(auth.user.id) : false },
       stepup_valid_until: await this.stepUp.validUntil(auth),
       expires_at: new Date(Math.min(auth.session.expiresAt.getTime(), idleEnd)),
+      external_guest: auth.state.externalGuest,
     };
   }
 

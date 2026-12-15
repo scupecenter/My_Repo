@@ -7,7 +7,7 @@ import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { BI_DATASET_SOURCE, BI_SINCE_RE, type BiColumn, type BiDatasetInfo, type BiDatasetSource } from './bi-dataset-source';
 import { BI_METRIC_DICTIONARY, type BiMetricDef } from './bi-metric-dictionary';
-import { MaskedFieldsService, maskRun } from '../common/masked-fields.service';
+import { MaskedFieldsService, maskRun } from '../auth/masked-fields.service';
 
 const rowsQuery = z.object({
   page: z.coerce.number().int().min(1).max(100000).default(1),

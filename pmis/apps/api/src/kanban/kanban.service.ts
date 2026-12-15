@@ -12,7 +12,7 @@ import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { SitesService } from '../sites/sites.service';
 import { FilterCatalogService } from '../views/filter-catalog.service';
-import { TaskSummaryDto, TaskViewService, taskSelect } from '../workflow/task-view.service';
+import { TaskSummaryDto, TaskViewService, taskSelect } from '../documents/task-view.service';
 
 /**
  * F5 (contract 0.15.32, migration 0118): the two boards of the features build plan of 2026-11-14. Both are read only: nothing here writes,
