@@ -4,6 +4,7 @@ info:
   version: 0.15.12224
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.2895 (2026-12-02): MSG-1 GAP-3, propose a task from a message (migration 2895, mirror `db/sql/2895_msg_task_proposals.sql`). Additive: `POST /messages/actions/{message_id}/task-proposals`, `GET /messages/threads/{thread_id}/task-proposals`, `POST /messages/task-proposals/{proposal_id}/withdraw`, `POST /messages/task-proposals/{proposal_id}/link-task`, `GET /messages/task-proposals-for-task/{task_id}`; a proposal never creates a task, a member links it to an existing task.
     - PMI/PRINCE2 report Ask context (2026-12-14, topic 9, no migration): `POST /ask/pmi-report-context` builds a sourced, proposal-only context over an exception/checkpoint/highlight report assembled in the Report Center — dedupe key, lineage and decision/tolerance/stage references carried, mismatched decision or unsourced claim refused, gated by the one Ask switch and dashboard view scope, same context on wide/mobile/connect/field. Ask never issues, approves or re-sends the report. Additive, no new permission key.
     - 0.15.9589 (2026-12-09): AI-INT-E, save an AI answer as a report (BUILD-AI-01 lane E, migration 9589, mirror `db/sql/9589_ai_saved_answers.sql`; spec `docs/spec/ai-saved-answers.md`). Additive. New table `ai_saved_answers` (definer-only, KEEP in the data reset). New `POST /ai/answers` (`postAiAnswer`), `GET /ai/answers` (`listAiAnswers`), `GET`/`DELETE /ai/answers/{id}` (`getAiAnswer`/`deleteAiAnswer`) and `GET /ai/answers/{id}/export` (`exportAiAnswer`, Markdown or CSV, the `disable_export` lock applies). Written as the caller, owner only (another person's id is 404); needs the `ai` view right and the AI mode `read_write`; each cited record is re-read as the caller (422 when not readable); audit rows `ai_answer_save`, `ai_answer_export`, `ai_answer_delete`. No new permission key.
     - 0.15.9940 (2026-12-14, migration 9940, mirror `db/sql/9940_settings_registry_ai_reader.sql`): the ONE Ask entry, panel and shortcut, unified with the Ask experience on main (9939), plus the ai.reader settings-registry declaration renumbered from the colliding 9659 (taken on main by the Connect registry keys). Wide screens: a fixed header entry with a contextual panel, never a floating button over tables, forms or maps; mobile, Connect and field: a restricted navigation entry (bottom tab bar, or the menu drawer while no tab bar shows) with a bottom panel. `ask.features.experience.visibility` (Settings > Ask, the single Ask settings set) holds show/hide, header position (header_start|header_end), panel size (sm|md|lg), the one shortcut (ctrl+shift+k|ctrl+.|ctrl+/|alt+a|none, default ctrl+shift+k) and excluded_surfaces (subset of tables|forms|maps|connect|field|reports|settings|records|centres), validated in admin_set_ask_features and governing the header entry, navigation entry, contextual bar, command palette, record entry, panel and shortcut alike; `ai.config.ask` holds model tuning only and refuses a visibility key. The entry also requires the caller's ai view role permission inside their membership (region) scope. `GET /ai/ask/availability` (`getAiAskAvailability`) answers 200 `{available}` whether or not the independent Ask module is present; while absent no Ask entry is shown. There is no parallel answer door: questions run through the one Ask panel and `POST /ask` with context, history and Connect threads. Additive.
@@ -4215,6 +4216,107 @@ paths:
         '422': { $ref: '#/components/responses/Unprocessable' }
 
   # ------------------------------------------------------------------ messages (0.4.0)
+  /messages/actions/{message_id}/task-proposals:
+    parameters:
+      - { name: message_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [messages]
+      operationId: proposeTaskFromMessage
+      summary: Propose a task from this message
+      description: '0.15.2895. Any member of the thread. Never creates a task: the system has no ad-hoc task creation (a future owner decision); a member links the proposal to an existing task. The title defaults to the start of the message text.'
+      x-db-path: msg_task_propose
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                title: { type: string, minLength: 1, maxLength: 200 }
+      responses:
+        '201':
+          description: The proposal.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageTaskProposal' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /messages/threads/{thread_id}/task-proposals:
+    parameters:
+      - { name: thread_id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [messages]
+      operationId: listTaskProposals
+      summary: The task proposals of a thread, newest first
+      description: '0.15.2895. Members only.'
+      x-db-path: msg_task_proposal_list
+      responses:
+        '200':
+          description: The proposals.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/MessageTaskProposal' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /messages/task-proposals/{proposal_id}/withdraw:
+    parameters:
+      - { name: proposal_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [messages]
+      operationId: withdrawTaskProposal
+      summary: Withdraw a pending proposal (the proposer)
+      description: '0.15.2895.'
+      x-db-path: msg_task_proposal_withdraw
+      responses:
+        '204': { description: 'Withdrawn.' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /messages/task-proposals/{proposal_id}/link-task:
+    parameters:
+      - { name: proposal_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [messages]
+      operationId: linkTaskProposal
+      summary: Link a pending proposal to an existing task
+      description: '0.15.2895. Any member of the thread; the task must exist (the meeting_decision_link_task pattern of 0.15.2120).'
+      x-db-path: msg_task_proposal_link_task
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [task_id]
+              properties:
+                task_id: { type: string, format: uuid }
+      responses:
+        '204': { description: 'Linked.' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /messages/task-proposals-for-task/{task_id}:
+    parameters:
+      - { name: task_id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [messages]
+      operationId: taskProposalSources
+      summary: The source messages of a task
+      description: '0.15.2895. The linked proposals that name the task, for the members of the source thread (the task view can show "from a message").'
+      x-db-path: msg_task_proposal_for_task
+      responses:
+        '200':
+          description: The linked proposals.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/MessageTaskProposal' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /messages/contacts:
     get:
       tags: [messages]
@@ -51502,6 +51604,20 @@ components:
         hits: { type: array, items: { $ref: '#/components/schemas/MessageSearchHit' } }
         next_cursor: { type: [string, 'null'] }
         fuzzy: { type: boolean }
+    MessageTaskProposal:
+      type: object
+      required: [id, thread_id, message_id, title, status, task_id, proposed_by, linked_by, linked_at, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        thread_id: { type: string, format: uuid }
+        message_id: { type: string, format: uuid }
+        title: { type: string }
+        status: { type: string, enum: [pending, linked, withdrawn] }
+        task_id: { type: [string, 'null'], format: uuid }
+        proposed_by: { type: string, format: uuid }
+        linked_by: { type: [string, 'null'], format: uuid }
+        linked_at: { type: [string, 'null'], format: date-time }
+        created_at: { type: string, format: date-time }
     MessageThread:
       type: object
       required: [id, subject, participants, original, replies]
