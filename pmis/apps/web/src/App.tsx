@@ -26,6 +26,13 @@ import { ConnectManifestSync } from '@/components/ConnectManifestSync';
 import { RouteErrorBoundary, ScreenSkeleton } from '@/components/States';
 
 /* Non-critical routes load as their own chunk when opened; the boot/session-gate screens above stay in the entry chunk (never lazy). */
+const AiDesign48Connect = lazy(() => import('@/pages/AiDesign48Connect').then((m) => ({ default: m.AiDesign48Connect })));
+const AiGovernance52 = lazy(() => import('@/pages/AiGovernance52').then((m) => ({ default: m.AiGovernance52 })));
+const AiSearch14 = lazy(() => import('@/pages/AiSearch14').then((m) => ({ default: m.AiSearch14 })));
+const AiPlcDraftAsk = lazy(() => import('@/pages/AiPlcDraftAsk').then((m) => ({ default: m.AiPlcDraftAsk })));
+const PmoAllocation = lazy(() => import('@/pages/PmoAllocation').then((m) => ({ default: m.PmoAllocation })));
+const KnowledgeBase = lazy(() => import('@/pages/KnowledgeBase').then((m) => ({ default: m.KnowledgeBase })));
+const AiPlcExternal = lazy(() => import('@/pages/AiPlcExternal').then((m) => ({ default: m.AiPlcExternal })));
 const PeopleAdminLayout = lazy(() => import('@/components/PeopleAdmin').then((m) => ({ default: m.PeopleAdminLayout })));
 const StaffRegistry = lazy(() => import('@/pages/StaffRegistry').then((m) => ({ default: m.StaffRegistry })));
 const Approvals = lazy(() => import('@/pages/Approvals').then((m) => ({ default: m.Approvals })));
@@ -191,9 +198,11 @@ function staffRoutes() {
         <Route path="profile" element={<Profile />} />
         <Route path="whats-new" element={<WhatsNew />} />
           <Route path="ai" element={<AiPage />} />
+        <Route path="ai/plc-external" element={<AiPlcExternal />} />
         <Route path="guide" element={<Guide />} />
             <Route path="ai/design48/mobile" element={<AiDesign48Mobile />} />
         <Route path="perf/settings" element={<PerfSettings />} />
+            <Route path="ai/design48/connect" element={<AiDesign48Connect />} />
             <Route path={DESIGN48_FOUNDATION_ROUTE.slice(1)} element={<AiDesign48Foundation />} />
         <Route path="wiki" element={<Wiki />} />
         <Route path="wiki/:id" element={<Wiki />} />
@@ -210,6 +219,7 @@ function staffRoutes() {
         <Route path="pmo-wbs" element={<PmoWbsPage />} />
         <Route path="pmo-wbs/complete" element={<PmoWbsComplete />} />
         <Route path="capacity" element={<Capacity />} />
+        <Route path="pmo/allocation" element={<PmoAllocation />} />
         <Route path="pmo-demands" element={<PmoDemands />} />
         <Route path="companies" element={<Companies />} />
         <Route path="companies/:id" element={<CompanyPage />} />
@@ -217,6 +227,9 @@ function staffRoutes() {
         <Route path="status-updates" element={<StatusUpdates />} />
         <Route path="dashboard" element={<Dashboard />} />
         <Route path="ask" element={<Ask />} />
+        <Route path="ai/governance" element={<AiGovernance52 />} />
+        <Route path="ai/search-knowledge" element={<AiSearch14 />} />
+        <Route path="ai/plc-draft-ask" element={<AiPlcDraftAsk />} />
         <Route path="ask/shared/:token" element={<Ask />} />
         <Route path="pmo" element={<Pmo />} />
         <Route path="pmo/foundation" element={<PmoDashboard />} />
@@ -241,6 +254,7 @@ function staffRoutes() {
         <Route path="reports" element={<ReportBuilderPage />} />
         <Route path="finance-hub" element={<FinanceHubPage />} />
         <Route path="contract-lifecycle" element={<ContractLifecycle />} />
+        <Route path="knowledge-base" element={<KnowledgeBase />} />
         <Route path="custom-registers" element={<CustomRegistersHub />} />
         <Route path="data-hub/templates" element={<TemplatesPage />} />
         <Route path="data-hub/master-import" element={<ReconciliationPage />} />

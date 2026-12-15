@@ -46,6 +46,7 @@ import { MailKinds } from './MailKinds';
 import { MailPolicy } from './MailPolicy';
 import { MarketplaceApprovals } from './MarketplaceApprovals';
 import { MailAccountSettings, MailModuleSettings, MailSharedSettings } from './MailSettings';
+import { EmailChannelSettings } from './EmailChannelSettings';
 import { OutboundSettings } from './OutboundSettings';
 import { InboundSettings } from './InboundSettings';
 import { AccessRequestTexts } from '@/components/AccessRequestTexts';
@@ -529,7 +530,7 @@ export function SettingsRoutes() {
           <Route path="overview" element={<AlertsOverview sections={(SETTINGS_TABS.find((x) => x.key === 'alerts')?.sections ?? []).map((x) => x.key)} />} />
           <Route path="policy" element={<><Notifications /><NotifyAdminsCooldownCard /></>} />
           <Route path="threads" element={<CommentThreadsSettings />} />
-          <Route path="mail" element={<><MailPolicy /><MailKinds /></>} />
+          <Route path="mail" element={<><MailPolicy /><MailKinds /><EmailChannelSettings /></>} />
           <Route path="expiry" element={<ExpiryRadar />} />
           <Route path="automation" element={<AutomationCentre />} />
           <Route path="automation-flows" element={<AutomationFlows />} />

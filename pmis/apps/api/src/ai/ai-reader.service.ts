@@ -90,6 +90,14 @@ export class AiReaderService {
   constructor(private readonly db: DbService) {}
 
   /** The door: a signed-in caller with the `ai` view right, a mode that is not off and the kind's `ai_read.<scope>` scope (`ai_can_read`, 9592). */
+  /** Whether the caller holds the kind's ai_read scope (9592), without refusing: the unanchored ask search skips unscoped kinds. */
+  private async canRead(kind: AiRecordKind): Promise<boolean> {
+    const rows = await this.db.tx.$queryRaw<{ scoped: boolean }[]>(
+      Prisma.sql`SELECT public.ai_can_read(${AI_RECORD_SCOPES[kind]}) AS scoped`,
+    );
+    return rows[0]?.scoped === true;
+  }
+
   private async gate(kind: AiRecordKind): Promise<void> {
     const scope = AI_RECORD_SCOPES[kind];
     const rows = await this.db.tx.$queryRaw<GateRow[]>(
@@ -250,6 +258,46 @@ export class AiReaderService {
       citation: buildCitation({ metric: "ai.record_open_count", value: records.length, filters, record_count: records.length, drilldown: "/ai/records/open" }),
       query_plan: buildQueryPlan(platform, { intent: "open records", metric: "ai.record_open_count", entities: [...new Set(items.map((it) => it.kind))], filters, limit: cap, estimated_rows: items.length }),
     };
+  }
+
+  /** The records one free-form ask may read: the anchor records, or a word search across the kinds - at most the cap in all. */
+  async askRecords(anchors: { kind: AiRecordKind; id: string }[] | undefined, q: string | undefined, capOverride?: number): Promise<{ records: AiRecordView[]; max_records: number }> {
+    // ISO-DEEP-E-PROB-11: one effective cap (the smaller of reader and ask caps), computed once by the caller.
+    const readerCap = await this.maxRecords();
+    const cap = capOverride && capOverride > 0 ? Math.min(readerCap, capOverride) : readerCap;
+    if (anchors && anchors.length) {
+      if (anchors.length > cap) {
+        throw problems.validation([{ path: "/records", code: "too_long", message: `At most ${cap} records per call.` }], `One call reads at most ${cap} records.`);
+      }
+      const records: AiRecordView[] = [];
+      for (const a of anchors) {
+        const view = await this.tryReadRecord(a.kind, a.id);
+        if (view) records.push(view);
+      }
+      return { records, max_records: cap };
+    }
+    const records: AiRecordView[] = [];
+    // The question's significant words (4+ letters, at most 5) are the text filter; a record matching any word is a candidate.
+    const words = (q ?? "").split(/[^\p{L}\p{N}]+/u).filter((w) => w.length >= 3).slice(0, 5);
+    if (words.length) {
+      const share = Math.max(1, Math.floor(cap / AI_RECORD_KINDS.length));
+      const seen = new Set<string>();
+      for (const kind of AI_RECORD_KINDS) {
+        if (records.length >= cap) break;
+        if (!(await this.canRead(kind))) continue;
+        for (const w of words) {
+          if (records.length >= cap) break;
+          const page = await this.listRecords(kind, w, 0, share);
+          for (const item of page.items) {
+            if (records.length >= cap || seen.has(item.id)) continue;
+            seen.add(item.id);
+            const view = await this.tryReadRecord(kind, item.id);
+            if (view) records.push(view);
+          }
+        }
+      }
+    }
+    return { records, max_records: cap };
   }
 
   /** Counts the records of one kind the caller may see (an optional text filter narrows the count). */

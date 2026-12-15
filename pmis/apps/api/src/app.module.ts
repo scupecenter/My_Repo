@@ -2,6 +2,8 @@ import { Design48MobileController } from './ai-design48/mobile.controller';
 import { PerfController } from './perf/perf.controller';
 import { PerfService } from './perf/perf.service';
 import { Design48MobileService } from './ai-design48/mobile.service';
+import { Design48ConnectController } from './ai-design48/connect.controller';
+import { Design48ConnectService } from './ai-design48/connect.service';
 import { ConnectMobileSettingsController } from './connect-mobile/connect-mobile-settings.controller';
 import { ConnectMobileController } from './connect-mobile/connect-mobile.controller';
 import { ConnectMobileService } from './connect-mobile/connect-mobile.service';
@@ -13,7 +15,15 @@ import { AiController } from './ai/ai.controller';
 import { AiFeaturesController } from './ai/ai-features.controller';
 import { AiFeaturesService } from './ai/ai-features.service';
 import { AiReaderController } from './ai/ai-reader.controller';
+import { AiAskController } from './ai/ai-ask.controller';
 import { AiReaderService } from './ai/ai-reader.service';
+import { AiAskService } from './ai/ai-ask.service';
+import { AiGovernance52Controller } from './ai-governance52/governance52.controller';
+import { AiSearch14Controller } from './ai-design48/search14.controller';
+import { AiPlcAsk11Controller } from './ai-design48/plcask11.controller';
+import { AiGovernance52Service } from './ai-governance52/governance52.service';
+import { AiSearch14Service } from './ai-design48/search14.service';
+import { AiPlcAsk11Service } from './ai-design48/plcask11.service';
 import { AiService } from './ai/ai.service';
 import { MaskedFieldsController } from './common/masked-fields.controller';
 import { MaskedFieldsService } from './common/masked-fields.service';
@@ -101,7 +111,7 @@ import { Wbs21Service } from './pmo-wbs21/wbs21.service';
 import { PmoWbsService } from './pmo-wbs/pmo-wbs.service';
 import { KnowledgeController } from './knowledge/knowledge.controller';
 import { KnowledgeService } from './knowledge/knowledge.service';
-import { NotificationsController } from './notifications/notifications.controller';
+import { PmiCommunicationsSettingsController, NotificationIntelligenceController, NotificationsController } from './notifications/notifications.controller';
 import { NotificationPersonalController } from './notifications/notification-personal.controller';
 import { NotificationPersonalService } from './notifications/notification-personal.service';
 import { NotificationsService } from './notifications/notifications.service';
@@ -494,9 +504,10 @@ export function appModuleFor(config: AppConfig) {
     controllers: [
       Design48MobileController, // ai-design48 mobile wiring
       PerfController, // perf ui wiring (PERF-08/09/10)
+      Design48ConnectController, // ai-design48 connect wiring
       Design48FoundationController, // ai-design48 foundation wiring
       ...BI_CONTROLLERS,
-      AiController, AiFeaturesController, AiReaderController, MaskedFieldsController, // 1661/1843/9586 (own line)
+      AiController, AiFeaturesController, AiReaderController, AiAskController, AiGovernance52Controller, AiSearch14Controller, AiPlcAsk11Controller, MaskedFieldsController, // 1661/1843/9586 (own line)
       ConnectMobileSettingsController, ConnectMobileController, // 9732 (0.15.9732, Connect Mobile settings, devices, sync): own line
       ...PMO_REPORTS_CONTROLLERS, // 0.15.9649 (own line)
       CustomWidgetsController, // 0.15.594 (own line)
@@ -511,7 +522,7 @@ export function appModuleFor(config: AppConfig) {
       AuthController, MeController, EmailChangeRequestsController, PhoneChangeRequestsController, UsersController, GroupsController, DepartmentsController, MessagesController, MessagingSettingsController, ConnectAskController, ConnectAdvancedController, ConnectAdvancedSettingsController, ChannelsSettingsController, MeetingsController, MeetingsSettingsController,
       KnowledgeBaseController, KnowledgeBaseSettingsController, AnnouncementsController, MeAnnouncementsController, RegionsController, RolesController, PermissionsController, AssignmentsController,
       DocumentTextController, PushController, DelegationsController, SitesController, SiteDraftsController, TasksController, WorkflowEditorController, TaskDefinitionsController, CalendarController, SlaController, IssueStoppedController, RegistersController, RecycleBinController, RegisterColumnsController, StructureProposalsController, StructurePolicyController, MatrixController, EntityLocksController, WarehouseController, AsBuiltItemsController, NumberSequencesController, RegisterStateController, RegisterRulesController, TaskSourceRulesController, RegisterLinksController,
-      NotificationsController, NotificationPersonalController, AttendanceController, FollowController, StatusUpdatesController, InsightsController, TemplatesController, ImportBatchesController, DocumentsController, DocumentsGridController, LibraryController, SnagsController, PmoWbsController, Wbs21Controller, AskController,
+      NotificationIntelligenceController, PmiCommunicationsSettingsController, NotificationsController, NotificationPersonalController, AttendanceController, FollowController, StatusUpdatesController, InsightsController, TemplatesController, ImportBatchesController, DocumentsController, DocumentsGridController, LibraryController, SnagsController, PmoWbsController, Wbs21Controller, AskController,
 TrainingModeController, DashboardController, DashboardSharesController, DashboardSettingsController, PortfolioInsightController, DashboardUserWidgetsController, PmoSettingsController, PmoFoundationController, GoalsController, PmSchedulesController, DashboardOpsController, DashboardTargetPolicyController, SupportAccessController, DownloadLocksController, UiPublicController, UiAssetsController, SecurityLocksController, DelayPeriodsController, WeightsController, TeamScopeMatchController, GecolOrderWarningsController, DeriveRulesController, ReadyNotifyController, MailKindsController, MailPolicyController, ImportsSettingsController, KanbanController, NavLayoutController, HistoricalWaiverController, SiteMasterController, SiteMasterColumnsController, CustomFieldsController, StructuralFreezeController, UiIdentityController, LoginPageController, SettingsScreensController, AlertRulesController, AutomationFlowsController, EntityRelatedController, EnginesCatalogueController, P4cController, FleetController, AuditLogController, SecurityLogController, LogsAdminController, NewDeviceController, ApiTokensController, AccessTransparencyController, ReportSourceGovernanceController, AiWriteController, Design48PlcExternal9Controller,
 CapacityController,
 OpsLimitsController, 
@@ -618,7 +629,8 @@ GuestAccessController,
     providers: [
       Design48MobileService, // ai-design48 mobile wiring
       PerfService, // perf ui wiring (PERF-08/09/10)
-      AiService, AiFeaturesService, AiReaderService, MaskedFieldsService, // 1661/1843/9586 (own line)
+      Design48ConnectService, // ai-design48 connect wiring
+      AiService, AiFeaturesService, AiReaderService, AiAskService, AiGovernance52Service, AiSearch14Service, AiPlcAsk11Service, MaskedFieldsService, // 1661/1843/9586 (own line)
       Design48FoundationService, // ai-design48 foundation wiring
       ...BI_PROVIDERS,
       ...PMO_REPORTS_PROVIDERS, // 0.15.9649 (own line)
