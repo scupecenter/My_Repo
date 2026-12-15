@@ -165,3 +165,13 @@ export const useSetAiPlatform = () => {
 export const useAiPlatformSimulate = () => useMutation<Record<string, unknown>, ApiError, Record<string, unknown>>({
   mutationFn: (body) => api.post('/settings/ai/platform/simulate', { body }),
 });
+
+/** Contract 0.15.9589: save an AI answer as a report (owner only; needs the AI mode read_write), list, delete, export (Markdown or CSV). */
+export interface AiSavedAnswer { id: string; title: string; question: string; answer: string; sources: { entity: string; id: string; display: string }[]; ai_call_id: string | null; created_at: string }
+export const useAiSaveAnswer = () => {
+  const qc = useQueryClient();
+  return useMutation<AiSavedAnswer, ApiError, { title: string; question: string; answer: string; sources: { entity: string; id: string; display: string }[]; ai_call_id?: string | null }>({
+    mutationFn: (body) => api.post('/ai/answers', { body }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['ai-answers'] }); },
+  });
+};

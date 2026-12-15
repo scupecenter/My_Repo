@@ -98,6 +98,8 @@ import { Profile } from '@/pages/Profile';
 import { WhatsNew } from '@/pages/WhatsNew';
 import { Guide } from '@/pages/Guide';
 import { AiPage } from '@/pages/ai/AiPage';
+import { AiDesign48ReportQal } from '@/pages/AiDesign48ReportQal';
+import { AiQal22 } from '@/pages/AiQal22';
 import { Wiki } from '@/pages/Wiki';
 import { SecurityLog } from '@/pages/SecurityLog';
 import { ActivityReport } from '@/pages/logs/ActivityReport';
@@ -226,6 +228,8 @@ function staffRoutes() {
         <Route path="ai/governance" element={<AiGovernance52 />} />
         <Route path="ai/search-knowledge" element={<AiSearch14 />} />
         <Route path="ai/plc-draft-ask" element={<AiPlcDraftAsk />} />
+        <Route path="ai/design48/report-qal" element={<AiDesign48ReportQal />} />
+        <Route path="ai/qal" element={<AiQal22 />} />
         <Route path="ask/shared/:token" element={<Ask />} />
         <Route path="pmo" element={<Pmo />} />
         <Route path="settings/engines-hub" element={<EnginesHubPage />} />
