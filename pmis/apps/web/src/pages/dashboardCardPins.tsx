@@ -1,7 +1,7 @@
 import { LoadingSkeleton } from '@/components/States';
 import { ArrowDown, ArrowUp, Star, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { usePinList } from "@/api/pins";
+import { usePinList } from "@/lib/pins";
 import { useDashboardSettings } from "@/api/dashboardSettings";
 import { cardPinKey } from "@/lib/pinKeys";
 import { Card } from "./dashboardBits";

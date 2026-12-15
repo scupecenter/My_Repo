@@ -1,7 +1,7 @@
 /**
  * Field mode (contract 0.15.340): the queue of actions a site team did without a connection. Kept on the device in IndexedDB, one database per signed-in
  * user, and wiped on sign-out and on a change of user. Only what the user could already see and did on purpose is stored: a photo they took, a "submit
- * the fix" they pressed. Nothing here is a permission: the server checks the rights again when an action is sent.
+ * the fix" they pressed, a register record they entered, a task they completed. Nothing here is a permission: the server checks the rights again when an action is sent.
  *
  * At rest every queued action and every saved snapshot is encrypted with AES-256-GCM under a non-extractable per-user key that lives in the same
  * per-user database (never in localStorage, never extractable, wiped with the database on sign-out). Photos, GPS coordinates, signatures, answers,
@@ -12,9 +12,11 @@
  * (migration sweep on first use, and again for anything a read still finds in plaintext).
  */
 
-export type FieldActionKind = 'snag_photo' | 'snag_submit' | (string & {});
+export type FieldActionKind = 'snag_photo' | 'snag_submit' | 'record_create' | 'record_edit' | 'task_complete' | (string & {});
 /** The kinds of the original snag queue; every other kind is sent by a sender registered for it (lib/fieldSync registerFieldSender). */
 export const SNAG_KINDS: readonly string[] = ['snag_photo', 'snag_submit'];
+/** FT-01: offline register-record entry + task completion. The senders live in lib/fieldOffline.ts and register through registerFieldSender. */
+export const OFFLINE_KINDS: readonly string[] = ['record_create', 'record_edit', 'task_complete'];
 /** waiting: queued, sent on the next sync; attention: the server refused or the world changed, the person decides; done: sent (kept briefly for the list). */
 export type FieldActionState = 'waiting' | 'attention' | 'done';
 
@@ -29,7 +31,9 @@ export interface FieldAction {
   groupId?: string;
   /** WH-5: the text the person sees for a non-snag action. Defaults to snagLabel. */
   label?: string;
-  /** WH-5: the body of a non-snag action, plain JSON only (what the sender of the kind needs). */
+  /** WH-5: the body of a non-snag action, plain JSON only (what the sender of the kind needs).
+   * FT-01 payloads (see lib/fieldOffline.ts): record_create { registerKey, input: RegisterRecordInput }; record_edit { registerKey, recordId, version, patch: RegisterRecordPatch }
+   * (version = the version read on the device; the sender refuses to send when the server version moved); task_complete { taskId, version }. */
   payload?: Record<string, unknown>;  createdAt: string;
   state: FieldActionState;
   tries: number;
