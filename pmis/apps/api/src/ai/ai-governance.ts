@@ -1,4 +1,8 @@
 import { createHash, randomUUID } from "node:crypto";
+import {
+  authorizeToolCall, wrapContent,
+  type ContentSource, type ToolCallRequest, type ToolContract,
+} from "./ai-tool-governance.rules";
 
 /**
  * AI evaluation / governance (ai.config.governance, migration 9937): the genuinely new layer over the
@@ -490,6 +494,23 @@ export function automationDecision(gov: AiGovernance, action: AiAutomationAction
   if (HIGH_IMPACT.includes(action)) return { decision: "approve", reason: "high-impact action needs human approval" };
   if (gov.automation.mode === "approve_each") return { decision: "approve", reason: "approve-each mode" };
   return { decision: "allow", reason: "low-impact action inside the approved limits" };
+}
+
+/** Prompt-injection defence (AI-01.05): retrieved content is untrusted data, never an
+ * instruction. Inert while knowledge governance is off; while it is on, a prompt carrying
+ * retrieved sources whose text bears injection signals is refused before any model call. */
+export function retrievedContentRefusal(gov: AiGovernance, sourceKinds: string[], text: string): string | null {
+  if (!gov.knowledge.enabled || sourceKinds.length === 0) return null;
+  const wrapped = wrapContent("document" as ContentSource, text);
+  return wrapped.injection_signals.length
+    ? `retrieved content carries injection signals (${wrapped.injection_signals.join(", ")}); untrusted data may not instruct the model`
+    : null;
+}
+
+/** One action path (INT-05/SYS-03): a tool call is authorized only through the registered
+ * contract, and only while automation is on; retrieved content may never originate a call. */
+export function toolCallDecision(gov: AiGovernance, registry: readonly ToolContract[], request: ToolCallRequest) {
+  return authorizeToolCall(gov.automation.enabled, registry, request);
 }
 
 /** Upload sniff (SEC-05): the decoded bytes must really be the declared image type. */
