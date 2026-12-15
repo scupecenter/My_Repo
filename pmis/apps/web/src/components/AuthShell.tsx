@@ -111,7 +111,7 @@ function AuthFooter() {
           ))}
         </nav>
       )}
-      <SystemFooter surface="login" />
+      <div data-testid="auth-footer"><SystemFooter surface="login" /></div>
     </div>
   );
 }

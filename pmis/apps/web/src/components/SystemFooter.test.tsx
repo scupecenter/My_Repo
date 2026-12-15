@@ -28,7 +28,7 @@ describe('SystemFooter', () => {
   it('opens the system version, live general status, and documentation guide link', async () => {
     const first = renderApp(<Routes><Route path="/legal/:key" element={<SystemFooterPage />} /></Routes>, { route: '/legal/version' });
     expect(await screen.findByTestId('system-footer-page')).toHaveAttribute('data-key', 'version');
-    expect(await screen.findByText(/0\.15\.12230/)).toBeInTheDocument();
+    expect((await screen.findAllByText(/0\.15\.12230/)).length).toBeGreaterThan(0);
     first.unmount();
     const second = renderApp(<Routes><Route path="/legal/:key" element={<SystemFooterPage />} /></Routes>, { route: '/legal/status' });
     expect(await screen.findByTestId('system-footer-live-status')).toHaveTextContent(/available/i);

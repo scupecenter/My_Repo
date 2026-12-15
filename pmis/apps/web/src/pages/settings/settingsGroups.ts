@@ -8,7 +8,7 @@ export interface SettingsGroup { key: 'core' | 'experience' | 'administration' |
 export const SETTINGS_GROUPS: readonly SettingsGroup[] = [
   { key: 'core', tabs: ['workflow', 'sla', 'registers', 'documents'] },
   { key: 'experience', tabs: ['screens', 'alerts', 'mail', 'connect'] },
-  { key: 'administration', tabs: ['data', 'access', 'identity', 'security', 'ai'] },
+  { key: 'administration', tabs: ['client-setup', 'data', 'access', 'identity', 'security', 'ai'] },
   // P2-1: the PMO tab (overview, export, allocation, reports, advanced) sits in its own group.
   { key: 'pmo', tabs: ['pmo'] },
 ];
@@ -23,7 +23,7 @@ export const SETTINGS_GOALS: readonly SettingsGoal[] = [
   { key: 'data', targets: ['data/imports', 'data/export', 'data/quality'] },
   { key: 'records', targets: ['registers/columns', 'registers/lists', 'registers/custom'] },
   { key: 'who_sees', targets: ['access', 'security/staff', 'security/guests'] },
-  { key: 'brand', targets: ['identity', 'screens/login'] },
+  { key: 'brand', targets: ['identity', 'screens/login', 'client-setup/branding', 'client-setup/footer'] },
 ];
 
 /**
