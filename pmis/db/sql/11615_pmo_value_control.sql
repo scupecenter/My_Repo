@@ -15,6 +15,6 @@ VALUES ('pmo.value_control',
 ON CONFLICT (key) DO NOTHING;
 
 -- The settings_registry declaration for pmo.value_control lives in
--- 9948_pmo_value_control_registry_guard: 11615 sorts before 9639_settings_registry
+-- 9958_pmo_value_control_registry_guard: 11615 sorts before 9639_settings_registry
 -- in lexical migration order, so settings_registry does not exist yet when this
 -- migration runs on an empty database (the 9940 pattern).
