@@ -602,6 +602,7 @@ export function SettingsRoutes() {
           <Route path="registry" element={<SettingsRegistryScreen />} />
           <Route path="features" element={<PmoFeaturesSettings />} />
           <Route path="changes" element={<ConfigChanges />} />
+                  <Route path="pmo-export" element={<PmoExportSettings />} />
                   <Route path="external-services" element={<ExternalServicesSettings />} />
                   <Route path="settings-health" element={<SettingsHealth />} />
                   <Route path="report-library" element={<ReportLibrarySettings />} />

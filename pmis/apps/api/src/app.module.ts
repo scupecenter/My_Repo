@@ -492,6 +492,9 @@ import { MasterExportService } from './exports/master-export.service';
 import { WeeklyPackService } from './exports/weekly-pack.service';
 import { PdfService } from './pdf/pdf.service';
 import { ExportSchedulesService } from './exports/export-schedules.service';
+import { PmoExportsController } from './pmo-exports/pmo-exports.controller';
+import { PmoExportsService } from './pmo-exports/pmo-exports.service';
+import { PmoExportKinds } from './pmo-exports/pmo-export.kind'; // 0.15.10900
 import { ExportDoorController } from './exports/export-door.controller'; // 0.15.10900 engine unification G
 import { ExportDoorService } from './exports/export-door.service'; // 0.15.10900
 import { BoardPackController } from './board-pack/board-pack.controller';
@@ -645,6 +648,7 @@ GuestAccessController,
       SearchController, SiteMergeController, // 0.15.17 (F4)
       EnginesController, // engine package H (own line)
       ExportsController, // 0.15.34: Master-format export
+      PmoExportsController, // PMO-10: site PDF package + bulk export
       ExportDoorController, TemplateEnginesController, // 0.15.10900 engine unification G
       BoardPackController, // 0.15.11722 telecom compute + board pack (own line)
       AbsencesController, ReassignmentController, // 0.15.54 (migration 0140): absences and the lead decisions (B12b)
@@ -763,6 +767,7 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       SearchService, // 0.15.17 (F4)
       MasterExportService, ExportSchedulesService, WeeklyPackService, PdfService, ExportDoorService, BoardPackService, ExportKindRegistry, ImportProfileRegistry, // 0.15.10900 // dashboard item 7 (0.15.861) // 0.15.34
       EnginesService, // dashboard item 7 (0.15.861) // 0.15.34
+      PmoExportsService, PmoExportKinds, // PMO-10 export kinds (10900)
       AbsencesService, ReassignmentService, // 0.15.54 (migration 0140)
       DailyPlanService, // 0.15.67 (migration 0149)
       StaffRegistryService, // 0.15.56 (0142)

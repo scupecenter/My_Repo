@@ -3413,9 +3413,10 @@
     "section_data_api-perf": "أداء API",
     "section_screens_wbs": "هيكل تجزئة العمل",
     "section_screens_knowledge-base": "قاعدة المعرفة",
+    "section_screens_pmo-benefits": "المنافع",
     "section_data_pmo-baseline": "خط الأساس والقياس",
-    "section_data_features": "مزايا مكتب إدارة المشاريع",
-    "section_screens_pmo-benefits": "المنافع"
+    "section_data_pmo-export": "تصدير PMO",
+    "section_data_features": "مزايا مكتب إدارة المشاريع"
   },
   "scopeMatch": {
     "title": "مطابقة الفريق والنطاق (المشتريات)",
@@ -18534,5 +18535,50 @@
     "summary": "{{count}} منفعة · الهدف {{target}} · المحقق {{realized}} · معرضة للخطر {{atRisk}} · مراجعات مستحقة {{due}}",
     "next_review": "المراجعة التالية {{date}}",
     "more": "تحميل المزيد"
+  },
+  "pmoExports": {
+    "title": "تصدير PMO",
+    "body": "حزمة واحدة للموقع {{site}}: مهامه وسجلاته بالصيغة المختارة.",
+    "body_bulk": "حزمة لكل موقع لعدد {{count}} مواقع، في ملف مضغوط.",
+    "format": "صيغة الملف",
+    "format_pdf": "حزمة PDF",
+    "format_xlsx": "جدول بيانات",
+    "format_docx": "مستند Word",
+    "format_png": "صورة",
+    "note": "الأجزاء التي يحق لك تصديرها لكل موقع فقط، والأعمدة التي يحق لك قراءتها فقط. السجلات الملغاة مستثناة.",
+    "start": "بدء التصدير",
+    "cancel": "إلغاء",
+    "status": "الحالة: {{status}}",
+    "status_queued": "في الانتظار",
+    "status_running": "قيد التنفيذ",
+    "status_done": "جاهز",
+    "status_failed": "فشل",
+    "status_expired": "منتهي",
+    "download": "تنزيل",
+    "started": "بدأ التصدير. يظهر هنا عند اكتماله.",
+    "invalid": "تحقق من الصيغة والمواقع، ثم حاول مرة أخرى."
+  },
+  "pmoExportSet": {
+    "title": "إعدادات التصدير",
+    "note": "كل خيارات تصدير PMO في مكان واحد واضح.",
+    "off_by_default": "مغلق افتراضياً. المسؤول يختار ويفعّل ويضيف البيانات فقط، ولا حاجة لأي برمجة.",
+    "default_format": "الصيغة الافتراضية",
+    "default_format_hint": "تُستخدم عند عدم اختيار صيغة.",
+    "default_format_pdf": "pdf",
+    "default_format_xlsx": "xlsx",
+    "default_format_docx": "docx",
+    "default_format_png": "png",
+    "pdf_orientation": "اتجاه PDF",
+    "pdf_orientation_hint": "عمودي أو أفقي.",
+    "pdf_orientation_portrait": "عمودي",
+    "pdf_orientation_landscape": "أفقي",
+    "site_row_cap": "صفوف حزمة الموقع",
+    "site_row_cap_hint": "أقصى صفوف في حزمة موقع واحدة.",
+    "bulk_max_sites": "مواقع التصدير الجماعي",
+    "bulk_max_sites_hint": "أقصى مواقع في تصدير جماعي واحد.",
+    "include_cover": "تضمين صفحة غلاف",
+    "include_cover_hint": "مغلق افتراضياً.",
+    "notify_on_done": "إشعار عند جاهزية التصدير",
+    "notify_on_done_hint": "مغلق افتراضياً."
   }
 }

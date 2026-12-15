@@ -831,7 +831,7 @@ describe('hybrid mode list', () => {
       'POST /exports/schedules/test-send', 'POST /exports/schedules/:id/transfer', 'GET /exports/schedules/calendar',
       'GET /exports/calendar/settings', 'PUT /exports/calendar/settings', 'GET /exports/subscriptions',
       'PUT /exports/subscriptions', 'DELETE /exports/subscriptions/:id', 'GET /exports/unattended',
-      'PUT /exports/unattended', 'GET /settings/dlp', 'POST /settings/dlp/versions',
+      'PUT /exports/unattended', 'GET /settings/pmo-exports', 'PUT /settings/pmo-exports', 'POST /pmo/exports/site-package', 'POST /pmo/exports/bulk', 'GET /pmo/exports', 'GET /pmo/exports/:id/download', 'GET /settings/dlp', 'POST /settings/dlp/versions',
       'GET /settings/table-display', 'PUT /settings/table-display', 'GET /settings/ui-features',
       'PUT /settings/ui-features', 'GET /settings/engine/constants', 'GET /settings/engine/defaults',
       'GET /settings/engine/where-used', 'GET /settings/engine/search', 'PUT /settings/engine/value',
