@@ -36045,6 +36045,8 @@ paths:
       tags: [settings]
       operationId: salesEntitlementsSettings
       summary: Entitlement settings
+      description: |
+        Reads the entitlement settings state for this installation, including the current values and their layers.
       x-db-path: sales_entitlements_settings_state
       responses:
         '200':
@@ -36060,6 +36062,8 @@ paths:
       tags: [settings]
       operationId: salesEntitlementsSettingsSave
       summary: Save entitlement settings (audited, step-up)
+      description: |
+        Saves the entitlement settings for this installation; the write is audited and requires step-up confirmation.
       x-db-path: admin_set_sales_entitlements_settings
       requestBody:
         required: true
@@ -36081,6 +36085,8 @@ paths:
       tags: [settings]
       operationId: licenseEntitlements
       summary: Seat/module/expiry entitlements, support contracts and offline packages
+      description: |
+        Reads seat, module and expiry entitlements together with support contracts and offline packages for this installation.
       x-db-path: license_entitlements_json
       responses:
         '200':
@@ -36097,6 +36103,8 @@ paths:
       tags: [settings]
       operationId: salesEntitlementsSave
       summary: Save entitlements, a support contract, a diagnostics or offline package (audited, step-up)
+      description: |
+        Saves entitlements, a support contract, a diagnostics package or an offline package, by kind; the write is audited and requires step-up confirmation.
       x-db-path: sales_entitlements_save
       parameters:
       - {name: kind, in: path, required: true, schema: {type: string, enum: [license_entitlements, support_contract, diagnostics_package, offline_package, support_case_vendor]}}
@@ -36120,6 +36128,8 @@ paths:
       tags: [settings]
       operationId: licenseModuleAllowed
       summary: Whether a module is licensed
+      description: |
+        Reports whether the named module is licensed for this installation under the current signed license.
       x-db-path: license_module_allowed
       parameters:
       - {name: module, in: path, required: true, schema: {type: string}}
@@ -36138,6 +36148,8 @@ paths:
       tags: [settings]
       operationId: salesUpdateTrustSettings
       summary: Signed-update trust settings
+      description: |
+        Reads the signed-update trust settings state for this installation, including the current values and their layers.
       x-db-path: sales_update_trust_settings_state
       responses:
         '200':
@@ -36153,6 +36165,8 @@ paths:
       tags: [settings]
       operationId: salesUpdateTrustSettingsSave
       summary: Save signed-update trust settings (audited, step-up)
+      description: |
+        Saves the signed-update trust settings for this installation; the write is audited and requires step-up confirmation.
       x-db-path: admin_set_sales_update_trust_settings
       requestBody:
         required: true
@@ -36174,6 +36188,8 @@ paths:
       tags: [settings]
       operationId: salesProtection
       summary: Protection screen state (version, key fingerprint, license, integrity, log)
+      description: |
+        Reads the protection screen state, covering version, key fingerprint, license, integrity and the protection log.
       x-db-path: protection_status_json
       responses:
         '200':
@@ -36190,6 +36206,8 @@ paths:
       tags: [settings]
       operationId: salesProtectionSettings
       summary: Signed-license protection settings
+      description: |
+        Reads the signed-license protection settings state for this installation, including the current values and their layers.
       x-db-path: sales_protection_settings_state
       responses:
         '200':
@@ -36205,6 +36223,8 @@ paths:
       tags: [settings]
       operationId: salesProtectionSettingsSave
       summary: Save signed-license protection settings (audited, step-up)
+      description: |
+        Saves the signed-license protection settings for this installation; the write is audited and requires step-up confirmation.
       x-db-path: admin_set_sales_protection_settings
       requestBody:
         required: true
@@ -36226,6 +36246,8 @@ paths:
       tags: [settings]
       operationId: salesLicenseImportSigned
       summary: Import a vendor-signed license (Ed25519 verified offline, audited, step-up)
+      description: |
+        Imports a vendor-signed license, verified offline with Ed25519 before it is stored; the write is audited and requires step-up confirmation.
       x-db-path: license_import_signed
       requestBody:
         required: true
@@ -36348,7 +36370,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: {$ref: '#/components/schemas/WithReason'}
+            schema: {$ref: '#/components/schemas/SalesReadinessReasonInput'}
       responses:
         '200':
           description: The revoked license.
@@ -36410,7 +36432,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: {$ref: '#/components/schemas/WithReason'}
+            schema: {$ref: '#/components/schemas/SalesReadinessReasonInput'}
       responses:
         '200':
           description: The setup state.
@@ -36502,7 +36524,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: {$ref: '#/components/schemas/WithReason'}
+            schema: {$ref: '#/components/schemas/SalesReadinessReasonInput'}
       responses:
         '200':
           description: The recorded restore request.
@@ -36567,7 +36589,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: {$ref: '#/components/schemas/WithReason'}
+            schema: {$ref: '#/components/schemas/SalesReadinessReasonInput'}
       responses:
         '200':
           description: The verification result.
@@ -36590,7 +36612,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: {$ref: '#/components/schemas/WithReason'}
+            schema: {$ref: '#/components/schemas/SalesReadinessReasonInput'}
       responses:
         '200':
           description: The seal.

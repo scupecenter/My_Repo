@@ -67409,7 +67409,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["WithReason"];
+                "application/json": components["schemas"]["SalesReadinessReasonInput"];
             };
         };
         responses: {
@@ -67485,7 +67485,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["WithReason"];
+                "application/json": components["schemas"]["SalesReadinessReasonInput"];
             };
         };
         responses: {
@@ -67593,7 +67593,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["WithReason"];
+                "application/json": components["schemas"]["SalesReadinessReasonInput"];
             };
         };
         responses: {
@@ -67672,7 +67672,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["WithReason"];
+                "application/json": components["schemas"]["SalesReadinessReasonInput"];
             };
         };
         responses: {
@@ -67700,7 +67700,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["WithReason"];
+                "application/json": components["schemas"]["SalesReadinessReasonInput"];
             };
         };
         responses: {
