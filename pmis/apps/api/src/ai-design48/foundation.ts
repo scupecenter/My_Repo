@@ -108,11 +108,23 @@ export function trainingDataAllowed(mode: 'sandbox' | 'production', settings = F
 
 // AI-13.04 translation preserving numbers, names and glossary terms.
 function protectedTokens(text: string): string[] {
-  const shapes = [/\b\d+(?:[.,:/-]\d+)*%?/g, /[A-Z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)+/g, /[A-Z]{2}[A-Za-z0-9_]*/g];
+  const shapes = [/\b\d+(?:[.,:/-]\d+)*%?/g, /[A-Z]{2}[A-Za-z0-9_]*/g];
   const found: { at: number; token: string; shape: number }[] = [];
   shapes.forEach((re, shape) => {
-    for (const m of text.matchAll(re)) found.push({ at: m.index, token: m[0], shape });
+    for (const m of text.matchAll(re)) found.push({ at: m.index, token: m[0], shape: shape === 0 ? 0 : 2 });
   });
+  for (let i = 0; i < text.length; i++) {
+    if (!/[A-Z]/.test(text[i]!)) continue;
+    let j = i + 1;
+    while (j < text.length && /[A-Za-z0-9]/.test(text[j]!)) j++;
+    let parts = 0;
+    while (text[j] === '-' && /[A-Za-z0-9]/.test(text[j + 1] ?? '')) {
+      parts++;
+      j++;
+      while (j < text.length && /[A-Za-z0-9]/.test(text[j]!)) j++;
+    }
+    if (parts > 0) { found.push({ at: i, token: text.slice(i, j), shape: 1 }); i = j - 1; }
+  }
   found.sort((a, b) => a.at - b.at || a.shape - b.shape);
   const out: string[] = [];
   let covered = -1;

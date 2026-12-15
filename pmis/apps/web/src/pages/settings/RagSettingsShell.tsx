@@ -25,7 +25,7 @@ export interface RagItem {
   default_amber: number;
 }
 
-export const ragNum = (s: string) => (s.trim() === "" ? NaN : Number(s));
+export const ragNum = (s: string) => (s.trim() === "" ? Number.NaN : Number(s));
 
 export function useRagDraft(items: RagItem[]) {
   const [draft, setDraft] = useState<RagDraft | null>(null);

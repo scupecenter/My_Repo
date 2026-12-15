@@ -341,10 +341,14 @@ export function researchDossier(input: {
   const gaps = input.results.filter((r) => r.unsourced || !(r.sources?.length)).map((r) => r.step);
   const numbers = new Map<string, Set<string>>();
   for (const r of input.results) {
-    for (const m of (r.text ?? "").matchAll(/([A-Za-z\u0600-\u06FF_]{3,})(?:[^0-9A-Za-z\u0600-\u06FF_][^0-9]{0,11})?(\d+(?:\.\d+)?)/g)) {
-      const key = (m[1] ?? '').toLowerCase();
+    const text = r.text ?? "";
+    for (const m of text.matchAll(/[A-Za-z\u0600-\u06FF_]{3,}/g)) {
+      const rest = text.slice(m.index + m[0].length, m.index + m[0].length + 24);
+      const near = /^(?:[^0-9A-Za-z\u0600-\u06FF_][^0-9]{0,11})?(\d+(?:\.\d+)?)/.exec(rest);
+      if (!near) continue;
+      const key = m[0].toLowerCase();
       const set = numbers.get(key) ?? new Set<string>();
-      set.add(m[2] ?? ''); numbers.set(key, set);
+      set.add(near[1] ?? ''); numbers.set(key, set);
     }
   }
   const contradictions = [...numbers.entries()].filter(([, v]) => v.size > 1).map(([k, v]) => `${k}: ${[...v].join(" vs ")}`);
