@@ -51,8 +51,8 @@ describe('pmo integration wiring', () => {
     };
     expect(wiring.modules).toHaveLength(13);
     expect(wiring.links).toHaveLength(11);
-    for (const m of wiring.modules) expect(['pending', 'verified']).toContain(m.status);
-    for (const l of wiring.links) expect(['pending', 'verified']).toContain(l.status);
+    for (const m of wiring.modules) expect(['pending', 'verified', 'missing']).toContain(m.status);
+    for (const l of wiring.links) expect(['pending', 'verified', 'missing']).toContain(l.status);
     const nonVerified = wiring.modules.filter((m) => m.status !== 'verified').length
       + wiring.links.filter((l) => l.status !== 'verified').length + connectors.filter((c) => c.error_code).length;
     expect(wiring.gaps).toBe(nonVerified);
@@ -69,6 +69,7 @@ describe('pmo integration wiring', () => {
       const err = errors.errors.find((e) => e.scope === 'module' && e.key === m.key);
       if (m.status === 'verified') expect(err).toBeUndefined();
       else if (m.status === 'pending') expect(err?.code).toBe('unmerged_dependency');
+      else if (m.status === 'missing') expect(err?.code).toBe('data_unavailable');
     }
 
     // connector state is read-only over #3862: every PATCH is refused, nothing is stored here
@@ -117,8 +118,9 @@ describe('pmo integration wiring', () => {
     // so until those carriers merge the link cannot claim verification.
     const link = wiring.links.find((l) => l.key === 'allocation->wbs');
     if (wiring.modules.find((m) => m.key === 'allocation')?.status !== 'verified') {
-      expect(link?.status).toBe('pending');
+      expect(['pending', 'missing']).toContain(link?.status);
       expect(link?.flow_proven).toBe(false);
     }
   });
 });
+
