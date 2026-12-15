@@ -156,3 +156,15 @@ main. GitHub code search returned 403 during the review and was not retried.
 
 
 Engine unification (package D): the wizard is a consumer only — branding/trial values live in #4024 (`client.branding`, `client.trial`), checklist/import in #4025 (`client_setup.commercial_checklist`, `client_setup.migration_import`), backup drive settings in 8860 (`backup.*`). `setup_status()` reads them as `consumed_settings` (null until the owner merges); branding/backup steps store status only, never a choice copy. Merge after #4024/#4025 for those reads to populate; no duplicate store is created here.
+
+## Worker deployment truth (C4-20261215-16)
+
+The worker is the same API binary run with `PROCESS_ROLE=worker` and no HTTP
+port. Scheduled work runs on in-process timers owned by the jobs registry
+(`jobs.service`, the job registry and its run journal); there is no external
+queue broker (no Redis/BullMQ dependency) and no separate worker container
+image to install. On-prem sizing therefore scales the worker role as extra
+processes of the same binary against the same PostgreSQL database, and the
+installer must not promise a queue service that does not exist. If a durable
+external queue is ever adopted, it lands as a settings-gated replacement of
+the timer dispatch behind the same job registry, not as a second scheduler.
