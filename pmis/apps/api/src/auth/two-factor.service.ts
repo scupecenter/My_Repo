@@ -10,10 +10,8 @@ import { Clock, systemClock } from './rate-limiter';
 import { SyslogService } from './syslog.service';
 import { SecurityLogService } from '../logs/security-log.service';
 import { parseCookie } from './session.service';
-import {
-  base32Encode, decryptSecret, encryptSecret, generateEnrolCode, generateRecoveryCodes, generateSecret, hashEnrolCode, hashRecoveryCode, matchStep,
-  normaliseEnrolCode, normaliseRecoveryCode, otpauthUri, parseEncKey, TOTP_DIGITS, TOTP_ISSUER, TOTP_PERIOD_S,
-} from './totp';
+import { base32Encode, decryptSecret, encryptSecret, generateEnrolCode, generateRecoveryCodes, generateSecret, hashEnrolCode, hashRecoveryCode, matchStep, normaliseEnrolCode, normaliseRecoveryCode, otpauthUri, TOTP_DIGITS, TOTP_ISSUER, TOTP_PERIOD_S } from './totp';
+import { parseEncKey } from '../common/enc-key';
 
 export type TwoFactorLabel = 'off' | 'pending_enrolment' | 'on';
 export type PendingKind = 'two_factor' | 'enrol';

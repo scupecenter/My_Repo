@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { parseEncKey } from '../auth/totp';
-import { MasterKeys, parseMasterKeys } from '../documents/file-crypto';
-import { parseContextKey } from '../db/session-context';
+import { parseEncKey } from '../common/enc-key';
+import { MasterKeys, parseMasterKeys } from '../common/master-keys';
+import { parseContextKey } from '../common/session-context';
 import { readEnvWithFallback } from './env-fallback';
 
 const schema = z.object({
