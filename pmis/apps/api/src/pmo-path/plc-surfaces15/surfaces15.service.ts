@@ -5,10 +5,10 @@ import type { AuthContext } from '../../auth/auth.types';
 import { ProblemException } from '../../common/problem';
 import { parse } from '../../common/zod';
 import { DbService } from '../../db/db.service';
-import { Plc15Store, plc15Module, rejectForgedScope } from './persisted';
+import { PLC15_ITEMS, Plc15Store, plc15Module, rejectForgedScope } from './persisted';
 import { PLC15_OPS, runPlc15 } from './surfaces15.dispatch';
 
-export const PLC15_ITEMS = ["PLATREV-01", "PLATREV-02", "PLATREV-03", "PLATREV-05", "AI-01.01", "AI-01.02", "AI-01.03", "AI-01.04", "AI-01.06", "AI-01.07", "AI-01.08", "AI-01.09", "AI-01.10", "AI-04.01", "AI-04.02", "AI-04.03", "AI-04.05", "AI-04.06", "AI-04.07", "AI-12.01", "AI-12.02", "AI-12.03", "AI-12.04", "AI-12.05", "SYS-01", "SYS-02", "SYS-04", "SYS-05", "SYS-06", "SYS-07", "SYS-08", "SYS-10", "SYS-11", "SYS-12", "SYS-13", "SEC-01", "SEC-02", "SEC-03", "SEC-04", "SEC-05", "SEC-07", "SEC-08", "SEC-09", "SEC-10", "SEC-11", "SEC-12", "SURF-03", "SURF-04", "SURF-05", "SURF-06", "SURF-07", "SURF-08"] as const;
+export { PLC15_ITEMS };
 export const PLC15_SETTINGS_KEY = 'plc15.surfaces';
 export const PLC15_DEFAULTS: Record<string, unknown> = { retentionDays: 3650, shareLinkMaxHours: 72, offlineDraftMaxHours: 168, metricsExcludeDrafts: true, webhookExternalWrite: false, mobileOfflineDraftOnly: true, settingsPrecedence: ['global','tenant','project','role','user'], lockedHigherCannotRelax: true };
 export const PLC15_OUT_OF_SCOPE = ['membership never grants gate approval','offline mobile never approves, activates, publishes or decides a gate','a local draft is never sent silently on reconnect','a failed sync item never announces batch success','drafts never enter operational portfolio metrics','no external write in the first release; webhook replay has no duplicate effect','a legal hold blocks destruction even when approved','AI/Ask context is a reference, never a parallel copy of the truth'] as const;
@@ -29,7 +29,7 @@ const transitionBody = z.object({ to: z.string().min(1).max(32), reason: z.strin
   patch: z.record(z.string(), z.unknown()).default({}) }).strict();
 
 /**
- * Persisted plc-surfaces15 surface for AI-01.05, AI-04.04, AI-11.01, AI-13.04, AI-13.05, SYS-03, SEC-06: stored hierarchical
+ * Persisted plc-surfaces15 surface for PLC-126..PLC-140: stored hierarchical
  * settings, scoped records with links/events/audit, notification outbox and a
  * background trigger tick. Permissions are the real grid (module.action);
  * scope is server-derived in the database doors. No body scope is trusted.

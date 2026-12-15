@@ -8299,6 +8299,73 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo/stage-gates/assurance/assess:
+    post:
+      tags: [pmo]
+      operationId: assessStageGateAssurance
+      summary: Assess gate assurance, the decision register and evidence-pack completeness (11620)
+      description: Compute-only over caller-supplied records; writes nothing. Independent-assurer checks, assurance coverage, unified decision shape errors, gate analytics and evidence-pack completeness.
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                assurance:
+                  type: array
+                  maxItems: 1000
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [gate_key, criterion_key, submitted_by, assured_by, assured_at, outcome, conditions]
+                    properties:
+                      gate_key: {type: string, minLength: 1, maxLength: 80}
+                      criterion_key: {type: string, minLength: 1, maxLength: 80}
+                      submitted_by: {type: string, minLength: 1, maxLength: 120}
+                      assured_by: {type: [string, 'null'], maxLength: 120}
+                      assured_at: {type: [string, 'null'], maxLength: 40}
+                      outcome: {type: [string, 'null'], enum: [assured, assured_with_conditions, not_assured, null]}
+                      conditions: {type: [string, 'null'], maxLength: 2000}
+                decisions:
+                  type: array
+                  maxItems: 1000
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [id, kind, subject_key, decided_by, decided_at, outcome, rationale, evidence_links, conditions]
+                    properties:
+                      id: {type: string, minLength: 1, maxLength: 120}
+                      kind: {type: string, enum: [gate, waiver, reprioritization, investment, other]}
+                      subject_key: {type: string, minLength: 1, maxLength: 120}
+                      decided_by: {type: string, maxLength: 120}
+                      decided_at: {type: string, maxLength: 40}
+                      outcome: {type: string, enum: [approved, approved_with_conditions, rejected, deferred]}
+                      rationale: {type: string, maxLength: 4000}
+                      evidence_links: {type: array, maxItems: 100, items: {type: string, minLength: 1, maxLength: 500}}
+                      conditions: {type: [string, 'null'], maxLength: 2000}
+                evidence:
+                  type: array
+                  maxItems: 1000
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [key, required, present, hash]
+                    properties:
+                      key: {type: string, minLength: 1, maxLength: 120}
+                      required: {type: boolean}
+                      present: {type: boolean}
+                      hash: {type: [string, 'null'], maxLength: 200}
+                today: {type: string, pattern: '^\d{4}-\d{2}-\d{2}$'}
+      responses:
+        '200':
+          description: The assurance assessment.
+          content: {application/json: {schema: {type: object, additionalProperties: true}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/connect-presence:
     get:
       tags: [settings]
@@ -30264,6 +30331,117 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /pmo/plc/trace:
+    get:
+      operationId: getPlcTrace
+      summary: The requirement trace, charter and handover reference (topics 1/3/4/5/6/10, carrier #3916).
+      description: Read-only catalogue of the trace chain, generated charter and handover/closure topics with their locked guards. Writes nothing.
+      tags: [pmo]
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: The PLC trace reference.
+          content: {application/json: {schema: {type: object, additionalProperties: true}}}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /pmo/plc/trace/plan:
+    post:
+      operationId: planPlcTrace
+      summary: Plan a requirement trace, version change, generated charter or handover/closure decision (carrier #3916).
+      description: Compute-only by default; settings come from the stored plc28 hierarchy and locked guards cannot be relaxed. With persist=true the run is saved through the existing plc28 record doors under the real module.action grid and an optional recipient is notified through the unified centre.
+      tags: [pmo]
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [operation]
+              properties:
+                operation: {type: string, enum: [assess_trace, version_change, generated_charter, handover_closure]}
+                trace: {$ref: '#/components/schemas/PlcRequirementTraceInput'}
+                traces: {type: array, maxItems: 512, items: {$ref: '#/components/schemas/PlcRequirementTraceInput'}}
+                newVersion: {type: integer, minimum: 1, maximum: 100000}
+                changeRequestId: {type: string}
+                changeApproved: {type: boolean}
+                charter:
+                  type: object
+                  additionalProperties: false
+                  required: [projectId, projectCode, title, stageCode, lifecycleVersion, decisionPackFingerprint]
+                  properties:
+                    projectId: {type: string}
+                    projectCode: {type: string}
+                    title: {type: string, minLength: 1, maxLength: 300}
+                    ownerId: {type: string}
+                    scopeIn: {type: array, items: {type: string}}
+                    scopeOut: {type: array, items: {type: string}}
+                    stageCode: {type: string}
+                    lifecycleVersion: {type: integer, minimum: 1, maximum: 100000}
+                    decisionPackFingerprint: {type: string}
+                    feasibilityVerdict: {type: string, enum: [continue, modify, stop]}
+                    feasibilityJustification: {type: string, minLength: 1, maxLength: 2000}
+                    budgetRef: {type: string}
+                    contractRef: {type: string}
+                    targetDates: {type: object, additionalProperties: {type: string}}
+                    requirementCodes: {type: array, items: {type: string}}
+                projectId: {type: string}
+                operationalGoLive:
+                  type: [object, 'null']
+                  additionalProperties: false
+                  required: [evidenceId, date]
+                  properties:
+                    evidenceId: {type: string}
+                    date: {type: string}
+                    operationsOwnerId: {type: string}
+                technicalAcceptance:
+                  type: [object, 'null']
+                  additionalProperties: false
+                  required: [evidenceId, date, decisionId]
+                  properties:
+                    evidenceId: {type: string}
+                    date: {type: string}
+                    decisionId: {type: string}
+                openConditions:
+                  type: array
+                  maxItems: 512
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [id, ownerId, dueAt]
+                    properties:
+                      id: {type: string}
+                      ownerId: {type: string}
+                      dueAt: {type: string}
+                liveExceptions:
+                  type: array
+                  maxItems: 512
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [id, kind, expiresAt]
+                    properties:
+                      id: {type: string}
+                      kind: {type: string}
+                      expiresAt: {type: string}
+                benefitsFollowUp:
+                  type: [object, 'null']
+                  additionalProperties: false
+                  required: [ownerId, reviewDate]
+                  properties:
+                    ownerId: {type: string}
+                    reviewDate: {type: string}
+                persist: {type: boolean}
+                project: {type: string, minLength: 2, maxLength: 32}
+                notifyRecipientId: {type: string, format: uuid}
+      responses:
+        '200':
+          description: The trace plan decision.
+          content: {application/json: {schema: {type: object, additionalProperties: true}}}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /pmo/plc32/surface:
     get:
       operationId: getPlc32Surface
@@ -30470,6 +30648,231 @@ paths:
               required: [op, body]
               properties:
                 op: {type: string}
+                body: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: The operation result with its record id.
+          content: {application/json: {schema: {type: object, additionalProperties: true}}}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /pmo/plc-surfaces/surface:
+    get:
+      operationId: getPlcSurfaces15Surface
+      summary: PLC surfaces15 persisted surface (PLC-126..PLC-140, carrier #3916).
+      description: Stored hierarchical settings, scoped records, typed operations and locked guards. Items are exactly PLC-126..PLC-140 with their permission modules; scope and permissions are server-derived and a request body never widens scope.
+      tags: [pmo]
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: project, in: query, required: false, schema: {type: string}}
+      responses:
+        '200':
+          description: The plc-surfaces15 surface.
+          content: {application/json: {schema: {type: object, additionalProperties: true}}}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /pmo/plc-surfaces/settings:
+    get:
+      operationId: getPlcSurfaces15Settings
+      summary: Resolved and effective plc-surfaces15 settings (PLC-126..PLC-140).
+      description: Resolved and effective plc-surfaces15 settings (PLC-126..PLC-140).
+      tags: [pmo]
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: project, in: query, required: false, schema: {type: string}}
+      responses:
+        '200':
+          description: The plc-surfaces15 settings.
+          content: {application/json: {schema: {type: object, additionalProperties: true}}}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      operationId: savePlcSurfaces15Settings
+      summary: Save a plc-surfaces15 settings layer with a reason (audited).
+      description: Save a plc-surfaces15 settings layer with a reason (audited).
+      tags: [pmo]
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [scope, value, reason]
+              properties:
+                scope: {type: string, enum: [global, tenant, project, role, user]}
+                scopeId: {type: string, maxLength: 128}
+                value: {type: object, additionalProperties: true}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200':
+          description: The saved settings layer.
+          content: {application/json: {schema: {type: object, additionalProperties: true}}}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /pmo/plc-surfaces/settings/rollback:
+    post:
+      operationId: rollbackPlcSurfaces15Settings
+      summary: Roll back a plc-surfaces15 settings layer to a stored version (audited).
+      description: Roll back a plc-surfaces15 settings layer to a stored version (audited).
+      tags: [pmo]
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [scope, toVersion, reason]
+              properties:
+                scope: {type: string, enum: [global, tenant, project, role, user]}
+                scopeId: {type: string, maxLength: 128}
+                toVersion: {type: integer, minimum: 1}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200':
+          description: The rolled-back settings layer.
+          content: {application/json: {schema: {type: object, additionalProperties: true}}}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /pmo/plc-surfaces/settings/export:
+    get:
+      operationId: exportPlcSurfaces15Settings
+      summary: Export plc-surfaces15 settings.
+      description: Export plc-surfaces15 settings.
+      tags: [pmo]
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: project, in: query, required: false, schema: {type: string}}
+      responses:
+        '200':
+          description: The exported plc-surfaces15 settings.
+          content: {application/json: {schema: {type: object, additionalProperties: true}}}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /pmo/plc-surfaces/records:
+    get:
+      operationId: listPlcSurfaces15Records
+      summary: List scoped plc-surfaces15 records for one item (PLC-126..PLC-140).
+      description: List scoped plc-surfaces15 records for one item (PLC-126..PLC-140).
+      tags: [pmo]
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: item, in: query, required: true, schema: {type: string, enum: [PLC-126, PLC-127, PLC-128, PLC-129, PLC-130, PLC-131, PLC-132, PLC-133, PLC-134, PLC-135, PLC-136, PLC-137, PLC-138, PLC-139, PLC-140]}}
+        - {name: kind, in: query, required: false, schema: {type: string}}
+        - {name: status, in: query, required: false, schema: {type: string}}
+      responses:
+        '200':
+          description: The scoped records.
+          content: {application/json: {schema: {type: object, additionalProperties: true}}}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    post:
+      operationId: createPlcSurfaces15Record
+      summary: Create or update a scoped plc-surfaces15 record (idempotent by key).
+      description: Create or update a scoped plc-surfaces15 record (idempotent by key).
+      tags: [pmo]
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [item, kind]
+              properties:
+                item: {type: string, enum: [PLC-126, PLC-127, PLC-128, PLC-129, PLC-130, PLC-131, PLC-132, PLC-133, PLC-134, PLC-135, PLC-136, PLC-137, PLC-138, PLC-139, PLC-140]}
+                kind: {type: string, minLength: 1, maxLength: 64}
+                id: {type: string, format: uuid}
+                title: {type: string, maxLength: 300}
+                payload: {type: object, additionalProperties: true}
+                links:
+                  type: array
+                  maxItems: 50
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [type, id]
+                    properties:
+                      type: {type: string, minLength: 1, maxLength: 64}
+                      id: {type: string, minLength: 1, maxLength: 128}
+                project: {type: string, minLength: 2, maxLength: 32}
+                region: {type: integer, minimum: 1}
+                status: {type: string, maxLength: 32}
+                idempotencyKey: {type: string, maxLength: 128}
+                dueAt: {type: string, format: date-time}
+      responses:
+        '201':
+          description: The saved record.
+          content: {application/json: {schema: {type: object, additionalProperties: true}}}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /pmo/plc-surfaces/records/{id}/transition:
+    post:
+      operationId: transitionPlcSurfaces15Record
+      summary: Transition a scoped plc-surfaces15 record with a reason (audited).
+      description: Transition a scoped plc-surfaces15 record with a reason (audited).
+      tags: [pmo]
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [to, reason]
+              properties:
+                to: {type: string, minLength: 1, maxLength: 32}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+                patch: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: The transitioned record.
+          content: {application/json: {schema: {type: object, additionalProperties: true}}}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /pmo/plc-surfaces/tick:
+    post:
+      operationId: tickPlcSurfaces15
+      summary: Run the plc-surfaces15 background trigger tick (outbox dispatch and escalation).
+      description: Run the plc-surfaces15 background trigger tick (outbox dispatch and escalation).
+      tags: [pmo]
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: The tick result.
+          content: {application/json: {schema: {type: object, additionalProperties: true}}}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /pmo/plc-surfaces/run:
+    post:
+      operationId: runPlcSurfaces15
+      summary: Run one typed plc-surfaces15 operation (PLC-126..PLC-140) and persist its scoped record.
+      description: One typed operation per item; permissions are the real grid per item module and scope is server-derived, never taken from the request body.
+      tags: [pmo]
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [op]
+              properties:
+                op: {type: string, minLength: 1, maxLength: 64}
                 body: {type: object, additionalProperties: true}
       responses:
         '200':
@@ -81866,3 +82269,43 @@ components:
         open_next_actions:
           type: integer
           minimum: 0
+    PlcRequirementTraceInput:
+      type: object
+      additionalProperties: false
+      required: [projectId, requirementId, requirementCode, version, approved]
+      properties:
+        projectId: {type: string}
+        requirementId: {type: string}
+        requirementCode: {type: string}
+        version: {type: integer, minimum: 1, maximum: 100000}
+        approved: {type: boolean}
+        approvalDecisionId: {type: string}
+        stageCode: {type: string}
+        gateKey: {type: string}
+        wbsPackageCode: {type: string}
+        taskIds: {type: array, items: {type: string}}
+        evidence:
+          type: array
+          maxItems: 512
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, kind, requirementVersion, pinnedVersion, status]
+            properties:
+              id: {type: string}
+              kind: {type: string, enum: [test, document, inspection, record]}
+              requirementVersion: {type: integer, minimum: 1, maximum: 100000}
+              pinnedVersion: {type: integer, minimum: 1, maximum: 100000}
+              status: {type: string, enum: [verified, pending, failed, expired]}
+        acceptanceDecision:
+          type: [object, 'null']
+          additionalProperties: false
+          required: [id, requirementVersion, verdict, deciderId, decidedAt]
+          properties:
+            id: {type: string}
+            requirementVersion: {type: integer, minimum: 1, maximum: 100000}
+            verdict: {type: string, enum: [accepted, accepted_with_conditions, rejected]}
+            deciderId: {type: string}
+            decidedAt: {type: string}
+        changeRequestId: {type: string}
+        configurationBaseline: {type: object, additionalProperties: {type: [number, string]}}

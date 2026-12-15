@@ -6115,6 +6115,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pmo/stage-gates/assurance/assess": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Assess gate assurance, the decision register and evidence-pack completeness (11620)
+         * @description Compute-only over caller-supplied records; writes nothing. Independent-assurer checks, assurance coverage, unified decision shape errors, gate analytics and evidence-pack completeness.
+         */
+        post: operations["assessStageGateAssurance"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/connect-presence": {
         parameters: {
             query?: never;
@@ -21607,6 +21627,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pmo/plc/trace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The requirement trace, charter and handover reference (topics 1/3/4/5/6/10, carrier
+         * @description Read-only catalogue of the trace chain, generated charter and handover/closure topics with their locked guards. Writes nothing.
+         */
+        get: operations["getPlcTrace"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/plc/trace/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Plan a requirement trace, version change, generated charter or handover/closure decision (carrier
+         * @description Compute-only by default; settings come from the stored plc28 hierarchy and locked guards cannot be relaxed. With persist=true the run is saved through the existing plc28 record doors under the real module.action grid and an optional recipient is notified through the unified centre.
+         */
+        post: operations["planPlcTrace"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pmo/plc32/surface": {
         parameters: {
             query?: never;
@@ -21769,6 +21829,174 @@ export interface paths {
          * @description Approval never activates, expiry is never approval, AI proposes only and applies to an internal draft with two keys, a critical NCR blocks the gate, one notification per recipient/root/channel/template, and an emergency stop is fully audited with compensation.
          */
         post: operations["runPlc32"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/plc-surfaces/surface": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * PLC surfaces15 persisted surface (PLC-126..PLC-140, carrier
+         * @description Stored hierarchical settings, scoped records, typed operations and locked guards. Items are exactly PLC-126..PLC-140 with their permission modules; scope and permissions are server-derived and a request body never widens scope.
+         */
+        get: operations["getPlcSurfaces15Surface"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/plc-surfaces/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Resolved and effective plc-surfaces15 settings (PLC-126..PLC-140).
+         * @description Resolved and effective plc-surfaces15 settings (PLC-126..PLC-140).
+         */
+        get: operations["getPlcSurfaces15Settings"];
+        /**
+         * Save a plc-surfaces15 settings layer with a reason (audited).
+         * @description Save a plc-surfaces15 settings layer with a reason (audited).
+         */
+        put: operations["savePlcSurfaces15Settings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/plc-surfaces/settings/rollback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Roll back a plc-surfaces15 settings layer to a stored version (audited).
+         * @description Roll back a plc-surfaces15 settings layer to a stored version (audited).
+         */
+        post: operations["rollbackPlcSurfaces15Settings"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/plc-surfaces/settings/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export plc-surfaces15 settings.
+         * @description Export plc-surfaces15 settings.
+         */
+        get: operations["exportPlcSurfaces15Settings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/plc-surfaces/records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List scoped plc-surfaces15 records for one item (PLC-126..PLC-140).
+         * @description List scoped plc-surfaces15 records for one item (PLC-126..PLC-140).
+         */
+        get: operations["listPlcSurfaces15Records"];
+        put?: never;
+        /**
+         * Create or update a scoped plc-surfaces15 record (idempotent by key).
+         * @description Create or update a scoped plc-surfaces15 record (idempotent by key).
+         */
+        post: operations["createPlcSurfaces15Record"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/plc-surfaces/records/{id}/transition": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Transition a scoped plc-surfaces15 record with a reason (audited).
+         * @description Transition a scoped plc-surfaces15 record with a reason (audited).
+         */
+        post: operations["transitionPlcSurfaces15Record"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/plc-surfaces/tick": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run the plc-surfaces15 background trigger tick (outbox dispatch and escalation).
+         * @description Run the plc-surfaces15 background trigger tick (outbox dispatch and escalation).
+         */
+        post: operations["tickPlcSurfaces15"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/plc-surfaces/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run one typed plc-surfaces15 operation (PLC-126..PLC-140) and persist its scoped record.
+         * @description One typed operation per item; permissions are the real grid per item module and scope is server-derived, never taken from the request body.
+         */
+        post: operations["runPlcSurfaces15"];
         delete?: never;
         options?: never;
         head?: never;
@@ -65306,6 +65534,39 @@ export interface components {
             } | null;
             open_next_actions: number;
         };
+        PlcRequirementTraceInput: {
+            projectId: string;
+            requirementId: string;
+            requirementCode: string;
+            version: number;
+            approved: boolean;
+            approvalDecisionId?: string;
+            stageCode?: string;
+            gateKey?: string;
+            wbsPackageCode?: string;
+            taskIds?: string[];
+            evidence?: {
+                id: string;
+                /** @enum {string} */
+                kind: "test" | "document" | "inspection" | "record";
+                requirementVersion: number;
+                pinnedVersion: number;
+                /** @enum {string} */
+                status: "verified" | "pending" | "failed" | "expired";
+            }[];
+            acceptanceDecision?: {
+                id: string;
+                requirementVersion: number;
+                /** @enum {string} */
+                verdict: "accepted" | "accepted_with_conditions" | "rejected";
+                deciderId: string;
+                decidedAt: string;
+            } | null;
+            changeRequestId?: string;
+            configurationBaseline?: {
+                [key: string]: number | string;
+            };
+        };
     };
     responses: {
         /** @description Malformed request. */
@@ -75180,6 +75441,66 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StageGateMaturity"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    assessStageGateAssurance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    assurance?: {
+                        gate_key: string;
+                        criterion_key: string;
+                        submitted_by: string;
+                        assured_by: string | null;
+                        assured_at: string | null;
+                        /** @enum {string|null} */
+                        outcome: "assured" | "assured_with_conditions" | "not_assured" | null;
+                        conditions: string | null;
+                    }[];
+                    decisions?: {
+                        id: string;
+                        /** @enum {string} */
+                        kind: "gate" | "waiver" | "reprioritization" | "investment" | "other";
+                        subject_key: string;
+                        decided_by: string;
+                        decided_at: string;
+                        /** @enum {string} */
+                        outcome: "approved" | "approved_with_conditions" | "rejected" | "deferred";
+                        rationale: string;
+                        evidence_links: string[];
+                        conditions: string | null;
+                    }[];
+                    evidence?: {
+                        key: string;
+                        required: boolean;
+                        present: boolean;
+                        hash: string | null;
+                    }[];
+                    today?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The assurance assessment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -102580,6 +102901,116 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    getPlcTrace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The PLC trace reference. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    planPlcTrace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    operation: "assess_trace" | "version_change" | "generated_charter" | "handover_closure";
+                    trace?: components["schemas"]["PlcRequirementTraceInput"];
+                    traces?: components["schemas"]["PlcRequirementTraceInput"][];
+                    newVersion?: number;
+                    changeRequestId?: string;
+                    changeApproved?: boolean;
+                    charter?: {
+                        projectId: string;
+                        projectCode: string;
+                        title: string;
+                        ownerId?: string;
+                        scopeIn?: string[];
+                        scopeOut?: string[];
+                        stageCode: string;
+                        lifecycleVersion: number;
+                        decisionPackFingerprint: string;
+                        /** @enum {string} */
+                        feasibilityVerdict?: "continue" | "modify" | "stop";
+                        feasibilityJustification?: string;
+                        budgetRef?: string;
+                        contractRef?: string;
+                        targetDates?: {
+                            [key: string]: string;
+                        };
+                        requirementCodes?: string[];
+                    };
+                    projectId?: string;
+                    operationalGoLive?: {
+                        evidenceId: string;
+                        date: string;
+                        operationsOwnerId?: string;
+                    } | null;
+                    technicalAcceptance?: {
+                        evidenceId: string;
+                        date: string;
+                        decisionId: string;
+                    } | null;
+                    openConditions?: {
+                        id: string;
+                        ownerId: string;
+                        dueAt: string;
+                    }[];
+                    liveExceptions?: {
+                        id: string;
+                        kind: string;
+                        expiresAt: string;
+                    }[];
+                    benefitsFollowUp?: {
+                        ownerId: string;
+                        reviewDate: string;
+                    } | null;
+                    persist?: boolean;
+                    project?: string;
+                    /** Format: uuid */
+                    notifyRecipientId?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The trace plan decision. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     getPlc32Surface: {
         parameters: {
             query?: {
@@ -102878,6 +103309,330 @@ export interface operations {
                 "application/json": {
                     op: string;
                     body: {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description The operation result with its record id. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPlcSurfaces15Surface: {
+        parameters: {
+            query?: {
+                project?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The plc-surfaces15 surface. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getPlcSurfaces15Settings: {
+        parameters: {
+            query?: {
+                project?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The plc-surfaces15 settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    savePlcSurfaces15Settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    scope: "global" | "tenant" | "project" | "role" | "user";
+                    scopeId?: string;
+                    value: {
+                        [key: string]: unknown;
+                    };
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The saved settings layer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    rollbackPlcSurfaces15Settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    scope: "global" | "tenant" | "project" | "role" | "user";
+                    scopeId?: string;
+                    toVersion: number;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The rolled-back settings layer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    exportPlcSurfaces15Settings: {
+        parameters: {
+            query?: {
+                project?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The exported plc-surfaces15 settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listPlcSurfaces15Records: {
+        parameters: {
+            query: {
+                item: "PLC-126" | "PLC-127" | "PLC-128" | "PLC-129" | "PLC-130" | "PLC-131" | "PLC-132" | "PLC-133" | "PLC-134" | "PLC-135" | "PLC-136" | "PLC-137" | "PLC-138" | "PLC-139" | "PLC-140";
+                kind?: string;
+                status?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The scoped records. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    createPlcSurfaces15Record: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    item: "PLC-126" | "PLC-127" | "PLC-128" | "PLC-129" | "PLC-130" | "PLC-131" | "PLC-132" | "PLC-133" | "PLC-134" | "PLC-135" | "PLC-136" | "PLC-137" | "PLC-138" | "PLC-139" | "PLC-140";
+                    kind: string;
+                    /** Format: uuid */
+                    id?: string;
+                    title?: string;
+                    payload?: {
+                        [key: string]: unknown;
+                    };
+                    links?: {
+                        type: string;
+                        id: string;
+                    }[];
+                    project?: string;
+                    region?: number;
+                    status?: string;
+                    idempotencyKey?: string;
+                    /** Format: date-time */
+                    dueAt?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The saved record. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    transitionPlcSurfaces15Record: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    to: string;
+                    reason: string;
+                    patch?: {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description The transitioned record. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    tickPlcSurfaces15: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The tick result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    runPlcSurfaces15: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    op: string;
+                    body?: {
                         [key: string]: unknown;
                     };
                 };

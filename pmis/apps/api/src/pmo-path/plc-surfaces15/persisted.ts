@@ -43,6 +43,9 @@ export const PLC15_ITEM_MODULE: Record<string, string> = {
   "PLC-139": "reports",
   "PLC-140": "audit"
 };
+/** The one item definition for the surface: exactly PLC-126..PLC-140, derived
+ * from the permission-module map so definition, permissions and display agree. */
+export const PLC15_ITEMS: readonly string[] = Object.keys(PLC15_ITEM_MODULE);
 export const plc15Module = (item: string): string => PLC15_ITEM_MODULE[item] ?? 'deliverables';
 
 const ACTIONS: DbAction[] = ['view', 'create', 'edit', 'delete', 'approve', 'export', 'view_audit', 'administer'];

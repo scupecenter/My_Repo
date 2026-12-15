@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PLC15_OPS, runPlc15 } from '../src/pmo-path/plc-surfaces15/surfaces15.dispatch';
+import { PLC15_ITEMS, PLC15_ITEM_MODULE, plc15Module } from '../src/pmo-path/plc-surfaces15/persisted';
 
 /** Acceptance: PLC-126..PLC-140 decisions, one typed operation per item. */
 function fakeStore(seed: Array<Record<string, unknown>> = []) {
@@ -38,6 +39,13 @@ describe('plc surfaces15 slice', () => {
   it('covers exactly PLC-126..PLC-140, one operation each', () => {
     expect(PLC15_OPS.map((o) => o.item)).toEqual(
       Array.from({ length: 15 }, (_, i) => `PLC-${126 + i}`));
+  });
+  it('one item definition: service items, permission modules and dispatch agree', () => {
+    const expected = Array.from({ length: 15 }, (_, i) => `PLC-${126 + i}`);
+    expect([...PLC15_ITEMS]).toEqual(expected);
+    expect(Object.keys(PLC15_ITEM_MODULE)).toEqual(expected);
+    expect(PLC15_OPS.map((o) => o.item)).toEqual(expected);
+    for (const item of expected) expect(plc15Module(item)).toBe(PLC15_ITEM_MODULE[item]);
   });
   it('PLC-126 locked higher level cannot be relaxed; conflict blocks', async () => {
     expect((await run('settings-catalogue', { category: 'gates', lockedHigher: true, attemptedRelax: true })).decision)
