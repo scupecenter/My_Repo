@@ -11,7 +11,7 @@ import { oneParam, Query } from '../common/query';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { MODULES } from '../permissions/catalogue';
-import { accountStatus } from '../workflow/task-view.service';
+import { accountStatus } from '../documents/task-view.service';
 
 const reason = z.string().trim().min(3).max(1000);
 const code = z.string().trim().min(1).max(60);

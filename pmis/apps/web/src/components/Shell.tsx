@@ -5,14 +5,16 @@ import * as Popover from '@radix-ui/react-popover';
 import { AutoHints } from './AutoHints';
 import { PageTitle } from './PageTitle';
 import { useQueryClient } from '@tanstack/react-query';
-import { WhatsNewDot } from '@/pages/WhatsNew';
-import { BookOpen, Download, GraduationCap, ShieldAlert, Palette, Sparkles, Plus, Menu, Moon, PanelLeftClose, PanelLeftOpen, Pin, PinOff, Search, Sun, LogOut, Lock, UserRound, X } from 'lucide-react';
+import { WhatsNewDot } from './WhatsNewDot';
+import { BookOpen, Download, GraduationCap, MessagesSquare, ShieldAlert, Palette, Sparkles, Plus, Menu, Moon, PanelLeftClose, PanelLeftOpen, Pin, PinOff, Search, Sun, LogOut, Lock, UserRound, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { api } from '@/api/client';
+import { useKbSettings } from '@/api/knowledgeBase';
+import { ScreenHelp } from './ScreenHelp';
 import { useLogout, useMe, useNotifications, useSession } from '@/api/hooks';
-import { useMenuCounts, useUnreadTotal } from '@/api/msg';
+import { useMenuCounts, useMyPresence, usePresenceFeatures, usePresenceHeartbeat, useUnreadTotal } from '@/api/msg';
 import { useUiFeatures } from '@/api/uiFeatures';
 import { setRecentRecordsMax } from '@/lib/recordMemory';
 import { useTrainingMode, useUiIdentity } from '@/api/settings';
@@ -22,6 +24,8 @@ import { useFieldPwaSettings } from '@/api/fieldPwa';
 import { fieldPendingCount } from '@/lib/fieldOutbox';
 import { wipeFieldData } from '@/lib/fieldPwa';
 import { isAdmin } from '@/lib/perm';
+import { quickCreateItems, siteContext } from '@/lib/quickCreate';
+import { useRecordMemory } from '@/lib/recordMemory';
 import { applyLocale, applyTheme, currentLocale, currentTheme } from '@/i18n';
 import { HYBRID } from '@/lib/hybrid';
 import { UnsavedGuardProvider } from '@/lib/unsavedGuard';
@@ -37,8 +41,15 @@ import { CardSwipe } from './CardSwipe';
 import { RowActions } from './RowActions';
 import { RowQuick } from './RowHoverBar';
 import { NotificationBell } from './NotificationPanel';
+import { AskButton, AskContextBar, AskNavEntry, useAskGate } from './AskPanel';
+import { QalAccessLayer } from './QalAccessLayer';
+import { loadShortcutPrefs, matchesModShortcut } from '@/lib/shortcuts';
+import { ProjectSwitcher } from './ProjectSwitcher';
+import { useProjectPickerRedirect } from '@/api/projects';
 import { ShortcutsHelp } from './ShortcutsHelp';
 import { Avatar } from './Avatar';
+import { PresenceDot } from './PresenceDot';
+import { PresenceMenu } from './PresenceMenu';
 import { QuickTour } from './QuickTour';
 import { NavGadgets } from './NavGadgets';
 import { useFocusMode } from '@/lib/navGadgets';
@@ -77,10 +88,15 @@ function ShellFrame() {
   const { t } = useTranslation();
   const toast = useToast();
   const me = useMe(true);
+  // 8072: the presence door gates the top-bar dot and the menu; the heartbeat marks me active while it is on.
+  const presenceFeatures = usePresenceFeatures();
+  const myPresence = useMyPresence(me.data?.user.id, presenceFeatures.data?.enabled === true);
+  usePresenceHeartbeat();
   const notes = useNotifications(true);
   const session = useSession();
   const nav = useNavigate();
   const loc = useLocation();
+  useProjectPickerRedirect(!!me.data, loc.pathname, nav);
   const qc = useQueryClient();
   const [focus] = useFocusMode();
   const logout = useLogout();
@@ -105,7 +121,16 @@ function ShellFrame() {
   const [exp, setExp] = useState(false);
 
   useEffect(() => {
-    const h = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setPalette(true); } };
+    const h = (e: KeyboardEvent) => {
+      const prefs = loadShortcutPrefs();
+      if (!prefs.enabled || !matchesModShortcut(e, prefs.paletteKey, false)) return;
+      e.preventDefault();
+      // Ctrl/Cmd+<paletteKey>: command palette/search (personal shortcut
+      // prefs). The one Ask shortcut (admin-configured in
+      // ask.features.experience.visibility) is owned by the one Ask entry
+      // in AskPanel — never a second handler here.
+      setPalette(true);
+    };
     window.addEventListener('keydown', h);
     return () => window.removeEventListener('keydown', h);
   }, []);
@@ -126,8 +151,8 @@ function ShellFrame() {
   }, [ident.data]);
   const logo: { version: number } | null = ident.data ? (ident.data.logo?.enabled ? { version: ident.data.logo.version } : null) : loadPref(LOGO_KEY, null);
   const brandMark = logo
-    ? <img src={`${API_BASE}/ui/assets/logo?v=${logo.version}`} alt="" data-testid="sidebar-logo" className="h-8 w-8 shrink-0 rounded-md object-contain" />
-    : <span className="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-accent text-accentInk">G</span>;
+    ? <img src={`${API_BASE}/ui/assets/logo?v=${logo.version}`} alt="" data-testid="sidebar-logo" className="primer-shell-brand-mark h-8 w-8 shrink-0 object-contain" />
+    : <span className="primer-shell-brand-mark grid h-8 w-8 shrink-0 place-items-center bg-accent text-accentInk">G</span>;
   useEffect(() => { if (userAppearance) applyAppearance(userAppearance); }, [userAppearance]);
 
   // 0242 (proposal item 4): the personal sidebar of the profile. The pins of a browser that had them only locally
@@ -169,10 +194,16 @@ function ShellFrame() {
   const inPeople = PEOPLE_TABS.some((p) => loc.pathname === p.to || loc.pathname.startsWith(`${p.to}/`));
   // Field mode (0411): its menu entry shows only while a System Admin has turned it on
   const fieldOn = useFieldPwaSettings().enabled;
+  const kbOn = !!useKbSettings().data?.enabled;
   // Document templates: the same condition as the Templates tab of the Library (the server's can_configure)
   const libTemplates = useLibraryForms().data?.can_configure === true;
+  // The Ask side-menu entry and its command-palette entry share the ONE Ask
+  // gate (ask.features on, Ask module present, visibility show and not an
+  // excluded surface, `ai` view role permission inside membership scope);
+  // the gate fails closed while any read is pending or in error.
+  const askOn = useAskGate().visible;
   const timeOn = useTimeTrackingSettings().enabled;
-  const sideItems = visibleNavItems(me.data).filter((n) => (n.key !== 'field' || fieldOn) && (n.key !== 'library.templates' || libTemplates) && (n.key !== 'timesheet' || timeOn));
+  const sideItems = visibleNavItems(me.data).filter((n) => (n.key !== 'field' || fieldOn) && (n.key !== 'knowledge_base' || kbOn) && (n.key !== 'library.templates' || libTemplates) && (n.key !== 'timesheet' || timeOn) && (n.key !== 'ask' || askOn));
   const ff = useUiFeatures().field_first;
   // the Field page has its own bottom tabs (tasks, snags, queue), so the shell bar steps aside there instead of stacking on it
   const barOn = !!ff?.tab_bar && loc.pathname !== '/field' && !loc.pathname.startsWith('/field/');
@@ -180,7 +211,7 @@ function ShellFrame() {
   useEffect(() => { if (barOn) document.documentElement.setAttribute('data-tabbar', ''); else document.documentElement.removeAttribute('data-tabbar'); return () => document.documentElement.removeAttribute('data-tabbar'); }, [barOn]);
   // the search box follows the personal menu: screens the person hid are left out unless they turned on "also search hidden screens" (Profile, My sidebar)
   const paletteAll = loadPref<boolean>(PALETTE_HIDDEN_KEY, false) === true;
-  const paletteItems = (paletteAll ? permittedNavItems(me.data) : withoutHidden(permittedNavItems(me.data), side)).filter((n) => (n.key !== 'field' || fieldOn) && (n.key !== 'library.templates' || libTemplates) && (n.key !== 'timesheet' || timeOn));
+  const paletteItems = (paletteAll ? permittedNavItems(me.data) : withoutHidden(permittedNavItems(me.data), side)).filter((n) => (n.key !== 'field' || fieldOn) && (n.key !== 'library.templates' || libTemplates) && (n.key !== 'timesheet' || timeOn) && (n.key !== 'ask' || askOn));
   const pending = notes.data?.unread_count ?? 0;
   const current = inPeople ? NAV.find((n) => n.key === 'admin.users') : isDataHubPath(loc.pathname) ? NAV.find((n) => n.key === 'data_hub') : [...NAV].sort((a, b) => b.to.length - a.to.length).find((n) => loc.pathname.startsWith(n.to));
   // saved on the server (PATCH /me/preferences, 0.15.42); the cached /me is updated so the effects above do not switch it back
@@ -226,7 +257,7 @@ function ShellFrame() {
   const view = siteSub?.get('view') ?? null;
   const groupFirst = current ? sideItems.find((i) => i.group === current.group) : undefined;
   const brand = (
-    <div className="flex items-center gap-2 px-4 py-4 font-bold">
+    <div className="primer-shell-brand flex items-center gap-2 px-4 py-3 font-bold">
       {brandMark}{!rail && product}
       {!rail && <button className="btn ms-auto hidden min-h-8 min-w-8 md:inline-flex" data-testid="sidebar-pin" aria-pressed={!auto} aria-label={t(auto ? 'nav.pin_menu' : 'nav.autohide_menu')} title={t(auto ? 'nav.pin_menu' : 'nav.autohide_menu')} onClick={togglePin}>{auto ? <PinOff size={16} aria-hidden /> : <Pin size={16} aria-hidden />}</button>}
     </div>
@@ -261,7 +292,7 @@ function ShellFrame() {
       <aside ref={asideRef} data-testid="sidebar" data-auto={auto ? 'true' : 'false'} aria-label={t('nav.sidebar_label')} style={{ width: rail ? 56 : width }}
         onPointerDown={auto ? (e) => { if (e.pointerType === 'touch') setHover(true); } : undefined} onMouseEnter={auto ? () => setHover(true) : undefined} onMouseLeave={auto ? () => setHover(false) : undefined}
         onFocus={auto ? () => setHover(true) : undefined} onBlur={auto ? (e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setHover(false); } : undefined}
-        className={`side-scope ${auto ? 'fixed start-0 z-40' : 'sticky'} top-0 hidden h-screen shrink-0 flex-col border-e border-line bg-side md:flex`}>
+        className={`primer-sidebar side-scope ${auto ? 'fixed start-0 z-40' : 'sticky'} top-0 hidden h-screen shrink-0 flex-col md:flex`}>
         {brand}
         <SidebarBody items={sideItems} compact={rail} unread={unread} alerts={alerts} counts={counts} activeKey={activeKey} side={side} onPinsChange={savePins} />
         {/* the sample-data label only in the pure mock build (P0 of the 2026-11-17 audit: it also showed against the real server) */}
@@ -272,23 +303,24 @@ function ShellFrame() {
       {drawer && (
         <div className="fixed inset-0 z-50 md:hidden" data-testid="sidebar-drawer-root">
           <button className="absolute inset-0 bg-scrim" aria-label={t('nav.close_menu')} tabIndex={-1} onClick={() => setDrawer(false)} />
-          <div role="dialog" aria-modal="true" aria-label={t('nav.sidebar_label')} data-testid="sidebar-drawer" className="absolute inset-y-0 start-0 flex w-72 max-w-[85vw] flex-col border-e border-line bg-card">
+          <div role="dialog" aria-modal="true" aria-label={t('nav.sidebar_label')} data-testid="sidebar-drawer" className="primer-drawer side-scope absolute inset-y-0 start-0 flex w-72 max-w-[85vw] flex-col">
             <div className="flex items-center justify-between pe-2">
-              <div className="flex items-center gap-2 px-4 py-4 font-bold">{brandMark}{product}</div>
+              <div className="primer-shell-brand flex flex-1 items-center gap-2 px-4 py-3 font-bold">{brandMark}{product}</div>
               <button ref={closeRef} className="btn min-h-11 min-w-11" data-testid="drawer-close" aria-label={t('nav.close_menu')} onClick={() => setDrawer(false)}><X size={16} aria-hidden /></button>
             </div>
             <SidebarBody items={sideItems} compact={false} unread={unread} alerts={alerts} counts={counts} activeKey={activeKey} onNavigate={() => setDrawer(false)} side={side} onPinsChange={savePins} />
+            {!barOn && <AskNavEntry variant="drawer" />}
           </div>
         </div>
       )}
       <div className="min-w-0 flex-1">
         <TrainingBanner />
-        <MfaBanner />
-        {!focus && <header className="sticky top-0 z-30 flex flex-wrap items-center gap-2 border-b border-line bg-card px-4 py-2">
+         <MfaBanner />
+        {!focus && <header data-testid="topbar" className="primer-topbar sticky top-0 z-30 flex flex-wrap items-center gap-2 px-4 py-2">
           <button className="btn min-h-11 min-w-11 md:hidden" data-testid="topbar-menu" aria-label={t('nav.open_menu')} aria-expanded={drawer} onClick={() => setDrawer(true)}><Menu size={16} aria-hidden /></button>
           <button className="btn hidden md:inline-flex" data-testid="topbar-collapse" aria-label={t(compact ? 'nav.full_menu' : 'nav.icons_only')} title={t(compact ? 'nav.full_menu' : 'nav.icons_only')} aria-pressed={compact} onClick={toggleCompact}>{compact ? <PanelLeftOpen size={16} aria-hidden className="rtl:-scale-x-100" /> : <PanelLeftClose size={16} aria-hidden className="rtl:-scale-x-100" />}</button>
           <TrainingPill />
-          <nav aria-label="breadcrumb" data-testid="breadcrumb" className="min-w-0 text-sm text-mute">
+          <nav aria-label="breadcrumb" data-testid="breadcrumb" className="primer-breadcrumb min-w-0 text-sm text-mute">
             <ol className="flex flex-wrap items-center gap-1">
               <li><Link className="hover:text-ink" to="/my-work">{product}</Link></li>
               {current && groupFirst && t(`nav.group_${current.group}`) !== t(`nav.${current.key}`) && <li className="flex gap-1"><span aria-hidden>/</span><Link className="hover:text-ink" to={groupFirst.to}>{t(`nav.group_${current.group}`)}</Link></li>}
@@ -298,32 +330,49 @@ function ShellFrame() {
               {current && (view || stream) && <li className="flex gap-1"><span aria-hidden>/</span><b className="text-ink" aria-current="page" data-testid="breadcrumb-sub">{stream && !view ? t(`stream.${stream}`, { defaultValue: stream }) : view}</b></li>}
             </ol>
           </nav>
+          <AskButton slot="header_start" />
           <div className="flex-1" />
-          <button className="btn min-w-60 justify-start font-normal text-mute" data-testid="topbar-search" onClick={() => setPalette(true)}>
-            <Search size={16} /><span className="flex-1 text-start">{t('top.search')}</span><kbd className="mono rounded border border-line px-1 text-xs">Ctrl K</kbd>
+          <button className="btn primer-topbar-search min-w-60 justify-start font-normal" data-testid="topbar-search" onClick={() => setPalette(true)}>
+            <Search size={16} /><span className="flex-1 text-start">{t('top.search')}</span><kbd className="mono px-1 text-xs">Ctrl K</kbd>
           </button>
           <button className="btn" data-testid="topbar-export" onClick={() => setExp(true)}><Download size={16} />{t('export.centre')}</button>
           <button className="btn" data-testid="topbar-lang" aria-label={`${t('top.language')}: ${lang === 'en' ? 'العربية' : 'English'}`} onClick={switchLang}>{lang === 'en' ? 'العربية' : 'English'}</button>
           <button className="btn" data-testid="topbar-theme" aria-label={t('top.theme')} onClick={switchTheme}>{theme === 'light' ? <Moon size={16} /> : <Sun size={16} />}</button>
+          <ProjectSwitcher />
+          <ScreenHelp />
           <QuickCreate me={me.data} allowed={allowed} />
+          {allowed.has('messages') && (
+            <Link to="/connect/chat" className="btn relative" data-testid="topbar-connect" aria-label={t('connect.title')} title={t('connect.title')}>
+              <MessagesSquare size={16} />
+              {unread > 0 && <span data-testid="topbar-connect-badge" aria-label={t('messages.unread_count', { count: unread })} className="absolute -end-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-accent px-0.5 text-[10px] text-accentInk">{unread}</span>}
+            </Link>
+          )}
+          <AskButton slot="header_end" />
+          <QalAccessLayer />
           <NotificationBell count={pending} />
           <Popover.Root>
             <Popover.Trigger asChild>
-              <button className="flex items-center gap-2 rounded-full border border-line px-2 py-1 text-sm" data-testid="topbar-user" title={t('top.account')}>
-                <Avatar name={me.data?.user.display_name} size="sm" />
+              <button className="primer-topbar-user flex items-center gap-2 px-2 py-1 text-sm" data-testid="topbar-user" title={t('top.account')}>
+                <span className="relative inline-flex">
+                  <Avatar name={me.data?.user.display_name} size="sm" />
+                  {presenceFeatures.data?.enabled === true && myPresence.data?.[me.data?.user.id ?? ''] && (
+                    <PresenceDot show presence={myPresence.data[me.data!.user.id]} className="absolute -bottom-0.5 -end-0.5" />
+                  )}
+                </span>
                 {me.data?.user.display_name}
               </button>
             </Popover.Trigger>
             <Popover.Portal>
-              <Popover.Content align="end" sideOffset={6} data-testid="user-menu" className={`card z-50 ${MENU_W} p-2`}>
-                <Popover.Close asChild><button className="btn w-full justify-start" data-testid="user-menu-profile" onClick={() => nav('/profile')}><UserRound size={14} />{t('top.my_profile')}</button></Popover.Close>
-                <Popover.Close asChild><button className="btn w-full justify-start" data-testid="user-menu-whats-new" onClick={() => nav('/whats-new')}><Sparkles size={14} />{t('top.whats_new')}<WhatsNewDot /></button></Popover.Close>
-                <Popover.Close asChild><button className="btn w-full justify-start" data-testid="user-menu-guide" onClick={() => nav('/guide')}><BookOpen size={14} />{t('top.guide')}</button></Popover.Close>
-                <Popover.Close asChild><button className="btn w-full justify-start" data-testid="user-menu-appearance" onClick={() => nav('/profile#pf-brand')}><Palette size={14} />{t('top.appearance')}</button></Popover.Close>
+              <Popover.Content align="end" sideOffset={6} data-testid="user-menu" className={`primer-menu z-50 ${MENU_W}`}>
+                <PresenceMenu />
+                <Popover.Close asChild><button className="btn primer-menu-item" data-testid="user-menu-profile" onClick={() => nav('/profile')}><UserRound size={14} />{t('top.my_profile')}</button></Popover.Close>
+                <Popover.Close asChild><button className="btn primer-menu-item" data-testid="user-menu-whats-new" onClick={() => nav('/whats-new')}><Sparkles size={14} />{t('top.whats_new')}<WhatsNewDot /></button></Popover.Close>
+                <Popover.Close asChild><button className="btn primer-menu-item" data-testid="user-menu-guide" onClick={() => nav('/guide')}><BookOpen size={14} />{t('top.guide')}</button></Popover.Close>
+                <Popover.Close asChild><button className="btn primer-menu-item" data-testid="user-menu-appearance" onClick={() => nav('/profile#pf-brand')}><Palette size={14} />{t('top.appearance')}</button></Popover.Close>
                 {session.data?.auth_method === 'local'
-                  ? <Popover.Close asChild><button className="btn w-full justify-start" data-testid="user-menu-change-password" onClick={() => nav('/change-password')}><Lock size={14} />{t('top.change_password')}</button></Popover.Close>
+                  ? <Popover.Close asChild><button className="btn primer-menu-item" data-testid="user-menu-change-password" onClick={() => nav('/change-password')}><Lock size={14} />{t('top.change_password')}</button></Popover.Close>
                   : <p className="p-2 text-sm text-mute">{t('top.no_password')}</p>}
-                <Popover.Close asChild><button className="btn mt-1 w-full justify-start border-t border-line" data-testid="user-menu-signout" onClick={() => { void (async () => { const n = await fieldPendingCount(me.data?.user.id); if (n > 0 && !window.confirm(t('field.signout_warn', { count: n }))) return; logout.mutate(undefined, { onSuccess: () => { void wipeFieldData(); void qc.invalidateQueries({ queryKey: ['session'] }); nav('/login'); } }); })(); }}><LogOut size={14} aria-hidden />{t('top.sign_out')}</button></Popover.Close>
+                <Popover.Close asChild><button className="btn primer-menu-item mt-1 border-t border-line" data-testid="user-menu-signout" onClick={() => { void (async () => { const n = await fieldPendingCount(me.data?.user.id); if (n > 0 && !window.confirm(t('field.signout_warn', { count: n }))) return; logout.mutate(undefined, { onSuccess: () => { void wipeFieldData(); void qc.invalidateQueries({ queryKey: ['session'] }); nav('/login'); } }); })(); }}><LogOut size={14} aria-hidden />{t('top.sign_out')}</button></Popover.Close>
               </Popover.Content>
             </Popover.Portal>
           </Popover.Root>
@@ -332,11 +381,11 @@ function ShellFrame() {
         <RouteAnnouncer />
         <AutoHints />
         <PageTitle />
-        <main id="main-content" tabIndex={-1} data-testid="main-content" className={`p-6 outline-none ${barOn ? 'pb-24 md:pb-6' : ''}`}><Outlet context={{ items: sideItems }} /></main>
+        <main id="main-content" tabIndex={-1} data-testid="main-content" className={`p-6 outline-none ${barOn ? 'pb-24 md:pb-6' : ''}`}><AskContextBar /><Outlet context={{ items: sideItems }} /></main>
       </div>
       <NavGadgets />
       {ff?.pull_refresh && <PullToRefresh />}
-      {barOn && <BottomTabBar items={sideItems} onMore={() => setDrawer(true)} middle={ff.one_hand ? <QuickCreate me={me.data} allowed={allowed} /> : undefined} />}
+      {barOn && <BottomTabBar items={sideItems} onMore={() => setDrawer(true)} middle={ff.one_hand ? <QuickCreate me={me.data} allowed={allowed} /> : undefined} ask={<AskNavEntry variant="tabbar" />} />}
       <ExportDialog open={exp} onClose={() => setExp(false)} />
       <ShortcutsHelp />
       <RowActions />
@@ -352,13 +401,9 @@ function ShellFrame() {
 function QuickCreate({ me, allowed }: { me: ReturnType<typeof useMe>['data']; allowed: Set<string> }) {
   const { t } = useTranslation();
   const nav = useNavigate();
-  const canSite = isAdmin(me) || !!me?.effective.grants.some((g) => g.module_key === 'sites' && (g.action as string) === 'create');
-  const items = [
-    canSite ? { key: 'site', to: '/sites/new', label: t('top.qc_site') } : null,
-    allowed.has('status_updates') ? { key: 'status', to: '/status-updates', label: t('top.qc_status') } : null,
-    allowed.has('messages') ? { key: 'message', to: '/messages', label: t('top.qc_message') } : null,
-    allowed.has('absence') ? { key: 'absence', to: '/absence', label: t('top.qc_absence') } : null,
-  ].filter((x): x is { key: string; to: string; label: string } => x !== null);
+  const loc = useLocation();
+  const mem = useRecordMemory();
+  const items = quickCreateItems(me, allowed, t, siteContext(loc.pathname, [...mem.pins, ...mem.recent]));
   if (items.length === 0) return null;
   // N-119: when only one thing is allowed, the + opens it directly (no menu with a single entry).
   if (items.length === 1) {
@@ -371,8 +416,8 @@ function QuickCreate({ me, allowed }: { me: ReturnType<typeof useMe>['data']; al
         <button className="btn" data-testid="topbar-quick-create" aria-label={t('top.quick_create')} title={t('top.quick_create')}><Plus size={16} /></button>
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Content align="end" sideOffset={6} data-testid="quick-create-menu" className={`card z-50 ${MENU_W} p-2`}>
-          {items.map((i) => <Popover.Close asChild key={i.key}><button className="btn w-full justify-start" data-testid={`qc-${i.key}`} onClick={() => nav(i.to)}><Plus size={14} />{i.label}</button></Popover.Close>)}
+        <Popover.Content align="end" sideOffset={6} data-testid="quick-create-menu" className={`primer-menu z-50 ${MENU_W}`}>
+          {items.map((i) => <Popover.Close asChild key={i.key}><button className="btn primer-menu-item" data-testid={`qc-${i.key}`} onClick={() => nav(i.to)}><Plus size={14} />{i.label}</button></Popover.Close>)}
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>

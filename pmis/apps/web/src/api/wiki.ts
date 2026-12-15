@@ -1,6 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type ApiError } from './client';
-import type { DocBlock } from '@/components/RichDocEditor';
+
+/**
+ * One rich-doc block (heading, paragraph, quote, list, checklist): the shape
+ * the API stores in `body` and the editor renders. Owned here, in the api
+ * layer, so api and mocks never import from components.
+ */
+export type DocBlock =
+  | { type: 'h1' | 'h2' | 'p' | 'quote'; text: string }
+  | { type: 'ul' | 'ol'; items: string[] }
+  | { type: 'check'; items: string[]; done: boolean[] };
 
 export type VerificationState = 'verified' | 'due_soon' | 'overdue' | 'unverified';
 

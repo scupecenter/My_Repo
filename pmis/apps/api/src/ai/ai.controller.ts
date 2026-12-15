@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, Put, Query, Res } from "@nestjs/common";
+import { Body, Controller, Get, Headers, HttpCode, Param, Post, Put, Query, Res } from "@nestjs/common";
 import type { Response } from "express";
 import type { AuthContext } from "../auth/auth.types";
 import { Auth } from "../auth/decorators";
@@ -27,6 +27,67 @@ export class AiController {
   @Put("settings/ai/key")
   async setKey(@Auth() auth: AuthContext, @Body() body: unknown): Promise<AiState> {
     return this.svc.setKey(auth, body);
+  }
+
+  @Post("settings/ai/test")
+  async test(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.testConnection(auth, body);
+  }
+
+  @Get("settings/ai/analytics")
+  async analytics(@Query("day") day: string | undefined) {
+    return this.svc.analytics(day);
+  }
+
+  @Post("settings/ai/eval")
+  @HttpCode(200)
+  async evalRun(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.evalRun(auth, body);
+  }
+
+  @Get("settings/ai/eval/reviews")
+  async evalReviews() {
+    return this.svc.evalReviews();
+  }
+
+  @Post("settings/ai/eval/reviews/:id/decision")
+  @HttpCode(200)
+  async evalReviewDecide(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
+    return this.svc.evalReviewDecide(auth, id, body);
+  }
+
+  @Get("settings/ai/knowledge")
+  async knowledge() {
+    return this.svc.knowledgeStatus();
+  }
+
+  @Get("settings/ai/feedback/candidates")
+  async feedbackCandidates() {
+    return this.svc.feedbackCandidates();
+  }
+
+  @Post("settings/ai/routing/simulate")
+  @HttpCode(200)
+  async routingSimulate(@Body() body: unknown) {
+    return this.svc.routingSimulate(body);
+  }
+
+  @Post("settings/ai/prompt-diff")
+  @HttpCode(200)
+  async promptDiff(@Body() body: unknown) {
+    return this.svc.promptVersionDiff(body);
+  }
+
+  @Post("settings/ai/automation/simulate")
+  @HttpCode(200)
+  async automationSimulate(@Body() body: unknown) {
+    return this.svc.automationSimulate(body);
+  }
+
+  @Post("ai/feedback")
+  @HttpCode(200)
+  async feedback(@Body() body: unknown) {
+    return this.svc.feedback(body);
   }
 
   @Get("settings/ai/calls")

@@ -8,7 +8,7 @@ import { DbService } from '../db/db.service';
 import { StorageJobsService } from '../documents/storage-jobs.service';
 import { JobsService } from '../jobs/jobs.service';
 import { IntegrityService } from '../logs/integrity.service';
-import { applyJobHours, JOB_HOUR_DEFAULTS, RUN_NOW_CODES, type RunNowCode } from './job-hours';
+import { applyJobHours, JOB_HOUR_DEFAULTS, RUN_NOW_CODES, type RunNowCode } from '../common/job-hours';
 import { jobHoursPutSchema, runNowSchema } from './schedules.schema';
 
 interface HoursJson {

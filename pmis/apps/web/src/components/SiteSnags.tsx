@@ -2,6 +2,7 @@ import { Camera, Check, Download, FileUp, Pencil, Plus, Trash2, Undo2 } from 'lu
 import { EntityRelatedButton } from './EntityRelated';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { ApiError } from '@/api/client';
 import { downloadDocument } from '@/api/documents';
 import { useDecideEvidence, useRaiseSnag, useSiteSnags, useSnagOp, useSnagPhoto, useSnagSeverities, useSnagTypes, useWithdrawSnagPhoto, type Snag } from '@/api/qc';
@@ -15,14 +16,15 @@ import { useTablePrefs } from './TableKit';
 import { displayAttrs, ExportCsvButton, SearchBox, TableCount, TableToolbar } from './TableStandard';
 import { LabelPicker } from './LabelPicker';
 import { useToast } from './Toast';
-import { LoadingSkeleton } from '@/components/States';
+import { VoiceNotes } from './VoiceNotes';
+import { LoadingSkeleton } from './States';
 
 const STATE_TONE: Record<string, string> = { open: 'bg-lateBg text-lateInk', fix_submitted: 'bg-openBg text-openInk', in_review: 'bg-waitBg text-waitInk', closed: 'bg-doneBg text-doneInk', cancelled: 'bg-lockBg text-lockInk' };
 const MB = 1024 * 1024;
 const SNAG_DEFS = [{ id: 'snag', w: 400 }];
 
 /** The words of a refused photo: the EXIF date before the raise, the format, the size, or the server's message. */
-export function snagError(t: (k: string, o?: Record<string, unknown>) => string, e: unknown): string {
+export function snagError(t: TFunction<'translation', undefined>, e: unknown): string {
   if (e instanceof ApiError) {
     const p = e.problem as unknown as { reason?: string; max_size_mb?: number; allowed?: string[]; errors?: { code: string }[] };
     if (e.code === 'file_rejected' && p.reason === 'before_snag_raised') return t('snags.err.before_raised');
@@ -32,7 +34,7 @@ export function snagError(t: (k: string, o?: Record<string, unknown>) => string,
     const first = p.errors?.[0]?.code;
     if (e.code === 'validation_failed' && first && ['min_count', 'shot_type_missing', 'unknown_shot_type'].includes(first)) return t(`snags.err.${first}`);
   }
-  return taskErrorMessage(t as never, e) || t('snags.err.failed');
+  return taskErrorMessage(t, e) || t('snags.err.failed');
 }
 
 function SnagCard({ snag, siteId, highlight }: { snag: Snag; siteId: string; highlight?: boolean }) {
@@ -148,6 +150,7 @@ function SnagCard({ snag, siteId, highlight }: { snag: Snag; siteId: string; hig
         {can('submit') && <button className="btn btn-primary ms-auto" data-testid={`snag-submit-${snag.id}`} disabled={busy} onClick={() => run('submit')}><Check size={14} />{t('snags.submit')}</button>}
         {can('approve') && <button className="btn btn-primary ms-auto" data-testid={`snag-approve-${snag.id}`} disabled={busy} onClick={() => run('approve')}><Check size={14} />{t('snags.approve')}</button>}
       </div>
+      <VoiceNotes targetType="snag" targetId={snag.id} />
 
       <div className="mt-2"><EntityRelatedButton kind="snag" id={snag.id} testid={`snag-related-${snag.id}`} /></div>
 
