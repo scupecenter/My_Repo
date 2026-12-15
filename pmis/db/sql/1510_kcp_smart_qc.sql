@@ -3,11 +3,15 @@
 -- Mirror: apps/api/prisma/migrations/1510_kcp_smart_qc/migration.sql (byte-identical).
 --
 -- WHAT. A `check` field of a field-form template may carry a `qc` setting
--- {kind: kcp|smart_qc, severity, on_fail: none|snag|ncr|snag_ncr, blocking};
+-- {kind: kcp|smart_qc, severity, on_fail: none|snag|ncr|snag_ncr, blocking,
+-- optional, measurement {unit, min, max, required}, comment_required_on_fail};
 -- the form may carry `quality` settings (independent approver, required
--- task/work-order/acceptance links, decision SLA, AI draft, notifications).
--- A control point is always answered pass/fail and always needs its photo,
--- pass or fail. On submit one field_form_qc_points row per point is written
+-- task/work-order/acceptance links, decision SLA, sampling rate, acceptance
+-- limits, AI draft, notifications). A required control point is answered
+-- pass/fail and always needs its photo, pass or fail; an optional point may
+-- be skipped, and a sampled-out point is recorded skipped. The template
+-- version and the point/quality snapshots are pinned on every row, so a
+-- later template edit never changes a submitted point retroactively. On submit one field_form_qc_points row per point is written
 -- (pending), a failed point records its Snag and/or NCR/CAPA follow-up, and
 -- the central notification engine (notify_emit) tells the admins. Approval
 -- is per point through field_form_qc_decide: Quality approve right in the
@@ -28,8 +32,16 @@ CREATE TABLE IF NOT EXISTS field_form_qc_points (
   kind                 text NOT NULL CHECK (kind IN ('kcp', 'smart_qc')),
   severity             text NOT NULL CHECK (severity IN ('critical', 'major', 'minor')),
   blocking             boolean NOT NULL DEFAULT false,
-  result               text NOT NULL CHECK (result IN ('pass', 'fail')),
-  status               text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected')),
+  result               text NOT NULL CHECK (result IN ('pass', 'fail', 'skipped')),
+  status               text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected', 'rework', 'skipped')),
+  measurement          numeric,
+  measurement_unit     text CHECK (measurement_unit IS NULL OR char_length(btrim(measurement_unit)) BETWEEN 1 AND 20),
+  comment              text CHECK (comment IS NULL OR char_length(comment) <= 1000),
+  sampled              boolean NOT NULL DEFAULT true,
+  template_version     integer,
+  point_snapshot       jsonb NOT NULL DEFAULT '{}'::jsonb,
+  quality_snapshot     jsonb NOT NULL DEFAULT '{}'::jsonb,
+  rework_of_submission_id uuid REFERENCES field_form_submissions (id) ON DELETE RESTRICT ON UPDATE CASCADE,
   followup_action      text NOT NULL DEFAULT 'none' CHECK (followup_action IN ('none', 'snag', 'ncr', 'snag_ncr')),
   executor_id          uuid NOT NULL,
   task_id              uuid,
@@ -53,7 +65,7 @@ DO $$ BEGIN
   END IF;
 END $$;
 
--- A decided point is history: status moves pending -> approved|rejected once.
+-- A decided point is history: status moves pending -> approved|rejected|rework once.
 CREATE OR REPLACE FUNCTION field_form_qc_point_guard() RETURNS trigger
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
@@ -90,7 +102,7 @@ BEGIN
       PERFORM public.wfe_err1('/forms', 'invalid', 'Each form is {code (2 to 30 of a-z, 0-9, _), name_en (1 to 80), name_ar (up to 80), enabled, signature, fields (at most 30)}.');
     END IF;
     IF f ? 'quality' AND (jsonb_typeof(f -> 'quality') <> 'object'
-       OR EXISTS (SELECT 1 FROM jsonb_object_keys(f -> 'quality') x WHERE x NOT IN ('enabled', 'independent_approver', 'require_task', 'require_work_order', 'require_acceptance', 'decision_sla_days', 'ai_draft_enabled', 'notify_on_submit', 'notify_on_decision'))) THEN
+       OR EXISTS (SELECT 1 FROM jsonb_object_keys(f -> 'quality') x WHERE x NOT IN ('enabled', 'independent_approver', 'require_task', 'require_work_order', 'require_acceptance', 'decision_sla_days', 'sample_rate_pct', 'min_pass_rate_pct', 'max_critical_failed', 'ai_draft_enabled', 'notify_on_submit', 'notify_on_decision'))) THEN
       PERFORM public.wfe_err1('/forms', 'invalid', 'quality is the KCP/Smart QC settings object of a form.');
     END IF;
     IF (f ->> 'code') = ANY (codes) THEN PERFORM public.wfe_err1('/forms', 'invalid', 'A form code is used once.'); END IF;
@@ -106,12 +118,23 @@ BEGIN
          OR jsonb_typeof(fl -> 'options') <> 'array'
          OR (fl ? 'photo' AND (jsonb_typeof(fl -> 'photo') <> 'string' OR (fl ->> 'photo') NOT IN ('none', 'optional', 'required') OR ((fl ->> 'photo') <> 'none' AND (fl ->> 'type') <> 'check')))
          OR (fl ? 'qc' AND (jsonb_typeof(fl -> 'qc') <> 'object'
-              OR EXISTS (SELECT 1 FROM jsonb_object_keys(fl -> 'qc') x WHERE x NOT IN ('kind', 'severity', 'on_fail', 'blocking'))
+              OR EXISTS (SELECT 1 FROM jsonb_object_keys(fl -> 'qc') x WHERE x NOT IN ('kind', 'severity', 'on_fail', 'blocking', 'optional', 'measurement', 'comment_required_on_fail'))
               OR (fl -> 'qc' ->> 'kind') NOT IN ('kcp', 'smart_qc')
               OR (fl -> 'qc' ->> 'severity') NOT IN ('critical', 'major', 'minor')
               OR (fl -> 'qc' ->> 'on_fail') NOT IN ('none', 'snag', 'ncr', 'snag_ncr')
               OR jsonb_typeof(fl -> 'qc' -> 'blocking') <> 'boolean'
-              OR (fl ->> 'type') <> 'check' OR (fl ->> 'required')::boolean IS NOT TRUE
+              OR (fl -> 'qc' ? 'optional' AND jsonb_typeof(fl -> 'qc' -> 'optional') <> 'boolean')
+              OR (fl -> 'qc' ? 'comment_required_on_fail' AND jsonb_typeof(fl -> 'qc' -> 'comment_required_on_fail') <> 'boolean')
+              OR (fl -> 'qc' ? 'measurement' AND fl -> 'qc' -> 'measurement' <> 'null'::jsonb AND (
+                   jsonb_typeof(fl -> 'qc' -> 'measurement') <> 'object'
+                   OR EXISTS (SELECT 1 FROM jsonb_object_keys(fl -> 'qc' -> 'measurement') x WHERE x NOT IN ('unit', 'min', 'max', 'required'))
+                   OR coalesce(char_length(btrim(fl -> 'qc' -> 'measurement' ->> 'unit')), 0) NOT BETWEEN 1 AND 20
+                   OR jsonb_typeof(fl -> 'qc' -> 'measurement' -> 'required') <> 'boolean'
+                   OR (fl -> 'qc' -> 'measurement' -> 'min' IS NULL AND fl -> 'qc' -> 'measurement' -> 'max' IS NULL)
+                   OR ((fl -> 'qc' -> 'measurement' ->> 'min')::numeric > (fl -> 'qc' -> 'measurement' ->> 'max')::numeric)))
+              OR (fl ->> 'type') <> 'check'
+              OR ((fl ->> 'required')::boolean IS NOT TRUE AND coalesce((fl -> 'qc' ->> 'optional')::boolean, false) IS NOT TRUE)
+              OR (coalesce((fl -> 'qc' ->> 'optional')::boolean, false) AND (fl -> 'qc' ->> 'severity') = 'critical')
               OR coalesce(fl ->> 'photo', 'none') <> 'required'
               OR ((fl -> 'qc' ->> 'severity') = 'critical' AND (fl -> 'qc' ->> 'on_fail') = 'none')))
          OR ((fl ->> 'type') = 'choice' AND (jsonb_array_length(fl -> 'options') NOT BETWEEN 2 AND 20
@@ -145,7 +168,8 @@ DROP FUNCTION IF EXISTS field_form_submit(uuid, uuid, text, jsonb, text, text, t
 CREATE OR REPLACE FUNCTION field_form_submit(p_site uuid, p_client uuid, p_form text, p_answers jsonb, p_signature text, p_signer text, p_captured timestamptz, p_photos jsonb DEFAULT '{}'::jsonb, p_links jsonb DEFAULT '{}'::jsonb) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE a uuid := public.app_actor(); regs int[]; reg int; frm jsonb; r public.field_form_submissions%ROWTYPE; fl jsonb; pk text; pv text;
-        q jsonb; n_points int := 0; n_failed int := 0; blocked boolean := false; recipients uuid[];
+        q jsonb; n_points int := 0; n_failed int := 0; n_inspected int := 0; n_passed int := 0; n_critical_failed int := 0;
+        blocked boolean := false; recipients uuid[]; sampled boolean; res text; meas numeric; cmt text;
 BEGIN
   IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   SELECT s.region_id INTO reg FROM public.sites s WHERE s.id = p_site;
@@ -197,11 +221,33 @@ BEGIN
       PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/links/acceptance_record_id', 'required', 'A linked acceptance record is required.')));
     END IF;
     FOR fl IN SELECT x FROM jsonb_array_elements(frm -> 'fields') x WHERE x ? 'qc' LOOP
+      sampled := coalesce((q ->> 'sample_rate_pct')::int, 100) >= 100
+        OR (fl -> 'qc' ->> 'severity') = 'critical'
+        OR coalesce((fl -> 'qc' ->> 'blocking')::boolean, false)
+        OR (coalesce((q ->> 'sample_rate_pct')::int, 100) > 0
+            AND (abs(hashtext(p_client::text || ':' || (fl ->> 'key'))) % 100)
+                < coalesce((q ->> 'sample_rate_pct')::int, 100));
+      IF NOT sampled THEN CONTINUE; END IF;
       IF jsonb_typeof(p_answers -> (fl ->> 'key')) IS DISTINCT FROM 'boolean' THEN
-        PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/answers/' || (fl ->> 'key'), 'required', 'Every control point is answered pass or fail.')));
+        IF coalesce((fl -> 'qc' ->> 'optional')::boolean, false) THEN CONTINUE; END IF;
+        PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/answers/' || (fl ->> 'key'), 'required', 'Every required control point is answered pass or fail.')));
       END IF;
       IF NOT (p_photos ? (fl ->> 'key')) THEN
-        PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/photos/' || (fl ->> 'key'), 'required', 'Every control point needs a photo.')));
+        PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/photos/' || (fl ->> 'key'), 'required', 'Every answered control point needs a photo.')));
+      END IF;
+      meas := CASE WHEN jsonb_typeof(p_answers -> ((fl ->> 'key') || '__measurement')) = 'number'
+                   THEN (p_answers ->> ((fl ->> 'key') || '__measurement'))::numeric END;
+      IF coalesce((fl -> 'qc' -> 'measurement' ->> 'required')::boolean, false) AND meas IS NULL THEN
+        PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/answers/' || (fl ->> 'key') || '__measurement', 'required', 'This control point needs its measurement.')));
+      END IF;
+      res := CASE WHEN (p_answers -> (fl ->> 'key')) = 'true'::jsonb
+                   AND NOT (meas IS NOT NULL AND fl -> 'qc' -> 'measurement' IS NOT NULL AND fl -> 'qc' -> 'measurement' <> 'null'::jsonb
+                            AND (meas < coalesce((fl -> 'qc' -> 'measurement' ->> 'min')::numeric, '-Infinity'::numeric)
+                                 OR meas > coalesce((fl -> 'qc' -> 'measurement' ->> 'max')::numeric, 'Infinity'::numeric)))
+                  THEN 'pass' ELSE 'fail' END;
+      cmt := nullif(btrim(coalesce(p_answers ->> ((fl ->> 'key') || '__comment'), '')), '');
+      IF res = 'fail' AND coalesce((fl -> 'qc' ->> 'comment_required_on_fail')::boolean, true) AND cmt IS NULL THEN
+        PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/answers/' || (fl ->> 'key') || '__comment', 'required', 'A failed control point needs its comment.')));
       END IF;
     END LOOP;
   END IF;
@@ -210,19 +256,47 @@ BEGIN
   RETURNING * INTO r;
   INSERT INTO public.field_form_photos (submission_id, field_key, image) SELECT r.id, key, value #>> '{}' FROM jsonb_each(p_photos);
   FOR fl IN SELECT x FROM jsonb_array_elements(frm -> 'fields') x WHERE x ? 'qc' LOOP
+    sampled := coalesce((q ->> 'sample_rate_pct')::int, 100) >= 100
+      OR (fl -> 'qc' ->> 'severity') = 'critical'
+      OR coalesce((fl -> 'qc' ->> 'blocking')::boolean, false)
+      OR (coalesce((q ->> 'sample_rate_pct')::int, 100) > 0
+          AND (abs(hashtext(p_client::text || ':' || (fl ->> 'key'))) % 100)
+              < coalesce((q ->> 'sample_rate_pct')::int, 100));
+    meas := CASE WHEN jsonb_typeof(p_answers -> ((fl ->> 'key') || '__measurement')) = 'number'
+                 THEN (p_answers ->> ((fl ->> 'key') || '__measurement'))::numeric END;
+    cmt := nullif(btrim(coalesce(p_answers ->> ((fl ->> 'key') || '__comment'), '')), '');
+    IF NOT sampled OR jsonb_typeof(p_answers -> (fl ->> 'key')) IS DISTINCT FROM 'boolean' THEN
+      res := 'skipped';
+    ELSE
+      res := CASE WHEN (p_answers -> (fl ->> 'key')) = 'true'::jsonb
+                   AND NOT (meas IS NOT NULL AND fl -> 'qc' -> 'measurement' IS NOT NULL AND fl -> 'qc' -> 'measurement' <> 'null'::jsonb
+                            AND (meas < coalesce((fl -> 'qc' -> 'measurement' ->> 'min')::numeric, '-Infinity'::numeric)
+                                 OR meas > coalesce((fl -> 'qc' -> 'measurement' ->> 'max')::numeric, 'Infinity'::numeric)))
+                  THEN 'pass' ELSE 'fail' END;
+    END IF;
     INSERT INTO public.field_form_qc_points
-      (submission_id, site_id, region_id, field_key, kind, severity, blocking, result, followup_action,
-       executor_id, task_id, work_order_ref, acceptance_record_id)
+      (submission_id, site_id, region_id, field_key, kind, severity, blocking, result, status, followup_action,
+       measurement, measurement_unit, comment, sampled, template_version, point_snapshot, quality_snapshot,
+       rework_of_submission_id, executor_id, task_id, work_order_ref, acceptance_record_id)
     VALUES (r.id, p_site, reg, fl ->> 'key', fl -> 'qc' ->> 'kind', fl -> 'qc' ->> 'severity',
-      coalesce((fl -> 'qc' ->> 'blocking')::boolean, false),
-      CASE WHEN (p_answers -> (fl ->> 'key')) = 'true'::jsonb THEN 'pass' ELSE 'fail' END,
-      CASE WHEN (p_answers -> (fl ->> 'key')) = 'true'::jsonb THEN 'none' ELSE coalesce(fl -> 'qc' ->> 'on_fail', 'none') END,
+      coalesce((fl -> 'qc' ->> 'blocking')::boolean, false), res,
+      CASE WHEN res = 'skipped' THEN 'skipped' ELSE 'pending' END,
+      CASE WHEN res = 'fail' THEN coalesce(fl -> 'qc' ->> 'on_fail', 'none') ELSE 'none' END,
+      meas, nullif(btrim(coalesce(fl -> 'qc' -> 'measurement' ->> 'unit', '')), ''), cmt, sampled,
+      public.settings_etag('field.forms'), fl, q,
+      nullif(p_links ->> 'rework_of_submission_id', '')::uuid,
       a, nullif(p_links ->> 'task_id', '')::uuid, nullif(btrim(p_links ->> 'work_order_ref'), ''),
       nullif(p_links ->> 'acceptance_record_id', '')::uuid);
     n_points := n_points + 1;
-    IF (p_answers -> (fl ->> 'key')) <> 'true'::jsonb THEN n_failed := n_failed + 1; END IF;
-    IF coalesce((fl -> 'qc' ->> 'blocking')::boolean, false) THEN blocked := true; END IF;
+    IF res <> 'skipped' THEN
+      n_inspected := n_inspected + 1;
+      IF res = 'pass' THEN n_passed := n_passed + 1; ELSE n_failed := n_failed + 1; END IF;
+      IF res = 'fail' AND (fl -> 'qc' ->> 'severity') = 'critical' THEN n_critical_failed := n_critical_failed + 1; END IF;
+      IF coalesce((fl -> 'qc' ->> 'blocking')::boolean, false) THEN blocked := true; END IF;
+    END IF;
   END LOOP;
+  IF n_inspected > 0 AND (n_passed * 100.0 / n_inspected) < coalesce((q ->> 'min_pass_rate_pct')::int, 0) THEN blocked := true; END IF;
+  IF n_critical_failed > coalesce((q ->> 'max_critical_failed')::int, 0) THEN blocked := true; END IF;
   IF n_points > 0 AND coalesce((q ->> 'notify_on_submit')::boolean, true) THEN
     SELECT array_agg(x) INTO recipients FROM public.notify_admin_ids() x WHERE x <> a;
     IF recipients IS NOT NULL THEN
@@ -254,10 +328,16 @@ BEGIN
   RETURN jsonb_build_object(
     'id', f.id, 'form_code', f.form_code, 'site_id', f.site_id, 'region_id', f.region_id,
     'executor_id', f.submitted_by, 'submitted_at', f.submitted_at,
-    'quality', coalesce(frm -> 'quality', '{}'::jsonb),
+    'quality', coalesce((SELECT p.quality_snapshot FROM public.field_form_qc_points p
+                          WHERE p.submission_id = p_id AND p.quality_snapshot <> '{}'::jsonb LIMIT 1),
+                         frm -> 'quality', '{}'::jsonb),
     'points', coalesce((SELECT jsonb_agg(jsonb_build_object(
         'key', p.field_key, 'kind', p.kind, 'severity', p.severity, 'blocking', p.blocking,
         'result', p.result, 'status', p.status, 'followup', p.followup_action,
+        'measurement', p.measurement, 'measurement_unit', p.measurement_unit,
+        'comment', p.comment, 'sampled', p.sampled,
+        'template_version', p.template_version, 'point_snapshot', p.point_snapshot,
+        'rework_of_submission_id', p.rework_of_submission_id,
         'task_id', p.task_id, 'work_order_ref', p.work_order_ref,
         'acceptance_record_id', p.acceptance_record_id,
         'snag_id', p.snag_id, 'ncr_record_id', p.ncr_record_id,
@@ -272,14 +352,14 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public,
 DECLARE a uuid := public.app_actor(); p public.field_form_qc_points%ROWTYPE; f public.field_form_submissions%ROWTYPE; frm jsonb; q jsonb;
 BEGIN
   IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
-  IF p_decision NOT IN ('approve', 'reject') THEN
-    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/decision', 'invalid', 'Approve or reject.')));
+  IF p_decision NOT IN ('approve', 'reject', 'rework') THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/decision', 'invalid', 'Approve, reject or rework.')));
   END IF;
   SELECT * INTO p FROM public.field_form_qc_points WHERE submission_id = p_id AND field_key = p_key FOR UPDATE;
   IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
   SELECT * INTO f FROM public.field_form_submissions WHERE id = p_id;
   SELECT x INTO frm FROM jsonb_array_elements(public.field_forms_cfg() -> 'forms') x WHERE x ->> 'code' = f.form_code;
-  q := coalesce(frm -> 'quality', '{}'::jsonb);
+  q := coalesce(nullif(p.quality_snapshot, '{}'::jsonb), frm -> 'quality', '{}'::jsonb);
   PERFORM public.reg_require_grant('quality', p.region_id, 'approve');
   IF (coalesce((q ->> 'independent_approver')::boolean, true) OR p.severity = 'critical') AND a = p.executor_id THEN
     PERFORM public.wf_err('self_approval_forbidden', jsonb_build_object('detail', 'The executor of a control point does not approve it: somebody else decides.'));
@@ -290,8 +370,8 @@ BEGIN
   IF p_decision = 'approve' AND p.result = 'fail' THEN
     PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'A failed control point is never approved; reject it and follow the Snag/NCR chain.'));
   END IF;
-  IF p_decision = 'reject' AND coalesce(btrim(p_note), '') = '' THEN
-    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/note', 'required', 'A rejection needs a note.')));
+  IF p_decision IN ('reject', 'rework') AND coalesce(btrim(p_note), '') = '' THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/note', 'required', 'A rejection or rework decision needs a note.')));
   END IF;
   IF p_snag IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.snags WHERE id = p_snag) THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/snag_id', 'invalid', 'No such Snag.')));
@@ -300,13 +380,13 @@ BEGIN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/ncr_record_id', 'invalid', 'No such Quality NCR record.')));
   END IF;
   UPDATE public.field_form_qc_points SET
-    status = CASE WHEN p_decision = 'approve' THEN 'approved' ELSE 'rejected' END,
+    status = CASE p_decision WHEN 'approve' THEN 'approved' WHEN 'rework' THEN 'rework' ELSE 'rejected' END,
     decided_by = a, decided_at = now(), decision_note = nullif(btrim(p_note), ''),
     snag_id = coalesce(p_snag, snag_id), ncr_record_id = coalesce(p_ncr, ncr_record_id)
   WHERE id = p.id;
   IF coalesce((q ->> 'notify_on_decision')::boolean, true) AND p.executor_id <> a THEN
     PERFORM public.notify_emit(ARRAY[p.executor_id], 'quality_qc_decided',
-      'Control point ' || p.field_key || ' ' || CASE WHEN p_decision = 'approve' THEN 'approved' ELSE 'rejected' END,
+      'Control point ' || p.field_key || ' ' || CASE p_decision WHEN 'approve' THEN 'approved' WHEN 'rework' THEN 'sent back for rework' ELSE 'rejected' END,
       nullif(btrim(p_note), ''), '/field', p.task_id, p.region_id, 'quality', 'none', NULL);
   END IF;
   PERFORM public.log_audit_write('field_form_qc_decided', 'field_form', p_id::text, NULL,
@@ -327,6 +407,7 @@ BEGIN
   RETURN jsonb_build_object('sla_days', 3, 'points', coalesce((SELECT jsonb_agg(jsonb_build_object(
       'key', p.field_key, 'kind', p.kind, 'severity', p.severity, 'blocking', p.blocking,
       'result', p.result, 'status', p.status, 'followup', p.followup_action,
+      'measurement', p.measurement, 'measurement_unit', p.measurement_unit, 'sampled', p.sampled,
       'snag_id', p.snag_id, 'ncr_record_id', p.ncr_record_id,
       'task_id', p.task_id, 'work_order_ref', p.work_order_ref,
       'acceptance_record_id', p.acceptance_record_id, 'submitted_at', p.created_at)

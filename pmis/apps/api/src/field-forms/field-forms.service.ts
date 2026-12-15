@@ -14,11 +14,22 @@ const code = z.string().regex(/^[a-z0-9_]{2,30}$/);
 const qcDef = z.object({
   kind: z.enum(['kcp', 'smart_qc']), severity: z.enum(['critical', 'major', 'minor']),
   on_fail: z.enum(['none', 'snag', 'ncr', 'snag_ncr']), blocking: z.boolean(),
+  optional: z.boolean().optional(),
+  measurement: z.object({
+    unit: z.string().trim().min(1).max(20),
+    min: z.number().finite().nullable().optional(), max: z.number().finite().nullable().optional(),
+    required: z.boolean(),
+  }).strict().nullable().optional(),
+  comment_required_on_fail: z.boolean().optional(),
 }).strict();
 const qualityDef = z.object({
   enabled: z.boolean(), independent_approver: z.boolean(), require_task: z.boolean(),
   require_work_order: z.boolean(), require_acceptance: z.boolean(),
-  decision_sla_days: z.number().int().min(0).max(365), ai_draft_enabled: z.boolean(),
+  decision_sla_days: z.number().int().min(0).max(365),
+  sample_rate_pct: z.number().int().min(0).max(100).optional(),
+  min_pass_rate_pct: z.number().int().min(0).max(100).optional(),
+  max_critical_failed: z.number().int().min(0).max(100).optional(),
+  ai_draft_enabled: z.boolean(),
   notify_on_submit: z.boolean(), notify_on_decision: z.boolean(),
 }).strict();
 const fieldDef = z.object({
@@ -27,7 +38,8 @@ const fieldDef = z.object({
   photo: z.enum(['none', 'optional', 'required']).optional(),
   qc: qcDef.optional(),
 }).strict().refine((f) => f.photo === undefined || f.photo === 'none' || f.type === 'check', { message: 'Only a check item takes a photo.', path: ['photo'] })
-  .refine((f) => !f.qc || (f.type === 'check' && f.required && f.photo === 'required'), { message: 'A KCP/Smart QC control point is a required check item with a mandatory photo.', path: ['qc'] });
+  .refine((f) => !f.qc || (f.type === 'check' && f.photo === 'required' && (f.required || f.qc.optional === true) && !(f.qc.optional && f.qc.severity === 'critical')),
+    { message: 'A KCP/Smart QC control point is a check item with a mandatory photo; only a non-critical point may be optional.', path: ['qc'] });
 const formDef = z.object({
   code, name_en: z.string().trim().min(1).max(80), name_ar: z.string().trim().max(80), enabled: z.boolean(), signature: z.boolean(), fields: z.array(fieldDef).max(30), quality: qualityDef.optional(),
 }).strict();
@@ -43,6 +55,7 @@ const submitBody = z.object({
   links: z.object({
     task_id: uuid.nullable().optional(), work_order_ref: z.string().trim().min(1).max(80).nullable().optional(),
     acceptance_record_id: uuid.nullable().optional(),
+    rework_of_submission_id: uuid.nullable().optional(),
   }).strict().optional(),
 }).strict();
 
@@ -56,11 +69,23 @@ export interface FieldFormsDto {
 export function checkAnswers(form: FieldForm, answers: Record<string, unknown>): { path: string; code: string; message: string }[] {
   const errs: { path: string; code: string; message: string }[] = [];
   const keys = new Set(form.fields.map((f) => f.key));
+  for (const f of form.fields) if (f.qc) { keys.add(`${f.key}__measurement`); keys.add(`${f.key}__comment`); }
   for (const k of Object.keys(answers)) if (!keys.has(k)) errs.push({ path: `/answers/${k}`, code: 'unknown_field', message: 'Not a field of this form.' });
+  for (const f of form.fields) {
+    if (!f.qc) continue;
+    const mv = answers[`${f.key}__measurement`];
+    if (mv !== undefined && mv !== null && (typeof mv !== 'number' || !Number.isFinite(mv))) {
+      errs.push({ path: `/answers/${f.key}__measurement`, code: 'invalid', message: 'A measurement number.' });
+    }
+    const cv = answers[`${f.key}__comment`];
+    if (cv !== undefined && cv !== null && (typeof cv !== 'string' || cv.length > 1000)) {
+      errs.push({ path: `/answers/${f.key}__comment`, code: 'invalid', message: 'A comment up to 1000 characters.' });
+    }
+  }
   for (const f of form.fields) {
     const v = answers[f.key];
     const empty = v === undefined || v === null || (typeof v === 'string' && v.trim() === '');
-    if (empty) { if (f.required) errs.push({ path: `/answers/${f.key}`, code: 'required', message: 'Required.' }); continue; }
+    if (empty) { if (f.required && !f.qc?.optional) errs.push({ path: `/answers/${f.key}`, code: 'required', message: 'Required.' }); continue; }
     if (f.type === 'check' && f.required && !f.qc && v !== true) { errs.push({ path: `/answers/${f.key}`, code: 'required', message: 'Required.' }); continue; }
     const bad = (m: string) => errs.push({ path: `/answers/${f.key}`, code: 'invalid', message: m });
     if (f.type === 'text') { if (typeof v !== 'string' || v.length > 200) bad('Text up to 200 characters.'); }
@@ -79,8 +104,13 @@ export function checkPhotos(form: FieldForm, answers: Record<string, unknown>, p
   const items = new Map(form.fields.filter((f) => f.type === 'check').map((f) => [f.key, f.photo ?? 'none'] as const));
   for (const k of Object.keys(photos)) if ((items.get(k) ?? 'none') === 'none') errs.push({ path: `/photos/${k}`, code: 'invalid', message: 'This item takes no photo.' });
   for (const [k, mode] of items) if (mode === 'required' && answers[k] === true && !photos[k]) errs.push({ path: `/photos/${k}`, code: 'required', message: 'This ticked item needs a photo.' });
-  // ISDP-05: a KCP/Smart QC control point needs its photo for every point, pass or fail.
-  for (const f of form.fields.filter(isQcPoint)) if (!photos[f.key] && answers[f.key] !== true) errs.push({ path: `/photos/${f.key}`, code: 'required', message: 'Every control point needs a photo.' });
+  // ISDP-05: an answered KCP/Smart QC control point needs its photo, pass or
+  // fail; an optional point left unanswered needs none.
+  for (const f of form.fields.filter(isQcPoint)) {
+    if (typeof answers[f.key] === 'boolean' && !photos[f.key] && answers[f.key] !== true) {
+      errs.push({ path: `/photos/${f.key}`, code: 'required', message: 'Every answered control point needs a photo.' });
+    }
+  }
   return errs;
 }
 
@@ -129,7 +159,9 @@ export class FieldFormsService {
     const hasQc = form.fields.some(isQcPoint);
     if (hasQc) {
       if (!qcSettings.enabled) errs.push({ path: '/form_code', code: 'qc_disabled', message: 'Quality control points are disabled for this form.' });
-      const ev = evaluateQc(form.fields, b.answers, Object.keys(photos));
+      // Sampling is decided by the database door on submit (one authority);
+      // validation here checks every answered point.
+      const ev = evaluateQc(form.fields, b.answers, Object.keys(photos), { ...qcSettings, sample_rate_pct: 100 }, b.client_id);
       for (const e of ev.errors) errs.push({ path: '/answers', code: e, message: e });
       for (const e of qcLinkErrors(qcSettings, b.links ?? {})) errs.push({ path: '/links', code: e, message: e });
     }
@@ -155,7 +187,7 @@ export class FieldFormsService {
     if (!uuid.safeParse(id).success) throw problems.validation([{ path: '/id', code: 'invalid', message: 'A form id.' }]);
     const state = await this.one<Record<string, unknown>>(Prisma.sql`SELECT field_form_qc_state(${id}::uuid) AS r`);
     const points = (state.points ?? []) as Parameters<typeof qcOverall>[0];
-    return { ...state, overall: qcOverall(points) };
+    return { ...state, overall: qcOverall(points, qcFormSettings(state.quality)) };
   }
 
   /** ISDP-05: approve/reject one control point. The database door re-checks
@@ -163,7 +195,7 @@ export class FieldFormsService {
   async qcDecide(auth: AuthContext, id: string, raw: unknown): Promise<Record<string, unknown>> {
     if (!uuid.safeParse(id).success) throw problems.validation([{ path: '/id', code: 'invalid', message: 'A form id.' }]);
     const b = parse(z.object({
-      field_key: code, decision: z.enum(['approve', 'reject']),
+      field_key: code, decision: z.enum(['approve', 'reject', 'rework']),
       note: z.string().trim().min(1).max(1000).nullable().optional(),
       snag_id: uuid.nullable().optional(), ncr_record_id: uuid.nullable().optional(),
     }).strict(), raw);

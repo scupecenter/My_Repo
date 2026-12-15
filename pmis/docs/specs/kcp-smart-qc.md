@@ -6,18 +6,31 @@ NCR/CAPA effectiveness) is reused; no parallel register or engine.
 
 ## Template (Settings > Screens > Field forms)
 - A `check` field may carry `qc`: `{kind: kcp|smart_qc, severity:
-  critical|major|minor, on_fail: none|snag|ncr|snag_ncr, blocking}`.
-- A control point is always required, always answered pass/fail, and its
-  photo is mandatory for every point, pass or fail. A critical point must
-  name a Snag and/or NCR follow-up.
+  critical|major|minor, on_fail: none|snag|ncr|snag_ncr, blocking,
+  optional, measurement {unit, min, max, required},
+  comment_required_on_fail}`.
+- A required control point is answered pass/fail and its photo is
+  mandatory, pass or fail. A non-critical point may be optional and left
+  unanswered (recorded `skipped`); an answered point follows the same
+  photo rule. A critical point must name a Snag and/or NCR follow-up.
+- A measurement outside its acceptance limits fails the point even when
+  ticked pass; a failure takes its comment (unless switched off).
 - Form `quality` settings: enabled, independent approver, required
-  task / work-order / acceptance links, decision SLA days, AI draft,
-  notify on submit / on decision. Defaults: enabled, independent
-  approver, SLA 3 days, notifications on, AI draft off.
+  task / work-order / acceptance links, decision SLA days, sampling
+  rate, acceptance limits (minimum pass rate, maximum failed critical
+  points), AI draft, notify on submit / on decision. Defaults: enabled,
+  independent approver, SLA 3 days, sampling 100%, notifications on, AI
+  draft off. Sampling is deterministic per submission in the database
+  door; critical and blocking points are always inspected and a
+  sampled-out point is recorded `skipped`, never silently lost.
+- The template version and the point/quality snapshots are pinned on
+  every point row, so editing the template later never changes a
+  submitted point retroactively.
 
 ## Execution (Field mode, offline first)
-- The executor answers each point pass/fail and photographs it on the
-  device (shrunk, queued in the existing outbox, sent when online).
+- The executor answers each point pass/fail, enters its measurement and
+  comment where configured, and photographs it on the device (shrunk,
+  queued in the existing outbox, sent when online).
 - `POST /sites/{site_id}/field-forms` with `links {task_id,
   work_order_ref, acceptance_record_id}` writes one
   `field_form_qc_points` row per point (pending), records the Snag
@@ -25,7 +38,10 @@ NCR/CAPA effectiveness) is reused; no parallel register or engine.
   central notification engine. A replay never writes twice.
 
 ## Decision
-- `POST /field-forms/{id}/qc-decision` approves/rejects one point:
+- `POST /field-forms/{id}/qc-decision` approves, rejects or sends one
+  point back for rework (note required; the reworked submission links
+  back with `links.rework_of_submission_id` and acceptance stays
+  blocked meanwhile):
   Quality approve right in the region, approver different from the
   executor (always for critical), a failed point is never approved, a
   rejection needs a note, and an existing Snag / Quality NCR record may

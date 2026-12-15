@@ -11,12 +11,26 @@ export type QcKind = 'kcp' | 'smart_qc';
 export type QcSeverity = 'critical' | 'major' | 'minor';
 export type QcOnFail = 'none' | 'snag' | 'ncr' | 'snag_ncr';
 
+export interface QcMeasurementSetting {
+  unit: string;
+  /** Acceptance limits: a measurement outside [min, max] fails the point. */
+  min?: number | null;
+  max?: number | null;
+  required: boolean;
+}
+
 export interface QcPointSetting {
   kind: QcKind;
   severity: QcSeverity;
   on_fail: QcOnFail;
   /** A failed (or still pending) blocking point blocks acceptance. */
   blocking: boolean;
+  /** Optional point: may be left unanswered (a critical point never is).
+   *  An answered point always needs its photo, pass or fail. */
+  optional?: boolean;
+  measurement?: QcMeasurementSetting | null;
+  /** A comment is required when the point fails (default true). */
+  comment_required_on_fail?: boolean;
 }
 
 export interface QcFormSettings {
@@ -30,6 +44,12 @@ export interface QcFormSettings {
   require_acceptance: boolean;
   /** Days a pending point may wait before it is overdue in reports. */
   decision_sla_days: number;
+  /** Sampling: share of non-critical, non-blocking points inspected per
+   *  submission (deterministic per submission and point). 100 = all. */
+  sample_rate_pct: number;
+  /** Acceptance limits for the whole submission. */
+  min_pass_rate_pct: number;
+  max_critical_failed: number;
   ai_draft_enabled: boolean;
   notify_on_submit: boolean;
   notify_on_decision: boolean;
@@ -38,7 +58,8 @@ export interface QcFormSettings {
 export const QC_FORM_SEED: QcFormSettings = {
   enabled: true, independent_approver: true,
   require_task: false, require_work_order: false, require_acceptance: false,
-  decision_sla_days: 3, ai_draft_enabled: false,
+  decision_sla_days: 3, sample_rate_pct: 100, min_pass_rate_pct: 0,
+  max_critical_failed: 0, ai_draft_enabled: false,
   notify_on_submit: true, notify_on_decision: true,
 };
 
@@ -48,10 +69,16 @@ export function qcFormSettings(section: unknown): QcFormSettings {
   const b = (k: keyof QcFormSettings) => (typeof o[k] === 'boolean' ? (o[k] as boolean) : (QC_FORM_SEED[k] as boolean));
   const sla = typeof o.decision_sla_days === 'number' && Number.isFinite(o.decision_sla_days)
     ? Math.min(365, Math.max(0, Math.round(o.decision_sla_days))) : QC_FORM_SEED.decision_sla_days;
+  const pct = (k: 'sample_rate_pct' | 'min_pass_rate_pct') => (typeof o[k] === 'number' && Number.isFinite(o[k])
+    ? Math.min(100, Math.max(0, Math.round(o[k] as number))) : QC_FORM_SEED[k]);
+  const maxCrit = typeof o.max_critical_failed === 'number' && Number.isFinite(o.max_critical_failed)
+    ? Math.min(100, Math.max(0, Math.round(o.max_critical_failed))) : QC_FORM_SEED.max_critical_failed;
   return {
     enabled: b('enabled'), independent_approver: b('independent_approver'),
     require_task: b('require_task'), require_work_order: b('require_work_order'),
     require_acceptance: b('require_acceptance'), decision_sla_days: sla,
+    sample_rate_pct: pct('sample_rate_pct'), min_pass_rate_pct: pct('min_pass_rate_pct'),
+    max_critical_failed: maxCrit,
     ai_draft_enabled: b('ai_draft_enabled'),
     notify_on_submit: b('notify_on_submit'), notify_on_decision: b('notify_on_decision'),
   };
@@ -72,7 +99,14 @@ export function qcTemplateErrors(fields: QcField[], settings: QcFormSettings): s
   for (const f of points) {
     if (f.type !== 'check') errs.push(`qc_point_not_check:${f.key}`);
     if (f.photo !== 'required') errs.push(`qc_photo_not_required:${f.key}`);
-    if (!f.required) errs.push(`qc_point_not_required:${f.key}`);
+    if (!f.required && !f.qc!.optional) errs.push(`qc_point_not_required:${f.key}`);
+    if (f.qc!.optional && f.qc!.severity === 'critical') errs.push(`qc_critical_not_optional:${f.key}`);
+    const m = f.qc!.measurement;
+    if (m) {
+      if (!m.unit || m.unit.trim().length > 20) errs.push(`qc_measurement_unit:${f.key}`);
+      if (m.min != null && m.max != null && m.min > m.max) errs.push(`qc_measurement_limits:${f.key}`);
+      if (m.min == null && m.max == null) errs.push(`qc_measurement_limits:${f.key}`);
+    }
     if (!['kcp', 'smart_qc'].includes(f.qc!.kind)) errs.push(`qc_kind_invalid:${f.key}`);
     if (!['critical', 'major', 'minor'].includes(f.qc!.severity)) errs.push(`qc_severity_invalid:${f.key}`);
     if (!['none', 'snag', 'ncr', 'snag_ncr'].includes(f.qc!.on_fail)) errs.push(`qc_on_fail_invalid:${f.key}`);
@@ -86,6 +120,20 @@ export interface QcLinks {
   task_id?: string | null;
   work_order_ref?: string | null;
   acceptance_record_id?: string | null;
+  /** The earlier submission this one reworks, after a rework decision. */
+  rework_of_submission_id?: string | null;
+}
+
+/** Deterministic sampling: the same submission and point always sample
+ *  the same way, in the rules and in the database door. Critical and
+ *  blocking points are always inspected. */
+export function qcSampled(seed: string, key: string, ratePct: number, severity: QcSeverity, blocking: boolean): boolean {
+  if (ratePct >= 100 || severity === 'critical' || blocking) return true;
+  if (ratePct <= 0) return false;
+  let h = 0;
+  const text = `${seed}:${key}`;
+  for (let i = 0; i < text.length; i++) h = (h * 31 + text.charCodeAt(i)) >>> 0;
+  return h % 100 < ratePct;
 }
 
 export function qcLinkErrors(settings: QcFormSettings, links: QcLinks): string[] {
@@ -98,8 +146,9 @@ export function qcLinkErrors(settings: QcFormSettings, links: QcLinks): string[]
 
 export interface QcPointResult {
   key: string; kind: QcKind; severity: QcSeverity; blocking: boolean;
-  result: 'pass' | 'fail'; photo: boolean;
-  followup: QcOnFail; status: 'pending';
+  result: 'pass' | 'fail' | 'skipped'; photo: boolean;
+  followup: QcOnFail; status: 'pending' | 'skipped';
+  measurement: number | null; comment: string | null; sampled: boolean;
 }
 
 export interface QcEvaluation {
@@ -110,22 +159,49 @@ export interface QcEvaluation {
   followups: { key: string; action: 'snag' | 'ncr' }[];
 }
 
-/** Every control point must be answered pass/fail and carry its photo,
- *  pass or fail. Returns the evaluation, or the error list. */
+/** Every required control point is answered pass/fail and carries its
+ *  photo, pass or fail. An optional point may be skipped; an answered
+ *  one follows the same rules. A measurement outside its acceptance
+ *  limits fails the point, and a failure takes its comment. Points the
+ *  sampling rate leaves out are recorded skipped, never silently lost.
+ *  Returns the evaluation, or the error list. */
 export function evaluateQc(
   fields: QcField[], answers: Record<string, unknown>, photoKeys: string[],
+  settings: QcFormSettings = QC_FORM_SEED, seed = '',
 ): { errors: string[]; evaluation: QcEvaluation | null } {
   const errors: string[] = [];
   const points: QcPointResult[] = [];
   for (const f of fields.filter(isQcPoint)) {
+    const sampled = qcSampled(seed, f.key, settings.sample_rate_pct, f.qc!.severity, f.qc!.blocking);
     const v = answers[f.key];
+    const rawMeasurement = answers[`${f.key}__measurement`];
+    const measurement = typeof rawMeasurement === 'number' && Number.isFinite(rawMeasurement) ? rawMeasurement : null;
+    const rawComment = answers[`${f.key}__comment`];
+    const comment = typeof rawComment === 'string' && rawComment.trim() ? rawComment.trim().slice(0, 1000) : null;
+    if (!sampled || (typeof v !== 'boolean' && f.qc!.optional)) {
+      points.push({
+        key: f.key, kind: f.qc!.kind, severity: f.qc!.severity, blocking: f.qc!.blocking,
+        result: 'skipped', photo: photoKeys.includes(f.key),
+        followup: 'none', status: 'skipped', measurement, comment, sampled,
+      });
+      continue;
+    }
     if (typeof v !== 'boolean') { errors.push(`qc_answer_required:${f.key}`); continue; }
     const photo = photoKeys.includes(f.key);
     if (!photo) errors.push(`qc_photo_required:${f.key}`);
+    const m = f.qc!.measurement;
+    if (m?.required && measurement === null) errors.push(`qc_measurement_required:${f.key}`);
+    const outOfLimits = !!m && measurement !== null
+      && ((m.min != null && measurement < m.min) || (m.max != null && measurement > m.max));
+    const result = v && !outOfLimits ? 'pass' : 'fail';
+    if (result === 'fail' && f.qc!.comment_required_on_fail !== false && !comment) {
+      errors.push(`qc_comment_required:${f.key}`);
+    }
     points.push({
       key: f.key, kind: f.qc!.kind, severity: f.qc!.severity, blocking: f.qc!.blocking,
-      result: v ? 'pass' : 'fail', photo,
-      followup: v ? 'none' : f.qc!.on_fail, status: 'pending',
+      result, photo,
+      followup: result === 'pass' ? 'none' : f.qc!.on_fail, status: 'pending',
+      measurement, comment, sampled,
     });
   }
   if (errors.length) return { errors, evaluation: null };
@@ -135,11 +211,17 @@ export function evaluateQc(
     if (p.followup === 'snag' || p.followup === 'snag_ncr') followups.push({ key: p.key, action: 'snag' });
     if (p.followup === 'ncr' || p.followup === 'snag_ncr') followups.push({ key: p.key, action: 'ncr' });
   }
+  const inspected = points.filter((p) => p.result !== 'skipped');
+  const passRate = inspected.length
+    ? (inspected.filter((p) => p.result === 'pass').length / inspected.length) * 100 : 100;
+  const criticalFailed = inspected.filter((p) => p.severity === 'critical' && p.result === 'fail').length;
   return {
     errors,
     evaluation: {
       points, failed, followups,
-      acceptance_blocked: points.some((p) => p.blocking),
+      acceptance_blocked: points.some((p) => p.blocking && p.status === 'pending')
+        || passRate < settings.min_pass_rate_pct
+        || criticalFailed > settings.max_critical_failed,
     },
   };
 }
@@ -147,7 +229,7 @@ export function evaluateQc(
 export interface QcDecisionInput {
   executor_id: string; approver_id: string;
   point: { key: string; result: 'pass' | 'fail'; severity: QcSeverity; status: string };
-  decision: 'approve' | 'reject'; note?: string | null;
+  decision: 'approve' | 'reject' | 'rework'; note?: string | null;
   settings: QcFormSettings;
 }
 
@@ -161,27 +243,43 @@ export function qcDecisionErrors(d: QcDecisionInput): string[] {
       && d.approver_id && d.approver_id === d.executor_id) errs.push('qc_self_approval_forbidden');
   if (d.point.status !== 'pending') errs.push('qc_already_decided');
   if (d.decision === 'approve' && d.point.result === 'fail') errs.push('qc_failed_point_not_approvable');
-  if (d.decision === 'reject' && !(d.note ?? '').trim()) errs.push('qc_rejection_note_required');
+  if ((d.decision === 'reject' || d.decision === 'rework') && !(d.note ?? '').trim()) errs.push('qc_rejection_note_required');
   return errs;
 }
 
 export interface QcPointState {
   key: string; kind: QcKind; severity: QcSeverity; blocking: boolean;
-  result: 'pass' | 'fail'; status: 'pending' | 'approved' | 'rejected';
+  result: 'pass' | 'fail' | 'skipped';
+  status: 'pending' | 'approved' | 'rejected' | 'rework' | 'skipped';
   submitted_at?: string | null;
 }
 
-/** Overall state of one submission and whether acceptance may proceed. */
-export function qcOverall(points: QcPointState[]): {
-  state: 'pending' | 'approved' | 'rejected'; acceptance_blocked: boolean;
+/** Overall state of one submission and whether acceptance may proceed.
+ *  Skipped (optional or sampled-out) points never block; a rework point
+ *  blocks until a reworked submission is approved. */
+export function qcOverall(points: QcPointState[], settings: QcFormSettings = QC_FORM_SEED): {
+  state: 'pending' | 'approved' | 'rejected' | 'rework'; acceptance_blocked: boolean;
 } {
-  if (points.some((p) => p.status === 'rejected' || p.result === 'fail')) {
-    return { state: points.some((p) => p.status === 'pending') ? 'pending' : 'rejected', acceptance_blocked: points.some((p) => p.blocking && p.status !== 'approved') };
+  const inspected = points.filter((p) => p.result !== 'skipped' && p.status !== 'skipped');
+  const passRate = inspected.length
+    ? (inspected.filter((p) => p.result === 'pass').length / inspected.length) * 100 : 100;
+  const criticalFailed = inspected.filter((p) => p.severity === 'critical' && p.result === 'fail').length;
+  const limitsBroken = passRate < settings.min_pass_rate_pct
+    || criticalFailed > settings.max_critical_failed;
+  const blockingOpen = inspected.some((p) => p.blocking && p.status !== 'approved');
+  if (inspected.some((p) => p.status === 'rework')) {
+    return { state: 'rework', acceptance_blocked: true };
   }
-  if (points.length && points.every((p) => p.status === 'approved')) {
-    return { state: 'approved', acceptance_blocked: false };
+  if (inspected.some((p) => p.status === 'rejected' || p.result === 'fail')) {
+    return {
+      state: inspected.some((p) => p.status === 'pending') ? 'pending' : 'rejected',
+      acceptance_blocked: blockingOpen || limitsBroken,
+    };
   }
-  return { state: 'pending', acceptance_blocked: points.some((p) => p.blocking && p.status !== 'approved') };
+  if (inspected.length && inspected.every((p) => p.status === 'approved')) {
+    return { state: 'approved', acceptance_blocked: limitsBroken };
+  }
+  return { state: 'pending', acceptance_blocked: blockingOpen || limitsBroken };
 }
 
 /** Dashboard/report aggregate over point states (live readings only). */
@@ -196,10 +294,12 @@ export function qcReport(points: QcPointState[], todayIso: string, slaDays: numb
     pass: by((p) => p.result === 'pass'), fail: by((p) => p.result === 'fail'),
     pending: by((p) => p.status === 'pending'),
     approved: by((p) => p.status === 'approved'), rejected: by((p) => p.status === 'rejected'),
+    rework: by((p) => p.status === 'rework'), skipped: by((p) => p.status === 'skipped'),
     critical_failed: by((p) => p.severity === 'critical' && p.result === 'fail'),
     blocking_open: by((p) => p.blocking && p.status !== 'approved'),
     overdue_pending: overdue,
-    pass_rate: points.length ? Math.round((by((p) => p.result === 'pass') / points.length) * 1000) / 10 : null,
+    pass_rate: by((p) => p.result !== 'skipped')
+      ? Math.round((by((p) => p.result === 'pass') / by((p) => p.result !== 'skipped')) * 1000) / 10 : null,
   };
 }
 

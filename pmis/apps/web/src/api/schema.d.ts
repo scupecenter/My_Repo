@@ -28215,6 +28215,8 @@ export interface components {
                 work_order_ref?: string | null;
                 /** Format: uuid */
                 acceptance_record_id?: string | null;
+                /** Format: uuid */
+                rework_of_submission_id?: string | null;
             };
         };
         FieldFormSubmission: {
@@ -28246,6 +28248,14 @@ export interface components {
             /** @enum {string} */
             on_fail: "none" | "snag" | "ncr" | "snag_ncr";
             blocking: boolean;
+            optional?: boolean;
+            measurement?: {
+                unit: string;
+                min?: number | null;
+                max?: number | null;
+                required: boolean;
+            } | null;
+            comment_required_on_fail?: boolean;
         };
         FieldFormQualitySettings: {
             enabled: boolean;
@@ -28254,6 +28264,9 @@ export interface components {
             require_work_order: boolean;
             require_acceptance: boolean;
             decision_sla_days: number;
+            sample_rate_pct?: number;
+            min_pass_rate_pct?: number;
+            max_critical_failed?: number;
             ai_draft_enabled: boolean;
             notify_on_submit: boolean;
             notify_on_decision: boolean;
@@ -28261,7 +28274,7 @@ export interface components {
         FieldFormQcDecision: {
             field_key: string;
             /** @enum {string} */
-            decision: "approve" | "reject";
+            decision: "approve" | "reject" | "rework";
             note?: string | null;
             /** Format: uuid */
             snag_id?: string | null;
@@ -28288,11 +28301,19 @@ export interface components {
                 severity: "critical" | "major" | "minor";
                 blocking: boolean;
                 /** @enum {string} */
-                result: "pass" | "fail";
+                result: "pass" | "fail" | "skipped";
                 /** @enum {string} */
-                status: "pending" | "approved" | "rejected";
+                status: "pending" | "approved" | "rejected" | "rework" | "skipped";
                 /** @enum {string} */
                 followup: "none" | "snag" | "ncr" | "snag_ncr";
+                measurement?: number | null;
+                measurement_unit?: string | null;
+                comment?: string | null;
+                sampled?: boolean;
+                template_version?: number | null;
+                point_snapshot?: { [key: string]: unknown };
+                /** Format: uuid */
+                rework_of_submission_id?: string | null;
                 /** Format: uuid */
                 task_id?: string | null;
                 work_order_ref?: string | null;
@@ -28312,7 +28333,7 @@ export interface components {
             }[];
             overall?: {
                 /** @enum {string} */
-                state?: "pending" | "approved" | "rejected";
+                state?: "pending" | "approved" | "rejected" | "rework";
                 acceptance_blocked?: boolean;
             };
         };

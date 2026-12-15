@@ -16,10 +16,24 @@ export function formProblems(form: FieldFormKind, answers: Record<string, unknow
   for (const f of form.fields) {
     const v = answers[f.key];
     if (f.type === 'check') {
-      // ISDP-05: a KCP/Smart QC point is answered pass/fail and always needs its photo.
+      // ISDP-05: a required KCP/Smart QC point is answered pass/fail and an
+      // answered point always needs its photo; measurement limits fail it
+      // and a failure takes its comment.
       if (f.qc) {
-        if (typeof v !== 'boolean') out.push(f.key);
-        else if (!photos[f.key]) out.push(`photo:${f.key}`);
+        if (typeof v !== 'boolean') { if (!f.qc.optional) out.push(f.key); }
+        else {
+          if (!photos[f.key]) out.push(`photo:${f.key}`);
+          const m = f.qc.measurement;
+          const mv = answers[`${f.key}__measurement`];
+          if (m?.required && typeof mv !== 'number') out.push(`${f.key}__measurement`);
+          const outOfLimits = !!m && typeof mv === 'number'
+            && ((m.min != null && mv < m.min) || (m.max != null && mv > m.max));
+          const failed = v === false || outOfLimits;
+          const cv = answers[`${f.key}__comment`];
+          if (failed && f.qc.comment_required_on_fail !== false && !(typeof cv === 'string' && cv.trim())) {
+            out.push(`${f.key}__comment`);
+          }
+        }
       } else if (f.required && v !== true) out.push(f.key);
       else if (v === true && f.photo === 'required' && !photos[f.key]) out.push(`photo:${f.key}`);
       continue;
@@ -91,7 +105,7 @@ export function FieldFormsPanel({ siteId, online, onQueue }: { siteId: string | 
                         ) : (
                           <label className="flex items-center gap-2 text-sm"><input {...common} type="checkbox" checked={answers[f.key] === true} onChange={(e) => setAnswers({ ...answers, [f.key]: e.target.checked })} />{t('field.check_done')}</label>
                         )}
-                        {((f.photo === 'optional' || f.photo === 'required') && (answers[f.key] === true || !!f.qc)) && (
+                        {((f.photo === 'optional' || f.photo === 'required') && (answers[f.key] === true || (f.qc && typeof answers[f.key] === 'boolean'))) && (
                           <>
                             <label className="btn cursor-pointer gap-1" title={t('field.check_photo_tip')}><Camera size={14} aria-hidden />{photos[f.key] ? t('field.check_retake') : t('field.check_photo')}{f.photo === 'required' ? ' *' : ''}
                               <input type="file" accept="image/*" capture="environment" className="sr-only" aria-label={`${t('field.check_photo')}: ${label}`} data-testid={`ffp-${f.key}`}
@@ -103,6 +117,21 @@ export function FieldFormsPanel({ siteId, online, onQueue }: { siteId: string | 
                             {photoErr === f.key && <span role="alert" className="text-xs text-danger">{t('field.check_photo_failed')}</span>}
                           </>
                         )}
+                      </div>
+                    )}
+                    {f.qc && typeof answers[f.key] === 'boolean' && (
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        {f.qc.measurement && (
+                          <input className="input" type="number" inputMode="decimal" data-testid={`ffm-${f.key}`}
+                            aria-label={`${t('field.qc_measurement')} (${f.qc.measurement.unit})`}
+                            placeholder={`${t('field.qc_measurement')} (${f.qc.measurement.unit})`}
+                            value={answers[`${f.key}__measurement`] === undefined ? '' : String(answers[`${f.key}__measurement`])}
+                            onChange={(e) => setAnswers({ ...answers, [`${f.key}__measurement`]: e.target.value === '' ? undefined : Number(e.target.value) })} />
+                        )}
+                        <input className="input min-w-48 flex-1" maxLength={1000} data-testid={`ffcmt-${f.key}`}
+                          aria-label={t('field.qc_comment')} placeholder={t('field.qc_comment')}
+                          value={String(answers[`${f.key}__comment`] ?? '')}
+                          onChange={(e) => setAnswers({ ...answers, [`${f.key}__comment`]: e.target.value })} />
                       </div>
                     )}
                     {f.type === 'text' && <input {...common} className="input mt-1 w-full" maxLength={200} value={String(answers[f.key] ?? '')} onChange={(e) => setAnswers({ ...answers, [f.key]: e.target.value })} />}

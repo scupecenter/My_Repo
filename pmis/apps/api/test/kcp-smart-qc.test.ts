@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { checkAnswers, checkPhotos, type FieldForm } from '../src/field-forms/field-forms.service';
 import {
-  evaluateQc, qcAiDraft, qcDecisionErrors, qcFormSettings, qcLinkErrors,
+  evaluateQc, qcAiDraft, qcDecisionErrors, qcFormSettings, qcLinkErrors, qcSampled,
   qcOverall, qcReport, qcTemplateErrors,
 } from '../src/field-forms/kcp-smart-qc.rules';
 
@@ -75,5 +75,70 @@ describe('KCP/Smart QC decision', () => {
     expect(r).toMatchObject({ total: 2, kcp: 1, smart_qc: 1, fail: 1, critical_failed: 1, overdue_pending: 1, pass_rate: 50 });
     expect(qcAiDraft(points, false)).toBeNull();
     expect(qcAiDraft(points, true)?.text).toContain('not a decision');
+  });
+});
+
+describe('KCP/Smart QC completion: optional, measurement, sampling, rework', () => {
+  const fields = [
+    { key: 'anchor', type: 'check', required: true, photo: 'required' as const,
+      qc: { kind: 'kcp' as const, severity: 'critical' as const, on_fail: 'snag_ncr' as const, blocking: true,
+        measurement: { unit: 'Nm', min: 40, max: 60, required: true } } },
+    { key: 'paint', type: 'check', required: false, photo: 'required' as const,
+      qc: { kind: 'smart_qc' as const, severity: 'minor' as const, on_fail: 'snag' as const, blocking: false, optional: true } },
+  ];
+
+  it('an optional point may be skipped; a critical point may not be optional', () => {
+    expect(qcTemplateErrors(fields, qcFormSettings(undefined))).toEqual([]);
+    const bad = fields.map((f) => f.key === 'anchor' ? { ...f, qc: { ...f.qc, optional: true } } : f);
+    expect(qcTemplateErrors(bad, qcFormSettings(undefined))).toContain('qc_critical_not_optional:anchor');
+    const { errors, evaluation } = evaluateQc(fields,
+      { anchor: true, anchor__measurement: 50 }, ['anchor'], qcFormSettings(undefined), 'seed-1');
+    expect(errors).toEqual([]);
+    expect(evaluation?.points.find((p) => p.key === 'paint')?.result).toBe('skipped');
+  });
+
+  it('a measurement outside its limits fails the point and needs its comment', () => {
+    const noComment = evaluateQc(fields, { anchor: true, anchor__measurement: 90 }, ['anchor']);
+    expect(noComment.errors).toContain('qc_comment_required:anchor');
+    const { errors, evaluation } = evaluateQc(fields,
+      { anchor: true, anchor__measurement: 90, anchor__comment: 'Over-torqued, rework.' }, ['anchor']);
+    expect(errors).toEqual([]);
+    expect(evaluation?.failed).toEqual(['anchor']);
+    expect(evaluation?.followups).toEqual([{ key: 'anchor', action: 'snag' }, { key: 'anchor', action: 'ncr' }]);
+    expect(evaluateQc(fields, { anchor: true }, ['anchor']).errors).toContain('qc_measurement_required:anchor');
+  });
+
+  it('sampling is deterministic and never samples out critical or blocking points', () => {
+    expect(qcSampled('s', 'paint', 100, 'minor', false)).toBe(true);
+    expect(qcSampled('s', 'paint', 0, 'minor', false)).toBe(false);
+    expect(qcSampled('s', 'anchor', 0, 'critical', false)).toBe(true);
+    expect(qcSampled('s', 'paint', 50, 'minor', false)).toBe(qcSampled('s', 'paint', 50, 'minor', false));
+    const settings = { ...qcFormSettings(undefined), sample_rate_pct: 0 };
+    const { evaluation } = evaluateQc(fields,
+      { anchor: true, anchor__measurement: 50, paint: true }, ['anchor', 'paint'], settings, 'seed-1');
+    expect(evaluation?.points.find((p) => p.key === 'paint')?.status).toBe('skipped');
+    expect(evaluation?.points.find((p) => p.key === 'anchor')?.result).toBe('pass');
+  });
+
+  it('acceptance limits and rework block acceptance', () => {
+    const settings = { ...qcFormSettings(undefined), min_pass_rate_pct: 90 };
+    const points = [
+      { key: 'a', kind: 'kcp' as const, severity: 'major' as const, blocking: false, result: 'pass' as const, status: 'approved' as const },
+      { key: 'b', kind: 'smart_qc' as const, severity: 'minor' as const, blocking: false, result: 'fail' as const, status: 'rejected' as const },
+    ];
+    expect(qcOverall(points, settings).acceptance_blocked).toBe(true);
+    expect(qcOverall([{ ...points[0]!, status: 'rework' as const }], settings))
+      .toEqual({ state: 'rework', acceptance_blocked: true });
+    const s = qcFormSettings(undefined);
+    expect(qcDecisionErrors({
+      executor_id: 'u1', approver_id: 'u2',
+      point: { key: 'a', result: 'fail', severity: 'major', status: 'pending' },
+      decision: 'rework', settings: s,
+    })).toContain('qc_rejection_note_required');
+    expect(qcDecisionErrors({
+      executor_id: 'u1', approver_id: 'u2',
+      point: { key: 'a', result: 'fail', severity: 'major', status: 'pending' },
+      decision: 'rework', note: 'Redo the torque.', settings: s,
+    })).toEqual([]);
   });
 });
