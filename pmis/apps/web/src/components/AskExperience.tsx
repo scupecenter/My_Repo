@@ -6,6 +6,8 @@ import {
   normalizeAskExperience, normalizeAskExtensions, useAsk, useAskExtension, useAskFeatures,
   type AskAnswerBundle, type AskContext, type AskExtensions, type AskQuickAction, type AskTurn,
 } from '@/api/ask';
+import { useAiSaveAnswer, useAiState, type AiSavedAnswer } from '@/api/ai';
+import { API_BASE } from '@/api/client';
 import { errText } from '@/components/FormDialog';
 import { useVoiceConfig } from '@/api/voice';
 
@@ -227,6 +229,7 @@ export function AskExperience({
           <div key={i} className="space-y-2" data-testid={`ask-turn-${i}`}>
             <p className="ms-auto max-w-[85%] rounded bg-card2 p-2 text-sm" data-testid={`ask-turn-q-${i}`}>{turn.question}</p>
             <AnswerBundle
+              question={turn.question}
               answer={turn.answer}
               onClarify={send}
               onQuick={quick}
@@ -398,12 +401,14 @@ export function AskExperience({
 }
 
 function AnswerBundle({
+  question,
   answer,
   onClarify,
   onQuick,
   onConfirm,
   confirmPending,
 }: {
+  question: string;
   answer: AskAnswerBundle;
   onClarify: (q: string) => void;
   onQuick: (a: AskQuickAction) => void;
@@ -412,6 +417,17 @@ function AnswerBundle({
 }) {
   const { t, i18n } = useTranslation();
   const a = answer as AskAnswerBundle & Record<string, unknown>;
+  const aiState = useAiState();
+  const save = useAiSaveAnswer();
+  const [saved, setSaved] = useState<AiSavedAnswer | null>(null);
+  // Save an AI answer as a report (0.15.9589) inside the ONE Ask experience:
+  // shown only in the read_write AI mode behind the single Ask gate (ai view
+  // role in membership scope); the server door re-checks the right, re-reads
+  // every cited record as the caller, and writes owner-only with an audit row.
+  const answerText = answer.narrative ?? answer.text ?? '';
+  const saveSources = ((answer as { sources?: { entity: string; id: string; display: string }[] }).sources ?? [])
+    .filter((s) => ['register-record', 'task', 'document', 'company', 'warehouse-item'].includes(s.entity))
+    .map((s) => ({ entity: s.entity, id: s.id, display: s.display.slice(0, 300) }));
   const maxChart = Math.max(1, ...(answer.chart?.series.map((s) => s.value) ?? [1]));
   return (
     <div className="card max-w-[95%] space-y-2 p-3" data-testid="ask-answer">
@@ -599,6 +615,37 @@ function AnswerBundle({
               </button>
             ),
           )}
+        </div>
+      )}
+
+      {answerText && !answer.pending && aiState.data?.access === 'read_write' && !saved && (
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            className="btn btn-sm min-h-11"
+            data-testid="ask-save-report"
+            disabled={save.isPending}
+            onClick={() => save.mutate(
+              {
+                title: question.trim().slice(0, 200),
+                question: question.trim(),
+                answer: answerText,
+                sources: saveSources,
+                ai_call_id: answer.id && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(answer.id) ? answer.id : null,
+              },
+              { onSuccess: (r) => setSaved(r) },
+            )}
+          >
+            {t('ai.ask.save')}
+          </button>
+          {save.isError && <p role="alert" className="text-sm text-lateInk" data-testid="ask-save-error">{errText(save.error, t)}</p>}
+        </div>
+      )}
+      {saved && (
+        <div className="flex flex-wrap items-center gap-2" data-testid="ask-saved-report">
+          <span className="text-xs text-mute">{t('ai.ask.saved')}</span>
+          <a className="text-xs underline" data-testid="ask-export-md" href={`${API_BASE}/ai/answers/${saved.id}/export?format=md`}>{t('ai.ask.export_md')}</a>
+          <a className="text-xs underline" data-testid="ask-export-csv" href={`${API_BASE}/ai/answers/${saved.id}/export?format=csv`}>{t('ai.ask.export_csv')}</a>
         </div>
       )}
 

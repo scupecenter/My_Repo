@@ -42,6 +42,7 @@ import { RowActions } from './RowActions';
 import { RowQuick } from './RowHoverBar';
 import { NotificationBell } from './NotificationPanel';
 import { AskButton, AskContextBar, AskNavEntry, useAskGate } from './AskPanel';
+import { QalAccessLayer } from './QalAccessLayer';
 import { loadShortcutPrefs, matchesModShortcut } from '@/lib/shortcuts';
 import { ProjectSwitcher } from './ProjectSwitcher';
 import { useProjectPickerRedirect } from '@/api/projects';
@@ -347,6 +348,7 @@ function ShellFrame() {
             </Link>
           )}
           <AskButton slot="header_end" />
+          <QalAccessLayer />
           <NotificationBell count={pending} />
           <Popover.Root>
             <Popover.Trigger asChild>

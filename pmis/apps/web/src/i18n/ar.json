@@ -17064,8 +17064,24 @@
       "convert_decision": "اقتراح قرار",
       "proposal_done": "حُفظ المقترح (لم يُنفذ): {{title}}",
       "execution": "الحالة: {{status}}",
-      "open_citation": "فتح المصدر"
+      "open_citation": "فتح المصدر",
+      "save": "حفظ كتقرير",
+      "saved": "تم الحفظ كتقرير.",
+      "save_title": "عنوان التقرير",
+      "export_md": "تنزيل Markdown",
+      "export_csv": "تنزيل CSV"
     }
+  },
+  "qal": {
+    "ask": "اسأل Ask",
+    "close": "إغلاق",
+    "context": "السياق",
+    "remove_context": "إزالة السياق",
+    "question": "سؤالك",
+    "settings": "إعدادات الوصول السريع",
+    "panel_width": "عرض اللوحة",
+    "answer_pending": "سُجّل سؤالك بسياقه الظاهر؛ وتعود الإجابة إلى هذا السياق.",
+    "out_of_scope": "خارج النطاق: لا سياق خفي، لا اقتراحات تسويقية، لا Ask عائم فوق النماذج أو الخرائط، لا فتح تلقائي."
   },
   "enginesSet": {
     "title": "إعدادات المحركات",
