@@ -42093,6 +42093,7 @@ export interface components {
             cpm: components["schemas"]["UiCpm"];
             field_first: components["schemas"]["UiFieldFirst"];
             pmo_wbs: components["schemas"]["UiPmoWbs"];
+            contract_lifecycle: components["schemas"]["UiContractLifecycle"];
         };
         UiFeaturesPatch: {
             avatars?: components["schemas"]["UiAvatars"];
@@ -42126,6 +42127,8 @@ export interface components {
             quality_capa?: components["schemas"]["UiQualityCapa"];
             cpm?: components["schemas"]["UiCpm"];
             field_first?: components["schemas"]["UiFieldFirst"];
+            pmo_wbs?: components["schemas"]["UiPmoWbs"];
+            contract_lifecycle?: components["schemas"]["UiContractLifecycle"];
         };
         UiFeaturesSetting: {
             sections: components["schemas"]["UiFeatures"];
