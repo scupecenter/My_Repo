@@ -190,7 +190,7 @@ describe("pmo baseline and measurement", () => {
     const rollup = (await admin.api.call("post", "/pmo-baseline/rollup", { project_ids: [randomUUID(), randomUUID(), randomUUID()] })).body;
     expect(rollup.projects).toHaveLength(3);
     expect(rollup.totals.projects).toBe(3);
-    expect(rollup.j1_pending).toBe(true);
+    expect(rollup.j1_pending).toBe(false); // J-1 project object has landed on main (public.projects exists)
     const rollupAll = (await admin.api.call("post", "/pmo-baseline/rollup", { project_ids: null })).body;
     const unscoped = rollupAll.projects.find((p: { project_id: string | null }) => p.project_id === null);
     expect(unscoped.sites).toBeGreaterThanOrEqual(1);
