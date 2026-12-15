@@ -40,7 +40,7 @@ import { PmoRegionSites } from '@/pages/PmoRegionSites';
 import { Portfolio } from '@/pages/Portfolio';
 import { ProjectPicker } from '@/pages/ProjectPicker';
 import { PmoGates } from '@/pages/PmoGates';
-import { SharedDashboard } from '@/components/DashboardShare';
+import { SharedDashboard } from '@/pages/SharedDashboard';
 import { ManualItems } from '@/pages/ManualItems';
 import { ChangePassword } from '@/pages/ChangePassword';
 import { InviteAccept } from '@/pages/InviteAccept';

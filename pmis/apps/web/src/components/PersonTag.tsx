@@ -2,7 +2,7 @@ import { LoadingSkeleton } from './States';
 import * as HoverCard from '@radix-ui/react-hover-card';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useAway } from '@/api/availability';
+import { useAway } from '@/lib/availability';
 import { useStaffCard } from '@/api/hooks';
 import type { UserAccountStatus } from '@/api/types';
 import { Avatar } from './Avatar';
