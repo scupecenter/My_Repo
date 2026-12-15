@@ -13,6 +13,8 @@ import type { AiSource } from '../ai/ai-features.service';
 import { ReportCustomService } from './report-custom.service';
 import { assertCited, customDefinitionSchema, diffDefinitions, type Citation, type CustomDefinition } from './report-custom.rules';
 import { applyConversationTurn, defaultConversationDefinition } from './report-conversation.rules';
+import { CONTRACT_FIELD_AI_DEFAULTS, diffClauses, dueObligationAlerts, ocrReview, photoQc, syncDecision, validateCoverage, validateSpatialPlan } from './contract-field-ai.rules';
+import { REPORT_AI_EVIDENCE_SETTINGS, coverageResult, defectProposalErrors, evidenceGate, faceRecognitionAllowed, fieldSyncDecision, mapQueryPlanErrors, photoQcSignals } from './report-ai-evidence.rules';
 
 type Json = Record<string, unknown>;
 
@@ -485,7 +487,87 @@ export class ReportAiService {
     await this.access.requireRegions('reports', 'view');
     const c = await this.cfg();
     const v = await this.db.tx.$queryRaw<{ e: number }[]>(Prisma.sql`SELECT settings_etag('reports.ai') AS e`);
-    return { ...c, version: v[0]?.e ?? 0, can_edit: await this.access.isAdmin('admin.settings', 'edit') };
+    return { ...c, version: v[0]?.e ?? 0, can_edit: await this.access.isAdmin('admin.settings', 'edit'),
+      contract_field_ai: CONTRACT_FIELD_AI_DEFAULTS, report_ai_evidence: REPORT_AI_EVIDENCE_SETTINGS,
+      face_recognition_allowed: faceRecognitionAllowed() };
+  }
+
+  /**
+   * Contract/field AI + report evidence assess (AI-06/AI-08, compute-only, off by default in
+   * the settings above): clause diff, approved-obligation alerts, OCR uncertainty, photo QC
+   * review signals, spatial/coverage provenance, offline sync decisions and the citation
+   * evidence gate over caller-supplied objects. Face recognition is never allowed; nothing
+   * is stored, sent or silently rejected here.
+   */
+  async fieldEvidenceAssess(_auth: AuthContext, raw: unknown): Promise<Json> {
+    await this.access.requireRegions('reports', 'view');
+    const clause = z.object({ key: z.string().min(1).max(120), title: z.string().max(500),
+      value: z.string().max(8000), page: z.number().int().min(0) }).strict();
+    const b = parse(z.object({
+      clauses_before: z.array(clause).max(1000).optional(), clauses_after: z.array(clause).max(1000).optional(),
+      obligations: z.array(z.object({ key: z.string().min(1).max(120),
+        kind: z.enum(['expiry', 'renewal', 'guarantee', 'payment']), due: z.string().max(40),
+        extraction_approved_by: z.string().min(1).max(120).optional(),
+        citation_page: z.number().int().min(0) }).strict()).max(1000).optional(),
+      obligation_within_days: z.number().int().min(0).max(3650).optional(),
+      ocr_spans: z.array(z.object({ text: z.string().max(4000), confidence: z.number().min(0).max(1),
+        page: z.number().int().min(0) }).strict()).max(2000).optional(),
+      photo: z.object({ hash: z.string().min(1).max(200),
+        gps: z.object({ lat: z.number().min(-90).max(90), lon: z.number().min(-180).max(180) }).strict().optional(),
+        taken_at: z.string().max(40).optional(), width: z.number().int().min(0), height: z.number().int().min(0),
+        exif_keys: z.array(z.string().min(1).max(80)).max(100) }).strict().optional(),
+      known_hashes: z.array(z.string().min(1).max(200)).max(1000).optional(),
+      visit: z.object({ lat: z.number().min(-90).max(90), lon: z.number().min(-180).max(180),
+        from: z.string().max(40), to: z.string().max(40) }).strict().optional(),
+      field_photo: z.object({ id: z.string().min(1).max(120), content_hash: z.string().min(1).max(200),
+        lat: z.number().min(-90).max(90).nullable(), lng: z.number().min(-180).max(180).nullable(),
+        taken_at: z.string().max(40).nullable(), quality_score: z.number().min(0).max(1).nullable() }).strict().optional(),
+      defect_proposal: z.object({ label: z.string().max(500), confidence: z.number(),
+        position: z.object({ x: z.number(), y: z.number() }).strict().nullable() }).strict().optional(),
+      spatial_plan: z.object({ layers: z.array(z.string().min(1).max(120)).max(100),
+        filters: z.array(z.string().max(500)).max(100), aggregation: z.enum(['count', 'sum', 'none']),
+        executor: z.literal('gis_engine'), citation_required: z.literal(true) }).strict().optional(),
+      map_plan: z.object({ layers: z.array(z.string().min(1).max(120)).max(100),
+        filters: z.record(z.string(), z.unknown()), citation_source: z.string().max(500),
+        as_of: z.string().max(40) }).strict().optional(),
+      coverage: z.object({ percent: z.number(), source: z.string().max(500), as_of: z.string().max(40),
+        assumptions: z.array(z.string().min(1).max(500)).max(100), uncertainty_percent: z.number(),
+        computed_by: z.enum(['gis_engine', 'model']) }).strict().optional(),
+      coverage_cells: z.object({ cells: z.array(z.object({ id: z.string().min(1).max(120),
+          covered: z.boolean() }).strict()).max(10000), source: z.string().max(500),
+        as_of: z.string().max(40), assumptions: z.array(z.string().min(1).max(500)).max(100),
+        uncertainty_pct: z.number().nullable().optional() }).strict().optional(),
+      offline_capture: z.object({ local_id: z.string().min(1).max(120), captured_at: z.string().max(40),
+        tags: z.array(z.string().min(1).max(80)).max(100), server_version: z.number().int().min(0).optional(),
+        local_version: z.number().int().min(0) }).strict().optional(),
+      field_sync: z.object({ local_version: z.number().int().min(0), server_version: z.number().int().min(0),
+        local_changed: z.boolean(), server_changed: z.boolean() }).strict().optional(),
+      evidence_numbers: z.array(z.object({ label: z.string().min(1).max(200), value: z.number().finite(),
+        citation: z.object({ source_key: z.string().max(200), as_of: z.string().max(40),
+          record_ids: z.array(z.string().min(1).max(120)).max(1000) }).strict().nullable() }).strict()).max(1000).optional(),
+      now: z.string().max(40).optional(),
+    }).strict(), raw);
+    const now = b.now ?? new Date().toISOString();
+    return {
+      contract_field_ai: CONTRACT_FIELD_AI_DEFAULTS,
+      report_ai_evidence: REPORT_AI_EVIDENCE_SETTINGS,
+      face_recognition_allowed: faceRecognitionAllowed(),
+      ...(b.clauses_before && b.clauses_after ? { clause_diff: diffClauses(b.clauses_before, b.clauses_after) } : {}),
+      ...(b.obligations ? { obligation_alerts: dueObligationAlerts(b.obligations, now, b.obligation_within_days ?? 30) } : {}),
+      ...(b.ocr_spans ? { ocr_review: ocrReview(b.ocr_spans) } : {}),
+      ...(b.photo && b.visit ? { photo_qc: photoQc(b.photo, b.known_hashes ?? [], b.visit) } : {}),
+      ...(b.field_photo && b.visit ? { photo_qc_signals: photoQcSignals(b.field_photo,
+        { lat: b.visit.lat, lng: b.visit.lon, starts_at: b.visit.from, ends_at: b.visit.to,
+          known_hashes: b.known_hashes ?? [] }) } : {}),
+      ...(b.defect_proposal ? { defect_proposal_errors: defectProposalErrors(b.defect_proposal) } : {}),
+      ...(b.spatial_plan ? { spatial_plan_errors: validateSpatialPlan(b.spatial_plan) } : {}),
+      ...(b.map_plan ? { map_plan_errors: mapQueryPlanErrors(b.map_plan) } : {}),
+      ...(b.coverage ? { coverage_errors: validateCoverage(b.coverage) } : {}),
+      ...(b.coverage_cells ? { coverage_result: coverageResult(b.coverage_cells, now) } : {}),
+      ...(b.offline_capture ? { sync_decision: syncDecision(b.offline_capture) } : {}),
+      ...(b.field_sync ? { field_sync_decision: fieldSyncDecision(b.field_sync) } : {}),
+      ...(b.evidence_numbers ? { evidence_gate: evidenceGate(b.evidence_numbers, now) } : {}),
+    } as unknown as Json;
   }
 
   async saveSettings(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<Json> {
