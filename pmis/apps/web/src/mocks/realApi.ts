@@ -404,6 +404,12 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/reports/templates/:id/archive'],
   ['post', '/reports/templates/:id/instantiate'],
   ['post', '/reports/templates/:id/reapply'],
+  // Migration 11722: governance board pack and telecom compute (apps/api: board-pack controller).
+  ['get', '/settings/board-pack'],
+  ['put', '/settings/board-pack'],
+  ['get', '/reports/board-packs'],
+  ['post', '/reports/board-packs'],
+  ['post', '/pmo-reports/metrics/telecom/compute'],
   // Migrations 10321/11711 (C1-14): report source-index governance (apps/api: reports/report-source-governance.controller).
   ['get', '/reports/source-index'],
   ['get', '/reports/source-index/settings'],
@@ -896,6 +902,19 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.15.6021 (migration 6021; apps/api: meeting-carry): the carry-over switch and the Carry open actions button of a meeting.
   ['get', '/settings/meeting-carry-over'],
   ['put', '/settings/meeting-carry-over'],
+  // Engine unification G (migration 10900): the export door and the import/template registries.
+  ['post', '/exports'],
+  ['get', '/exports'],
+  ['get', '/exports/kinds'],
+  ['get', '/exports/:id/download'],
+  ['get', '/engines/import/profiles'],
+  ['post', '/engines/import/paste-preview'],
+  ['post', '/engines/import/column-mapping/learn'],
+  ['post', '/engines/import/column-mapping/suggest'],
+  ['get', '/engines/templates/kinds'],
+  ['post', '/engines/templates/render'],
+  ['get', '/engines/settings'],
+  ['put', '/engines/settings'],
   ['get', '/settings/system-values/:group'],
   ['put', '/settings/system-values/:group'],
   ['get', '/engines/status'],
@@ -981,6 +1000,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/ai/records/list'], ['post', '/ai/records/open'], ['post', '/ai/records/aggregate'], // 0.15.9587: the multi-record path over the reader (ai right + ai_read scope 9592, capped per call)
   ['get', '/ai/ask/availability'], // Ask visibility gate: no entry while the Ask module is absent
   ['post', '/ai/ask/connect-thread'],
+  ['get', '/ai/training/modules'], ['post', '/ai/training/grade'],
   ['post', '/ai/feedback'],
   ['post', '/settings/ai/test'],
   ['get', '/settings/ai/analytics'],

@@ -202,6 +202,26 @@ export const useAiAskDeleteSession = () => {
     mutationFn: (id) => api.del(`/ai/ask/sessions/${id}`), onSettled: () => { void qc.invalidateQueries({ queryKey: ['ai-ask-sessions'] }); },
   });
 };
+/** AI-11.01 training on simulation data only: approved catalogue (no correct
+ * options leave the server) and server-side quiz grading for the caller. */
+export interface AiTrainingModule {
+  module_id: string; title_ar: string; title_en: string; content_version: number;
+  data_source: 'simulation'; simulation_badge_ar?: string; simulation_badge_en?: string;
+  pass_score_percent: number;
+  quiz: { question_id: string; prompt_ar: string; prompt_en: string; options: { id: string; labelAr: string; labelEn: string }[] }[];
+}
+export interface AiTrainingGrade {
+  module_id: string; content_version: number; answered: number; correct: number;
+  score_percent: number; passed: boolean; completed_module_ids: string[];
+}
+export const useAiTrainingModules = (enabled: boolean) => useQuery({
+  queryKey: ['ai-training-modules'], enabled,
+  queryFn: () => api.get<{ items: AiTrainingModule[] }>('/ai/training/modules'),
+});
+export const useAiTrainingGrade = () => useMutation<AiTrainingGrade, ApiError, { module_id: string; answers: Record<string, string> }>({
+  mutationFn: (body) => api.post('/ai/training/grade', { body }),
+});
+
 /** GET /ai/ask/availability: the independent Ask module is present in this installation. While it is
  * absent the one Ask entry is not shown at all, so a shown entry never fails with the delegation
  * 503. Questions themselves go through the one Ask panel and POST /ask (context/history/threads);

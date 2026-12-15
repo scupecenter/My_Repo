@@ -11,6 +11,7 @@ import { AiReaderService, kindParam, type AiRecordView } from "./ai-reader.servi
 import { redactText } from "./ai.client";
 import type { AiSource } from "./ai-features.service";
 import { applyContext, askContextBody, buildBundle, clarificationFor, type AskBundle, type AskContext } from "./ai-ask-bundle";
+import { TRAINING_CATALOG, gradeTrainingQuiz, publicTrainingModule, trainingProgress, trainingServeGate } from "./training-sandbox";
 
 const askBody = z
   .object({
@@ -36,6 +37,13 @@ const convertBody = z
   .strict();
 
 const sessionCreateBody = z.object({ context: askContextBody.optional() }).strict();
+
+const trainingGradeBody = z
+  .object({
+    module_id: z.string().trim().min(1).max(80),
+    answers: z.record(z.string().max(80), z.string().max(80)),
+  })
+  .strict();
 
 /** One stored turn of an ask session. */
 interface AskTurn {
@@ -167,6 +175,42 @@ export class AiAskService {
     const selected = ctx.selection.length ? await this.reader.visibleRecords(ctx.selection) : [];
     const visible = new Set(selected.map((r) => `${r.kind}:${r.id}`));
     return { context: { ...ctx, selection: ctx.selection.filter((s) => visible.has(`${s.kind}:${s.id}`)) }, selected };
+  }
+
+  /** AI-11.01: approved simulation training modules for the caller, behind
+   * the same ask gate (mode, ask switch, ai view right). Correct options
+   * never leave the server; grading is server-side only. */
+  async trainingModules() {
+    await this.askGate();
+    return {
+      items: TRAINING_CATALOG.map((m) => publicTrainingModule(m, "learner")).filter((m) => m !== null),
+    };
+  }
+
+  /** AI-11.01: grade one simulation quiz for the caller and return the
+   * caller's own completion state for that module. No production record is
+   * read or written; progress visibility stays with the learner here. */
+  async gradeTraining(auth: AuthContext, body: unknown) {
+    const b = parse(trainingGradeBody, body);
+    await this.askGate();
+    const module = TRAINING_CATALOG.find((m) => m.moduleId === b.module_id);
+    if (!module || !trainingServeGate(module, "learner").servable) {
+      throw problems.validation(
+        [{ path: "/module_id", code: "unknown_module", message: "Unknown training module." }],
+        "Unknown training module.",
+      );
+    }
+    const result = gradeTrainingQuiz(module, b.answers);
+    const progress = trainingProgress(auth.user.id, [{ moduleId: result.moduleId, passed: result.passed }]);
+    return {
+      module_id: result.moduleId,
+      content_version: result.contentVersion,
+      answered: result.answered,
+      correct: result.correct,
+      score_percent: result.scorePercent,
+      passed: result.passed,
+      completed_module_ids: progress.completedModuleIds,
+    };
   }
 
   /** The ask gate (mode not off, ask switch on, ai view right) - checked before every path, clarification included,

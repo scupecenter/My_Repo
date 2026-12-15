@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  TRAINING_CATALOG,
   gradeTrainingQuiz,
+  publicTrainingModule,
   trainingAnswerLeakCheck,
   trainingProgress,
   trainingServeGate,
@@ -45,6 +47,16 @@ describe('AI-11.01 training on simulation data only', () => {
     expect(progress.visibleTo('learner1', [])).toBe(true);
     expect(progress.visibleTo('other', [])).toBe(false);
     expect(progress.visibleTo('boss', ['training.progress.read'])).toBe(true);
+  });
+  it('serves the approved catalogue without correct options', () => {
+    expect(TRAINING_CATALOG.length).toBeGreaterThan(0);
+    for (const m of TRAINING_CATALOG) {
+      const view = publicTrainingModule(m, 'learner');
+      expect(view?.data_source).toBe('simulation');
+      expect(JSON.stringify(view)).not.toContain('correctOptionId');
+      expect(view?.quiz.length).toBe(m.quiz.length);
+    }
+    expect(publicTrainingModule({ ...module_, contentApproved: false }, 'engineer')).toBeNull();
   });
   it('detects production record leakage in a training answer', () => {
     expect(trainingAnswerLeakCheck('الموقع SITE-991 جاهز', ['SITE-991']).clean).toBe(false);

@@ -146,6 +146,7 @@ const scoreOf = () => {
 };
 /** The files and exports limits (contract 0.15.2771): the setting files.limits; the defaults are the former code values. */
 const FL_RANGES = { company_file_max_mb: { default: 25, min: 1, max: 200 }, media_export_max_items: { default: 1000, min: 10, max: 5000 }, presence_minutes: { default: 5, min: 1, max: 60 }, finance_scan_max_rows: { default: 200, min: 50, max: 5000 } };
+let enginesState = { import: { enabled: true, paste_max_rows: 5000, inbox_enabled: true }, export: { enabled: true, notify_on_done: true, retention_days: 7 }, templates: { enabled: true, render_preview: true, sanitize_html: true }, version: 0, can_edit: true };
 let flState = { company_file_max_mb: 25, media_export_max_items: 1000, presence_minutes: 5, finance_scan_max_rows: 200, version: 0, updated_at: null as string | null, updated_by: null };
 let cmPushKeys = { apns_configured: false, fcm_configured: false, apns_env_configured: false, fcm_env_configured: false, updated_at: null as string | null, can_edit: true }; // 9732 push keys, write-only
 let cmState = { ...structuredClone(CONNECT_MOBILE_SEED), kill_switch: false, offline_enabled: true, offline_conflict_rule: { rule: 'manual_review', autoResolve: false, keepBothVersions: true, notifyOnConflict: true }, bearer_write_enabled: false, max_devices_per_user: 3, push_enabled: true, push_bundle_id: 'app.sham.connect', push_apns_enabled: false, push_fcm_enabled: false, push_apns_sandbox: false, push_apns_team_id: '', push_apns_key_id: '', push_fcm_project_id: '', version: 0, updated_at: null as string | null, updated_by: null as { id: string; display_name: string; employee_id: string | null } | null }; // 9732 Connect Mobile full contract
@@ -2471,6 +2472,36 @@ export const settingsHandlers = [
     return HttpResponse.json({ id: rec.id, text, sources, bundle });
   }),
   // ------------------------------------------------------------------ 0.15.9734: ask memory sessions (ITEM-ASK-MEMORY; owner-only, 24-hour expiry, switch off by default)
+  // ------------------------------------------------------------------ AI-11.01: training on simulation data only (approved catalogue, server-side grading)
+  http.get(`${B}/ai/training/modules`, () => {
+    const g = guard(); if (g) return g;
+    const c = aiConfig();
+    if (c.access === 'off' || !(c as { features?: Record<string, boolean> }).features?.ask) return problem(403, 'action_forbidden', 'This AI feature is switched off.');
+    return HttpResponse.json({ items: [
+      { module_id: 'ask-basics', title_ar: 'أساسيات Ask', title_en: 'Ask basics', content_version: 1, data_source: 'simulation', simulation_badge_ar: 'بيانات تجريبية للتدريب — ليست بيانات إنتاج', simulation_badge_en: 'Simulation data for training — not production data', pass_score_percent: 50, quiz: [
+        { question_id: 'q1', prompt_ar: 'على ماذا يجب أن تعتمد إجابة Ask؟', prompt_en: 'What must an Ask answer rely on?', options: [{ id: 'cited', labelAr: 'السجلات المقروءة مع الاستشهاد بها', labelEn: 'The records read, cited' }, { id: 'invented', labelAr: 'معلومات عامة غير موثقة', labelEn: 'Undocumented general knowledge' }] },
+        { question_id: 'q2', prompt_ar: 'أي سجلات يقرأ Ask للمستخدم؟', prompt_en: 'Which records does Ask read for the caller?', options: [{ id: 'visible', labelAr: 'ما يحق له رؤيته فقط', labelEn: 'Only what the caller may see' }, { id: 'all', labelAr: 'كل السجلات دون استثناء', labelEn: 'Every record without exception' }] } ] },
+      { module_id: 'ask-clarification', title_ar: 'التوضيح قبل التخمين', title_en: 'Clarification before guessing', content_version: 1, data_source: 'simulation', simulation_badge_ar: 'بيانات تجريبية للتدريب — ليست بيانات إنتاج', simulation_badge_en: 'Simulation data for training — not production data', pass_score_percent: 100, quiz: [
+        { question_id: 'q1', prompt_ar: 'ماذا يفعل Ask عند غموض السؤال؟', prompt_en: 'What does Ask do when a question is ambiguous?', options: [{ id: 'clarify', labelAr: 'يطلب توضيحًا بخيارات', labelEn: 'Asks for clarification with options' }, { id: 'guess', labelAr: 'يخمن المقصود', labelEn: 'Guesses what was meant' }] } ] },
+    ] });
+  }),
+  http.post(`${B}/ai/training/grade`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const c = aiConfig();
+    if (c.access === 'off' || !(c as { features?: Record<string, boolean> }).features?.ask) return problem(403, 'action_forbidden', 'This AI feature is switched off.');
+    const b = (await request.json()) as { module_id: string; answers: Record<string, string> };
+    const key: Record<string, { pass: number; correct: Record<string, string> }> = {
+      'ask-basics': { pass: 50, correct: { q1: 'cited', q2: 'visible' } },
+      'ask-clarification': { pass: 100, correct: { q1: 'clarify' } },
+    };
+    const m = key[b.module_id];
+    if (!m) return problem(422, 'validation_failed', 'Unknown training module.');
+    const total = Object.keys(m.correct).length;
+    const correct = Object.entries(m.correct).filter(([q, a]) => b.answers?.[q] === a).length;
+    const score = total === 0 ? 100 : Math.round((correct / total) * 100);
+    const passed = score >= m.pass;
+    return HttpResponse.json({ module_id: b.module_id, content_version: 1, answered: Object.keys(b.answers ?? {}).length, correct, score_percent: score, passed, completed_module_ids: passed ? [b.module_id] : [] });
+  }),
   http.post(`${B}/ai/ask/convert`, async ({ request }) => {
     const g = guard(); if (g) return g;
     const c = aiConfig();
@@ -3308,6 +3339,24 @@ export const settingsHandlers = [
     if (errs.length) return fields(...errs);
     flState = { ...flState, company_file_max_mb: b.company_file_max_mb as number, media_export_max_items: b.media_export_max_items as number, presence_minutes: b.presence_minutes as number, finance_scan_max_rows: b.finance_scan_max_rows as number, version: flState.version + 1, updated_at: new Date().toISOString() };
     return HttpResponse.json({ ...flState, ranges: FL_RANGES, environment: flEnv }, tag(flState.version));
+  }),
+  // ------------------------------------------------------------------ unified engines settings (contract 0.15.10900)
+  http.get(`${B}/engines/settings`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(enginesState, tag(enginesState.version)); }),
+  http.put(`${B}/engines/settings`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, enginesState.version); if (p) return p;
+    const b = (await request.json()) as { import?: Record<string, unknown>; export?: Record<string, unknown>; templates?: Record<string, unknown>; reason?: string };
+    const errs: { path: string; code: string }[] = [];
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    const bool = (path: string, v: unknown) => { if (typeof v !== 'boolean') errs.push({ path, code: 'invalid' }); };
+    const int = (path: string, v: unknown, min: number, max: number) => { if (!Number.isInteger(v) || (v as number) < min || (v as number) > max) errs.push({ path, code: 'invalid' }); };
+    bool('/import/enabled', b.import?.enabled); bool('/import/inbox_enabled', b.import?.inbox_enabled); int('/import/paste_max_rows', b.import?.paste_max_rows, 1, 50000);
+    bool('/export/enabled', b.export?.enabled); bool('/export/notify_on_done', b.export?.notify_on_done); int('/export/retention_days', b.export?.retention_days, 1, 90);
+    bool('/templates/enabled', b.templates?.enabled); bool('/templates/render_preview', b.templates?.render_preview); bool('/templates/sanitize_html', b.templates?.sanitize_html);
+    if (errs.length) return fields(...errs);
+    enginesState = { import: b.import as typeof enginesState.import, export: b.export as typeof enginesState.export, templates: b.templates as typeof enginesState.templates, version: enginesState.version + 1, can_edit: true };
+    return HttpResponse.json(enginesState, tag(enginesState.version));
   }),
   // ------------------------------------------------------------------ settings lists and inheritance (contract 0.15.9152, P-18)
   http.get(`${B}/settings/scoped`, ({ request }) => {

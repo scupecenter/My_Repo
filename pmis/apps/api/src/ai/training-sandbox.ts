@@ -18,7 +18,14 @@ export interface TrainingModule {
   contentApproved: boolean;
   /** Exercises run on simulation data, never production records. */
   dataSource: 'simulation';
-  quiz: Array<{ questionId: string; correctOptionId: string; optionIds: string[] }>;
+  quiz: Array<{
+    questionId: string;
+    correctOptionId: string;
+    optionIds: string[];
+    promptAr?: string;
+    promptEn?: string;
+    options?: Array<{ id: string; labelAr: string; labelEn: string }>;
+  }>;
   passScorePercent: number;
 }
 
@@ -101,4 +108,89 @@ export function trainingAnswerLeakCheck(answerText: string, productionRecordIds:
 } {
   const leakedIds = productionRecordIds.filter((id) => id.length > 0 && answerText.includes(id));
   return { clean: leakedIds.length === 0, leakedIds };
+}
+
+/** AI-11.01 approved simulation catalogue served by GET /ai/training/modules.
+ * Content is approved and versioned here; exercises reference simulation
+ * records only, and the correct option never leaves the server. */
+export const TRAINING_CATALOG: TrainingModule[] = [
+  {
+    moduleId: 'ask-basics',
+    role: 'all',
+    titleAr: 'أساسيات Ask',
+    titleEn: 'Ask basics',
+    contentVersion: 1,
+    contentApproved: true,
+    dataSource: 'simulation',
+    quiz: [
+      {
+        questionId: 'q1',
+        correctOptionId: 'cited',
+        optionIds: ['cited', 'invented'],
+        promptAr: 'على ماذا يجب أن تعتمد إجابة Ask؟',
+        promptEn: 'What must an Ask answer rely on?',
+        options: [
+          { id: 'cited', labelAr: 'السجلات المقروءة مع الاستشهاد بها', labelEn: 'The records read, cited' },
+          { id: 'invented', labelAr: 'معلومات عامة غير موثقة', labelEn: 'Undocumented general knowledge' },
+        ],
+      },
+      {
+        questionId: 'q2',
+        correctOptionId: 'visible',
+        optionIds: ['visible', 'all'],
+        promptAr: 'أي سجلات يقرأ Ask للمستخدم؟',
+        promptEn: 'Which records does Ask read for the caller?',
+        options: [
+          { id: 'visible', labelAr: 'ما يحق له رؤيته فقط', labelEn: 'Only what the caller may see' },
+          { id: 'all', labelAr: 'كل السجلات دون استثناء', labelEn: 'Every record without exception' },
+        ],
+      },
+    ],
+    passScorePercent: 50,
+  },
+  {
+    moduleId: 'ask-clarification',
+    role: 'all',
+    titleAr: 'التوضيح قبل التخمين',
+    titleEn: 'Clarification before guessing',
+    contentVersion: 1,
+    contentApproved: true,
+    dataSource: 'simulation',
+    quiz: [
+      {
+        questionId: 'q1',
+        correctOptionId: 'clarify',
+        optionIds: ['clarify', 'guess'],
+        promptAr: 'ماذا يفعل Ask عند غموض السؤال؟',
+        promptEn: 'What does Ask do when a question is ambiguous?',
+        options: [
+          { id: 'clarify', labelAr: 'يطلب توضيحًا بخيارات', labelEn: 'Asks for clarification with options' },
+          { id: 'guess', labelAr: 'يخمن المقصود', labelEn: 'Guesses what was meant' },
+        ],
+      },
+    ],
+    passScorePercent: 100,
+  },
+];
+
+/** Learner view of a module: gate verdict plus quiz without correct options. */
+export function publicTrainingModule(module: TrainingModule, learnerRole: string) {
+  const verdict = trainingServeGate(module, learnerRole);
+  if (!verdict.servable) return null;
+  return {
+    module_id: module.moduleId,
+    title_ar: module.titleAr,
+    title_en: module.titleEn,
+    content_version: module.contentVersion,
+    data_source: module.dataSource,
+    simulation_badge_ar: verdict.simulationBadgeAr,
+    simulation_badge_en: verdict.simulationBadgeEn,
+    pass_score_percent: module.passScorePercent,
+    quiz: module.quiz.map((q) => ({
+      question_id: q.questionId,
+      prompt_ar: q.promptAr ?? '',
+      prompt_en: q.promptEn ?? '',
+      options: q.options ?? q.optionIds.map((id) => ({ id, labelAr: id, labelEn: id })),
+    })),
+  };
 }
