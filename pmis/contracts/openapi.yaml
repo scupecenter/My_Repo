@@ -942,6 +942,12 @@ tags:
     description: Report Center and BI datasets, dictionary and OData doors.
   - name: wiki
     description: Wiki pages.
+  - name: pmo-baseline
+    description: PMO baseline, EVM, PMI uncertainty and PLC budget doors.
+  - name: portfolios
+    description: Portfolios and their projects, members and rollups.
+  - name: projects
+    description: The project directory and the caller's default project.
 
 paths:
   /pmo-baseline/evm/settings:
@@ -949,6 +955,7 @@ paths:
       tags: [settings]
       operationId: pmoEvmSettings
       summary: EVM control account settings
+      description: EVM control account settings
       x-db-path: pmo_evm_settings_state
       responses:
         '200':
@@ -964,6 +971,7 @@ paths:
       tags: [settings]
       operationId: pmoEvmSettingsSave
       summary: Save EVM settings (audited)
+      description: Save EVM settings (audited)
       x-db-path: admin_set_pmo_evm_settings
       requestBody:
         required: true
@@ -993,6 +1001,7 @@ paths:
       tags: [pmo-baseline]
       operationId: savePmiUncertaintySettings
       summary: Save PMI uncertainty simulation settings (0.15.12113)
+      description: Save PMI uncertainty simulation settings (0.15.12113)
       requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
       responses:
         '200': {description: Settings., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
@@ -1038,6 +1047,7 @@ paths:
       tags: [settings]
       operationId: pmoPlcBudgetCreate
       summary: Create a persisted budget with contingency and management reserve (idempotent, audited)
+      description: Create a persisted budget with contingency and management reserve (idempotent, audited)
       x-db-path: plc_budget_create
       requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
       responses:
@@ -1049,6 +1059,7 @@ paths:
       tags: [settings]
       operationId: pmoPlcBudgetList
       summary: List persisted budgets with reserve drawdowns
+      description: List persisted budgets with reserve drawdowns
       x-db-path: plc_budget_list
       responses:
         '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
@@ -1059,6 +1070,7 @@ paths:
       tags: [settings]
       operationId: pmoPlcBudgetGet
       summary: One persisted budget with its reserve drawdowns
+      description: One persisted budget with its reserve drawdowns
       x-db-path: plc_budget_get
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -1072,6 +1084,7 @@ paths:
       tags: [settings]
       operationId: pmoPlcReserveDrawdown
       summary: Draw down contingency (inside tolerance) or management reserve (governance decision required)
+      description: Draw down contingency (inside tolerance) or management reserve (governance decision required)
       x-db-path: plc_reserve_drawdown
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -1111,6 +1124,7 @@ paths:
       tags: [settings]
       operationId: pmoPlcToleranceSettings
       summary: PLC tolerance settings (PLC-069/070/071, stored caps, off by default)
+      description: PLC tolerance settings (PLC-069/070/071, stored caps, off by default)
       x-db-path: pmo_plc_tolerance_settings_state
       responses:
         '200':
@@ -1126,6 +1140,7 @@ paths:
       tags: [settings]
       operationId: pmoPlcToleranceSettingsSave
       summary: Save PLC tolerance settings (admin, reason, version, audited; a locked cap is never removed or loosened)
+      description: Save PLC tolerance settings (admin, reason, version, audited; a locked cap is never removed or loosened)
       x-db-path: admin_set_pmo_plc_tolerance_settings
       requestBody:
         required: true
@@ -1168,6 +1183,7 @@ paths:
       tags: [settings]
       operationId: pmoPlcGovernanceSettings
       summary: PLC governance settings (PLC-063..068, stored matrix and decision policy, off by default)
+      description: PLC governance settings (PLC-063..068, stored matrix and decision policy, off by default)
       x-db-path: pmo_plc_governance_settings_state
       responses:
         '200':
@@ -1183,6 +1199,7 @@ paths:
       tags: [settings]
       operationId: pmoPlcGovernanceSettingsSave
       summary: Save PLC governance settings (admin, reason, version, audited; a locked matrix row is never removed or loosened)
+      description: Save PLC governance settings (admin, reason, version, audited; a locked matrix row is never removed or loosened)
       x-db-path: admin_set_pmo_plc_governance_settings
       requestBody:
         required: true
@@ -1246,6 +1263,7 @@ paths:
       tags: [settings]
       operationId: pmoPlcDecisionList
       summary: List PLC decisions visible to the caller (PLC-063..068)
+      description: List PLC decisions visible to the caller (PLC-063..068)
       x-db-path: plc_decision_list
       responses:
         '200':
@@ -1262,6 +1280,7 @@ paths:
       tags: [settings]
       operationId: pmoPlcDecisionGet
       summary: One PLC decision with recorded votes and current revocations
+      description: One PLC decision with recorded votes and current revocations
       x-db-path: plc_decision_get
       parameters:
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -1304,6 +1323,7 @@ paths:
       tags: [settings]
       operationId: pmoPlcDelegationCreate
       summary: Create a delegation within the stored ceilings (PLC-065)
+      description: Create a delegation within the stored ceilings (PLC-065)
       x-db-path: plc_delegation_create
       requestBody:
         required: true
@@ -1324,6 +1344,7 @@ paths:
       tags: [settings]
       operationId: pmoPlcDelegationList
       summary: List delegations visible to the caller (PLC-065)
+      description: List delegations visible to the caller (PLC-065)
       x-db-path: plc_delegation_list
       responses:
         '200':
@@ -1340,6 +1361,7 @@ paths:
       tags: [settings]
       operationId: pmoPlcDelegationRevoke
       summary: Revoke a delegation with a reason (PLC-065/067)
+      description: Revoke a delegation with a reason (PLC-065/067)
       x-db-path: plc_delegation_revoke
       parameters:
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -1363,6 +1385,7 @@ paths:
       tags: [settings]
       operationId: pmoPlcAlternateCreate
       summary: Name an alternate as the stored activation setting allows (PLC-066)
+      description: Name an alternate as the stored activation setting allows (PLC-066)
       x-db-path: plc_alternate_create
       requestBody:
         required: true
@@ -1383,6 +1406,7 @@ paths:
       tags: [settings]
       operationId: pmoPlcAlternateList
       summary: List alternates visible to the caller (PLC-066)
+      description: List alternates visible to the caller (PLC-066)
       x-db-path: plc_alternate_list
       responses:
         '200':
@@ -1399,6 +1423,7 @@ paths:
       tags: [settings]
       operationId: pmoPlcAlternateActivate
       summary: Activate an alternate; decision-only visibility (PLC-066)
+      description: Activate an alternate; decision-only visibility (PLC-066)
       x-db-path: plc_alternate_activate
       parameters:
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -1422,6 +1447,7 @@ paths:
       tags: [settings]
       operationId: pmoPlcRevocationCreate
       summary: Revoke authority with audited reassignment (PLC-067, admin)
+      description: Revoke authority with audited reassignment (PLC-067, admin)
       x-db-path: plc_revocation_create
       requestBody:
         required: true
@@ -1442,6 +1468,7 @@ paths:
       tags: [settings]
       operationId: pmoPlcRevocationList
       summary: List revocations and currently revoked ids (PLC-067)
+      description: List revocations and currently revoked ids (PLC-067)
       x-db-path: plc_revocation_list
       responses:
         '200':
@@ -1458,6 +1485,7 @@ paths:
       tags: [settings]
       operationId: pmoPlcGovernanceTick
       summary: Graded escalation tick; a timeout escalates and never approves (PLC-068)
+      description: Graded escalation tick; a timeout escalates and never approves (PLC-068)
       x-db-path: plc_gov_tick
       requestBody:
         required: true
@@ -1500,6 +1528,7 @@ paths:
       tags: [settings]
       operationId: pmoPlcDeviationList
       summary: List the deviation register visible to the caller (PLC-071)
+      description: List the deviation register visible to the caller (PLC-071)
       x-db-path: plc_deviation_list
       responses:
         '200':
@@ -1516,6 +1545,7 @@ paths:
       tags: [settings]
       operationId: pmoPlcDeviationGet
       summary: One registered deviation (PLC-071)
+      description: One registered deviation (PLC-071)
       x-db-path: plc_deviation_get
       parameters:
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -1534,6 +1564,7 @@ paths:
       tags: [settings]
       operationId: pmoPlcDeviationSettle
       summary: Settle a deviation by explicit decision of a non-requester (PLC-070)
+      description: Settle a deviation by explicit decision of a non-requester (PLC-070)
       x-db-path: plc_deviation_settle
       parameters:
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -1557,6 +1588,7 @@ paths:
       tags: [settings]
       operationId: pmoEvm
       summary: Control accounts with period variance analysis
+      description: Control accounts with period variance analysis
       x-db-path: pmo_evm_json
       responses:
         '200':
@@ -1573,6 +1605,7 @@ paths:
       tags: [settings]
       operationId: pmoEvmSave
       summary: Save a control account or a period (audited)
+      description: Save a control account or a period (audited)
       x-db-path: pmo_evm_save
       parameters:
       - {name: kind, in: path, required: true, schema: {type: string, enum: [control_account, period]}}
@@ -1596,6 +1629,7 @@ paths:
       tags: [settings]
       operationId: pmoWbsStructuresSettings
       summary: WBS structures settings
+      description: WBS structures settings
       x-db-path: pmo_wbs_structures_settings_state
       parameters:
       - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -1613,6 +1647,7 @@ paths:
       tags: [settings]
       operationId: pmoWbsStructuresSettingsSave
       summary: Save WBS structures settings (audited)
+      description: Save WBS structures settings (audited)
       x-db-path: admin_set_pmo_wbs_structures_settings
       parameters:
       - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -1636,6 +1671,7 @@ paths:
       tags: [settings]
       operationId: pmoWbsStructures
       summary: OBS/CBS/RBS/WPS structures and control accounts of one site
+      description: OBS/CBS/RBS/WPS structures and control accounts of one site
       x-db-path: pmo_structure_nodes_json
       parameters:
       - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -1654,6 +1690,7 @@ paths:
       tags: [settings]
       operationId: pmoWbsDictionary
       summary: The WBS dictionary of one site with RACI
+      description: The WBS dictionary of one site with RACI
       x-db-path: pmo_wbs_dictionary_json
       parameters:
       - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -1672,6 +1709,7 @@ paths:
       tags: [settings]
       operationId: pmoControlAccountSave
       summary: Save a control account (audited)
+      description: Save a control account (audited)
       x-db-path: pmo_control_account_save
       parameters:
       - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -1695,6 +1733,7 @@ paths:
       tags: [settings]
       operationId: pmoWbsStructureNodeSave
       summary: Save an OBS/CBS/RBS/WPS structure node (audited)
+      description: Save an OBS/CBS/RBS/WPS structure node (audited)
       x-db-path: pmo_structure_node_save
       parameters:
       - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -1718,6 +1757,7 @@ paths:
       tags: [settings]
       operationId: pmoWbsNodeStructureSave
       summary: Save the dictionary and structure assignment of one WBS node (audited)
+      description: Save the dictionary and structure assignment of one WBS node (audited)
       x-db-path: pmo_wbs_node_structure_save
       parameters:
       - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -1742,6 +1782,7 @@ paths:
       tags: [settings]
       operationId: pmoWbsCodingNext
       summary: The next WBS child code by the coding settings
+      description: The next WBS child code by the coding settings
       x-db-path: pmo_wbs_coding_next
       parameters:
       - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -4617,7 +4658,7 @@ paths:
         - name: return_to
           in: query
           description: 'App-relative path to open after sign-in or step-up. Server allowlist: `/my-work` (default after login, also used when the value is missing or rejected), `/step-up-done` (the step-up popup), and any other same-origin app route that matches the pattern. The server decodes it, rejects any scheme, host, `//`, backslash or encoded slash, matches it against the server allowlist, and stores the validated value in the server-side OIDC state; the callback never reads it from the URL again. The `step_up_url` of a 401 `step_up_required` already includes `return_to`; clients must not append another.'
-          schema: { type: string, maxLength: 512, pattern: '^/(?![/\\\\])[A-Za-z0-9/_\\-?=&.~%]*$' }
+          schema: { type: string, maxLength: 512, pattern: '^/(?![/\\\\])[A-Za-z0-9/_?=&.~%-]*$' }
       responses:
         '302':
           description: Redirect to the Entra authorize endpoint.
@@ -4664,6 +4705,7 @@ paths:
       tags: [auth]
       operationId: logout
       summary: End the session
+      description: End the session
       responses:
         '204': { description: 'Signed out.' }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -4711,7 +4753,7 @@ paths:
           in: query
           required: true
           description: 'App-relative path to open after sign-in or step-up. Server allowlist: `/my-work` (default after login, also used when the value is missing or rejected), `/step-up-done` (the step-up popup), and any other same-origin app route that matches the pattern. The server decodes it, rejects any scheme, host, `//`, backslash or encoded slash, matches it against the server allowlist, and stores the validated value in the server-side OIDC state; the callback never reads it from the URL again. The `step_up_url` of a 401 `step_up_required` already includes `return_to`; clients must not append another.'
-          schema: { type: string, maxLength: 512, pattern: '^/(?![/\\\\])[A-Za-z0-9/_\\-?=&.~%]*$' }
+          schema: { type: string, maxLength: 512, pattern: '^/(?![/\\\\])[A-Za-z0-9/_?=&.~%-]*$' }
       responses:
         '302':
           description: Redirect to Entra.
@@ -4723,6 +4765,7 @@ paths:
       tags: [auth]
       operationId: stepUpCallback
       summary: Step-up redirect URI (server side)
+      description: Step-up redirect URI (server side)
       security:
         - cookieAuth: []
       parameters:
@@ -5168,6 +5211,7 @@ paths:
       tags: [departments]
       operationId: listDepartments
       summary: Departments (any signed-in user; inactive ones only with include_inactive and admin.users view)
+      description: Departments (any signed-in user; inactive ones only with include_inactive and admin.users view)
       parameters:
         - { name: include_inactive, in: query, schema: { type: boolean, default: false } }
       responses:
@@ -5654,6 +5698,7 @@ paths:
       tags: [messages]
       operationId: listMessageThreads
       summary: My threads, most recent activity first
+      description: My threads, most recent activity first
       parameters:
         - { name: unread, in: query, schema: { type: boolean } }
         - $ref: '#/components/parameters/Limit'
@@ -5751,6 +5796,7 @@ paths:
       tags: [messages]
       operationId: replyToMessageThread
       summary: Reply in a thread (participants only)
+      description: Reply in a thread (participants only)
       x-db-path: msg_reply
       requestBody:
         required: true
@@ -5781,6 +5827,7 @@ paths:
       tags: [messages]
       operationId: markMessageThreadRead
       summary: Mark a thread read for me
+      description: Mark a thread read for me
       x-db-path: msg_mark_read
       responses:
         '204': { description: 'Marked.' }
@@ -5804,7 +5851,7 @@ paths:
               additionalProperties: false
               required: [on]
               properties:
-                on: { type: boolean }
+                'on': { type: boolean }
       responses:
         '204': { description: 'The pref is in force.' }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -5829,7 +5876,7 @@ paths:
               additionalProperties: false
               required: [on]
               properties:
-                on: { type: boolean }
+                'on': { type: boolean }
       responses:
         '200':
           description: The thread with the follow in force.
@@ -7445,6 +7492,7 @@ paths:
       tags: [messages]
       operationId: markMessageRead
       summary: Stamp one message read by me
+      description: Stamp one message read by me
       x-db-path: msg_mark_message_read
       responses:
         '204': { description: 'Marked.' }
@@ -7512,7 +7560,7 @@ paths:
               additionalProperties: false
               required: [on]
               properties:
-                on: { type: boolean }
+                'on': { type: boolean }
       responses:
         '200':
           description: The thread with the pins in force.
@@ -8707,6 +8755,7 @@ paths:
       tags: [announcements]
       operationId: listAnnouncements
       summary: Announcements I sent (a System Admin sees all), newest first, with answer counts
+      description: Announcements I sent (a System Admin sees all), newest first, with answer counts
       parameters:
         - $ref: '#/components/parameters/Limit'
         - $ref: '#/components/parameters/Cursor'
@@ -8752,6 +8801,7 @@ paths:
       tags: [announcements]
       operationId: getAnnouncement
       summary: One announcement with its audience and counts (sender or System Admin; a recipient gets the text only)
+      description: One announcement with its audience and counts (sender or System Admin; a recipient gets the text only)
       responses:
         '200':
           description: Announcement.
@@ -8767,6 +8817,7 @@ paths:
       tags: [announcements]
       operationId: listAnnouncementResponses
       summary: Every recipient with their answer (sender or System Admin)
+      description: Every recipient with their answer (sender or System Admin)
       parameters:
         - { name: decision, in: query, schema: { type: string, enum: [agree, disagree, pending] } }
         - $ref: '#/components/parameters/Limit'
@@ -8791,6 +8842,7 @@ paths:
       tags: [announcements]
       operationId: exportAnnouncementResponses
       summary: All answers as a CSV file that opens in Excel (UTF-8 with BOM); audited
+      description: All answers as a CSV file that opens in Excel (UTF-8 with BOM); audited
       responses:
         '200':
           description: 'CSV file (`Content-Disposition: attachment`).'
@@ -8851,6 +8903,7 @@ paths:
       tags: [me]
       operationId: getMe
       summary: My profile, assignments and effective permissions (drives navigation)
+      description: My profile, assignments and effective permissions (drives navigation)
       responses:
         '200':
           description: Me.
@@ -9915,6 +9968,7 @@ paths:
       tags: [users]
       operationId: getUser
       summary: One user with assignments and groups
+      description: One user with assignments and groups
       responses:
         '200':
           description: User.
@@ -10401,6 +10455,7 @@ paths:
       tags: [assignments]
       operationId: listUserAssignments
       summary: Assignment rows of one person (by-person view)
+      description: Assignment rows of one person (by-person view)
       parameters:
         - { name: include_ended, in: query, schema: { type: boolean, default: false } }
       responses:
@@ -10423,6 +10478,7 @@ paths:
       tags: [assignments]
       operationId: listAssignments
       summary: Assignment rows (by-role view)
+      description: Assignment rows (by-role view)
       parameters:
         - { name: role_id, in: query, schema: { type: string, format: uuid } }
         - { name: user_id, in: query, schema: { type: string, format: uuid } }
@@ -10667,6 +10723,7 @@ paths:
       tags: [roles]
       operationId: getRole
       summary: One role
+      description: One role
       responses:
         '200':
           description: Role.
@@ -10920,6 +10977,7 @@ paths:
       tags: [permissions]
       operationId: getPermissionCatalogue
       summary: Modules, screens, actions and delegable rights (for the grid editor)
+      description: Modules, screens, actions and delegable rights (for the grid editor)
       responses:
         '200':
           description: Catalogue.
@@ -10932,6 +10990,7 @@ paths:
       tags: [permissions]
       operationId: listPermissionProfiles
       summary: Named permission profiles
+      description: Named permission profiles
       parameters:
         - { name: include_inactive, in: query, schema: { type: boolean, default: false } }
       responses:
@@ -10950,6 +11009,7 @@ paths:
       tags: [permissions]
       operationId: createPermissionProfile
       summary: Create a profile with its grid and field rules
+      description: Create a profile with its grid and field rules
       x-step-up: true
       x-db-path: idm_save_profile
       requestBody:
@@ -10979,6 +11039,7 @@ paths:
       tags: [permissions]
       operationId: getPermissionProfile
       summary: One profile
+      description: One profile
       responses:
         '200':
           description: Profile.
@@ -11024,6 +11085,7 @@ paths:
       tags: [groups]
       operationId: listGroups
       summary: Groups with member counts and matrix usage
+      description: Groups with member counts and matrix usage
       parameters:
         - { name: q, in: query, schema: { type: string } }
         - $ref: '#/components/parameters/Limit'
@@ -11082,6 +11144,7 @@ paths:
       tags: [groups]
       operationId: getGroup
       summary: One group with members
+      description: One group with members
       responses:
         '200':
           description: Group.
@@ -11209,6 +11272,7 @@ paths:
       tags: [delegations]
       operationId: listDelegations
       summary: Delegations (timeline)
+      description: Delegations (timeline)
       parameters:
         - { name: state, in: query, schema: { type: string, enum: [active, scheduled, expired, revoked, all], default: active } }
         - $ref: '#/components/parameters/Limit'
@@ -11230,6 +11294,7 @@ paths:
       tags: [delegations]
       operationId: createDelegation
       summary: Delegate full or partial admin rights (System Admin only, never by a delegate)
+      description: Delegate full or partial admin rights (System Admin only, never by a delegate)
       x-step-up: true
       x-db-path: idm_delegate
       requestBody:
@@ -11251,6 +11316,7 @@ paths:
       tags: [delegations]
       operationId: revokeDelegation
       summary: Revoke a delegation
+      description: Revoke a delegation
       x-step-up: true
       x-db-path: idm_revoke_delegation
       parameters:
@@ -11284,6 +11350,7 @@ paths:
       tags: [regions]
       operationId: listRegions
       summary: The 7 regions (with the caller's visibility flag)
+      description: The 7 regions (with the caller's visibility flag)
       responses:
         '200':
           description: Regions.
@@ -11442,6 +11509,7 @@ paths:
     get:
       operationId: getEngineStatus
       summary: 'Counters and settings of the five engines'
+      description: 'Counters and settings of the five engines'
       tags: [engines]
       responses:
         '200':
@@ -11458,6 +11526,7 @@ paths:
     get:
       operationId: listSearchCorpora
       summary: 'Search corpus registry with entry counts'
+      description: 'Search corpus registry with entry counts'
       tags: [engines]
       responses:
         '200':
@@ -11473,6 +11542,7 @@ paths:
     post:
       operationId: registerSearchCorpus
       summary: 'Register or update a search corpus (System Admin, reason, audited)'
+      description: 'Register or update a search corpus (System Admin, reason, audited)'
       tags: [engines]
       requestBody:
         required: true
@@ -11495,6 +11565,7 @@ paths:
     get:
       operationId: engineSearch
       summary: 'One search query over registered corpora, permission and region filtered'
+      description: 'One search query over registered corpora, permission and region filtered'
       tags: [engines]
       parameters:
         - name: q
@@ -11524,6 +11595,7 @@ paths:
     post:
       operationId: indexSearchEntry
       summary: 'Upsert one index entry through the search door'
+      description: 'Upsert one index entry through the search door'
       tags: [engines]
       requestBody:
         required: true
@@ -11546,6 +11618,7 @@ paths:
     post:
       operationId: removeSearchEntry
       summary: 'Remove one index entry'
+      description: 'Remove one index entry'
       tags: [engines]
       requestBody:
         required: true
@@ -11568,6 +11641,7 @@ paths:
     get:
       operationId: listScoreProfiles
       summary: 'Score profiles, factors and bands'
+      description: 'Score profiles, factors and bands'
       tags: [engines]
       responses:
         '200':
@@ -11583,6 +11657,7 @@ paths:
     post:
       operationId: saveScoreProfile
       summary: 'Save a score profile with factors and bands (System Admin, reason, audited)'
+      description: 'Save a score profile with factors and bands (System Admin, reason, audited)'
       tags: [engines]
       requestBody:
         required: true
@@ -11605,6 +11680,7 @@ paths:
     post:
       operationId: evaluateScore
       summary: 'Evaluate one subject: mapping, weighting, banding, history'
+      description: 'Evaluate one subject: mapping, weighting, banding, history'
       tags: [engines]
       requestBody:
         required: true
@@ -11627,6 +11703,7 @@ paths:
     get:
       operationId: listScoreHistory
       summary: 'Score history of a subject'
+      description: 'Score history of a subject'
       tags: [engines]
       parameters:
         - name: profile_key
@@ -11660,6 +11737,7 @@ paths:
     get:
       operationId: listContractSchemas
       summary: 'Contract schema registry with generated artefacts'
+      description: 'Contract schema registry with generated artefacts'
       tags: [engines]
       responses:
         '200':
@@ -11675,6 +11753,7 @@ paths:
     post:
       operationId: saveContractSchema
       summary: 'Declare a schema once; OpenAPI fragment, CHECK and enums are generated (System Admin, reason, audited)'
+      description: 'Declare a schema once; OpenAPI fragment, CHECK and enums are generated (System Admin, reason, audited)'
       tags: [engines]
       requestBody:
         required: true
@@ -11697,6 +11776,7 @@ paths:
     post:
       operationId: validateContract
       summary: 'Validate a payload against a declared schema'
+      description: 'Validate a payload against a declared schema'
       tags: [engines]
       requestBody:
         required: true
@@ -11806,6 +11886,7 @@ paths:
     get:
       operationId: listEngineLabels
       summary: 'Label catalogue with missing-Arabic count'
+      description: 'Label catalogue with missing-Arabic count'
       tags: [engines]
       parameters:
         - name: namespace
@@ -11830,6 +11911,7 @@ paths:
     post:
       operationId: upsertLabel
       summary: 'Upsert one label (System Admin, reason, audited)'
+      description: 'Upsert one label (System Admin, reason, audited)'
       tags: [engines]
       requestBody:
         required: true
@@ -11852,6 +11934,7 @@ paths:
     get:
       operationId: resolveLabel
       summary: 'Resolve one label with the one fallback rule'
+      description: 'Resolve one label with the one fallback rule'
       tags: [engines]
       parameters:
         - name: key
@@ -11877,6 +11960,7 @@ paths:
     post:
       operationId: resolveLabelsBatch
       summary: 'Resolve many labels at once'
+      description: 'Resolve many labels at once'
       tags: [engines]
       requestBody:
         required: true
@@ -11899,6 +11983,7 @@ paths:
     get:
       operationId: listAttachmentProfiles
       summary: 'Attachment profiles over the existing storage door'
+      description: 'Attachment profiles over the existing storage door'
       tags: [engines]
       responses:
         '200':
@@ -11914,6 +11999,7 @@ paths:
     post:
       operationId: saveAttachmentProfile
       summary: 'Save an attachment profile (System Admin, reason, audited)'
+      description: 'Save an attachment profile (System Admin, reason, audited)'
       tags: [engines]
       requestBody:
         required: true
@@ -11936,6 +12022,7 @@ paths:
     post:
       operationId: registerAttachment
       summary: 'Register an attachment record over stored bytes, validated by its profile'
+      description: 'Register an attachment record over stored bytes, validated by its profile'
       tags: [engines]
       requestBody:
         required: true
@@ -11957,6 +12044,7 @@ paths:
     get:
       operationId: listAttachments
       summary: 'Attachments of one owner, region filtered'
+      description: 'Attachments of one owner, region filtered'
       tags: [engines]
       parameters:
         - name: owner_type
@@ -11982,6 +12070,7 @@ paths:
     post:
       operationId: auditAttachmentDownload
       summary: 'Record a download before bytes are served'
+      description: 'Record a download before bytes are served'
       tags: [engines]
       parameters:
         - name: id
@@ -12009,6 +12098,7 @@ paths:
     post:
       operationId: setAttachmentStatus
       summary: 'Move an attachment along its status machine (System Admin, reason, audited)'
+      description: 'Move an attachment along its status machine (System Admin, reason, audited)'
       tags: [engines]
       parameters:
         - name: id
@@ -12219,6 +12309,7 @@ paths:
       tags: [sites]
       operationId: getSite
       summary: Site detail with pipeline, gates and cluster progress
+      description: Site detail with pipeline, gates and cluster progress
       responses:
         '200':
           description: Site.
@@ -12269,6 +12360,7 @@ paths:
       tags: [sites]
       operationId: listSiteAdminEdits
       summary: Direct admin edits of the site (0.15.7)
+      description: Direct admin edits of the site (0.15.7)
       responses:
         '200':
           description: The 20 newest edits and how many are still in force.
@@ -12343,6 +12435,7 @@ paths:
       tags: [sites]
       operationId: getSiteDraft
       summary: One site draft (0.14.0)
+      description: One site draft (0.14.0)
       responses:
         '200':
           description: The draft.
@@ -12548,6 +12641,7 @@ paths:
       tags: [sites]
       operationId: revokeScopeException
       summary: Revoke a scope exception (step-up, reason, audited; never deleted)
+      description: Revoke a scope exception (step-up, reason, audited; never deleted)
       x-step-up: true
       x-db-path: admin_revoke_scope_exception
       requestBody:
@@ -12655,6 +12749,7 @@ paths:
       tags: [sites]
       operationId: listSiteTasks
       summary: Task grid of a site, grouped by stage (site's workflow version)
+      description: Task grid of a site, grouped by stage (site's workflow version)
       parameters:
         - $ref: '#/components/parameters/FilterTree'
         - name: stream
@@ -12697,6 +12792,7 @@ paths:
       tags: [tasks]
       operationId: getTask
       summary: Task detail (drawer)
+      description: Task detail (drawer)
       responses:
         '200':
           description: Task.
@@ -12740,6 +12836,7 @@ paths:
       tags: [tasks]
       operationId: startTask
       summary: Move a Pending task to Ongoing with a start date
+      description: Move a Pending task to Ongoing with a start date
       parameters:
         - $ref: '#/components/parameters/TaskId'
         - $ref: '#/components/parameters/IfMatch'
@@ -12794,6 +12891,7 @@ paths:
       tags: [tasks]
       operationId: reviewTask
       summary: Pass a review level (levels 2..N-1)
+      description: Pass a review level (levels 2..N-1)
       x-step-up: conditional (only when self-skip reaches final approval)
       parameters:
         - $ref: '#/components/parameters/TaskId'
@@ -12869,6 +12967,7 @@ paths:
       tags: [tasks]
       operationId: claimTask
       summary: Claim a group-assigned level (any one member)
+      description: Claim a group-assigned level (any one member)
       parameters:
         - $ref: '#/components/parameters/TaskId'
         - $ref: '#/components/parameters/IfMatch'
@@ -12885,6 +12984,7 @@ paths:
       tags: [tasks]
       operationId: releaseTask
       summary: Release my claim back to the group
+      description: Release my claim back to the group
       parameters:
         - $ref: '#/components/parameters/TaskId'
         - $ref: '#/components/parameters/IfMatch'
@@ -12901,6 +13001,7 @@ paths:
       tags: [tasks]
       operationId: getTaskHistory
       summary: Workflow steps (timeline), including auto-skips and overrides
+      description: Workflow steps (timeline), including auto-skips and overrides
       parameters:
         - $ref: '#/components/parameters/TaskId'
         - $ref: '#/components/parameters/Limit'
@@ -13090,6 +13191,7 @@ paths:
       tags: [tasks]
       operationId: listTaskComments
       summary: Comment thread
+      description: Comment thread
       parameters:
         - $ref: '#/components/parameters/Limit'
         - $ref: '#/components/parameters/Cursor'
@@ -13447,6 +13549,7 @@ paths:
       tags: [tasks]
       operationId: createOverride
       summary: Admin override on a task (reason and step-up)
+      description: Admin override on a task (reason and step-up)
       x-step-up: true
       parameters:
         - $ref: '#/components/parameters/TaskId'
@@ -13654,6 +13757,7 @@ paths:
       tags: [documents]
       operationId: getDocumentsGridView
       summary: The caller's saved grid columns
+      description: The caller's saved grid columns
       responses:
         '200':
           description: Saved columns (empty list when none saved).
@@ -13669,6 +13773,7 @@ paths:
       tags: [documents]
       operationId: saveDocumentsGridView
       summary: Save the caller's grid columns (personal, never shared)
+      description: Save the caller's grid columns (personal, never shared)
       requestBody:
         required: true
         content:
@@ -13850,6 +13955,7 @@ paths:
       tags: [documents]
       operationId: downloadZipExport
       summary: Download a finished zip (audited before streaming)
+      description: Download a finished zip (audited before streaming)
       parameters:
         - name: export_id
           in: path
@@ -13876,6 +13982,7 @@ paths:
       tags: [approvals]
       operationId: listApprovals
       summary: Approvals inbox (items where I can act at review or approve level)
+      description: Approvals inbox (items where I can act at review or approve level)
       parameters:
         - { name: tab, in: query, schema: { type: string, enum: [all, review, approve], default: all } }
         - name: region_id
@@ -14106,6 +14213,7 @@ paths:
       tags: [workflow]
       operationId: listWorkflowVersions
       summary: Workflow definition versions with site counts
+      description: Workflow definition versions with site counts
       responses:
         '200':
           description: Versions.
@@ -14121,6 +14229,7 @@ paths:
       tags: [workflow]
       operationId: createWorkflowDraft
       summary: Create a draft (copy of a published version) for structural changes
+      description: Create a draft (copy of a published version) for structural changes
       requestBody:
         required: true
         content:
@@ -14149,6 +14258,7 @@ paths:
       tags: [workflow]
       operationId: getWorkflowVersion
       summary: Full definition of a version (milestones, gates, task placements)
+      description: Full definition of a version (milestones, gates, task placements)
       responses:
         '200':
           description: Version.
@@ -14433,6 +14543,7 @@ paths:
       tags: [workflow]
       operationId: updateMilestoneLight
       summary: Light change to a milestone (names, custom fields, counts in Project Status); applies at once
+      description: Light change to a milestone (names, custom fields, counts in Project Status); applies at once
       x-step-up: true
       parameters:
         - $ref: '#/components/parameters/WorkflowVersionNo'
@@ -14472,6 +14583,7 @@ paths:
       tags: [workflow]
       operationId: updateGateLight
       summary: Light change to a gate (names, conditions, SLA, custom fields); applies to gates not yet open
+      description: Light change to a gate (names, conditions, SLA, custom fields); applies to gates not yet open
       x-step-up: true
       parameters:
         - $ref: '#/components/parameters/WorkflowVersionNo'
@@ -15034,6 +15146,7 @@ paths:
       tags: [workflow]
       operationId: previewSiteMigration
       summary: Preview migrating sites to this version (tasks kept, added, retired; date changes; blockers)
+      description: Preview migrating sites to this version (tasks kept, added, retired; date changes; blockers)
       parameters:
         - $ref: '#/components/parameters/WorkflowVersionNo'
       requestBody:
@@ -15089,6 +15202,7 @@ paths:
       tags: [workflow]
       operationId: listSiteMigrations
       summary: Site migration log
+      description: Site migration log
       parameters:
         - { name: site_id, in: query, schema: { type: string, format: uuid } }
         - { name: to_version, in: query, schema: { type: integer } }
@@ -15112,6 +15226,7 @@ paths:
       tags: [workflow]
       operationId: revertSiteMigration
       summary: Move a site back to its previous version (only if nothing was approved since)
+      description: Move a site back to its previous version (only if nothing was approved since)
       x-step-up: true
       x-db-path: admin_wf_revert_migration
       parameters:
@@ -15252,6 +15367,7 @@ paths:
       tags: [audit]
       operationId: downloadAuditArchiveExport
       summary: Download an archive export (the requester's own, before it expires)
+      description: Download an archive export (the requester's own, before it expires)
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
@@ -15306,6 +15422,7 @@ paths:
       tags: [audit]
       operationId: downloadAuditLogExport
       summary: Download a finished Audit Log export (CSV, UTF-8 with BOM; only the person who started it; audited)
+      description: Download a finished Audit Log export (CSV, UTF-8 with BOM; only the person who started it; audited)
       parameters:
         - { name: export_id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
@@ -15481,6 +15598,7 @@ paths:
       tags: [security]
       operationId: downloadSecurityLogExport
       summary: Download a finished security log export (CSV; only the person who started it; audited)
+      description: Download a finished security log export (CSV; only the person who started it; audited)
       parameters:
         - { name: export_id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
@@ -15709,6 +15827,7 @@ paths:
       tags: [system]
       operationId: retryMail
       summary: Queue a given-up mail again (System Admin; reason; audited as `mail_retry`)
+      description: Queue a given-up mail again (System Admin; reason; audited as `mail_retry`)
       parameters:
         - { name: mail_id, in: path, required: true, schema: { type: string, format: uuid } }
       requestBody:
@@ -15786,6 +15905,7 @@ paths:
       tags: [system]
       operationId: getLogIntegrityRun
       summary: One integrity check run (progress and result)
+      description: One integrity check run (progress and result)
       parameters:
         - { name: run_id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
@@ -15821,6 +15941,7 @@ paths:
       tags: [security]
       operationId: ackSecurityAlert
       summary: Acknowledge an open alert with a note (System Admins only; audited)
+      description: Acknowledge an open alert with a note (System Admins only; audited)
       parameters:
         - { name: alert_id, in: path, required: true, schema: { type: string, format: uuid } }
       requestBody:
@@ -16185,6 +16306,7 @@ paths:
       tags: [settings]
       operationId: listSettings
       summary: Settings visible to the caller (admin sees all keys)
+      description: Settings visible to the caller (admin sees all keys)
       responses:
         '200':
           description: Settings.
@@ -16650,6 +16772,7 @@ paths:
       tags: [settings]
       operationId: listSlaRules
       summary: SLA rules with version history
+      description: SLA rules with version history
       parameters:
         - { name: task_code, in: query, schema: { type: string } }
         - { name: active_on, in: query, schema: { type: string, format: date } }
@@ -16845,6 +16968,7 @@ paths:
       tags: [settings]
       operationId: getSlaRuleSet
       summary: One version with its rules (per task, with overrides)
+      description: One version with its rules (per task, with overrides)
       responses:
         '200':
           description: Rule set.
@@ -17016,6 +17140,7 @@ paths:
       tags: [settings]
       operationId: getWeightSet
       summary: One weight set version with its activities and items
+      description: One weight set version with its activities and items
       responses:
         '200':
           description: Weight set.
@@ -17118,6 +17243,7 @@ paths:
       tags: [settings]
       operationId: listCalendars
       summary: Work calendars with weekend days and holidays
+      description: Work calendars with weekend days and holidays
       parameters:
         - { name: year, in: query, schema: { type: integer, minimum: 2020, maximum: 2035 } }
       responses:
@@ -17136,6 +17262,7 @@ paths:
       tags: [settings]
       operationId: listTaskDefinitions
       summary: Task definitions (catalogue) with placement in a workflow version
+      description: Task definitions (catalogue) with placement in a workflow version
       parameters:
         - { name: workflow_version, in: query, schema: { type: integer, minimum: 1 } }
         - { name: include_inactive, in: query, schema: { type: boolean, default: false } }
@@ -17157,6 +17284,7 @@ paths:
       tags: [system]
       operationId: getJob
       summary: Status of a background job (exports, migrations)
+      description: Status of a background job (exports, migrations)
       parameters:
         - name: job_id
           in: path
@@ -17175,6 +17303,7 @@ paths:
       tags: [system]
       operationId: reportClientError
       summary: Report a caught UI error to the System Log (rate-limited)
+      description: Report a caught UI error to the System Log (rate-limited)
       requestBody:
         required: true
         content:
@@ -17346,6 +17475,7 @@ paths:
       operationId: reactivateStaffMember
       x-step-up: true
       summary: Reactivate a row
+      description: Reactivate a row
       x-db-path: people_set_staff_status
       parameters:
       - {$ref: '#/components/parameters/IfMatch'}
@@ -17531,6 +17661,7 @@ paths:
       tags: [absences]
       operationId: createAbsence
       summary: Record an absence (informational; nothing moves automatically)
+      description: Record an absence (informational; nothing moves automatically)
       x-db-path: ops_save_absence
       requestBody:
         required: true
@@ -17557,6 +17688,7 @@ paths:
       tags: [absences]
       operationId: getAbsence
       summary: One absence
+      description: One absence
       responses:
         '200':
           description: Absence.
@@ -17572,6 +17704,7 @@ paths:
       tags: [absences]
       operationId: updateAbsence
       summary: Change dates, kind or note
+      description: Change dates, kind or note
       x-db-path: ops_save_absence
       parameters:
       - {$ref: '#/components/parameters/IfMatch'}
@@ -18128,6 +18261,7 @@ paths:
       tags: [settings]
       operationId: getGovernanceAutomationPreview
       summary: Governance automation candidate counts, writes nothing (0.15.10930)
+      description: Governance automation candidate counts, writes nothing (0.15.10930)
       x-db-path: governance_automation_preview
       responses:
         '200': {description: The preview., content: {application/json: {schema: {$ref: '#/components/schemas/GovernanceAutomationPreview'}}}}
@@ -18594,6 +18728,7 @@ paths:
       tags: [daily-plan]
       operationId: getDailyPlanTriage
       summary: Claim and triage state of a plan day (0.15.410)
+      description: Claim and triage state of a plan day (0.15.410)
       x-db-path: dp_plan_triage_get
       parameters:
       - {name: date, in: path, required: true, schema: {type: string, format: date}}
@@ -20628,6 +20763,7 @@ paths:
       tags: [notifications]
       operationId: putPmiCommunicationsSettings
       summary: Save PMI/PRINCE2 communications settings (0.15.12112)
+      description: Save PMI/PRINCE2 communications settings (0.15.12112)
       parameters:
       - {name: If-Match, in: header, required: false, schema: {type: string}}
       requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
@@ -20662,6 +20798,7 @@ paths:
       tags: [notifications]
       operationId: listInitiationCommunicationsDrafts
       summary: List saved initiation communications AI drafts (12224)
+      description: List saved initiation communications AI drafts (12224)
       parameters:
       - {name: initiation_card_ref, in: query, required: false, schema: {type: string}}
       - {name: status, in: query, required: false, schema: {type: string, enum: [draft, in_review, approved, rejected, undone]}}
@@ -20674,6 +20811,7 @@ paths:
       tags: [notifications]
       operationId: getInitiationCommunicationsDraft
       summary: One saved initiation communications AI draft (12224)
+      description: One saved initiation communications AI draft (12224)
       parameters:
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       responses:
@@ -21272,6 +21410,7 @@ paths:
       tags: [mfa-exemption]
       operationId: revokeMfaExemption
       summary: Clear the exemption
+      description: Clear the exemption
       x-step-up: true
       x-db-path: idm_set_mfa_exempt
       requestBody:
@@ -21381,6 +21520,7 @@ paths:
       tags: [calendar]
       operationId: updateHoliday
       summary: Edit a holiday
+      description: Edit a holiday
       x-db-path: admin_save_holiday
       parameters:
       - {$ref: '#/components/parameters/IfMatch'}
@@ -21690,6 +21830,7 @@ paths:
       tags: [settings]
       operationId: getStructuralFreeze
       summary: Structural-change freeze (B9)
+      description: Structural-change freeze (B9)
       responses:
         '200':
           description: State.
@@ -22646,6 +22787,7 @@ paths:
     post:
       operationId: decideAiEvalReview
       summary: Decide one borderline AI evaluation case (admin, step-up, audited)
+      description: Decide one borderline AI evaluation case (admin, step-up, audited)
       tags: [Settings]
       parameters:
         - name: id
@@ -22706,6 +22848,7 @@ paths:
     post:
       operationId: diffAiPromptVersions
       summary: Diff two system-prompt versions for approve/rollback review (admin)
+      description: Diff two system-prompt versions for approve/rollback review (admin)
       tags: [Settings]
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [from, to], properties: { from: { type: string }, to: { type: string } } } } } }
       responses:
@@ -22728,6 +22871,7 @@ paths:
     get:
       operationId: listAiAnswers
       summary: The caller's saved AI answers, newest first (0.15.9589)
+      description: The caller's saved AI answers, newest first (0.15.9589)
       tags: [AI]
       parameters:
         - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
@@ -23218,6 +23362,7 @@ paths:
       tags: [media-annotations]
       operationId: listMediaAnnotations
       summary: The pins of one stored media item (0.15.4266)
+      description: The pins of one stored media item (0.15.4266)
       parameters:
         - {name: media_kind, in: query, required: true, schema: {type: string, enum: [document_file, snag_photo]}}
         - {name: media_id, in: query, required: true, schema: {type: string, format: uuid}}
@@ -23238,6 +23383,7 @@ paths:
       tags: [media-annotations]
       operationId: addMediaAnnotation
       summary: Pin feedback on a stored image or PDF (0.15.4266)
+      description: Pin feedback on a stored image or PDF (0.15.4266)
       requestBody:
         required: true
         content:
@@ -23258,6 +23404,7 @@ paths:
       tags: [media-annotations]
       operationId: getMediaAnnotation
       summary: One pin with its approval rounds (0.15.4266)
+      description: One pin with its approval rounds (0.15.4266)
       parameters:
         - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       responses:
@@ -23279,6 +23426,7 @@ paths:
       tags: [media-annotations]
       operationId: decideMediaAnnotation
       summary: An approval-round decision on a pin (0.15.4266)
+      description: An approval-round decision on a pin (0.15.4266)
       parameters:
         - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       requestBody:
@@ -23308,6 +23456,7 @@ paths:
       tags: [media-annotations]
       operationId: resolveMediaAnnotation
       summary: Close or reopen a pin without an approval decision (0.15.4266)
+      description: Close or reopen a pin without an approval decision (0.15.4266)
       parameters:
         - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       requestBody:
@@ -23335,6 +23484,7 @@ paths:
       tags: [media-annotations]
       operationId: linkTaskMediaAnnotation
       summary: Attach a task to a pin (0.15.4266)
+      description: Attach a task to a pin (0.15.4266)
       parameters:
         - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       requestBody:
@@ -23800,6 +23950,7 @@ paths:
       tags: [media]
       operationId: getMediaFacets
       summary: The filter values of the gallery for the caller (0.15.292)
+      description: The filter values of the gallery for the caller (0.15.292)
       responses:
         '200':
           description: Document types with images in scope, active snag types, register keys.
@@ -26199,7 +26350,7 @@ paths:
                           properties:
                             key: {type: string}
                             description: {type: [string, 'null']}
-                            on: {type: boolean}
+                            'on': {type: boolean}
                             badge_en: {type: string}
                             badge_ar: {type: string}
                             default: {type: string, enum: [off]}
@@ -26243,6 +26394,7 @@ paths:
       tags: [settings]
       operationId: getClientErrorSettings
       summary: Client error receiver settings (9372)
+      description: Client error receiver settings (9372)
       responses:
         '200': {description: The settings., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '403': {$ref: '#/components/responses/Forbidden'}
@@ -26250,6 +26402,7 @@ paths:
       tags: [settings]
       operationId: putClientErrorSettings
       summary: Save client error settings (admin, reason, audited; omitted fields keep current values)
+      description: Save client error settings (admin, reason, audited; omitted fields keep current values)
       requestBody:
         required: true
         content: {application/json: {schema: {type: object, required: [reason], properties: {enabled: {type: boolean}, alert_threshold: {type: integer, minimum: 1, maximum: 1000}, alert_window_minutes: {type: integer, minimum: 1, maximum: 1440}, daily_quota: {type: integer, minimum: 1, maximum: 1000}, per_user_per_minute: {type: integer, minimum: 1, maximum: 600}, per_ip_per_minute: {type: integer, minimum: 1, maximum: 6000}, retention_days: {type: [integer, 'null'], minimum: 90, maximum: 3650}, notify_admins_on_alert: {type: boolean}, escalation_enabled: {type: boolean}, escalation_after_minutes: {type: integer, minimum: 5, maximum: 10080}, escalation_repeat_minutes: {type: integer, minimum: 15, maximum: 10080}, escalation_max_repeats: {type: integer, minimum: 0, maximum: 20}, reason: {type: string, minLength: 3, maxLength: 1000}}}}}
@@ -26262,6 +26415,7 @@ paths:
       tags: [settings]
       operationId: getHealthCheckSettings
       summary: Health check settings (9373)
+      description: Health check settings (9373)
       responses:
         '200': {description: The settings., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '403': {$ref: '#/components/responses/Forbidden'}
@@ -26269,6 +26423,7 @@ paths:
       tags: [settings]
       operationId: putHealthCheckSettings
       summary: Save health check settings (admin, reason, audited; omitted fields keep current values; defaults equal the former constants)
+      description: Save health check settings (admin, reason, audited; omitted fields keep current values; defaults equal the former constants)
       requestBody:
         required: true
         content: {application/json: {schema: {type: object, required: [reason], properties: {check_storage: {type: boolean}, check_migrations: {type: boolean}, check_pdf: {type: boolean}, check_mail: {type: boolean}, check_integrity: {type: boolean}, check_jobs: {type: boolean}, storage_timeout_ms: {type: integer, minimum: 100, maximum: 30000}, jobs_failed_window_hours: {type: integer, minimum: 1, maximum: 168}, jobs_failed_threshold: {type: integer, minimum: 1, maximum: 1000}, integrity_unknown_degraded: {type: boolean}, alert_cadence_minutes: {type: integer, minimum: 1, maximum: 60}, backup_check_hours: {type: integer, minimum: 1, maximum: 72}, purge_interval_hours: {type: integer, minimum: 1, maximum: 168}, reason: {type: string, minLength: 3, maxLength: 1000}}}}}
@@ -26281,6 +26436,7 @@ paths:
       tags: [settings]
       operationId: getApiPerf
       summary: API performance settings, per-route p50/p95/p99 and aggregated alerts (9612)
+      description: API performance settings, per-route p50/p95/p99 and aggregated alerts (9612)
       parameters: [{name: window_hours, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 2160, default: 24}}]
       responses:
         '200': {description: 'Settings, routes and alerts.', content: {application/json: {schema: {type: object, additionalProperties: true}}}}
@@ -26289,6 +26445,7 @@ paths:
       tags: [settings]
       operationId: putApiPerfSettings
       summary: Save API performance settings (admin, reason, audited; omitted fields keep current values)
+      description: Save API performance settings (admin, reason, audited; omitted fields keep current values)
       requestBody:
         required: true
         content: {application/json: {schema: {type: object, required: [reason], properties: {enabled: {type: boolean}, sample_rate_percent: {type: integer, minimum: 0, maximum: 100}, retention_days: {type: integer, minimum: 1, maximum: 365}, flush_interval_seconds: {type: integer, minimum: 1, maximum: 3600}, max_buffer_samples: {type: integer, minimum: 10, maximum: 100000}, config_refresh_seconds: {type: integer, minimum: 5, maximum: 3600}, budget_mode: {type: string, enum: [warn, enforce]}, budget_max_queries: {type: integer, minimum: 1, maximum: 10000}, budget_max_db_ms: {type: integer, minimum: 1, maximum: 600000}, budget_max_total_ms: {type: integer, minimum: 1, maximum: 600000}, nplus1_enabled: {type: boolean}, nplus1_threshold: {type: integer, minimum: 2, maximum: 1000}, alerts_enabled: {type: boolean}, alert_window_minutes: {type: integer, minimum: 1, maximum: 1440}, alert_min_occurrences: {type: integer, minimum: 1, maximum: 10000}, alert_channels: {type: array, items: {type: string, enum: [in_app, email, sms, whatsapp]}}, regression_enabled: {type: boolean}, regression_recent_minutes: {type: integer, minimum: 5, maximum: 10080}, regression_baseline_hours: {type: integer, minimum: 1, maximum: 2160}, regression_min_samples: {type: integer, minimum: 1, maximum: 100000}, regression_ratio_percent: {type: integer, minimum: 101, maximum: 10000}, regression_min_delta_ms: {type: integer, minimum: 0, maximum: 600000}, regression_cooldown_minutes: {type: integer, minimum: 1, maximum: 10080}, excluded_routes: {type: array, maxItems: 50, items: {type: string, maxLength: 200}}, reason: {type: string, minLength: 3, maxLength: 1000}}}}}
@@ -26301,6 +26458,7 @@ paths:
       tags: [settings]
       operationId: ackApiPerfAlert
       summary: Acknowledge an aggregated API performance alert (admin, reason, audited)
+      description: Acknowledge an aggregated API performance alert (admin, reason, audited)
       parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
       requestBody:
         required: true
@@ -26314,6 +26472,7 @@ paths:
       tags: [settings]
       operationId: getClientErrorAlerts
       summary: Client error alerts (admin)
+      description: Client error alerts (admin)
       responses:
         '200': {description: The alerts., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '403': {$ref: '#/components/responses/Forbidden'}
@@ -26322,6 +26481,7 @@ paths:
       tags: [settings]
       operationId: ackClientErrorAlert
       summary: Acknowledge a client error alert (admin, reason, audited)
+      description: Acknowledge a client error alert (admin, reason, audited)
       parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
       requestBody:
         required: true
@@ -27110,6 +27270,7 @@ paths:
       tags: [pmo]
       operationId: listInitiationResourceDrafts
       summary: List saved initiation resource AI drafts (12222)
+      description: List saved initiation resource AI drafts (12222)
       parameters:
       - {name: initiation_card_ref, in: query, required: false, schema: {type: string}}
       - {name: status, in: query, required: false, schema: {type: string, enum: [draft, in_review, approved, rejected, undone]}}
@@ -27122,6 +27283,7 @@ paths:
       tags: [pmo]
       operationId: getInitiationResourceDraft
       summary: One saved initiation resource AI draft (12222)
+      description: One saved initiation resource AI draft (12222)
       parameters:
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       responses:
@@ -30760,8 +30922,10 @@ paths:
         '429': {description: Rate limited.}
   /projects:
     get:
+      tags: [projects]
       operationId: listProjects
       summary: Projects the caller belongs to, for the post-login picker and the switcher
+      description: Projects the caller belongs to, for the post-login picker and the switcher
       responses:
         '200':
           description: Permission-filtered project directory with the full Multi Project settings
@@ -30773,8 +30937,10 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
   /projects/default:
     put:
+      tags: [projects]
       operationId: setDefaultProject
       summary: Make a project the caller belongs to their default
+      description: Make a project the caller belongs to their default
       requestBody:
         required: true
         content:
@@ -30797,8 +30963,10 @@ paths:
         '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/multi-project:
     get:
+      tags: [settings]
       operationId: getMultiProjectSettings
       summary: Full Multi Project settings
+      description: Full Multi Project settings
       responses:
         '200':
           description: Multi Project settings
@@ -30809,8 +30977,10 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
     put:
+      tags: [settings]
       operationId: setMultiProjectSettings
       summary: Save the full Multi Project settings (admin.settings, reason, If-Match, audited)
+      description: Save the full Multi Project settings (admin.settings, reason, If-Match, audited)
       parameters:
         - name: If-Match
           in: header
@@ -31558,6 +31728,7 @@ paths:
       tags: [pmo]
       operationId: getPmoStrategy
       summary: One strategy (0.15.9643)
+      description: One strategy (0.15.9643)
       parameters:
       - {name: strategy_id, in: path, required: true, schema: {type: string, format: uuid}}
       responses:
@@ -31602,6 +31773,7 @@ paths:
       tags: [pmo]
       operationId: getPmoStrategyGoals
       summary: The goals linked to one strategy (0.15.9643)
+      description: The goals linked to one strategy (0.15.9643)
       parameters:
       - {name: strategy_id, in: path, required: true, schema: {type: string, format: uuid}}
       responses:
@@ -31666,6 +31838,7 @@ paths:
       tags: [pmo]
       operationId: getPmoTermination
       summary: One termination pipeline with its steps (0.15.9643)
+      description: One termination pipeline with its steps (0.15.9643)
       parameters:
       - {name: termination_id, in: path, required: true, schema: {type: string, format: uuid}}
       responses:
@@ -31729,6 +31902,7 @@ paths:
       tags: [pmo]
       operationId: getPmoRebalanceRun
       summary: One rebalance run with its items (0.15.9643)
+      description: One rebalance run with its items (0.15.9643)
       parameters:
       - {name: run_id, in: path, required: true, schema: {type: string, format: uuid}}
       responses:
@@ -31818,6 +31992,7 @@ paths:
       tags: [pmo]
       operationId: getPmoBenefitGoalLinks
       summary: The goal links of one benefit (0.15.9643)
+      description: The goal links of one benefit (0.15.9643)
       parameters:
       - {name: benefit_id, in: query, required: true, schema: {type: string, format: uuid}}
       responses:
@@ -31855,6 +32030,7 @@ paths:
       tags: [pmo]
       operationId: getPmoBenefitReviews
       summary: The reviews of one benefit (0.15.9643)
+      description: The reviews of one benefit (0.15.9643)
       parameters:
       - {name: benefit_id, in: query, required: true, schema: {type: string, format: uuid}}
       responses:
@@ -32334,6 +32510,7 @@ paths:
       tags: [registers]
       operationId: getRegisterColumns
       summary: The columns, sections and name of a register, for the admin (also inactive columns, with usage)
+      description: The columns, sections and name of a register, for the admin (also inactive columns, with usage)
       x-db-path: reg_fields_admin_json (calc_require_admin fields)
       responses:
         '200':
@@ -32410,6 +32587,7 @@ paths:
       tags: [registers]
       operationId: deleteRegisterColumn
       summary: Delete a column (hard when no record ever held a value, otherwise deactivate)
+      description: Delete a column (hard when no record ever held a value, otherwise deactivate)
       x-step-up: true
       x-db-path: admin_reg_field_delete
       parameters:
@@ -32450,6 +32628,7 @@ paths:
       tags: [registers]
       operationId: getRegisterColumnImpact
       summary: The preview of a change or a delete (nothing is written), with the dependency report of the column (0.15.1876)
+      description: The preview of a change or a delete (nothing is written), with the dependency report of the column (0.15.1876)
       x-db-path: admin_reg_field_impact
       parameters:
         - { name: field_type, in: query, required: false, schema: { $ref: '#/components/schemas/RegisterColumnType' } }
@@ -32584,6 +32763,7 @@ paths:
       tags: [registers]
       operationId: reorderRegisterColumns
       summary: Set the order of columns (the list is the new order)
+      description: Set the order of columns (the list is the new order)
       x-db-path: admin_reg_fields_order
       requestBody:
         required: true
@@ -32886,6 +33066,7 @@ paths:
       tags: [registers]
       operationId: listStructureProposals
       summary: Structure proposals (System Admin or a delegate of fields.edit)
+      description: Structure proposals (System Admin or a delegate of fields.edit)
       x-db-path: admin_structure_proposals_json
       parameters:
         - {name: register_key, in: query, schema: {type: string}}
@@ -32903,6 +33084,7 @@ paths:
       tags: [registers]
       operationId: createStructureProposal
       summary: Make a structure proposal from rows (nothing is written to the register)
+      description: Make a structure proposal from rows (nothing is written to the register)
       x-db-path: admin_structure_proposal_create
       requestBody:
         required: true
@@ -32958,6 +33140,7 @@ paths:
       tags: [registers]
       operationId: getStructureProposal
       summary: One structure proposal
+      description: One structure proposal
       x-db-path: admin_structure_proposal_get
       responses:
         '200':
@@ -32975,6 +33158,7 @@ paths:
       tags: [registers]
       operationId: downloadStructureProposalDifferences
       summary: The differences of a proposal as an .xlsx (an audited download in the category templates)
+      description: The differences of a proposal as an .xlsx (an audited download in the category templates)
       x-db-path: admin_structure_proposal_get
       responses:
         '200':
@@ -32992,6 +33176,7 @@ paths:
       tags: [registers]
       operationId: decideStructureProposal
       summary: Approve (System Admin, step-up) or reject (a note is needed)
+      description: Approve (System Admin, step-up) or reject (a note is needed)
       x-db-path: admin_structure_proposal_decide
       requestBody:
         required: true
@@ -33021,6 +33206,7 @@ paths:
       tags: [registers]
       operationId: revertStructureProposal
       summary: Make the opposite proposal of an applied one (it goes through the same approval)
+      description: Make the opposite proposal of an applied one (it goes through the same approval)
       x-db-path: admin_structure_proposal_revert
       requestBody:
         required: true
@@ -33045,6 +33231,7 @@ paths:
       tags: [registers]
       operationId: createRegisterSection
       summary: Add a section to a register form
+      description: Add a section to a register form
       x-db-path: admin_reg_section_save
       requestBody:
         required: true
@@ -33082,6 +33269,7 @@ paths:
       tags: [registers]
       operationId: updateRegisterSection
       summary: Rename or reorder a section (its columns follow a rename)
+      description: Rename or reorder a section (its columns follow a rename)
       x-db-path: admin_reg_section_save
       parameters:
         - { name: If-Match, in: header, required: false, schema: { type: string } }
@@ -33118,6 +33306,7 @@ paths:
       tags: [registers]
       operationId: deleteRegisterSection
       summary: Delete a section (only when it holds no column; 409 `section_not_empty`)
+      description: Delete a section (only when it holds no column; 409 `section_not_empty`)
       x-db-path: admin_reg_section_delete
       requestBody:
         required: true
@@ -33149,6 +33338,7 @@ paths:
       tags: [registers]
       operationId: renameRegister
       summary: Rename a register (English and Arabic)
+      description: Rename a register (English and Arabic)
       x-db-path: admin_reg_definition_rename
       parameters:
         - { name: If-Match, in: header, required: false, schema: { type: string } }
@@ -33280,6 +33470,7 @@ paths:
       tags: [registers]
       operationId: createRegisterRecord
       summary: Create a record (state `entry`)
+      description: Create a record (state `entry`)
       x-db-path: reg_save_record
       requestBody:
         required: true
@@ -33307,6 +33498,7 @@ paths:
       tags: [registers]
       operationId: getRegisterRecord
       summary: One record
+      description: One record
       responses:
         '200':
           description: Record.
@@ -33322,6 +33514,7 @@ paths:
       tags: [registers]
       operationId: updateRegisterRecord
       summary: Edit while in `entry`
+      description: Edit while in `entry`
       x-db-path: reg_save_record
       parameters:
       - {$ref: '#/components/parameters/IfMatch'}
@@ -33635,6 +33828,7 @@ paths:
       tags: [registers]
       operationId: voidRegisterRecord
       summary: Void a record (never hard-deleted)
+      description: Void a record (never hard-deleted)
       x-step-up: true
       x-db-path: reg_void_record
       parameters:
@@ -33839,6 +34033,7 @@ paths:
       tags: [registers]
       operationId: listInitiationQualityDrafts
       summary: List saved initiation quality AI drafts (12223)
+      description: List saved initiation quality AI drafts (12223)
       parameters:
       - {name: initiation_card_ref, in: query, required: false, schema: {type: string}}
       - {name: status, in: query, required: false, schema: {type: string, enum: [draft, in_review, approved, rejected, undone]}}
@@ -33851,6 +34046,7 @@ paths:
       tags: [registers]
       operationId: getInitiationQualityDraft
       summary: One saved initiation quality AI draft (12223)
+      description: One saved initiation quality AI draft (12223)
       parameters:
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       responses:
@@ -34084,6 +34280,7 @@ paths:
       tags: [registers]
       operationId: releaseRegisterRecord
       summary: Release my claim back to the group
+      description: Release my claim back to the group
       x-db-path: reg_release_record
       parameters:
       - {$ref: '#/components/parameters/IfMatch'}
@@ -34109,6 +34306,7 @@ paths:
       tags: [registers]
       operationId: getRegisterRecordHistory
       summary: Steps of one version (timeline), including auto-skips
+      description: Steps of one version (timeline), including auto-skips
       parameters:
       - {$ref: '#/components/parameters/Limit'}
       - {$ref: '#/components/parameters/Cursor'}
@@ -34136,6 +34334,7 @@ paths:
       tags: [registers]
       operationId: listRegisterRecordVersions
       summary: All versions of the logical record, newest first
+      description: All versions of the logical record, newest first
       responses:
         '200':
           description: Versions.
@@ -34297,6 +34496,7 @@ paths:
       tags: [document-library]
       operationId: createDocumentType
       summary: Define a document (saved as a draft until published)
+      description: Define a document (saved as a draft until published)
       x-db-path: admin_save_document_type
       requestBody:
         required: true
@@ -34323,6 +34523,7 @@ paths:
       tags: [document-library]
       operationId: getDocumentType
       summary: One definition
+      description: One definition
       responses:
         '200':
           description: Document type.
@@ -34399,6 +34600,7 @@ paths:
       tags: [document-library]
       operationId: listDocumentTypeVersions
       summary: Published versions of a definition (newest first), with the reason and the publish scope
+      description: Published versions of a definition (newest first), with the reason and the publish scope
       responses:
         '200':
           description: Versions.
@@ -34435,6 +34637,7 @@ paths:
       tags: [document-library]
       operationId: uploadBlankForm
       summary: Upload the optional blank form to download
+      description: Upload the optional blank form to download
       parameters:
       - {$ref: '#/components/parameters/IfMatch'}
       requestBody:
@@ -34466,6 +34669,7 @@ paths:
       tags: [templates]
       operationId: listTemplates
       summary: Approved templates the caller may download or use
+      description: Approved templates the caller may download or use
       responses:
         '200':
           description: Templates.
@@ -34553,6 +34757,7 @@ paths:
       tags: [templates]
       operationId: listImportBatches
       summary: Upload batches visible to the caller
+      description: Upload batches visible to the caller
       parameters:
       - name: status
         in: query
@@ -34699,6 +34904,7 @@ paths:
       tags: [templates]
       operationId: listImportBatchRows
       summary: 'Preview: rows with action, diff and errors'
+      description: 'Preview: rows with action, diff and errors'
       parameters:
       - name: action
         in: query
@@ -34952,6 +35158,7 @@ paths:
       tags: [templates]
       operationId: getMasterImportRun
       summary: One run with its structure check and summary
+      description: One run with its structure check and summary
       responses:
         '200':
           description: Run.
@@ -34998,6 +35205,7 @@ paths:
       tags: [templates]
       operationId: listMasterImportDiffs
       summary: 'The comparison report: differences and exceptions of a run (Q211)'
+      description: 'The comparison report: differences and exceptions of a run (Q211)'
       parameters:
       - {name: kind, in: query, schema: {type: string, enum: [diff, missing_in_pmis, missing_in_master, exception]}}
       - {name: reason, in: query, schema: {type: string}}
@@ -35050,6 +35258,7 @@ paths:
       tags: [templates]
       operationId: downloadMasterImportFile
       summary: The original file of a run, as uploaded (audited)
+      description: The original file of a run, as uploaded (audited)
       responses:
         '200':
           description: The xlsx file.
@@ -35181,6 +35390,7 @@ paths:
       tags: [templates]
       operationId: listImportHeaderAliases
       summary: The column names a register import also accepts (DI-15)
+      description: The column names a register import also accepts (DI-15)
       parameters:
       - {name: register, in: query, schema: {type: string, maxLength: 60}}
       responses:
@@ -35286,6 +35496,7 @@ paths:
       tags: [templates]
       operationId: listImportAliases
       summary: The values of other files that mean a region, a PMIS role, a site, a contractor or a person (Q8, Q10, DI-1)
+      description: The values of other files that mean a region, a PMIS role, a site, a contractor or a person (Q8, Q10, DI-1)
       parameters:
       - {name: kind, in: query, schema: {type: string, enum: [region, role, site, contractor, user, master_header], default: region}}
       responses:
@@ -35329,6 +35540,7 @@ paths:
       tags: [forms]
       operationId: listGeneratedForms
       summary: Forms issued by the system
+      description: Forms issued by the system
       parameters:
       - name: site_id
         in: query
@@ -35392,6 +35604,7 @@ paths:
       tags: [forms]
       operationId: getGeneratedForm
       summary: One form
+      description: One form
       responses:
         '200':
           description: Form.
@@ -35407,6 +35620,7 @@ paths:
       tags: [forms]
       operationId: updateGeneratedForm
       summary: Edit a prepared form (before generation)
+      description: Edit a prepared form (before generation)
       x-db-path: forms_prepare
       parameters:
       - {$ref: '#/components/parameters/IfMatch'}
@@ -35495,6 +35709,7 @@ paths:
       tags: [forms]
       operationId: downloadGeneratedForm
       summary: Download the PDF (audited)
+      description: Download the PDF (audited)
       responses:
         '200':
           description: The PDF.
@@ -35513,6 +35728,7 @@ paths:
       tags: [forms]
       operationId: listFormTemplates
       summary: HTML form templates and their versions
+      description: HTML form templates and their versions
       responses:
         '200':
           description: Templates.
@@ -36030,6 +36246,7 @@ paths:
       tags: [warehouse]
       operationId: getSiteDispatch
       summary: TE dispatch of one site, line by line (shown on the site and in the Warehouse)
+      description: TE dispatch of one site, line by line (shown on the site and in the Warehouse)
       x-db-path: wh_site_dispatch
       responses:
         '200':
@@ -36045,6 +36262,7 @@ paths:
       tags: [warehouse]
       operationId: listRegionVendors
       summary: The WL vendor of each region (Setting tblRegionVendor, D58)
+      description: The WL vendor of each region (Setting tblRegionVendor, D58)
       responses:
         '200':
           description: The seven regions.
@@ -36105,6 +36323,7 @@ paths:
       tags: [warehouse]
       operationId: listReorderLimits
       summary: Items with a reorder limit and whether the available stock is at or under it (contract 0.15.342)
+      description: Items with a reorder limit and whether the available stock is at or under it (contract 0.15.342)
       parameters:
       - {name: below, in: query, required: false, schema: {type: string, enum: ['true']}, description: 'Only the items at or under their level.'}
       responses:
@@ -36160,6 +36379,7 @@ paths:
       tags: [warehouse]
       operationId: listWarehouseItemSuppliers
       summary: Suppliers of an item, the preferred one first (contract 0.15.1541)
+      description: Suppliers of an item, the preferred one first (contract 0.15.1541)
       parameters:
       - {name: item_id, in: path, required: true, schema: {type: string, format: uuid}}
       responses:
@@ -36182,6 +36402,7 @@ paths:
       tags: [warehouse]
       operationId: putWarehouseItemSupplier
       summary: List, prefer or remove one supplier of an item (System Admin or a delegate of warehouse.items.edit for all regions)
+      description: List, prefer or remove one supplier of an item (System Admin or a delegate of warehouse.items.edit for all regions)
       x-db-path: admin_save_item_supplier
       parameters:
       - {name: item_id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -36212,6 +36433,7 @@ paths:
       tags: [warehouse]
       operationId: listWarehouseRma
       summary: Supplier returns (RMA), newest first (contract 0.15.342)
+      description: Supplier returns (RMA), newest first (contract 0.15.342)
       parameters:
       - {name: status, in: query, required: false, schema: {type: string, enum: [sent, replaced, credited, rejected, closed]}}
       responses:
@@ -36308,6 +36530,7 @@ paths:
       tags: [warehouse]
       operationId: setWarehouseRmaStatus
       summary: Move a supplier return on (sent, then replaced, credited or rejected, then closed)
+      description: Move a supplier return on (sent, then replaced, credited or rejected, then closed)
       x-db-path: wh_rma_set_status
       parameters:
       - {name: If-Match, in: header, required: false, schema: {type: string}}
@@ -36338,6 +36561,7 @@ paths:
       tags: [warehouse]
       operationId: getWarehouseConfigGaps
       summary: The owner data still missing (Q107, D58, Q32)
+      description: The owner data still missing (Q107, D58, Q32)
       x-db-path: wh_config_gaps
       responses:
         '200':
@@ -36352,6 +36576,7 @@ paths:
       tags: [forms]
       operationId: listNumberSequences
       summary: Numbering sequences
+      description: Numbering sequences
       responses:
         '200':
           description: Sequences.
@@ -36370,6 +36595,7 @@ paths:
       tags: [forms]
       operationId: createNumberSequence
       summary: Create a sequence (System Admin or a delegate of settings.edit for all regions)
+      description: Create a sequence (System Admin or a delegate of settings.edit for all regions)
       x-db-path: admin_save_doc_sequence
       requestBody:
         required: true
@@ -36439,6 +36665,7 @@ paths:
       tags: [as-built]
       operationId: listAsBuiltItems
       summary: The As-Built item list (CW quantities and TE items)
+      description: The As-Built item list (CW quantities and TE items)
       parameters:
       - name: section
         in: query
@@ -36494,6 +36721,7 @@ paths:
       tags: [as-built]
       operationId: getAsBuiltItem
       summary: One item
+      description: One item
       responses:
         '200':
           description: Item.
@@ -36559,6 +36787,7 @@ paths:
       tags: [lists]
       operationId: createListCatalogue
       summary: Add a list (System Admin or a delegate of fields edit for all regions)
+      description: Add a list (System Admin or a delegate of fields edit for all regions)
       x-db-path: admin_save_list_catalogue
       requestBody:
         required: true
@@ -36584,6 +36813,7 @@ paths:
       tags: [lists]
       operationId: getListCatalogue
       summary: One list with its values and the fields that use it
+      description: One list with its values and the fields that use it
       responses:
         '200':
           description: List.
@@ -36754,6 +36984,7 @@ paths:
       tags: [warehouse]
       operationId: listWarehouseItemColumns
       summary: Extra columns of the item master (active ones for whoever reads the items; hidden ones too with `include_inactive` for the System Admin or the `fields` delegate)
+      description: Extra columns of the item master (active ones for whoever reads the items; hidden ones too with `include_inactive` for the System Admin or the `fields` delegate)
       parameters:
       - name: include_inactive
         in: query
@@ -36774,6 +37005,7 @@ paths:
       tags: [warehouse]
       operationId: createWarehouseItemColumn
       summary: Add an extra column to the item master
+      description: Add an extra column to the item master
       x-db-path: admin_item_field_save
       requestBody:
         required: true
@@ -36800,6 +37032,7 @@ paths:
       tags: [warehouse]
       operationId: updateWarehouseItemColumn
       summary: Edit, order or hide an extra column (hiding keeps the values)
+      description: Edit, order or hide an extra column (hiding keeps the values)
       x-db-path: admin_item_field_save
       parameters:
       - {$ref: '#/components/parameters/IfMatch'}
@@ -36825,6 +37058,7 @@ paths:
       tags: [warehouse]
       operationId: listWarehouseItems
       summary: Item master
+      description: Item master
       parameters:
       - name: q
         in: query
@@ -36856,6 +37090,7 @@ paths:
       tags: [warehouse]
       operationId: createWarehouseItem
       summary: Add an item (System Admin, or the Inventory Supervisor by delegation `warehouse.items.edit`)
+      description: Add an item (System Admin, or the Inventory Supervisor by delegation `warehouse.items.edit`)
       x-db-path: admin_save_warehouse_item
       requestBody:
         required: true
@@ -36880,6 +37115,7 @@ paths:
       tags: [warehouse]
       operationId: listEntityLocks
       summary: Open locks of the Warehouse and the Daily Plan (0.15.408)
+      description: Open locks of the Warehouse and the Daily Plan (0.15.408)
       parameters:
       - {name: kind, in: query, required: false, schema: {type: string, enum: [wh_item, wh_movement, daily_plan, daily_plan_row]}}
       responses:
@@ -36954,6 +37190,7 @@ paths:
       tags: [warehouse]
       operationId: unlockEntityColumn
       summary: Unlock a column (0.15.408)
+      description: Unlock a column (0.15.408)
       x-step-up: true
       x-db-path: ent_column_lock_set
       requestBody:
@@ -37014,6 +37251,7 @@ paths:
       tags: [warehouse]
       operationId: unlockEntity
       summary: Unlock one item, movement, plan or plan row (0.15.408)
+      description: Unlock one item, movement, plan or plan row (0.15.408)
       x-step-up: true
       x-db-path: ent_lock_set
       requestBody:
@@ -37063,6 +37301,7 @@ paths:
       tags: [warehouse]
       operationId: getWarehouseItem
       summary: One item with need rules
+      description: One item with need rules
       responses:
         '200':
           description: Item.
@@ -37078,6 +37317,7 @@ paths:
       tags: [warehouse]
       operationId: updateWarehouseItem
       summary: Edit or deactivate (never deleted)
+      description: Edit or deactivate (never deleted)
       x-db-path: admin_save_warehouse_item
       parameters:
       - {$ref: '#/components/parameters/IfMatch'}
@@ -37239,6 +37479,7 @@ paths:
       tags: [warehouse]
       operationId: getWarehousePacSettings
       summary: Where the CW PAC form takes its quantities (RG-ASB, migration 2912)
+      description: Where the CW PAC form takes its quantities (RG-ASB, migration 2912)
       responses:
         '200':
           description: The source, as_built (default) or net, with its version (seconds of the last change, 0 when never changed).
@@ -37302,6 +37543,7 @@ paths:
       tags: [warehouse]
       operationId: listStockLevels
       summary: On hand, reserved and pending quantities
+      description: On hand, reserved and pending quantities
       parameters:
       - name: item_id
         in: query
@@ -37396,6 +37638,7 @@ paths:
       tags: [warehouse]
       operationId: listStockMovements
       summary: Stock movements
+      description: Stock movements
       parameters:
       - name: site_id
         in: query
@@ -37499,6 +37742,7 @@ paths:
       tags: [warehouse]
       operationId: getStockMovement
       summary: One movement
+      description: One movement
       responses:
         '200':
           description: Movement.
@@ -37517,6 +37761,7 @@ paths:
       tags: [warehouse]
       operationId: cancelStockMovement
       summary: Cancel a pending movement and release the reservation
+      description: Cancel a pending movement and release the reservation
       x-db-path: wh_cancel_movement
       parameters:
       - {$ref: '#/components/parameters/IfMatch'}
@@ -37545,6 +37790,7 @@ paths:
       tags: [qc]
       operationId: listSnagTypes
       summary: Snag types with photo requirements
+      description: Snag types with photo requirements
       parameters:
       - name: include_inactive
         in: query
@@ -37566,6 +37812,7 @@ paths:
       tags: [qc]
       operationId: createSnagType
       summary: Define a snag type
+      description: Define a snag type
       x-db-path: admin_save_snag_type
       requestBody:
         required: true
@@ -37599,6 +37846,7 @@ paths:
       tags: [qc]
       operationId: updateSnagType
       summary: Change photo rules or deactivate
+      description: Change photo rules or deactivate
       x-db-path: admin_save_snag_type
       parameters:
       - {$ref: '#/components/parameters/IfMatch'}
@@ -37633,6 +37881,7 @@ paths:
       tags: [qc]
       operationId: listSiteSnags
       summary: Snags of a site (the open count of each stream, CW or TE, drives the lock of its PAC and FAC)
+      description: Snags of a site (the open count of each stream, CW or TE, drives the lock of its PAC and FAC)
       parameters:
       - name: state
         in: query
@@ -37665,6 +37914,7 @@ paths:
       tags: [qc]
       operationId: createSnag
       summary: Raise a snag
+      description: Raise a snag
       x-db-path: qc_raise_snag
       parameters:
       - {$ref: '#/components/parameters/IdempotencyKey'}
@@ -37693,6 +37943,7 @@ paths:
       tags: [qc]
       operationId: getSnag
       summary: One snag with photos
+      description: One snag with photos
       responses:
         '200':
           description: Snag.
@@ -37708,6 +37959,7 @@ paths:
       tags: [qc]
       operationId: updateSnag
       summary: Edit title or description
+      description: Edit title or description
       parameters:
       - {$ref: '#/components/parameters/IfMatch'}
       requestBody:
@@ -37957,6 +38209,7 @@ paths:
       tags: [qc]
       operationId: withdrawSnagPhoto
       summary: Withdraw a photo of the fix before submission (it stays on record)
+      description: Withdraw a photo of the fix before submission (it stays on record)
       x-db-path: qc_withdraw_photo
       responses:
         '200':
@@ -38119,6 +38372,7 @@ paths:
       tags: [qc]
       operationId: listSnagSeverities
       summary: The severity catalogue of QC snags (Q233)
+      description: The severity catalogue of QC snags (Q233)
       responses:
         '200':
           description: Severities in display order.
@@ -38215,6 +38469,7 @@ paths:
       tags: [registers]
       operationId: getCustomRegister
       summary: One custom register
+      description: One custom register
       x-db-path: register_definitions (is_custom)
       responses:
         '200':
@@ -38298,6 +38553,7 @@ paths:
       tags: [custom-fields]
       operationId: listCustomFields
       summary: Custom field definitions
+      description: Custom field definitions
       parameters:
       - name: entity_type
         in: query
@@ -38355,6 +38611,7 @@ paths:
       tags: [custom-fields]
       operationId: getCustomField
       summary: One field
+      description: One field
       responses:
         '200':
           description: Field.
@@ -38371,6 +38628,7 @@ paths:
       operationId: updateCustomField
       x-step-up: true
       summary: Edit or deactivate (never deleted)
+      description: Edit or deactivate (never deleted)
       x-db-path: admin_save_field
       parameters:
       - {$ref: '#/components/parameters/IfMatch'}
@@ -38441,6 +38699,7 @@ paths:
       tags: [notifications]
       operationId: markNotificationRead
       summary: Mark one as read
+      description: Mark one as read
       responses:
         '200':
           description: Read.
@@ -38554,6 +38813,7 @@ paths:
       tags: [notifications]
       operationId: listMyFollows
       summary: What I follow, limited to what I can still read (0.4.10, X2)
+      description: What I follow, limited to what I can still read (0.4.10, X2)
       responses:
         '200':
           description: Follows, newest first.
@@ -38934,6 +39194,7 @@ paths:
       tags: [reports]
       operationId: getReportTemplateDefault
       summary: The default template of a team or project scope (C1-2, migration 10261)
+      description: The default template of a team or project scope (C1-2, migration 10261)
       parameters:
       - {name: scope_type, in: query, required: true, schema: {type: string, enum: [team, project]}}
       - {name: scope_key, in: query, required: true, schema: {type: string, maxLength: 120}}
@@ -38992,6 +39253,7 @@ paths:
       tags: [reports]
       operationId: listReportTemplateVersions
       summary: The version history of a report template (C1-2, migration 10261)
+      description: The version history of a report template (C1-2, migration 10261)
       parameters:
         - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       responses:
@@ -39502,6 +39764,7 @@ paths:
       tags: [notifications]
       operationId: markAllNotificationsRead
       summary: Mark all as read
+      description: Mark all as read
       responses:
         '204': {description: Done.}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -39510,6 +39773,7 @@ paths:
       tags: [notifications]
       operationId: getNotificationPreferences
       summary: My channel preferences per kind
+      description: My channel preferences per kind
       responses:
         '200':
           description: Preferences.
@@ -39675,6 +39939,7 @@ paths:
       tags: [settings]
       operationId: getDashboardFlowSettings
       summary: Flow metrics configuration (0.15.1379)
+      description: Flow metrics configuration (0.15.1379)
       responses:
         '200':
           description: Configuration, ETag is version.
@@ -39946,6 +40211,7 @@ paths:
       tags: [dashboard]
       operationId: listDashboardShareLinks
       summary: '0.15.402 (0561). My dashboard share links (a System Admin sees all).'
+      description: '0.15.402 (0561). My dashboard share links (a System Admin sees all).'
       responses:
         '200':
           description: The links.
@@ -39961,6 +40227,7 @@ paths:
       tags: [dashboard]
       operationId: createDashboardShareLink
       summary: '0.15.402 (0561). Create a share link to a dashboard query. Requires dashboard.view; reason; audited as dashboard_share_created. The link grants nothing by itself: the opener needs a session and sees their own data.'
+      description: '0.15.402 (0561). Create a share link to a dashboard query. Requires dashboard.view; reason; audited as dashboard_share_created. The link grants nothing by itself: the opener needs a session and sees their own data.'
       requestBody:
         required: true
         content:
@@ -39994,6 +40261,7 @@ paths:
       tags: [dashboard]
       operationId: revokeDashboardShareLink
       summary: '0.15.402 (0561). Revoke a share link (the creator or a System Admin; reason; audited as dashboard_share_revoked). Opening a revoked link answers 410 gone.'
+      description: '0.15.402 (0561). Revoke a share link (the creator or a System Admin; reason; audited as dashboard_share_revoked). Opening a revoked link answers 410 gone.'
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       requestBody:
@@ -40015,6 +40283,7 @@ paths:
       tags: [dashboard]
       operationId: resolveDashboardShare
       summary: '0.15.402 (0561). Open a share link: the envelope (label + dashboard query) for the shared read-only view. Counts and audits the open (dashboard_share_opened); a refused open (expired or revoked) is audited as dashboard_share_refused and answers 410 gone.'
+      description: '0.15.402 (0561). Open a share link: the envelope (label + dashboard query) for the shared read-only view. Counts and audits the open (dashboard_share_opened); a refused open (expired or revoked) is audited as dashboard_share_refused and answers 410 gone.'
       parameters:
         - { name: token, in: path, required: true, schema: { type: string } }
       responses:
@@ -40481,6 +40750,7 @@ paths:
       tags: [project-status]
       operationId: listProjectStatusSnapshots
       summary: Saved weekly snapshots (values frozen at the time)
+      description: Saved weekly snapshots (values frozen at the time)
       parameters:
       - name: region_id
         in: query
@@ -40992,6 +41262,7 @@ paths:
       tags: [saved-views]
       operationId: deactivateSavedView
       summary: Deactivate a view; it is never deleted (0.12.12)
+      description: Deactivate a view; it is never deleted (0.12.12)
       parameters:
       - $ref: '#/components/parameters/IfMatch'
       requestBody:
@@ -41021,6 +41292,7 @@ paths:
       tags: [saved-views]
       operationId: restoreSavedView
       summary: Restore a deactivated view (0.12.12)
+      description: Restore a deactivated view (0.12.12)
       parameters:
       - $ref: '#/components/parameters/IfMatch'
       requestBody:
@@ -41104,6 +41376,7 @@ paths:
       tags: [saved-views]
       operationId: listMyDrafts
       summary: My server-side drafts, newest first, without their content (0.12.12, Q115)
+      description: My server-side drafts, newest first, without their content (0.12.12, Q115)
       responses:
         '200':
           description: Drafts that are not expired.
@@ -41173,6 +41446,7 @@ paths:
       tags: [saved-views]
       operationId: discardMyDraft
       summary: Discard a draft (after a save, or when the user chooses not to restore it) (0.12.12)
+      description: Discard a draft (after a save, or when the user chooses not to restore it) (0.12.12)
       responses:
         '204': {description: Discarded (also when there was none).}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -41372,6 +41646,7 @@ paths:
       tags: [record-templates]
       operationId: listRecordTemplates
       summary: The caller's own templates of one register (0.15.621)
+      description: The caller's own templates of one register (0.15.621)
       parameters:
         - {name: register_key, in: query, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_-]{0,80}$'}}
       responses:
@@ -41390,6 +41665,7 @@ paths:
       tags: [record-templates]
       operationId: saveRecordTemplate
       summary: Save field values as a template (0.15.621)
+      description: Save field values as a template (0.15.621)
       requestBody:
         required: true
         content:
@@ -41425,6 +41701,7 @@ paths:
       tags: [wiki]
       operationId: listWikiPages
       summary: The wiki pages, by team (0.15.8066)
+      description: The wiki pages, by team (0.15.8066)
       parameters:
         - {name: q, in: query, required: false, description: 'Search the title and the text (0.15.8066; 100 characters at most).', schema: {type: string, maxLength: 100}}
         - {name: site_id, in: query, required: false, description: 'Only the pages linked to this site (0.15.8066).', schema: {type: string, format: uuid}}
@@ -41465,6 +41742,7 @@ paths:
       tags: [wiki]
       operationId: listStaleWikiPages
       summary: Wiki pages whose re-verification falls due within 14 days (0.15.4250)
+      description: Wiki pages whose re-verification falls due within 14 days (0.15.4250)
       responses:
         '200':
           description: Due and overdue pages, soonest first.
@@ -41482,6 +41760,7 @@ paths:
       tags: [wiki]
       operationId: getWikiPage
       summary: One wiki page (0.15.4250)
+      description: One wiki page (0.15.4250)
       parameters:
         - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       responses:
@@ -41523,6 +41802,7 @@ paths:
       tags: [wiki]
       operationId: verifyWikiPage
       summary: Stamp a wiki page verified (0.15.4250)
+      description: Stamp a wiki page verified (0.15.4250)
       parameters:
         - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       requestBody:
@@ -41612,6 +41892,7 @@ paths:
       tags: [labels]
       operationId: listLabels
       summary: The caller's own labels (0.15.620)
+      description: The caller's own labels (0.15.620)
       responses:
         '200':
           description: Active labels of the caller, by name.
@@ -41627,6 +41908,7 @@ paths:
       tags: [labels]
       operationId: createLabel
       summary: Make a label (0.15.620)
+      description: Make a label (0.15.620)
       requestBody:
         required: true
         content:
@@ -41646,6 +41928,7 @@ paths:
       tags: [labels]
       operationId: listLabelLinks
       summary: The caller's labels on records of one kind (0.15.620)
+      description: The caller's labels on records of one kind (0.15.620)
       parameters:
         - {name: kind, in: query, required: true, schema: {type: string, enum: [site, register_record, task, document, snag, issue, warehouse_item]}}
         - {name: ref_id, in: query, required: false, schema: {type: string, format: uuid}}
@@ -41676,6 +41959,7 @@ paths:
       tags: [labels]
       operationId: updateLabel
       summary: Rename or recolour a label (0.15.620)
+      description: Rename or recolour a label (0.15.620)
       parameters:
         - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       requestBody:
@@ -41715,15 +41999,16 @@ paths:
       - labels
       operationId: assignLabel
       summary: Put a label on a record (0.15.620)
+      description: Put a label on a record (0.15.620)
       parameters:
       - name: id
         in: path
-        required: !!bool 'true'
+        required: true
         schema:
           type: string
           format: uuid
       requestBody:
-        required: !!bool 'true'
+        required: true
         content:
           application/json:
             schema:
@@ -41739,7 +42024,7 @@ paths:
                 - label_id
                 - kind
                 - ref_id
-                - on
+                - 'on'
                 - context
                 properties:
                   context:
@@ -41762,7 +42047,7 @@ paths:
                   ref_id:
                     type: string
                     format: uuid
-                  on:
+                  'on':
                     type: boolean
         '401':
           $ref: '#/components/responses/Unauthorized'
@@ -41776,15 +42061,16 @@ paths:
       - labels
       operationId: unassignLabel
       summary: Take a label off a record (0.15.620)
+      description: Take a label off a record (0.15.620)
       parameters:
       - name: id
         in: path
-        required: !!bool 'true'
+        required: true
         schema:
           type: string
           format: uuid
       requestBody:
-        required: !!bool 'true'
+        required: true
         content:
           application/json:
             schema:
@@ -41800,7 +42086,7 @@ paths:
                 - label_id
                 - kind
                 - ref_id
-                - on
+                - 'on'
                 - context
                 properties:
                   context:
@@ -41823,7 +42109,7 @@ paths:
                   ref_id:
                     type: string
                     format: uuid
-                  on:
+                  'on':
                     type: boolean
         '401':
           $ref: '#/components/responses/Unauthorized'
@@ -43211,6 +43497,7 @@ paths:
       tags: [pmo]
       operationId: listPmoAiDrafts
       summary: List AI drafts for business cases, plans and documents (proposal only)
+      description: List AI drafts for business cases, plans and documents (proposal only)
       responses:
         '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -43219,6 +43506,7 @@ paths:
       tags: [pmo]
       operationId: createPmoAiDraft
       summary: Create an AI draft (authorised context, place, values, attributes, relations, owner, dates, evidence, sources, diff; idempotent; no commitment, sending or approval)
+      description: Create an AI draft (authorised context, place, values, attributes, relations, owner, dates, evidence, sources, diff; idempotent; no commitment, sending or approval)
       x-db-path: pmo_ai_draft_create
       requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
       responses:
@@ -43231,6 +43519,7 @@ paths:
       tags: [pmo]
       operationId: decidePmoAiDraft
       summary: Review, approve (never the creator), reject, apply after approval, or undo an AI draft
+      description: Review, approve (never the creator), reject, apply after approval, or undo an AI draft
       x-db-path: pmo_ai_draft_decide
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -43246,6 +43535,7 @@ paths:
       tags: [pmo]
       operationId: pmoBenefitDashboard
       summary: PMO benefit dashboard (expected, realised and deviation per case and benefit)
+      description: PMO benefit dashboard (expected, realised and deviation per case and benefit)
       responses:
         '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -43274,6 +43564,7 @@ paths:
       tags: [pmo]
       operationId: getPmoBusinessCase
       summary: One business case with economics, leakage, PIR and completeness errors (11624)
+      description: One business case with economics, leakage, PIR and completeness errors (11624)
       responses:
         '200':
           description: The case.
@@ -43289,6 +43580,7 @@ paths:
       tags: [pmo]
       operationId: updatePmoBusinessCase
       summary: Edit a draft or rejected business case (step-up, reason, If-Match, audited)
+      description: Edit a draft or rejected business case (step-up, reason, If-Match, audited)
       x-step-up: true
       x-db-path: pmo_business_case_save
       parameters:
@@ -43896,6 +44188,7 @@ paths:
     post:
       operationId: aiWritePreview
       summary: Governed-write preview, diff and QC, nothing stored or executed (0.15.9943)
+      description: Governed-write preview, diff and QC, nothing stored or executed (0.15.9943)
       tags: [AI]
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [scope, proposal], properties: { scope: { type: string, enum: [draft_records, comments, status_moves, documents] }, proposal: { type: object, additionalProperties: true } } } } } }
       responses:
@@ -43907,6 +44200,7 @@ paths:
     post:
       operationId: aiWriteRollbackPreview
       summary: Rollback preview for the asker's request, nothing executed (0.15.9943)
+      description: Rollback preview for the asker's request, nothing executed (0.15.9943)
       tags: [AI]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -43919,6 +44213,7 @@ paths:
     get:
       operationId: aiWriteRequests
       summary: The caller's AI write requests, newest first (all of them for an admin with all=1) (0.15.2020)
+      description: The caller's AI write requests, newest first (all of them for an admin with all=1) (0.15.2020)
       tags: [AI]
       parameters:
         - { name: all, in: query, schema: { type: string, enum: ['1', 'true'] } }
@@ -43974,6 +44269,7 @@ paths:
     post:
       operationId: aiWriteReject
       summary: Reject a proposal (0.15.2020)
+      description: Reject a proposal (0.15.2020)
       tags: [AI]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -44027,6 +44323,7 @@ paths:
     post:
       operationId: settingsAiWriteReview
       summary: Record a monthly AI write governance review (0.15.9650)
+      description: Record a monthly AI write governance review (0.15.9650)
       tags: [AI]
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [checked, findings, reason], properties: { checked: { type: array, items: { type: string } }, findings: { type: string, minLength: 1, maxLength: 4000 }, reason: { type: string, minLength: 3, maxLength: 1000 } } } } } }
       responses:
@@ -45216,6 +45513,7 @@ paths:
       tags: [settings]
       operationId: getEnginesHubSurface
       summary: Engines hub surface (APPROVED-12 unified calendar/comments/data-quality, PLATREV-26 integration-hub monitoring)
+      description: Engines hub surface (APPROVED-12 unified calendar/comments/data-quality, PLATREV-26 integration-hub monitoring)
       responses:
         '200': {description: 'Items, grants, stored settings, operations and guardrails.'}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -45225,6 +45523,7 @@ paths:
       tags: [settings]
       operationId: getEnginesHubSettings
       summary: Stored hierarchical engines.hub settings (resolved and effective)
+      description: Stored hierarchical engines.hub settings (resolved and effective)
       responses:
         '200': {description: The settings layers and effective value.}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -45232,6 +45531,7 @@ paths:
       tags: [settings]
       operationId: saveEnginesHubSettings
       summary: Save engines.hub settings at a scope (admin.settings administer, reason, audited)
+      description: Save engines.hub settings at a scope (admin.settings administer, reason, audited)
       requestBody:
         required: true
         content:
@@ -45246,6 +45546,7 @@ paths:
       tags: [settings]
       operationId: runEnginesHubOperation
       summary: Run a typed engines-hub operation (engine_registry, door_migration_plan, quality_gate, hub_health, retry_plan, replay_decision)
+      description: Run a typed engines-hub operation (engine_registry, door_migration_plan, quality_gate, hub_health, retry_plan, replay_decision)
       requestBody:
         required: true
         content:
@@ -45272,12 +45573,12 @@ paths:
         '
       x-db-path: import_mapping_learn
       requestBody:
-        required: !!bool 'true'
+        required: true
         content:
           application/json:
             schema:
               type: object
-              additionalProperties: !!bool 'true'
+              additionalProperties: true
       responses:
         '200':
           description: The result.
@@ -45285,7 +45586,7 @@ paths:
             application/json:
               schema:
                 type: object
-                additionalProperties: !!bool 'true'
+                additionalProperties: true
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -45303,12 +45604,12 @@ paths:
         '
       x-db-path: import_mapping_suggest
       requestBody:
-        required: !!bool 'true'
+        required: true
         content:
           application/json:
             schema:
               type: object
-              additionalProperties: !!bool 'true'
+              additionalProperties: true
       responses:
         '200':
           description: The result.
@@ -45316,7 +45617,7 @@ paths:
             application/json:
               schema:
                 type: object
-                additionalProperties: !!bool 'true'
+                additionalProperties: true
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -45325,10 +45626,12 @@ paths:
           $ref: '#/components/responses/Unprocessable'
   /engines/import/paste-preview:
     post:
+      tags: [engines]
       operationId: previewPastedImport
       summary: Preview pasted TSV/CSV as staged import rows through the one import runner (10900). Stores nothing.
+      description: Preview pasted TSV/CSV as staged import rows through the one import runner (10900). Stores nothing.
       requestBody:
-        required: !!bool 'true'
+        required: true
         content:
           application/json:
             schema:
@@ -45361,8 +45664,10 @@ paths:
           description: The import engine is switched off in the engines settings.
   /engines/import/profiles:
     get:
+      tags: [engines]
       operationId: listImportProfiles
       summary: The import profile registry (10900) — key, source kind, EN/AR label, module, staged, undo and status (migrated, carrier, remaining).
+      description: The import profile registry (10900) — key, source kind, EN/AR label, module, staged, undo and status (migrated, carrier, remaining).
       responses:
         '200':
           description: The registry.
@@ -45370,24 +45675,28 @@ paths:
           description: A signed-in user is required.
   /engines/settings:
     get:
+      tags: [engines]
       operationId: getEnginesSettings
       summary: The unified engines settings (10900) with version and can_edit.
+      description: The unified engines settings (10900) with version and can_edit.
       responses:
         '200':
           description: The settings.
         '401':
           description: A signed-in user is required.
     put:
+      tags: [engines]
       operationId: putEnginesSettings
       summary: Change the unified engines settings (10900). System Admin, reason, step-up and If-Match; audited.
+      description: Change the unified engines settings (10900). System Admin, reason, step-up and If-Match; audited.
       parameters:
       - name: If-Match
         in: header
-        required: !!bool 'true'
+        required: true
         schema:
           type: string
       requestBody:
-        required: !!bool 'true'
+        required: true
         content:
           application/json:
             schema:
@@ -45401,8 +45710,10 @@ paths:
           description: If-Match is required.
   /engines/templates/kinds:
     get:
+      tags: [engines]
       operationId: listTemplateKinds
       summary: The template/form kind registry (10900) — library, field forms, intake, record templates, custom fields, registers and mail, with allowed placeholders.
+      description: The template/form kind registry (10900) — library, field forms, intake, record templates, custom fields, registers and mail, with allowed placeholders.
       responses:
         '200':
           description: The registry.
@@ -45410,10 +45721,12 @@ paths:
           description: A signed-in user is required.
   /engines/templates/render:
     post:
+      tags: [engines]
       operationId: renderTemplatePreview
       summary: Render a template body with the caller's data through the one renderer and sanitizer (10900). Stores nothing.
+      description: Render a template body with the caller's data through the one renderer and sanitizer (10900). Stores nothing.
       requestBody:
-        required: !!bool 'true'
+        required: true
         content:
           application/json:
             schema:
@@ -45427,16 +45740,18 @@ paths:
           description: A placeholder the kind does not allow.
   /exports:
     post:
+      tags: [exports]
       operationId: startExport
       summary: Start an export of a registered kind through the one export door (10900). Async kinds answer 202 with the job, sync kinds 200 with the file. The disable_export lock applies.
+      description: Start an export of a registered kind through the one export door (10900). Async kinds answer 202 with the job, sync kinds 200 with the file. The disable_export lock applies.
       parameters:
       - name: Idempotency-Key
         in: header
-        required: !!bool 'false'
+        required: false
         schema:
           type: string
       requestBody:
-        required: !!bool 'true'
+        required: true
         content:
           application/json:
             schema:
@@ -45451,22 +45766,24 @@ paths:
         '422':
           description: Unknown kind or format, or the kind handler refused the params.
     get:
+      tags: [exports]
       operationId: listExports
       summary: The caller's own export jobs across every async kind (10900), newest first, cursor paging, optional kind filter.
+      description: The caller's own export jobs across every async kind (10900), newest first, cursor paging, optional kind filter.
       parameters:
       - name: kind
         in: query
-        required: !!bool 'false'
+        required: false
         schema:
           type: string
       - name: limit
         in: query
-        required: !!bool 'false'
+        required: false
         schema:
           type: integer
       - name: cursor
         in: query
-        required: !!bool 'false'
+        required: false
         schema:
           type: string
       responses:
@@ -45476,8 +45793,10 @@ paths:
           description: A signed-in user is required.
   /exports/kinds:
     get:
+      tags: [exports]
       operationId: listExportKinds
       summary: The export kind registry (10900) — key, mode, EN/AR label, formats, module, job kind, notify, download rule, retention and status.
+      description: The export kind registry (10900) — key, mode, EN/AR label, formats, module, job kind, notify, download rule, retention and status.
       responses:
         '200':
           description: The registry.
@@ -45485,12 +45804,14 @@ paths:
           description: A signed-in user is required.
   /exports/{id}/download:
     get:
+      tags: [exports]
       operationId: downloadExport
       summary: Download a finished export job of any async kind through the one route (10900). The kind handler enforces its owner rule and audit; the disable_export lock applies.
+      description: Download a finished export job of any async kind through the one route (10900). The kind handler enforces its owner rule and audit; the disable_export lock applies.
       parameters:
       - name: id
         in: path
-        required: !!bool 'true'
+        required: true
         schema:
           type: string
           format: uuid
@@ -45507,13 +45828,14 @@ paths:
       - pmo
       operationId: computeTelecomMetrics
       summary: Compute the twelve telecom metric keys
+      description: Compute the twelve telecom metric keys
       requestBody:
-        required: !!bool 'true'
+        required: true
         content:
           application/json:
             schema:
               type: object
-              additionalProperties: !!bool 'true'
+              additionalProperties: true
       responses:
         '200':
           description: OK
@@ -45521,7 +45843,7 @@ paths:
             application/json:
               schema:
                 type: object
-                additionalProperties: !!bool 'true'
+                additionalProperties: true
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -45536,6 +45858,7 @@ paths:
       - pmo
       operationId: listBoardPacks
       summary: Governance board packs and schedule
+      description: Governance board packs and schedule
       responses:
         '200':
           description: OK
@@ -45543,7 +45866,7 @@ paths:
             application/json:
               schema:
                 type: object
-                additionalProperties: !!bool 'true'
+                additionalProperties: true
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -45555,13 +45878,14 @@ paths:
       - pmo
       operationId: renderBoardPack
       summary: Render a governance board pack
+      description: Render a governance board pack
       requestBody:
-        required: !!bool 'true'
+        required: true
         content:
           application/json:
             schema:
               type: object
-              additionalProperties: !!bool 'true'
+              additionalProperties: true
       responses:
         '201':
           description: OK
@@ -45569,7 +45893,7 @@ paths:
             application/json:
               schema:
                 type: object
-                additionalProperties: !!bool 'true'
+                additionalProperties: true
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -45584,6 +45908,7 @@ paths:
       - pmo
       operationId: getBoardPackSettings
       summary: Board pack settings (11722)
+      description: Board pack settings (11722)
       responses:
         '200':
           description: OK
@@ -45591,7 +45916,7 @@ paths:
             application/json:
               schema:
                 type: object
-                additionalProperties: !!bool 'true'
+                additionalProperties: true
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -45601,13 +45926,14 @@ paths:
       - pmo
       operationId: setBoardPackSettings
       summary: Save board pack settings
+      description: Save board pack settings
       requestBody:
-        required: !!bool 'true'
+        required: true
         content:
           application/json:
             schema:
               type: object
-              additionalProperties: !!bool 'true'
+              additionalProperties: true
       responses:
         '200':
           description: OK
@@ -45615,7 +45941,7 @@ paths:
             application/json:
               schema:
                 type: object
-                additionalProperties: !!bool 'true'
+                additionalProperties: true
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -45631,6 +45957,7 @@ paths:
       tags: [pmo]
       operationId: getPmo14Surface
       summary: PMO14 surface with stored settings, scope, grants and typed operations
+      description: PMO14 surface with stored settings, scope, grants and typed operations
       parameters:
         - { name: project, in: query, required: false, schema: { type: string } }
       responses:
@@ -45642,6 +45969,7 @@ paths:
       tags: [pmo]
       operationId: getPmo14Settings
       summary: Resolve stored hierarchical pmo14 settings
+      description: Resolve stored hierarchical pmo14 settings
       parameters:
         - { name: project, in: query, required: false, schema: { type: string } }
       responses:
@@ -45652,6 +45980,7 @@ paths:
       tags: [pmo]
       operationId: savePmo14Settings
       summary: Save a pmo14 settings layer with reason
+      description: Save a pmo14 settings layer with reason
       requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
       responses:
         '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
@@ -45663,6 +45992,7 @@ paths:
       tags: [pmo]
       operationId: rollbackPmo14Settings
       summary: Roll back a pmo14 settings layer
+      description: Roll back a pmo14 settings layer
       requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
       responses:
         '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
@@ -45674,6 +46004,7 @@ paths:
       tags: [pmo]
       operationId: exportPmo14Settings
       summary: Export pmo14 settings
+      description: Export pmo14 settings
       parameters:
         - { name: project, in: query, required: false, schema: { type: string } }
       responses:
@@ -45685,6 +46016,7 @@ paths:
       tags: [pmo]
       operationId: listPmo14Records
       summary: List scoped pmo14 records for an item
+      description: List scoped pmo14 records for an item
       parameters:
         - { name: item, in: query, required: false, schema: { type: string } }
         - { name: kind, in: query, required: false, schema: { type: string } }
@@ -45697,6 +46029,7 @@ paths:
       tags: [pmo]
       operationId: createPmo14Record
       summary: Create a scoped pmo14 record with links
+      description: Create a scoped pmo14 record with links
       requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
       responses:
         '201': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
@@ -45708,6 +46041,7 @@ paths:
       tags: [pmo]
       operationId: transitionPmo14Record
       summary: Transition a pmo14 record with reason
+      description: Transition a pmo14 record with reason
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
@@ -45722,6 +46056,7 @@ paths:
       tags: [pmo]
       operationId: tickPmo14
       summary: Run the pmo14 background trigger tick
+      description: Run the pmo14 background trigger tick
       responses:
         '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -45731,6 +46066,7 @@ paths:
       tags: [pmo]
       operationId: runPmo14Operation
       summary: Run one typed pmo14 operation
+      description: Run one typed pmo14 operation
       requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
       responses:
         '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
@@ -45739,23 +46075,29 @@ paths:
         '422': {$ref: '#/components/responses/Unprocessable'}
   /pmo/wbs21/surface:
     get:
+      tags: [pmo]
       operationId: pmoWbs21Surface
       summary: WBS21 surface (PLC-029..040, APPROVED38-26..32, AI-09.02, AI-09.04)
+      description: WBS21 surface (PLC-029..040, APPROVED38-26..32, AI-09.02, AI-09.04)
       responses:
         '200': {description: 'Surface with stored settings, scope, grants and typed operations'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
   /pmo/wbs21/settings:
     get:
+      tags: [pmo]
       operationId: pmoWbs21Settings
       summary: Resolve stored hierarchical wbs21 settings
+      description: Resolve stored hierarchical wbs21 settings
       responses:
         '200': {description: 'Resolved layers and effective settings'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
     put:
+      tags: [pmo]
       operationId: pmoWbs21SaveSettings
       summary: Save a wbs21 settings layer with reason
+      description: Save a wbs21 settings layer with reason
       responses:
         '200': {description: 'Saved layer'}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -45763,8 +46105,10 @@ paths:
         '422': {$ref: '#/components/responses/Unprocessable'}
   /pmo/wbs21/settings/rollback:
     post:
+      tags: [pmo]
       operationId: pmoWbs21SettingsRollback
       summary: Roll back a wbs21 settings layer
+      description: Roll back a wbs21 settings layer
       responses:
         '200': {description: 'Rolled-back layer'}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -45772,23 +46116,29 @@ paths:
         '422': {$ref: '#/components/responses/Unprocessable'}
   /pmo/wbs21/settings/export:
     get:
+      tags: [pmo]
       operationId: pmoWbs21SettingsExport
       summary: Export wbs21 settings
+      description: Export wbs21 settings
       responses:
         '200': {description: 'Exported settings'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
   /pmo/wbs21/records:
     get:
+      tags: [pmo]
       operationId: pmoWbs21Records
       summary: List scoped wbs21 records for an item
+      description: List scoped wbs21 records for an item
       responses:
         '200': {description: 'Records'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
     post:
+      tags: [pmo]
       operationId: pmoWbs21CreateRecord
       summary: Create a scoped wbs21 record with links
+      description: Create a scoped wbs21 record with links
       responses:
         '200': {description: 'Record'}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -45796,8 +46146,10 @@ paths:
         '422': {$ref: '#/components/responses/Unprocessable'}
   /pmo/wbs21/records/{id}/transition:
     post:
+      tags: [pmo]
       operationId: pmoWbs21RecordTransition
       summary: Transition a wbs21 record with reason
+      description: Transition a wbs21 record with reason
       parameters:
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       responses:
@@ -45808,14 +46160,17 @@ paths:
         '422': {$ref: '#/components/responses/Unprocessable'}
   /pmo/wbs21/tick:
     post:
+      tags: [pmo]
       operationId: pmoWbs21Tick
       summary: Run the wbs21 background trigger tick
+      description: Run the wbs21 background trigger tick
       responses:
         '200': {description: 'Tick result'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
   /pmo/wbs21/run:
     post:
+      tags: [pmo]
       operationId: pmoWbs21Run
       summary: Run one typed wbs21 operation
       description: |
@@ -45846,6 +46201,7 @@ paths:
       - settings
       operationId: pmoGovernanceSettings
       summary: PMO governance settings
+      description: PMO governance settings
       x-db-path: pmo_governance_settings_state
       responses:
         '200':
@@ -45854,7 +46210,7 @@ paths:
             application/json:
               schema:
                 type: object
-                additionalProperties: !!bool 'true'
+                additionalProperties: true
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -45868,14 +46224,15 @@ paths:
       - settings
       operationId: pmoGovernanceSettingsSave
       summary: Save PMO governance settings (audited)
+      description: Save PMO governance settings (audited)
       x-db-path: admin_set_pmo_governance_settings
       requestBody:
-        required: !!bool 'true'
+        required: true
         content:
           application/json:
             schema:
               type: object
-              additionalProperties: !!bool 'true'
+              additionalProperties: true
       responses:
         '200':
           description: Done.
@@ -45883,7 +46240,7 @@ paths:
             application/json:
               schema:
                 type: object
-                additionalProperties: !!bool 'true'
+                additionalProperties: true
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -45898,6 +46255,7 @@ paths:
       - settings
       operationId: pmoGovernance
       summary: Delegation limits, tolerances, appraisals and status reports
+      description: Delegation limits, tolerances, appraisals and status reports
       x-db-path: pmo_governance_json
       responses:
         '200':
@@ -45906,7 +46264,7 @@ paths:
             application/json:
               schema:
                 type: object
-                additionalProperties: !!bool 'true'
+                additionalProperties: true
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -45921,11 +46279,12 @@ paths:
       - settings
       operationId: pmoGovernanceSave
       summary: Save a delegation limit, tolerance, appraisal or status report (audited)
+      description: Save a delegation limit, tolerance, appraisal or status report (audited)
       x-db-path: pmo_governance_save
       parameters:
       - name: kind
         in: path
-        required: !!bool 'true'
+        required: true
         schema:
           type: string
           enum:
@@ -45934,12 +46293,12 @@ paths:
           - appraisal
           - status_report
       requestBody:
-        required: !!bool 'true'
+        required: true
         content:
           application/json:
             schema:
               type: object
-              additionalProperties: !!bool 'true'
+              additionalProperties: true
       responses:
         '200':
           description: Done.
@@ -45947,7 +46306,7 @@ paths:
             application/json:
               schema:
                 type: object
-                additionalProperties: !!bool 'true'
+                additionalProperties: true
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -45962,6 +46321,7 @@ paths:
       - settings
       operationId: pmoDelegationCheck
       summary: Check a financial delegation limit
+      description: Check a financial delegation limit
       x-db-path: pmo_delegation_check
       responses:
         '200':
@@ -45970,7 +46330,7 @@ paths:
             application/json:
               schema:
                 type: object
-                additionalProperties: !!bool 'true'
+                additionalProperties: true
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -45985,6 +46345,7 @@ paths:
       - settings
       operationId: pmoToleranceCheck
       summary: Check a variance against its tolerance
+      description: Check a variance against its tolerance
       x-db-path: pmo_tolerance_check
       responses:
         '200':
@@ -45993,7 +46354,7 @@ paths:
             application/json:
               schema:
                 type: object
-                additionalProperties: !!bool 'true'
+                additionalProperties: true
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -46048,7 +46409,7 @@ paths:
         '
       x-db-path: pmo_programme_save
       requestBody:
-        required: !!bool 'true'
+        required: true
         content:
           application/json:
             schema:
@@ -46078,7 +46439,7 @@ paths:
       parameters:
       - name: id
         in: path
-        required: !!bool 'true'
+        required: true
         schema:
           type: string
           format: uuid
@@ -46105,13 +46466,13 @@ paths:
       parameters:
       - name: id
         in: path
-        required: !!bool 'true'
+        required: true
         schema:
           type: string
           format: uuid
       - $ref: '#/components/parameters/IfMatch'
       requestBody:
-        required: !!bool 'true'
+        required: true
         content:
           application/json:
             schema:
@@ -46151,12 +46512,12 @@ paths:
       parameters:
       - name: id
         in: path
-        required: !!bool 'true'
+        required: true
         schema:
           type: string
           format: uuid
       requestBody:
-        required: !!bool 'true'
+        required: true
         content:
           application/json:
             schema:
@@ -46189,12 +46550,12 @@ paths:
       parameters:
       - name: id
         in: path
-        required: !!bool 'true'
+        required: true
         schema:
           type: string
           format: uuid
       requestBody:
-        required: !!bool 'true'
+        required: true
         content:
           application/json:
             schema:
@@ -46226,7 +46587,7 @@ paths:
       parameters:
       - name: id
         in: path
-        required: !!bool 'true'
+        required: true
         schema:
           type: string
           format: uuid
@@ -46253,7 +46614,7 @@ paths:
       parameters:
       - name: project_id
         in: query
-        required: !!bool 'false'
+        required: false
         schema:
           type: string
           format: uuid
@@ -46276,7 +46637,7 @@ paths:
         '
       x-db-path: pmo_project_dependency_save
       requestBody:
-        required: !!bool 'true'
+        required: true
         content:
           application/json:
             schema:
@@ -46306,7 +46667,7 @@ paths:
       parameters:
       - name: portfolio
         in: query
-        required: !!bool 'false'
+        required: false
         schema:
           type: string
           format: uuid
@@ -46331,7 +46692,7 @@ paths:
       parameters:
       - name: id
         in: path
-        required: !!bool 'true'
+        required: true
         schema:
           type: string
           format: uuid
@@ -46358,13 +46719,13 @@ paths:
       parameters:
       - name: id
         in: path
-        required: !!bool 'true'
+        required: true
         schema:
           type: string
           format: uuid
       - $ref: '#/components/parameters/IfMatch'
       requestBody:
-        required: !!bool 'true'
+        required: true
         content:
           application/json:
             schema:
@@ -46404,12 +46765,12 @@ paths:
       parameters:
       - name: id
         in: path
-        required: !!bool 'true'
+        required: true
         schema:
           type: string
           format: uuid
       requestBody:
-        required: !!bool 'true'
+        required: true
         content:
           application/json:
             schema:
@@ -46441,7 +46802,7 @@ paths:
       parameters:
       - name: id
         in: path
-        required: !!bool 'true'
+        required: true
         schema:
           type: string
           format: uuid
@@ -46468,7 +46829,7 @@ paths:
       parameters:
       - name: portfolio
         in: query
-        required: !!bool 'false'
+        required: false
         schema:
           type: string
           format: uuid
@@ -46491,7 +46852,7 @@ paths:
         '
       x-db-path: pmo_change_board_save
       requestBody:
-        required: !!bool 'true'
+        required: true
         content:
           application/json:
             schema:
@@ -46522,12 +46883,12 @@ paths:
       parameters:
       - name: id
         in: path
-        required: !!bool 'true'
+        required: true
         schema:
           type: string
           format: uuid
       requestBody:
-        required: !!bool 'true'
+        required: true
         content:
           application/json:
             schema:
@@ -46559,25 +46920,25 @@ paths:
       parameters:
       - name: portfolio
         in: query
-        required: !!bool 'false'
+        required: false
         schema:
           type: string
           format: uuid
       - name: board
         in: query
-        required: !!bool 'false'
+        required: false
         schema:
           type: string
           format: uuid
       - name: project
         in: query
-        required: !!bool 'false'
+        required: false
         schema:
           type: string
           format: uuid
       - name: status
         in: query
-        required: !!bool 'false'
+        required: false
         schema:
           type: string
       responses:
@@ -46599,7 +46960,7 @@ paths:
         '
       x-db-path: pmo_change_request_save
       requestBody:
-        required: !!bool 'true'
+        required: true
         content:
           application/json:
             schema:
@@ -46629,7 +46990,7 @@ paths:
       parameters:
       - name: id
         in: path
-        required: !!bool 'true'
+        required: true
         schema:
           type: string
           format: uuid
@@ -46656,13 +47017,13 @@ paths:
       parameters:
       - name: id
         in: path
-        required: !!bool 'true'
+        required: true
         schema:
           type: string
           format: uuid
       - $ref: '#/components/parameters/IfMatch'
       requestBody:
-        required: !!bool 'true'
+        required: true
         content:
           application/json:
             schema:
@@ -46702,12 +47063,12 @@ paths:
       parameters:
       - name: id
         in: path
-        required: !!bool 'true'
+        required: true
         schema:
           type: string
           format: uuid
       requestBody:
-        required: !!bool 'true'
+        required: true
         content:
           application/json:
             schema:
@@ -46738,7 +47099,7 @@ paths:
         '
       x-db-path: pmo_gate_enforce
       requestBody:
-        required: !!bool 'true'
+        required: true
         content:
           application/json:
             schema:
@@ -46767,7 +47128,7 @@ paths:
         '
       x-db-path: pmo_baseline_refreeze
       requestBody:
-        required: !!bool 'true'
+        required: true
         content:
           application/json:
             schema:
@@ -46787,6 +47148,7 @@ paths:
           $ref: '#/components/responses/Unprocessable'
   /pmo-features/plc-change/assess:
     post:
+      tags: [pmo]
       operationId: pmoFeaturesPlcChangeAssess
       summary: Assess a PLC change/feasibility case with optional INIT-07 governance links (compute only)
       description: 'PLC-072/073 plus INIT-07 on carrier #3915. Gated by the stored change_control settings
@@ -46803,12 +47165,12 @@ paths:
 
         '
       requestBody:
-        required: !!bool 'true'
+        required: true
         content:
           application/json:
             schema:
               type: object
-              additionalProperties: !!bool 'true'
+              additionalProperties: true
       responses:
         '200':
           description: Assessment with optional init07_links
@@ -46820,6 +47182,7 @@ paths:
           $ref: '#/components/responses/Unprocessable'
   /pmo-features/initiation/context-assess:
     post:
+      tags: [pmo]
       operationId: pmoFeaturesInitiationContextAssess
       summary: Assess the initiation stakeholder/configuration/change context (compute only)
       description: 'INIT-04 stakeholder part plus configuration/change on carrier #3915. Stakeholders bound
@@ -46848,12 +47211,12 @@ paths:
 
         '
       requestBody:
-        required: !!bool 'true'
+        required: true
         content:
           application/json:
             schema:
               type: object
-              additionalProperties: !!bool 'false'
+              additionalProperties: false
               required:
               - stakeholders
               - communications
@@ -46867,24 +47230,24 @@ paths:
                   maxItems: 200
                   items:
                     type: object
-                    additionalProperties: !!bool 'true'
+                    additionalProperties: true
                 communications:
                   type: array
                   maxItems: 200
                   items:
                     type: object
-                    additionalProperties: !!bool 'true'
+                    additionalProperties: true
                 configuration_items:
                   type: array
                   maxItems: 500
                   items:
                     type: object
-                    additionalProperties: !!bool 'true'
+                    additionalProperties: true
                 change:
                   type:
                   - object
                   - 'null'
-                  additionalProperties: !!bool 'true'
+                  additionalProperties: true
                   properties:
                     decision:
                       type: string
@@ -46904,6 +47267,7 @@ paths:
           $ref: '#/components/responses/Unprocessable'
   /pmo-features/initiation/context-apply:
     post:
+      tags: [pmo]
       operationId: pmoFeaturesInitiationContextApply
       summary: Apply the initiation context live through the existing doors
       description: 'Live writing on carrier #3915 through existing doors only: stakeholders and
@@ -46930,12 +47294,12 @@ paths:
 
         '
       requestBody:
-        required: !!bool 'true'
+        required: true
         content:
           application/json:
             schema:
               type: object
-              additionalProperties: !!bool 'false'
+              additionalProperties: false
               required:
               - stakeholders
               - communications
@@ -46952,24 +47316,24 @@ paths:
                   maxItems: 200
                   items:
                     type: object
-                    additionalProperties: !!bool 'true'
+                    additionalProperties: true
                 communications:
                   type: array
                   maxItems: 200
                   items:
                     type: object
-                    additionalProperties: !!bool 'true'
+                    additionalProperties: true
                 configuration_items:
                   type: array
                   maxItems: 500
                   items:
                     type: object
-                    additionalProperties: !!bool 'true'
+                    additionalProperties: true
                 change:
                   type:
                   - object
                   - 'null'
-                  additionalProperties: !!bool 'true'
+                  additionalProperties: true
                   properties:
                     decision:
                       type: string
@@ -47038,6 +47402,7 @@ paths:
           $ref: '#/components/responses/Unprocessable'
   /pmo-features/initiation/communications/release:
     post:
+      tags: [pmo]
       operationId: pmoFeaturesInitiationCommunicationRelease
       summary: Release a planned initiation communication to its stakeholders
       description: 'Approver grant only (approvals.approve or change_control.approve). The
@@ -47050,12 +47415,12 @@ paths:
 
         '
       requestBody:
-        required: !!bool 'true'
+        required: true
         content:
           application/json:
             schema:
               type: object
-              additionalProperties: !!bool 'false'
+              additionalProperties: false
               required:
               - context_record_id
               - communication_id
@@ -47086,6 +47451,7 @@ paths:
           $ref: '#/components/responses/Unprocessable'
   /pmo-features/initiation/context/{id}/undo:
     post:
+      tags: [pmo]
       operationId: pmoFeaturesInitiationContextUndo
       summary: Undo a live initiation apply before any change decision
       description: 'Configuration drafts close, the communication plan returns to draft and the
@@ -47098,17 +47464,17 @@ paths:
       parameters:
       - name: id
         in: path
-        required: !!bool 'true'
+        required: true
         schema:
           type: string
           format: uuid
       requestBody:
-        required: !!bool 'true'
+        required: true
         content:
           application/json:
             schema:
               type: object
-              additionalProperties: !!bool 'false'
+              additionalProperties: false
               required:
               - reason
               properties:
@@ -47137,7 +47503,7 @@ paths:
       parameters:
       - name: portfolio
         in: query
-        required: !!bool 'true'
+        required: true
         schema:
           type: string
           format: uuid
@@ -47161,7 +47527,7 @@ paths:
         '
       x-db-path: pmo_monte_carlo_run_create
       requestBody:
-        required: !!bool 'true'
+        required: true
         content:
           application/json:
             schema:
@@ -47190,7 +47556,7 @@ paths:
       parameters:
       - name: portfolio
         in: query
-        required: !!bool 'false'
+        required: false
         schema:
           type: string
           format: uuid
@@ -47215,7 +47581,7 @@ paths:
       parameters:
       - name: id
         in: path
-        required: !!bool 'true'
+        required: true
         schema:
           type: string
           format: uuid
@@ -47242,7 +47608,7 @@ paths:
       parameters:
       - name: portfolio
         in: query
-        required: !!bool 'false'
+        required: false
         schema:
           type: string
           format: uuid
@@ -47265,7 +47631,7 @@ paths:
         '
       x-db-path: pmo_portfolio_scenario_save
       requestBody:
-        required: !!bool 'true'
+        required: true
         content:
           application/json:
             schema:
@@ -47295,7 +47661,7 @@ paths:
       parameters:
       - name: id
         in: path
-        required: !!bool 'true'
+        required: true
         schema:
           type: string
           format: uuid
@@ -47322,13 +47688,13 @@ paths:
       parameters:
       - name: id
         in: path
-        required: !!bool 'true'
+        required: true
         schema:
           type: string
           format: uuid
       - $ref: '#/components/parameters/IfMatch'
       requestBody:
-        required: !!bool 'true'
+        required: true
         content:
           application/json:
             schema:
@@ -47368,12 +47734,12 @@ paths:
       parameters:
       - name: id
         in: path
-        required: !!bool 'true'
+        required: true
         schema:
           type: string
           format: uuid
       requestBody:
-        required: !!bool 'true'
+        required: true
         content:
           application/json:
             schema:
@@ -47406,12 +47772,12 @@ paths:
       parameters:
       - name: id
         in: path
-        required: !!bool 'true'
+        required: true
         schema:
           type: string
           format: uuid
       requestBody:
-        required: !!bool 'true'
+        required: true
         content:
           application/json:
             schema:
@@ -47443,7 +47809,7 @@ paths:
       parameters:
       - name: id
         in: path
-        required: !!bool 'true'
+        required: true
         schema:
           type: string
           format: uuid
@@ -47469,7 +47835,7 @@ paths:
         '
       x-db-path: pmo_capacity_allocation_save
       requestBody:
-        required: !!bool 'true'
+        required: true
         content:
           application/json:
             schema:
@@ -47499,7 +47865,7 @@ paths:
       parameters:
       - name: portfolio
         in: query
-        required: !!bool 'false'
+        required: false
         schema:
           type: string
           format: uuid
@@ -47523,7 +47889,7 @@ paths:
         '
       x-db-path: pmo_capacity_heatmap_compute
       requestBody:
-        required: !!bool 'true'
+        required: true
         content:
           application/json:
             schema:
@@ -47552,7 +47918,7 @@ paths:
         '
       x-db-path: pmo_resource_forecast_create
       requestBody:
-        required: !!bool 'true'
+        required: true
         content:
           application/json:
             schema:
@@ -47582,7 +47948,7 @@ paths:
       parameters:
       - name: portfolio
         in: query
-        required: !!bool 'false'
+        required: false
         schema:
           type: string
           format: uuid
@@ -47606,7 +47972,7 @@ paths:
         '
       x-db-path: pmo_ai_forecast_save
       requestBody:
-        required: !!bool 'true'
+        required: true
         content:
           application/json:
             schema:
@@ -47635,7 +48001,7 @@ paths:
         '
       x-db-path: pmo_ai_forecast_save
       requestBody:
-        required: !!bool 'true'
+        required: true
         content:
           application/json:
             schema:
@@ -47664,19 +48030,19 @@ paths:
       parameters:
       - name: portfolio
         in: query
-        required: !!bool 'false'
+        required: false
         schema:
           type: string
           format: uuid
       - name: project
         in: query
-        required: !!bool 'false'
+        required: false
         schema:
           type: string
           format: uuid
       - name: kind
         in: query
-        required: !!bool 'false'
+        required: false
         schema:
           type: string
       responses:
@@ -47699,7 +48065,7 @@ paths:
         '
       x-db-path: pmo_ai_next_action_save
       requestBody:
-        required: !!bool 'true'
+        required: true
         content:
           application/json:
             schema:
@@ -47728,13 +48094,13 @@ paths:
       parameters:
       - name: portfolio
         in: query
-        required: !!bool 'false'
+        required: false
         schema:
           type: string
           format: uuid
       - name: status
         in: query
-        required: !!bool 'false'
+        required: false
         schema:
           type: string
       responses:
@@ -47759,13 +48125,13 @@ paths:
       parameters:
       - name: id
         in: path
-        required: !!bool 'true'
+        required: true
         schema:
           type: string
           format: uuid
       - $ref: '#/components/parameters/IfMatch'
       requestBody:
-        required: !!bool 'true'
+        required: true
         content:
           application/json:
             schema:
@@ -47803,7 +48169,7 @@ paths:
         '
       x-db-path: pmo_ai_assist_link
       requestBody:
-        required: !!bool 'true'
+        required: true
         content:
           application/json:
             schema:
@@ -47832,7 +48198,7 @@ paths:
         '
       x-db-path: pmo_ai_assist_link
       requestBody:
-        required: !!bool 'true'
+        required: true
         content:
           application/json:
             schema:
@@ -47862,13 +48228,13 @@ paths:
       parameters:
       - name: portfolio
         in: query
-        required: !!bool 'false'
+        required: false
         schema:
           type: string
           format: uuid
       - name: project
         in: query
-        required: !!bool 'false'
+        required: false
         schema:
           type: string
           format: uuid
@@ -47891,7 +48257,7 @@ paths:
         '
       x-db-path: pmo_stakeholder_save
       requestBody:
-        required: !!bool 'true'
+        required: true
         content:
           application/json:
             schema:
@@ -47922,13 +48288,13 @@ paths:
       parameters:
       - name: id
         in: path
-        required: !!bool 'true'
+        required: true
         schema:
           type: string
           format: uuid
       - $ref: '#/components/parameters/IfMatch'
       requestBody:
-        required: !!bool 'true'
+        required: true
         content:
           application/json:
             schema:
@@ -47967,7 +48333,7 @@ paths:
       parameters:
       - name: portfolio
         in: query
-        required: !!bool 'true'
+        required: true
         schema:
           type: string
           format: uuid
@@ -47992,7 +48358,7 @@ paths:
       parameters:
       - name: portfolio
         in: query
-        required: !!bool 'false'
+        required: false
         schema:
           type: string
           format: uuid
@@ -48015,7 +48381,7 @@ paths:
         '
       x-db-path: pmo_communication_plan_save
       requestBody:
-        required: !!bool 'true'
+        required: true
         content:
           application/json:
             schema:
@@ -48046,13 +48412,13 @@ paths:
       parameters:
       - name: id
         in: path
-        required: !!bool 'true'
+        required: true
         schema:
           type: string
           format: uuid
       - $ref: '#/components/parameters/IfMatch'
       requestBody:
-        required: !!bool 'true'
+        required: true
         content:
           application/json:
             schema:
@@ -48092,12 +48458,12 @@ paths:
       parameters:
       - name: id
         in: path
-        required: !!bool 'true'
+        required: true
         schema:
           type: string
           format: uuid
       requestBody:
-        required: !!bool 'true'
+        required: true
         content:
           application/json:
             schema:
@@ -48129,13 +48495,13 @@ paths:
       parameters:
       - name: portfolio
         in: query
-        required: !!bool 'false'
+        required: false
         schema:
           type: string
           format: uuid
       - name: kind
         in: query
-        required: !!bool 'false'
+        required: false
         schema:
           type: string
       responses:
@@ -48157,7 +48523,7 @@ paths:
         '
       x-db-path: pmo_audit_package_build
       requestBody:
-        required: !!bool 'true'
+        required: true
         content:
           application/json:
             schema:
@@ -48187,7 +48553,7 @@ paths:
       parameters:
       - name: id
         in: path
-        required: !!bool 'true'
+        required: true
         schema:
           type: string
           format: uuid
@@ -48215,12 +48581,12 @@ paths:
       parameters:
       - name: id
         in: path
-        required: !!bool 'true'
+        required: true
         schema:
           type: string
           format: uuid
       requestBody:
-        required: !!bool 'true'
+        required: true
         content:
           application/json:
             schema:
@@ -48252,18 +48618,18 @@ paths:
       parameters:
       - name: gate_code
         in: query
-        required: !!bool 'false'
+        required: false
         schema:
           type: string
       - name: project
         in: query
-        required: !!bool 'false'
+        required: false
         schema:
           type: string
           format: uuid
       - name: site
         in: query
-        required: !!bool 'false'
+        required: false
         schema:
           type: string
           format: uuid
@@ -48286,7 +48652,7 @@ paths:
         '
       x-db-path: pmo_gate_evidence_save
       requestBody:
-        required: !!bool 'true'
+        required: true
         content:
           application/json:
             schema:
@@ -48316,18 +48682,18 @@ paths:
       parameters:
       - name: portfolio
         in: query
-        required: !!bool 'false'
+        required: false
         schema:
           type: string
           format: uuid
       - name: gate_code
         in: query
-        required: !!bool 'false'
+        required: false
         schema:
           type: string
       - name: status
         in: query
-        required: !!bool 'false'
+        required: false
         schema:
           type: string
       responses:
@@ -48349,7 +48715,7 @@ paths:
         '
       x-db-path: pmo_controlled_document_save
       requestBody:
-        required: !!bool 'true'
+        required: true
         content:
           application/json:
             schema:
@@ -48380,13 +48746,13 @@ paths:
       parameters:
       - name: id
         in: path
-        required: !!bool 'true'
+        required: true
         schema:
           type: string
           format: uuid
       - $ref: '#/components/parameters/IfMatch'
       requestBody:
-        required: !!bool 'true'
+        required: true
         content:
           application/json:
             schema:
@@ -48425,7 +48791,7 @@ paths:
       parameters:
       - name: portfolio
         in: query
-        required: !!bool 'true'
+        required: true
         schema:
           type: string
           format: uuid
@@ -48449,7 +48815,7 @@ paths:
         '
       x-db-path: pmo_roadmap_item_save
       requestBody:
-        required: !!bool 'true'
+        required: true
         content:
           application/json:
             schema:
@@ -48480,13 +48846,13 @@ paths:
       parameters:
       - name: id
         in: path
-        required: !!bool 'true'
+        required: true
         schema:
           type: string
           format: uuid
       - $ref: '#/components/parameters/IfMatch'
       requestBody:
-        required: !!bool 'true'
+        required: true
         content:
           application/json:
             schema:
@@ -48524,7 +48890,7 @@ paths:
         '
       x-db-path: pmo_roadmap_scenario_save
       requestBody:
-        required: !!bool 'true'
+        required: true
         content:
           application/json:
             schema:
@@ -48555,12 +48921,12 @@ paths:
       parameters:
       - name: id
         in: path
-        required: !!bool 'true'
+        required: true
         schema:
           type: string
           format: uuid
       requestBody:
-        required: !!bool 'true'
+        required: true
         content:
           application/json:
             schema:
@@ -48593,12 +48959,12 @@ paths:
       parameters:
       - name: id
         in: path
-        required: !!bool 'true'
+        required: true
         schema:
           type: string
           format: uuid
       requestBody:
-        required: !!bool 'true'
+        required: true
         content:
           application/json:
             schema:
@@ -48630,19 +48996,19 @@ paths:
       parameters:
       - name: portfolio
         in: query
-        required: !!bool 'false'
+        required: false
         schema:
           type: string
           format: uuid
       - name: project
         in: query
-        required: !!bool 'false'
+        required: false
         schema:
           type: string
           format: uuid
       - name: source_kind
         in: query
-        required: !!bool 'false'
+        required: false
         schema:
           type: string
       responses:
@@ -48664,7 +49030,7 @@ paths:
         '
       x-db-path: pmo_lesson_save
       requestBody:
-        required: !!bool 'true'
+        required: true
         content:
           application/json:
             schema:
@@ -48695,13 +49061,13 @@ paths:
       parameters:
       - name: id
         in: path
-        required: !!bool 'true'
+        required: true
         schema:
           type: string
           format: uuid
       - $ref: '#/components/parameters/IfMatch'
       requestBody:
-        required: !!bool 'true'
+        required: true
         content:
           application/json:
             schema:
@@ -48741,12 +49107,12 @@ paths:
       parameters:
       - name: id
         in: path
-        required: !!bool 'true'
+        required: true
         schema:
           type: string
           format: uuid
       requestBody:
-        required: !!bool 'true'
+        required: true
         content:
           application/json:
             schema:
@@ -48779,12 +49145,12 @@ paths:
       parameters:
       - name: id
         in: path
-        required: !!bool 'true'
+        required: true
         schema:
           type: string
           format: uuid
       requestBody:
-        required: !!bool 'true'
+        required: true
         content:
           application/json:
             schema:
@@ -48816,18 +49182,18 @@ paths:
       parameters:
       - name: project
         in: query
-        required: !!bool 'true'
+        required: true
         schema:
           type: string
           format: uuid
       - name: gate_code
         in: query
-        required: !!bool 'false'
+        required: false
         schema:
           type: string
       - name: kind
         in: query
-        required: !!bool 'false'
+        required: false
         schema:
           type: string
       responses:
@@ -48850,7 +49216,7 @@ paths:
         '
       x-db-path: pmo_benefits_rollup_compute
       requestBody:
-        required: !!bool 'true'
+        required: true
         content:
           application/json:
             schema:
@@ -48879,13 +49245,13 @@ paths:
       parameters:
       - name: portfolio
         in: query
-        required: !!bool 'false'
+        required: false
         schema:
           type: string
           format: uuid
       - name: goal
         in: query
-        required: !!bool 'false'
+        required: false
         schema:
           type: string
           format: uuid
@@ -48909,7 +49275,7 @@ paths:
         '
       x-db-path: pmo_comment_link_save
       requestBody:
-        required: !!bool 'true'
+        required: true
         content:
           application/json:
             schema:
@@ -48938,12 +49304,12 @@ paths:
       parameters:
       - name: record_type
         in: query
-        required: !!bool 'true'
+        required: true
         schema:
           type: string
       - name: record_id
         in: query
-        required: !!bool 'true'
+        required: true
         schema:
           type: string
           format: uuid
@@ -48967,7 +49333,7 @@ paths:
         '
       x-db-path: pmo_portal_grant_save
       requestBody:
-        required: !!bool 'true'
+        required: true
         content:
           application/json:
             schema:
@@ -48997,7 +49363,7 @@ paths:
       parameters:
       - name: portfolio
         in: query
-        required: !!bool 'true'
+        required: true
         schema:
           type: string
           format: uuid
@@ -49010,6 +49376,46 @@ paths:
                 $ref: '#/components/schemas/PmoPortalView'
         '401':
           $ref: '#/components/responses/Unauthorized'
+  /settings/pmo-features:
+    get:
+      tags: [settings]
+      operationId: getPmoFeaturesSettings
+      summary: The PMO features settings document (0.15.9690)
+      description: '0.15.9690. The versioned PMO features settings document over the pmo.features.* sections; missing rows serve the defaults. The response carries an ETag with the document version.'
+      responses:
+        '200':
+          description: The PMO features settings document.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoFeaturesSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: savePmoFeaturesSettings
+      summary: Save the PMO features settings document (admin.settings, reason, If-Match, audited)
+      description: '0.15.9690. Saves the versioned PMO features settings document. Needs admin.settings edit and a reason; If-Match carries the current version (428 when missing, 412 when stale). The response carries an ETag with the new version.'
+      parameters:
+        - name: If-Match
+          in: header
+          required: false
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoFeaturesSettingsPutInput'}
+      responses:
+        '200':
+          description: The saved PMO features settings document.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoFeaturesSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
 components:
   securitySchemes:
     cookieAuth:
@@ -52755,9 +53161,6 @@ components:
         - procurement_pending
         - permit_missing
         - upload_processing
-        - workflow_invalid
-        - master_impact_unconfirmed
-        - stale_preview
         - invitation_invalid
         - system_field
         - conversion_unconfirmed
@@ -53304,9 +53707,9 @@ components:
     TwoFactorLabel:
       type: string
       enum:
-      - off
+      - 'off'
       - pending_enrolment
-      - on
+      - 'on'
       description: 0.5.0. `pending_enrolment` = on, but the user has not set up an authenticator yet.
     TwoFactorState:
       type: object
@@ -57044,8 +57447,8 @@ components:
           type: object
           required: [yes, no, maybe, pending]
           properties:
-            yes: { type: integer }
-            no: { type: integer }
+            'yes': { type: integer }
+            'no': { type: integer }
             maybe: { type: integer }
             pending: { type: integer }
         has_minutes: { type: boolean }
@@ -65248,7 +65651,7 @@ components:
       description: '0.15.829. The training mode banner (setting `ui.training_mode`, migration 0829).'
       required: [on, text_en, text_ar, version, can_edit]
       properties:
-        on: { type: boolean }
+        'on': { type: boolean }
         text_en: { type: string, maxLength: 200 }
         text_ar: { type: string, maxLength: 200 }
         updated_at: { type: [string, 'null'], format: date-time }
@@ -65261,7 +65664,7 @@ components:
         - type: object
           required: [on]
           properties:
-            on: { type: boolean }
+            'on': { type: boolean }
             text_en: { type: string, maxLength: 200 }
             text_ar: { type: string, maxLength: 200 }
     NavLayout:
@@ -69259,18 +69662,18 @@ components:
           description: 'MB-04: when true a snag photo not marked as taken with the in-app camera is refused (default false).'
         exif_time_zone:
           type: string
-          readOnly: !!bool 'true'
+          readOnly: true
           description: The time zone the EXIF wall clock is read in.
         scan:
           type: object
-          readOnly: !!bool 'true'
+          readOnly: true
           description: 'Q195: what the virus scan covers (set on the server: MALWARE_SCAN, SCAN_FAILURE).'
           properties:
             mode:
               type: string
               enum:
               - clamd
-              - off
+              - 'off'
             on_failure:
               type: string
               enum:
@@ -69710,7 +70113,7 @@ components:
       properties:
         kind: { type: string, enum: [role, group] }
         id: { type: string, format: uuid, description: 'Must be one of the `columns`.' }
-        on: { type: boolean }
+        'on': { type: boolean }
     NotificationPolicyRow:
       type: object
       additionalProperties: false
@@ -73837,7 +74240,7 @@ components:
         params:
           type: object
           description: The kind's own body or query, validated by the kind handler exactly as its own route does.
-          additionalProperties: !!bool 'true'
+          additionalProperties: true
     TemplateRenderRequest:
       type: object
       required:
@@ -73859,7 +74262,7 @@ components:
           maxLength: 100000
         data:
           type: object
-          additionalProperties: !!bool 'true'
+          additionalProperties: true
         mode:
           type: string
           enum:
@@ -74129,7 +74532,7 @@ components:
       - comments
       - documents
       - portal
-      additionalProperties: !!bool 'false'
+      additionalProperties: false
       properties:
         reason:
           type: string
@@ -74137,7 +74540,7 @@ components:
           maxLength: 1000
         programmes:
           type: object
-          additionalProperties: !!bool 'false'
+          additionalProperties: false
           properties:
             enabled:
               type: boolean
@@ -74151,7 +74554,7 @@ components:
           type: object
           required:
           - board_enabled
-          additionalProperties: !!bool 'false'
+          additionalProperties: false
           properties:
             board_enabled:
               type: boolean
@@ -74160,7 +74563,7 @@ components:
           required:
           - require_ccb_decision
           - enforcement_enabled
-          additionalProperties: !!bool 'false'
+          additionalProperties: false
           properties:
             require_ccb_decision:
               type: boolean
@@ -74172,7 +74575,7 @@ components:
           - enabled
           - iterations
           - confidence_pct
-          additionalProperties: !!bool 'false'
+          additionalProperties: false
           properties:
             enabled:
               type: boolean
@@ -74188,7 +74591,7 @@ components:
           type: object
           required:
           - enabled
-          additionalProperties: !!bool 'false'
+          additionalProperties: false
           properties:
             enabled:
               type: boolean
@@ -74197,7 +74600,7 @@ components:
           required:
           - heatmap_enabled
           - forecast_horizon_weeks
-          additionalProperties: !!bool 'false'
+          additionalProperties: false
           properties:
             heatmap_enabled:
               type: boolean
@@ -74210,7 +74613,7 @@ components:
           required:
           - forecast_enabled
           - assistant_enabled
-          additionalProperties: !!bool 'false'
+          additionalProperties: false
           properties:
             forecast_enabled:
               type: boolean
@@ -74220,7 +74623,7 @@ components:
           type: object
           required:
           - enabled
-          additionalProperties: !!bool 'false'
+          additionalProperties: false
           properties:
             enabled:
               type: boolean
@@ -74228,7 +74631,7 @@ components:
           type: object
           required:
           - packages_enabled
-          additionalProperties: !!bool 'false'
+          additionalProperties: false
           properties:
             packages_enabled:
               type: boolean
@@ -74236,7 +74639,7 @@ components:
           type: object
           required:
           - enabled
-          additionalProperties: !!bool 'false'
+          additionalProperties: false
           properties:
             enabled:
               type: boolean
@@ -74246,7 +74649,7 @@ components:
           - mandatory_at_gate
           - mandatory_at_closure
           - auto_suggest_enabled
-          additionalProperties: !!bool 'false'
+          additionalProperties: false
           properties:
             mandatory_at_gate:
               type: boolean
@@ -74258,7 +74661,7 @@ components:
           type: object
           required:
           - rollup_enabled
-          additionalProperties: !!bool 'false'
+          additionalProperties: false
           properties:
             rollup_enabled:
               type: boolean
@@ -74266,7 +74669,7 @@ components:
           type: object
           required:
           - enabled
-          additionalProperties: !!bool 'false'
+          additionalProperties: false
           properties:
             enabled:
               type: boolean
@@ -74274,7 +74677,7 @@ components:
           type: object
           required:
           - controlled_enabled
-          additionalProperties: !!bool 'false'
+          additionalProperties: false
           properties:
             controlled_enabled:
               type: boolean
@@ -74282,7 +74685,7 @@ components:
           type: object
           required:
           - enabled
-          additionalProperties: !!bool 'false'
+          additionalProperties: false
           properties:
             enabled:
               type: boolean
@@ -74577,7 +74980,7 @@ components:
       - portfolio_id
       - code
       - name_en
-      additionalProperties: !!bool 'false'
+      additionalProperties: false
       properties:
         reason:
           type: string
@@ -74661,7 +75064,7 @@ components:
       required:
       - reason
       - project_id
-      additionalProperties: !!bool 'false'
+      additionalProperties: false
       properties:
         reason:
           type: string
@@ -74828,7 +75231,7 @@ components:
       - source_project_id
       - target_project_id
       - link_type
-      additionalProperties: !!bool 'false'
+      additionalProperties: false
       properties:
         reason:
           type: string
@@ -75062,7 +75465,7 @@ components:
       - portfolio_id
       - code
       - name_en
-      additionalProperties: !!bool 'false'
+      additionalProperties: false
       properties:
         reason:
           type: string
@@ -75093,7 +75496,7 @@ components:
       - reason
       - user_id
       - role
-      additionalProperties: !!bool 'false'
+      additionalProperties: false
       properties:
         reason:
           type: string
@@ -75373,7 +75776,7 @@ components:
       - title
       - kind
       - description
-      additionalProperties: !!bool 'false'
+      additionalProperties: false
       properties:
         reason:
           type: string
@@ -75432,7 +75835,7 @@ components:
       required:
       - reason
       - decision
-      additionalProperties: !!bool 'false'
+      additionalProperties: false
       properties:
         reason:
           type: string
@@ -75453,7 +75856,7 @@ components:
       - gate_code
       - decision
       - change_id
-      additionalProperties: !!bool 'false'
+      additionalProperties: false
       properties:
         reason:
           type: string
@@ -75512,7 +75915,7 @@ components:
       - reason
       - baseline_version_id
       - change_id
-      additionalProperties: !!bool 'false'
+      additionalProperties: false
       properties:
         reason:
           type: string
@@ -75603,7 +76006,7 @@ components:
       - cost_low
       - cost_likely
       - cost_high
-      additionalProperties: !!bool 'false'
+      additionalProperties: false
       properties:
         project_id:
           type: string
@@ -75642,7 +76045,7 @@ components:
       - reason
       - portfolio_id
       - inputs
-      additionalProperties: !!bool 'false'
+      additionalProperties: false
       properties:
         reason:
           type: string
@@ -76022,7 +76425,7 @@ components:
       - reason
       - portfolio_id
       - name_en
-      additionalProperties: !!bool 'false'
+      additionalProperties: false
       properties:
         reason:
           type: string
@@ -76054,7 +76457,7 @@ components:
       - funded
       - funding_amount
       - value_score
-      additionalProperties: !!bool 'false'
+      additionalProperties: false
       properties:
         reason:
           type: string
@@ -76080,7 +76483,7 @@ components:
       required:
       - reason
       - method
-      additionalProperties: !!bool 'false'
+      additionalProperties: false
       properties:
         reason:
           type: string
@@ -76175,7 +76578,7 @@ components:
       - user_id
       - week_start
       - hours
-      additionalProperties: !!bool 'false'
+      additionalProperties: false
       properties:
         reason:
           type: string
@@ -76321,7 +76724,7 @@ components:
       required:
       - reason
       - portfolio_id
-      additionalProperties: !!bool 'false'
+      additionalProperties: false
       properties:
         reason:
           type: string
@@ -76338,7 +76741,7 @@ components:
       required:
       - reason
       - portfolio_id
-      additionalProperties: !!bool 'false'
+      additionalProperties: false
       properties:
         reason:
           type: string
@@ -76436,7 +76839,7 @@ components:
       - portfolio_id
       - forecast_kind
       - horizon_date
-      additionalProperties: !!bool 'false'
+      additionalProperties: false
       properties:
         reason:
           type: string
@@ -76476,7 +76879,7 @@ components:
       - predicted_value
       - confidence_pct
       - basis
-      additionalProperties: !!bool 'false'
+      additionalProperties: false
       properties:
         reason:
           type: string
@@ -76582,7 +76985,7 @@ components:
       - action
       - priority
       - rationale
-      additionalProperties: !!bool 'false'
+      additionalProperties: false
       properties:
         reason:
           type: string
@@ -76704,7 +77107,7 @@ components:
       - reason
       - portfolio_id
       - question
-      additionalProperties: !!bool 'false'
+      additionalProperties: false
       properties:
         reason:
           type: string
@@ -76767,7 +77170,7 @@ components:
       - reason
       - feature
       - prompt_ref
-      additionalProperties: !!bool 'false'
+      additionalProperties: false
       properties:
         reason:
           type: string
@@ -76822,7 +77225,7 @@ components:
       - role
       - influence
       - interest
-      additionalProperties: !!bool 'false'
+      additionalProperties: false
       properties:
         reason:
           type: string
@@ -76986,7 +77389,7 @@ components:
       - reason
       - portfolio_id
       - name_en
-      additionalProperties: !!bool 'false'
+      additionalProperties: false
       properties:
         reason:
           type: string
@@ -77074,7 +77477,7 @@ components:
       - audience
       - channel
       - cadence
-      additionalProperties: !!bool 'false'
+      additionalProperties: false
       properties:
         reason:
           type: string
@@ -77154,7 +77557,7 @@ components:
       - kind
       - period_start
       - period_end
-      additionalProperties: !!bool 'false'
+      additionalProperties: false
       properties:
         reason:
           type: string
@@ -77337,7 +77740,7 @@ components:
       - reason
       - gate_code
       - document_file_id
-      additionalProperties: !!bool 'false'
+      additionalProperties: false
       properties:
         reason:
           type: string
@@ -77420,7 +77823,7 @@ components:
       - reason
       - portfolio_id
       - document_file_id
-      additionalProperties: !!bool 'false'
+      additionalProperties: false
       properties:
         reason:
           type: string
@@ -77502,7 +77905,7 @@ components:
       - portfolio_id
       - milestone
       - planned_date
-      additionalProperties: !!bool 'false'
+      additionalProperties: false
       properties:
         reason:
           type: string
@@ -77534,7 +77937,7 @@ components:
       - reason
       - portfolio_id
       - name_en
-      additionalProperties: !!bool 'false'
+      additionalProperties: false
       properties:
         reason:
           type: string
@@ -77554,7 +77957,7 @@ components:
       - roadmap_item_id
       - new_date
       - move_reason
-      additionalProperties: !!bool 'false'
+      additionalProperties: false
       properties:
         reason:
           type: string
@@ -77740,7 +78143,7 @@ components:
       - source_ref
       - title
       - body
-      additionalProperties: !!bool 'false'
+      additionalProperties: false
       properties:
         reason:
           type: string
@@ -77877,7 +78280,7 @@ components:
       - reason
       - project_id
       - suggestion
-      additionalProperties: !!bool 'false'
+      additionalProperties: false
       properties:
         reason:
           type: string
@@ -77920,7 +78323,7 @@ components:
       required:
       - reason
       - status
-      additionalProperties: !!bool 'false'
+      additionalProperties: false
       properties:
         reason:
           type: string
@@ -77962,7 +78365,7 @@ components:
       required:
       - reason
       - portfolio_id
-      additionalProperties: !!bool 'false'
+      additionalProperties: false
       properties:
         reason:
           type: string
@@ -78035,7 +78438,7 @@ components:
       - comment_id
       - record_type
       - record_id
-      additionalProperties: !!bool 'false'
+      additionalProperties: false
       properties:
         reason:
           type: string
@@ -78132,7 +78535,7 @@ components:
       - portfolio_id
       - user_id
       - role
-      additionalProperties: !!bool 'false'
+      additionalProperties: false
       properties:
         reason:
           type: string
@@ -78246,7 +78649,7 @@ components:
       type: object
       required:
       - reason
-      additionalProperties: !!bool 'false'
+      additionalProperties: false
       properties:
         reason:
           type: string
