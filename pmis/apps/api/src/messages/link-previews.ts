@@ -9,17 +9,12 @@
  * computation before a store, so a drift here fails loudly instead of writing rows the read door cannot find.
  */
 import { createHash } from 'node:crypto';
-import { extractUrls, hostOf, normalizeUrl } from './link-url';
+import { BAD_HOST, PRIVATE_V4, extractUrls, hostOf, normalizeUrl } from './link-url';
 
 export { extractUrls, normalizeUrl };
 
 export const urlHash = (normalized: string): string => createHash('sha256').update(normalized).digest('hex');
 
-/** SSRF guard: refuses loopback, RFC-1918, link-local, CGNAT, unspecified and obvious internal suffixes, plus the
- * organization's own hosts (they render as internal cards from app data, never a fetch). Hostnames that resolve to a
- * private address are refused after the DNS lookup in fetchPreview - a name is checked again once it is an address. */
-const PRIVATE_V4 = [/^10\./, /^127\./, /^169\.254\./, /^172\.(1[6-9]|2[0-9]|3[01])\./, /^192\.168\./, /^100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\./, /^0\./, /^169\.254\./];
-const BAD_HOST = /^(localhost|.*\.(localhost|internal|local|lan|corp|home))$/i;
 
 export function refusedReason(url: string, allowedSchemes: string[], ownHosts: string[]): 'scheme' | 'blocked' | 'private' | null {
   let u: URL;

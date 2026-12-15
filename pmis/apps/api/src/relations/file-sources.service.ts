@@ -1,10 +1,9 @@
 import { Injectable } from "@nestjs/common";
 import { AccessService } from "../access/access.service";
 import { DbService } from "../db/db.service";
-import { CatalogService, catalogConfig, catalogPatch, type CatalogJson } from "./catalog.service";
+import { CatalogService, catalogConfig, type CatalogJson } from "./catalog.service";
 
 /** PATCH /settings/file-sources/{source}: only the name, the Arabic name, the active flag and the order. The kinds, tables and columns are code. */
-const fileSourcePatch = catalogPatch;
 type TypeJson = CatalogJson & { source: string };
 
 /**

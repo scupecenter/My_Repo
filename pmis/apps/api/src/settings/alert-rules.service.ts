@@ -5,7 +5,6 @@ import { AccessService } from '../access/access.service';
 import { MODULES } from '../permissions/catalogue';
 import { customModuleDefs } from '../permissions/custom-modules';
 import { problems } from '../common/problem';
-import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { RuleSaveService } from '../platform/rule-save.service';
 

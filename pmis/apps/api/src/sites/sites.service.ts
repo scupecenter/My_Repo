@@ -3,7 +3,7 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
-import { decodeCursor, encodeCursor, parseLimit } from '../common/cursor';
+import { encodeCursor } from '../common/cursor';
 import { z } from 'zod';
 import { checkIfMatch, contentVersion } from '../common/etag';
 import { mapDbError } from '../common/db-errors';

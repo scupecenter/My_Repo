@@ -39,7 +39,7 @@ const settingNum = (settings: Record<string, unknown>, key: string, fallback: nu
 export async function runPlcAsk11(
   store: Ai48Store, ctx: Ai48Ctx, op: string, body: Body, settings: Record<string, unknown>,
 ): Promise<unknown> {
-  const { spec, save } = dispatchHead(PLCASK11_OPS, op, store as never, ctx as never);
+  const { save } = dispatchHead(PLCASK11_OPS, op, store as never, ctx as never);
 
   switch (op) {
     case 'ask-presence': {

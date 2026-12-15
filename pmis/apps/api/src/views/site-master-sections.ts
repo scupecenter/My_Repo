@@ -4,8 +4,7 @@
  * holds the set (master_columns.site_master_sections), the defaults below are the same ranges as the migration.
  */
 
-const SITE_MASTER_SECTIONS = ['design_acq', 'sow', 'cw', 'te', 'hoto', 'dismantle', 'om', 'status'] as const;
-export type SiteMasterSection = (typeof SITE_MASTER_SECTIONS)[number];
+export type SiteMasterSection = 'design_acq' | 'sow' | 'cw' | 'te' | 'hoto' | 'dismantle' | 'om' | 'status';
 
 /** The menus a column can be added to or removed from. status is fixed: it is in every menu. */
 export const SITE_MASTER_MOVABLE = ['design_acq', 'sow', 'cw', 'te', 'hoto', 'dismantle', 'om'] as const;
@@ -64,8 +63,7 @@ export interface SiteMasterColumnRow {
 export const displayOrder = (c: { ord: number; display_order?: number }): number => c.display_order ?? c.ord;
 
 /** The kinds of source of a Master column or cell (0.15.35, migration 0121). */
-const SITE_MASTER_SOURCE_KINDS = ['site', 'task', 'milestone', 'register', 'baseline', 'derived', 'custom_field', 'not_tracked'] as const;
-export type SiteMasterSourceKind = (typeof SITE_MASTER_SOURCE_KINDS)[number];
+export type SiteMasterSourceKind = 'site' | 'task' | 'milestone' | 'register' | 'baseline' | 'derived' | 'custom_field' | 'not_tracked';
 
 export interface SiteMasterBand {
   name: string | null;

@@ -40,7 +40,7 @@ const settingNum = (settings: Record<string, unknown>, key: string, fallback: nu
 export async function runSearch14(
   store: Ai48Store, ctx: Ai48Ctx, op: string, body: Body, settings: Record<string, unknown>,
 ): Promise<unknown> {
-  const { spec, save } = dispatchHead(SEARCH14_OPS, op, store as never, ctx as never);
+  const { save } = dispatchHead(SEARCH14_OPS, op, store as never, ctx as never);
 
   switch (op) {
     case 'ask-natural': {

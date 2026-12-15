@@ -61,7 +61,7 @@ const ERRORS: Record<string, { ar: string; en: string; next: string }> = {
 export async function runAsk29(
   store: Ai48Store, ctx: Ai48Ctx, op: string, body: Body, settings: Record<string, unknown>,
 ): Promise<unknown> {
-  const { spec, save } = dispatchHead(ASK29_OPS, op, store as never, ctx as never);
+  const { save } = dispatchHead(ASK29_OPS, op, store as never, ctx as never);
 
   switch (op) {
     case 'convert-answer': {

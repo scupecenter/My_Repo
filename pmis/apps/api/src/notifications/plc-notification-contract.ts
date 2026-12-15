@@ -9,7 +9,7 @@
  * speaks again. Noise groups; a critical notification stays immediate.
  * Pure: no database, no send — the existing notification doors execute.
  */
-import { nonEmpty, req } from '../common/plc-contract-guards';
+import { nonEmpty } from '../common/plc-contract-guards';
 
 
 

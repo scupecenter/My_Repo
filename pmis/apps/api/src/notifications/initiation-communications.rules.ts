@@ -211,7 +211,6 @@ export function assessInitiationCommunicationsPlan(
 }
 
 /* --- Governed AI draft: plan or stakeholder-notification record ------ */
-type InitiationCommunicationsDraftStatus = InitiationDraftStatus;
 export type InitiationCommunicationsAiDraft = InitiationAiDraft;
 
 const DRAFT_CFG: InitiationDraftConfig = {

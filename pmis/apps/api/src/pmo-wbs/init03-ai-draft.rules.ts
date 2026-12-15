@@ -43,13 +43,11 @@ const INIT03_ROLES = [
   'operations', 'contractor',
 ] as const;
 export type Init03Role = (typeof INIT03_ROLES)[number];
-const INIT03_ACTIONS = [
-  'assign_roles', 'propose_draft', 'review_draft', 'approve_draft',
-  'approve_business_case', 'sign_charter', 'accept_deliverable',
-  'verify_milestone', 'approve_change', 'publish_workflow',
-  'freeze_baseline', 'escalate', 'view_dashboard',
-] as const;
-export type Init03Action = (typeof INIT03_ACTIONS)[number];
+export type Init03Action =
+  | 'assign_roles' | 'propose_draft' | 'review_draft' | 'approve_draft'
+  | 'approve_business_case' | 'sign_charter' | 'accept_deliverable'
+  | 'verify_milestone' | 'approve_change' | 'publish_workflow'
+  | 'freeze_baseline' | 'escalate' | 'view_dashboard';
 
 /** Default action matrix; settings may narrow it, never widen the locked rows. */
 const INIT03_ROLE_ACTIONS: Record<Init03Role, Init03Action[]> = {

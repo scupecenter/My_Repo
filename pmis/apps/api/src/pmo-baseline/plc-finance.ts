@@ -47,15 +47,7 @@ const r2 = (v: number) => Math.round(v * 100) / 100;
 /* PLC-069: tolerance limits, narrowest cap wins                       */
 /* ------------------------------------------------------------------ */
 
-const PLC_TOLERANCE_DIMENSIONS = [
-  'time',
-  'cost',
-  'scope',
-  'quality',
-  'benefit',
-  'risk',
-] as const;
-export type PlcToleranceDimension = (typeof PLC_TOLERANCE_DIMENSIONS)[number];
+export type PlcToleranceDimension = 'time' | 'cost' | 'scope' | 'quality' | 'benefit' | 'risk';
 
 /** Hierarchy, highest first; project/stage/package sit within higher caps. */
 const PLC_TOLERANCE_LEVELS = [

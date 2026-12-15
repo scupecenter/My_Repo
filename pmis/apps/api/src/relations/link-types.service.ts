@@ -1,10 +1,9 @@
 import { Injectable } from "@nestjs/common";
 import { AccessService } from "../access/access.service";
 import { DbService } from "../db/db.service";
-import { CatalogService, catalogConfig, catalogPatch, type CatalogJson } from "./catalog.service";
+import { CatalogService, catalogConfig, type CatalogJson } from "./catalog.service";
 
 /** PATCH /settings/link-types/{code}: only the name, the Arabic name, the active flag and the order. The types, their kinds and their source are code. */
-const linkTypePatch = catalogPatch;
 type TypeJson = CatalogJson & { code: string };
 
 /**
