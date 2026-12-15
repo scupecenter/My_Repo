@@ -4,6 +4,30 @@
  */
 
 export interface paths {
+    "/settings/notification-intelligence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Notification intelligence settings and scored inbox (0.15.11730)
+         * @description The settings (off by default) plus, while enabled, the caller own visible inbox scored, collapsed and explained, with the fatigue state. While off, items answer empty and fatigue null. `can_edit` is true for a System Admin or a delegate of `settings` edit for all regions.
+         */
+        get: operations["getNotificationIntelligence"];
+        /**
+         * Set notification intelligence (reason, step-up, If-Match, audited) (0.15.11730)
+         * @description A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412) are required. Unknown keys and invalid values are 422; saving the values in force is 409 `invalid_transition`. Audited `notification_intelligence_update`.
+         */
+        put: operations["setNotificationIntelligence"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/registers/quality/records/{record_id}/reinspect": {
         parameters: {
             query?: never;
@@ -30623,6 +30647,93 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        NotificationIntelligenceInput: components["schemas"]["WithReason"] & {
+            /** @description Notification intelligence on or off (off by default). */
+            enabled: boolean;
+            fatigue_cap_per_day: number;
+            collapse_window_minutes: number;
+            urgent_score_floor: number;
+            /** @description Per-kind priority weight; other kinds use the base weight. */
+            kind_weights: {
+                [key: string]: number;
+            };
+            role_weights?: {
+                [key: string]: number;
+            };
+            deadline_window_hours?: number;
+            deadline_boost?: number;
+            fatigue_cap_by_role?: {
+                [key: string]: number;
+            };
+            smart_send_time_enabled?: boolean;
+            quiet_start_hour?: number;
+            quiet_end_hour?: number;
+            send_step_minutes?: number;
+            max_defer_hours?: number;
+            conflict_notify_owner?: boolean;
+            conflict_dedupe_window_hours?: number;
+        };
+        NotificationIntelligenceItem: {
+            /** Format: uuid */
+            id: string;
+            kind: string;
+            title: string;
+            link?: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            read_at?: string | null;
+            priority_score: number;
+            urgent: boolean;
+            /** @description Why this score, in named parts. */
+            explain: string[];
+            /** @description Exact repeats collapsed into this row. */
+            collapsed_count: number;
+            /** Format: date-time */
+            deadline_at?: string | null;
+            recipient_role?: string | null;
+            /** Format: date-time */
+            suggested_send_at?: string | null;
+            send_explain?: string[];
+        };
+        /** @description 0.15.11730. Setting `notifications.intelligence` (migration 11730) with the scored inbox while enabled. */
+        NotificationIntelligenceState: {
+            enabled: boolean;
+            fatigue_cap_per_day: number;
+            collapse_window_minutes: number;
+            urgent_score_floor: number;
+            kind_weights: {
+                [key: string]: number;
+            };
+            role_weights: {
+                [key: string]: number;
+            };
+            deadline_window_hours: number;
+            deadline_boost: number;
+            fatigue_cap_by_role: {
+                [key: string]: number;
+            };
+            smart_send_time_enabled: boolean;
+            quiet_start_hour: number;
+            quiet_end_hour: number;
+            send_step_minutes: number;
+            max_defer_hours: number;
+            conflict_notify_owner: boolean;
+            conflict_dedupe_window_hours: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            can_edit: boolean;
+            items: components["schemas"]["NotificationIntelligenceItem"][];
+            fatigue?: {
+                unread_today: number;
+                cap: number;
+                over_cap: boolean;
+                role?: string | null;
+            } | null;
+        };
         /** @description 0.15.9636 (PMO-12): the contract lifecycle (Settings > Screens > Contract lifecycle). While enabled is off, every contract lifecycle door answers 403 module_forbidden and the page shows the disabled notice. */
         UiQualityCapa: {
             enabled?: boolean;
@@ -50279,7 +50390,7 @@ export interface components {
         };
         CustomFieldPatch: components["schemas"]["CustomFieldFields"] & components["schemas"]["WithReason"] & Record<string, never>;
         /** @enum {string} */
-        NotificationTypeCode: "task_submitted_review" | "task_submitted_approval" | "task_rejected" | "approval_overdue_reminder" | "approval_overdue_escalation" | "task_idle" | "assignee_absent" | "holder_deactivated" | "sla_near_max" | "sla_exceeded" | "no_holder" | "batch_upload_pending" | "batch_upload_result" | "snag_opened" | "snag_closed" | "pac_blocked_by_snags" | "holiday_tentative_reminder" | "structural_freeze_lifted" | "mfa_exemption_granted" | "mfa_exemption_revoked" | "admin_override_used" | "repeated_failed_sign_in" | "callback_account_mismatch" | "audit_integrity_failure" | "retention_reduced" | "due_date" | "due_date_overdue" | "due_date_escalation";
+        NotificationTypeCode: "task_submitted_review" | "task_submitted_approval" | "task_rejected" | "approval_overdue_reminder" | "approval_overdue_escalation" | "task_idle" | "assignee_absent" | "holder_deactivated" | "sla_near_max" | "sla_exceeded" | "no_holder" | "batch_upload_pending" | "batch_upload_result" | "snag_opened" | "snag_closed" | "pac_blocked_by_snags" | "holiday_tentative_reminder" | "structural_freeze_lifted" | "mfa_exemption_granted" | "mfa_exemption_revoked" | "admin_override_used" | "repeated_failed_sign_in" | "callback_account_mismatch" | "audit_integrity_failure" | "retention_reduced" | "due_date" | "due_date_overdue" | "due_date_escalation" | "expiry_radar" | "daily_digest" | "weekly_digest" | "approval_digest";
         /** @enum {string} */
         NotificationCategory: "approvals" | "tasks" | "sla" | "registers" | "security" | "system";
         /**
@@ -50290,6 +50401,12 @@ export interface components {
         NotificationChannels: {
             in_app: boolean;
             email: boolean;
+            sms?: boolean;
+            whatsapp?: boolean;
+            telegram?: boolean;
+            web_push?: boolean;
+            webhook?: boolean;
+            chat?: boolean;
         };
         NotificationTypeDef: {
             code: components["schemas"]["NotificationTypeCode"];
@@ -50982,7 +51099,7 @@ export interface components {
             revoked_count: number;
         };
         /** @enum {string} */
-        NotificationKind: "task_assigned" | "task_returned" | "task_approved" | "approval_due" | "reassigned" | "absence_alert" | "idle_task_alert" | "no_holder" | "holiday_tentative" | "delegation" | "mfa_exemption" | "template_updated" | "import_batch" | "system" | "mention" | "followed_change" | "task_rejected" | "no_eligible_holder" | "register_assigned" | "register_rejected" | "gate_closed_again" | "sla_negative_duration" | "email_change_requested" | "email_change_decided" | "security_alert" | "snag_raised" | "snag_review" | "snag_rejected" | "snag_closed" | "levels_converted" | "permit_transferred" | "phone_change_requested" | "phone_change_decided" | "security_notice" | "site_region_moved" | "assignment_request" | "data_reset_request" | "triage_decision" | "alert_rule" | "message_received" | "meeting_invite" | "meeting_rsvp" | "message_reaction";
+        NotificationKind: "task_assigned" | "task_returned" | "task_approved" | "approval_due" | "reassigned" | "absence_alert" | "idle_task_alert" | "no_holder" | "holiday_tentative" | "delegation" | "mfa_exemption" | "template_updated" | "import_batch" | "system" | "mention" | "followed_change" | "task_rejected" | "no_eligible_holder" | "register_assigned" | "register_rejected" | "gate_closed_again" | "sla_negative_duration" | "email_change_requested" | "email_change_decided" | "security_alert" | "snag_raised" | "snag_review" | "snag_rejected" | "snag_closed" | "levels_converted" | "permit_transferred" | "phone_change_requested" | "phone_change_decided" | "security_notice" | "site_region_moved" | "assignment_request" | "data_reset_request" | "triage_decision" | "alert_rule" | "message_received" | "meeting_invite" | "meeting_rsvp" | "message_reaction" | "expiry_radar" | "daily_digest" | "weekly_digest" | "approval_digest";
         Notification: {
             /** Format: uuid */
             id: string;
@@ -54137,6 +54254,62 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    getNotificationIntelligence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings and scored inbox. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationIntelligenceState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setNotificationIntelligence: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotificationIntelligenceInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationIntelligenceState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
     reinspectQualityRecord: {
         parameters: {
             query?: never;

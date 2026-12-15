@@ -124,6 +124,8 @@ const pmfRecon = () => {
 };
 let fbud: { budgets: { currency: string; lines: { scope: 'site' | 'party'; ref: string; planned: number; note?: string }[] }; version: number } = { budgets: { currency: 'LYD', lines: [] }, version: 1 };
 let perf = { thresholds: structuredClone(PERF_DEFAULT), version: 1 };
+const notificationIntelligence = { enabled: false, fatigue_cap_per_day: 50, collapse_window_minutes: 60, urgent_score_floor: 80, kind_weights: { security_alert: 90, approval_due: 70, task_rejected: 60, no_holder: 65, sla_negative_duration: 75 } as Record<string, number>, role_weights: { admin: 5, member: 0 } as Record<string, number>, deadline_window_hours: 72, deadline_boost: 20, fatigue_cap_by_role: {} as Record<string, number>, smart_send_time_enabled: false, quiet_start_hour: 22, quiet_end_hour: 7, send_step_minutes: 30, max_defer_hours: 12, conflict_notify_owner: false, conflict_dedupe_window_hours: 24, version: 1, updated_at: null as string | null };
+let PC = { enabled: false, version: 1, updated_at: null as string | null, updated_by: null as { id: string; display_name: string; employee_id: string | null } | null };
 let scoreCfg = { weights: { schedule: 25, quality: 25, snags: 10, delays: 10, cost_of_delay: 10, completed_work: 10, compliance: 5, responsiveness: 5 } as Record<string, number>, adjust_bound: 10 as number, delay_ceiling: 30, grace_days: 7, cost_ceiling_pct: 10, version: 1 };
 let scoreAdj: { points: number; reason: string } | null = null;
 // K8 custom factors and K7 frozen months (migrations 1180, 1181)
@@ -4628,6 +4630,11 @@ export const settingsHandlers = [
 
 
   // ------------------------------------------------------------------ notification policy
+  // sealed dormant SMTP/VAPID store (migration 12225): OFF by default, secret write-only, never activates
+  http.get(`${B}/admin/mail/transport`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ channel: 'smtp', enabled: false, config: {}, has_secret: false, version: 1, updated_at: null, effective_enabled: false, activation_gate: 'server_environment' }); }),
+  http.put(`${B}/admin/mail/transport`, async ({ request }) => { const g = needAdmin(); if (g) return g; const b = await request.json() as Record<string, unknown>; return HttpResponse.json({ channel: 'smtp', enabled: b.enabled === true, config: b.config ?? {}, has_secret: typeof b.secret === 'string', version: 2, updated_at: null, effective_enabled: false, activation_gate: 'server_environment' }); }),
+  http.get(`${B}/admin/web-push/transport`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ channel: 'vapid', enabled: false, config: {}, has_secret: false, version: 1, updated_at: null, effective_enabled: false, activation_gate: 'server_environment' }); }),
+  http.put(`${B}/admin/web-push/transport`, async ({ request }) => { const g = needAdmin(); if (g) return g; const b = await request.json() as Record<string, unknown>; return HttpResponse.json({ channel: 'vapid', enabled: b.enabled === true, config: b.config ?? {}, has_secret: typeof b.secret === 'string', version: 2, updated_at: null, effective_enabled: false, activation_gate: 'server_environment' }); }),
   http.get(`${B}/settings/notification-policy/catalogue`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ items: CATALOGUE }); }),
   http.get(`${B}/settings/notification-policy`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(C().policy, tag(C().policy.version)); }),
   http.put(`${B}/settings/notification-policy`, async ({ request }) => {
@@ -4647,8 +4654,34 @@ export const settingsHandlers = [
     return HttpResponse.json(C().policy, tag(C().policy.version));
   }),
 
+  // Migration 0543: partial credit for in-progress tasks, off by default (M9: the GET handler was missing).
+  http.get(`${B}/settings/partial-credit`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(PC, tag(PC.version)); }),
+  http.put(`${B}/settings/partial-credit`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const p = ver(request, PC.version); if (p) return p;
+    const b = await body<{ enabled?: unknown; reason?: string }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    if (typeof b.enabled !== 'boolean') return fields({ path: '/enabled', code: 'required' });
+    PC = { enabled: b.enabled, version: PC.version + 1, updated_at: new Date().toISOString(), updated_by: me() };
+    save();
+    return HttpResponse.json(PC, tag(PC.version));
+  }),
+
   // ENG-24 (0.15.3030): the unified notifications switch, off by default (in memory, reset with the module).
-  http.get(`${B}/settings/notifications-module`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(C().notificationsModule, tag(C().notificationsModule.version)); }),
+    http.get(`${B}/settings/notification-intelligence`, () => { const g = guard(); if (g) return g; const j = { ...notificationIntelligence, can_edit: isAdmin(), items: [], fatigue: null }; return HttpResponse.json(j, tag(j.version)); }),
+  http.put(`${B}/settings/notification-intelligence`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ enabled?: boolean; fatigue_cap_per_day?: number; collapse_window_minutes?: number; urgent_score_floor?: number; kind_weights?: Record<string, number>; reason?: string }>(request);
+    if (typeof b.enabled !== 'boolean' || !Number.isInteger(b.fatigue_cap_per_day) || (b.reason ?? '').trim().length < 3) return fields({ path: '/enabled', code: 'invalid' });
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, notificationIntelligence.version); if (p) return p;
+    if (!stepUpValid()) return stepUp();
+    Object.assign(notificationIntelligence, { enabled: b.enabled, fatigue_cap_per_day: b.fatigue_cap_per_day, collapse_window_minutes: b.collapse_window_minutes, urgent_score_floor: b.urgent_score_floor, kind_weights: b.kind_weights ?? {}, version: notificationIntelligence.version + 1, updated_at: new Date().toISOString() });
+    save();
+    const j = { ...notificationIntelligence, can_edit: isAdmin(), items: [], fatigue: null };
+    return HttpResponse.json(j, tag(j.version));
+  }),
+http.get(`${B}/settings/notifications-module`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(C().notificationsModule, tag(C().notificationsModule.version)); }),
   http.put(`${B}/settings/notifications-module`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     const cur = C().notificationsModule, p = ver(request, cur.version); if (p) return p;

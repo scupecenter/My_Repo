@@ -167,6 +167,8 @@ const widgetHandlers = [
 ];
 
 export const dashboardHandlers = [
+  // 0.15.402 (0561): dashboard share links (M9: the GET handler was missing; the list starts empty).
+  http.get(`${B}/dashboard/share-links`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: [] }); }),
   http.get(`${B}/dashboard`, ({ request }) => {
     const g = guard(); if (g) return g;
     if (!canUse()) return problem(403, 'module_forbidden', 'You cannot use dashboard');
