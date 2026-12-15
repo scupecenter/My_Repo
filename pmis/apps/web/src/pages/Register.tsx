@@ -484,59 +484,49 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     const x = def.fields.find((c) => c.code === code);
     return x ? fieldLabel(x, i18n.language) : code;
   };
-  const runBulk = async (kind: "lock" | "unlock" | "void" | "reject", reason: string) => {
-    const rows = real.filter((r) => picked.has(r.id));
-    const eligible = (r: RegisterRecord) =>
-      kind === "void" || kind === "reject"
-        ? !!r.allowed_actions?.includes(kind)
-        : (kind === "lock") !== !!r.locked;
+  /** The one bulk runner: each picked record through its own door; done/refused counted and named the same way. */
+  const runBulkRows = async (act: (r: RegisterRecord) => Promise<boolean>) => {
     let done = 0;
     const notDone: string[] = [];
-    for (const r of rows) {
-      if (!eligible(r)) {
-        notDone.push(r.site_code ?? r.id.slice(0, 8));
-        continue;
-      }
+    for (const r of real.filter((x) => picked.has(x.id))) {
       try {
-        if (kind === "void" || kind === "reject")
-          await voidRec.mutateAsync({ record: r, op: kind, note: reason });
-        else
-          await lockRec.mutateAsync({
-            record: r,
-            locked: kind === "lock",
-            reason,
-          });
-        done += 1;
-      } catch {
-        notDone.push(r.site_code ?? r.id.slice(0, 8));
-      }
-    }
-    toast(t("registers.bulk_result", { done, refused: notDone.length }));
-    if (notDone.length)
-      toast(t("registers.bulk_refused", { list: notDone.join(", ") }), "err");
-    setBulk(null);
-  };
-  // B14 (F12): bulk submit and approve. Each record goes through its own door (If-Match, level, self-approval and step-up checks); the ones the person may not move,
-  // or the database refuses, are named. "Approve" is the approval of the level the record is at (review at L1, approve at L2).
-  const runBulkDecide = async (kind: "submit" | "approve") => {
-    const rows = real.filter((r) => picked.has(r.id));
-    let done = 0;
-    const notDone: string[] = [];
-    for (const r of rows) {
-      const op = kind === "submit" ? (r.allowed_actions?.includes("submit") ? "submit" : null) : r.allowed_actions?.includes("approve") ? "approve" : r.allowed_actions?.includes("review") ? "review" : null;
-      if (!op) {
-        notDone.push(r.site_code ?? r.id.slice(0, 8));
-        continue;
-      }
-      try {
-        await voidRec.mutateAsync({ record: r, op });
-        done += 1;
+        if (await act(r)) done += 1;
+        else notDone.push(r.site_code ?? r.id.slice(0, 8));
       } catch {
         notDone.push(r.site_code ?? r.id.slice(0, 8));
       }
     }
     toast(t("registers.bulk_result", { done, refused: notDone.length }));
     if (notDone.length) toast(t("registers.bulk_refused", { list: notDone.join(", ") }), "err");
+  };
+  const runBulk = async (kind: "lock" | "unlock" | "void" | "reject", reason: string) => {
+    const eligible = (r: RegisterRecord) =>
+      kind === "void" || kind === "reject"
+        ? !!r.allowed_actions?.includes(kind)
+        : (kind === "lock") !== !!r.locked;
+    await runBulkRows(async (r) => {
+      if (!eligible(r)) return false;
+      if (kind === "void" || kind === "reject")
+        await voidRec.mutateAsync({ record: r, op: kind, note: reason });
+      else
+        await lockRec.mutateAsync({
+          record: r,
+          locked: kind === "lock",
+          reason,
+        });
+      return true;
+    });
+    setBulk(null);
+  };
+  // B14 (F12): bulk submit and approve. Each record goes through its own door (If-Match, level, self-approval and step-up checks); the ones the person may not move,
+  // or the database refuses, are named. "Approve" is the approval of the level the record is at (review at L1, approve at L2).
+  const runBulkDecide = async (kind: "submit" | "approve") => {
+    await runBulkRows(async (r) => {
+      const op = kind === "submit" ? (r.allowed_actions?.includes("submit") ? "submit" : null) : r.allowed_actions?.includes("approve") ? "approve" : r.allowed_actions?.includes("review") ? "review" : null;
+      if (!op) return false;
+      await voidRec.mutateAsync({ record: r, op });
+      return true;
+    });
   };
   const startCopy = (id: string) => {
     const src = real.find((x) => x.id === id);
@@ -590,23 +580,12 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   // bulk edit: one field, one value, each record through the normal edit path (If-Match, locks, field rules); the refused ones are listed
   const runBulkSet = async (code: string, value: unknown) => {
     const fc = def.fields.find((x) => x.code === code);
-    let done = 0;
-    const notDone: string[] = [];
-    for (const r of real.filter((x) => picked.has(x.id))) {
+    await runBulkRows(async (r) => {
       const ok = !!fc && !!r.allowed_actions?.includes("edit") && (admin || (!fc.locked && !r.locked));
-      if (!ok) {
-        notDone.push(r.site_code ?? r.id.slice(0, 8));
-        continue;
-      }
-      try {
-        await save.mutateAsync({ record: r, patch: { data: { [code]: value } } });
-        done += 1;
-      } catch {
-        notDone.push(r.site_code ?? r.id.slice(0, 8));
-      }
-    }
-    toast(t("registers.bulk_result", { done, refused: notDone.length }));
-    if (notDone.length) toast(t("registers.bulk_refused", { list: notDone.join(", ") }), "err");
+      if (!ok) return false;
+      await save.mutateAsync({ record: r, patch: { data: { [code]: value } } });
+      return true;
+    });
     setBulkSet(false);
     setBulkLink(false);
   };
@@ -1460,7 +1439,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                           >
                             {c.id === "rowno" ? <span data-testid="reg-row-no"><RowNo n={i + 1} /></span> : histOn && c.id.startsWith("f:") ? (
                               <span className="group flex min-w-0 items-center gap-1"><span className="min-w-0 flex-1">{cell(c.id, r)}</span>
-                                <span className="opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100" role="presentation" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}><FieldHistory entityType="register_record" entityId={r.entity_id} field={c.id.slice(2)} label={label(c.id)} /></span></span>
+                                <span className="opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}><FieldHistory entityType="register_record" entityId={r.entity_id} field={c.id.slice(2)} label={label(c.id)} /></span></span>
                             ) : cell(c.id, r)}
                           </div>
                         );

@@ -89,6 +89,15 @@ function formValues(e: React.FormEvent<HTMLFormElement>) {
   return { values: out, form: e.currentTarget };
 }
 
+/** The one form submit (jscpd wave 3): read the values, run the mutation, reset the form on success. */
+function submitMutation<V>(
+  e: React.FormEvent<HTMLFormElement>,
+  mutate: (v: V, opts: { onSuccess: () => void }) => void,
+  build: (values: Record<string, string>) => V,
+) {
+  const { values, form } = formValues(e);
+  mutate(build(values), { onSuccess: () => form.reset() });
+}
 
 function EvmSettingsCard() {
   const { t } = useTranslation();
@@ -104,9 +113,7 @@ function EvmSettingsCard() {
     <form
       className="space-y-3 rounded-md border border-line p-3"
       data-testid="pmo-evm-settings"
-      onSubmit={(e) => {
-        const { values, form } = formValues(e);
-        save.mutate({
+      onSubmit={(e) => submitMutation(e, save.mutate, (values) => ({
           settings: {
             enabled: "enabled" in values,
             currency: (values.currency || "USD").toUpperCase(),
@@ -118,8 +125,7 @@ function EvmSettingsCard() {
           },
           reason: values.reason,
           version: q.data.version,
-        }, { onSuccess: () => form.reset() });
-      }}
+        }))}
     >
       <h3 className="font-semibold">{t("pmoBaseline.evm_settings_title")}</h3>
       <p className="text-sm text-mute">{t("pmoBaseline.evm_settings_note")}</p>
@@ -392,20 +398,14 @@ function PlcLifecycleCard() {
       <form
         className="grid gap-3 sm:grid-cols-2"
         data-testid="plc-decision-open"
-        onSubmit={(e) => {
-          const { values, form } = formValues(e);
-          openDecision.mutate(
-            {
+        onSubmit={(e) => submitMutation(e, openDecision.mutate, (values) => ({
               scope_type: values.scope_type || "gate",
               scope_ref: values.scope_ref,
               decision_type: values.decision_type || "gate_pass",
               title: values.title || "",
               creator_id: values.creator_id,
               executor_id: values.executor_id,
-            },
-            { onSuccess: () => form.reset() },
-          );
-        }}
+            }))}
       >
         <label className={labelCls}>{t("pmoBaseline.plc_governance_scope_type")}
           <select name="scope_type" className={inputCls} data-testid="plc-decision-scope-type">
@@ -445,13 +445,7 @@ function PlcLifecycleCard() {
               <form
                 className="mt-2 flex flex-wrap gap-2"
                 data-testid={`plc-vote-${d.id}`}
-                onSubmit={(e) => {
-                  const { values, form } = formValues(e);
-                  vote.mutate(
-                    { id: d.id, body: { voter_id: values.voter_id, role: values.role || "approver", vote: values.vote || "approve" } },
-                    { onSuccess: () => form.reset() },
-                  );
-                }}
+                onSubmit={(e) => submitMutation(e, vote.mutate, (values) => ({ id: d.id, body: { voter_id: values.voter_id, role: values.role || "approver", vote: values.vote || "approve" } }))}
               >
                 <input name="voter_id" required maxLength={200} className={inputCls} placeholder={t("pmoBaseline.plc_lifecycle_voter")} data-testid={`plc-voter-${d.id}`} />
                 <input name="role" maxLength={100} className={inputCls} placeholder={t("pmoBaseline.plc_lifecycle_role")} data-testid={`plc-vote-role-${d.id}`} />
@@ -467,10 +461,7 @@ function PlcLifecycleCard() {
       <form
         className="grid gap-3 sm:grid-cols-2"
         data-testid="plc-deviation-open"
-        onSubmit={(e) => {
-          const { values, form } = formValues(e);
-          openDeviation.mutate(
-            {
+        onSubmit={(e) => submitMutation(e, openDeviation.mutate, (values) => ({
               project_ref: values.project_ref,
               stage_code: values.stage_code,
               wbs_package_id: values.wbs_package_id,
@@ -488,10 +479,7 @@ function PlcLifecycleCard() {
               impact: values.impact,
               correction: values.correction,
               requester_id: values.requester_id,
-            },
-            { onSuccess: () => form.reset() },
-          );
-        }}
+            }))}
       >
         <label className={labelCls}>{t("pmoBaseline.plc_lifecycle_project")}
           <input name="project_ref" required maxLength={200} className={inputCls} data-testid="plc-deviation-project" />
@@ -568,13 +556,7 @@ function PlcLifecycleCard() {
               <form
                 className="mt-2 flex flex-wrap gap-2"
                 data-testid={`plc-settle-${d.id}`}
-                onSubmit={(e) => {
-                  const { values, form } = formValues(e);
-                  settle.mutate(
-                    { id: d.id, body: { decision: "approved", decider_id: values.decider_id, reason: values.reason } },
-                    { onSuccess: () => form.reset() },
-                  );
-                }}
+                onSubmit={(e) => submitMutation(e, settle.mutate, (values) => ({ id: d.id, body: { decision: "approved", decider_id: values.decider_id, reason: values.reason } }))}
               >
                 <input name="decider_id" required maxLength={200} className={inputCls} placeholder={t("pmoBaseline.plc_lifecycle_decider")} data-testid={`plc-decider-${d.id}`} />
                 <input name="reason" required minLength={3} maxLength={1000} className={inputCls} placeholder={t("pmoBaseline.reason")} data-testid={`plc-settle-reason-${d.id}`} />
@@ -768,19 +750,13 @@ export function PmoBaselineSettings() {
         )}
         <form
           className="grid gap-2 sm:grid-cols-2"
-          onSubmit={(e) => {
-            const { values, form } = formValues(e);
-            createDraft.mutate(
-              {
+          onSubmit={(e) => submitMutation(e, createDraft.mutate, (values) => ({
                 label: values.label,
                 reason: values.reason,
                 cut_off_date: values.cut_off_date || null,
                 project_id: values.project_id || null,
                 seed: values.seed === "proposal" ? "proposal" : "latest_approved",
-              },
-              { onSuccess: () => form.reset() },
-            );
-          }}
+              }))}
         >
           <label className={labelCls}>{t("pmoBaseline.label")}<input name="label" required maxLength={200} className={inputCls} placeholder={t("pmoBaseline.label_ph")} /></label>
           <label className={labelCls}>{t("pmoBaseline.cut_off")}<input name="cut_off_date" type="date" className={inputCls} /></label>
@@ -799,18 +775,12 @@ export function PmoBaselineSettings() {
         </label>
         <form
           className="grid gap-2 sm:grid-cols-2"
-          onSubmit={(e) => {
-            const { values, form } = formValues(e);
-            saveEntry.mutate(
-              {
+          onSubmit={(e) => submitMutation(e, saveEntry.mutate, (values) => ({
                 site_id: values.site_id,
                 milestone_code: values.milestone_code as "MS1" | "MS2" | "MS3" | "MS4" | "MS5" | "MS6" | "MS7" | "MS8" | "MS9" | "MS10",
                 baseline_date: values.baseline_date || null,
                 reason: values.reason,
-              },
-              { onSuccess: () => form.reset() },
-            );
-          }}
+              }))}
         >
           <label className={labelCls}>{t("pmoBaseline.site_id")}<input name="site_id" required className={inputCls} dir="ltr" /></label>
           <label className={labelCls}>{t("pmoBaseline.milestone")}
@@ -826,13 +796,7 @@ export function PmoBaselineSettings() {
         </form>
         <form
           className="grid gap-2 sm:grid-cols-2"
-          onSubmit={(e) => {
-            const { values, form } = formValues(e);
-            approve.mutate(
-              { reason: values.reason, cut_off_date: values.cut_off_date || null },
-              { onSuccess: () => form.reset() },
-            );
-          }}
+          onSubmit={(e) => submitMutation(e, approve.mutate, (values) => ({ reason: values.reason, cut_off_date: values.cut_off_date || null }))}
         >
           <label className={labelCls}>{t("pmoBaseline.cut_off")}<input name="cut_off_date" type="date" className={inputCls} /></label>
           {reasonField()}
@@ -840,18 +804,12 @@ export function PmoBaselineSettings() {
         </form>
         <form
           className="grid gap-2 sm:grid-cols-2"
-          onSubmit={(e) => {
-            const { values, form } = formValues(e);
-            saveCost.mutate(
-              {
+          onSubmit={(e) => submitMutation(e, saveCost.mutate, (values) => ({
                 site_id: values.site_id,
                 currency: values.currency,
                 planned_cost: Number(values.planned_cost),
                 reason: values.reason,
-              },
-              { onSuccess: () => form.reset() },
-            );
-          }}
+              }))}
         >
           <label className={labelCls}>{t("pmoBaseline.site_id")}<input name="site_id" required className={inputCls} dir="ltr" /></label>
           <label className={labelCls}>{t("pmoBaseline.currency")}<input name="currency" required maxLength={3} defaultValue="LYD" className={inputCls} dir="ltr" /></label>
@@ -860,10 +818,7 @@ export function PmoBaselineSettings() {
           <button type="submit" className="btn self-end" data-testid="pmo-save-cost">{t("pmoBaseline.save_cost")}</button>
         </form>
         <form
-          onSubmit={(e) => {
-            const { values, form } = formValues(e);
-            matchCosts.mutate({ reason: values.reason }, { onSuccess: () => form.reset() });
-          }}
+          onSubmit={(e) => submitMutation(e, matchCosts.mutate, (values) => ({ reason: values.reason }))}
         >
           <div className="grid gap-2 sm:grid-cols-2">
             {reasonField()}
@@ -934,20 +889,14 @@ export function PmoBaselineSettings() {
         )}
         <form
           className="grid gap-2 sm:grid-cols-2"
-          onSubmit={(e) => {
-            const { values, form } = formValues(e);
-            savePeriod.mutate(
-              {
+          onSubmit={(e) => submitMutation(e, savePeriod.mutate, (values) => ({
                 code: values.code,
                 label: values.label,
                 start_date: values.start_date,
                 end_date: values.end_date,
                 currency: values.currency,
                 reason: values.reason,
-              },
-              { onSuccess: () => form.reset() },
-            );
-          }}
+              }))}
         >
           <label className={labelCls}>{t("pmoBaseline.code")}<input name="code" required maxLength={40} className={inputCls} dir="ltr" placeholder={t("pmoBaseline.code_ph")} /></label>
           <label className={labelCls}>{t("pmoBaseline.label")}<input name="label" required maxLength={200} className={inputCls} /></label>
@@ -959,10 +908,7 @@ export function PmoBaselineSettings() {
         </form>
         <form
           className="grid gap-2 sm:grid-cols-2"
-          onSubmit={(e) => {
-            const { values, form } = formValues(e);
-            closePeriod.mutate({ reason: values.reason }, { onSuccess: () => form.reset() });
-          }}
+          onSubmit={(e) => submitMutation(e, closePeriod.mutate, (values) => ({ reason: values.reason }))}
         >
           <label className={labelCls}>{t("pmoBaseline.period_id")}
             <input value={periodId} onChange={(e) => setPeriodId(e.target.value)} className={inputCls} dir="ltr" />
@@ -985,18 +931,12 @@ export function PmoBaselineSettings() {
         <h3 className="font-semibold">{t("pmoBaseline.rates_title")}</h3>
         <form
           className="grid gap-2 sm:grid-cols-2"
-          onSubmit={(e) => {
-            const { values, form } = formValues(e);
-            saveRate.mutate(
-              {
+          onSubmit={(e) => submitMutation(e, saveRate.mutate, (values) => ({
                 person_id: values.person_id,
                 hourly_rate: Number(values.hourly_rate),
                 currency: values.currency,
                 reason: values.reason,
-              },
-              { onSuccess: () => form.reset() },
-            );
-          }}
+              }))}
         >
           <label className={labelCls}>{t("pmoBaseline.person_id")}<input name="person_id" required className={inputCls} dir="ltr" /></label>
           <label className={labelCls}>{t("pmoBaseline.hourly_rate")}<input name="hourly_rate" type="number" min={0} max={100000} step="0.01" required className={inputCls} /></label>
@@ -1024,18 +964,12 @@ export function PmoBaselineSettings() {
         )}
         <form
           className="grid gap-2 sm:grid-cols-2"
-          onSubmit={(e) => {
-            const { values, form } = formValues(e);
-            createScenario.mutate(
-              {
+          onSubmit={(e) => submitMutation(e, createScenario.mutate, (values) => ({
                 code: values.code,
                 kind: values.kind as "funding" | "capacity" | "schedule" | "combined" | "monte_carlo",
                 label: values.label,
                 reason: values.reason,
-              },
-              { onSuccess: () => form.reset() },
-            );
-          }}
+              }))}
         >
           <label className={labelCls}>{t("pmoBaseline.code")}<input name="code" required maxLength={40} className={inputCls} dir="ltr" placeholder={t("pmoBaseline.code_ph")} /></label>
           <label className={labelCls}>{t("pmoBaseline.kind")}
@@ -1054,17 +988,11 @@ export function PmoBaselineSettings() {
         </label>
         <form
           className="grid gap-2 sm:grid-cols-2"
-          onSubmit={(e) => {
-            const { values, form } = formValues(e);
-            linkScenario.mutate(
-              {
+          onSubmit={(e) => submitMutation(e, linkScenario.mutate, (values) => ({
                 source_kind: values.source_kind as "funding" | "capacity" | "schedule" | "simulation" | "monte_carlo" | "portfolio" | "roadmap",
                 source_id: values.source_id,
                 reason: values.reason,
-              },
-              { onSuccess: () => form.reset() },
-            );
-          }}
+              }))}
         >
           <label className={labelCls}>{t("pmoBaseline.source_kind")}
             <select name="source_kind" className={inputCls} defaultValue="funding">
@@ -1079,13 +1007,7 @@ export function PmoBaselineSettings() {
         </form>
         <form
           className="grid gap-2 sm:grid-cols-2"
-          onSubmit={(e) => {
-            const { values, form } = formValues(e);
-            setScenarioStatus.mutate(
-              { status: values.status as "draft" | "active" | "archived", reason: values.reason },
-              { onSuccess: () => form.reset() },
-            );
-          }}
+          onSubmit={(e) => submitMutation(e, setScenarioStatus.mutate, (values) => ({ status: values.status as "draft" | "active" | "archived", reason: values.reason }))}
         >
           <label className={labelCls}>{t("pmoBaseline.status")}
             <select name="status" className={inputCls} defaultValue="active">

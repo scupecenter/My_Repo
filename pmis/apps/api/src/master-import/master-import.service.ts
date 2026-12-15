@@ -116,9 +116,9 @@ export class MasterImportService {
     throw new ProblemException(422, 'template_rejected', { detail, extra: { reason }, commit: true });
   }
 
-  // ------------------------------------------------------------------ upload (preview)
-  async upload(auth: AuthContext, file: UploadedFile | undefined, requestId: string | undefined): Promise<Record<string, unknown>> {
-    const perMinute = limit('rate.import_per_minute'); // 0913 (S-3)
+  /** The import rate limit (0913 S-3), checked before an upload preview and before an apply. */
+  private async rateLimit(auth: AuthContext): Promise<void> {
+    const perMinute = limit('rate.import_per_minute');
     if (perMinute > 0) {
       const wait = await this.limiter.hit(`import:${auth.user.id}`, perMinute);
       if (wait > 0) {
@@ -126,6 +126,11 @@ export class MasterImportService {
         throw new ProblemException(429, 'rate_limited', { detail: 'Too many imports were started in the last minute. Try again later.', headers: { 'Retry-After': String(wait) }, commit: true });
       }
     }
+  }
+
+  // ------------------------------------------------------------------ upload (preview)
+  async upload(auth: AuthContext, file: UploadedFile | undefined, requestId: string | undefined): Promise<Record<string, unknown>> {
+    await this.rateLimit(auth);
     await this.requireUse();
     if (!file || file.size === 0) throw problems.validation([{ path: '/file', code: 'required', message: 'Send the Site Master as the form field "file".' }]);
     const sha = sha256(file.buffer);
@@ -393,14 +398,7 @@ export class MasterImportService {
   }
 
   async apply(auth: AuthContext, id: string, ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown>> {
-    const perMinute = limit('rate.import_per_minute'); // 0913 (S-3)
-    if (perMinute > 0) {
-      const wait = await this.limiter.hit(`import:${auth.user.id}`, perMinute);
-      if (wait > 0) {
-        await this.syslog.write('warn', 'import_rate_limited', { limit: perMinute }, auth.user.id);
-        throw new ProblemException(429, 'rate_limited', { detail: 'Too many imports were started in the last minute. Try again later.', headers: { 'Retry-After': String(wait) }, commit: true });
-      }
-    }
+    await this.rateLimit(auth);
     const version = parseIfMatch(ifMatch);
     const body = parse(applyBody, raw);
     const run = await this.getRun(auth, id);
