@@ -8,6 +8,16 @@ import { HYBRID, isHybrid, isRealJob } from '@/lib/hybrid';
  * Keep this the single list; the real API grows by adding lines here, and by changing `VITE_REAL_API` later.
  */
 export const REAL_API_AUTH_USERS = [
+  ['get', '/settings/engines-hub/surface'], // ENG-27 engines hub (12085)
+  ['get', '/settings/engines-hub/settings'], // ENG-27 engines hub (12085)
+  ['put', '/settings/engines-hub/settings'], // ENG-27 engines hub (12085)
+  ['post', '/settings/engines-hub/settings/rollback'], // ENG-27 engines hub (12085)
+  ['get', '/settings/engines-hub/settings/export'], // ENG-27 engines hub (12085)
+  ['get', '/settings/engines-hub/records'], // ENG-27 engines hub (12085)
+  ['post', '/settings/engines-hub/records'], // ENG-27 engines hub (12085)
+  ['post', '/settings/engines-hub/records/:id/transition'], // ENG-27 engines hub (12085)
+  ['post', '/settings/engines-hub/tick'], // ENG-27 engines hub (12085)
+  ['post', '/settings/engines-hub/run'], // ENG-27 engines hub (12085)
   // Engine package I: relations catalogue door (incl. the admin orchestration registry screen) and graph validation.
   ['get', '/engines/catalogue'],
   ['post', '/engines/graph/validate'],
@@ -544,6 +554,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/admin/notification-escalation'],
   ['put', '/admin/notification-escalation'],
   ['get', '/admin/web-push'],
+  ['get', '/admin/web-push/transport'],
+  ['put', '/admin/web-push/transport'],
   ['patch', '/me/preferences'],
   ['post', '/me/password'],
   ['post', '/me/email-change'],
@@ -587,6 +599,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/reports/activity'],
   // Contract 0.12.3: logs, monitoring and the mail service (apps/api: logs, mail; migration 0055). Mail delivery, the integrity checks as jobs, the health check.
   ['get', '/admin/mail/status'],
+  ['get', '/admin/mail/transport'],
+  ['put', '/admin/mail/transport'],
   ['post', '/admin/mail/test'],
   ['get', '/admin/mail/outbox'],
   ['post', '/admin/mail/outbox/:id/retry'],
@@ -976,6 +990,17 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/ai/design48/foundation/settings/rollback'],
   ['post', '/ai/design48/foundation/tick'],
   ['put', '/ai/design48/foundation/settings'],
+  // ai-design48 connect persisted core (12045): same hybrid pass-through as foundation.
+  ['get', '/ai/design48/connect/records'],
+  ['get', '/ai/design48/connect/settings'],
+  ['get', '/ai/design48/connect/settings/export'],
+  ['get', '/ai/design48/connect/surface'],
+  ['post', '/ai/design48/connect/records'],
+  ['post', '/ai/design48/connect/records/:id/transition'],
+  ['post', '/ai/design48/connect/run'],
+  ['post', '/ai/design48/connect/settings/rollback'],
+  ['post', '/ai/design48/connect/tick'],
+  ['put', '/ai/design48/connect/settings'],
   ['get', '/ai/design48/plc-external9/records'],
   ['get', '/ai/design48/plc-external9/settings'],
   ['get', '/ai/design48/plc-external9/settings/export'],
@@ -1685,6 +1710,20 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/notification-policy/catalogue'],
   ['get', '/settings/notification-policy'],
   ['put', '/settings/notification-policy'],
+  ['get', '/settings/notification-intelligence'],
+  ['put', '/settings/notification-intelligence'],
+  // Contract 0.15.12112: PMI/PRINCE2 communications (off by default).
+  ['get', '/settings/pmi-communications'],
+  ['put', '/settings/pmi-communications'],
+  ['post', '/notifications/pmi-communications/plan'],
+  ['post', '/notifications/pmi-communications/dispatch'],
+  // Initiation communications AI drafts (12224) and notification conflict resolution (12086).
+  ['get', '/notifications/initiation-communications/ai-drafts'],
+  ['get', '/notifications/initiation-communications/ai-drafts/:id'],
+  ['post', '/notifications/initiation-communications/ai-drafts'],
+  ['post', '/notifications/initiation-communications/ai-drafts/:id/transition'],
+  ['post', '/notifications/initiation-communications/assess'],
+  ['post', '/notifications/conflict-resolution'],
   ['get', '/settings/notifications-module'],
   ['put', '/settings/notifications-module'],
   ['post', '/settings/holidays/import'],
