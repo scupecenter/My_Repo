@@ -5,7 +5,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { BI_DATASET_SOURCE, type BiColumn, type BiDatasetInfo, type BiDatasetSource } from './bi-dataset-source';
+import { BI_DATASET_SOURCE, type BiColumn, type BiDatasetInfo, type BiDatasetSource } from '../common/bi-dataset-source';
 import { ODataError, applyQuery, metadataXml, parseQuery, serviceDocument } from './odata';
 
 const rowsQuery = z.object({
