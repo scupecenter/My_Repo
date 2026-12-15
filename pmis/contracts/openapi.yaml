@@ -54031,6 +54031,8 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
         '422':
           $ref: '#/components/responses/Unprocessable'
   /pmo/risks/plc/roles:
@@ -56185,6 +56187,12 @@ paths:
       - pmo
       operationId: setPmoPredictiveSettings
       summary: Save predictive settings
+      parameters:
+      - name: If-Match
+        in: header
+        required: true
+        schema:
+          type: string
       requestBody:
         required: true
         content:
@@ -56274,6 +56282,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
         '422':
           $ref: '#/components/responses/Unprocessable'
         '200':
@@ -83250,6 +83260,7 @@ components:
             $ref: '#/components/schemas/PmoRiskResponse'
     PmoRiskResponseCreate:
       type: object
+      additionalProperties: false
       required:
       - strategy
       properties:
@@ -83393,6 +83404,7 @@ components:
           format: date-time
     PmoRiskExposureCapture:
       type: object
+      additionalProperties: false
       required:
       - scope
       properties:
@@ -83559,6 +83571,7 @@ components:
       properties:
         record:
           type: object
+          additionalProperties: false
           required: [risk_id, title, project_id, plc_version_id, stage_id, probability, impact, owner_id]
           properties:
             risk_id: {type: string, minLength: 1, maxLength: 200}
@@ -83580,6 +83593,7 @@ components:
       properties:
         record:
           type: object
+          additionalProperties: false
           required: [risk_id, register_record_id, expected_row_version]
           properties:
             risk_id: {type: string, minLength: 1, maxLength: 200}
@@ -83600,6 +83614,7 @@ components:
       properties:
         record:
           type: object
+          additionalProperties: false
           required: [risk_id, issue_id, owner_id, due_date, realised_at, evidence_ref, expected_row_version]
           properties:
             risk_id: {type: string, minLength: 1, maxLength: 200}
@@ -83625,6 +83640,7 @@ components:
       properties:
         record:
           type: object
+          additionalProperties: false
           required: [risk_id, resolved_by, resolved_at, verified_by, verified_at, verification_evidence_ref, residual_probability, residual_impact, expected_row_version]
           properties:
             risk_id: {type: string, minLength: 1, maxLength: 200}
@@ -83645,6 +83661,7 @@ components:
       properties:
         record:
           type: object
+          additionalProperties: false
           required: [risk_id, reason, scope, owner_id, expires_at, category]
           properties:
             risk_id: {type: string, minLength: 1, maxLength: 200}

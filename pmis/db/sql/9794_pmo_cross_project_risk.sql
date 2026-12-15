@@ -12,16 +12,17 @@
 --      band counts, top risks, open and overdue responses). Projects are sites in this system: there is no projects table
 --      on main (9611), so a site (site_code) is the project-level cut.
 --   3. TREND: weekly snapshots of the portfolio exposure, so the exposure over time is a series, not a single reading.
--- The PMO type is a setting, never a gate: `pmo.type` (supportive, controlling, directive, strategic; seeded
--- "controlling", the starting type) is read and reported only; every feature here is available in every type.
--- The type switch itself belongs to PMO-13 (migration 9612, PR #3865: `pmo_type_get` / `pmo_type_set`); this item only
--- seeds the same key with the same value (`ON CONFLICT DO NOTHING`, so whichever lands first wins and they agree).
+-- The PMO type is a setting, never a gate: `pmo.type` (supportive, controlling, directive, strategic) is read
+-- and reported only; every feature here is available in every type. The type switch itself belongs to PMO-13
+-- (migration 9612, PR #3865: `pmo_type_get` / `pmo_type_set`); this migration is a read-only consumer of
+-- `pmo.type` and seeds no copy of it (no seed, default or enum of its own).
 -- Portfolio linkage is a join contract for PMO-01, which owns the portfolio structure: `portfolio_id` on the two new
 -- tables holds the PMO-01 portfolio key (uuid, no foreign key until that table exists). The aggregation narrows by
 -- portfolio on its own as soon as a `pmo_portfolio_sites(portfolio_id, site_id)` membership table exists (checked with
 -- to_regclass at run time; `portfolio_membership_applied` says whether it did); until then a portfolio roll-up covers
 -- every risk in the caller's scope. Nothing here creates or owns a portfolio table.
--- Additive and idempotent: two new tables, twelve new functions, one trigger, two seeded settings rows. No existing table,
+-- Additive and idempotent: two new tables, twenty new functions, one trigger, one seeded settings row (`pmo.risk`,
+-- declared in the central registry). No existing table,
 -- function, register field, permission or default is changed. The caller's regions always limit the risks
 -- (the p_scope parameter, the 0869 pattern); the API passes its own risks regions in. A snapshot freezes the
 -- capturer's region scope with the numbers (region_ids: NULL = every region, else the captured regions) and the
