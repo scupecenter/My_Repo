@@ -106,6 +106,25 @@ const more = (register_key: string, name_en: string, name_ar: string, module_key
   fields: [F('title', 'Title', 'العنوان', 'text', 'Details', { required: true, in_list: true }), F('remark', 'Remark', 'ملاحظات', 'text', 'Details')],
 });
 // Contract 0.12.5 (Q12, Q111, migration 0057): Meetings with the structured fields; the old free-text fields are read-only until converted.
+// B14 (F12): the Quality fields the re-inspection copies and links (a subset of the real catalogue, none required here)
+const quality: RegisterDefinition = (() => {
+  const base = more('quality', 'Quality', 'الجودة', 'quality', true, ['qc', 'snag', 'itp', 'ncr']);
+  return {
+    ...base,
+    fields: [
+      ...base.fields,
+      F('record_code', 'Record ID', 'رقم السجل', 'text', 'Record'), F('stage', 'Stage', 'المرحلة', 'text', 'Record'), F('activity', 'Activity', 'النشاط', 'text', 'Record'),
+      F('point_type', 'Point Type', 'نوع النقطة', 'text', 'Record'), F('description', 'Description', 'الوصف', 'text', 'Description and severity'),
+      F('severity', 'Severity', 'الخطورة', 'text', 'Description and severity'), F('result', 'Result', 'النتيجة', 'text', 'Result and closure'),
+      F('linked_record', 'Linked Record ID', 'السجل المرتبط', 'text', 'Root cause'),
+      F('failure_event_key', 'Failure Event Key', 'مفتاح حدث الفشل', 'text', 'Root cause'), F('ncr_status', 'NCR Status', 'حالة عدم المطابقة', 'text', 'Root cause', { in_list: true }),
+      F('root_cause', 'Root Cause', 'السبب الجذري', 'text', 'Root cause'), F('corrective_action', 'Corrective Action', 'الإجراء التصحيحي', 'text', 'Corrective action'),
+      F('preventive_action', 'Preventive Action', 'الإجراء الوقائي', 'text', 'Corrective action'), F('action_owner', 'Action Owner', 'مسؤول الإجراء', 'user', 'Corrective action', { in_list: true }),
+      F('due_date', 'Due Date (SLA)', 'تاريخ الاستحقاق', 'date', 'Corrective action', { in_list: true }), F('evidence_refs', 'Closure Evidence', 'أدلة الإغلاق', 'text', 'Closure'),
+      F('effectiveness_check', 'Effectiveness Check', 'فحص الفعالية', 'text', 'Closure'), F('effectiveness_due_date', 'Effectiveness Due Date', 'تاريخ استحقاق فحص الفعالية', 'date', 'Closure', { in_list: true }),
+    ],
+  };
+})();
 const ACTION_STATUS = { code: 'ActionStatus', status: 'pending' as const, critical: false, allow_other: false };
 export const meetings: RegisterDefinition = {
   register_key: 'meetings', name_en: 'Meetings', name_ar: 'الاجتماعات', module_key: 'meetings', site_scoped: false, multiple_per_site: true, approval_levels: 2,
@@ -216,6 +235,33 @@ export const toolsEquipment: RegisterDefinition = {
     F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
   ],
 };
+// N-094 (migration 3830): SMS gateway connectors.
+export const smsConnectors: RegisterDefinition = {
+  register_key: 'sms_connectors', name_en: 'SMS Connectors', name_ar: 'موصلات الرسائل النصية', module_key: 'sms_connectors', site_scoped: false, multiple_per_site: true, approval_levels: 2,
+  fields: [
+    F('provider', 'Provider', 'المزود', 'list', 'Gateway', { required: true, in_list: true, options: ['twilio', 'infobip', 'generic_http'] }),
+    F('display_name', 'Display Name', 'الاسم الظاهر', 'text', 'Gateway', { required: true, in_list: true }),
+    F('endpoint_url', 'Endpoint URL', 'رابط الخدمة', 'text', 'Gateway', { required: true }),
+    F('sender_id', 'Sender ID', 'هوية المرسل', 'text', 'Gateway'),
+    F('auth_env', 'Token env var', 'متغير بيئة الرمز', 'text', 'Secret reference'),
+    F('enabled', 'Enabled', 'مفعّل', 'yes_no', 'Gateway', { in_list: true }),
+    F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
+  ],
+};
+// N-094 (migration 3830): Google/Outlook calendar connectors.
+export const calendarConnectors: RegisterDefinition = {
+  register_key: 'calendar_connectors', name_en: 'Calendar Connectors', name_ar: 'موصلات التقويم', module_key: 'calendar_connectors', site_scoped: false, multiple_per_site: true, approval_levels: 2,
+  fields: [
+    F('provider', 'Provider', 'المزود', 'list', 'Calendar', { required: true, in_list: true, options: ['google', 'outlook'] }),
+    F('account_email', 'Account Email', 'بريد الحساب', 'text', 'Calendar', { required: true }),
+    F('calendar_id', 'Calendar ID', 'معرف التقويم', 'text', 'Calendar', { required: true, in_list: true }),
+    F('direction', 'Direction', 'الاتجاه', 'list', 'Calendar', { required: true, options: ['export', 'import', 'two_way'] }),
+    F('content', 'Content', 'المحتوى', 'list', 'Calendar', { options: ['planned_work', 'leave', 'milestones'] }),
+    F('auth_env', 'Token env var', 'متغير بيئة الرمز', 'text', 'Secret reference'),
+    F('enabled', 'Enabled', 'مفعّل', 'yes_no', 'Calendar', { in_list: true }),
+    F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
+  ],
+};
 // G-1 (migration 1130): Contract Quantities (BOQ).
 export const contractBoq: RegisterDefinition = {
   register_key: 'contract_boq', name_en: 'Contract Quantities (BOQ)', name_ar: 'كميات العقد (BOQ)', module_key: 'contract_boq', site_scoped: false, multiple_per_site: true, approval_levels: 2,
@@ -301,6 +347,25 @@ export const acceptanceTests: RegisterDefinition = {
     F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
   ],
 };
+// GR-1 (migration 1770): Site Daily Report.
+export const siteDailyReports: RegisterDefinition = {
+  register_key: 'site_daily_reports', name_en: 'Site Daily Report', name_ar: 'التقرير اليومي للموقع', module_key: 'site_daily_reports', site_scoped: true, multiple_per_site: true, approval_levels: 2,
+  fields: [
+    F('report_date', 'Report Date', 'تاريخ التقرير', 'date', 'Report', { required: true, in_list: true }),
+    F('prepared_by', 'Prepared By', 'أعدّه', 'user', 'Report', { in_list: true }),
+    F('crew_count', 'Crew On Site', 'عدد الطاقم', 'number', 'Report', { in_list: true }),
+    F('work_done', 'Work Done', 'العمل المنجز', 'text', 'Work', { required: true }),
+    F('actual_progress', 'Actual Progress (%)', 'التقدم الفعلي (%)', 'number', 'Work', { in_list: true }),
+    F('task_code', 'Task Code', 'رمز المهمة', 'text', 'Work', { in_list: true }),
+    F('weather', 'Weather', 'الطقس', 'list', 'Conditions', { in_list: true, options: ['Clear', 'Windy', 'Rain', 'Dust', 'Hot'] }),
+    F('delay_reason', 'Delay Reason', 'سبب التأخير', 'list', 'Conditions', { in_list: true, options: ['None', 'Weather', 'Material', 'Access', 'Manpower', 'Permit', 'Power', 'Other'] }),
+    F('delay_note', 'Delay Note', 'ملاحظة التأخير', 'text', 'Conditions'),
+    F('materials_received', 'Materials Received', 'المواد المستلمة', 'text', 'Materials'),
+    F('issue_record_id', 'Issue', 'المشكلة', 'text', 'Links'),
+    F('contractor_record_id', 'Contractor', 'المقاول', 'text', 'Links', { in_list: true }),
+    F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
+  ],
+};
 // Owner approval 2026-11-26 (migration 0183): Incidents & Security, one register for safety incidents, near-misses and security events.
 export const incidents: RegisterDefinition = {
   register_key: 'incidents', name_en: 'Incidents & Security', name_ar: 'الحوادث والأمن', module_key: 'incidents', site_scoped: true, multiple_per_site: true, approval_levels: 2,
@@ -356,10 +421,10 @@ export const invoices: RegisterDefinition = {
 export const REGISTER_DEFS: RegisterDefinition[] = [
   procurement, contractors, gecol, hlc, permits,
   more('warehouse', 'Warehouse', 'المخزن', 'warehouse', false, ['te_dn', 'cw_dn', 'te_rn', 'cw_rn', 'pl', 'open', 'adj']),
-  more('quality', 'Quality', 'الجودة', 'quality', true, ['qc', 'snag', 'itp', 'ncr']), more('issues', 'Issue Log', 'سجل المشاكل', 'issues', true), more('risks', 'Risk Register', 'سجل المخاطر', 'risks', false),
+  quality, more('issues', 'Issue Log', 'سجل المشاكل', 'issues', true), more('risks', 'Risk Register', 'سجل المخاطر', 'risks', false),
   more('change_control', 'Change Control', 'ضبط التغيير', 'change_control', true), more('readiness_handover', 'Readiness & Handover', 'الجاهزية والتسليم', 'readiness', true),
   more('as_built', 'As-Built', 'كما نُفّذ', 'as_built', true, ['cw_part', 'te_part']), meetings,
-  more('rf_design', 'RF Design', 'تصميم RF', 'rf_design', true), more('acquisition', 'Acquisition', 'الاستحواذ', 'acquisition', true), dismantle, carDispatcher, financialAdvances, incidents, lessonsLearned, acceptanceTests, contractBoq, warrantyDlp, tenders, invoices, deliverables, toolsEquipment,
+  more('rf_design', 'RF Design', 'تصميم RF', 'rf_design', true), more('acquisition', 'Acquisition', 'الاستحواذ', 'acquisition', true), dismantle, carDispatcher, financialAdvances, incidents, lessonsLearned, acceptanceTests, contractBoq, warrantyDlp, tenders, invoices, deliverables, toolsEquipment, smsConnectors, calendarConnectors, siteDailyReports,
 ];
 /** The template of each register (contract 0.7.0: one `TPL-*` per register, issued by the database). Only these four have a sample upload in the mock. */
 // 0.15.240: intake triage on the Issue Log and the Change Control Log (RegisterDefinition.triage_enabled)
@@ -380,8 +445,11 @@ export const TEMPLATE_OF_REGISTER: Record<string, string> = {
   deliverables: 'TPL-DELIVERABLES',
   incidents: 'TPL-INCIDENTS',
   tools_equipment: 'TPL-TOOLS-EQUIPMENT',
+  sms_connectors: 'TPL-SMS-CONNECTORS',
+  calendar_connectors: 'TPL-CAL-CONNECTORS',
   contract_boq: 'TPL-CONTRACT-BOQ',
   warranty_dlp: 'TPL-WARRANTY-DLP',
+  site_daily_reports: 'TPL-SITE-DAILY-REPORTS',
   tenders: 'TPL-TENDERS',
   acceptance_tests: 'TPL-ACCEPTANCE-TESTS',
 };

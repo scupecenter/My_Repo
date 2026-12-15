@@ -2,17 +2,20 @@ import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } f
 import { Prisma } from '../generated/prisma/client';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
-import type { AuthContext } from '../auth/auth.types';
+import type { AuthContext } from '../common/auth.types';
 import { decodeCursor, encodeCursor, parseLimit } from '../common/cursor';
 import { ProblemException, problems } from '../common/problem';
 import { Query, oneParam } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { APP_CONFIG, AppConfig, MailConfig } from '../config/config';
 import { DbService } from '../db/db.service';
-import { applyContext, jobContext } from '../logs/context';
-import { JobRunsService } from '../logs/job-runs.service';
+import { applyContext, jobContext } from '../common/context';
+import { JobRunsService } from '../jobs/job-runs.service';
 import { gated } from '../jobs/job-gate';
 import { SmtpError, smtpSend } from './smtp';
+import type { UserMailPort } from '../common/user-mail.port';
+import { renderTemplate } from '../template-engine/template-engine';
+import { getTransport, saveTransport } from '../db/transport-settings';
 
 /** One mail. `kind` is a lower-case code (for example `identity.email_verify`); `security_alert` is reserved for the database. */
 export interface MailMessage {
@@ -46,7 +49,7 @@ const TS_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?Z$/;
  * With no SMTP_HOST the worker marks each mail `logged`: the System Log records the kind, the masked address and the subject (never the body).
  */
 @Injectable()
-export class MailService implements OnApplicationBootstrap, OnModuleDestroy {
+export class MailService implements OnApplicationBootstrap, OnModuleDestroy, UserMailPort {
   private readonly log = new Logger('Mail');
   private timer: NodeJS.Timeout | undefined;
   private busy: Promise<unknown> | null = null;
@@ -143,7 +146,8 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy {
       return { outcome: 'logged', error: null, messageId: null };
     }
     try {
-      const text = m.body_text.split('{{app_url}}').join(this.config.appBaseUrl ?? '');
+      // One template/form engine (10900): {{app_url}} and the shared placeholder grammar; unknown placeholders stay as written.
+      const text = renderTemplate(m.body_text, { app_url: this.config.appBaseUrl ?? '' }, { mode: 'text', missing: 'keep' });
       const r = await smtpSend(this.cfg, { to: m.to_address, subject: m.subject, text, kind: m.kind, messageId: `${m.id}@${this.cfg.fromAddress.split('@')[1] ?? 'sham'}` });
       return { outcome: 'sent', error: null, messageId: r.messageId };
     } catch (e) {
@@ -184,6 +188,10 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy {
       last_error: (s.last_error as string | null) ?? null,
     };
   }
+
+  /** The sealed dormant SMTP store (migration 12225): entered in Settings, OFF by default, never activates mail. */
+  transport() { return getTransport(this.db, 'smtp'); }
+  saveTransport(raw: unknown) { return saveTransport(this.db, this.config, 'smtp', raw); }
 
   /** Sends a test mail to the caller now, inside the request, and answers the outcome (System Admin; audited). */
   async test(auth: AuthContext) {

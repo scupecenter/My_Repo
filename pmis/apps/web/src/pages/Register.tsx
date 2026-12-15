@@ -20,7 +20,11 @@ import {
   Ruler,
   FileSpreadsheet,
 } from "lucide-react";
+import { AskAboutRecordButton } from '@/components/AskAboutRecord';
 import { RegisterRiskMatrix } from "@/components/RegisterRiskMatrix";
+import { InitiationDraftsPanel } from "@/components/InitiationDraftsPanel";
+import { useRagThresholds } from "@/api/ragThresholds";
+import { ragContext } from "@/lib/rag";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -298,6 +302,10 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   // 0.15.22: a System Admin edits a locked row or column (the database exempts admins too); everyone else sees it read-only.
   const me = useMe(true).data;
   const admin = !!me?.is_system_admin;
+  // ENG-19 (0.15.4918): the band edges of the risk matrix view come from the risk_matrix context of the shared thresholds store.
+  const ragItems = useRagThresholds().data?.items;
+  const ragCtx = ragContext(ragItems, "risk_matrix");
+  const riskTh = ragCtx?.enabled ? { green: ragCtx.green, amber: ragCtx.amber } : undefined;
   const [editing, setEditing] = useState<{ id: string; col: string } | null>(
     null,
   );
@@ -470,7 +478,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   const lockRec = useRecordLock(key);
   const lockCol = useColumnLock(key);
   const voidRec = useRecordOp(key);
-  const [bulk, setBulk] = useState<null | "lock" | "unlock" | "void">(null);
+  const [bulk, setBulk] = useState<null | "lock" | "unlock" | "void" | "reject">(null);
   const [pickOpen, setPickOpen] = useState(false);
   const [bulkSet, setBulkSet] = useState(false);
   const [bulkLink, setBulkLink] = useState(false); // L-A5
@@ -486,11 +494,11 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     const x = def.fields.find((c) => c.code === code);
     return x ? fieldLabel(x, i18n.language) : code;
   };
-  const runBulk = async (kind: "lock" | "unlock" | "void", reason: string) => {
+  const runBulk = async (kind: "lock" | "unlock" | "void" | "reject", reason: string) => {
     const rows = real.filter((r) => picked.has(r.id));
     const eligible = (r: RegisterRecord) =>
-      kind === "void"
-        ? !!r.allowed_actions?.includes("void")
+      kind === "void" || kind === "reject"
+        ? !!r.allowed_actions?.includes(kind)
         : (kind === "lock") !== !!r.locked;
     let done = 0;
     const notDone: string[] = [];
@@ -500,8 +508,8 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
         continue;
       }
       try {
-        if (kind === "void")
-          await voidRec.mutateAsync({ record: r, op: "void", note: reason });
+        if (kind === "void" || kind === "reject")
+          await voidRec.mutateAsync({ record: r, op: kind, note: reason });
         else
           await lockRec.mutateAsync({
             record: r,
@@ -517,6 +525,28 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     if (notDone.length)
       toast(t("registers.bulk_refused", { list: notDone.join(", ") }), "err");
     setBulk(null);
+  };
+  // B14 (F12): bulk submit and approve. Each record goes through its own door (If-Match, level, self-approval and step-up checks); the ones the person may not move,
+  // or the database refuses, are named. "Approve" is the approval of the level the record is at (review at L1, approve at L2).
+  const runBulkDecide = async (kind: "submit" | "approve") => {
+    const rows = real.filter((r) => picked.has(r.id));
+    let done = 0;
+    const notDone: string[] = [];
+    for (const r of rows) {
+      const op = kind === "submit" ? (r.allowed_actions?.includes("submit") ? "submit" : null) : r.allowed_actions?.includes("approve") ? "approve" : r.allowed_actions?.includes("review") ? "review" : null;
+      if (!op) {
+        notDone.push(r.site_code ?? r.id.slice(0, 8));
+        continue;
+      }
+      try {
+        await voidRec.mutateAsync({ record: r, op });
+        done += 1;
+      } catch {
+        notDone.push(r.site_code ?? r.id.slice(0, 8));
+      }
+    }
+    toast(t("registers.bulk_result", { done, refused: notDone.length }));
+    if (notDone.length) toast(t("registers.bulk_refused", { list: notDone.join(", ") }), "err");
   };
   const startCopy = (id: string) => {
     const src = real.find((x) => x.id === id);
@@ -746,12 +776,18 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     const c = fieldCols.find((x) => `f:${x.code}` === id);
     return c ? { v: r.data[c.code] as unknown, shown: showValue(c, r.data[c.code], i18n.language, t) } : { v: undefined, shown: undefined };
   };
+  // ENG-19 (0.15.4918): a 'rag' rule colours through the shared thresholds store (the context the rule names, while it is on)
+  const ragResolve = (code: string) => ragItems?.find((x) => x.code === code);
+  const ragLabel = (code: string | undefined) => {
+    const x = code ? ragItems?.find((y) => y.code === code) : undefined;
+    return x ? (i18n.language === "ar" ? x.label_ar : x.label_en) : undefined;
+  };
   const cellFmt = (id: string, r: (typeof items)[number]) => {
     const x = fmtOf(r, id);
     if (builtIn && isClosedRisk(r.data.status)) return undefined;
-    return cellRule(liveRules, id, x.v, fmtNow, x.shown);
+    return cellRule(liveRules, id, x.v, fmtNow, x.shown, ragResolve);
   };
-  const rowFmt = (r: (typeof items)[number]) => rowRule(liveRules, (col) => fmtOf(r, col), fmtNow);
+  const rowFmt = (r: (typeof items)[number]) => rowRule(liveRules, (col) => fmtOf(r, col), fmtNow, ragResolve);
   const cell = (id: string, r: (typeof items)[number]) => {
     if (id.startsWith("f:")) {
       const c = fieldCols.find((x) => `f:${x.code}` === id);
@@ -1319,7 +1355,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
             />
           )}
           {layout === "matrix" && (
-            <RegisterRiskMatrix def={def} records={real} onOpen={setRecord} partial={partial} admin={admin} onMove={rateRisk} onRefused={(why) => toast(why, "err")} />
+            <RegisterRiskMatrix def={def} records={real} onOpen={setRecord} partial={partial} admin={admin} onMove={rateRisk} onRefused={(why) => toast(why, "err")} riskTh={riskTh} />
           )}
           {layout === "feed" && (
             <RegisterFeed
@@ -1405,7 +1441,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                       data-picked={g["data-picked"]}
                       onClick={() => !tmp && setRecord(r.id)}
                       data-fmt-row={rowFmt(r)?.tone}
-                      title={rowFmt(r) ? t("fmt.rule_hint", { rule: ruleText(rowFmt(r)!, formatCols, t) }) : undefined}
+                      title={rowFmt(r) ? t("fmt.rule_hint", { rule: ruleText(rowFmt(r)!, formatCols, t, ragLabel) }) : undefined}
                       style={{ gridTemplateColumns: tracks(tbl.cols, true), ...(rowFmt(r) ? TONE_STYLE[rowFmt(r)!.tone] : {}) }}
                       className={`grid w-full cursor-pointer items-center border-b border-line text-start text-sm ${rowPad(tbl.density)} ${g.className}`}
                     >
@@ -1429,7 +1465,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                             data-col={c.id}
                             className={`min-w-0 px-2 ${p.className}`}
                             data-fmt={c.id.startsWith("f:") ? cellFmt(c.id, r)?.tone : undefined}
-                            title={c.id.startsWith("f:") && cellFmt(c.id, r) ? t("fmt.rule_hint", { rule: ruleText(cellFmt(c.id, r)!, formatCols, t) }) : undefined}
+                            title={c.id.startsWith("f:") && cellFmt(c.id, r) ? t("fmt.rule_hint", { rule: ruleText(cellFmt(c.id, r)!, formatCols, t, ragLabel) }) : undefined}
                             style={{ ...p.style, ...(c.id.startsWith("f:") && cellFmt(c.id, r) ? { ...TONE_STYLE[cellFmt(c.id, r)!.tone], borderInlineStart: "3px solid currentColor" } : {}) }}
                           >
                             {c.id === "rowno" ? <span data-testid="reg-row-no"><RowNo n={i + 1} /></span> : histOn && c.id.startsWith("f:") ? (
@@ -1472,6 +1508,15 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
             onSelectAll={() => void selectAllMatching()}
             selectAllBusy={selectingAll}
           >
+            <button type="button" className="btn" data-testid="register-bulk-submit" onClick={() => void runBulkDecide("submit")}>
+              {t("registers.submit_selected")}
+            </button>
+            <button type="button" className="btn" data-testid="register-bulk-approve" onClick={() => void runBulkDecide("approve")}>
+              {t("registers.approve_selected")}
+            </button>
+            <button type="button" className="btn" data-testid="register-bulk-reject" onClick={() => setBulk("reject")}>
+              {t("registers.reject_selected")}
+            </button>
             <button
               type="button"
               className="btn"
@@ -1651,7 +1696,15 @@ export function RegisterPage({ registerKey }: { registerKey?: string } = {}) {
     ) : (
       <Navigate to="/my-work" replace />
     );
-  return <RegisterList key={key} def={def} />;
+  return (<>
+    <RegisterList key={key} def={def} />
+    {key === "quality" ? (
+      <div className="mx-auto max-w-5xl p-4">
+        <InitiationDraftsPanel endpoint="/registers/quality/initiation-ai-drafts" testid="initiation-quality-drafts"
+          titleAr="مسودات تأسيس الجودة والقبول المحفوظة" titleEn="Saved initiation quality AI drafts" />
+      </div>
+    ) : null}
+  </>);
 }
 
 /**
@@ -1690,11 +1743,14 @@ function RegisterRecordView({ def, id }: { def: RegisterDefinition; id: string }
         {t("openrec.back", { name })}
       </Link>
       {q.data ? (
-        <Dialog.Root open modal={false} onOpenChange={(o) => { if (!o) nav(`/registers/${def.register_key}`); }}>
-          <div className="card p-4">
-            <RegisterRecordBody def={def} record={q.data} onCreated={(rid) => nav(`/registers/${def.register_key}/records/${encodeURIComponent(rid)}`)} />
-          </div>
-        </Dialog.Root>
+        <>
+          <Dialog.Root open modal={false} onOpenChange={(o) => { if (!o) nav(`/registers/${def.register_key}`); }}>
+            <div className="card p-4">
+              <RegisterRecordBody def={def} record={q.data} onCreated={(rid) => nav(`/registers/${def.register_key}/records/${encodeURIComponent(rid)}`)} />
+            </div>
+          </Dialog.Root>
+          <AskAboutRecordButton kind="register-record" id={id} />
+        </>
       ) : (
         <p role={q.isError ? "alert" : undefined} className="card p-4 text-sm text-mute" data-testid="register-record-missing">
           {q.isError ? t("regErrors.not_found") : t("common.loading")}
