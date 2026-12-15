@@ -750,13 +750,16 @@ export function PmoBaselineSettings() {
         )}
         <form
           className="grid gap-2 sm:grid-cols-2"
-          onSubmit={(e) => submitMutation(e, createDraft.mutate, (values) => ({
-                label: values.label,
-                reason: values.reason,
-                cut_off_date: values.cut_off_date || null,
-                project_id: values.project_id || null,
-                seed: (values.seed === "proposal" ? "proposal" : "latest_approved") as const,
-              }))}
+          onSubmit={(e) => submitMutation(e, createDraft.mutate, (values) => {
+                const seed: "proposal" | "latest_approved" = values.seed === "proposal" ? "proposal" : "latest_approved";
+                return {
+                  label: values.label,
+                  reason: values.reason,
+                  cut_off_date: values.cut_off_date || null,
+                  project_id: values.project_id || null,
+                  seed,
+                };
+              })}
         >
           <label className={labelCls}>{t("pmoBaseline.label")}<input name="label" required maxLength={200} className={inputCls} placeholder={t("pmoBaseline.label_ph")} /></label>
           <label className={labelCls}>{t("pmoBaseline.cut_off")}<input name="cut_off_date" type="date" className={inputCls} /></label>
