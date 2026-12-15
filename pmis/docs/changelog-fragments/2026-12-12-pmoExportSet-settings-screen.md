@@ -1,0 +1,1 @@
+- Export settings: complete bilingual settings screen added in its own carrier (Settings > data > pmo-export), off by default, admin chooses/activates/adds data only.

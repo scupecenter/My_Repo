@@ -267,7 +267,29 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     // 8080: the Ask retention sweep on every tick; the door reads the setting itself, so an untouched switch costs one
     // cheap call. Never throws.
     await this.askRetentionTick();
+    // 9968: sales-readiness expiry notices, audit seal and retention through
+    // the one central tick (sales_readiness_tick); its registry switch is
+    // seeded OFF, so this costs one gate read until an admin activates it.
+    const sales = await this.salesReadinessTick();
+    if (sales > 0) result.salesReadiness = sales;
     return result;
+  }
+
+  /** 9968: one pass of the sales-readiness tick (license/support expiry notices, periodic audit seal,
+   * backup/export journal retention) through the central hourly step; no parallel engine. The
+   * sales_readiness registry switch is seeded OFF (declared activation lock). Never throws. */
+  private async salesReadinessTick(): Promise<number> {
+    if (!(await this.jobEnabled('sales_readiness'))) return 0;
+    const n = await this.runs.run('sales_readiness', async (tx) => {
+      const r = await tx.$queryRaw<{ t: Record<string, number> }[]>`SELECT sales_readiness_tick() AS t`;
+      return Object.values(r[0]?.t ?? {}).reduce((x, y) => x + Number(y), 0);
+    });
+    if (n === null) {
+      this.log.warn('sales readiness tick failed');
+      await this.syslog.write('error', 'sales readiness tick failed', {});
+      return 0;
+    }
+    return n;
   }
 
   /** 8080: one pass of the Ask retention sweep: conversations idle past the setting's days leave (design

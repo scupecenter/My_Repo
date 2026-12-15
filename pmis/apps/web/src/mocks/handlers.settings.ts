@@ -5731,6 +5731,16 @@ http.get(`${B}/settings/notifications-module`, () => { const g = needAdmin(); if
     const s = SR() as ReturnType<typeof SR> & { entRecords?: Record<string, unknown[]> };
     s.entRecords ??= {}; (s.entRecords[String(params.kind)] ??= []).push(b.record ?? {});
     return HttpResponse.json({ id: '00000000-0000-4000-8000-000000000992', version: 1 }); }),
+  http.get(`${B}/sales-readiness/entitlements/module/:module`, ({ params }) => { const g = guard(); if (g) return g;
+    const s = SR() as ReturnType<typeof SR> & { protLicense?: Record<string, unknown>; protSettings?: Record<string, unknown> };
+    const module = String(params.module);
+    const modules = Array.isArray(s.protLicense?.modules) ? (s.protLicense.modules as string[]) : [];
+    const signed = s.protLicense?.signed === true;
+    const licensed = !signed || modules.length === 0 || modules.includes(module);
+    const enforce = s.protSettings?.enforce_modules !== false;
+    return HttpResponse.json({ module, licensed, enforce_modules: enforce,
+      allowed: licensed || !enforce, reason: licensed ? null : 'module_not_licensed',
+      license_status: s.protLicense?.status ?? 'not_activated', signed }); }),
   http.get(`${B}/sales-readiness/update-trust/settings`, () => { const g = guard(); if (g) return g;
     const s = SR() as ReturnType<typeof SR> & { trustSettings?: Record<string, unknown>; trustVersion?: number };
     s.trustSettings ??= { require_signed_updates: true, trusted_key_fingerprint: '',

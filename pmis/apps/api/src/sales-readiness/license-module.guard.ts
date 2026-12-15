@@ -1,6 +1,9 @@
 import { CanActivate, ExecutionContext, Injectable, SetMetadata } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import type { Request } from 'express';
 import { Prisma } from '../generated/prisma/client';
+import { applyContext, contextFromRequest } from '../common/context';
+import type { AuthContext } from '../common/auth.types';
 import { ProblemException } from '../common/problem';
 import { DbService } from '../db/db.service';
 
@@ -17,6 +20,21 @@ export const LicenseModule = (module: string) => SetMetadata(LICENSE_MODULE_KEY,
  * expired past grace); no signed license and an empty module list license
  * everything. license_module_gate is the raising database door for writers;
  * the guard uses the non-raising check so it can answer 403 itself.
+ *
+ * A refusal is recorded (protection_events gate_refused, audited, notified
+ * centrally under notify_on_gate) before the 403 is thrown. Guards run before
+ * the request transaction exists, so the guard opens its own short
+ * transaction carrying the signed-in actor's verified context
+ * (contextFromRequest + userId, app_begin) and commits the record there; the
+ * 403 then cannot roll it back. Recording is best effort: a recording failure
+ * never turns the refusal into a pass or a 500.
+ *
+ * Declared decision: no route carries @LicenseModule yet. The module list is
+ * vendor-defined inside the signed license, so decorating core routes now
+ * would guess the vendor's module names; the seat trigger, the
+ * license_module_gate writer door and this guard are the enforcement points,
+ * and a feature route is decorated when its module name is agreed with the
+ * vendor catalogue. Undecorated routes are never gated.
  */
 @Injectable()
 export class LicenseModuleGuard implements CanActivate {
@@ -28,15 +46,37 @@ export class LicenseModuleGuard implements CanActivate {
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
     const module = this.reflector.getAllAndOverride<string>(LICENSE_MODULE_KEY, [ctx.getHandler(), ctx.getClass()]);
     if (!module) return true;
-    const rows = await this.db.tx.$queryRaw<{ j: { allowed?: boolean; reason?: string | null } }[]>(
-      Prisma.sql`SELECT public.license_gate_check('module', ${module}::text) AS j`);
-    if (rows[0]?.j?.allowed === false) {
+    const req = ctx.switchToHttp().getRequest<Request & { auth?: AuthContext }>();
+    const auth = req.auth;
+    let gate: { allowed?: boolean; reason?: string | null } | undefined;
+    if (auth) {
+      gate = await this.db.client.$transaction(async (tx) => {
+        await applyContext(tx, { ...contextFromRequest(req, auth), userId: auth.user.id });
+        const rows = await tx.$queryRaw<{ j: { allowed?: boolean; reason?: string | null } }[]>(
+          Prisma.sql`SELECT public.license_gate_check('module', ${module}::text) AS j`);
+        const j = rows[0]?.j;
+        if (j?.allowed === false) {
+          try {
+            await tx.$queryRaw(
+              Prisma.sql`SELECT public.protection_record_event('gate_refused'::text,
+                ${`Module '${module}' refused: ${j.reason ?? 'module_not_licensed'}.`}::text, ${null}::text) AS j`);
+          } catch {
+            /* the refusal stands even if recording fails */
+          }
+        }
+        return j;
+      });
+    } else {
+      const rows = await this.db.tx.$queryRaw<{ j: { allowed?: boolean; reason?: string | null } }[]>(
+        Prisma.sql`SELECT public.license_gate_check('module', ${module}::text) AS j`);
+      gate = rows[0]?.j;
+    }
+    if (gate?.allowed === false) {
       throw new ProblemException(403, 'license_module_not_licensed', {
         detail: `The '${module}' module is not included in this installation's license.`,
-        extra: { module, reason: rows[0]?.j?.reason ?? 'module_not_licensed' },
+        extra: { module, reason: gate.reason ?? 'module_not_licensed' },
       });
     }
     return true;
   }
 }
-

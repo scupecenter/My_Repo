@@ -17,9 +17,11 @@ backup/restore journal, the sealed audit export and the support SLA. It builds n
 - **No Google key from Ahmed, ever** (21:06 EET): the key is entered by the customer/admin at
   installation via Settings; the isolated-env trial uses a test double. Nothing in this bundle asks
   for a key.
-- **JOBS/SMTP/VAPID activation stays locked**: the seal tick (`sales.audit.seal_interval_hours`) and
-  the retention purge are wired as settings and dormant functions only. Runtime activation happens
-  only in the isolated test environment later, by a separate decision. Nothing here activates them.
+- **JOBS/SMTP/VAPID activation stays locked**: the expiry notices, the seal tick
+  (`sales.audit.seal_interval_hours`) and the retention purge are wired into the one central
+  hourly job step (`sales_readiness_tick`, migration 9968; no parallel engine) behind the
+  `sales_readiness` scheduler-registry switch, seeded OFF. Runtime activation is an admin
+  switching it on later, by the separate decision. Nothing here activates them by default.
 
 ## 1. The six items
 

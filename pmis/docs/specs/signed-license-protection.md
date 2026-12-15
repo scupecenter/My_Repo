@@ -30,7 +30,11 @@ same carrier; the installer scripts and integrity manifest files are not touched
   seat/module use after expiry plus grace. Existing users, data and the settings screens keep
   working; an admin can always import a renewed signed license or change the protection settings.
   There is no remote switch and no kill-key. No signed license (or an unsigned 9961 key) sets no
-  gate at all.
+  gate at all. A module refusal by the global guard is recorded (`gate_refused`, audited,
+  notified under `notify_on_gate`) in the refused actor's own verified context before the 403.
+  Declared decision: no route carries `@LicenseModule` yet — the module list is vendor-defined
+  in the signed license, so core routes are decorated only when a module name is agreed with
+  the vendor catalogue; the seat trigger and `license_module_gate` are the live doors.
 - **Grace and warnings.** `license_signed_state` reports active / in_grace / expired / unsigned /
   not_activated with seats used/remaining, modules, expiry, grace end and warnings (unsigned
   license, expiry approaching within `warn_days`, in grace, seats at 90%+). Expiry warnings run

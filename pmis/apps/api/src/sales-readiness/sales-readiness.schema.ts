@@ -278,6 +278,10 @@ export const auditExportResponseSchema = z
         entity_type: z.string(),
         entity_id: z.string().nullable(),
         reason: z.string().nullable(),
+        // The hashed canonical row includes before/after (9964), so the export
+        // carries them: an external auditor can recompute the checksum.
+        before: z.unknown().nullable(),
+        after: z.unknown().nullable(),
       }),
     ),
   })

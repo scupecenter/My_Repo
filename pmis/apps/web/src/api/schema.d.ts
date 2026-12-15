@@ -36315,6 +36315,110 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/pmo-exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The PMO export formats and rules (0.15.9630)
+         * @description 0.15.9630. The setting `pmo_exports`: `default_format` (pdf), `pdf_orientation` (portrait), `site_row_cap` (1500, 100 to 5000), `bulk_max_sites` (50, 1 to 200), `include_cover` (true) and `notify_on_done` (false). Read by every signed-in user; `version` is the ETag. The PMO type gates nothing here.
+         */
+        get: operations["getPmoExportSettings"];
+        /**
+         * Change the PMO export formats and rules (reason, If-Match, audited)
+         * @description 0.15.9630. System Admin, or a delegation of `settings` edit for all regions. One audit row `pmo_export_settings_update` with before and after values and the reason.
+         */
+        put: operations["setPmoExportSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/exports/site-package": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start one site package (pdf, xlsx, docx or png) as a job (0.15.9630)
+         * @description 0.15.9630. One file for one site: its own row, its tasks and its registers, read through the same list paths the screens use, with the export grant per part in the site's region, in-export column switches, hidden custom fields left out and personal columns left empty. Project-wide figures, milestones and the dismantle part stay in the Master export. A part the caller may not export is 403 with `errors[]`; an invisible or unknown site is 404. Export lock, rate limit and Idempotency-Key as the Master export; audited `pmo_export.start`.
+         */
+        post: operations["startPmoSitePackage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/exports/bulk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a bulk export, one package per site in a zip, as a job (0.15.9630)
+         * @description 0.15.9630. At most the settings limit of sites (default 50). A site the caller may not export, or that does not exist or is not visible, is skipped and recorded with its reason in the job and the zip README; the job never fails for one site, and fails when every site is skipped. A finished bulk export mails its owner when `notify_on_done` is on. Export lock, rate limit and Idempotency-Key as the Master export; audited `pmo_export.start`.
+         */
+        post: operations["startPmoBulkExport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's own PMO exports, newest first (0.15.9630)
+         * @description Only the requester's own jobs; an expired file shows `status` = `expired` for one day after it expires.
+         */
+        get: operations["listPmoExports"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/exports/{id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download the requester's own finished PMO export file (0.15.9630)
+         * @description Owner only (anyone else 404), 7-day expiry (410 `export_expired` after it), export lock applies, audited `pmo_export.download` before the first byte.
+         */
+        get: operations["downloadPmoExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -61328,6 +61432,12 @@ export interface components {
                 entity_type: string;
                 entity_id: string | null;
                 reason: string | null;
+                before: {
+                    [key: string]: unknown;
+                } | null;
+                after: {
+                    [key: string]: unknown;
+                } | null;
             }[];
         };
         SalesReadinessAuditExportVerify: {
@@ -61417,6 +61527,78 @@ export interface components {
             status: "open" | "in_progress" | "waiting" | "resolved" | "closed";
             note?: string;
             reason: string;
+        /** @enum {string} */
+        PmoExportFormat: "pdf" | "xlsx" | "docx" | "png";
+        PmoExportSettings: {
+            default_format: components["schemas"]["PmoExportFormat"];
+            /** @enum {string} */
+            pdf_orientation: "portrait" | "landscape";
+            site_row_cap: number;
+            bulk_max_sites: number;
+            include_cover: boolean;
+            notify_on_done: boolean;
+            /** Format: date-time */
+            updated_at: string | null;
+            updated_by: components["schemas"]["UserRef"] | null;
+            version: number;
+            can_edit: boolean;
+        };
+        PmoExportSettingsInput: {
+            reason: string;
+            default_format: components["schemas"]["PmoExportFormat"];
+            /** @enum {string} */
+            pdf_orientation: "portrait" | "landscape";
+            site_row_cap: number;
+            bulk_max_sites: number;
+            include_cover: boolean;
+            notify_on_done: boolean;
+        };
+        PmoSitePackageRequest: {
+            /** Format: uuid */
+            site_id: string;
+            format?: components["schemas"]["PmoExportFormat"];
+            parts?: string[];
+        };
+        PmoBulkExportRequest: {
+            site_ids: string[];
+            format?: components["schemas"]["PmoExportFormat"];
+            parts?: string[];
+        };
+        PmoExportJob: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "pmo_export";
+            /** @enum {string} */
+            export_kind: "site_package" | "bulk";
+            format: components["schemas"]["PmoExportFormat"];
+            parts?: string[];
+            /** Format: uuid */
+            site_id?: string;
+            site_code?: string | null;
+            site_ids?: string[];
+            skipped?: {
+                /** Format: uuid */
+                site_id: string;
+                site_code: string | null;
+                reason: string;
+            }[];
+            /** Format: uuid */
+            job_id?: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            finished_at?: string | null;
+            /** Format: date-time */
+            expires_at?: string | null;
+            /** @enum {string} */
+            status: "queued" | "running" | "done" | "failed" | "expired";
+            progress?: number;
+            /** Format: date */
+            as_of?: string;
+            row_count?: number | null;
+            result_file_id?: null;
+            error?: string;
         };
         PmoFeaturesSettings: {
             version: number;
@@ -124996,6 +125178,176 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getPmoExportSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoExportSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setPmoExportSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoExportSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoExportSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    startPmoSitePackage: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoSitePackageRequest"];
+            };
+        };
+        responses: {
+            /** @description Job started (`kind` = `pmo_export`, `export_kind` = `site_package`). */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoExportJob"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    startPmoBulkExport: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoBulkExportRequest"];
+            };
+        };
+        responses: {
+            /** @description Job started (`kind` = `pmo_export`, `export_kind` = `bulk`); `skipped` lists sites left out at the start, with reasons. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoExportJob"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listPmoExports: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description Opaque cursor from `page.next_cursor`. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Exports, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageEnvelope"] & {
+                        items?: components["schemas"]["PmoExportJob"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    downloadPmoExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file (pdf, xlsx, Word document, png, or the bulk zip). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            410: components["responses"]["Gone"];
         };
     };
 }

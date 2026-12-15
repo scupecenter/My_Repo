@@ -80,9 +80,10 @@ function download(name: string, text: string, type: string) {
 }
 
 function toCsv(rows: SalesReadinessAuditExportResult["rows"]) {
-  const head = ["id", "at", "actor_id", "action", "entity_type", "entity_id", "reason"];
+  const head = ["id", "at", "actor_id", "action", "entity_type", "entity_id", "reason", "before", "after"];
   const cell = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-  return [head.join(","), ...rows.map((r) => [r.id, r.at, r.actor_id, r.action, r.entity_type, r.entity_id, r.reason].map(cell).join(","))].join("\r\n") + "\r\n";
+  const json = (v: unknown) => (v === null || v === undefined ? "" : JSON.stringify(v));
+  return [head.join(","), ...rows.map((r) => [r.id, r.at, r.actor_id, r.action, r.entity_type, r.entity_id, r.reason, json(r.before), json(r.after)].map(cell).join(","))].join("\r\n") + "\r\n";
 }
 
 /**

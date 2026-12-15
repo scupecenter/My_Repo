@@ -125,7 +125,8 @@ BEGIN
   END IF;
   SELECT sha256 INTO h FROM public.audit_log_id_range_hash(first_id, last_id);
   SELECT jsonb_agg(jsonb_build_object('id', a.id, 'at', a.at, 'actor_id', a.actor_id, 'action', a.action,
-      'entity_type', a.entity_type, 'entity_id', a.entity_id, 'reason', a.reason) ORDER BY a.id)
+      'entity_type', a.entity_type, 'entity_id', a.entity_id, 'reason', a.reason,
+      'before', a.before, 'after', a.after) ORDER BY a.id)
     INTO rows FROM public.audit_log a WHERE a.id BETWEEN first_id AND last_id;
   INSERT INTO public.installation_audit_exports (since, until, format, first_id, last_id, row_count, sha256, exported_by)
   VALUES (p_since, p_until, p_format, first_id, last_id, n::int, h, public.app_actor())

@@ -70,14 +70,46 @@ export class SalesReadinessService {
   ) {}
 
   private async call(sql: Prisma.Sql): Promise<unknown> {
+    // Savepoint door (same pattern as DbCallService): a database refusal rolls
+    // back to the savepoint only, so the request transaction stays usable for
+    // recording the refusal (protection log / rejection notification) and a
+    // commit:true problem can then persist that record.
+    await this.db.tx.$executeRaw`SAVEPOINT sales_readiness_call`;
     try {
       const rows = await this.db.tx.$queryRaw<{ j: unknown }[]>(sql);
+      await this.db.tx.$executeRaw`RELEASE SAVEPOINT sales_readiness_call`;
       return rows[0]?.j ?? null;
     } catch (e) {
       const p = mapDbError(e);
-      if (p) throw p;
-      throw e;
+      if (!p) throw e;
+      await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT sales_readiness_call`;
+      throw p;
     }
+  }
+
+  /** 9967: a signed-update trust refusal (offline package / installer downgrade) is
+   * re-emitted as sales_update_rejected in the still-open transaction, then the
+   * original problem is thrown with commit:true so the notification persists
+   * instead of rolling back with the refused write. Other refusals pass through. */
+  private async rethrowTrustRefusal(e: unknown, ref: string): Promise<never> {
+    if (e instanceof ProblemException) {
+      const detail = [e.opts.detail, ...(e.opts.errors ?? []).map((x) => x.message ?? "")]
+        .filter(Boolean).join(" ");
+      const trustRefusal =
+        /signed update needs|signing key fingerprint does not match|Downgrades are refused|not a numeric dotted version/i
+          .test(detail);
+      if (trustRefusal) {
+        try {
+          await this.call(
+            Prisma.sql`SELECT sales_update_trust_notify_reject(${ref}::text, ${detail}::text) AS j`,
+          );
+        } catch {
+          /* the refusal stands even if notifying fails */
+        }
+        throw new ProblemException(e.getStatus(), e.code, { ...e.opts, commit: true });
+      }
+    }
+    throw e;
   }
 
   /** GET /sales-readiness/status */
@@ -101,7 +133,7 @@ export class SalesReadinessService {
         (SELECT max(sealed_at) FROM installation_audit_seals) AS last_seal_at`;
     const caseCounts = await this.db.tx.$queryRaw<{ open_cases: bigint; breached_cases: bigint }[]>`
       SELECT count(*) FILTER (WHERE status IN ('open', 'in_progress', 'waiting')) AS open_cases,
-        count(*) FILTER (WHERE breached) AS breached_cases FROM support_cases`;
+        count(*) FILTER (WHERE breached OR (status IN ('open', 'in_progress', 'waiting') AND resolution_due_at < now())) AS breached_cases FROM support_cases`;
     const sales = (await this.call(Prisma.sql`SELECT system_values_json('sales') AS j`)) as {
       version: number;
       items: { key: string; value: unknown }[];
@@ -141,11 +173,15 @@ export class SalesReadinessService {
   /** POST /sales-readiness/installation/runs */
   async recordRun(raw: unknown) {
     const b = parse(recordRunSchema, raw ?? {});
-    const j = await this.call(
-      Prisma.sql`SELECT installer_record_run(${b.kind}::text, ${b.from_version}::text, ${b.to_version}::text,
-        ${b.status}::text, ${b.backup_ref ?? null}::text, ${b.reason}::text) AS j`,
-    );
-    return parse(recordRunResponseSchema, j);
+    try {
+      const j = await this.call(
+        Prisma.sql`SELECT installer_record_run(${b.kind}::text, ${b.from_version}::text, ${b.to_version}::text,
+          ${b.status}::text, ${b.backup_ref ?? null}::text, ${b.reason}::text) AS j`,
+      );
+      return parse(recordRunResponseSchema, j);
+    } catch (e) {
+      return this.rethrowTrustRefusal(e, `installer ${b.kind} to ${b.to_version}`);
+    }
   }
 
   /** GET /sales-readiness/license */
@@ -304,7 +340,7 @@ export class SalesReadinessService {
     await this.access.requireAdmin("admin.settings", "view");
     const rows = await this.db.tx.$queryRaw<{ j: unknown }[]>(
       Prisma.sql`SELECT coalesce(jsonb_agg(row_to_json(r) ORDER BY r.opened_at DESC, r.id DESC), '[]'::jsonb) AS j
-        FROM (SELECT id, title, severity, status, description, response_due_at, resolution_due_at, opened_at, opened_by, resolved_at, breached FROM support_cases ORDER BY opened_at DESC, id DESC LIMIT 100) r`,
+        FROM (SELECT id, title, severity, status, description, response_due_at, resolution_due_at, opened_at, opened_by, resolved_at, (breached OR (status IN ('open', 'in_progress', 'waiting') AND resolution_due_at < now())) AS breached FROM support_cases ORDER BY opened_at DESC, id DESC LIMIT 100) r`,
     );
     return parse(supportCaseSchema.array(), rows[0]?.j ?? []);
   }
@@ -363,7 +399,12 @@ export class SalesReadinessService {
     await this.access.requireAdmin("admin.settings", "edit");
     const b = parse(z.object({ record: z.record(z.string(), z.unknown()),
       reason: z.string().trim().min(3).max(1000) }).strict(), raw ?? {});
-    return this.call(Prisma.sql`SELECT sales_entitlements_save(${kind}::text, ${JSON.stringify(b.record)}::jsonb, ${b.reason}::text) AS j`);
+    try {
+      return await this.call(Prisma.sql`SELECT sales_entitlements_save(${kind}::text, ${JSON.stringify(b.record)}::jsonb, ${b.reason}::text) AS j`);
+    } catch (e) {
+      const ref = typeof b.record.package_ref === "string" ? b.record.package_ref : kind;
+      return this.rethrowTrustRefusal(e, ref);
+    }
   }
   async moduleAllowed(module: string) {
     await this.access.requireAdmin("admin.settings", "view");
@@ -443,9 +484,12 @@ export class SalesReadinessService {
         } catch {
           /* the refusal stands even if recording fails */
         }
+        // commit:true: the protection_record_event row, its audit row and the
+        // central notification above must survive the 422, not roll back with it.
         throw new ProblemException(422, "validation_failed", {
           detail: e.message,
           errors: [{ path: "/document", code: e.code, message: e.message }],
+          commit: true,
         });
       }
       throw e;

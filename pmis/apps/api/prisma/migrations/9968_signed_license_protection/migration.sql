@@ -130,7 +130,19 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public,
 DECLARE r public.protection_events%ROWTYPE;
 BEGIN
   IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
-  PERFORM public.calc_require_admin('admin.settings', true);
+  -- gate_refused is recorded by the module guard for the refused signed-in
+  -- actor, who need not be an admin; every other kind stays admin-only.
+  IF p_kind <> 'gate_refused' THEN
+    PERFORM public.calc_require_admin('admin.settings', true);
+  END IF;
+  IF p_kind = 'gate_refused' THEN
+    SELECT * INTO r FROM public.protection_events
+     WHERE kind = 'gate_refused' AND actor_id = public.app_actor()
+       AND detail = left(coalesce(p_detail, ''), 1000)
+       AND created_at > now() - interval '1 hour'
+     ORDER BY created_at DESC, id DESC LIMIT 1;
+    IF r.id IS NOT NULL THEN RETURN row_to_json(r)::jsonb; END IF;
+  END IF;
   IF p_kind NOT IN ('license_imported', 'license_rejected', 'gate_refused', 'update_rejected', 'integrity_mismatch', 'integrity_checked') THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
       public.reg_err_item('/kind', 'invalid', 'Unknown protection event kind.')));
@@ -444,11 +456,74 @@ BEGIN
           FROM public.protection_events ORDER BY created_at DESC, id DESC LIMIT 100) e), '[]'::jsonb));
 END $$;
 
+-- The central-automation tick (no parallel engine): the hourly policy step of
+-- JobsService calls this one door when the sales_readiness registry switch is
+-- on (seeded OFF below, so the declared JOBS-activation lock holds until an
+-- admin switches it on in Settings > Logs > Scheduler). It runs the license
+-- and support-contract expiry notices (9966/9968, central notifications,
+-- deduped per day), seals the audit log when sales.audit.seal_interval_hours
+-- has elapsed since the last seal, and purges the backup/restore journal and
+-- the audit-export journal past their retention settings (seals themselves
+-- are evidence and are never purged). Every part is idempotent.
+CREATE OR REPLACE FUNCTION public.sales_readiness_tick() RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE expiry_n integer := 0; sealed integer := 0; purged integer := 0; n integer;
+        interval_h integer; last_seal timestamptz; from_at timestamptz; to_at timestamptz;
+        first_id bigint; last_id bigint; h text; r public.installation_audit_seals%ROWTYPE;
+        backup_days integer; export_days integer;
+BEGIN
+  expiry_n := public.sales_protection_expiry_notify() + public.sales_entitlements_expiry_notify();
+  interval_h := greatest(coalesce((SELECT (value #>> '{}')::int FROM public.settings
+    WHERE key = 'sales.audit.seal_interval_hours'), 24), 1);
+  SELECT max(sealed_at), max(sealed_to) INTO last_seal, from_at FROM public.installation_audit_seals;
+  IF last_seal IS NULL OR last_seal + make_interval(hours => interval_h) <= now() THEN
+    from_at := coalesce(from_at, (SELECT min(at) FROM public.audit_log));
+    to_at := now();
+    IF from_at IS NOT NULL THEN
+      SELECT count(*), min(id), max(id) INTO n, first_id, last_id
+        FROM public.audit_log WHERE at >= from_at AND at < to_at;
+      IF n > 0 THEN
+        SELECT sha256 INTO h FROM public.audit_log_id_range_hash(first_id, last_id);
+        INSERT INTO public.installation_audit_seals (sealed_from, sealed_to, first_id, last_id, row_count, sha256, sealed_by)
+        VALUES (from_at, to_at, first_id, last_id, n, h, NULL) RETURNING * INTO r;
+        BEGIN
+          PERFORM public.log_audit_write('audit_log_seal', 'installation_audit_seal', r.id::text, NULL,
+            jsonb_build_object('sealed_from', from_at, 'sealed_to', to_at, 'row_count', n, 'sha256', h, 'via', 'sales_readiness_tick'),
+            'Periodic audit seal (sales_readiness tick).');
+        EXCEPTION WHEN OTHERS THEN
+          NULL; -- the seal row itself is the evidence; a job-context audit refusal must not lose it
+        END;
+        sealed := 1;
+      END IF;
+    END IF;
+  END IF;
+  backup_days := greatest(coalesce((SELECT (value #>> '{}')::int FROM public.settings
+    WHERE key = 'sales.backup.retention_days'), 365), 30);
+  export_days := greatest(coalesce((SELECT (value #>> '{}')::int FROM public.settings
+    WHERE key = 'sales.audit.export_retention_days'), 365), 30);
+  DELETE FROM public.installation_restores WHERE requested_at < now() - make_interval(days => backup_days);
+  GET DIAGNOSTICS n = ROW_COUNT; purged := purged + n;
+  DELETE FROM public.installation_backups b
+   WHERE b.recorded_at < now() - make_interval(days => backup_days)
+     AND NOT EXISTS (SELECT 1 FROM public.installation_restores x WHERE x.backup_id = b.id);
+  GET DIAGNOSTICS n = ROW_COUNT; purged := purged + n;
+  DELETE FROM public.installation_audit_exports WHERE exported_at < now() - make_interval(days => export_days);
+  GET DIAGNOSTICS n = ROW_COUNT; purged := purged + n;
+  RETURN jsonb_build_object('expiry_notices', expiry_n, 'sealed', sealed, 'retention_purged', purged);
+END $$;
+
+-- Registry switch for the tick, seeded OFF: wiring is complete, activation
+-- stays the separate admin decision the spec declares.
+INSERT INTO public.job_registry (code, label_en, label_ar, cadence, is_active) VALUES
+  ('sales_readiness', 'Sales readiness (license expiry, audit seal, retention)', 'جاهزية البيع (انتهاء الترخيص وختم التدقيق والاحتفاظ)', 'hourly', false)
+ON CONFLICT (code) DO NOTHING;
+
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.protection_events TO pmis_definer;
 GRANT SELECT, INSERT, UPDATE ON public.settings TO pmis_definer;
 GRANT SELECT ON public.users, public.installation TO pmis_definer;
 GRANT SELECT, INSERT, UPDATE ON public.installation_licenses TO pmis_definer;
-GRANT SELECT, UPDATE, DELETE ON public.protection_events TO pmis_reset_owner;
+-- keep-classified evidence: the reset owner may read it for the plan check, never update or delete it.
+GRANT SELECT ON public.protection_events TO pmis_reset_owner;
 DO $$
 DECLARE f text;
 BEGIN
@@ -457,7 +532,7 @@ BEGIN
     'protection_record_event(text,text,text)', 'license_signed_state()',
     'license_gate_check(text,text)', 'license_module_allowed(text)', 'license_module_gate(text)',
     'users_protection_seat_guard()', 'installation_licenses_signed_guard()',
-    'license_import_signed(jsonb,text,text,text)', 'sales_protection_expiry_notify()',
+    'license_import_signed(jsonb,text,text,text)', 'sales_protection_expiry_notify()', 'sales_readiness_tick()',
     'protection_status_json()'] LOOP
     EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
@@ -469,7 +544,7 @@ BEGIN
       public.protection_record_event(text,text,text), public.license_module_allowed(text),
       public.license_module_gate(text), public.license_gate_check(text,text),
       public.license_import_signed(jsonb,text,text,text),
-      public.sales_protection_expiry_notify(), public.protection_status_json() TO pmis_app;
+      public.sales_protection_expiry_notify(), public.sales_readiness_tick(), public.protection_status_json() TO pmis_app;
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN REVOKE ALL ON public.protection_events FROM sham_app, pmis_app; END IF;
   END IF;
 END $$;

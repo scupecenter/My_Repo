@@ -441,3 +441,92 @@ describe("sales readiness (PMO bundle J-5)", () => {
   });
 });
 
+
+describe("sales readiness audit fixes (live database)", () => {
+  it("a forged signed-license import answers 422 and the protection event, audit row and notification persist", async () => {
+    const { startApp, superDb, adminApi } = await import("./helpers");
+    const app = await startApp();
+    const db = await superDb();
+    try {
+      const { admin, api } = await adminApi(app, db);
+      const count = async (sql: string, params: unknown[] = []) =>
+        Number((await db.query(sql, params)).rows[0].n);
+      const eventsBefore = await count(
+        "SELECT count(*) AS n FROM protection_events WHERE kind = 'license_rejected' AND actor_id = $1",
+        [admin.id],
+      );
+      const noticesBefore = await count(
+        "SELECT count(*) AS n FROM notifications WHERE kind = 'sales_license_rejected' AND user_id = $1",
+        [admin.id],
+      );
+      const res = await api.call("post", "/sales-readiness/license/import-signed", {
+        document: {
+          payload: {
+            license_id: "FORGED-3912",
+            issued_to: "Forged Import Test",
+            edition: "enterprise",
+            seat_limit: 9999,
+            modules: ["pmo"],
+            issued_at: null,
+            expires_at: null,
+            grace_days: 30,
+          },
+          signature: Buffer.from("forged-signature").toString("base64"),
+        },
+        reason: "audit fix live test: forged import must be recorded",
+      });
+      expect(res.status).toBe(422);
+      const eventsAfter = await count(
+        "SELECT count(*) AS n FROM protection_events WHERE kind = 'license_rejected' AND actor_id = $1",
+        [admin.id],
+      );
+      expect(eventsAfter).toBe(eventsBefore + 1);
+      const auditAfter = await count(
+        "SELECT count(*) AS n FROM audit_log WHERE action = 'protection_license_rejected' AND actor_id = $1",
+        [admin.id],
+      );
+      expect(auditAfter).toBeGreaterThanOrEqual(1);
+      const noticesAfter = await count(
+        "SELECT count(*) AS n FROM notifications WHERE kind = 'sales_license_rejected' AND user_id = $1",
+        [admin.id],
+      );
+      expect(noticesAfter).toBeGreaterThan(noticesBefore);
+    } finally {
+      await db.end();
+      await app.close();
+    }
+  }, 120_000);
+
+  it("refusals persist: trust re-emit, gate record, tick wiring, breached and export before/after are pinned", () => {
+    // 9967: savepoint door + re-emitted sales_update_rejected with commit:true
+    expect(svc).toContain("SAVEPOINT sales_readiness_call");
+    expect(svc).toContain("sales_update_trust_notify_reject(");
+    expect(svc).toContain("rethrowTrustRefusal");
+    expect(svc).toContain("commit: true");
+    // 9968 guard: records gate_refused in the actor context before the 403
+    const guard = src("license-module.guard.ts");
+    expect(guard).toContain("protection_record_event('gate_refused'");
+    expect(guard).toContain("applyContext");
+    expect(guard).toContain("no route carries @LicenseModule yet");
+    const sql68 = mig("9968_signed_license_protection");
+    expect(sql68).toContain("p_kind <> 'gate_refused'");
+    expect(sql68).toContain("sales_readiness_tick()");
+    expect(sql68).toContain("'sales_readiness'");
+    expect(sql68).toContain("GRANT SELECT ON public.protection_events TO pmis_reset_owner");
+    expect(sql68).not.toContain("GRANT SELECT, UPDATE, DELETE ON public.protection_events TO pmis_reset_owner");
+    // central tick wiring, no parallel engine
+    const jobs = readFileSync(join(root, "apps", "api", "src", "jobs", "jobs.service.ts"), "utf8");
+    expect(jobs).toContain("sales_readiness_tick()");
+    expect(jobs).toContain("jobEnabled('sales_readiness')");
+    // open overdue support cases read as breached
+    expect(svc).toContain("resolution_due_at < now()");
+    // audit export rows carry before/after for external checksum verification
+    expect(mig("9964_audit_export")).toContain("'before', a.before, 'after', a.after");
+    expect(schema).toContain("before: z.unknown().nullable()");
+    expect(openapi).toContain("before: { type: [object, 'null'], additionalProperties: true }");
+    // mock for the module-allowed read
+    const handlers = readFileSync(
+      join(root, "apps", "web", "src", "mocks", "handlers.settings.ts"), "utf8");
+    expect(handlers).toContain("/sales-readiness/entitlements/module/:module");
+  });
+});

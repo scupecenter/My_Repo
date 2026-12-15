@@ -9,9 +9,11 @@ import { SalesReadinessService } from "./sales-readiness.service";
  * service); writes go through the guarded database writers (admin.settings edit for all regions,
  * reason, audited). License revoke and restore request additionally require a fresh step-up
  * (401 step_up_required otherwise). The license key is hashed in the service; the key itself never
- * reaches the database. Nothing here gates on the PMO type, and nothing here activates JOBS, SMTP or
- * VAPID: the seal and retention ticks stay dormant until those are activated in the isolated test
- * environment by a separate decision.
+ * reaches the database. Nothing here gates on the PMO type, and nothing here activates SMTP or
+ * VAPID: the expiry/seal/retention tick is wired into the central hourly job step
+ * (sales_readiness_tick, 9968) behind its registry switch, seeded OFF until an admin
+ * activates it by the separate decision the spec declares. No route carries
+ * @LicenseModule yet (declared decision, see license-module.guard.ts).
  */
 @Controller("sales-readiness")
 export class SalesReadinessController {
