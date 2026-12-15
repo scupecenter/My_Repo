@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PrismaService } from '../prisma/prisma.service';
+import { DbService } from '../db/db.service';
 import { AccessService } from '../access/access.service';
 import { z } from 'zod';
 
@@ -40,19 +40,19 @@ export const stateKindColoursSchema = z.object({
 @Injectable()
 export class StateKindColoursService {
   constructor(
-    private readonly prisma: PrismaService,
+    private readonly db: DbService,
     private readonly access: AccessService,
   ) {}
 
   async get() {
-    const rows = await this.prisma.$queryRaw<{ json: unknown }[]>`
+    const rows = await this.db.tx.$queryRaw<{ json: unknown }[]>`
       SELECT public.state_kind_colours_json() AS json`;
     return rows[0]?.json;
   }
 
   async save(input: z.infer<typeof stateKindColoursSchema>, user: { id: string }) {
-    this.access.requireAdmin('admin.settings', 'edit');
-    const rows = await this.prisma.$queryRaw<{ json: unknown }[]>`
+    await this.access.requireAdmin('admin.settings', 'edit');
+    const rows = await this.db.tx.$queryRaw<{ json: unknown }[]>`
       SELECT public.admin_save_state_kind_colours(
         ${JSON.stringify(input.colours)}::jsonb, ${input.reason}, ${input.version}) AS json`;
     return rows[0]?.json;
