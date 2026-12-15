@@ -11,7 +11,7 @@ import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
 
 /** The system version shown to signed-in users (the post-login splash and the settings screen). Keep in sync with contracts/openapi.yaml info.version. */
-export const SYSTEM_VERSION = '0.15.12226';
+export const SYSTEM_VERSION = '0.15.12230';
 
 /** A support link under the sign-in form (0197). http(s) or mailto only; the label shows in both languages. */
 const supportLink = z.object({

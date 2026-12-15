@@ -524,7 +524,7 @@ const clientSetupView = () => ({
   can_edit: isAdmin(),
 });
 
-// 12226: standard system footer. Sham/year are derived, never stored in the mock state.
+// 12230: standard system footer. Sham/year are derived, never stored in the mock state.
 const FOOTER_KEYS = ['terms', 'privacy', 'security', 'support', 'documentation', 'status', 'cookies', 'do_not_share'] as const;
 const footerLink = () => ({ visible: true, url: '', title_en: '', title_ar: '', body_en: '', body_ar: '' });
 const systemFooter = {
@@ -536,7 +536,7 @@ const systemFooter = {
   updated_by: null as { id: string; display_name: string; employee_id: string | null } | null,
 };
 const systemFooterView = (publicOnly = false) => ({
-  identifier: 'Sham', year: new Date().getFullYear(), system_version: '0.15.12226',
+  identifier: 'Sham', year: new Date().getFullYear(), system_version: '0.15.12230',
   responsible_entity_en: systemFooter.responsible_entity_en, responsible_entity_ar: systemFooter.responsible_entity_ar,
   contact_email: systemFooter.contact_email, contact_url: systemFooter.contact_url,
   jurisdiction_en: systemFooter.jurisdiction_en, jurisdiction_ar: systemFooter.jurisdiction_ar, effective_date: systemFooter.effective_date,
@@ -548,7 +548,7 @@ const systemFooterView = (publicOnly = false) => ({
 
 /** 0.15.97: the login page settings with the system version (shown to signed-in users only). */
 const CARD_FIELDS = CARD_KEYS;
-const loginPageView = () => ({ ...loginPage(), bg_slots: loginBgSlots(), server_version: '0.15.12226', can_edit: isAdmin() });
+const loginPageView = () => ({ ...loginPage(), bg_slots: loginBgSlots(), server_version: '0.15.12230', can_edit: isAdmin() });
 const NL = () => (C().navLayout ??= initCfg().navLayout);
 const navView = () => {
   const c = NL();

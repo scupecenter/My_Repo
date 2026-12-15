@@ -7,7 +7,7 @@ import { AuthToolbar } from '@/components/AuthShell';
 import { SystemFooter } from '@/components/SystemFooter';
 import { defaultSystemFooter, footerKeyFromRoute, safeFooterUrl, systemFooterNotice } from '@/lib/systemFooter';
 
-/** One built-in footer page (12226): Terms, Privacy, Security, Support, Documentation, Status,
+/** One built-in footer page (12230): Terms, Privacy, Security, Support, Documentation, Status,
  * Cookie preferences, or Do not share my personal information. Admin text replaces the standard
  * bilingual default for that page; Sham and the year stay fixed. */
 export function SystemFooterPage() {

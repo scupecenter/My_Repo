@@ -1,5 +1,5 @@
--- 12226: standard system footer (contract 0.15.12226), Settings > Client Setup > System footer.
--- Mirror: db/sql/12226_system_footer.sql (kept byte-identical).
+-- 12230: standard system footer (contract 0.15.12230), Settings > Client Setup > System footer.
+-- Mirror: db/sql/12230_system_footer.sql (kept byte-identical).
 --
 -- The footer always reads: © {current year} Sham. Sham is the fixed identifier and is deliberately
 -- not a setting; the year is derived at read/render time and is not stored. Neither can be changed
@@ -42,7 +42,7 @@ $$;
 
 INSERT INTO settings (key, value, description, updated_at)
 VALUES ('system.footer', public.system_footer_default(),
-        '12226: standard system footer of Settings > Client Setup. Sham and the current year are fixed and are not stored here. Changed only through admin_set_system_footer.',
+        '12230: standard system footer of Settings > Client Setup. Sham and the current year are fixed and are not stored here. Changed only through admin_set_system_footer.',
         now())
 ON CONFLICT (key) DO NOTHING;
 
@@ -196,7 +196,7 @@ BEGIN
   PERFORM public.calc_require_reason(p_reason);
   clean := public.system_footer_clean(p_value, true);
   INSERT INTO public.settings (key, value, description, updated_at)
-  VALUES ('system.footer', clean, '12226: standard system footer. Sham and the current year are fixed and are not stored here. Changed only through admin_set_system_footer.', now())
+  VALUES ('system.footer', clean, '12230: standard system footer. Sham and the current year are fixed and are not stored here. Changed only through admin_set_system_footer.', now())
   ON CONFLICT (key) DO NOTHING;
   PERFORM 1 FROM public.settings WHERE key = 'system.footer' FOR UPDATE;
   IF p_version IS NOT NULL AND p_version <> public.settings_etag('system.footer') THEN PERFORM public.wf_err('precondition_failed'); END IF;
@@ -214,7 +214,7 @@ INSERT INTO public.settings_registry
   (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
   ('system.footer', 'client-setup', 'object', public.system_footer_default(), 'admin_set_system_footer', '/settings/client-setup/footer',
    'Standard system footer: fixed Sham notice with the current year, legal/support/status links, built-in pages, and bilingual custom text. Sham and the year are not settings.',
-   'system footer (12226): guarded setting declared with its complete seed default', now(), ARRAY['global'],
+   'system footer (12230): guarded setting declared with its complete seed default', now(), ARRAY['global'],
    '{"required_keys":["responsible_entity_en","responsible_entity_ar","contact_email","contact_url","jurisdiction_en","jurisdiction_ar","effective_date","show_on_login","show_in_settings","show_in_reports","links"]}'::jsonb,
    '{"control":"json","section":"client-setup/footer","label_en":"System footer","label_ar":"تذييل النظام","order":102}'::jsonb,
    '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb,
@@ -236,6 +236,6 @@ END $$;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('system_footer_applied', 'workflow', NULL,
-        jsonb_build_object('migration', 12226, 'setting', 'system.footer', 'identifier', 'Sham',
+        jsonb_build_object('migration', 12230, 'setting', 'system.footer', 'identifier', 'Sham',
           'links', jsonb_build_array('terms','privacy','security','support','documentation','status','cookies','do_not_share')),
-        'Standard system footer with fixed Sham notice and current year (migration 12226).');
+        'Standard system footer with fixed Sham notice and current year (migration 12230).');

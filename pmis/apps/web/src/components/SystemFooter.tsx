@@ -6,7 +6,7 @@ import { defaultSystemFooter, footerLinkHref, safeFooterUrl, systemFooterNotice 
 export type SystemFooterSurface = 'login' | 'settings' | 'reports';
 
 /**
- * The one standard system footer (12226): © {current year} Sham, the eight legal/support links,
+ * The one standard system footer (12230): © {current year} Sham, the eight legal/support links,
  * and the system version. Sham and the year are fixed in code; settings only choose the responsible
  * entity, contact details, surfaces, link visibility, external https URLs, and page text.
  */

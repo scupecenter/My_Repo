@@ -71,7 +71,7 @@ describe('Client Setup', () => {
     await waitFor(async () => expect((await api.get<SystemFooter>('/settings/client-setup/footer')).responsible_entity_en).toBe('Example Telecom'));
     const now = await api.get<SystemFooter>('/settings/client-setup/footer');
     const { identifier, year, system_version, updated_at, updated_by, can_edit, version, ...input } = now;
-    expect(identifier).toBe('Sham'); expect(year).toBe(new Date().getFullYear()); expect(system_version).toBe('0.15.12226');
+    expect(identifier).toBe('Sham'); expect(year).toBe(new Date().getFullYear()); expect(system_version).toBe('0.15.12230');
     await expect(api.put('/settings/client-setup/footer', { version, body: { ...input, identifier: 'Other', year: 2000, reason: 'Standard footer 2026-12-15' } })).rejects.toBeTruthy();
     await api.put('/settings/client-setup/footer', { version, body: { ...input, responsible_entity_en: '', reason: 'Standard footer 2026-12-15' } });
   });

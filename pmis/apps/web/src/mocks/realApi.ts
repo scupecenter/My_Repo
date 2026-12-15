@@ -672,7 +672,7 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/client-setup/trial'],
   ['get', '/settings/client-setup/trial/status'],
   ['get', '/ui/public/client-branding'],
-  // Contract 0.15.12226 (migration 12226; apps/api: settings): the standard system footer.
+  // Contract 0.15.12230 (migration 12230; apps/api: settings): the standard system footer.
   ['get', '/settings/client-setup/footer'],
   ['put', '/settings/client-setup/footer'],
   ['get', '/ui/public/system-footer'],

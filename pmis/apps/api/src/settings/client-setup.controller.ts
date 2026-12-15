@@ -5,7 +5,7 @@ import { Auth, Public } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
 import { ClientBrandingPublicDto, ClientSetupDto, ClientSetupService, ClientTrialDto, SystemFooterDto } from './client-setup.service';
 
-/** Contract `settings` (0.15.10860, migration 10860; footer 0.15.12226, migration 12226): Settings > Client Setup. */
+/** Contract `settings` (0.15.10860, migration 10860; footer 0.15.12230, migration 12230): Settings > Client Setup. */
 @Controller('settings/client-setup')
 export class ClientSetupController {
   constructor(private readonly svc: ClientSetupService) {}
@@ -65,7 +65,7 @@ export class ClientBrandingPublicController {
     return r;
   }
 
-  /** 12226: the standard footer for sign-in and the built-in legal pages. Sham/year are fixed. */
+  /** 12230: the standard footer for sign-in and the built-in legal pages. Sham/year are fixed. */
   @Public()
   @Get('system-footer')
   async systemFooter(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<SystemFooterDto> {

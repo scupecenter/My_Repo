@@ -1,4 +1,4 @@
-# Client Setup — client branding, the trial period, and the system footer (migrations 10860 and 12226, contracts 0.15.10860 and 0.15.12226)
+# Client Setup — client branding, the trial period, and the system footer (migrations 10860 and 12230, contracts 0.15.10860 and 0.15.12230)
 
 Settings > **Client Setup** («إعداد العميل») is the one section for everything client-related at installation, first in
 Settings and never hidden behind Advanced. Its sections: **Client branding**, **Trial period**, and **System footer** here; migration/import
@@ -37,7 +37,7 @@ Settings keys `client.branding` and `client.trial`, guarded like the other ident
 key, role or grant change beyond the function EXECUTE grants.
 
 
-## System footer (migration 12226, contract 0.15.12226)
+## System footer (migration 12230, contract 0.15.12230)
 
 The standard footer always reads **© {current year} Sham**. Sham is the fixed identifier and the year is derived at
 render/read time; neither is stored in settings and neither can be changed through Settings, the API, or the

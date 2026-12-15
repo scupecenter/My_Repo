@@ -13,7 +13,7 @@ describe('SystemFooter', () => {
     for (const key of SYSTEM_FOOTER_LINK_KEYS) expect(await screen.findByTestId(`system-footer-${key}`)).toBeInTheDocument();
     expect(screen.getByTestId('system-footer-terms')).toHaveAttribute('href', '/legal/terms');
     expect(screen.getByTestId('system-footer-do_not_share')).toHaveAttribute('href', '/legal/do-not-share');
-    expect(await screen.findByTestId('system-footer-version')).toHaveTextContent('0.15.12226');
+    expect(await screen.findByTestId('system-footer-version')).toHaveTextContent('0.15.12230');
     expect(screen.getByTestId('system-footer-version')).toHaveAttribute('href', '/legal/version');
   });
 
@@ -28,7 +28,7 @@ describe('SystemFooter', () => {
   it('opens the system version, live general status, and documentation guide link', async () => {
     const first = renderApp(<Routes><Route path="/legal/:key" element={<SystemFooterPage />} /></Routes>, { route: '/legal/version' });
     expect(await screen.findByTestId('system-footer-page')).toHaveAttribute('data-key', 'version');
-    expect(await screen.findByText(/0\.15\.12226/)).toBeInTheDocument();
+    expect(await screen.findByText(/0\.15\.12230/)).toBeInTheDocument();
     first.unmount();
     const second = renderApp(<Routes><Route path="/legal/:key" element={<SystemFooterPage />} /></Routes>, { route: '/legal/status' });
     expect(await screen.findByTestId('system-footer-live-status')).toHaveTextContent(/available/i);

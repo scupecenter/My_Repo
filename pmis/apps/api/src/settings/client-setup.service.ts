@@ -13,7 +13,7 @@ import type { UiAssetDto } from './ui-identity.service';
 import { SYSTEM_VERSION } from './login-page.service';
 
 /**
- * Settings, Client Setup (migration 10860, contract 0.15.10860; system footer migration 12226, contract 0.15.12226):
+ * Settings, Client Setup (migration 10860, contract 0.15.10860; system footer migration 12230, contract 0.15.12230):
  * the one section for everything client-related at installation.
  * Client branding (white-label) and the trial period are admin settings, off by default; nothing activates by itself. Branding is the
  * display layer only (client name, colours, surfaces); the logo stays the workspace logo of the identity (0243) and the design themes

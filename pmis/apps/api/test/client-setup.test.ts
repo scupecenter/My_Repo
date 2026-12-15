@@ -7,7 +7,7 @@ import { G } from './reg-helpers';
 import { actor, plainAdmin, type Actor } from './wf-helpers';
 
 /**
- * Settings, Client Setup (migration 10860, contract 0.15.10860; footer migration 12226, contract 0.15.12226):
+ * Settings, Client Setup (migration 10860, contract 0.15.10860; footer migration 12230, contract 0.15.12230):
  * client branding (white-label), the trial period, and the standard system footer,
  * both admin settings off by default. GET /settings/client-setup, PUT branding/trial (reason, step-up, If-Match, audited),
  * GET trial/status and the public GET /ui/public/client-branding. The suite puts both settings back to off at the end.
@@ -173,12 +173,12 @@ describe('Client Setup (10860)', () => {
   it('the standard footer defaults to fixed Sham, current year, eight links, and the system version', async () => {
     const a = await readFooter(admin);
     expect(a.status).toBe(200);
-    expect(a.body).toMatchObject({ identifier: 'Sham', year: new Date().getFullYear(), system_version: '0.15.12226', can_edit: true });
+    expect(a.body).toMatchObject({ identifier: 'Sham', year: new Date().getFullYear(), system_version: '0.15.12230', can_edit: true });
     expect(Object.keys(a.body.links).sort()).toEqual(['cookies', 'do_not_share', 'documentation', 'privacy', 'security', 'status', 'support', 'terms']);
     expect((await readFooter(plain)).status).toBe(403);
     const pub = await plain.api.call('get', '/ui/public/system-footer');
     expect(pub.status).toBe(200);
-    expect(pub.body).toMatchObject({ identifier: 'Sham', year: new Date().getFullYear(), system_version: '0.15.12226' });
+    expect(pub.body).toMatchObject({ identifier: 'Sham', year: new Date().getFullYear(), system_version: '0.15.12230' });
     expect(Object.keys(pub.body.links)).toHaveLength(8);
     const reg = await q<{ n: number }>(db, `SELECT count(*)::int AS n FROM settings_registry WHERE key = 'system.footer' AND owner_door = 'admin_set_system_footer'`);
     expect(reg[0]?.n).toBe(1);

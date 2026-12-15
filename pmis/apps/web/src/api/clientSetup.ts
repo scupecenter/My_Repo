@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from './client';
 import type { UiAsset } from './types';
 
-/** 0.15.10860 (migration 10860): Settings > Client Setup. Footer: 0.15.12226 (migration 12226). */
+/** 0.15.10860 (migration 10860): Settings > Client Setup. Footer: 0.15.12230 (migration 12230). */
 interface ClientBranding {
   enabled: boolean; client_name: string; short_name: string; primary_color: string; accent_color: string;
   show_on_login: boolean; show_in_app: boolean; show_in_reports: boolean; show_in_emails: boolean;
