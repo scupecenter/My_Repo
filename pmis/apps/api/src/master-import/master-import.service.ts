@@ -17,15 +17,17 @@ import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { StorageService, newObjectKey } from '../documents/storage.service';
 import { SiteLocksService } from '../sites/site-locks.service';
-import { TaskViewService } from '../workflow/task-view.service';
+import { TaskViewService } from '../documents/task-view.service';
 import { ImportJobsService } from '../templates/import-jobs.service';
 import { UPLOAD_ASYNC_FACTOR } from '../templates/import.service';
-import { TPL_SHEET } from '../templates/templates.service';
-import type { UploadedFile } from '../templates/upload.interceptor';
-import { guardXlsx, normalizeSpreadsheetPrefixes } from '../templates/xlsx-guard';
+import { TPL_SHEET } from '../common/template-sheets';
+import type { UploadedFile } from '../imports/upload.interceptor';
+import { normalizeSpreadsheetPrefixes } from '../imports/xlsx-guard';
+import { guardedWorkbookSource } from '../imports/import-runner';
 import { OoxmlError, OoxmlWorkbook, SheetCell, masterHeaders } from './ooxml-reader';
+import { readFreeLayout } from './free-layout';
 import { RegisterSheets, RegisterTemplate, loadRegisterMaps, withHeaderAliases, readRegisterSheets, registerSheetNames } from './register-sheets';
-import { limit } from '../ops/ops-limits';
+import { limit } from '../common/ops-limits';
 
 /**
  * Q1 and Q211: the admin-only legacy import of the real Site Master (no `_tpl`) and the comparison report.
@@ -74,7 +76,7 @@ interface CreateSitesOffer { allowed: boolean; admin: boolean; regions: number[]
 
 interface DiffRow {
   id: string; ord: number; sheet: string; row_no: number | null; source_ref: string | null; site_code: string | null; site_id: string | null; region_id: number | null;
-  master_col: string | null; header: string | null; field: string | null; master_value: string | null; pmis_value: string | null; kind: string; reason: string; applicable: boolean;
+  master_col: string | null; header: string | null; field: string | null; master_value: string | null; sham_value: string | null; kind: string; reason: string; applicable: boolean;
   resolution: string; resolution_note: string | null; resolved_by: string | null; resolved_at: Date | null;
 }
 
@@ -128,21 +130,33 @@ export class MasterImportService {
     if (!file || file.size === 0) throw problems.validation([{ path: '/file', code: 'required', message: 'Send the Site Master as the form field "file".' }]);
     const sha = sha256(file.buffer);
     const ctx: Record<string, unknown> = { file_name: file.originalname.slice(0, 200), size: file.size, sha256: sha };
-    const guard = guardXlsx(file.originalname, file.buffer);
-    if (!guard.ok) return this.reject(auth, requestId, guard.reason ?? 'not_xlsx', guard.detail ?? 'The file is not accepted.', ctx);
-
-    // a file with prefixed SpreadsheetML is rewritten to the plain form, and the rewrite passes the same guard before it is read
-    const repacked = normalizeSpreadsheetPrefixes(file.buffer);
-    const source = repacked && guardXlsx(file.originalname, repacked).ok ? repacked : file.buffer;
+    // One import runner (10900): the shared guarded source (guard, then the prefixed-SpreadsheetML rewrite
+    // through the same guard); the Master keeps its own OOXML reader and refusal door.
+    const source = await guardedWorkbookSource(file, (code, detail) => this.reject(auth, requestId, code, detail, ctx), {
+      guardFallback: 'The file is not accepted.', repack: normalizeSpreadsheetPrefixes,
+    });
     let wb: OoxmlWorkbook;
     try {
       wb = new OoxmlWorkbook(source, ['Master', 'Setting']);
     } catch (e) {
-      if (e instanceof OoxmlError) return this.reject(auth, requestId, 'not_xlsx', 'The file could not be read as an Excel workbook.', ctx);
+      if (e instanceof OoxmlError) return this.reject(auth, requestId, 'not_xlsx', 'The file could not be read as a spreadsheet workbook.', ctx);
       throw e;
     }
     if (wb.sheetNames.includes(TPL_SHEET)) {
       return this.reject(auth, requestId, 'is_pmis_template', 'This file is a template issued by Sham PMIS (it has the _tpl sheet): upload it on the Templates page. The legacy path is for the real Master only.', ctx);
+    }
+    if (!wb.sheetNames.includes('Master')) {
+      // DI-6 free-layout reader: name the tables this file actually holds, so
+      // the refusal tells the sender what was found instead of a bare no.
+      const free = readFreeLayout(file.originalname, file.buffer);
+      const found = free.ok
+        ? free.sheets.flatMap((s) => s.tables.map((tb) => `${s.name} row ${tb.header_row} (${tb.columns.length} columns, ${tb.rows.length} rows)`))
+        : [];
+      return this.reject(auth, requestId, 'not_a_master',
+        found.length > 0
+          ? `The file has no Master sheet. Free-layout tables found: ${found.join('; ')}. Upload it through the free-layout intake, or send the Site Master.`
+          : 'The file has no Master sheet and no readable free-layout table. Send the Site Master.',
+        ctx);
     }
     const master = wb.sheet('Master', limit('master_import.max_rows') + 10);
     const headers = master ? masterHeaders(master) : [];
@@ -340,7 +354,7 @@ export class MasterImportService {
     if (cursor && !/^[0-9]{1,9}$/.test(cursor[0] as string)) throw problems.badRequest('The cursor is not valid.');
     const rows = await this.db.tx.$queryRaw<DiffRow[]>(Prisma.sql`
       SELECT d.id::text AS id, d.ord, d.sheet, d.row_no, d.source_ref, d.site_code, d.site_id::text AS site_id, d.region_id, d.master_col, d.header, d.field, d.master_value,
-        d.pmis_value, d.kind, d.reason, d.applicable, d.resolution, d.resolution_note, d.resolved_by::text AS resolved_by, d.resolved_at
+        d.sham_value, d.kind, d.reason, d.applicable, d.resolution, d.resolution_note, d.resolved_by::text AS resolved_by, d.resolved_at
       FROM master_reconciliation_diffs d WHERE ${this.diffWhere(id, q)} ${cursor ? Prisma.sql`AND d.ord > ${Number(cursor[0])}::int` : Prisma.empty}
       ORDER BY d.ord LIMIT ${limit + 1}`);
     const page = rows.slice(0, limit);
@@ -352,7 +366,7 @@ export class MasterImportService {
     const refs = await this.view.userRefs([...new Set(rows.map((r) => r.resolved_by).filter((x): x is string => !!x))]);
     return rows.map((r) => ({
       id: r.id, sheet: r.sheet, row_no: r.row_no, source_ref: r.source_ref, site_code: r.site_code, site_id: r.site_id, region_id: r.region_id, master_col: r.master_col,
-      header: r.header, field: r.field, master_value: r.master_value, pmis_value: r.pmis_value, kind: r.kind, reason: r.reason, applicable: r.applicable,
+      header: r.header, field: r.field, master_value: r.master_value, sham_value: r.sham_value, kind: r.kind, reason: r.reason, applicable: r.applicable,
       resolution: r.resolution, resolution_note: r.resolution_note, resolved_by: r.resolved_by ? refs.get(r.resolved_by) ?? { id: r.resolved_by } : null, resolved_at: r.resolved_at,
     }));
   }
@@ -455,10 +469,9 @@ export class MasterImportService {
       await this.syslog.write('warn', 'legacy Master import: the stored file does not match its run', { run_id: id }, auth.user.id, undefined, 'master-import');
       throw new ProblemException(409, 'invalid_transition', { detail: 'The stored file does not match this run: upload the Master again.' });
     }
-    const guard = guardXlsx(fileName, buf);
-    if (!guard.ok) throw new ProblemException(422, 'template_rejected', { detail: guard.detail ?? 'The file is not accepted.', extra: { reason: guard.reason ?? 'not_xlsx' } });
-    const repacked = normalizeSpreadsheetPrefixes(buf);
-    const source = repacked && guardXlsx(fileName, repacked).ok ? repacked : buf;
+    const source = await guardedWorkbookSource({ originalname: fileName, buffer: buf }, async (code, detail) => {
+      throw new ProblemException(422, 'template_rejected', { detail, extra: { reason: code } });
+    }, { guardFallback: 'The file is not accepted.', repack: normalizeSpreadsheetPrefixes });
     const aliasRows = await this.db.tx.$queryRaw<{ register: string; template_header: string; label: string }[]>(Prisma.sql`
       SELECT register, template_header, label FROM register_header_aliases WHERE is_active ORDER BY register, label`);
     const maps = withHeaderAliases(loadRegisterMaps(), aliasRows);
@@ -469,7 +482,7 @@ export class MasterImportService {
     try {
       wb = new OoxmlWorkbook(source, registerSheetNames(maps));
     } catch (e) {
-      if (e instanceof OoxmlError) throw new ProblemException(422, 'template_rejected', { detail: 'The file could not be read as an Excel workbook.', extra: { reason: 'not_xlsx' } });
+      if (e instanceof OoxmlError) throw new ProblemException(422, 'template_rejected', { detail: 'The file could not be read as a spreadsheet workbook.', extra: { reason: 'not_xlsx' } });
       throw e;
     }
     return { file_sha256: sha, ...readRegisterSheets(wb, maps, new Map(tpl.map((t) => [t.template_id, t])), limit('register_import.max_rows')) };
@@ -482,7 +495,7 @@ export class MasterImportService {
     await this.call<Record<string, unknown>>(auth, Prisma.sql`SELECT mi_resolve_diff(${id}::uuid, ${body.resolution}::text, ${body.note ?? null}::text) AS r`);
     const rows = await this.db.tx.$queryRaw<DiffRow[]>(Prisma.sql`
       SELECT d.id::text AS id, d.ord, d.sheet, d.row_no, d.source_ref, d.site_code, d.site_id::text AS site_id, d.region_id, d.master_col, d.header, d.field, d.master_value,
-        d.pmis_value, d.kind, d.reason, d.applicable, d.resolution, d.resolution_note, d.resolved_by::text AS resolved_by, d.resolved_at
+        d.sham_value, d.kind, d.reason, d.applicable, d.resolution, d.resolution_note, d.resolved_by::text AS resolved_by, d.resolved_at
       FROM master_reconciliation_diffs d WHERE d.id = ${id}::uuid`);
     if (!rows[0]) throw problems.notFound();
     return (await this.diffDtos(rows))[0] as Record<string, unknown>;
@@ -505,7 +518,7 @@ export class MasterImportService {
     const run = await this.getRun(auth, id);
     const rows = await this.db.tx.$queryRaw<DiffRow[]>(Prisma.sql`
       SELECT d.id::text AS id, d.ord, d.sheet, d.row_no, d.source_ref, d.site_code, d.site_id::text AS site_id, d.region_id, d.master_col, d.header, d.field, d.master_value,
-        d.pmis_value, d.kind, d.reason, d.applicable, d.resolution, d.resolution_note, d.resolved_by::text AS resolved_by, d.resolved_at
+        d.sham_value, d.kind, d.reason, d.applicable, d.resolution, d.resolution_note, d.resolved_by::text AS resolved_by, d.resolved_at
       FROM master_reconciliation_diffs d WHERE ${this.diffWhere(id, q)} ORDER BY d.ord LIMIT 200000`);
     const dtos = await this.diffDtos(rows);
     const regions = new Map((await this.db.tx.$queryRaw<{ id: number; name_en: string }[]>(Prisma.sql`SELECT id, name_en FROM regions`)).map((r) => [r.id, r.name_en]));
@@ -525,7 +538,7 @@ export class MasterImportService {
     for (const d of dtos) {
       ws.addRow({
         site: txt(d.site_code), region: d.region_id ? regions.get(d.region_id as number) ?? null : null, src: txt(d.source_ref), col: txt(d.master_col), field: txt(d.header),
-        pfield: txt(d.field), mv: txt(d.master_value), pv: txt(d.pmis_value), kind: txt(d.kind), reason: txt(d.reason), appl: d.applicable ? 'yes' : 'no', res: txt(d.resolution),
+        pfield: txt(d.field), mv: txt(d.master_value), pv: txt(d.sham_value), kind: txt(d.kind), reason: txt(d.reason), appl: d.applicable ? 'yes' : 'no', res: txt(d.resolution),
         note: txt(d.resolution_note), by: txt((d.resolved_by as { display_name?: string } | null)?.display_name), at: d.resolved_at ? (d.resolved_at as Date).toISOString() : null,
       });
     }

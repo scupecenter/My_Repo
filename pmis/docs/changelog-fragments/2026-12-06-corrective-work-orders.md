@@ -1,4 +1,13 @@
-## 2026-12-06: سجل أوامر العمل التصحيحية (FT2-02، ترحيل 8102)
-**جديد**
-- سجل «أوامر العمل التصحيحية»: بلاغ (عطل/تفتيش/عيب/إنذار) يُفرز ويُسند مع أولوية وتاريخ استحقاق SLA، ويُغلق بدليل إغلاق وتاريخ، مع تتبع التكرار والتكلفة (قطع وعمالة). مرتبط بسجلي الجودة والمقاولين، وقائمته منبثقة من الإعدادات، وتنبيه الاستحقاق على رادار الانتهاء، وقالب رفع/تنزيل جاهز.
-- يظهر في القائمة الجانبية ضمن السجلات، ويعمل بمحرك السجلات نفسه (مستويا اعتماد، تدقيق، نطاق مناطق، مصفوفة الصلاحيات) دون أي صلاحية جديدة.
+# أوامر العمل الميدانية ومقاول الباطن وقبول ESAR (8102)
+
+- أوامر عمل ميدانية من الإسناد للإغلاق بالأدلة والتحقق المستقل وSLA، مرتبطة بالموقع والمهمة والجودة والمواد.
+- مقاول باطن صريح بسلسلة تعاقد واعتماد وشروط إحالة، وقبول ESAR لكل أمر عمل بقابل مستقل.
+- ربط العقد وPR/PO والميزانية والمطالبات والدفعات والفواتير؛ الدفع لا يتجاوز المطالبة ولا الميزانية.
+- ملخص لوحة/تقارير حي ومسودة AI/Ask فقط (معطلة افتراضيًا)، إشعارات مركزية عبر رادار SLA، ودعم جوال ميداني دون اتصال.
+
+# Field work orders, subcontractor chain and ESAR acceptance (8102)
+
+- Field work orders from assignment to evidence closure with independent verification and SLA, linked to site, task, quality and materials.
+- Explicit subcontractor with contract chain, approval and flow-down terms; ESAR acceptance per work order by an independent acceptor.
+- Contract, PR/PO, budget, claims, payments and invoice links; paid never exceeds claimed or budget.
+- Live dashboard/report summary and AI/Ask draft only (off by default), central SLA-radar notifications, field mobile offline support.

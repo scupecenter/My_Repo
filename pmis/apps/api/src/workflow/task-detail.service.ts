@@ -8,7 +8,7 @@ import { DbService } from '../db/db.service';
 import { DocumentFileDto, DocumentSlotDto, DocumentsService } from '../documents/documents.service';
 import { blockingPhotoGaps, photoGapLabels } from '../documents/photo-send-gate';
 import { OverrideDto, OverrideJson, overrideDtos } from './override-dto';
-import { LevelCode, TaskRow, TaskSummaryDto, TaskViewService, UserRefDto, levelCode, taskSelect } from './task-view.service';
+import { LevelCode, TaskRow, TaskSummaryDto, TaskViewService, UserRefDto, levelCode, taskSelect } from '../documents/task-view.service';
 
 export interface AllowedActionDto {
   action: string;
