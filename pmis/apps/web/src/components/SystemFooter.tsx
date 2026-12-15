@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { SYSTEM_FOOTER_LINK_KEYS, useSystemFooterPublic, type SystemFooterLinkKey } from '@/api/clientSetup';
 import { defaultSystemFooter, footerLinkHref, safeFooterUrl, systemFooterNotice } from '@/lib/systemFooter';
 
-export type SystemFooterSurface = 'login' | 'settings' | 'reports';
+type SystemFooterSurface = 'login' | 'settings' | 'reports';
 
 /**
  * The one standard system footer (12230): © {current year} Sham, the eight legal/support links,

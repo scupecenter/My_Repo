@@ -210,6 +210,12 @@ BEGIN
 END $$;
 
 -- Central settings registry declaration (9639): one row, global scope, owner door and screen.
+-- Guarded: migration folders run in name order, so 12230 replays before the registry (9639)
+-- on a fresh install; 9960 declares the key there, and on an existing install this insert runs.
+DO $$
+BEGIN
+  IF to_regclass('public.settings_registry') IS NOT NULL THEN
+    EXECUTE $reg$
 INSERT INTO public.settings_registry
   (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
   ('system.footer', 'client-setup', 'object', public.system_footer_default(), 'admin_set_system_footer', '/settings/client-setup/footer',
@@ -220,6 +226,9 @@ INSERT INTO public.settings_registry
    '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb,
    '[{"surface":"web","route":"/login","en":"Sign-in footer","ar":"تذييل الدخول"},{"surface":"web","route":"/admin/settings/client-setup/footer","en":"Footer settings","ar":"إعدادات التذييل"},{"surface":"web","route":"/reports","en":"Reports and print footer","ar":"تذييل التقارير والطباعة"}]'::jsonb)
 ON CONFLICT (key) DO NOTHING;
+    $reg$;
+  END IF;
+END $$;
 
 DO $$
 DECLARE f text;

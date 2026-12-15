@@ -1,7 +1,7 @@
 import { SYSTEM_FOOTER_LINK_KEYS, type SystemFooter, type SystemFooterLink, type SystemFooterLinkKey } from '@/api/clientSetup';
 
 /** Fixed footer identity (12230): never read from settings, branding, or the API response. */
-export const SYSTEM_FOOTER_IDENTIFIER = 'Sham' as const;
+const SYSTEM_FOOTER_IDENTIFIER = 'Sham' as const;
 export const systemFooterYear = (now = new Date()): number => now.getFullYear();
 export const systemFooterNotice = (now = new Date()): string => `© ${systemFooterYear(now)} ${SYSTEM_FOOTER_IDENTIFIER}`;
 

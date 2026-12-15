@@ -280,6 +280,7 @@ historical exceptions so the gate can run on any tree.
 | 9957 | attendance_field_link | #3030 |
 | 9958 | pmo_value_control_registry_guard | #3915 (renumbered from 9948 on 2026-12-15) |
 | 9959 | settings_registry_pmo_exports | #3866 (renumbered from 9957, attendance_field_link keeper) |
+| 9960 | client_setup_registry_guard | #4024 |
 | 10810 | report_designs | #3962/#4015 |
 | 10900 | engine_unification_g | #2145 |
 | 10946 | launch_scenario_pack | #3873 |
@@ -326,4 +327,5 @@ historical exceptions so the gate can run on any tree.
 | 12224 | initiation_communications_persisted | #3889 |
 | 12225 | notification_transport_settings | #3889 |
 | 12226 | pmo_competing_decision_rights | #3916 |
+| 12230 | system_footer | #4024 |
 | 9799 | rollout_one_plan | #3916 |
