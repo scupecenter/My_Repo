@@ -1,4 +1,4 @@
-import { EvidenceDot, type EvidenceDotData } from "./EvidenceDot";
+import { EvidenceDot } from "./EvidenceDot";
 import { Fragment, useEffect, useRef, useState, type ClipboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import type { SiteMasterMenuItem } from "@/api/siteMaster";
