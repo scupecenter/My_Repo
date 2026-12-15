@@ -2,7 +2,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { q } from './calc-helpers';
-import { startApp, superDb } from './helpers';
+import { startApp, superDbFor } from './helpers';
 import { G } from './reg-helpers';
 import { Actor, actor } from './wf-helpers';
 
@@ -23,10 +23,11 @@ const setAccess = (mode: string) => db.query(`UPDATE settings SET value = jsonb_
 const MISSING = '00000000-0000-4000-8000-000000000000';
 
 beforeAll(async () => {
-  app = await startApp();
-  db = await superDb();
-  owner = await actor(app, db, { level: 'view', grants: [...G('ai', 'view'), ...G('sites', 'view')], regions: [5], modules: null });
-  other = await actor(app, db, { level: 'view', grants: [...G('ai', 'view'), ...G('sites', 'view')], regions: [5], modules: null });
+  app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_AI as string });
+  db = await superDbFor('AI');
+  await db.query(`SELECT pg_advisory_lock(9734001)`);
+  owner = await actor(app, db, { level: 'view', grants: [...G('ai', 'view'), ...G('ai_read', 'view'), ...G('sites', 'view')], regions: [5], modules: null });
+  other = await actor(app, db, { level: 'view', grants: [...G('ai', 'view'), ...G('ai_read', 'view'), ...G('sites', 'view')], regions: [5], modules: null });
   viewer = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [5], modules: null });
   await setAccess('read_write');
 });
@@ -34,6 +35,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await db.query(`UPDATE settings SET value = $1::jsonb, updated_by = NULL, updated_at = now() WHERE key = 'ai.config'`, [JSON.stringify(OFF_CFG)]);
   await db.query(`DELETE FROM ai_saved_answers`);
+  await db.query(`SELECT pg_advisory_unlock(9734001)`).catch(() => undefined);
   await db.end();
   await app.close();
 });

@@ -9,6 +9,7 @@ export class AiAnswersController {
   constructor(private readonly svc: AiAnswersService) {}
 
   @Post("ai/answers")
+  @HttpCode(200)
   async save(@Body() body: unknown): Promise<AiSavedAnswer> {
     return this.svc.save(body);
   }
