@@ -31,6 +31,13 @@ export type RejectReason =
 /** 0083: an upload is staged in the background above this many times imports.async_rows data rows (default 4 x 50 = 200). */
 export const UPLOAD_ASYNC_FACTOR = 4;
 
+/** 0083: the data rows above which an upload is staged in the background (UPLOAD_ASYNC_FACTOR x imports.async_rows, default 200). */
+export async function uploadAsyncRows(db: DbService): Promise<number> {
+  const r = await db.tx.$queryRaw<{ r: { async_rows?: number } | null }[]>(Prisma.sql`SELECT imports_async_json() AS r`);
+  const n = Number(r[0]?.r?.async_rows);
+  return UPLOAD_ASYNC_FACTOR * (Number.isFinite(n) && n > 0 ? n : 50);
+}
+
 const BATCH_STATUSES = ['parsing', 'validated', 'in_review', 'in_approval', 'partially_approved', 'approved', 'rejected', 'applied', 'undone', 'failed', 'discarded', 'processing'];
 
 const uploadBody = z.object({
@@ -337,14 +344,8 @@ export class ImportService {
     return id;
   }
 
-  /**
-   * 0083: the data rows above which an upload is staged in the background: UPLOAD_ASYNC_FACTOR times the setting imports.async_rows of 0074 / 0075 (default
-   * 4 x 50 = 200). Staging a row costs less than sending it: 200 rows of a full Master sheet take about 5 s, so smaller files keep their immediate answer.
-   */
-  private async asyncRows(): Promise<number> {
-    const r = await this.db.tx.$queryRaw<{ r: { async_rows?: number } | null }[]>(Prisma.sql`SELECT imports_async_json() AS r`);
-    const n = Number(r[0]?.r?.async_rows);
-    return UPLOAD_ASYNC_FACTOR * (Number.isFinite(n) && n > 0 ? n : 50);
+  private asyncRows(): Promise<number> {
+    return uploadAsyncRows(this.db);
   }
 
   /**

@@ -3,12 +3,11 @@ import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
-import { mapDbError } from '../common/db-errors';
 import { parseIfMatch } from '../common/etag';
-import { ProblemException } from '../common/problem';
 import { parse } from '../common/zod';
 import { StepUpService } from '../auth/step-up.service';
 import { DbService } from '../db/db.service';
+import { DoorService } from '../common/db-door';
 import { settingsRegistryRegisterSchema, settingsRegistryUpdateSchema } from './settings-registry.schema';
 
 /** The loops that watch security: switching one off needs the step-up (9131). */
@@ -26,22 +25,13 @@ const saveBody = z.object({
  * admin.settings switches a tick on or off, with a reason, the ETag and the audit (the database decides). A tick is never added or deleted.
  */
 @Injectable()
-export class JobRegistryService {
-  constructor(private readonly db: DbService, private readonly access: AccessService, private readonly stepUp: StepUpService) {}
+export class JobRegistryService extends DoorService {
+  constructor(db: DbService, private readonly access: AccessService, private readonly stepUp: StepUpService) {
+    super(db);
+  }
 
-  private async door(sql: Prisma.Sql): Promise<Json> {
-    await this.db.tx.$executeRaw`SAVEPOINT job_registry`;
-    try {
-      const rows = await this.db.tx.$queryRaw<{ r: Json | null }[]>(sql);
-      await this.db.tx.$executeRaw`RELEASE SAVEPOINT job_registry`;
-      return rows[0]?.r ?? {};
-    } catch (e) {
-      if (e instanceof ProblemException) throw e;
-      const p = mapDbError(e);
-      if (!p) throw e;
-      await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT job_registry`;
-      throw p;
-    }
+  private door(sql: Prisma.Sql): Promise<Json> {
+    return this.savepointDoor('job_registry', sql);
   }
 
   list(): Promise<Json> {

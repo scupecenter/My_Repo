@@ -131,14 +131,17 @@ export function modelPayload(question: string, fields: { key: string; type: stri
 export type ModelReply = { kind: 'generated'; query: GeneratedQuery } | { kind: 'none'; note: string | null };
 
 /** Parse one model answer text (via AiInterface) into the strict contract JSON; throws SyntaxError otherwise. */
-export function parseModelReply(text: string): ModelReply {
-  const cleaned = text.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
-  const raw: unknown = JSON.parse(cleaned);
+function contractReply(raw: unknown): ModelReply {
   const none = noAnswerSchema.safeParse(raw);
   if (none.success) return { kind: 'none', note: none.data.note ?? null };
   const gen = generatedSchema.safeParse(raw);
   if (gen.success) return { kind: 'generated', query: gen.data };
   throw new SyntaxError('the model answer is not the contract JSON');
+}
+
+export function parseModelReply(text: string): ModelReply {
+  const cleaned = text.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
+  return contractReply(JSON.parse(cleaned));
 }
 
 /** One https call. Throws on transport failure (the caller maps it to 503 ask_model_unavailable); a 2xx with a body that is not the contract's JSON throws SyntaxError. */
@@ -149,10 +152,5 @@ export async function callModel(endpoint: string, payload: Record<string, unknow
     body: JSON.stringify(payload),
   });
   if (res.status < 200 || res.status >= 300) throw new Error(`HTTP ${res.status}`);
-  const raw: unknown = JSON.parse(res.text);
-  const none = noAnswerSchema.safeParse(raw);
-  if (none.success) return { kind: 'none', note: none.data.note ?? null };
-  const gen = generatedSchema.safeParse(raw);
-  if (gen.success) return { kind: 'generated', query: gen.data };
-  throw new SyntaxError('the model answer is not the contract JSON');
+  return contractReply(JSON.parse(res.text));
 }

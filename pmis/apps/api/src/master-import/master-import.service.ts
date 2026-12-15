@@ -19,7 +19,7 @@ import { StorageService, newObjectKey } from '../documents/storage.service';
 import { SiteLocksService } from '../sites/site-locks.service';
 import { TaskViewService } from '../documents/task-view.service';
 import { ImportJobsService } from '../templates/import-jobs.service';
-import { UPLOAD_ASYNC_FACTOR } from '../templates/import.service';
+import { uploadAsyncRows } from '../templates/import.service';
 import { TPL_SHEET } from '../common/template-sheets';
 import type { UploadedFile } from '../imports/upload.interceptor';
 import { normalizeSpreadsheetPrefixes } from '../imports/xlsx-guard';
@@ -183,14 +183,32 @@ export class MasterImportService {
     const siteCol = headers.find((h) => /(^|\/\s*)Site ID$/i.test(h.header.trim()))?.col ?? 'B';
     const siteRows = rows.filter((r) => { const c = r.cells[siteCol]; return !!c && !c.f && String(c.v ?? '').trim() !== ''; }).length;
     if (siteRows > (await this.asyncRows())) return this.startStaging(auth, requestId, ctx, file, sha, key, wb.sheetNames, headers, rows, staff);
-    let id: string;
-    await this.db.tx.$executeRaw`SAVEPOINT mi_stage`;
-    try {
+    const staged = await this.stageSavepoint(auth, requestId, ctx, key, async () => {
       const r = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`
         SELECT mi_stage_run(${file.originalname.slice(0, 200)}::text, ${sha}::text, ${file.size}::bigint, ${key}::text, ${JSON.stringify(wb.sheetNames)}::jsonb,
           ${JSON.stringify(headers)}::jsonb, ${JSON.stringify(rows)}::jsonb, ${JSON.stringify(staff)}::jsonb)::text AS id`);
-      id = (r[0] as { id: string }).id;
+      return (r[0] as { id: string }).id;
+    });
+    if ('rejected' in staged) return staged.rejected;
+    return this.getRun(auth, staged.value);
+  }
+
+  /**
+   * One staging door under the mi_stage savepoint: on error the stored
+   * original is removed, the savepoint rolled back, and a
+   * template_rejected answer becomes the reject screen, exactly as
+   * both staging paths did inline. Returns the door value, or the
+   * reject result (the caller tells them apart by shape).
+   */
+  private async stageSavepoint<T>(
+    auth: AuthContext, requestId: string | undefined, ctx: Record<string, unknown>, key: string,
+    run: () => Promise<T>,
+  ): Promise<{ value: T } | { rejected: Record<string, unknown> }> {
+    await this.db.tx.$executeRaw`SAVEPOINT mi_stage`;
+    try {
+      const value = await run();
       await this.db.tx.$executeRaw`RELEASE SAVEPOINT mi_stage`;
+      return { value };
     } catch (e) {
       await this.storage.store.remove(key).catch(() => undefined);
       const p = e instanceof ProblemException ? e : mapDbError(e);
@@ -198,18 +216,15 @@ export class MasterImportService {
       await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT mi_stage`;
       if (p.code === 'template_rejected') {
         const reason = String((p.opts.extra as { reason?: string } | undefined)?.reason ?? 'not_a_master');
-        return this.reject(auth, requestId, reason, p.opts.detail ?? 'The file is not the Site Master.', ctx);
+        return { rejected: await this.reject(auth, requestId, reason, p.opts.detail ?? 'The file is not the Site Master.', ctx) };
       }
       throw p;
     }
-    return this.getRun(auth, id);
   }
 
-  /** 0083: the data rows above which a legacy Master is compared in the background (as the template uploads: 4 x imports.async_rows, default 200). */
-  private async asyncRows(): Promise<number> {
-    const r = await this.db.tx.$queryRaw<{ r: { async_rows?: number } | null }[]>(Prisma.sql`SELECT imports_async_json() AS r`);
-    const n = Number(r[0]?.r?.async_rows);
-    return UPLOAD_ASYNC_FACTOR * (Number.isFinite(n) && n > 0 ? n : 50);
+  /** 0083: as the template uploads (uploadAsyncRows). */
+  private asyncRows(): Promise<number> {
+    return uploadAsyncRows(this.db);
   }
 
   private async startStaging(
@@ -217,27 +232,15 @@ export class MasterImportService {
     rows: unknown[], staff: unknown[],
   ): Promise<Record<string, unknown>> {
     const until = await this.stepUp.validUntil(auth);
-    let started: { run_id: string; upload_id: string };
-    await this.db.tx.$executeRaw`SAVEPOINT mi_stage`;
-    try {
+    const staged = await this.stageSavepoint(auth, requestId, ctx, key, async () => {
       const r = await this.db.tx.$queryRaw<{ r: { run_id: string; upload_id: string } }[]>(Prisma.sql`
         SELECT mi_stage_start(${file.originalname.slice(0, 200)}::text, ${sha}::text, ${file.size}::bigint, ${key}::text, ${JSON.stringify(sheets)}::jsonb,
           ${JSON.stringify(headers)}::jsonb, ${JSON.stringify(rows)}::jsonb, ${JSON.stringify(staff)}::jsonb, ${until}::timestamptz) AS r`);
-      started = (r[0] as { r: { run_id: string; upload_id: string } }).r;
-      await this.db.tx.$executeRaw`RELEASE SAVEPOINT mi_stage`;
-    } catch (e) {
-      await this.storage.store.remove(key).catch(() => undefined);
-      const p = e instanceof ProblemException ? e : mapDbError(e);
-      if (!p) throw e;
-      await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT mi_stage`;
-      if (p.code === 'template_rejected') {
-        const reason = String((p.opts.extra as { reason?: string } | undefined)?.reason ?? 'not_a_master');
-        return this.reject(auth, requestId, reason, p.opts.detail ?? 'The file is not the Site Master.', ctx);
-      }
-      throw p;
-    }
-    this.jobs.kick(started.upload_id);
-    return { ...(await this.getRun(auth, started.run_id)), accepted: true };
+      return (r[0] as { r: { run_id: string; upload_id: string } }).r;
+    });
+    if ('rejected' in staged) return staged.rejected;
+    this.jobs.kick(staged.value.upload_id);
+    return { ...(await this.getRun(auth, staged.value.run_id)), accepted: true };
   }
 
   /** The Project Staff block of the Setting sheet (Name, Role, Region, Status under the title "Project Staff"). */

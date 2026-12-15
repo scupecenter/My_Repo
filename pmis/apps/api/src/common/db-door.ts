@@ -64,6 +64,11 @@ export abstract class DoorService {
     } = {},
   ) {}
 
+  /** The savepoint door shape: runDbDoor with this service's savepoint name, answering {} when no row answers. */
+  protected savepointDoor(savepoint: string, sql: Prisma.Sql): Promise<Record<string, unknown>> {
+    return runDbDoor(this.db, savepoint, sql, {});
+  }
+
   protected async run<T>(sql: Prisma.Sql): Promise<T> {
     try {
       const rows = await this.db.tx.$queryRaw<{ r: T }[]>(sql);

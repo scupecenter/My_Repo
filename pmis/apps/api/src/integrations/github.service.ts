@@ -1,3 +1,4 @@
+import { visibleTaskId } from '../workflow/visible-task';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { Prisma } from '../generated/prisma/client';
@@ -91,13 +92,8 @@ export class GithubService {
   }
 
   /** The task id, when the caller may see the task in the Site Register (404 otherwise). */
-  private async visibleTask(rawId: string): Promise<string> {
-    const id = parse(z.string().uuid(), rawId);
-    const regions = await this.access.requireRegions('sites', 'view');
-    const r = await this.db.tx.$queryRaw<{ region_id: number }[]>`SELECT region_id FROM task_instances WHERE id = ${id}::uuid`;
-    const t = r[0];
-    if (!t || (regions !== null && !regions.includes(t.region_id))) throw problems.notFound('The task does not exist or is not visible to you.');
-    return id;
+  private visibleTask(rawId: string): Promise<string> {
+    return visibleTaskId(this.db, this.access, rawId);
   }
 
   /** GET /integrations/github/links?task_id=: the PRs linked to a task. */

@@ -2,11 +2,11 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
-import { mapDbError } from '../common/db-errors';
 import { parseIfMatch } from '../common/etag';
-import { problems, ProblemException } from '../common/problem';
+import { problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
+import { DoorService } from '../common/db-door';
 
 type Json = Record<string, unknown>;
 const key = z.string().regex(/^[a-z][a-z0-9_]{0,63}$/);
@@ -33,22 +33,13 @@ const saveBody = z.object({
  * the pickers); only the System Admin or an all-regions delegate of `settings` edits it, with a reason, the ETag and the audit (the database decides).
  */
 @Injectable()
-export class RegisterLinksService {
-  constructor(private readonly db: DbService, private readonly access: AccessService) {}
+export class RegisterLinksService extends DoorService {
+  constructor(db: DbService, private readonly access: AccessService) {
+    super(db);
+  }
 
-  private async door(sql: Prisma.Sql): Promise<Json> {
-    await this.db.tx.$executeRaw`SAVEPOINT reg_links`;
-    try {
-      const rows = await this.db.tx.$queryRaw<{ r: Json | null }[]>(sql);
-      await this.db.tx.$executeRaw`RELEASE SAVEPOINT reg_links`;
-      return rows[0]?.r ?? {};
-    } catch (e) {
-      if (e instanceof ProblemException) throw e;
-      const p = mapDbError(e);
-      if (!p) throw e;
-      await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT reg_links`;
-      throw p;
-    }
+  private door(sql: Prisma.Sql): Promise<Json> {
+    return this.savepointDoor('reg_links', sql);
   }
 
   list(): Promise<Json> {

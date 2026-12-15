@@ -57,14 +57,22 @@ export const calendarSettingsSchema = z.object({
   schedule_version_mode: z.enum(['follow', 'pin']),
 }).strict();
 
-export const subscriptionSchema = z.object({
+export const scheduleItemHead = {
   id: z.string().uuid().optional(),
-  target_kind: z.enum(['report', 'design', 'pack']),
-  target_key: z.string().trim().min(1).max(120),
   name: z.string().trim().min(1).max(80),
   cadence: z.enum(['daily', 'weekly', 'monthly']),
   weekday: z.number().int().min(0).max(6).optional(),
   day_of_month: z.number().int().min(1).max(28).optional(),
+};
+
+export const subscriptionSchema = z.object({
+  id: z.string().uuid().optional(),
+  target_kind: z.enum(['report', 'design', 'pack']),
+  target_key: z.string().trim().min(1).max(120),
+  name: scheduleItemHead.name,
+  cadence: scheduleItemHead.cadence,
+  weekday: scheduleItemHead.weekday,
+  day_of_month: scheduleItemHead.day_of_month,
   send_time: z.number().int().min(0).max(23).default(8),
   format: z.enum(['csv', 'pdf', 'xlsx']).default('pdf'),
   channel: z.enum(['in_app', 'mail', 'both']).default('in_app'),

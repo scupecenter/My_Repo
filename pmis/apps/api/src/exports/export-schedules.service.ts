@@ -14,16 +14,12 @@ import { MasterExportService } from './master-export.service';
 import { JobRunsService } from '../jobs/job-runs.service';
 import { gated } from '../jobs/job-gate';
 import {
-  CALENDAR_DEFAULTS, buildCalendar, calendarSettingsSchema, nextDue, subscriptionSchema,
+  CALENDAR_DEFAULTS, buildCalendar, calendarSettingsSchema, nextDue, scheduleItemHead, subscriptionSchema,
   type CalendarItem, type CalendarSettings,
 } from './report-calendar.rules';
 
 const itemSchema = z.object({
-  id: z.string().uuid().optional(),
-  name: z.string().trim().min(1).max(80),
-  cadence: z.enum(['daily', 'weekly', 'monthly']),
-  weekday: z.number().int().min(0).max(6).optional(),
-  day_of_month: z.number().int().min(1).max(28).optional(),
+  ...scheduleItemHead,
   // 0659: `view` is one register or Master view, the same body as POST /exports/master (checked again when the schedule starts)
   spec: z.object({
     parts: z.array(z.string().max(60)).max(40).optional(),

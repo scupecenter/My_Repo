@@ -84,6 +84,14 @@ const putAnomalyBody = z.object({
  * standard deviation over the daily snapshots of C5-8). A scan that flags writes one anomaly row (refreshed, never doubled) and, when notify is
  * on, one notice. Before C5-8 lands there are no snapshots, so the scan answers nothing — the door guards on the table itself.
  */
+/** The caller's visible regions as a SQL scope clause for one table alias. */
+function regionScope(regions: number[] | null, region: number | null, alias: string): Prisma.Sql {
+  const c: Prisma.Sql[] = [];
+  if (regions !== null) c.push(Prisma.sql`${Prisma.raw(alias)}.region_id = ANY(${regions}::int[])`);
+  if (region !== null) c.push(Prisma.sql`${Prisma.raw(alias)}.region_id = ${region}`);
+  return c.length ? Prisma.sql` AND ${Prisma.join(c, ' AND ')}` : Prisma.empty;
+}
+
 @Injectable()
 export class DataQualityService extends DoorService {
   constructor(db: DbService, private readonly access: AccessService, private readonly stepUp: StepUpService) {
@@ -217,12 +225,7 @@ export class DataQualityService extends DoorService {
   private async runFreshness(trends: DataQualityTrendsDto, regions: number[] | null, region: number | null, lim: number): Promise<{ result: DataQualityCheckResult; perRegister: { key: string; stale: number }[] }> {
     // The caller's visible regions (requireRegions in report): a region-scoped caller only ever counts
     // register records inside those regions, exactly like every other check.
-    const scope = (alias: string): Prisma.Sql => {
-      const c: Prisma.Sql[] = [];
-      if (regions !== null) c.push(Prisma.sql`${Prisma.raw(alias)}.region_id = ANY(${regions}::int[])`);
-      if (region !== null) c.push(Prisma.sql`${Prisma.raw(alias)}.region_id = ${region}`);
-      return c.length ? Prisma.sql` AND ${Prisma.join(c, ' AND ')}` : Prisma.empty;
-    };
+    const scope = (alias: string): Prisma.Sql => regionScope(regions, region, alias);
     const days = (k: string): number => (REGISTER_KEY.test(k) && trends.freshness_days[k] !== undefined ? trends.freshness_days[k]! : trends.freshness_default_days);
     // The CASE is built from validated register keys only (the setting enforces the same shape); never user input.
     const keys = Object.keys(trends.freshness_days).filter((k) => REGISTER_KEY.test(k));
@@ -299,12 +302,7 @@ export class DataQualityService extends DoorService {
 
   private async run(check: Check, cfg: DataQualitySettingsDto, regions: number[] | null, region: number | null, lim: number): Promise<DataQualityCheckResult> {
     // The caller's visible regions (requireRegions in report) limit every read below, register records included.
-    const scope = (alias: string): Prisma.Sql => {
-      const c: Prisma.Sql[] = [];
-      if (regions !== null) c.push(Prisma.sql`${Prisma.raw(alias)}.region_id = ANY(${regions}::int[])`);
-      if (region !== null) c.push(Prisma.sql`${Prisma.raw(alias)}.region_id = ${region}`);
-      return c.length ? Prisma.sql` AND ${Prisma.join(c, ' AND ')}` : Prisma.empty;
-    };
+    const scope = (alias: string): Prisma.Sql => regionScope(regions, region, alias);
     // DI-8 (10210): register records may be global (region_id NULL): a global record is readable in every region
     // scope, so the register check keeps it instead of dropping it the way the plain scope would.
     const scopeGlobal = (alias: string): Prisma.Sql => {
