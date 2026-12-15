@@ -2014,7 +2014,7 @@ CREATE OR REPLACE FUNCTION public.plc22_initiation_steering_decide(
 RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE actor uuid := public.plc22_initiation_actor('approve');
   p public.plc22_initiation_packages; committee public.plc22_steering_committees;
-  quorum jsonb; mt public.plc22_steering_meetings; gate record; -- pmo_stage_gate_decisions (9795) sorts after 12083 lexically; record avoids a creation-time type lookup
+  quorum jsonb; mt public.plc22_steering_meetings; gate record; gate_id uuid; -- pmo_stage_gate_decisions (9795) sorts after 12083 lexically; record avoids a creation-time type lookup, and gate_id stays NULL when no gate decision is referenced (an unassigned record field would raise 55000)
   present_seats int; policy jsonb; links jsonb; follow_ups jsonb;
   quorum_binding jsonb; checked_tolerance jsonb; escalation_event jsonb;
 BEGIN
@@ -2098,6 +2098,7 @@ BEGIN
     IF (gate.decision = 'go' AND p_decision <> 'approved')
        OR (gate.decision IN ('kill','hold','recycle') AND p_decision <> 'rejected') THEN
       RAISE EXCEPTION 'initiation: steering decision must match the live gate decision' USING ERRCODE = 'raise_exception'; END IF;
+    gate_id := gate.id;
     p_pack := p_pack || jsonb_build_object('gate', public.pmo_stage_gate_decision_json(gate));
   END IF;
   -- Every committee decision binds a named active quorum policy or the
@@ -2157,7 +2158,7 @@ BEGIN
   INSERT INTO public.plc22_initiation_decisions
     (package_id, committee_id, kind, subject_ref, meeting_id, gate_decision_id,
      quorum_policy_id, pack, decision, reason, votes, quorum, links, follow_ups, decided_by, idempotency_key)
-  VALUES (p.id, committee.id, p_kind, btrim(p_subject_ref), mt.id, gate.id,
+  VALUES (p.id, committee.id, p_kind, btrim(p_subject_ref), mt.id, gate_id,
           nullif(quorum_binding ->> 'quorum_policy_id', '')::uuid,
           coalesce(p_pack, '{}'::jsonb), p_decision, p_reason,
           coalesce(quorum -> 'votes', '[]'::jsonb), quorum,
