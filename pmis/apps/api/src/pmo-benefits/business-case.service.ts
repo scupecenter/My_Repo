@@ -1,14 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
-import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
-import { StepUpService } from '../auth/step-up.service';
-import { parseIfMatch } from '../common/etag';
 import { problems } from '../common/problem';
 import { oneParam } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
-import { DbService } from '../db/db.service';
+import { PmoDoorService } from '../platform/pmo-door.service';
 import {
   assessBusinessCaseChange, benefitMeasureErrors, benefitRealizationDashboard,
   businessCaseEconomics, charterMandateView, feasibilityErrors, findDuplicateCases,
@@ -286,12 +283,7 @@ type Json = Record<string, unknown>;
  * the stored settings only. Off by default.
  */
 @Injectable()
-export class PmoBusinessCaseService {
-  constructor(
-    private readonly db: DbService,
-    private readonly access: AccessService,
-    private readonly stepUp: StepUpService,
-  ) {}
+export class PmoBusinessCaseService extends PmoDoorService {
 
   private async one<T>(q: Prisma.Sql): Promise<T> {
     const r = await this.db.tx.$queryRaw<{ j: T }[]>(q);
@@ -411,8 +403,7 @@ export class PmoBusinessCaseService {
   async putSettings(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<Json & { version: number }> {
     await this.access.requireAdmin('settings', 'edit');
     const { reason: why, ...body } = parse(settingsSchema, raw);
-    await this.stepUp.require(auth);
-    const version = parseIfMatch(ifMatch);
+    const version = await this.stepUpVersion(auth, ifMatch);
     return this.one(Prisma.sql`SELECT admin_set_pmo_business_case_settings(${JSON.stringify(body)}::jsonb, ${why}::text, ${version}::int) AS j`);
   }
 
@@ -463,8 +454,7 @@ export class PmoBusinessCaseService {
     await this.access.requireAdmin('settings', 'edit');
     const id = parse(uuidSchema, rawId);
     const { reason: why, ...body } = parse(saveSchema, raw);
-    await this.stepUp.require(auth);
-    const version = parseIfMatch(ifMatch);
+    const version = await this.stepUpVersion(auth, ifMatch);
     return this.enrich(await this.one<Json>(Prisma.sql`SELECT pmo_business_case_save(${id}::uuid, ${JSON.stringify(body)}::jsonb, ${why}::text, ${version}::int) AS j`));
   }
 
@@ -475,8 +465,7 @@ export class PmoBusinessCaseService {
     await this.access.requireAdmin('settings', 'edit');
     const id = parse(uuidSchema, rawId);
     const { reason: why, action, ...body } = parse(decideSchema, raw);
-    await this.stepUp.require(auth);
-    const version = parseIfMatch(ifMatch);
+    const version = await this.stepUpVersion(auth, ifMatch);
     if (action === 'approve') {
       const cur = await this.get(auth, id);
       const sust = cur.sustainability as { errors: string[]; approvable: boolean };
@@ -582,8 +571,7 @@ export class PmoBusinessCaseService {
     await this.access.requireAdmin('settings', 'edit');
     const id = parse(uuidSchema, rawId);
     const { reason: why, action } = parse(aiDraftDecideSchema, raw);
-    await this.stepUp.require(auth);
-    const version = parseIfMatch(ifMatch);
+    const version = await this.stepUpVersion(auth, ifMatch);
     const to: AiDraftStatus = action === 'submit_review' ? 'in_review'
       : action === 'approve' ? 'approved' : action === 'reject' ? 'rejected'
       : action === 'apply' ? 'applied' : 'undone';
