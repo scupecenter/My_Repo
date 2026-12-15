@@ -1,5 +1,5 @@
 import type { components } from '@/api/schema';
-import { ADMIN_ONLY, NAV } from '@/components/navItems';
+import { ADMIN_ONLY, NAV } from '@/lib/navItems';
 import type { Layout, NavHead, NavSub } from './navLayout';
 
 /**
