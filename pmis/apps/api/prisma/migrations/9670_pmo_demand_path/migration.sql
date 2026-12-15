@@ -297,6 +297,7 @@ BEGIN
   IF to_regproc('public.pmo_automation_emit(text,jsonb)') IS NOT NULL THEN
     BEGIN
       PERFORM public.pmo_automation_emit('demand_accepted', jsonb_build_object(
+        'occurrence_key', 'demand-accepted:' || NEW.id::text,
         'demand_id', NEW.id, 'project_id', pid, 'project_queued', pid IS NULL,
         'recipient_ids', jsonb_build_array(NEW.requested_by)));
     EXCEPTION WHEN OTHERS THEN

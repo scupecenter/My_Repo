@@ -329,6 +329,15 @@ describe("pmo path and automation (contract 0.15.9670)", () => {
     });
     expect(emittedAgain.status).toBe(200);
     expect(emittedAgain.body).toMatchObject({ fired: 0, notified: 0 });
+    // One automation channel per event: the fire claim is the canonical
+    // occurrence identity the orchestration intake (automation_emit_event)
+    // uses ('event:' || occurrence_key), so the same demand_accepted event
+    // emitted through either door claims this one row and fires once.
+    const claim = await db.query(
+      "SELECT period_key, target FROM automation_flow_fires WHERE rule_id = $1",
+      [flowId],
+    );
+    expect(claim.rows).toEqual([{ period_key: `event:demand-accepted:${d2}`, target: d2 }]);
 
     const flows = await admin.api.call("get", "/pmo/automation/flows");
     expect(flows.status).toBe(200);

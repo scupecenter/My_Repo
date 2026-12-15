@@ -17,7 +17,7 @@ export interface Ai48SurfaceData {
 }
 
 export function ai48Client(group: string) {
-  const base = group === 'plc32' ? '/pmo/plc32' : group === 'wbs21' ? '/pmo/wbs21' : `/ai/design48/${group}`;
+  const base = group === 'plc32' ? '/pmo/plc32' : group === 'governance52' ? '/ai/governance' : group === 'qal22' ? '/ai/qal' : group === 'wbs21' ? '/pmo/wbs21' : `/ai/design48/${group}`;
   const key = ['ai48', group];
   return {
     useSurface: () => useQuery({ queryKey: [...key, 'surface'], queryFn: () => api.get<Ai48SurfaceData>(`${base}/surface`) }),

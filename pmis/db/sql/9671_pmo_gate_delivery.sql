@@ -275,6 +275,7 @@ BEGIN
   IF to_regproc('public.pmo_automation_emit(text,jsonb)') IS NOT NULL THEN
     BEGIN
       PERFORM public.pmo_automation_emit('gate_decided', jsonb_build_object(
+        'occurrence_key', 'gate-decision:' || p_decision_id::text,
         'decision_id', p_decision_id, 'gate_key', r.gate_key, 'subject_kind', r.subject_kind,
         'subject_id', r.subject_id, 'decision', r.decision, 'round', r.round,
         'recipient_ids', to_jsonb(recips)));

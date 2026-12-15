@@ -349,6 +349,15 @@ jobs:
         working-directory: pmis
         run: node tools/check-register-visibility.mjs
 
+      # The generator itself lands with #848; until then this step is a no-op
+      # and it arms itself once pmis/tools/docs/gen-docs.py exists.
+      - name: Generated ERD and API docs are up to date
+        if: hashFiles('pmis/tools/docs/gen-docs.py') != ''
+        working-directory: pmis
+        run: |
+          python3 -m pip install --quiet pyyaml
+          python3 tools/docs/gen-docs.py --check
+
       - name: File backup copies the integrity anchors (fake restic)
         working-directory: pmis
         run: bash infra/backup/test-files-backup.sh

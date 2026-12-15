@@ -1,4 +1,4 @@
-import { diffLeaves, type Change } from '@/lib/changeDiff';
+import { diffLeaves, type Change } from './changeDiff';
 import type { Problem } from './types';
 
 const RUNTIME_SERVER_KEY = 'connect-mobile.serverUrl';

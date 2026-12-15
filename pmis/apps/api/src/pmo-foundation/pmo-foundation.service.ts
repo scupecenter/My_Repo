@@ -207,7 +207,8 @@ export class PmoFoundationService {
       this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
         SELECT pmo_metric_definitions_json() AS j`,
     );
-    return { ...door, telecom_metrics: TELECOM_METRICS, telecom_metrics_settings: TELECOM_METRICS_SETTINGS };
+    return { ...door, telecom_metrics: TELECOM_METRICS, telecom_metrics_settings: TELECOM_METRICS_SETTINGS,
+      telecom_dictionary: TELECOM_METRICS, telecom_settings: TELECOM_METRICS_SETTINGS };
   }
 
   /** POST /pmo/metrics/telecom/assess (compute-only): the same pure math the compute door
