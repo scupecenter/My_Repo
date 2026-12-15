@@ -43453,7 +43453,7 @@ paths:
     get:
       tags: [pmo]
       operationId: pmoBenefitDashboard
-      description: Returns the PMO benefit dashboard: expected, realised and deviation per business case and benefit.
+      description: Returns the PMO benefit dashboard with expected, realised and deviation per business case and benefit.
       summary: PMO benefit dashboard (expected, realised and deviation per case and benefit)
       responses:
         '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
@@ -45875,7 +45875,7 @@ paths:
     get:
       tags: [pmo]
       operationId: getPmo14Surface
-      description: Returns the PMO14 surface: stored settings, server-derived scope, grants and typed operations.
+      description: Returns the PMO14 surface with stored settings, server-derived scope, grants and typed operations.
       summary: PMO14 surface with stored settings, scope, grants and typed operations
       parameters:
         - { name: project, in: query, required: false, schema: { type: string } }
