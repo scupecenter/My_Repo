@@ -10,7 +10,7 @@ import { uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { SitesService } from '../sites/sites.service';
 import { writeStructureSheet, type StructureField } from './structure-sheet';
-import { limit } from '../ops/ops-limits';
+import { limit } from '../common/ops-limits';
 
 /** One column of a template (the JSON that tpl_columns() stores with every version). */
 export interface TplColumn {

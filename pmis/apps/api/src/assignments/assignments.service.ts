@@ -18,7 +18,7 @@ import { unknownModuleKeys } from '../permissions/custom-modules';
 import { customModuleKeys } from '../permissions/custom-modules';
 import { FilterCatalogService } from '../views/filter-catalog.service';
 import { ASSIGNMENT_INCLUDE, assignmentVersion, AssignmentDto, AssignmentRow, toAssignmentDto, UsersRepo } from '../users/users.repo';
-import { limit } from '../ops/ops-limits';
+import { limit } from '../common/ops-limits';
 
 /** N-023: upper bound for one person's live assignments read in a copy (a bound against a runaway read, far above real use). */
 const MAX_COPY_ROWS = 1000;

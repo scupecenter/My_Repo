@@ -9,7 +9,7 @@ import { ProblemException, problems } from '../common/problem';
 import { oneParam, type Query } from '../common/query';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { limit as opsLimit } from '../ops/ops-limits';
+import { limit as opsLimit } from '../common/ops-limits';
 import { matchRanges } from './search-text';
 
 export const SEARCH_TYPES = ['sites', 'registers', 'documents', 'meetings', 'people', 'contractors', 'tasks', 'warehouse_items', 'snags', 'risks', 'issues', 'invoices', 'linked'] as const;
