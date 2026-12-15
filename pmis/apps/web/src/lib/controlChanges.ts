@@ -1,4 +1,4 @@
-import type { PendingChange } from '@/components/SaveBar';
+import type { PendingChange } from './pendingChange';
 
 /**
  * Records what a person changed in the controls of a Settings page (old and new value, with the name of the control) for the save bar's Review list.

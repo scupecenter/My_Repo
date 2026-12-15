@@ -1,6 +1,6 @@
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
-import { encryptSecret, parseEncKey } from '../auth/totp';
+import { encryptSecret, parseEncKey } from './totp';
 import type { AppConfig } from '../config/config';
 import type { DbService } from '../db/db.service';
 import { mapDbError } from './db-errors';

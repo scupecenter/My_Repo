@@ -2080,6 +2080,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/pmo-wbs/:site/simulate'],
   ['post', '/pmo-wbs/:site/level'],
   ['post', '/pmo-wbs/:site/plc/task-context-preview'],
+  ['post', '/pmo-wbs/:site/plc/launch-scenario-preview'],
   ['post', '/pmo-wbs/:site/plc/sequence-preview'],
   ['get', '/pmo/wbs21/records'],
   ['get', '/pmo/wbs21/settings'],
