@@ -1,3 +1,4 @@
+import { makeSetParams } from "@/lib/searchParams";
 import {
   ArrowRightLeft,
   BarChart3,
@@ -225,18 +226,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   const advTree = decodeFilter(adv);
   const activeFilters =
     Object.values(f).filter(Boolean).length + (advTree ? 1 : 0);
-  const setParams = (kv: Record<string, string>) =>
-    setSp(
-      (p) => {
-        const n = new URLSearchParams(p);
-        for (const [k, v] of Object.entries(kv)) {
-          if (v) n.set(k, v);
-          else n.delete(k);
-        }
-        return n;
-      },
-      { replace: true },
-    );
+  const setParams = makeSetParams(setSp);
   const set = (k: keyof RecordFilters) => (v: string) => setParams({ [k]: v });
   const clearAll = () =>
     setParams({ ...Object.fromEntries(RF_KEYS.map((k) => [k, ""])), adv: "" });

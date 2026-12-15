@@ -1,3 +1,4 @@
+import { makeSetParams } from "@/lib/searchParams";
 import { DashboardFlowPanel } from './dashboardFlow';
 import { useFlowSettings } from '@/api/dashboardFlow';
 import { CardToolsHost } from "@/components/CardTools";
@@ -723,18 +724,7 @@ export function Dashboard() {
         (g) =>
           g.module_key === "dashboard" && (g.action as string) === "export",
       ));
-  const setParam = (kv: Record<string, string>) =>
-    setSp(
-      (p) => {
-        const n = new URLSearchParams(p);
-        for (const [k, v] of Object.entries(kv)) {
-          if (v) n.set(k, v);
-          else n.delete(k);
-        }
-        return n;
-      },
-      { replace: true },
-    );
+  const setParam = makeSetParams(setSp);
   // DB-P9: the default filter of this user (this browser), applied when the page opens without a filter
   const defFilter = useDashDefaultFilterSettings();
   const [, bump] = useState(0);
