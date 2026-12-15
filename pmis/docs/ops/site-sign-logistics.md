@@ -7,3 +7,4 @@
 - Offline phones queue the signing locally and sync on reconnect; `client_op_id` makes a re-send return
   the same POD instead of duplicating it.
 - Notifications go to the DN creator and system admins through the central notification engine.
+- Claims: a difference auto-opens a claim (switch `auto_claim`, due `claim_due_days`); follow it in Warehouse > Site Sign, move it acknowledged -> resolved/rejected with a note. Turning `boq_check` off stops BOQ matching for new PODs only.

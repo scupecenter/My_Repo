@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useMovements } from '@/api/warehouse';
 import {
   askSiteSignDraft, fetchSiteSignDn, newClientOpId, queueSigning, queuedSignings, syncQueuedSignings,
-  useCreateSiteSign, useSiteSignConfig, useSiteSignList, useSiteSignSummary, type SiteSignCreate, type SiteSignDn,
+  useCreateSiteSign, useSiteSignClaims, useSiteSignConfig, useSiteSignList, useSiteSignSummary, type SiteSignCreate, type SiteSignDn,
 } from '@/api/siteSign';
 import { errText } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
@@ -22,13 +22,14 @@ export function SiteSignPanel() {
   const summary = useSiteSignSummary().data;
   const [status, setStatus] = useState('');
   const list = useSiteSignList(status);
+  const claims = useSiteSignClaims();
   const movements = useMovements('posted');
   const dns = (movements.data?.items ?? []).filter((m) => m.record_type === 'te_dn' || m.record_type === 'cw_dn');
   const [dn, setDn] = useState<SiteSignDn | null>(null);
   const [qty, setQty] = useState<Record<string, string>>({});
   const [dmg, setDmg] = useState<Record<string, string>>({});
   const [scan, setScan] = useState('');
-  const [f, setF] = useState({ signer_name: '', signer_role: '', packaging_condition: '', packaging_note: '', vehicle: '', driver: '', contract_ref: '', project_ref: '', work_order_ref: '', note: '' });
+  const [f, setF] = useState({ signer_name: '', signer_role: '', packaging_condition: '', packaging_note: '', vehicle: '', driver: '', contract_ref: '', project_ref: '', work_order_ref: '', shipment_ref: '', task_ref: '', note: '' });
   const [gps, setGps] = useState<{ lat: number; lon: number } | null>(null);
   const [photos, setPhotos] = useState<{ name: string; hash?: string }[]>([]);
   const [err, setErr] = useState<string | null>(null);
@@ -92,6 +93,7 @@ export function SiteSignPanel() {
       ...(f.packaging_note ? { packaging_note: f.packaging_note } : {}), ...(f.vehicle ? { vehicle: f.vehicle } : {}),
       ...(f.driver ? { driver: f.driver } : {}), ...(f.contract_ref ? { contract_ref: f.contract_ref } : {}),
       ...(f.project_ref ? { project_ref: f.project_ref } : {}), ...(f.work_order_ref ? { work_order_ref: f.work_order_ref } : {}),
+      ...(f.shipment_ref ? { shipment_ref: f.shipment_ref } : {}), ...(f.task_ref ? { task_ref: f.task_ref } : {}),
       ...(photos.length ? { photos } : {}), ...(f.note ? { note: f.note } : {}),
       lines: dn.lines.map((l) => ({ item_id: l.item_id, barcode: l.item_code, received_qty: Number(qty[l.item_id]) || 0, damaged_qty: Number(dmg[l.item_id]) || 0 })),
     };
@@ -113,7 +115,7 @@ export function SiteSignPanel() {
       <p className="mb-2 text-sm text-mute">{t('siteSign.note')}</p>
       {summary && (
         <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6" data-testid="site-sign-summary">
-          {(['pending_dns', 'signed_today', 'partial', 'discrepancy', 'outside_geofence', 'no_gps'] as const).map((k) => (
+          {(['pending_dns', 'signed_today', 'partial', 'discrepancy', 'outside_geofence', 'no_gps', 'open_claims', 'boq_over'] as const).map((k) => (
             <div key={k} className="card p-3"><div className="text-xl font-bold">{summary[k]}</div><div className="text-xs text-mute">{t(`siteSign.sum_${k}`)}</div></div>
           ))}
         </div>
@@ -147,18 +149,19 @@ export function SiteSignPanel() {
             </div>
             <div className="overflow-x-auto"><table className="w-full text-sm">
               <thead><tr className="border-b border-line bg-card2 text-mute">
-                {[t('wh.code'), t('siteSign.expected'), t('siteSign.received'), t('siteSign.damaged')].map((h) => <th key={h} className="px-3 py-2 text-start font-semibold">{h}</th>)}
+                {[t('wh.code'), t('siteSign.expected'), t('siteSign.boq'), t('siteSign.received'), t('siteSign.damaged')].map((h) => <th key={h} className="px-3 py-2 text-start font-semibold">{h}</th>)}
               </tr></thead>
               <tbody>{dn.lines.map((l) => (
                 <tr key={l.item_id} className="border-b border-line" data-testid={`site-sign-line-${l.item_code}`}>
                   <td className="px-3 py-2"><b className="mono">{l.item_code}</b> {l.item_name}</td>
                   <td className="px-3 py-2">{l.expected_qty}</td>
+                  <td className="px-3 py-2">{l.boq_contract_qty == null ? '-' : `${l.boq_received_before ?? 0} / ${l.boq_contract_qty}`}</td>
                   <td className="px-3 py-2"><input type="number" min={0} step="any" className="input w-28" aria-label={t('siteSign.received')} value={qty[l.item_id] ?? ''} onChange={(e) => setQty({ ...qty, [l.item_id]: e.target.value })} /></td>
                   <td className="px-3 py-2"><input type="number" min={0} step="any" className="input w-28" aria-label={t('siteSign.damaged')} value={dmg[l.item_id] ?? ''} onChange={(e) => setDmg({ ...dmg, [l.item_id]: e.target.value })} /></td>
                 </tr>))}
               </tbody></table></div>
             <div className="grid gap-2 sm:grid-cols-3">
-              {(['signer_name', 'signer_role', 'contract_ref', 'project_ref', 'work_order_ref', 'vehicle', 'driver'] as const).map((k) => (
+              {(['signer_name', 'signer_role', 'contract_ref', 'project_ref', 'work_order_ref', 'shipment_ref', 'task_ref', 'vehicle', 'driver'] as const).map((k) => (
                 <label key={k} className="text-sm font-semibold">{t(`siteSign.${k}`)}
                   <input className="input mt-1 font-normal" data-testid={`site-sign-${k}`} value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} /></label>
               ))}
@@ -204,6 +207,18 @@ export function SiteSignPanel() {
         </tbody></table>
         {list.isSuccess && !list.data?.items.length && <p className="p-6 text-center text-mute" data-testid="site-sign-empty">{t('siteSign.empty')}</p>}
       </div>
+      {(claims.data?.items.length ?? 0) > 0 && (
+        <div className="card mt-3 overflow-x-auto" data-testid="site-sign-claims"><table className="w-full text-sm">
+          <thead><tr className="border-b border-line bg-card2 text-mute">
+            {[t('siteSign.claim'), t('siteSign.col_pod'), t('siteSign.col_site'), t('siteSign.claim_kind'), t('siteSign.claim_qty'), t('wh.status')].map((h) => <th key={h} className="px-3 py-2 text-start font-semibold">{h}</th>)}
+          </tr></thead>
+          <tbody>{claims.data!.items.map((c) => (
+            <tr key={c.id} className="border-b border-line" data-testid={`site-sign-${c.claim_no}`}>
+              <td className="mono px-3 py-2 font-bold">{c.claim_no}</td><td className="mono px-3 py-2">{c.pod_no ?? '-'}</td>
+              <td className="px-3 py-2">{c.site_code ?? '-'}</td><td className="px-3 py-2">{t(`siteSign.claim_${c.kind}`)}</td>
+              <td className="px-3 py-2">{c.qty_claimed}</td><td className="px-3 py-2">{t(`siteSign.claim_st_${c.status}`)}</td>
+            </tr>))}</tbody></table></div>
+      )}
     </div>
   );
 }

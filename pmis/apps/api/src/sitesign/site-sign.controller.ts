@@ -39,6 +39,15 @@ export class SiteSignController {
   @Post('warehouse/site-sign')
   create(@Body() body: unknown) { return this.svc.create(body); }
 
+  @Get('warehouse/site-sign/claims')
+  claims(@Query() q: Record<string, unknown>) { return this.svc.claims(q); }
+
+  @Post('warehouse/site-sign/claims')
+  createClaim(@Body() body: unknown) { return this.svc.createClaim(body); }
+
+  @Post('warehouse/site-sign/claims/:claimId/status')
+  claimStatus(@Param('claimId') claimId: string, @Body() body: unknown) { return this.svc.claimStatus(claimId, body); }
+
   @Post('warehouse/site-sign/ask-draft')
   ask(@Body() body: unknown) { return this.svc.ask(body); }
 }

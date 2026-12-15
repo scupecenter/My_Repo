@@ -86,7 +86,7 @@ info:
     - 0.15.1876 (2026-12-03): DAY1-50 phase 1, the dependency report of a register column (migration 1876, mirror `db/sql/1876_column_delete_dependencies.sql`). Additive. `getRegisterColumnImpact` answers `dependencies`: the computed columns of the register whose formula names the column, the derive rules that read it (the target's link field or the named source value), the link triggers that watch it, and whether the current register template carries it. Shown in the delete dialog before the reason; a delete or a deactivation is unchanged.
     - 0.15.1501 (2026-12-01): the team of a weekly status update is a code of the new critical list `StatusUpdateTeam` (audit B7; migration 1501, mirror `db/sql/1501_status_update_teams_list.sql`). The `team` query parameter and `StatusUpdateInput.team` lose the fixed enum `cw` / `te` and take any code of the list (seeded cw and te; admins manage the teams in Settings > Registers > Lists, a new team needs no deploy); the filter accepts an inactive code (a deactivated team keeps its updates). `x_status_post` validates against the list (`not_in_list`); the column CHECK is gone. Health, calendar kinds and label colours stay fixed.
     - 0.15.1484 (2026-12-01): goods receipt checked against the Procurement order (WH-2; migration 1484, mirror `db/sql/1484_po_receipt_check.sql`; spec `docs/plans/specs/po-receipt-check.md`, ops `docs/ops/po-receipt-check.md`). Additive; a draft: the switch (`warehouse.po_receipt_check`) is off by default and while it is off the receipt and the order show nothing new. No table and no constraint change: the order lines are a `register_fields` row (`procurement.order_lines`, a JSON array string in the record data, at most 40 lines; a line is `item_code`, `qty`, optional `unit` and `name`; extra keys are kept so a later unit cost joins additively). Lines are written only while the order is in entry and only through `proc_save_order_lines` (Procurement edit, reason, If-Match, audited); an approved order is never rewritten. The received status is derived and read-only (`not_received`, `partially_received`, `received`, `over_received`); `order_status` is never written. New operations: `GET /warehouse/po-receipt-check-settings` (every signed-in user), `GET`/`PUT /settings/warehouse-po-receipt-check` (System Admin, reason, step-up, If-Match; audited `po_receipt_check_update`), `GET`/`PUT /registers/procurement/{entity_id}/order-lines` (the line status; the writer replaces draft lines). New schemas `PoReceiptCheckView`, `PoReceiptCheckConfig`, `PoReceiptCheckSetting`, `OrderLineInput`, `OrderLineStatus`, `OrderLineStatusLine`, `OrderLinesPut`.
-    - 0.15.12226 (2026-12-15): Site Sign and site logistics (ISDP-04; migration 12226, mirror `db/sql/12226_site_sign_logistics.sql`; spec `docs/plans/specs/site-sign-logistics.md`). Additive. The signed site receipt (POD) of a delivery note (warehouse movement te_dn/cw_dn): barcode/QR lines, received/damaged quantities, photos, GPS geofence result against the site point, packaging condition, contract/project/work-order references, signer and signature; status derived signed/partial/discrepancy; central notifications on partial, discrepancy and outside-geofence; offline `client_op_id` idempotency; summary counts; Ask draft (never writes). Setting `warehouse.site_sign` (enabled, geofence_radius_m, require_signature/photo/gps, allow_partial/over_receipt, notify switches, packaging_required) via `GET`/`PUT /settings/warehouse-site-sign` (System Admin, reason, step-up, If-Match, audited). New tables `site_sign_receipts`/`site_sign_lines` (RLS forced, app read-only); no stock effect and no new permission key (warehouse grant). New operations: `GET /warehouse/site-sign/settings`, `GET`/`POST /warehouse/site-sign`, `GET /warehouse/site-sign/summary`, `GET /warehouse/site-sign/dn/{movement_id}`, `POST /warehouse/site-sign/ask-draft`. New schemas `SiteSignConfig`, `SiteSignSetting`, `SiteSignRow`, `SiteSignCreate`, `SiteSignSummary`, `SiteSignAskDraft`.
+    - 0.15.12226 (2026-12-15): Site Sign and site logistics (ISDP-04; migration 12226, mirror `db/sql/12226_site_sign_logistics.sql`; spec `docs/plans/specs/site-sign-logistics.md`). Additive. The signed site receipt (POD) of a delivery note (warehouse movement te_dn/cw_dn): barcode/QR lines, received/damaged quantities, photos, GPS geofence result against the site point, packaging condition, contract/project/work-order references, signer and signature; status derived signed/partial/discrepancy; central notifications on partial, discrepancy and outside-geofence; offline `client_op_id` idempotency; summary counts; Ask draft (never writes). Setting `warehouse.site_sign` (enabled, geofence_radius_m, require_signature/photo/gps, allow_partial/over_receipt, notify switches, packaging_required) via `GET`/`PUT /settings/warehouse-site-sign` (System Admin, reason, step-up, If-Match, audited). New tables `site_sign_receipts`/`site_sign_lines` (RLS forced, app read-only); no stock effect and no new permission key (warehouse grant). New operations: `GET /warehouse/site-sign/settings`, `GET`/`POST /warehouse/site-sign`, `GET /warehouse/site-sign/summary`, `GET /warehouse/site-sign/dn/{movement_id}`, `POST /warehouse/site-sign/ask-draft`. New schemas `SiteSignConfig`, `SiteSignSetting`, `SiteSignRow`, `SiteSignCreate`, `SiteSignSummary`, `SiteSignAskDraft`. Completion in the same carrier: BOQ matching per line against the `contract_boq` register, explicit claims (`site_sign_claims`, auto-opened on short/damaged/over/BOQ-over or raised by hand, `GET`/`POST /warehouse/site-sign/claims`, `POST /warehouse/site-sign/claims/{claim_id}/status`), typed logistics links (`site_sign_links`: shipment, reservation consumed, task consumption, return RN), settings `boq_check`/`auto_claim`/`notify_claim`/`claim_due_days`.
     - 0.15.1076 (2026-11-30): DB-P15, dashboard print and export (migration 1076, mirror `db/sql/1076_dash_print.sql`). Additive. The interface features setting gains the section `dash_print`. No other operation changes.
     - 0.15.1075 (2026-11-30): DB-P14, dashboard keyboard and still page (migration 1075, mirror `db/sql/1075_dash_keyboard.sql`). Additive. The interface features setting gains the section `dash_keyboard`. No other operation changes.
 
@@ -22419,6 +22419,70 @@ paths:
           description: The draft and what is still needed.
           content: { application/json: { schema: { $ref: '#/components/schemas/SiteSignAskDraft' } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
+  /warehouse/site-sign/claims:
+    get:
+      tags: [warehouse]
+      operationId: listSiteSignClaims
+      summary: Site receipt claims (short, damaged, over, BOQ-over), newest first
+      description: '0.15.12226. Optional status filter; region read applies. Claims are auto-opened on a signing difference when the setting is on, or raised by hand.'
+      parameters:
+      - { name: status, in: query, schema: { type: string, enum: [open, acknowledged, resolved, rejected] } }
+      responses:
+        '200':
+          description: Claims.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties: { items: { type: array, items: { $ref: '#/components/schemas/SiteSignClaim' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [warehouse]
+      operationId: createSiteSignClaim
+      summary: Raise an explicit claim against a signed POD
+      description: '0.15.12226. Warehouse create right; client_op_id makes a re-send return the same claim; central notification to the DN creator and admins.'
+      x-db-path: site_sign_claim_create
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/SiteSignClaimCreate' } } }
+      responses:
+        '201':
+          description: The claim.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SiteSignClaim' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /warehouse/site-sign/claims/{claim_id}/status:
+    parameters:
+    - { name: claim_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [warehouse]
+      operationId: setSiteSignClaimStatus
+      summary: Move a claim open -> acknowledged -> resolved/rejected
+      description: '0.15.12226. Warehouse edit right; optional version guards a stale write; audited.'
+      x-db-path: site_sign_claim_set_status
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { type: string, enum: [acknowledged, resolved, rejected] }
+                note: { type: string, maxLength: 2000 }
+                version: { type: integer, minimum: 1 }
+      responses:
+        '200':
+          description: The claim.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SiteSignClaim' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /warehouse/dispatch-status:
     get:
       tags: [warehouse]
@@ -28915,6 +28979,124 @@ components:
           schema: { $ref: '#/components/schemas/TransitionResult' }
 
   schemas:
+    SiteSignConfig:
+      type: object
+      properties:
+        enabled: { type: boolean }
+        geofence_radius_m: { type: integer, minimum: 50, maximum: 5000 }
+        require_signature: { type: boolean }
+        require_photo: { type: boolean }
+        require_gps: { type: boolean }
+        allow_partial: { type: boolean }
+        allow_over_receipt: { type: boolean }
+        notify_discrepancy: { type: boolean }
+        notify_outside_geofence: { type: boolean }
+        packaging_required: { type: boolean }
+        boq_check: { type: boolean }
+        auto_claim: { type: boolean }
+        notify_claim: { type: boolean }
+        claim_due_days: { type: integer, minimum: 1, maximum: 90 }
+    SiteSignSetting:
+      allOf:
+      - { $ref: '#/components/schemas/SiteSignConfig' }
+      - type: object
+        properties:
+          version: { type: integer }
+          updated_at: { type: [string, 'null'], format: date-time }
+          updated_by: { type: [object, 'null'], additionalProperties: true }
+    SiteSignRow:
+      type: object
+      additionalProperties: true
+      properties:
+        id: { type: string, format: uuid }
+        pod_no: { type: string }
+        movement_id: { type: string, format: uuid }
+        site_id: { type: string, format: uuid }
+        status: { type: string, enum: [signed, partial, discrepancy] }
+        boq_status: { type: string, enum: [matched, over, no_boq, not_checked] }
+        shipment_ref: { type: [string, 'null'] }
+        task_ref: { type: [string, 'null'] }
+        open_claims: { type: integer }
+    SiteSignCreate:
+      type: object
+      required: [movement_id, signer_name, lines]
+      properties:
+        movement_id: { type: string, format: uuid }
+        signer_name: { type: string, maxLength: 200 }
+        signer_role: { type: string, maxLength: 120 }
+        signature_hash: { type: string, maxLength: 128 }
+        signed_at: { type: string, format: date-time }
+        gps_lat: { type: number, minimum: -90, maximum: 90 }
+        gps_lon: { type: number, minimum: -180, maximum: 180 }
+        packaging_condition: { type: string, enum: [good, damaged, opened, wet, missing] }
+        packaging_note: { type: string, maxLength: 1000 }
+        vehicle: { type: string, maxLength: 80 }
+        driver: { type: string, maxLength: 200 }
+        contract_ref: { type: string, maxLength: 120 }
+        project_ref: { type: string, maxLength: 120 }
+        work_order_ref: { type: string, maxLength: 120 }
+        shipment_ref: { type: string, maxLength: 120 }
+        task_ref: { type: string, maxLength: 120 }
+        return_movement_id: { type: string, format: uuid }
+        photos: { type: array, maxItems: 20, items: { type: object, additionalProperties: true } }
+        note: { type: string, maxLength: 2000 }
+        client_op_id: { type: string, minLength: 8, maxLength: 80 }
+        offline_captured: { type: boolean }
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items:
+            type: object
+            required: [received_qty]
+            properties:
+              item_id: { type: string, format: uuid }
+              barcode: { type: string, maxLength: 120 }
+              received_qty: { type: number, minimum: 0 }
+              damaged_qty: { type: number, minimum: 0 }
+              serials: { type: array, items: { type: string } }
+              condition: { type: string, enum: [good, damaged, faulty, missing] }
+    SiteSignSummary:
+      type: object
+      properties:
+        pending_dns: { type: integer }
+        signed_today: { type: integer }
+        partial: { type: integer }
+        discrepancy: { type: integer }
+        outside_geofence: { type: integer }
+        no_gps: { type: integer }
+        open_claims: { type: integer }
+        boq_over: { type: integer }
+    SiteSignAskDraft:
+      type: object
+      properties:
+        intent: { type: string }
+        dn_no: { type: [string, 'null'] }
+        signer_name: { type: [string, 'null'] }
+        packaging_condition: { type: [string, 'null'] }
+        needs: { type: array, items: { type: string } }
+    SiteSignClaim:
+      type: object
+      additionalProperties: true
+      properties:
+        id: { type: string, format: uuid }
+        claim_no: { type: string }
+        receipt_id: { type: string, format: uuid }
+        kind: { type: string, enum: [short, damaged, over, boq_over, discrepancy, other] }
+        status: { type: string, enum: [open, acknowledged, resolved, rejected] }
+        qty_claimed: { type: number }
+        description: { type: string }
+        due_at: { type: [string, 'null'], format: date-time }
+        auto_opened: { type: boolean }
+    SiteSignClaimCreate:
+      type: object
+      required: [receipt_id, description]
+      properties:
+        receipt_id: { type: string, format: uuid }
+        kind: { type: string, enum: [short, damaged, over, boq_over, discrepancy, other] }
+        qty_claimed: { type: number, minimum: 0 }
+        description: { type: string, minLength: 3, maxLength: 2000 }
+        client_op_id: { type: string, minLength: 8, maxLength: 80 }
     MailModule:
       type: object
       required: [enabled, version, updated_at, updated_by]

@@ -6,7 +6,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 
-const SWITCHES = ['enabled', 'require_signature', 'require_photo', 'require_gps', 'allow_partial', 'allow_over_receipt', 'notify_discrepancy', 'notify_outside_geofence', 'packaging_required'] as const;
+const SWITCHES = ['enabled', 'require_signature', 'require_photo', 'require_gps', 'allow_partial', 'allow_over_receipt', 'notify_discrepancy', 'notify_outside_geofence', 'packaging_required', 'boq_check', 'auto_claim', 'notify_claim'] as const;
 
 /** Settings > Registers > Site Sign (ISDP-04, migration 12226): every switch of the signed site receipt (POD) - geofence
  * radius, signature/photo/GPS requirements, partial and over-receipt policy, discrepancy and outside-area notifications.
@@ -36,6 +36,9 @@ export function SiteSignSettings() {
       <label className="block text-sm font-semibold">{t('siteSign.set_geofence_radius_m')}
         <input type="number" min={50} max={5000} step={10} className="input mt-1 w-40 font-normal" data-testid="site-sign-set-radius"
           value={val('geofence_radius_m')} onChange={(e) => setDraft({ ...draft, geofence_radius_m: Number(e.target.value) })} /></label>
+      <label className="block text-sm font-semibold">{t('siteSign.set_claim_due_days')}
+        <input type="number" min={1} max={90} step={1} className="input mt-1 w-40 font-normal" data-testid="site-sign-set-claim-days"
+          value={val('claim_due_days')} onChange={(e) => setDraft({ ...draft, claim_due_days: Number(e.target.value) })} /></label>
       <button className="btn btn-accent" data-testid="site-sign-settings-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="site-sign-settings-dialog" title={t('siteSign.settings_title')} busy={save.isPending}

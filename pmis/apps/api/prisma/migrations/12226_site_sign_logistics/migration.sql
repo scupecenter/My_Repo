@@ -20,12 +20,17 @@
 --      signed POD, to the DN creator and the system admins, deduped by title.
 --   4. Reads: site_sign_list(status, site) and site_sign_dn(movement) and site_sign_summary() (dashboard/report counts: pending
 --      DNs, signed today, partial, discrepancy, outside geofence), SECURITY INVOKER so RLS and region rules apply to the caller.
+--   5. Completion (same carrier): BOQ matching per line against the contract_boq register (warehouse_item_id + contract_ref),
+--      explicit claims (site_sign_claims: auto-opened on short/damaged/over/BOQ-over when the setting is on, or raised by hand;
+--      status door with warehouse edit right, central notification, due date from settings), and typed logistics links
+--      (site_sign_links: shipment = the DN movement, reservation consumed/remaining, task consumption by task/work-order ref,
+--      return = a validated RN movement of the same site). No parallel stock, claim or task engine.
 -- No stock effect: quantities on hand keep moving through wh_movements only. No new permission key: the warehouse grant governs.
 SELECT set_config('app.region_ids', '*', true);
 
 INSERT INTO settings (key, value, description, updated_at)
 VALUES ('warehouse.site_sign',
-        '{"version": 0, "enabled": true, "geofence_radius_m": 300, "require_signature": true, "require_photo": false, "require_gps": false, "allow_partial": true, "allow_over_receipt": false, "notify_discrepancy": true, "notify_outside_geofence": true, "packaging_required": false}'::jsonb,
+        '{"version": 0, "enabled": true, "geofence_radius_m": 300, "require_signature": true, "require_photo": false, "require_gps": false, "allow_partial": true, "allow_over_receipt": false, "notify_discrepancy": true, "notify_outside_geofence": true, "packaging_required": false, "boq_check": true, "auto_claim": true, "notify_claim": true, "claim_due_days": 7}'::jsonb,
         'Site Sign (ISDP-04): signed site receipt (POD) of a DN - switches, geofence radius, photo/signature/GPS requirements (see migration 12226).', now())
 ON CONFLICT (key) DO NOTHING;
 GRANT SELECT, INSERT, UPDATE ON settings TO pmis_definer;
@@ -51,6 +56,10 @@ CREATE TABLE site_sign_receipts (
   contract_ref      TEXT CHECK (contract_ref IS NULL OR char_length(contract_ref) <= 120),
   project_ref       TEXT CHECK (project_ref IS NULL OR char_length(project_ref) <= 120),
   work_order_ref    TEXT CHECK (work_order_ref IS NULL OR char_length(work_order_ref) <= 120),
+  shipment_ref      TEXT CHECK (shipment_ref IS NULL OR char_length(shipment_ref) <= 120),
+  task_ref          TEXT CHECK (task_ref IS NULL OR char_length(task_ref) <= 120),
+  return_movement_id UUID REFERENCES wh_movements (id) ON DELETE RESTRICT ON UPDATE CASCADE,
+  boq_status        TEXT NOT NULL DEFAULT 'not_checked' CHECK (boq_status IN ('matched', 'over', 'no_boq', 'not_checked')),
   status            TEXT NOT NULL CHECK (status IN ('signed', 'partial', 'discrepancy')),
   signer_name       TEXT NOT NULL CHECK (char_length(btrim(signer_name)) BETWEEN 1 AND 200),
   signer_role       TEXT CHECK (signer_role IS NULL OR char_length(signer_role) <= 120),
@@ -90,15 +99,61 @@ CREATE TABLE site_sign_lines (
   barcode       TEXT CHECK (barcode IS NULL OR char_length(barcode) <= 120),
   serials       TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[],
   condition     TEXT CHECK (condition IS NULL OR condition IN ('good', 'damaged', 'faulty', 'missing')),
+  boq_contract_qty NUMERIC(14,3) CHECK (boq_contract_qty IS NULL OR boq_contract_qty >= 0),
+  boq_received_before NUMERIC(14,3) NOT NULL DEFAULT 0 CHECK (boq_received_before >= 0),
+  boq_match     TEXT NOT NULL DEFAULT 'not_checked' CHECK (boq_match IN ('matched', 'over', 'no_boq', 'not_checked')),
   sort_order    INTEGER NOT NULL DEFAULT 0,
   UNIQUE (receipt_id, item_id)
 );
 CREATE INDEX site_sign_lines_receipt_idx ON site_sign_lines (receipt_id);
 
+CREATE SEQUENCE site_sign_claim_seq;
+CREATE TABLE site_sign_claims (
+  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  claim_no      TEXT NOT NULL UNIQUE,
+  receipt_id    UUID NOT NULL REFERENCES site_sign_receipts (id) ON DELETE RESTRICT ON UPDATE CASCADE,
+  movement_id   UUID NOT NULL REFERENCES wh_movements (id) ON DELETE RESTRICT ON UPDATE CASCADE,
+  site_id       UUID NOT NULL,
+  region_id     INTEGER NOT NULL,
+  kind          TEXT NOT NULL CHECK (kind IN ('short', 'damaged', 'over', 'boq_over', 'discrepancy', 'other')),
+  status        TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'acknowledged', 'resolved', 'rejected')),
+  qty_claimed   NUMERIC(14,3) NOT NULL DEFAULT 0 CHECK (qty_claimed >= 0),
+  description   TEXT NOT NULL CHECK (char_length(btrim(description)) BETWEEN 3 AND 2000),
+  due_at        TIMESTAMPTZ(6),
+  auto_opened   BOOLEAN NOT NULL DEFAULT false,
+  client_op_id  TEXT UNIQUE CHECK (client_op_id IS NULL OR char_length(client_op_id) BETWEEN 8 AND 80),
+  resolution_note TEXT CHECK (resolution_note IS NULL OR char_length(resolution_note) <= 2000),
+  resolved_at   TIMESTAMPTZ(6),
+  resolved_by   UUID,
+  version       INTEGER NOT NULL DEFAULT 1,
+  created_by    UUID,
+  created_at    TIMESTAMPTZ(6) NOT NULL DEFAULT now(),
+  updated_at    TIMESTAMPTZ(6) NOT NULL DEFAULT now(),
+  CONSTRAINT site_sign_claim_site_fkey FOREIGN KEY (site_id, region_id) REFERENCES sites (id, region_id) ON DELETE RESTRICT ON UPDATE CASCADE
+);
+COMMENT ON TABLE site_sign_claims IS 'Explicit site-receipt claim (ISDP-04): short, damaged, over or BOQ-over quantity on a POD, auto-opened or raised by hand; follow-up only, no stock effect.';
+CREATE INDEX site_sign_claims_receipt_idx ON site_sign_claims (receipt_id);
+CREATE INDEX site_sign_claims_status_idx ON site_sign_claims (status, due_at);
+CREATE TABLE site_sign_links (
+  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  receipt_id    UUID NOT NULL REFERENCES site_sign_receipts (id) ON DELETE CASCADE ON UPDATE CASCADE,
+  link_type     TEXT NOT NULL CHECK (link_type IN ('shipment', 'reservation', 'task_consumption', 'return', 'boq')),
+  target_id     UUID,
+  target_ref    TEXT CHECK (target_ref IS NULL OR char_length(target_ref) <= 160),
+  item_id       UUID REFERENCES warehouse_items (id) ON DELETE RESTRICT ON UPDATE CASCADE,
+  qty           NUMERIC(14,3) CHECK (qty IS NULL OR qty >= 0),
+  status        TEXT NOT NULL CHECK (status IN ('recorded', 'consumed', 'partially_consumed', 'open', 'matched', 'over', 'no_boq')),
+  note          TEXT CHECK (note IS NULL OR char_length(note) <= 500),
+  created_at    TIMESTAMPTZ(6) NOT NULL DEFAULT now(),
+  UNIQUE (receipt_id, link_type, target_ref, item_id)
+);
+COMMENT ON TABLE site_sign_links IS 'Typed logistics links of a POD (ISDP-04): shipment (DN movement), reservation consumed, task consumption, return (RN movement), BOQ match per item.';
+CREATE INDEX site_sign_links_receipt_idx ON site_sign_links (receipt_id, link_type);
+
 DO $$
 DECLARE t text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['site_sign_receipts', 'site_sign_lines'] LOOP
+  FOREACH t IN ARRAY ARRAY['site_sign_receipts', 'site_sign_lines', 'site_sign_claims', 'site_sign_links'] LOOP
     EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);
   END LOOP;
@@ -107,14 +162,18 @@ CREATE POLICY rls_select ON site_sign_receipts FOR SELECT USING (app_region_read
 CREATE POLICY rls_seed_write ON site_sign_receipts FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
 CREATE POLICY rls_select ON site_sign_lines FOR SELECT USING (EXISTS (SELECT 1 FROM site_sign_receipts r WHERE r.id = receipt_id));
 CREATE POLICY rls_seed_write ON site_sign_lines FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
+CREATE POLICY rls_select ON site_sign_claims FOR SELECT USING (app_region_read(false, region_id));
+CREATE POLICY rls_seed_write ON site_sign_claims FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
+CREATE POLICY rls_select ON site_sign_links FOR SELECT USING (EXISTS (SELECT 1 FROM site_sign_receipts r WHERE r.id = receipt_id));
+CREATE POLICY rls_seed_write ON site_sign_links FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
 
-GRANT SELECT, INSERT, UPDATE, DELETE ON site_sign_receipts, site_sign_lines TO pmis_definer;
-GRANT USAGE, SELECT ON SEQUENCE site_sign_pod_seq TO pmis_definer;
+GRANT SELECT, INSERT, UPDATE, DELETE ON site_sign_receipts, site_sign_lines, site_sign_claims, site_sign_links TO pmis_definer;
+GRANT USAGE, SELECT ON SEQUENCE site_sign_pod_seq, site_sign_claim_seq TO pmis_definer;
 GRANT SELECT ON wh_movements, wh_movement_lines, warehouse_items, sites, register_records TO pmis_definer;
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON site_sign_receipts, site_sign_lines FROM pmis_app;
-    GRANT SELECT ON site_sign_receipts, site_sign_lines TO pmis_app;
+    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON site_sign_receipts, site_sign_lines, site_sign_claims, site_sign_links FROM pmis_app;
+    GRANT SELECT ON site_sign_receipts, site_sign_lines, site_sign_claims, site_sign_links TO pmis_app;
   END IF;
 END $$;
 
@@ -139,6 +198,10 @@ BEGIN
     'notify_discrepancy', coalesce((v ->> 'notify_discrepancy')::boolean, true),
     'notify_outside_geofence', coalesce((v ->> 'notify_outside_geofence')::boolean, true),
     'packaging_required', coalesce((v ->> 'packaging_required')::boolean, false),
+    'boq_check', coalesce((v ->> 'boq_check')::boolean, true),
+    'auto_claim', coalesce((v ->> 'auto_claim')::boolean, true),
+    'notify_claim', coalesce((v ->> 'notify_claim')::boolean, true),
+    'claim_due_days', greatest(1, least(90, coalesce((v ->> 'claim_due_days')::int, 7))),
     'version', coalesce((v ->> 'version')::int, 0), 'updated_at', upd, 'updated_by', by_id);
 END $$;
 
@@ -155,9 +218,9 @@ BEGIN
   IF p_version IS NOT NULL AND p_version <> v THEN PERFORM public.wf_err('precondition_failed'); END IF;
   IF p_config IS NULL OR jsonb_typeof(p_config) <> 'object' THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/', 'invalid', 'An object.'))); END IF;
   FOR kk IN SELECT jsonb_object_keys(p_config) LOOP
-    IF kk NOT IN ('enabled','geofence_radius_m','require_signature','require_photo','require_gps','allow_partial','allow_over_receipt','notify_discrepancy','notify_outside_geofence','packaging_required')
+    IF kk NOT IN ('enabled','geofence_radius_m','require_signature','require_photo','require_gps','allow_partial','allow_over_receipt','notify_discrepancy','notify_outside_geofence','packaging_required','boq_check','auto_claim','notify_claim','claim_due_days')
       THEN errs := errs || public.reg_err_item('/' || kk, 'unknown_key', 'Unknown key.'); END IF;
-    IF kk <> 'geofence_radius_m' AND kk IN ('enabled','require_signature','require_photo','require_gps','allow_partial','allow_over_receipt','notify_discrepancy','notify_outside_geofence','packaging_required')
+    IF kk IN ('enabled','require_signature','require_photo','require_gps','allow_partial','allow_over_receipt','notify_discrepancy','notify_outside_geofence','packaging_required','boq_check','auto_claim','notify_claim')
        AND jsonb_typeof(p_config -> kk) <> 'boolean'
       THEN errs := errs || public.reg_err_item('/' || kk, 'invalid', 'true or false.'); END IF;
   END LOOP;
@@ -165,6 +228,10 @@ BEGIN
       OR (p_config ->> 'geofence_radius_m')::numeric NOT BETWEEN 50 AND 5000
       OR (p_config ->> 'geofence_radius_m')::numeric <> trunc((p_config ->> 'geofence_radius_m')::numeric))
     THEN errs := errs || public.reg_err_item('/geofence_radius_m', 'out_of_range', 'A whole number of metres from 50 to 5000.'); END IF;
+  IF p_config ? 'claim_due_days' AND (jsonb_typeof(p_config -> 'claim_due_days') <> 'number'
+      OR (p_config ->> 'claim_due_days')::numeric NOT BETWEEN 1 AND 90
+      OR (p_config ->> 'claim_due_days')::numeric <> trunc((p_config ->> 'claim_due_days')::numeric))
+    THEN errs := errs || public.reg_err_item('/claim_due_days', 'out_of_range', 'A whole number of days from 1 to 90.'); END IF;
   IF jsonb_array_length(errs) > 0 THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', errs)); END IF;
   before := public.site_sign_settings_json() - 'updated_at' - 'updated_by';
   merged := coalesce(cur, '{}'::jsonb) || p_config || jsonb_build_object('version', v + 1);
@@ -220,6 +287,19 @@ DROP TRIGGER IF EXISTS a_site_sign_after_insert ON site_sign_receipts;
 CREATE TRIGGER a_site_sign_after_insert AFTER INSERT ON site_sign_receipts
   FOR EACH ROW EXECUTE FUNCTION site_sign_after_insert();
 
+-- BOQ contract quantity for one warehouse item: latest version of each contract_boq register record naming the item
+-- (and the contract reference, when the POD carries one). NULL when no BOQ line names the item.
+CREATE OR REPLACE FUNCTION site_sign_boq_qty(p_item uuid, p_contract_ref text) RETURNS numeric
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  SELECT sum((x.data ->> 'contract_qty')::numeric) FROM (
+    SELECT DISTINCT ON (rr.entity_id) rr.data FROM public.register_records rr
+    WHERE rr.register_key = 'contract_boq' AND rr.state <> 'voided'
+      AND rr.data ->> 'warehouse_item_id' = p_item::text
+      AND (nullif(btrim(coalesce(p_contract_ref, '')), '') IS NULL OR rr.data ->> 'contract_ref' = btrim(p_contract_ref))
+      AND (rr.data ->> 'contract_qty') ~ '^[0-9]+(\.[0-9]+)?$'
+    ORDER BY rr.entity_id, rr.version_no DESC) x
+$$;
+
 -- Sign the receipt of one DN at its site. Payload: movement_id, signer_name, signer_role?, signature_hash?, signed_at?, gps_lat?,
 -- gps_lon?, packaging_condition?, packaging_note?, vehicle?, driver?, contract_ref?, project_ref?, work_order_ref?, photos?
 -- (array of {name, document_id?, hash?}, at most 20), note?, client_op_id? (offline idempotency), offline_captured?, lines:
@@ -231,6 +311,8 @@ DECLARE cfg jsonb := public.site_sign_settings_json(); m public.wh_movements%ROW
   existing public.site_sign_receipts%ROWTYPE; r public.site_sign_receipts%ROWTYPE;
   ln jsonb; i int := 0; item uuid; exp_qty numeric; rcv numeric; dmg numeric; seen uuid[] := ARRAY[]::uuid[];
   any_short boolean := false; any_over boolean := false; any_damage boolean := false; st text;
+  boq_qty numeric; boq_before numeric; any_boq_over boolean := false; any_boq boolean := false;
+  short_qty numeric := 0; dmg_qty numeric := 0; over_qty numeric := 0; boq_st text; ret public.wh_movements%ROWTYPE;
   slat numeric; slon numeric; dist numeric; geo text; radius int := (cfg ->> 'geofence_radius_m')::int;
   lat numeric := CASE WHEN jsonb_typeof(p -> 'gps_lat') = 'number' THEN (p ->> 'gps_lat')::numeric END;
   lon numeric := CASE WHEN jsonb_typeof(p -> 'gps_lon') = 'number' THEN (p ->> 'gps_lon')::numeric END;
@@ -296,8 +378,20 @@ BEGIN
               errs := errs || public.reg_err_item('/lines/' || i || '/received_qty', 'over_receipt', 'More than the DN quantity; over-receipt is switched off in Settings.');
             END IF;
           END IF;
-          IF rcv < exp_qty THEN any_short := true; END IF;
+          IF rcv < exp_qty THEN any_short := true; short_qty := short_qty + (exp_qty - rcv); END IF;
+          IF rcv > exp_qty THEN over_qty := over_qty + (rcv - exp_qty); END IF;
+          dmg_qty := dmg_qty + dmg;
           IF dmg > 0 OR coalesce(ln ->> 'condition', 'good') IN ('damaged', 'faulty') THEN any_damage := true; END IF;
+          IF (cfg ->> 'boq_check')::boolean THEN
+            boq_qty := public.site_sign_boq_qty(item, p ->> 'contract_ref');
+            IF boq_qty IS NOT NULL THEN
+              any_boq := true;
+              SELECT coalesce(sum(l.received_qty), 0) INTO boq_before FROM public.site_sign_lines l
+                JOIN public.site_sign_receipts r2 ON r2.id = l.receipt_id
+                WHERE r2.site_id = m.site_id AND l.item_id = item;
+              IF boq_before + rcv > boq_qty THEN any_boq_over := true; END IF;
+            END IF;
+          END IF;
         END IF;
       END IF;
       i := i + 1;
@@ -308,7 +402,16 @@ BEGIN
     errs := errs || public.reg_err_item('/lines', 'partial_not_allowed', 'A partial signing is switched off in Settings; sign the whole DN or wait for the rest.');
   END IF;
   IF jsonb_array_length(errs) > 0 THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', errs)); END IF;
-  st := CASE WHEN any_over OR any_damage THEN 'discrepancy' WHEN any_short THEN 'partial' ELSE 'signed' END;
+  IF nullif(p ->> 'return_movement_id', '') IS NOT NULL THEN
+    SELECT * INTO ret FROM public.wh_movements x WHERE x.id = (p ->> 'return_movement_id')::uuid;
+    IF NOT FOUND OR ret.kind <> 'return' OR ret.site_id IS DISTINCT FROM m.site_id THEN
+      errs := errs || public.reg_err_item('/return_movement_id', 'not_a_return', 'Not a return note (RN) of this site.');
+    END IF;
+  END IF;
+  IF jsonb_array_length(errs) > 0 THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', errs)); END IF;
+  st := CASE WHEN any_over OR any_damage OR any_boq_over THEN 'discrepancy' WHEN any_short THEN 'partial' ELSE 'signed' END;
+  boq_st := CASE WHEN NOT (cfg ->> 'boq_check')::boolean THEN 'not_checked' WHEN any_boq_over THEN 'over'
+                 WHEN any_boq THEN 'matched' ELSE 'no_boq' END;
   SELECT s.latitude, s.longitude INTO slat, slon FROM public.sites s WHERE s.id = m.site_id;
   IF lat IS NULL OR lon IS NULL OR slat IS NULL OR slon IS NULL THEN geo := 'no_gps'; dist := NULL;
   ELSE
@@ -317,14 +420,17 @@ BEGIN
     geo := CASE WHEN dist > radius THEN 'outside' ELSE 'inside' END;
   END IF;
   INSERT INTO public.site_sign_receipts (pod_no, movement_id, site_id, region_id, dn_no, procurement_order_id,
-      contract_ref, project_ref, work_order_ref, status, signer_name, signer_role, signature_hash, signed_at,
+      contract_ref, project_ref, work_order_ref, shipment_ref, task_ref, return_movement_id, boq_status,
+      status, signer_name, signer_role, signature_hash, signed_at,
       gps_lat, gps_lon, distance_m, geofence_result, geofence_radius_m, packaging_condition, packaging_note,
       vehicle, driver, photos, note, client_op_id, offline_captured, created_by)
   VALUES ('POD-' || lpad(nextval('public.site_sign_pod_seq')::text, 5, '0'), m.id, m.site_id, m.region_id,
       coalesce(m.doc_no, (SELECT rr.data ->> 'doc_no' FROM public.register_records rr WHERE rr.entity_id = m.entity_id ORDER BY rr.version_no DESC LIMIT 1)),
       (SELECT rr.data ->> 'procurement_order_id' FROM public.register_records rr WHERE rr.entity_id = m.entity_id ORDER BY rr.version_no DESC LIMIT 1),
       nullif(btrim(coalesce(p ->> 'contract_ref', '')), ''), nullif(btrim(coalesce(p ->> 'project_ref', '')), ''),
-      nullif(btrim(coalesce(p ->> 'work_order_ref', '')), ''), st, btrim(p ->> 'signer_name'),
+      nullif(btrim(coalesce(p ->> 'work_order_ref', '')), ''),
+      nullif(btrim(coalesce(p ->> 'shipment_ref', '')), ''), nullif(btrim(coalesce(p ->> 'task_ref', '')), ''),
+      nullif(p ->> 'return_movement_id', '')::uuid, boq_st, st, btrim(p ->> 'signer_name'),
       nullif(btrim(coalesce(p ->> 'signer_role', '')), ''), nullif(btrim(coalesce(p ->> 'signature_hash', '')), ''),
       coalesce(nullif(p ->> 'signed_at', '')::timestamptz, now()), lat, lon, dist, geo, radius,
       nullif(p ->> 'packaging_condition', ''), nullif(btrim(coalesce(p ->> 'packaging_note', '')), ''),
@@ -333,12 +439,25 @@ BEGIN
       nullif(btrim(coalesce(p ->> 'client_op_id', '')), ''), coalesce((p ->> 'offline_captured')::boolean, false),
       public.app_actor())
   RETURNING * INTO r;
-  INSERT INTO public.site_sign_lines (receipt_id, item_id, expected_qty, received_qty, damaged_qty, barcode, serials, condition, sort_order)
+  INSERT INTO public.site_sign_lines (receipt_id, item_id, expected_qty, received_qty, damaged_qty, barcode, serials, condition, sort_order,
+      boq_contract_qty, boq_received_before, boq_match)
   SELECT r.id, wl.item_id, abs(wl.qty),
          coalesce((x.ln ->> 'received_qty')::numeric, 0), coalesce((x.ln ->> 'damaged_qty')::numeric, 0),
          nullif(btrim(coalesce(x.ln ->> 'barcode', '')), ''),
          coalesce((SELECT array_agg(s) FROM jsonb_array_elements_text(coalesce(x.ln -> 'serials', '[]'::jsonb)) s), ARRAY[]::TEXT[]),
-         nullif(x.ln ->> 'condition', ''), wl.sort_order
+         nullif(x.ln ->> 'condition', ''), wl.sort_order,
+         CASE WHEN (cfg ->> 'boq_check')::boolean THEN public.site_sign_boq_qty(wl.item_id, p ->> 'contract_ref') END,
+         coalesce((SELECT sum(l2.received_qty) FROM public.site_sign_lines l2
+                     JOIN public.site_sign_receipts r2 ON r2.id = l2.receipt_id
+                     WHERE r2.site_id = m.site_id AND l2.item_id = wl.item_id AND r2.id <> r.id), 0),
+         CASE WHEN NOT (cfg ->> 'boq_check')::boolean THEN 'not_checked'
+              WHEN public.site_sign_boq_qty(wl.item_id, p ->> 'contract_ref') IS NULL THEN 'no_boq'
+              WHEN coalesce((SELECT sum(l2.received_qty) FROM public.site_sign_lines l2
+                               JOIN public.site_sign_receipts r2 ON r2.id = l2.receipt_id
+                               WHERE r2.site_id = m.site_id AND l2.item_id = wl.item_id AND r2.id <> r.id), 0)
+                   + coalesce((x.ln ->> 'received_qty')::numeric, 0)
+                   > public.site_sign_boq_qty(wl.item_id, p ->> 'contract_ref') THEN 'over'
+              ELSE 'matched' END
   FROM public.wh_movement_lines wl
   LEFT JOIN LATERAL (
     SELECT e AS ln FROM jsonb_array_elements(p -> 'lines') e
@@ -346,9 +465,48 @@ BEGIN
        OR EXISTS (SELECT 1 FROM public.warehouse_items wi WHERE wi.id = wl.item_id AND wi.item_code = btrim(e ->> 'barcode'))
     LIMIT 1) x ON true
   WHERE wl.movement_id = m.id;
+  INSERT INTO public.site_sign_links (receipt_id, link_type, target_id, target_ref, qty, status, note) VALUES
+    (r.id, 'shipment', m.id, coalesce(r.shipment_ref, r.dn_no),
+     (SELECT sum(expected_qty) FROM public.site_sign_lines WHERE receipt_id = r.id), 'recorded', 'DN shipment signed at site'),
+    (r.id, 'reservation', m.id, r.dn_no,
+     (SELECT sum(received_qty) FROM public.site_sign_lines WHERE receipt_id = r.id),
+     CASE WHEN any_short THEN 'partially_consumed' ELSE 'consumed' END,
+     'DN reservation consumed by this POD; remainder stays open on the DN')
+  ON CONFLICT (receipt_id, link_type, target_ref, item_id) DO NOTHING;
+  IF coalesce(r.task_ref, r.work_order_ref) IS NOT NULL THEN
+    INSERT INTO public.site_sign_links (receipt_id, link_type, target_ref, qty, status, note)
+    VALUES (r.id, 'task_consumption', coalesce(r.task_ref, r.work_order_ref),
+      (SELECT sum(received_qty - damaged_qty) FROM public.site_sign_lines WHERE receipt_id = r.id),
+      'recorded', 'Good quantity consumed by the task / work order')
+    ON CONFLICT (receipt_id, link_type, target_ref, item_id) DO NOTHING;
+  END IF;
+  IF r.return_movement_id IS NOT NULL THEN
+    INSERT INTO public.site_sign_links (receipt_id, link_type, target_id, target_ref, qty, status, note)
+    VALUES (r.id, 'return', r.return_movement_id, ret.doc_no,
+      (SELECT coalesce(sum(abs(qty)), 0) FROM public.wh_movement_lines WHERE movement_id = r.return_movement_id),
+      'recorded', 'Return note (RN) of this site linked to the POD')
+    ON CONFLICT (receipt_id, link_type, target_ref, item_id) DO NOTHING;
+  END IF;
+  INSERT INTO public.site_sign_links (receipt_id, link_type, target_ref, item_id, qty, status, note)
+  SELECT r.id, 'boq', r.contract_ref, l.item_id, l.boq_contract_qty,
+         CASE l.boq_match WHEN 'matched' THEN 'matched' WHEN 'over' THEN 'over' ELSE 'no_boq' END,
+         'BOQ contract quantity against cumulative site receipt'
+  FROM public.site_sign_lines l WHERE l.receipt_id = r.id AND l.boq_match <> 'not_checked'
+  ON CONFLICT (receipt_id, link_type, target_ref, item_id) DO NOTHING;
+  IF (cfg ->> 'auto_claim')::boolean AND (any_short OR any_damage OR any_over OR any_boq_over) THEN
+    INSERT INTO public.site_sign_claims (claim_no, receipt_id, movement_id, site_id, region_id, kind, qty_claimed,
+        description, due_at, auto_opened, created_by)
+    VALUES ('CLM-' || lpad(nextval('public.site_sign_claim_seq')::text, 5, '0'), r.id, m.id, m.site_id, m.region_id,
+      CASE WHEN any_boq_over THEN 'boq_over' WHEN any_damage THEN 'damaged' WHEN any_over THEN 'over' ELSE 'short' END,
+      short_qty + dmg_qty + over_qty,
+      'Auto-opened from POD ' || r.pod_no || ' (DN ' || coalesce(r.dn_no, '-') || '): short ' || short_qty ||
+      ', damaged ' || dmg_qty || ', over ' || over_qty || CASE WHEN any_boq_over THEN ', above BOQ contract quantity' ELSE '' END || '.',
+      now() + make_interval(days => (cfg ->> 'claim_due_days')::int), true, public.app_actor());
+  END IF;
   PERFORM public.log_audit_write('site_sign_create', 'site_sign_receipt', r.id::text, NULL,
     jsonb_build_object('pod_no', r.pod_no, 'movement_id', r.movement_id, 'site_id', r.site_id, 'status', r.status,
-                       'geofence_result', r.geofence_result, 'distance_m', r.distance_m),
+                       'geofence_result', r.geofence_result, 'distance_m', r.distance_m, 'boq_status', r.boq_status,
+                       'shipment_ref', r.shipment_ref, 'task_ref', r.task_ref, 'return_movement_id', r.return_movement_id),
     'Site receipt signed (POD ' || r.pod_no || ')');
   RETURN public.site_sign_receipt_json(r.id);
 END $$;
@@ -360,8 +518,11 @@ LANGUAGE sql STABLE SECURITY INVOKER SET search_path = pg_catalog, public AS $$
     'lines', coalesce((SELECT jsonb_agg(jsonb_build_object(
         'item_id', l.item_id, 'item_code', wi.item_code, 'item_name', wi.name,
         'expected_qty', l.expected_qty, 'received_qty', l.received_qty, 'damaged_qty', l.damaged_qty,
-        'barcode', l.barcode, 'serials', l.serials, 'condition', l.condition) ORDER BY l.sort_order)
-      FROM public.site_sign_lines l JOIN public.warehouse_items wi ON wi.id = l.item_id WHERE l.receipt_id = r.id), '[]'::jsonb))
+        'barcode', l.barcode, 'serials', l.serials, 'condition', l.condition,
+        'boq_contract_qty', l.boq_contract_qty, 'boq_received_before', l.boq_received_before, 'boq_match', l.boq_match) ORDER BY l.sort_order)
+      FROM public.site_sign_lines l JOIN public.warehouse_items wi ON wi.id = l.item_id WHERE l.receipt_id = r.id), '[]'::jsonb),
+    'claims', coalesce((SELECT jsonb_agg(to_jsonb(c) ORDER BY c.created_at) FROM public.site_sign_claims c WHERE c.receipt_id = r.id), '[]'::jsonb),
+    'links', coalesce((SELECT jsonb_agg(to_jsonb(k) ORDER BY k.link_type, k.created_at) FROM public.site_sign_links k WHERE k.receipt_id = r.id), '[]'::jsonb))
   FROM public.site_sign_receipts r WHERE r.id = p_id
 $$;
 
@@ -370,6 +531,8 @@ LANGUAGE sql STABLE SECURITY INVOKER SET search_path = pg_catalog, public AS $$
   SELECT coalesce(jsonb_agg(x ORDER BY x.signed_at DESC), '[]'::jsonb) FROM (
     SELECT r.id, r.pod_no, r.movement_id, r.site_id, s.site_code, r.dn_no, r.status, r.signer_name, r.signed_at,
            r.geofence_result, r.distance_m, r.packaging_condition, r.contract_ref, r.project_ref, r.work_order_ref,
+           r.shipment_ref, r.task_ref, r.boq_status,
+           (SELECT count(*) FROM public.site_sign_claims c WHERE c.receipt_id = r.id AND c.status IN ('open', 'acknowledged')) AS open_claims,
            jsonb_array_length(r.photos) AS photo_count
     FROM public.site_sign_receipts r JOIN public.sites s ON s.id = r.site_id
     WHERE (p_status IS NULL OR r.status = p_status) AND (p_site IS NULL OR r.site_id = p_site)
@@ -389,8 +552,18 @@ BEGIN
     'site_code', (SELECT s.site_code FROM public.sites s WHERE s.id = m.site_id),
     'dn_no', coalesce(m.doc_no, (SELECT rr.data ->> 'doc_no' FROM public.register_records rr WHERE rr.entity_id = m.entity_id ORDER BY rr.version_no DESC LIMIT 1)),
     'procurement_order_id', (SELECT rr.data ->> 'procurement_order_id' FROM public.register_records rr WHERE rr.entity_id = m.entity_id ORDER BY rr.version_no DESC LIMIT 1),
+    'reservation_qty', (SELECT coalesce(sum(abs(qty)), 0) FROM public.wh_movement_lines WHERE movement_id = m.id),
+    'returns', coalesce((SELECT jsonb_agg(jsonb_build_object('movement_id', rm.id, 'record_type', rm.record_type,
+        'status', rm.status, 'doc_no', rm.doc_no) ORDER BY rm.created_at DESC)
+      FROM public.wh_movements rm WHERE rm.kind = 'return' AND rm.site_id = m.site_id
+        AND EXISTS (SELECT 1 FROM public.wh_movement_lines rl JOIN public.wh_movement_lines dl ON dl.item_id = rl.item_id
+                    WHERE rl.movement_id = rm.id AND dl.movement_id = m.id)), '[]'::jsonb),
     'lines', coalesce((SELECT jsonb_agg(jsonb_build_object('item_id', wl.item_id, 'item_code', wi.item_code,
-        'item_name', wi.name, 'expected_qty', abs(wl.qty), 'serials', wl.serials) ORDER BY wl.sort_order)
+        'item_name', wi.name, 'expected_qty', abs(wl.qty), 'serials', wl.serials,
+        'boq_contract_qty', public.site_sign_boq_qty(wl.item_id, NULL),
+        'boq_received_before', coalesce((SELECT sum(l2.received_qty) FROM public.site_sign_lines l2
+            JOIN public.site_sign_receipts r2 ON r2.id = l2.receipt_id
+            WHERE r2.site_id = m.site_id AND l2.item_id = wl.item_id), 0)) ORDER BY wl.sort_order)
       FROM public.wh_movement_lines wl JOIN public.warehouse_items wi ON wi.id = wl.item_id WHERE wl.movement_id = m.id), '[]'::jsonb),
     'receipts', coalesce((SELECT jsonb_agg(jsonb_build_object('id', r.id, 'pod_no', r.pod_no, 'status', r.status,
         'signer_name', r.signer_name, 'signed_at', r.signed_at, 'geofence_result', r.geofence_result) ORDER BY r.signed_at DESC)
@@ -407,8 +580,101 @@ LANGUAGE sql STABLE SECURITY INVOKER SET search_path = pg_catalog, public AS $$
     'partial', (SELECT count(*) FROM public.site_sign_receipts r WHERE r.status = 'partial'),
     'discrepancy', (SELECT count(*) FROM public.site_sign_receipts r WHERE r.status = 'discrepancy'),
     'outside_geofence', (SELECT count(*) FROM public.site_sign_receipts r WHERE r.geofence_result = 'outside'),
-    'no_gps', (SELECT count(*) FROM public.site_sign_receipts r WHERE r.geofence_result = 'no_gps'))
+    'no_gps', (SELECT count(*) FROM public.site_sign_receipts r WHERE r.geofence_result = 'no_gps'),
+    'open_claims', (SELECT count(*) FROM public.site_sign_claims c WHERE c.status IN ('open', 'acknowledged')),
+    'boq_over', (SELECT count(*) FROM public.site_sign_receipts r WHERE r.boq_status = 'over'))
 $$;
+
+-- Explicit claim: raised by hand against a signed POD (the auto-opened claim from site_sign_create is the same table).
+CREATE OR REPLACE FUNCTION site_sign_claim_create(p jsonb) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE cfg jsonb := public.site_sign_settings_json(); r public.site_sign_receipts%ROWTYPE; c public.site_sign_claims%ROWTYPE; errs jsonb := '[]'::jsonb;
+BEGIN
+  PERFORM public.reg_require_grant('warehouse', NULL, 'create');
+  IF nullif(btrim(coalesce(p ->> 'client_op_id', '')), '') IS NOT NULL THEN
+    SELECT * INTO c FROM public.site_sign_claims WHERE client_op_id = btrim(p ->> 'client_op_id');
+    IF FOUND THEN RETURN to_jsonb(c); END IF;
+  END IF;
+  SELECT * INTO r FROM public.site_sign_receipts WHERE id = nullif(p ->> 'receipt_id', '')::uuid;
+  IF NOT FOUND OR NOT public.app_region_read(false, r.region_id) THEN
+    PERFORM public.wf_err('not_found', jsonb_build_object('errors', public.reg_err_item('/receipt_id', 'not_found', 'Not a POD you can see.')));
+  END IF;
+  IF coalesce(p ->> 'kind', 'other') NOT IN ('short', 'damaged', 'over', 'boq_over', 'discrepancy', 'other') THEN
+    errs := errs || public.reg_err_item('/kind', 'invalid', 'short, damaged, over, boq_over, discrepancy or other.'); END IF;
+  IF char_length(btrim(coalesce(p ->> 'description', ''))) NOT BETWEEN 3 AND 2000 THEN
+    errs := errs || public.reg_err_item('/description', 'required', 'Describe the claim.'); END IF;
+  IF jsonb_typeof(p -> 'qty_claimed') = 'number' AND (p ->> 'qty_claimed')::numeric < 0 THEN
+    errs := errs || public.reg_err_item('/qty_claimed', 'invalid', 'Zero or more.'); END IF;
+  IF jsonb_array_length(errs) > 0 THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', errs)); END IF;
+  INSERT INTO public.site_sign_claims (claim_no, receipt_id, movement_id, site_id, region_id, kind, qty_claimed,
+      description, due_at, auto_opened, client_op_id, created_by)
+  VALUES ('CLM-' || lpad(nextval('public.site_sign_claim_seq')::text, 5, '0'), r.id, r.movement_id, r.site_id, r.region_id,
+    coalesce(p ->> 'kind', 'other'), coalesce((p ->> 'qty_claimed')::numeric, 0), btrim(p ->> 'description'),
+    now() + make_interval(days => (cfg ->> 'claim_due_days')::int), false,
+    nullif(btrim(coalesce(p ->> 'client_op_id', '')), ''), public.app_actor())
+  RETURNING * INTO c;
+  PERFORM public.log_audit_write('site_sign_claim_create', 'site_sign_claim', c.id::text, NULL, to_jsonb(c),
+    'Site receipt claim ' || c.claim_no || ' opened on POD ' || r.pod_no);
+  RETURN to_jsonb(c);
+END $$;
+
+CREATE OR REPLACE FUNCTION site_sign_claim_set_status(p_id uuid, p_status text, p_note text, p_version integer DEFAULT NULL) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE c public.site_sign_claims%ROWTYPE; before jsonb; ok boolean;
+BEGIN
+  PERFORM public.reg_require_grant('warehouse', NULL, 'edit');
+  SELECT * INTO c FROM public.site_sign_claims WHERE id = p_id FOR UPDATE;
+  IF NOT FOUND OR NOT public.app_region_read(false, c.region_id) THEN
+    PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'Not a claim you can see.'));
+  END IF;
+  IF p_version IS NOT NULL AND p_version <> c.version THEN PERFORM public.wf_err('precondition_failed'); END IF;
+  ok := (c.status = 'open' AND p_status IN ('acknowledged', 'resolved', 'rejected'))
+     OR (c.status = 'acknowledged' AND p_status IN ('resolved', 'rejected'));
+  IF NOT ok THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+      public.reg_err_item('/status', 'invalid_transition', 'A claim moves open -> acknowledged -> resolved/rejected.')));
+  END IF;
+  before := to_jsonb(c);
+  UPDATE public.site_sign_claims SET status = p_status,
+    resolution_note = coalesce(nullif(btrim(coalesce(p_note, '')), ''), resolution_note),
+    resolved_at = CASE WHEN p_status IN ('resolved', 'rejected') THEN now() ELSE resolved_at END,
+    resolved_by = CASE WHEN p_status IN ('resolved', 'rejected') THEN public.app_actor() ELSE resolved_by END,
+    version = version + 1, updated_at = now()
+  WHERE id = p_id RETURNING * INTO c;
+  PERFORM public.log_audit_write('site_sign_claim_status', 'site_sign_claim', c.id::text, before, to_jsonb(c),
+    coalesce(nullif(btrim(coalesce(p_note, '')), ''), 'Claim ' || c.claim_no || ' -> ' || p_status));
+  RETURN to_jsonb(c);
+END $$;
+
+CREATE OR REPLACE FUNCTION site_sign_claims_list(p_status text DEFAULT NULL, p_limit integer DEFAULT 100) RETURNS jsonb
+LANGUAGE sql STABLE SECURITY INVOKER SET search_path = pg_catalog, public AS $$
+  SELECT coalesce(jsonb_agg(x ORDER BY x.created_at DESC), '[]'::jsonb) FROM (
+    SELECT c.*, r.pod_no, r.dn_no, s.site_code FROM public.site_sign_claims c
+    JOIN public.site_sign_receipts r ON r.id = c.receipt_id JOIN public.sites s ON s.id = c.site_id
+    WHERE (p_status IS NULL OR c.status = p_status)
+    ORDER BY c.created_at DESC LIMIT greatest(1, least(500, coalesce(p_limit, 100)))) x
+$$;
+
+CREATE OR REPLACE FUNCTION site_sign_claim_after_insert() RETURNS trigger
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE cfg jsonb := public.site_sign_settings_json(); rcpts uuid[]; dn_creator uuid; site_code text;
+BEGIN
+  IF NOT (cfg ->> 'notify_claim')::boolean THEN RETURN NEW; END IF;
+  SELECT m.created_by INTO dn_creator FROM public.wh_movements m WHERE m.id = NEW.movement_id;
+  SELECT s.site_code INTO site_code FROM public.sites s WHERE s.id = NEW.site_id;
+  SELECT array_agg(DISTINCT u) INTO rcpts FROM (
+    SELECT dn_creator AS u UNION SELECT x FROM public.notify_admin_ids() x
+  ) z WHERE u IS NOT NULL AND u IS DISTINCT FROM NEW.created_by;
+  IF rcpts IS NULL OR cardinality(rcpts) = 0 THEN RETURN NEW; END IF;
+  PERFORM public.notify_emit(rcpts, 'site_sign_claim',
+    'Site receipt claim ' || NEW.claim_no || ' at ' || coalesce(site_code, 'site'),
+    NEW.description || ' Open the Site Sign tab to follow it up.',
+    '/warehouse?tab=sitesign', NULL, NEW.region_id, 'warehouse', 'title', NULL);
+  RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS a_site_sign_claim_after_insert ON site_sign_claims;
+CREATE TRIGGER a_site_sign_claim_after_insert AFTER INSERT ON site_sign_claims
+  FOR EACH ROW EXECUTE FUNCTION site_sign_claim_after_insert();
 
 DO $$
 DECLARE f text;
@@ -416,7 +682,9 @@ BEGIN
   FOREACH f IN ARRAY ARRAY['site_sign_settings_json()', 'admin_save_site_sign_settings(jsonb, text, integer)',
                            'site_sign_create(jsonb)', 'site_sign_receipt_json(uuid)',
                            'site_sign_list(text, uuid, integer)', 'site_sign_dn(uuid)', 'site_sign_summary()',
-                           'site_sign_after_insert()'] LOOP
+                           'site_sign_boq_qty(uuid, text)', 'site_sign_claim_create(jsonb)',
+                           'site_sign_claim_set_status(uuid, text, text, integer)', 'site_sign_claims_list(text, integer)',
+                           'site_sign_after_insert()', 'site_sign_claim_after_insert()'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
@@ -424,6 +692,7 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION site_sign_settings_json(), admin_save_site_sign_settings(jsonb, text, integer),
       site_sign_create(jsonb), site_sign_receipt_json(uuid), site_sign_list(text, uuid, integer),
-      site_sign_dn(uuid), site_sign_summary() TO pmis_app;
+      site_sign_dn(uuid), site_sign_summary(), site_sign_boq_qty(uuid, text), site_sign_claim_create(jsonb),
+      site_sign_claim_set_status(uuid, text, text, integer), site_sign_claims_list(text, integer) TO pmis_app;
   END IF;
 END $$;

@@ -25,6 +25,21 @@ export function receiptStatus(lines: { expected_qty: number; received_qty: numbe
   if (lines.some((l) => l.received_qty < l.expected_qty)) return 'partial';
   return 'signed';
 }
+/** BOQ match of one line: cumulative site receipt (before + this) against the contract quantity. No BOQ line is recorded, not refused. */
+export type BoqMatch = 'matched' | 'over' | 'no_boq' | 'not_checked';
+export function boqMatch(boqQty: number | null, receivedBefore: number, receivedNow: number, check = true): BoqMatch {
+  if (!check) return 'not_checked';
+  if (boqQty === null) return 'no_boq';
+  return receivedBefore + receivedNow > boqQty ? 'over' : 'matched';
+}
+/** Explicit claim kind auto-opened from a signing difference; null when the POD is clean. */
+export function claimKind(d: { short: number; damaged: number; over: number; boqOver: boolean }): 'short' | 'damaged' | 'over' | 'boq_over' | null {
+  if (d.boqOver) return 'boq_over';
+  if (d.damaged > 0) return 'damaged';
+  if (d.over > 0) return 'over';
+  if (d.short > 0) return 'short';
+  return null;
+}
 /** AI/Ask draft: turn a spoken/typed sentence into a signing draft. It never writes; the user reviews and signs on the screen. */
 export function askDraft(text: string): { intent: 'site_sign'; dn_no: string | null; signer_name: string | null; packaging_condition: string | null; needs: string[] } {
   const dn = text.match(/\b(?:DN|POD)[-\s]?([A-Za-z0-9-]{2,40})/i);

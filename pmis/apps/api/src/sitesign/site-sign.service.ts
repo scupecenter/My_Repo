@@ -17,6 +17,8 @@ const settingsBody = z.object({
   allow_partial: z.boolean().optional(), allow_over_receipt: z.boolean().optional(),
   notify_discrepancy: z.boolean().optional(), notify_outside_geofence: z.boolean().optional(),
   packaging_required: z.boolean().optional(),
+  boq_check: z.boolean().optional(), auto_claim: z.boolean().optional(), notify_claim: z.boolean().optional(),
+  claim_due_days: z.number().int().min(1).max(90).optional(),
 }).strict();
 const line = z.object({
   item_id: z.guid().optional(), barcode: z.string().trim().min(1).max(120).optional(),
@@ -32,11 +34,22 @@ const createBody = z.object({
   packaging_note: z.string().trim().max(1000).optional(), vehicle: z.string().trim().max(80).optional(),
   driver: z.string().trim().max(200).optional(), contract_ref: z.string().trim().max(120).optional(),
   project_ref: z.string().trim().max(120).optional(), work_order_ref: z.string().trim().max(120).optional(),
+  shipment_ref: z.string().trim().max(120).optional(), task_ref: z.string().trim().max(120).optional(),
+  return_movement_id: z.guid().optional(),
   photos: z.array(z.object({ name: z.string().trim().min(1).max(300), document_id: z.guid().optional(), hash: z.string().trim().max(128).optional() }).strict()).max(20).optional(),
   note: z.string().trim().max(2000).optional(), client_op_id: z.string().trim().min(8).max(80).optional(),
   offline_captured: z.boolean().optional(), lines: z.array(line).min(1).max(200),
 }).strict();
 const askBody = z.object({ text: z.string().trim().min(1).max(2000) }).strict();
+const claimBody = z.object({
+  receipt_id: z.guid(), kind: z.enum(['short', 'damaged', 'over', 'boq_over', 'discrepancy', 'other']).optional(),
+  qty_claimed: z.number().min(0).optional(), description: z.string().trim().min(3).max(2000),
+  client_op_id: z.string().trim().min(8).max(80).optional(),
+}).strict();
+const claimStatusBody = z.object({
+  status: z.enum(['acknowledged', 'resolved', 'rejected']), note: z.string().trim().max(2000).optional(),
+  version: z.number().int().min(1).optional(),
+}).strict();
 
 interface SettingJson { [k: string]: unknown; version: number; updated_at: string | null; updated_by: string | null }
 
@@ -94,6 +107,23 @@ export class SiteSignService {
   async create(raw: unknown) {
     const b = parse(createBody, raw);
     const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT site_sign_create(${JSON.stringify(b)}::jsonb) AS j`);
+    return r[0]!.j;
+  }
+  async claims(q: Record<string, unknown>) {
+    const status = typeof q.status === 'string' && ['open', 'acknowledged', 'resolved', 'rejected'].includes(q.status) ? q.status : null;
+    const r = await this.db.tx.$queryRaw<{ j: unknown[] }[]>(Prisma.sql`SELECT site_sign_claims_list(${status}::text, 200) AS j`);
+    return { items: r[0]!.j };
+  }
+  async createClaim(raw: unknown) {
+    const b = parse(claimBody, raw);
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT site_sign_claim_create(${JSON.stringify(b)}::jsonb) AS j`);
+    return r[0]!.j;
+  }
+  async claimStatus(id: string, raw: unknown) {
+    if (!z.guid().safeParse(id).success) throw new ProblemException(404, 'not_found', { detail: 'Not a claim you can see.' });
+    const b = parse(claimStatusBody, raw);
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`
+      SELECT site_sign_claim_set_status(${id}::uuid, ${b.status}::text, ${b.note ?? null}::text, ${b.version ?? null}::int) AS j`);
     return r[0]!.j;
   }
   /** AI/Ask draft only: parses the request into a signing draft; writing stays the signed screen action. */
