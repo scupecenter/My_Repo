@@ -1718,6 +1718,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/reports/ai/outputs/:id/discard'],
   ['get', '/reports/ai/settings'],
   ['put', '/reports/ai/settings'],
+  ['post', '/reports/ai/field-evidence/assess'],
   ['get', '/exports/schedules'],
   ['put', '/exports/schedules'],
   ['delete', '/exports/schedules/:id'],
