@@ -282,7 +282,7 @@ LANGUAGE sql IMMUTABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg
     jsonb_build_object('ord', 77, 'code', 'sales_update_rejected', 'category', 'system', 'label_en', 'Signed update rejected',
       'label_ar', 'رُفض تحديث موقّع', 'kind', 'sales_update_rejected', 'default_recipients', '["system_admins"]'::jsonb,
       'eligible_roles', '"all"'::jsonb, 'system_admins_only', true, 'admins_only', true, 'recipients', '["system_admins"]'::jsonb, 'email', false, 'mandatory', false, 'immediate', false,
-      'default_channels', jsonb_build_object('in_app', true, 'email', false)))
+      'default_channels', jsonb_build_object('in_app', true, 'email', false, 'sms', false, 'whatsapp', false, 'telegram', false, 'web_push', false, 'webhook', false, 'chat', false)))
 $$;
 DO $$
 BEGIN
@@ -290,3 +290,4 @@ BEGIN
   EXECUTE 'REVOKE ALL ON FUNCTION public.notif_catalogue() FROM PUBLIC';
   EXECUTE 'GRANT EXECUTE ON FUNCTION public.notif_catalogue() TO pmis_definer';
 END $$;
+

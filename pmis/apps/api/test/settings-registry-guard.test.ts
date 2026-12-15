@@ -38,6 +38,9 @@ const BOOL_TRUE_EXEMPT = new Set([
   // master switches in the same carrier default false.
   "pmo_baseline.require_cut_off", "pmo_baseline.require_cost_match",
   "pmo_baseline.require_approved_weeks", "pmo_baseline.include_unbillable",
+  // Sales-readiness safety defaults (9962/9963): show the setup wizard until done and require a
+  // fresh backup before a restore; they tighten safety, they do not switch a feature on.
+  "sales.setup.show_wizard", "sales.backup.require_before_restore",
 ]);
 
 interface Row { kind: string; def: string; screen: string | null }
@@ -91,3 +94,4 @@ describe("settings registry CI guard", () => {
     expect(settingsChangedDedupe("ai.ask", "global", t)).not.toBe(settingsChangedDedupe("ai.ask", "global", t + 60000));
   });
 });
+

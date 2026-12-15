@@ -130,7 +130,7 @@ BEGIN
 END $$;
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.installation_licenses TO pmis_definer;
-GRANT SELECT ON public.installation_licenses TO pmis_reset_owner;
+GRANT SELECT, UPDATE ON public.installation_licenses TO pmis_reset_owner;
 GRANT SELECT ON public.settings TO pmis_definer;
 
 DO $$
@@ -155,3 +155,4 @@ BEGIN
     EXECUTE replace(def, anchor, anchor || ', (''installation_licenses'', ''keep'', NULL, ''''''{}''''::text[]'')');
   END IF;
 END $$;
+

@@ -220,7 +220,7 @@ BEGIN
 END $$;
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.installation_audit_exports, public.installation_audit_seals TO pmis_definer;
-GRANT SELECT ON public.installation_audit_exports, public.installation_audit_seals TO pmis_reset_owner;
+GRANT SELECT, UPDATE ON public.installation_audit_exports, public.installation_audit_seals TO pmis_reset_owner;
 GRANT SELECT ON public.audit_log TO pmis_definer;
 
 DO $$
@@ -245,3 +245,4 @@ BEGIN
     EXECUTE replace(def, anchor, anchor || ', (''installation_audit_exports'', ''keep'', NULL, ''''''{}''''::text[]''), (''installation_audit_seals'', ''keep'', NULL, ''''''{}''''::text[]'')');
   END IF;
 END $$;
+

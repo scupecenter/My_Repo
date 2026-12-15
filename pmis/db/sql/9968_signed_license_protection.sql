@@ -448,7 +448,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON public.protection_events TO pmis_definer
 GRANT SELECT, INSERT, UPDATE ON public.settings TO pmis_definer;
 GRANT SELECT ON public.users, public.installation TO pmis_definer;
 GRANT SELECT, INSERT, UPDATE ON public.installation_licenses TO pmis_definer;
-GRANT SELECT, DELETE ON public.protection_events TO pmis_reset_owner;
+GRANT SELECT, UPDATE, DELETE ON public.protection_events TO pmis_reset_owner;
 DO $$
 DECLARE f text;
 BEGIN
@@ -489,6 +489,25 @@ INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('signed_license_protection_applied', 'workflow', NULL, jsonb_build_object('migration', 9968, 'note', 'Vendor-signed license gates (seats, modules, expiry plus grace), unsigned entitlement edits refused, protection status and rejection log; no kill-key.'),
         'Signed-license protection (migration 9968): vendor-signed license gates (seats, modules, expiry plus grace), unsigned entitlement edits refused, protection status and rejection log; no kill-key.');
 
+-- The sales delete tables were inserted before baseline_entries in 9960-9966, which moved
+-- report_alert_pending (9943) away from the baseline pair it must precede; put it back directly
+-- before baseline_entries so the pending clock keeps its place in the delete order.
+DO $$
+DECLARE r record; def text;
+BEGIN
+  FOR r IN SELECT oid FROM pg_proc WHERE proname = 'data_reset_core' AND pronamespace = 'public'::regnamespace LOOP
+    def := pg_get_functiondef(r.oid);
+    IF position('''baseline_entries'', ''baseline_versions'',' IN def) > 0
+       AND position('''report_alert_pending'', ''baseline_entries'',' IN def) = 0
+       AND position('''report_alert_pending'',' IN def) > 0 THEN
+      def := replace(def, '''report_alert_pending'', ', '');
+      def := replace(def, '''baseline_entries'', ''baseline_versions'',',
+        '''report_alert_pending'', ''baseline_entries'', ''baseline_versions'',');
+      EXECUTE def;
+    END IF;
+  END LOOP;
+END $$;
+
 -- Register the kinds in the notification catalogue (governed types), wrapping the catalogue that exists.
 DO $$
 BEGIN
@@ -502,15 +521,15 @@ LANGUAGE sql IMMUTABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg
     jsonb_build_object('ord', 78, 'code', 'sales_license_rejected', 'category', 'system', 'label_en', 'Signed license rejected',
       'label_ar', 'رُفض ترخيص موقّع', 'kind', 'sales_license_rejected', 'default_recipients', '["system_admins"]'::jsonb,
       'eligible_roles', '"all"'::jsonb, 'system_admins_only', true, 'admins_only', true, 'recipients', '["system_admins"]'::jsonb, 'email', false, 'mandatory', false, 'immediate', false,
-      'default_channels', jsonb_build_object('in_app', true, 'email', false)),
+      'default_channels', jsonb_build_object('in_app', true, 'email', false, 'sms', false, 'whatsapp', false, 'telegram', false, 'web_push', false, 'webhook', false, 'chat', false)),
     jsonb_build_object('ord', 79, 'code', 'sales_license_imported', 'category', 'system', 'label_en', 'Signed license imported',
       'label_ar', 'استُورد ترخيص موقّع', 'kind', 'sales_license_imported', 'default_recipients', '["system_admins"]'::jsonb,
       'eligible_roles', '"all"'::jsonb, 'system_admins_only', true, 'admins_only', true, 'recipients', '["system_admins"]'::jsonb, 'email', false, 'mandatory', false, 'immediate', false,
-      'default_channels', jsonb_build_object('in_app', true, 'email', false)),
+      'default_channels', jsonb_build_object('in_app', true, 'email', false, 'sms', false, 'whatsapp', false, 'telegram', false, 'web_push', false, 'webhook', false, 'chat', false)),
     jsonb_build_object('ord', 80, 'code', 'sales_protection_gate_refused', 'category', 'system', 'label_en', 'License gate refused new use',
       'label_ar', 'رفضت بوابة الترخيص استخدامًا جديدًا', 'kind', 'sales_protection_gate_refused', 'default_recipients', '["system_admins"]'::jsonb,
       'eligible_roles', '"all"'::jsonb, 'system_admins_only', true, 'admins_only', true, 'recipients', '["system_admins"]'::jsonb, 'email', false, 'mandatory', false, 'immediate', false,
-      'default_channels', jsonb_build_object('in_app', true, 'email', false)))
+      'default_channels', jsonb_build_object('in_app', true, 'email', false, 'sms', false, 'whatsapp', false, 'telegram', false, 'web_push', false, 'webhook', false, 'chat', false)))
 $$;
 DO $$
 BEGIN
@@ -545,3 +564,4 @@ INSERT INTO public.settings_registry
   ('sales.protection', 'sales', 'object', '{"enabled": true, "require_signed_license": true, "enforce_seats": true, "enforce_modules": true, "enforce_expiry": true, "warn_days": 30, "notify_on_reject": true, "notify_on_gate": true, "notify_on_import": true, "notify_license_expiry": true, "integrity_status": "unknown", "integrity_detail": "", "integrity_checked_at": null}'::jsonb, 'admin_set_sales_protection_settings', '/admin/settings/data/sales', 'Signed-license protection gates and protection status (migration 9968). Changed only through admin_set_sales_protection_settings.',
    'sales settings registry (9968): key seeded by migration 9968, declared with its complete seed default', now(), ARRAY['global'], '{}'::jsonb, '{"control":"json","section":"data/sales","label_en":"Signed-license protection","label_ar":"حماية الترخيص الموقع","order":209}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/data/sales","en":"Settings > Data > Sales readiness","ar":"الإعدادات > البيانات > جاهزية البيع"}]'::jsonb)
 ON CONFLICT (key) DO NOTHING;
+

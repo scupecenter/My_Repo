@@ -423,19 +423,19 @@ LANGUAGE sql IMMUTABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg
     jsonb_build_object('ord', 73, 'code', 'sales_license_expiry', 'category', 'system', 'label_en', 'License expiry approaching',
       'label_ar', 'اقتراب انتهاء الترخيص', 'kind', 'sales_license_expiry', 'default_recipients', '["system_admins"]'::jsonb,
       'eligible_roles', '"all"'::jsonb, 'system_admins_only', true, 'admins_only', true, 'recipients', '["system_admins"]'::jsonb, 'email', false, 'mandatory', false, 'immediate', false,
-      'default_channels', jsonb_build_object('in_app', true, 'email', false)),
+      'default_channels', jsonb_build_object('in_app', true, 'email', false, 'sms', false, 'whatsapp', false, 'telegram', false, 'web_push', false, 'webhook', false, 'chat', false)),
     jsonb_build_object('ord', 74, 'code', 'sales_support_contract_expiry', 'category', 'system', 'label_en', 'Support contract expiry approaching',
       'label_ar', 'اقتراب انتهاء عقد الدعم', 'kind', 'sales_support_contract_expiry', 'default_recipients', '["system_admins"]'::jsonb,
       'eligible_roles', '"all"'::jsonb, 'system_admins_only', true, 'admins_only', true, 'recipients', '["system_admins"]'::jsonb, 'email', false, 'mandatory', false, 'immediate', false,
-      'default_channels', jsonb_build_object('in_app', true, 'email', false)),
+      'default_channels', jsonb_build_object('in_app', true, 'email', false, 'sms', false, 'whatsapp', false, 'telegram', false, 'web_push', false, 'webhook', false, 'chat', false)),
     jsonb_build_object('ord', 75, 'code', 'sales_support_contract_saved', 'category', 'system', 'label_en', 'Vendor support contract saved',
       'label_ar', 'حُفظ عقد دعم المورّد', 'kind', 'sales_support_contract', 'default_recipients', '["system_admins"]'::jsonb,
       'eligible_roles', '"all"'::jsonb, 'system_admins_only', true, 'admins_only', true, 'recipients', '["system_admins"]'::jsonb, 'email', false, 'mandatory', false, 'immediate', false,
-      'default_channels', jsonb_build_object('in_app', true, 'email', false)),
+      'default_channels', jsonb_build_object('in_app', true, 'email', false, 'sms', false, 'whatsapp', false, 'telegram', false, 'web_push', false, 'webhook', false, 'chat', false)),
     jsonb_build_object('ord', 76, 'code', 'sales_offline_package_recorded', 'category', 'system', 'label_en', 'Offline package recorded',
       'label_ar', 'سُجّلت حزمة دون اتصال', 'kind', 'sales_offline_package', 'default_recipients', '["system_admins"]'::jsonb,
       'eligible_roles', '"all"'::jsonb, 'system_admins_only', true, 'admins_only', true, 'recipients', '["system_admins"]'::jsonb, 'email', false, 'mandatory', false, 'immediate', false,
-      'default_channels', jsonb_build_object('in_app', true, 'email', false)))
+      'default_channels', jsonb_build_object('in_app', true, 'email', false, 'sms', false, 'whatsapp', false, 'telegram', false, 'web_push', false, 'webhook', false, 'chat', false)))
 $$;
 DO $$
 BEGIN
@@ -443,3 +443,4 @@ BEGIN
   EXECUTE 'REVOKE ALL ON FUNCTION public.notif_catalogue() FROM PUBLIC';
   EXECUTE 'GRANT EXECUTE ON FUNCTION public.notif_catalogue() TO pmis_definer';
 END $$;
+

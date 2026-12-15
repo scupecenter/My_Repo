@@ -206,7 +206,7 @@ BEGIN
 END $$;
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.installation_backups, public.installation_restores TO pmis_definer;
-GRANT SELECT ON public.installation_backups, public.installation_restores TO pmis_reset_owner;
+GRANT SELECT, DELETE ON public.installation_backups, public.installation_restores TO pmis_reset_owner;
 GRANT SELECT ON public.settings TO pmis_definer;
 GRANT SELECT ON public.system_log TO pmis_definer;
 
@@ -249,3 +249,4 @@ BEGIN
   END LOOP;
   IF hit = 0 THEN RAISE EXCEPTION 'data_reset_core: the delete-order anchor was not found'; END IF;
 END $$;
+

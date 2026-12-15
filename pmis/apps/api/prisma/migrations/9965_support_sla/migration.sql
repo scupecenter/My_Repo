@@ -238,7 +238,8 @@ END $$;
 UPDATE public.installation SET installed_version = '0.15.9965', updated_at = clock_timestamp() WHERE id = 1;
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.support_sla_policies, public.support_cases, public.support_case_events TO pmis_definer;
-GRANT SELECT ON public.support_sla_policies, public.support_cases, public.support_case_events TO pmis_reset_owner;
+GRANT SELECT, UPDATE ON public.support_sla_policies TO pmis_reset_owner;
+GRANT SELECT, DELETE ON public.support_cases, public.support_case_events TO pmis_reset_owner;
 
 DO $$
 DECLARE f text;
@@ -279,3 +280,4 @@ BEGIN
   END LOOP;
   IF hit = 0 THEN RAISE EXCEPTION 'data_reset_core: the delete-order anchor was not found'; END IF;
 END $$;
+

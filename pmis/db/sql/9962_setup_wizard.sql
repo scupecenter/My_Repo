@@ -144,7 +144,7 @@ BEGIN
 END $$;
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.installation_setup_steps TO pmis_definer;
-GRANT SELECT ON public.installation_setup_steps TO pmis_reset_owner;
+GRANT SELECT, UPDATE ON public.installation_setup_steps TO pmis_reset_owner;
 
 DO $$
 DECLARE f text;
@@ -168,3 +168,4 @@ BEGIN
     EXECUTE replace(def, anchor, anchor || ', (''installation_setup_steps'', ''keep'', NULL, ''''''{}''''::text[]'')');
   END IF;
 END $$;
+

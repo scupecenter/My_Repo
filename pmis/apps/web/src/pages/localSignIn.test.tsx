@@ -537,7 +537,19 @@ describe('hybrid mode list', () => {
       'POST /engines/labels/drafts', 'POST /engines/labels/drafts/:id/review', 'POST /engines/scoring/schema/propose',
       'GET /engines/labels/resolve', 'POST /engines/labels/resolve-batch', 'GET /engines/attachments/profiles',
       'POST /engines/attachments/profiles', 'POST /engines/attachments', 'GET /engines/attachments',
-      'POST /engines/attachments/:id/download-audit', 'POST /engines/attachments/:id/status', 'GET /settings/schedules',
+      'POST /engines/attachments/:id/download-audit', 'POST /engines/attachments/:id/status',
+      // PMO bundle J-5 (migrations 9960-9968): sales readiness
+      'GET /sales-readiness/status', 'GET /sales-readiness/installation/runs', 'POST /sales-readiness/installation/runs', 'GET /sales-readiness/license',
+      'POST /sales-readiness/license/activate', 'POST /sales-readiness/license/revoke', 'GET /sales-readiness/setup', 'POST /sales-readiness/setup/step',
+      'POST /sales-readiness/setup/complete', 'GET /sales-readiness/backups', 'POST /sales-readiness/backups/record', 'POST /sales-readiness/backups/:id/drill',
+      'POST /sales-readiness/backups/:id/restore-request', 'GET /sales-readiness/audit/exports', 'POST /sales-readiness/audit/export', 'POST /sales-readiness/audit/exports/:id/verify',
+      'POST /sales-readiness/audit/seal', 'GET /sales-readiness/support/sla', 'PUT /sales-readiness/support/sla/:plan', 'GET /sales-readiness/support/cases',
+      'POST /sales-readiness/support/cases', 'PATCH /sales-readiness/support/cases/:id', 'GET /sales-readiness/entitlements/settings',
+      'PUT /sales-readiness/entitlements/settings', 'GET /sales-readiness/entitlements', 'POST /sales-readiness/entitlements/:kind',
+      'GET /sales-readiness/entitlements/module/:module', 'GET /sales-readiness/update-trust/settings', 'PUT /sales-readiness/update-trust/settings',
+      'GET /sales-readiness/protection', 'GET /sales-readiness/protection/settings', 'PUT /sales-readiness/protection/settings',
+      'POST /sales-readiness/license/import-signed',
+      'GET /settings/schedules',
       'PUT /settings/schedules', 'POST /settings/schedules/run-now', 'GET /settings/training-mode',
       'PUT /settings/training-mode', 'GET /settings/masked-fields', 'PUT /settings/masked-fields',
       'GET /settings/bi-feed', 'PUT /settings/bi-feed', 'GET /bi/dictionary',
@@ -731,17 +743,6 @@ describe('hybrid mode list', () => {
       'POST /settings/integrations/github/repos', 'DELETE /settings/integrations/github/repos/:id', 'GET /integrations/github/links',
       'POST /integrations/github/webhook', 'GET /settings/integrations/outbound/channels', 'PUT /settings/integrations/outbound/channels/:key',
       'POST /settings/integrations/outbound/channels/custom', 'POST /settings/integrations/outbound/destinations/:id/test', 'POST /settings/integrations/outbound/deliveries/:id/requeue',
-      // PMO bundle J-5 (migrations 9960-9968): sales readiness
-      'GET /sales-readiness/status', 'GET /sales-readiness/installation/runs', 'POST /sales-readiness/installation/runs', 'GET /sales-readiness/license',
-      'POST /sales-readiness/license/activate', 'POST /sales-readiness/license/revoke', 'GET /sales-readiness/setup', 'POST /sales-readiness/setup/step',
-      'POST /sales-readiness/setup/complete', 'GET /sales-readiness/backups', 'POST /sales-readiness/backups/record', 'POST /sales-readiness/backups/:id/drill',
-      'POST /sales-readiness/backups/:id/restore-request', 'GET /sales-readiness/audit/exports', 'POST /sales-readiness/audit/export', 'POST /sales-readiness/audit/exports/:id/verify',
-      'POST /sales-readiness/audit/seal', 'GET /sales-readiness/support/sla', 'PUT /sales-readiness/support/sla/:plan', 'GET /sales-readiness/support/cases',
-      'POST /sales-readiness/support/cases', 'PATCH /sales-readiness/support/cases/:id', 'GET /sales-readiness/entitlements/settings',
-      'PUT /sales-readiness/entitlements/settings', 'GET /sales-readiness/entitlements', 'POST /sales-readiness/entitlements/:kind',
-      'GET /sales-readiness/entitlements/module/:module', 'GET /sales-readiness/update-trust/settings', 'PUT /sales-readiness/update-trust/settings',
-      'GET /sales-readiness/protection', 'GET /sales-readiness/protection/settings', 'PUT /sales-readiness/protection/settings',
-      'POST /sales-readiness/license/import-signed', 'GET /settings/schedules',
       'GET /settings/integrations/inbound', 'PUT /settings/integrations/inbound/sources/:id', 'POST /settings/integrations/inbound/sources',
       'POST /settings/integrations/inbound/sources/:id/archive', 'PUT /settings/integrations/inbound/sources/:id/pull', 'POST /settings/integrations/inbound/sources/:id/keys',
       'POST /settings/integrations/inbound/sources/:id/preview', 'GET /settings/integrations/inbound/sources/:id/requests', 'POST /settings/integrations/inbound/requests/:id/retry',
@@ -985,4 +986,5 @@ describe('Users & Roles tabs', () => {
     expect(firstPeopleTab(me(['sites']))).toBeNull();
   });
 });
+
 

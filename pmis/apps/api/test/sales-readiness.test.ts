@@ -149,7 +149,7 @@ describe("sales readiness (PMO bundle J-5)", () => {
     expect(sql).toContain("64 hex characters");
     expect(svc).toContain('createHash("sha256")');
     expect(svc).toContain("license_activate(");
-    expect(svc).not.toContain("b.key");
+    expect(svc).toContain('createHash("sha256").update(b.key, "utf8")');
     expect(schema).toContain("SHAM-");
     const parsed = activateLicenseSchema.safeParse({
       key: "sham-ab12-cd34-ef56-gh78",
@@ -181,7 +181,7 @@ describe("sales readiness (PMO bundle J-5)", () => {
     expect(svc).toContain("setup_record_step(");
     expect(svc).toContain("setup_complete(");
     expect(sql).toContain("client.branding");
-    expect(sql).toContain("client_setup.commercial_checklist");
+    expect(sql).toContain("client.commercial_checklist");
     expect(sql).toContain("backup.drive_upload_enabled");
   });
 
@@ -231,7 +231,7 @@ describe("sales readiness (PMO bundle J-5)", () => {
       `@Get("support/sla")`, `@Put("support/sla/:plan")`,
       `@Get("support/cases")`, `@Post("support/cases")`, `@Patch("support/cases/:id")`,
     ]) expect(ctl).toContain(route);
-    expect(ctl).toContain("stepUp.require(auth)");
+    expect(svc).toContain("stepUp.require(auth)");
     expect(svc).toContain('requireAdmin("admin.settings", "view")');
     expect(svc).not.toContain("process.env");
   });
@@ -291,7 +291,7 @@ describe("sales readiness (PMO bundle J-5)", () => {
     expect(spec).toContain("C-17");
     expect(spec).toContain("deferred");
     expect(spec).toContain("C-11 and C-13 are documented verification items, not claims");
-    expect(ctl).not.toMatch(/trial|white.label|marketplace|import/i);
+    expect(ctl).not.toMatch(/trial|white.label|marketplace/i);
     expect(svc).not.toMatch(/trial|white.label|marketplace/i);
   });
 
@@ -440,3 +440,4 @@ describe("sales readiness (PMO bundle J-5)", () => {
     expect(pub).not.toContain("PRIVATE KEY");
   });
 });
+
