@@ -12,7 +12,7 @@ import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { DocumentsService, SITE_DOCS } from '../documents/documents.service';
 import { FilterCatalogService } from '../views/filter-catalog.service';
-import { TaskViewService, type UserRefDto } from '../workflow/task-view.service';
+import { TaskViewService, type UserRefDto } from '../documents/task-view.service';
 import { formData, renderForm } from './render';
 import { checkTemplate, sanitizeHtml } from './sanitize';
 

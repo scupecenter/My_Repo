@@ -148,7 +148,6 @@ apps/web/src/api/siteMasterColumns.ts:ColumnTypePreview
 apps/web/src/api/siteMasterColumns.ts:ColumnUpdate
 apps/web/src/api/siteMasterColumns.ts:SiteCustomFieldDef
 apps/web/src/api/sites.ts:SiteDraftFilters
-apps/web/src/api/sites.ts:SiteFilters
 apps/web/src/api/sites.ts:useTaskSave
 apps/web/src/api/sites.ts:useUpload
 apps/web/src/api/taskSourceRules.ts:TaskSourceField
@@ -206,7 +205,6 @@ apps/web/src/components/ChangePreview.tsx:previewOn
 apps/web/src/components/ChangedBadge.tsx:ResetToDefault
 apps/web/src/components/ColumnDialog.tsx:codeFrom
 apps/web/src/components/Comments.tsx:CommentSendOpts
-apps/web/src/components/DashViewMenu.tsx:DashViewMenu
 apps/web/src/components/DocSlots.tsx:GenerateContext
 apps/web/src/components/DocSlots.tsx:slotUploadable
 apps/web/src/components/DocumentReview.tsx:ReviewableFile
@@ -217,8 +215,6 @@ apps/web/src/components/HubWidget.tsx:HubIds
 apps/web/src/components/InlineCell.tsx:InlineCellProps
 apps/web/src/components/LabelPicker.tsx:LABEL_TONE
 apps/web/src/components/MediaViewer.tsx:fmtCoord
-apps/web/src/components/P4cPanels.tsx:AdvanceSelect
-apps/web/src/components/P4cPanels.tsx:WarehouseOrderSelect
 apps/web/src/components/PageHeader.tsx:MoreItem
 apps/web/src/components/PageHeader.tsx:PageHelp
 apps/web/src/components/PersonTag.tsx:AvailabilityBadge
@@ -263,6 +259,17 @@ apps/web/src/lib/accessExplain.ts:ExplainAssignment
 apps/web/src/lib/accessExplain.ts:ExplainProfile
 apps/web/src/lib/accessExplain.ts:ExplainReason
 apps/web/src/lib/appearance.ts:isAppearanceValue
+apps/web/src/lib/askQuickAccess.ts:AskLoadPlan
+apps/web/src/lib/askQuickAccess.ts:AskMotion
+apps/web/src/lib/askQuickAccess.ts:AskNotification
+apps/web/src/lib/askQuickAccess.ts:AskNotificationVerdict
+apps/web/src/lib/askQuickAccess.ts:AskReturnContext
+apps/web/src/lib/askQuickAccess.ts:AskSuggestion
+apps/web/src/lib/askQuickAccess.ts:AskUsageAggregate
+apps/web/src/lib/askQuickAccess.ts:AskUsageEvent
+apps/web/src/lib/askQuickAccess.ts:FloatingAskInput
+apps/web/src/lib/askQuickAccess.ts:FloatingAskVerdict
+apps/web/src/lib/askQuickAccess.ts:MotionPreference
 apps/web/src/lib/availability.ts:AVAILABILITY_KEY
 apps/web/src/lib/availability.ts:AbsenceLike
 apps/web/src/lib/avatar.ts:AvatarLook
@@ -352,7 +359,6 @@ apps/web/src/lib/pivot.ts:PivotHead
 apps/web/src/lib/policy.ts:RetentionIn
 apps/web/src/lib/profilePreview.ts:PROFILE_PREVIEW_KEY
 apps/web/src/lib/progressRag.ts:RagCode
-apps/web/src/lib/rag.ts:RagDirection
 apps/web/src/lib/recordTemplate.ts:TemplateData
 apps/web/src/lib/registerForms.ts:FormSection
 apps/web/src/lib/registerForms.ts:HLC_SCOPE
@@ -470,7 +476,6 @@ apps/web/src/mocks/waiverData.ts:WaiverState
 apps/web/src/mocks/xData.ts:seedStatuses
 apps/web/src/pages/Absence.tsx:CoverTarget
 apps/web/src/pages/Attendance.tsx:AttendanceRow
-apps/web/src/pages/Attendance.tsx:readPosition
 apps/web/src/pages/Companies.tsx:CompanyTab
 apps/web/src/pages/Field.tsx:MyTasks
 apps/web/src/pages/Login.tsx:M365_ENABLED
@@ -483,8 +488,6 @@ apps/web/src/pages/RegisterBatch.tsx:RowErrors
 apps/web/src/pages/RegisterBatch.tsx:RowWarnings
 apps/web/src/pages/WarehouseNewMovement.tsx:MOVEMENT_TYPES
 apps/web/src/pages/WarehouseNewMovement.tsx:SITE_TYPES
-apps/web/src/pages/WhatsNew.tsx:WHATS_NEW_SEEN_KEY
-apps/web/src/pages/WhatsNew.tsx:hasUnseenWhatsNew
 apps/web/src/pages/dashboardBits.tsx:CHART_ROWS
 apps/web/src/pages/dashboardCardPins.tsx:useCardPin
 apps/web/src/pages/dashboardCharts.tsx:PipelineFunnelCard

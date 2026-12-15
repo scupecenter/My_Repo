@@ -6,7 +6,7 @@ import { AccessService } from '../access/access.service';
 import { DbService } from '../db/db.service';
 import type { AuthContext } from '../auth/auth.types';
 import { ProblemException } from '../common/problem';
-import { AssignmentDto, GroupRef, UserDto, UsersRepo } from '../users/users.repo';
+import { AssignmentDto, GroupRef, UserDto, UsersRepo } from './users.repo';
 
 /** Module keys the web app knows (apps/web/src/components/Shell.tsx NAV). A System Admin sees all of them. */
 export const NAV_KEYS = [

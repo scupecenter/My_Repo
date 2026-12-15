@@ -5,7 +5,7 @@ import {
   API_PERF_DEFAULTS, PerfBudgetError, RequestPerf, aggregateViolations, instrumentTx,
   mergeApiPerfSettings, percentile, rawQueryFingerprint, routeTemplate, runWithPerf,
   type ApiPerfSettings,
-} from '../src/perf/api-perf';
+} from '../src/common/api-perf';
 
 const cfg = (over: Partial<ApiPerfSettings> = {}): ApiPerfSettings => ({ ...API_PERF_DEFAULTS, ...over });
 

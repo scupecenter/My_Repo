@@ -6,17 +6,17 @@ import type { AuthContext } from '../auth/auth.types';
 import { StepUpService } from '../auth/step-up.service';
 import { decodeCursor, encodeCursor, likePattern, parseLimit } from '../common/cursor';
 import { parseSiteSearch, pastedSearchResult, siteScope, type PastedSearchDto } from '../common/site-search';
-import { mapDbError } from '../common/db-errors';
 import { parseIfMatch } from '../common/etag';
 import { RISK_DEFAULT, riskThresholdsOf, type RiskThresholds } from '../common/rag';
 import { ProblemException, problems } from '../common/problem';
 import { TS_TEXT, oneParam } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
+import { DbCallService } from '../db/db-call.service';
 import { acceptanceSettings, shouldOpenSnag, snagText } from '../acceptance/acceptance-rules';
 import { FilterCatalogService } from '../views/filter-catalog.service';
-import { setVia, viaSchema } from '../common/via';
-import { resolveMentions } from '../common/mentions';
+import { setVia, viaSchema } from '../db/via';
+import { resolveMentions } from '../db/mentions';
 import { commentRowById, commentSchema, commentPostSql, listCommentRows } from '../comments/comment-engine';
 import { evidenceDot } from '../site-master/evidence-dot';
 import { normaliseNumber } from './duplicate-numbers';
@@ -31,7 +31,7 @@ import { riskBand, riskScore } from '../dashboard/dashboard-extras.rules';
 import { DocumentsService } from '../documents/documents.service';
 import { FinanceControlsService } from '../finance-hub/finance-controls.service';
 import { WorkflowService } from '../workflow/workflow.service';
-import { MatrixAssigneeDto, TaskViewService, UserRefDto, accountStatus, levelCode } from '../workflow/task-view.service';
+import { MatrixAssigneeDto, TaskViewService, UserRefDto, accountStatus, levelCode } from '../documents/task-view.service';
 
 export type RegisterTransition = 'submit' | 'review' | 'approve' | 'reject';
 
@@ -221,6 +221,7 @@ const PERMIT_STREAMS: Record<string, { label_en: string; label_ar: string }> = {
 export class RegistersService {
   constructor(
     private readonly db: DbService,
+    private readonly dbCall: DbCallService,
     private readonly access: AccessService,
     private readonly stepUp: StepUpService,
     private readonly view: TaskViewService,
@@ -942,31 +943,7 @@ export class RegistersService {
   // ------------------------------------------------------------------ writes
   /** The database decides every transition; a savepoint keeps the request transaction usable after a refusal. */
   async call<T>(auth: AuthContext, sql: Prisma.Sql): Promise<T> {
-    await this.db.tx.$executeRaw`SAVEPOINT reg_call`;
-    try {
-      const rows = await this.db.tx.$queryRaw<{ r: T }[]>(sql);
-      const r = rows[0]?.r;
-      if (r === undefined || r === null) throw new ProblemException(500, 'internal_error', {});
-      await this.db.tx.$executeRaw`RELEASE SAVEPOINT reg_call`;
-      return r;
-    } catch (e) {
-      if (e instanceof ProblemException) throw e;
-      const p = mapDbError(e);
-      if (!p) throw e;
-      await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT reg_call`;
-      if (p.code === 'step_up_required') {
-        throw new ProblemException(401, 'step_up_required', {
-          detail: 'Confirm your password to continue.',
-          step_up_method: auth.session.authMethod === 'local' ? 'password' : 'm365',
-        });
-      }
-      if (p.code === 'already_claimed') {
-        const id = (p.opts.extra?.claimed_by as { id?: string } | undefined)?.id;
-        const ref: UserRefDto | undefined = id ? (await this.view.userRefs([id])).get(id) : undefined;
-        if (ref) throw new ProblemException(409, 'already_claimed', { ...p.opts, extra: { claimed_by: ref } });
-      }
-      throw p;
-    }
+    return this.dbCall.call<T>(auth, sql, async (id) => (await this.view.userRefs([id])).get(id));
   }
 
   async create(auth: AuthContext, key: string, rawBody: unknown): Promise<Record<string, unknown>> {

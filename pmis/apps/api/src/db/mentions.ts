@@ -1,5 +1,5 @@
 import { Prisma } from '../generated/prisma/client';
-import type { Tx } from '../db/db.service';
+import type { Tx } from './db.service';
 
 /**
  * X3: the people a comment names: the ids sent by the client plus `@1234` employee-ID tokens in the text. Unknown or inactive IDs are dropped

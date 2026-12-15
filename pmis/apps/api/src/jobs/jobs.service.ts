@@ -3,11 +3,11 @@ import { SyslogService } from '../auth/syslog.service';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { Prisma } from '../generated/prisma/client';
 import { DbService } from '../db/db.service';
-import { applyContext, jobContext } from '../logs/context';
-import { JobRunsService } from '../logs/job-runs.service';
+import { applyContext, jobContext } from '../common/context';
+import { JobRunsService } from './job-runs.service';
 import { DashboardExtrasService } from '../dashboard/dashboard-extras.service';
-import { AutomationFlowsService } from '../settings/automation-flows.service';
-import { jobHour, onJobHoursChange } from '../schedules/job-hours';
+import { AutomationFlowsService } from './automation-flows.service';
+import { jobHour, onJobHoursChange } from '../common/job-hours';
 import { jobEnabled } from './job-gate';
 
 export const JOB_HOUR = 2;
@@ -49,6 +49,8 @@ export interface DailyJobResult {
   aiRetentionDeleted?: number;
   /** PMO bundle J-2 (0.15.9673): PMO ticks run by this run (all ticks are OFF when seeded). */
   pmoTicks?: number;
+  /** 9734: expired ask sessions deleted by the daily ask-memory sweep (ITEM-ASK-MEMORY) */
+  aiAskMemoryDeleted?: number;
 }
 
 /** The wall-clock parts of an instant in a time zone, and the zone's offset from UTC at that instant (milliseconds). */
@@ -185,6 +187,8 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
         if (aiRetained > 0) result.aiRetentionDeleted = aiRetained;
         const ticks = await this.pmoTicks();
         if (ticks > 0) result.pmoTicks = ticks;
+        const askMemory = await this.aiAskMemory();
+        if (askMemory > 0) result.aiAskMemoryDeleted = askMemory;
       }
       this.lastRun = { at: new Date(), result };
       await this.runs.finish(run, result ? 'ok' : 'skipped', result ? result.slaApplied + result.reminders + (result.snapshots ?? 0) + (result.contractorAlerts ?? 0) + (result.calendarReset ?? 0) : null, null,
@@ -518,6 +522,18 @@ Open the app or reply to this email to answer.
     if (n === null) {
       this.log.warn('ai retention sweep failed');
       await this.syslog.write('error', 'ai retention sweep failed', {});
+      return 0;
+    }
+    return n;
+  }
+
+  /** 9734: the daily sweep of expired ask sessions (owner working memory, 24-hour expiry); the turns go with them. Idempotent by nature. */
+  private async aiAskMemory(): Promise<number> {
+    if (!(await this.jobEnabled('ai_ask_memory'))) return 0;
+    const n = await this.runs.run('ai_ask_memory', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT ai_ask_memory_tick() AS n`)[0]?.n ?? 0));
+    if (n === null) {
+      this.log.warn('ai ask memory sweep failed');
+      await this.syslog.write('error', 'ai ask memory sweep failed', {});
       return 0;
     }
     return n;

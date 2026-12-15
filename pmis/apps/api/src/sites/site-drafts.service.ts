@@ -10,7 +10,7 @@ import { problems } from '../common/problem';
 import { oneParam } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { TaskViewService } from '../workflow/task-view.service';
+import { TaskViewService } from '../documents/task-view.service';
 
 const DRAFT_STATUSES = ['entry', 'in_approval', 'approved', 'rejected', 'discarded'];
 

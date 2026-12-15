@@ -3,7 +3,7 @@ import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { RateLimiter } from '../src/auth/rate-limiter';
 import { TwoFactorService } from '../src/auth/two-factor.service';
-import { base32Decode, hotp, stepOf } from '../src/auth/totp';
+import { base32Decode, hotp, stepOf } from '../src/common/totp';
 import { Api, makeUser, startApp, superDb, TestUser } from './helpers';
 import { Actor, plainAdmin } from './wf-helpers';
 import { authenticator } from './webauthn-authenticator';
