@@ -22,12 +22,53 @@ export interface AskExtensions {
 }
 
 /**
- * Ask presence (9939, QAL): where the one Ask entry is clearly visible.
- * Every surface defaults ON once Ask itself is on, so Ask is present and
- * understandable in the header, the command palette, contextual bars,
- * Connect, reports, records, tables, centres and mobile; an admin may hide
- * a surface here and only here (no per-centre Ask settings).
+ * Ask presence (9939, QAL; visibility unified 9940): where the ONE Ask entry
+ * is clearly visible. Every surface defaults ON once Ask itself is on, so Ask
+ * is present and understandable in the header, the command palette,
+ * contextual bars, Connect, reports, records, tables, centres and mobile; an
+ * admin may hide a surface here and only here (no per-centre Ask settings,
+ * and no second visibility set in ai.config). `visibility` governs that same
+ * single entry, panel and shortcut: show/hide, header position, panel size,
+ * the one keyboard shortcut and excluded surfaces. Wide screens: a fixed
+ * header entry with a contextual panel, never a floating button over tables,
+ * forms or maps; mobile, Connect and field: a restricted navigation entry
+ * with a bottom panel.
  */
+export type AskSurface =
+  | "tables" | "forms" | "maps" | "connect" | "field"
+  | "reports" | "settings" | "records" | "centres";
+export interface AskVisibility {
+  show: boolean;
+  position: "header_start" | "header_end";
+  size: "sm" | "md" | "lg";
+  shortcut: "ctrl+shift+k" | "ctrl+." | "ctrl+/" | "alt+a" | "none";
+  excluded_surfaces: AskSurface[];
+}
+export const ASK_VISIBILITY_DEFAULTS: AskVisibility = {
+  show: true, position: "header_end", size: "md",
+  shortcut: "ctrl+shift+k", excluded_surfaces: [],
+};
+const ASK_SURFACES: AskSurface[] = [
+  "tables", "forms", "maps", "connect", "field", "reports", "settings", "records", "centres",
+];
+export function normalizeVisibility(raw: unknown): AskVisibility {
+  const g = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const excluded = Array.isArray(g.excluded_surfaces)
+    ? [...new Set(g.excluded_surfaces.filter((x): x is AskSurface => ASK_SURFACES.includes(x as AskSurface)))]
+    : [];
+  return {
+    show: typeof g.show === "boolean" ? g.show : ASK_VISIBILITY_DEFAULTS.show,
+    position: g.position === "header_start" || g.position === "header_end"
+      ? g.position : ASK_VISIBILITY_DEFAULTS.position,
+    size: g.size === "sm" || g.size === "md" || g.size === "lg"
+      ? g.size : ASK_VISIBILITY_DEFAULTS.size,
+    shortcut: g.shortcut === "ctrl+shift+k" || g.shortcut === "ctrl+." || g.shortcut === "ctrl+/"
+      || g.shortcut === "alt+a" || g.shortcut === "none"
+      ? g.shortcut : ASK_VISIBILITY_DEFAULTS.shortcut,
+    excluded_surfaces: excluded,
+  };
+}
+
 export interface AskExperience {
   header: boolean;
   command_palette: boolean;
@@ -40,19 +81,26 @@ export interface AskExperience {
   mobile_entry: boolean;
   quick_actions: boolean;
   feedback: boolean;
+  visibility: AskVisibility;
 }
 
 export const ASK_EXPERIENCE_DEFAULTS: AskExperience = {
   header: true, command_palette: true, contextual: true, connect: true,
   reports: true, records: true, tables: true, centres: true,
   mobile_entry: true, quick_actions: true, feedback: true,
+  visibility: { ...ASK_VISIBILITY_DEFAULTS, excluded_surfaces: [] },
 };
 
 export function normalizeExperience(raw: unknown): AskExperience {
   const g = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
-  const out = { ...ASK_EXPERIENCE_DEFAULTS };
+  const out: AskExperience = {
+    ...ASK_EXPERIENCE_DEFAULTS,
+    visibility: normalizeVisibility(g.visibility),
+  };
   (Object.keys(ASK_EXPERIENCE_DEFAULTS) as (keyof AskExperience)[]).forEach((k) => {
-    if (typeof g[k] === "boolean") out[k] = g[k] as boolean;
+    if (k !== "visibility" && typeof g[k] === "boolean") {
+      (out as unknown as Record<string, unknown>)[k] = g[k];
+    }
   });
   return out;
 }
