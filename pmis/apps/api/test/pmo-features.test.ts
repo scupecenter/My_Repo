@@ -330,7 +330,7 @@ describe("pmo features (contract 0.15.9690)", () => {
     expect(ret.status, JSON.stringify(ret.body)).toBe(200);
     expect(ret.body.retention_basis).toBe("retention_2928");
     const docType = await db.query(
-      "INSERT INTO document_types (code, name_en) VALUES ($1, $2) RETURNING id",
+      "INSERT INTO document_types (code, name_en, updated_at) VALUES ($1, $2, now()) RETURNING id",
       [`J4-${randomUUID().slice(0, 8)}`, "J4 test type"],
     );
     const slot = await db.query(
