@@ -28,7 +28,7 @@ changes under `pmis/apps/api/src/` or `pmis/apps/web/src/`, publishes
 `dependency-graph` artifact.
 
 Existing findings are a shrink-only baseline measured 2026-12-14 on main
-(10 circular chains, 13 real orphans excluding tests and entry points,
+(9 circular chains, 13 real orphans excluding tests and entry points,
 0 broken internal imports): the run fails only when a new circular chain,
 a new real orphan, or a broken internal import appears above the baseline.
 Unresolvable imports are classified in the summary as external packages,
