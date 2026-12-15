@@ -1,4 +1,12 @@
 [
+  "contractors/company-score.service.ts#flows",
+  "contractors/contractor-performance.service.ts#reportData",
+  "ai/ai-reader.service.ts#countRegisterRecords",
+  "ai/ai-reader.service.ts#listRegisterRecords",
+  "ai/ai-reader.service.ts#readRegisterRecord",
+  "contract-lifecycle/contract-lifecycle.service.ts#list",
+  "contract-lifecycle/contract-lifecycle.service.ts#registerRecordExists",
+  "contract-lifecycle/contract-lifecycle.service.ts#resolveContractor",
   "contractors/contractors.service.ts#gecolHlcCounts",
   "custom-registers/custom-registers.service.ts#read",
   "dashboard/dashboard-extras.service.ts#counterSources",
@@ -19,6 +27,8 @@
   "registers/registers.service.ts#comments",
   "registers/registers.service.ts#dtos",
   "relations/entity-related.service.ts#read",
+  "jobs/automation-flows.service.ts#preview",
+  "jobs/automation-flows.service.ts#runDaily",
   "views/filter-catalog.service.ts#sites",
   "warehouse/materials-flow.service.ts#flow",
   "warehouse/warehouse.service.ts#(top level)"

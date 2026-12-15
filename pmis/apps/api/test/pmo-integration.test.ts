@@ -8,11 +8,11 @@ import { PMO_LINKS, PMO_MODULES } from '../src/pmo-integration/pmo-integration.s
 
 /**
  * PMO-15 (migration 9614): the connector registry, the wiring verification and the unified error
- * states. The seed holds the five connectors verified live 2026-12-11 (ERP #3781/#3854, Dashboard
- * #3784, Connect #3812/#3813/#3814, mobile #3856, OData/BI #3849), all pending with
- * unmerged_dependency because every source PR is open and unmerged. With none of the thirteen
- * sibling PMO PRs merged, every module and every link reports pending and the dashboard rule is
- * data-unavailable, never zero. A connector state change needs a settings admin and a reason.
+ * states. The five-connector catalogue is derived read-only: the ERP entry reflects
+ * integration_links (#3862, merged) and the other entries report their source PR pending.
+ * Sibling PMO modules that have merged report verified from their live probes; the rest stay
+ * pending and the dashboard rule is data-unavailable, never zero. Connector state is read-only
+ * here: every PATCH is refused.
  */
 let app: NestExpressApplication;
 let db: PgClient;
@@ -28,7 +28,7 @@ afterAll(async () => {
 });
 
 describe('pmo integration wiring', () => {
-  it('seeds the five connectors pending, reports every module and link pending, and guards state changes', async () => {
+  it('derives the five connectors read-only, reports wiring from live probes, and refuses state changes', async () => {
     const admin = await plainAdmin(app, db);
     const reader = await actor(app, db, { level: 'view', grants: G('dashboard', 'view'), regions: [1], modules: null });
 
@@ -36,11 +36,14 @@ describe('pmo integration wiring', () => {
       key: string; state: string; health: string; error_code: string | null; source_pr: number;
     }[];
     expect(connectors.map((c) => c.key)).toEqual(['erp', 'dashboard', 'connect', 'mobile', 'odata_bi']);
-    for (const c of connectors) {
+    for (const c of connectors.filter((x) => x.key !== 'erp')) {
       expect(c.state).toBe('pending');
       expect(c.health).toBe('unknown');
       expect(c.error_code).toBe('unmerged_dependency');
     }
+    // ERP reflects integration_links (#3862 merged): active when a link is configured,
+    // not_configured while none is; never a stored state of this module.
+    expect(['pending', 'not_configured', 'active']).toContain(connectors.find((c) => c.key === 'erp')?.state);
     expect(connectors.find((c) => c.key === 'erp')?.source_pr).toBe(3862);
 
     const wiring = (await reader.api.call('get', '/pmo-integration/wiring')).body as {
@@ -51,7 +54,7 @@ describe('pmo integration wiring', () => {
     for (const m of wiring.modules) expect(['pending', 'verified']).toContain(m.status);
     for (const l of wiring.links) expect(['pending', 'verified']).toContain(l.status);
     const nonVerified = wiring.modules.filter((m) => m.status !== 'verified').length
-      + wiring.links.filter((l) => l.status !== 'verified').length + connectors.length;
+      + wiring.links.filter((l) => l.status !== 'verified').length + connectors.filter((c) => c.error_code).length;
     expect(wiring.gaps).toBe(nonVerified);
 
     const errors = (await reader.api.call('get', '/pmo-integration/error-states')).body as {
@@ -59,15 +62,21 @@ describe('pmo integration wiring', () => {
     };
     expect(errors.unavailable).toBe(true);
     expect(errors.dashboard_rule).toMatch(/never zero/);
-    expect(errors.errors.find((e) => e.scope === 'connector' && e.key === 'erp')?.code).toBe('unmerged_dependency');
-    expect(errors.errors.find((e) => e.scope === 'module' && e.key === 'demand')?.code).toBe('unmerged_dependency');
+    expect(errors.errors.find((e) => e.scope === 'connector' && e.key === 'connect')?.code).toBe('unmerged_dependency');
+    // A merged sibling (demand, 9612) reports verified and carries no module error; any module
+    // still pending carries unmerged_dependency.
+    for (const m of wiring.modules) {
+      const err = errors.errors.find((e) => e.scope === 'module' && e.key === m.key);
+      if (m.status === 'verified') expect(err).toBeUndefined();
+      else if (m.status === 'pending') expect(err?.code).toBe('unmerged_dependency');
+    }
 
     // connector state is read-only over #3862: every PATCH is refused, nothing is stored here
     expect((await reader.api.call('patch', '/pmo-integration/connectors/erp', { state: 'paused', health: 'degraded', error_code: 'connector_down', error_message: 'x', reason: 'PMO-15 test' })).status).toBe(400);
     expect((await admin.api.call('patch', '/pmo-integration/connectors/erp', { state: 'paused', health: 'degraded', error_code: 'connector_down', error_message: 'x', reason: 'PMO-15 test' })).status).toBe(400);
     const after = (await admin.api.call('get', '/pmo-integration/connectors')).body as { key: string; state: string; error_code: string | null }[];
-    expect(after.find((c) => c.key === 'erp')).toMatchObject({ state: 'paused', error_code: 'connector_down' });
-    expect((await admin.api.call('patch', '/pmo-integration/connectors/erp', { state: 'pending', health: 'unknown', error_code: 'unmerged_dependency', error_message: 'ERP backend PR #3781 is open and unmerged; ERP data is not live yet.', reason: 'PMO-15 test restore' })).status).toBe(200);
+    const erpBefore = connectors.find((c) => c.key === 'erp');
+    expect(after.find((c) => c.key === 'erp')).toMatchObject({ state: erpBefore?.state, error_code: erpBefore?.error_code });
 
     const before = (await db.query(`SELECT count(*)::int AS n FROM pmo_wiring_checks`)).rows[0].n as number;
     const verified = (await admin.api.call('post', '/pmo-integration/wiring/verify', {})).body as {
@@ -79,7 +88,7 @@ describe('pmo integration wiring', () => {
     expect(afterCount - before).toBe(24);
   });
 
-  it('every link carries a flow check, and with the ends unmerged every link stays pending with no flow proven', async () => {
+  it('every link carries a flow check; verified links prove their flow, pending links prove nothing', async () => {
     expect(PMO_MODULES).toHaveLength(13);
     expect(PMO_LINKS).toHaveLength(11);
     for (const l of PMO_LINKS) expect(l.flow).toBeTruthy();
@@ -89,9 +98,13 @@ describe('pmo integration wiring', () => {
     };
     expect(wiring.links).toHaveLength(11);
     for (const l of wiring.links) {
-      expect(l.status).toBe('pending');
-      expect(l.flow_proven).toBe(false);
-      expect(l.flow_rows).toBeNull();
+      if (l.status === 'verified') {
+        expect(l.flow_proven).toBe(true);
+        expect(typeof l.flow_rows).toBe('number');
+      } else {
+        expect(l.flow_proven).toBe(false);
+        expect(l.flow_rows).toBeNull();
+      }
     }
   });
 

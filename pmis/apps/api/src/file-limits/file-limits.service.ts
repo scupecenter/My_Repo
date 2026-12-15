@@ -5,8 +5,8 @@ import type { AuthContext } from '../auth/auth.types';
 import { parseIfMatch } from '../common/etag';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { readEnvWithFallback } from '../config/env-fallback';
-import { limit } from '../ops/ops-limits';
+import { readEnvWithFallback } from '../common/env-fallback';
+import { limit } from '../common/ops-limits';
 import { applyFileLimits, FILE_LIMIT_DEFAULTS, FILE_LIMIT_RANGES, type FileLimitKey } from './file-limits';
 import { fileLimitsPutSchema } from './file-limits.schema';
 

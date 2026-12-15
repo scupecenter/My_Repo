@@ -7,6 +7,8 @@
 export type BatchChange = { from: unknown; to: unknown };
 export type BatchRecord = { version: number; label: string; set: Record<string, BatchChange> };
 export type BatchDraft = { v: 1; saved_at: string; changes: Record<string, BatchRecord> };
+/** The outcome of saving one record of a batch edit. Owned here, in lib, so lib never imports from components. */
+export type BatchResult = { id: string; label: string; status: 'saved' | 'conflict' | 'failed'; message?: string };
 
 export const BATCH_TTL_DAYS = 7;
 export const BATCH_CONFIRM_ABOVE = 50;
