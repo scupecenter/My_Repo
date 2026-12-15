@@ -56,7 +56,7 @@ export class Wbs21Service extends Design48SurfaceService {
     return super.dispatchOp(auth, ctx, op, body, settings);
   }
 
-  protected override runError(message: string): { status: number; code: string } {
+  protected override runError(message: string): { status: number; code: 'conflict' | 'validation_failed' } {
     return /version conflict|idempotency key was already used/.test(message)
       ? { status: 409, code: 'conflict' }
       : { status: 422, code: 'validation_failed' };
