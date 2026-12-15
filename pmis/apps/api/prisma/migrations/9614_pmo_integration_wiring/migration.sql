@@ -258,19 +258,15 @@ DECLARE r record; def text; found boolean := false; t text;
 BEGIN
   FOR r IN SELECT oid FROM pg_proc WHERE proname = 'data_reset_core' AND pronamespace = 'public'::regnamespace LOOP
     def := pg_get_functiondef(r.oid);
+    -- Only the seven-argument core carries the delete-order array; the
+    -- five-argument wrapper has no ord and must be skipped, not patched.
+    CONTINUE WHEN position('ord text[]' IN def) = 0;
     FOREACH t IN ARRAY ARRAY['pmo_connectors', 'pmo_wiring_checks'] LOOP
       IF position('''' || t || '''' IN def) = 0 THEN
-        -- Append at the end of the delete-order array, wherever earlier
-        -- migrations (9613 finance, import batches) left its tail.
-        IF position('''pmo_ledger_matches''];' IN def) > 0 THEN
-          def := replace(def, '''pmo_ledger_matches''];', '''pmo_ledger_matches'', ''' || t || '''];');
-        ELSIF position('''import_batch_rows''];' IN def) > 0 THEN
-          def := replace(def, '''import_batch_rows''];', '''import_batch_rows'', ''' || t || '''];');
-        ELSIF position('''stored_object_meta''];' IN def) > 0 THEN
-          def := replace(def, '''stored_object_meta''];', '''stored_object_meta'', ''' || t || '''];');
-        ELSE
+        IF position('''stored_object_meta''];' IN def) = 0 THEN
           RAISE EXCEPTION 'data_reset_core: delete-order anchor not found';
         END IF;
+        def := replace(def, '''stored_object_meta''];', '''stored_object_meta'', ''' || t || '''];');
       END IF;
     END LOOP;
     EXECUTE def;
