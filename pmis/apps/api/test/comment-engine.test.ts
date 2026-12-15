@@ -1,7 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { startApp, superDb } from './helpers';
+import { releaseUiFeaturesLock, startApp, superDb, uiFeaturesLock } from './helpers';
 import { G, PROC, createRec, recPath, team } from './reg-helpers';
 import { putUiFeatures } from './ui-features-write';
 import { Actor, actor, makeSite, makeTask, plainAdmin } from './wf-helpers';
@@ -13,17 +13,21 @@ import { Actor, actor, makeSite, makeTask, plainAdmin } from './wf-helpers';
 const REGION = 7;
 let app: NestExpressApplication;
 let db: PgClient;
+let uiLock: PgClient;
 let admin: Actor;
 
 beforeAll(async () => {
+  // Serialise with the other suites that write the shared ui.features row (see helpers).
+  uiLock = await uiFeaturesLock();
   app = await startApp();
   db = await superDb();
   admin = await plainAdmin(app, db);
-});
+}, 600_000);   // waiting for the ui.features lock can outlast the 120 s hook timeout
 afterAll(async () => {
   await putUiFeatures(admin, { sections: { comment_engine: { enabled: false } }, reason: 'ENG-27 test done' });
   await db.end();
   await app.close();
+  await releaseUiFeaturesLock(uiLock);
 });
 
 const shape = (c: { status: number; body: Record<string, unknown> }) => ({

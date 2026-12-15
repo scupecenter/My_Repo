@@ -417,8 +417,8 @@ describe("pmo path and automation (contract 0.15.9670)", () => {
       expect((seamAllocRun.body.result as { reason: string }).reason).toBe("allocations_not_merged");
     } else {
     const alloc = await db.query(
-      `INSERT INTO pmo_allocations (site_id, region_id, skill_code, mode, hours, start_date, end_date, status, requested_by)
-       VALUES ($1, 8, 'pm', 'hours', 10, $2::date, $3::date, 'requested', $4) RETURNING id`,
+      `INSERT INTO pmo_allocations (site_id, region_id, person_name, skill_code, mode, hours, start_date, end_date, status, requested_by)
+       VALUES ($1, 8, 'J2 PM', 'pm', 'hours', 10, $2::date, $3::date, 'requested', $4) RETURNING id`,
       [a.site.id, today, inDays(30), admin.user.id],
     );
     const allocId = alloc.rows[0].id as string;
@@ -432,8 +432,8 @@ describe("pmo path and automation (contract 0.15.9670)", () => {
     expect(settled.body).toMatchObject({ status: "settled", amount: 100, currency: "LYD" });
     expect((await admin.api.call("post", `/pmo/settlements/${pending!.id as string}/settle`, { reason: REASON, amount: 100, currency: "LYD" })).status).toBe(422);
     const alloc2 = await db.query(
-      `INSERT INTO pmo_allocations (site_id, region_id, skill_code, mode, hours, start_date, end_date, status, requested_by)
-       VALUES ($1, 8, 'pm', 'hours', 10, $2::date, $3::date, 'requested', $4) RETURNING id`,
+      `INSERT INTO pmo_allocations (site_id, region_id, person_name, skill_code, mode, hours, start_date, end_date, status, requested_by)
+       VALUES ($1, 8, 'J2 PM', 'pm', 'hours', 10, $2::date, $3::date, 'requested', $4) RETURNING id`,
       [a.site.id, today, inDays(30), admin.user.id],
     );
     const alloc2Id = alloc2.rows[0].id as string;

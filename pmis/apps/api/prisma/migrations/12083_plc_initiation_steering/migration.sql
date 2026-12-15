@@ -1411,7 +1411,7 @@ RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_ca
 DECLARE actor uuid := public.plc22_initiation_actor('edit');
   p public.plc22_initiation_packages; c public.plc22_steering_committees;
   mt public.plc22_steering_meetings; a jsonb; allowed boolean;
-  policy jsonb; seat_member public.plc22_steering_members; attendee uuid;
+  v_policy jsonb; seat_member public.plc22_steering_members; attendee uuid;
   seen_attendees uuid[] := ARRAY[]::uuid[]; present_count int := 0;
 BEGIN
   SELECT * INTO p FROM public.plc22_initiation_packages WHERE id = p_package;
@@ -1527,12 +1527,12 @@ BEGIN
   END IF;
   -- Cadence: a held meeting sets the next meeting due date from policy;
   -- the tick schedules it (deduplicated) when no future meeting exists.
-  policy := public.plc22_initiation_policy(p.code);
-  IF mt.status = 'held' AND coalesce(policy ->> 'meetingCadence', '') <> 'exception_only' THEN
+  v_policy := public.plc22_initiation_policy(p.code);
+  IF mt.status = 'held' AND coalesce(v_policy ->> 'meetingCadence', '') <> 'exception_only' THEN
     UPDATE public.plc22_steering_committees
        SET next_meeting_at = mt.scheduled_at
              + make_interval(days => greatest(1,
-                 coalesce((policy ->> 'meetingCadenceDays')::int, 30))),
+                 coalesce((v_policy ->> 'meetingCadenceDays')::int, 30))),
            updated_at = now()
      WHERE id = c.id;
   END IF;
