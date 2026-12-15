@@ -10,23 +10,17 @@ import { TaskPicker } from '../wf/Dialogs';
 import { DuplicateDialog, PredecessorDialog } from '../wf/Forms';
 import { findCycle, parallelGroups, successorsOf, type P } from '../wf/model';
 import { SlaWeightSection } from '../wf/SlaWeightSection';
-import { MilestoneWeightSection } from '../wf/MilestoneWeightSection';
 import { Chev, Code, ltr, Name, useArrow } from '../wf/rtl';
 import { useErr } from '../wf/useErr';
 import { masterCol, nextMilestone } from './studioModel';
 import { ClosingToggle } from './StudioClosing';
 import type { Ctx } from './studioCtx';
 import { TaskColumnsCard } from './StudioColumns';
+import { StudioCard } from './StudioCard';
+
+export { StudioCard } from './StudioCard';
 
 /** A calm card: white, 12px radius, 1px border, 16 to 18px padding. */
-export function StudioCard({ title, children, testid, aside }: { title: string; children: ReactNode; testid: string; aside?: ReactNode }) {
-  return (
-    <section className="card space-y-3 rounded-xl p-4 sm:p-[18px]" data-testid={testid} aria-label={title}>
-      <div className="flex items-center justify-between gap-2"><h3 className="text-sm font-bold">{title}</h3>{aside}</div>
-      {children}
-    </section>
-  );
-}
 const lbl = 'block text-sm font-semibold';
 const field = 'input mt-1 min-h-11 font-normal';
 
@@ -264,11 +258,6 @@ export function MilestoneForm({ c, code }: { c: Ctx; code: string }) {
         <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="h-5 w-5" data-testid="studio-ms-cps" disabled={dis} checked={cps} onChange={(e) => setCps(e.target.checked)} />{t('studio.counts_in_status')}</label>
         <div className="flex justify-end"><button type="button" className="btn btn-accent min-h-11" data-testid="studio-ms-save" disabled={dis || !en.trim()} title={dis ? c.can.why ?? undefined : undefined}
           onClick={() => c.askReason({ title: `${t('wfe.rename')}: ${code}`, run: (reason, cb) => c.W.msLight.mutate({ code, name_en: en.trim(), name_ar: ar.trim(), counts_in_project_status: cps, reason }, cb) })}>{t('common.save')}</button></div>
-      </StudioCard>
-      <StudioCard title={t('wfe.ms_weight.title')} testid="studio-card-ms-weight">
-        <MilestoneWeightSection version={c.v.version} etag={c.etag} code={code} canEdit={c.can.edit} why={c.can.why}
-          weight={{ counts: m.counts_in_weight ?? false, value: Number(m.weight_value ?? 0), group: m.weight_group ?? null }}
-          taskWeightSum={Number(m.task_weight_sum ?? 0)} taskWeightTasks={Number(m.task_weight_tasks ?? 0)} />
       </StudioCard>
       <StudioCard title={t('studio.ms_tasks')} testid="studio-card-ms-tasks">
         <ol className="space-y-1" data-testid="studio-ms-tasks">

@@ -1,6 +1,6 @@
 import { isIP } from 'node:net';
 import type { Request } from 'express';
-import type { Tx } from '../db/db.service';
+import type { Tx } from '../db/tx';
 import type { AuthContext } from '../auth/auth.types';
 import { beginContext } from '../db/session-context';
 
