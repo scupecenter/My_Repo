@@ -1287,7 +1287,7 @@ DECLARE actor uuid := public.plc22_initiation_actor('view');
   p public.plc22_initiation_packages; c public.plc22_steering_committees;
   m public.plc22_steering_members; seat uuid := coalesce(p_on_behalf, actor);
   policy jsonb; pol record; v_policy_id uuid := p_quorum_policy; -- approval_quorum_policies (9124) sorts after 12083 lexically; record avoids a creation-time type lookup
-  evaluation jsonb; preview jsonb; vote_id uuid; subject_id text;
+  evaluation jsonb; preview jsonb; vote_id uuid; v_subject_id text;
 BEGIN
   IF p_kind NOT IN ('initiation_package','business_case','charter','stage_gate',
                     'exception','closure','benefits','steering') THEN
@@ -1386,17 +1386,17 @@ BEGIN
     IF NOT (seat = ANY (pol.eligible_user_ids)) THEN
       RAISE EXCEPTION 'initiation: counted seat is not eligible under the quorum policy'
         USING ERRCODE = 'raise_exception'; END IF;
-    subject_id := c.id::text || ':' || p_kind || ':' || btrim(p_subject_ref);
+    v_subject_id := c.id::text || ':' || p_kind || ':' || btrim(p_subject_ref);
     INSERT INTO public.approval_quorum_votes
       (policy_id, subject_type, subject_id, round, voter_id, decision, note)
-    VALUES (pol.id, 'steering_committee', subject_id,
+    VALUES (pol.id, 'steering_committee', v_subject_id,
       greatest(1, coalesce(p_quorum_round, 1)), seat,
       CASE p_vote WHEN 'veto' THEN 'reject' ELSE p_vote END,
       'Steering Committee live vote ' || vote_id::text || ' cast by ' || actor::text)
     ON CONFLICT (policy_id, subject_type, subject_id, round, voter_id) DO NOTHING;
     evaluation := public.approval_quorum_evaluate(jsonb_build_object(
       'area', pol.area, 'register_key', pol.register_key,
-      'subject_type', 'steering_committee', 'subject_id', subject_id,
+      'subject_type', 'steering_committee', 'subject_id', v_subject_id,
       'round', greatest(1, coalesce(p_quorum_round, 1))));
   END IF;
   RETURN preview || jsonb_build_object(
