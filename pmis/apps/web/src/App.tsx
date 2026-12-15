@@ -28,6 +28,8 @@ import { PmoWbsComplete } from '@/pages/PmoWbsComplete';
 import { Capacity } from '@/pages/Capacity';
 import { PmoAllocation } from '@/pages/PmoAllocation';
 import { PmoDemands } from '@/pages/PmoDemands';
+import { Portfolios } from '@/pages/Portfolios';
+import { PortfolioDetail } from '@/pages/PortfolioDetail';
 import { Dashboard } from '@/pages/Dashboard';
 import { Ask } from '@/pages/Ask';
 import { AiGovernance52 } from '@/pages/AiGovernance52';
@@ -220,6 +222,8 @@ function staffRoutes() {
         <Route path="capacity" element={<Capacity />} />
         <Route path="pmo/allocation" element={<PmoAllocation />} />
         <Route path="pmo-demands" element={<PmoDemands />} />
+        <Route path="portfolios" element={<Portfolios />} />
+        <Route path="portfolios/:id" element={<PortfolioDetail />} />
         <Route path="companies" element={<Companies />} />
         <Route path="companies/:id" element={<CompanyPage />} />
         <Route path="reports/contractors" element={<Navigate to="/companies?tab=ranking" replace />} />
