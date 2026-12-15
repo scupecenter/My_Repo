@@ -1,2 +1,3 @@
 - Permits & HSE P1 fields (migration 4136): permit document, issuing authority/fee/receipt, renewal link + reminder, N/A approver as a user.
 - EHS / Permit to Work completion (migration 4136): permit_to_work, ehs_certificates and ppe_issues registers with hazards/controls, crew and executor, separation of requester/approver/executor, start/suspend/extend/close guards, central notices and expiry radar.
+- EHS / Permit to Work wiring (ISDP-06): read-only `GET /dashboard/ehs-ptw` live card (scoped by dashboard and register view regions) and read-only AI/Ask draft `GET /dashboard/ehs-ptw/ai-draft/{record_id}` that never approves.

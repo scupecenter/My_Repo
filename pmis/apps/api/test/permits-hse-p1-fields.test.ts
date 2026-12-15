@@ -1,7 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { startApp, superDb } from './helpers';
+import { adminApi, grantProfile, loggedIn, makeUser, startApp, superDb } from './helpers';
 
 /** Migration 4136 (records review P1): permits & HSE permit document, issuing authority and fee, renewal link and reminder,
  * and the N/A approver as a user. The PTW checks are already the Settings list EHSCheck (056). */
@@ -142,5 +142,47 @@ describe('EHS / Permit to Work cycle completion (4136)', () => {
     expect(draft.rows[0].def).toContain('invalid_transition');
     expect(draft.rows[0].def).toContain('extension_approved_by');
     expect(draft.rows[0].def).toContain('require_executor_separation');
+  });
+});
+
+describe('EHS / Permit to Work wiring (4136, ISDP-06)', () => {
+  it('scopes the live reading by region: an empty scope counts nothing, and the card joins the catalogue', async () => {
+    const none = await db.query(`SELECT ehs_ptw_dashboard(ARRAY[]::int[], ARRAY[]::int[], ARRAY[]::int[]) AS d`);
+    expect(none.rows[0].d).toEqual({
+      ptw_by_status: [], ptw_active: 0, ptw_stop_work: 0, ptw_expired_open: 0, ptw_extensions: 0, ptw_expiring_7d: 0,
+      certificates_expiring_30d: 0, certificates_expired: 0, ppe_inspection_due_30d: 0,
+    });
+    const cat = await db.query(`SELECT dashboard_settings_catalogue() AS c`);
+    const codes = (cat.rows[0].c.cards as { code: string }[]).map((c) => c.code);
+    expect(codes).toContain('ehs_ptw');
+    const draft = await db.query(`SELECT ehs_ptw_ai_draft(gen_random_uuid(), ARRAY[1]::int[]) AS d`);
+    expect(draft.rows[0].d).toBeNull();
+  });
+
+  it('serves the card read-only to a dashboard reader and refuses a caller without dashboard.view', async () => {
+    const { api } = await adminApi(app, db);
+    const ok = await api.call('get', '/dashboard/ehs-ptw');
+    expect(ok.status).toBe(200);
+    expect(ok.body.available).toBe(true);
+    expect(ok.body).toHaveProperty('ptw_active');
+    expect(ok.body).toHaveProperty('ptw_expired_open');
+    expect(ok.body).toHaveProperty('ptw_extensions');
+    expect(ok.body).toHaveProperty('certificates_expired');
+    expect(ok.body).toHaveProperty('ppe_inspection_due_30d');
+    const noDash = await makeUser(db);
+    await grantProfile(db, noDash.id, [['sites', 'view']]);
+    const plain = await loggedIn(app, noDash);
+    const denied = await plain.call('get', '/dashboard/ehs-ptw');
+    expect(denied.status).toBe(403);
+    expect(denied.body.code).toBe('module_forbidden');
+  });
+
+  it('answers the AI/Ask draft read-only: unknown permit 404, malformed id 422, nothing approved', async () => {
+    const { api } = await adminApi(app, db);
+    const missing = await api.call('get', '/dashboard/ehs-ptw/ai-draft/00000000-0000-4000-8000-000000000000');
+    expect(missing.status).toBe(404);
+    expect(missing.body.code).toBe('not_found');
+    const bad = await api.call('get', '/dashboard/ehs-ptw/ai-draft/not-a-uuid');
+    expect(bad.status).toBe(422);
   });
 });

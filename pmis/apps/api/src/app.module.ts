@@ -111,6 +111,7 @@ import { LibraryMenuService } from './library/library.service';
 import { DbService } from './db/db.service';
 import { SnagsController } from './qc/snags.controller';
 import { WarehouseStockCardController } from './dashboard/warehouse-stock-card.controller';
+import { EhsPtwController } from './dashboard/ehs-ptw.controller';
 import { SnagsService } from './qc/snags.service';
 import { JobsService } from './jobs/jobs.service';
 import { SchedulesController } from './schedules/schedules.controller';
@@ -409,6 +410,7 @@ GuestAccessController,
       TaskChecklistController, // 0.15.887 (own line)
       TimeController, // 0.15.1452 (own line)
       WarehouseStockCardController, // 0.15.593 (own line)
+      EhsPtwController, // 0.15.4136 (own line: EHS / Permit to Work live card and AI/Ask draft)
       OnAirBoardController, // 0.15.896 (own line)
       MediaController, // 0.15.292 (own line: the long lines above conflict on every merge)
       MediaGeoController, // 0.15.539 (own line)

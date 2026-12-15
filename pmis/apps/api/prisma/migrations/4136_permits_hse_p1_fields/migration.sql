@@ -475,40 +475,64 @@ DROP TRIGGER IF EXISTS z_ehs_ptw_notify ON register_records;
 CREATE TRIGGER z_ehs_ptw_notify AFTER UPDATE ON register_records
   FOR EACH ROW WHEN (NEW.register_key = 'permit_to_work') EXECUTE FUNCTION ehs_ptw_notify();
 
--- Live dashboard/report readings (no hand-written numbers) and the AI/Ask draft source: a read-only summary a
--- draft answer is built from; nothing is written and no approval is ever drafted as done.
-CREATE OR REPLACE FUNCTION ehs_ptw_dashboard() RETURNS jsonb
+-- Live dashboard/report readings (no hand-written numbers) and the AI/Ask draft source. The API passes the caller's
+-- regions per register (dashboard.view intersected with each register's view regions; NULL = every region, an empty
+-- array = none), so a count never leaves the caller's scope. Only the latest version of each record counts, and a
+-- voided latest version counts for nothing. The AI/Ask draft is read-only: nothing is written and no approval is
+-- ever drafted as done; a record outside the caller's permit_to_work regions answers NULL (the API says 404).
+DROP FUNCTION IF EXISTS ehs_ptw_dashboard();
+DROP FUNCTION IF EXISTS ehs_ptw_ai_draft(uuid);
+CREATE OR REPLACE FUNCTION ehs_ptw_dashboard(p_ptw_regions integer[] DEFAULT NULL,
+                                             p_certificate_regions integer[] DEFAULT NULL,
+                                             p_ppe_regions integer[] DEFAULT NULL) RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  WITH latest AS (
+    SELECT DISTINCT ON (r.entity_id) r.register_key, r.region_id, r.state, r.data
+      FROM public.register_records r
+     WHERE r.register_key IN ('permit_to_work', 'ehs_certificates', 'ppe_issues')
+     ORDER BY r.entity_id, r.version_no DESC, r.created_at DESC, r.id DESC
+  ), scoped AS (
+    SELECT * FROM latest
+     WHERE state <> 'voided'
+       AND ((register_key = 'permit_to_work'   AND (p_ptw_regions IS NULL OR region_id = ANY (p_ptw_regions)))
+         OR (register_key = 'ehs_certificates' AND (p_certificate_regions IS NULL OR region_id = ANY (p_certificate_regions)))
+         OR (register_key = 'ppe_issues'       AND (p_ppe_regions IS NULL OR region_id = ANY (p_ppe_regions))))
+  )
   SELECT jsonb_build_object(
     'ptw_by_status', coalesce((SELECT jsonb_agg(jsonb_build_object('status', s, 'count', n) ORDER BY s)
-      FROM (SELECT coalesce(data ->> 'status', 'Requested') AS s, count(*)::int AS n
-              FROM public.register_records WHERE register_key = 'permit_to_work' AND state <> 'voided'
-             GROUP BY 1) x), '[]'::jsonb),
-    'ptw_active', (SELECT count(*)::int FROM public.register_records
+      FROM (SELECT coalesce(nullif(data ->> 'status', ''), 'Requested') AS s, count(*)::int AS n
+              FROM scoped WHERE register_key = 'permit_to_work' GROUP BY 1) x), '[]'::jsonb),
+    'ptw_active', (SELECT count(*)::int FROM scoped
                     WHERE register_key = 'permit_to_work' AND data ->> 'status' = 'Active'),
-    'ptw_stop_work', (SELECT count(*)::int FROM public.register_records
+    'ptw_stop_work', (SELECT count(*)::int FROM scoped
                        WHERE register_key = 'permit_to_work' AND data ->> 'stop_work' = 'true'
                          AND coalesce(data ->> 'status', '') <> 'Closed'),
-    'ptw_expired_open', (SELECT count(*)::int FROM public.register_records
+    'ptw_expired_open', (SELECT count(*)::int FROM scoped
                            WHERE register_key = 'permit_to_work' AND coalesce(data ->> 'status', '') IN ('Approved', 'Active', 'Suspended')
-                             AND nullif(data ->> 'valid_to', '')::date < current_date),
-    'ptw_extensions', (SELECT coalesce(sum(coalesce((data ->> 'extension_count')::int, 0)), 0)::int
-                         FROM public.register_records WHERE register_key = 'permit_to_work'),
-    'ptw_expiring_7d', (SELECT count(*)::int FROM public.register_records
+                             AND (data ->> 'valid_to') ~ '^\d{4}-\d{2}-\d{2}$'
+                             AND (data ->> 'valid_to')::date < current_date),
+    'ptw_extensions', (SELECT coalesce(sum(CASE WHEN (data ->> 'extension_count') ~ '^\d+$'
+                                                THEN (data ->> 'extension_count')::int ELSE 0 END), 0)::int
+                         FROM scoped WHERE register_key = 'permit_to_work'),
+    'ptw_expiring_7d', (SELECT count(*)::int FROM scoped
                          WHERE register_key = 'permit_to_work' AND coalesce(data ->> 'status', '') IN ('Approved', 'Active')
-                           AND nullif(data ->> 'valid_to', '')::date BETWEEN current_date AND current_date + 7),
-    'certificates_expiring_30d', (SELECT count(*)::int FROM public.register_records
+                           AND (data ->> 'valid_to') ~ '^\d{4}-\d{2}-\d{2}$'
+                           AND (data ->> 'valid_to')::date BETWEEN current_date AND current_date + 7),
+    'certificates_expiring_30d', (SELECT count(*)::int FROM scoped
                                    WHERE register_key = 'ehs_certificates'
-                                     AND nullif(data ->> 'expiry_date', '')::date BETWEEN current_date AND current_date + 30),
-    'certificates_expired', (SELECT count(*)::int FROM public.register_records
+                                     AND (data ->> 'expiry_date') ~ '^\d{4}-\d{2}-\d{2}$'
+                                     AND (data ->> 'expiry_date')::date BETWEEN current_date AND current_date + 30),
+    'certificates_expired', (SELECT count(*)::int FROM scoped
                               WHERE register_key = 'ehs_certificates'
-                                AND nullif(data ->> 'expiry_date', '')::date < current_date),
-    'ppe_inspection_due_30d', (SELECT count(*)::int FROM public.register_records
+                                AND (data ->> 'expiry_date') ~ '^\d{4}-\d{2}-\d{2}$'
+                                AND (data ->> 'expiry_date')::date < current_date),
+    'ppe_inspection_due_30d', (SELECT count(*)::int FROM scoped
                                 WHERE register_key = 'ppe_issues' AND coalesce(data ->> 'condition', '') <> 'Returned'
-                                  AND nullif(data ->> 'inspection_due', '')::date BETWEEN current_date AND current_date + 30))
+                                  AND (data ->> 'inspection_due') ~ '^\d{4}-\d{2}-\d{2}$'
+                                  AND (data ->> 'inspection_due')::date BETWEEN current_date AND current_date + 30))
 $$;
 
-CREATE OR REPLACE FUNCTION ehs_ptw_ai_draft(p_record uuid) RETURNS jsonb
+CREATE OR REPLACE FUNCTION ehs_ptw_ai_draft(p_record uuid, p_regions integer[] DEFAULT NULL) RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
   SELECT jsonb_build_object('draft', true, 'register_key', r.register_key, 'record_id', r.id,
            'ptw_no', r.data ->> 'ptw_no', 'work_type', r.data ->> 'work_type',
@@ -520,8 +544,25 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
                      'ppe_verified', r.data ->> 'ppe_verified', 'certificates_verified', r.data ->> 'certificates_verified',
                      'rescue_plan', r.data ->> 'rescue_plan', 'loto', r.data ->> 'loto'),
            'note', 'Draft summary for AI/Ask; a person reviews and approves, the draft never approves.')
-    FROM public.register_records r WHERE r.id = p_record AND r.register_key = 'permit_to_work'
+    FROM public.register_records r
+   WHERE r.id = p_record AND r.register_key = 'permit_to_work' AND r.state <> 'voided'
+     AND (p_regions IS NULL OR r.region_id = ANY (p_regions))
 $$;
 
-REVOKE ALL ON FUNCTION ehs_ptw_settings(), ehs_ptw_guard(), ehs_ptw_notify(), ehs_ptw_dashboard(), ehs_ptw_ai_draft(uuid) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION ehs_ptw_dashboard(), ehs_ptw_ai_draft(uuid) TO pmis_app;
+REVOKE ALL ON FUNCTION ehs_ptw_settings(), ehs_ptw_guard(), ehs_ptw_notify(),
+  ehs_ptw_dashboard(integer[], integer[], integer[]), ehs_ptw_ai_draft(uuid, integer[]) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION ehs_ptw_dashboard(integer[], integer[], integer[]), ehs_ptw_ai_draft(uuid, integer[]) TO pmis_app;
+
+-- The live EHS / Permit to Work card joins the dashboard settings catalogue (idempotent; the stored function text is
+-- patched, never replaced, so every other card stays). A card no saved list names is shown at the end by default.
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.dashboard_settings_catalogue()'::regprocedure);
+  IF position('"code":"ehs_ptw"' IN def) = 0 THEN
+    IF position('{"code":"regions"' IN def) = 0 THEN RAISE EXCEPTION 'dashboard_settings_catalogue: the regions card was not found'; END IF;
+    def := replace(def, '{"code":"regions"',
+      '{"code":"ehs_ptw","label_en":"EHS / Permit to Work: active permits, stop-work, expiring certificates and PPE inspection due","label_ar":"السلامة وتصاريح العمل: التصاريح السارية وإيقاف العمل والشهادات المنتهية وفحص مهمات الوقاية"},' || chr(10) || '      {"code":"regions"');
+    EXECUTE def;
+  END IF;
+END $$;

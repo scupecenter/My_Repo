@@ -4,7 +4,7 @@ info:
   version: 0.15.8905
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
-    - 0.15.4136 (2026-12-15): EHS / Permit to Work completion (migration 4136, mirror `db/sql/4136_permits_hse_p1_fields.sql`). Additive. Three registers on the generic paths, no new endpoint: `permit_to_work` (hazardous work: tower climb, electrical, work at height, lifting, confined space, hot work, excavation; requester/approver separation, validity cap and Done-checks enforced in the database, central notices on submit/approval/rejection/suspension/stop-work), `ehs_certificates` and `ppe_issues` (expiry/inspection on the expiry radar). `RegisterKey` and `ExportPartKey` gain the three keys. Settings: lists PTWWorkType, PTWHazardLevel, PTWStatus, CertificateType, PPEType, PPECondition and the `ehs.ptw` setting. No new table; no grant widening (dashboard/AI-draft read functions for pmis_app only).
+    - 0.15.4136 (2026-12-15): EHS / Permit to Work completion (migration 4136, mirror `db/sql/4136_permits_hse_p1_fields.sql`). Additive. Three registers on the generic paths: `permit_to_work` (hazardous work: tower climb, electrical, work at height, lifting, confined space, hot work, excavation; requester/approver separation, validity cap and Done-checks enforced in the database, central notices on submit/approval/rejection/suspension/stop-work), `ehs_certificates` and `ppe_issues` (expiry/inspection on the expiry radar). `RegisterKey` and `ExportPartKey` gain the three keys. Settings: lists PTWWorkType, PTWHazardLevel, PTWStatus, CertificateType, PPEType, PPECondition and the `ehs.ptw` setting. Read-only wiring: `GET /dashboard/ehs-ptw` (the live EHS / Permit to Work card, card code `ehs_ptw`; `dashboard.view` regions intersected with each register's view regions, a register the caller cannot view answers null figures) and `GET /dashboard/ehs-ptw/ai-draft/{record_id}` (the AI/Ask draft summary of one permit, `permit_to_work.view`, 404 outside the caller's regions; it writes nothing and never approves). No new table; no grant widening (dashboard/AI-draft read functions for pmis_app only).
     - 0.15.6021 (2026-12-04): item 29, recurrence of and the carry-over of open meeting actions (migration 6021, mirror `db/sql/6021_recurrence_carry_over.sql`; spec `docs/spec/recurrence-and-carry-over.md`). Additive. (1) `RegisterRecord.recurrence_of` (`id`, `state`; absent when empty): the previous occurrence of a recurring record, set by the schedule job (`pm_schedule_mark_generated`) when it opens the next one; read under the caller's own visibility. New column `register_records.recurrence_of_entity_id`. (2) The setting `meetings.carry_over` (`enabled`, default false) with `GET`/`PUT /settings/meeting-carry-over` (`admin.settings`, reason, If-Match, audit `meeting_carry_over_update`). (3) `GET /registers/meetings/records/{record_id}/carry-state` and `POST /registers/meetings/records/{record_id}/carry-actions`: the open rows of the child list `action_items_list` (status in the ActionStatus group `open`) of the previous meeting of the same title and region are copied into this meeting while it is in entry, through the register's own save (edit right, region, lock and field rules of a normal edit), once per source row, up to the list limit. New child column `carried_from` on `action_items_list` (text, `<entity id>#<row number>`). The POST needs the database EXECUTE of `meeting_carry_actions`, which is a separate step; until it is given the answer is 403 `action_forbidden`.
     - 0.15.8857 (2026-12-07): the UI design list and the delay-party list (migration 8857, mirror `db/sql/8857_sham_brand_delay_party.sql`). Non-additive. `UiBrand` is `current`, `sham`, `executive`, `field`, `obsidian`, `sahara` (users.ui_brand, `ui.identity` default_brand, `PATCH /me/profile`) and `DelayParty` is `gecol`, `hlc`, `client`, `contractor`, `external`, `sham` (`POST /tasks/{task_id}/delay-periods`). The design changes the sidebar, the accent, the page background, lines and type size only, never the status colours. A delay period is attributed to its party; the value is checked by `delay_period_propose`.
     - 0.15.9152 (2026-12-07): P-18, settings inheritance system > global > project > user (migration 9152, mirror `db/sql/9152_settings_inheritance.sql`). Additive. New table `settings_scoped` (one row per key and scope owner; scopes `system`, `project`, `user`, `device`; the `global` layer stays the `settings` table itself, so every existing reader and writer is unchanged). New `GET /settings/resolved` (`getResolvedSetting`, `admin.settings` view): the effective value of one key for the caller, with the scope it won at (user, then device, then project, then global, then system; a device override beats the project default but never the user's own choice). New `GET /settings/scoped` (`listScopedSettings`, `admin.settings` view): the rows of one list (admin, user, device or multi-project). New `PUT /settings/scoped` (`saveScopedSetting`) and `DELETE /settings/scoped` (`deleteScopedSetting`, both `admin.settings` edit, reason, audited `scoped_setting_update` / `scoped_setting_delete`); the global layer is not writable here — it stays owned by the existing per-setting doors. No permission, role or grant change; the new table, grants and functions are listed in the pull request for the owner.
@@ -25122,6 +25122,52 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /dashboard/ehs-ptw:
+    get:
+      tags: [dashboard]
+      operationId: getDashboardEhsPtw
+      summary: EHS / Permit to Work live card, active permits, stop-work, expiring certificates and PPE inspection due (0.15.4136)
+      description: |
+        0.15.4136 (ISDP-06). Read only, live figures, no hand-written numbers: the latest version of each
+        `permit_to_work`, `ehs_certificates` and `ppe_issues` record (a voided latest version counts for nothing),
+        counted inside the caller's scope only: `dashboard.view` regions intersected with each register's view
+        regions, passed to `ehs_ptw_dashboard`. Needs `dashboard.view` (403 `module_forbidden`); a register the
+        caller cannot view answers null figures for its part, never counts from outside the scope. `available` is
+        false when the caller can view none of the three registers. The card code `ehs_ptw` joins the dashboard
+        settings catalogue, so the card is shown, hidden and ordered per tab like every other card.
+      x-db-path: ehs_ptw_dashboard
+      responses:
+        '200':
+          description: The live EHS / Permit to Work figures in the caller's scope.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DashboardEhsPtw'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /dashboard/ehs-ptw/ai-draft/{record_id}:
+    get:
+      tags: [dashboard]
+      operationId: getEhsPtwAiDraft
+      summary: AI/Ask draft summary of one Permit to Work, read only, never an approval (0.15.4136)
+      description: |
+        0.15.4136 (ISDP-06). The read-only draft source for AI/Ask: a summary of one Permit to Work (number, work
+        type, hazard level, status, validity and the safety checks) for a person to review. It writes nothing and
+        never approves; `draft` is always true and the note says so. Needs `permit_to_work.view` (403
+        `module_forbidden`); a permit outside the caller's `permit_to_work` regions, a voided permit or an unknown
+        id answers 404 `not_found`, like every row outside the caller's regions.
+      x-db-path: ehs_ptw_ai_draft
+      parameters:
+      - {name: record_id, in: path, required: true, description: 'The Permit to Work record id.', schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The draft summary.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/EhsPtwAiDraft'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /dashboard/custom-widgets/{code}:
     get:
       tags: [dashboard]
@@ -39768,6 +39814,64 @@ components:
                       region_id: { type: integer }
                       issued: { type: number }
                       returned: { type: number }
+    DashboardEhsPtw:
+      type: object
+      required: [available, scope_regions, ptw_by_status, ptw_active, ptw_stop_work, ptw_expired_open, ptw_extensions, ptw_expiring_7d, certificates_expiring_30d, certificates_expired, ppe_inspection_due_30d]
+      properties:
+        available: {type: boolean, description: 'False when the caller can view none of permit_to_work, ehs_certificates and ppe_issues.'}
+        scope_regions:
+          description: 'The caller dashboard.view regions; null means every region.'
+          anyOf:
+          - type: array
+            items: {type: integer}
+          - type: 'null'
+        ptw_by_status:
+          description: 'Permits to Work by status in scope; null without permit_to_work.view.'
+          anyOf:
+          - type: array
+            items:
+              type: object
+              required: [status, count]
+              properties:
+                status: {type: string}
+                count: {type: integer, minimum: 0}
+          - type: 'null'
+        ptw_active: {type: [integer, 'null'], minimum: 0, description: 'Active permits; null without permit_to_work.view.'}
+        ptw_stop_work: {type: [integer, 'null'], minimum: 0, description: 'Permits under stop-work and not closed; null without permit_to_work.view.'}
+        ptw_expired_open: {type: [integer, 'null'], minimum: 0, description: 'Approved, active or suspended permits past their validity; null without permit_to_work.view.'}
+        ptw_extensions: {type: [integer, 'null'], minimum: 0, description: 'Total permit extensions in scope; null without permit_to_work.view.'}
+        ptw_expiring_7d: {type: [integer, 'null'], minimum: 0, description: 'Approved or active permits whose validity ends within 7 days; null without permit_to_work.view.'}
+        certificates_expiring_30d: {type: [integer, 'null'], minimum: 0, description: 'EHS certificates expiring within 30 days; null without ehs_certificates.view.'}
+        certificates_expired: {type: [integer, 'null'], minimum: 0, description: 'Expired EHS certificates; null without ehs_certificates.view.'}
+        ppe_inspection_due_30d: {type: [integer, 'null'], minimum: 0, description: 'Issued PPE whose inspection falls due within 30 days; null without ppe_issues.view.'}
+    EhsPtwAiDraft:
+      type: object
+      required: [draft, register_key, record_id, ptw_no, work_type, hazard_level, status, valid_from, valid_to, hazards, controls, executor, extension_count, checks, note]
+      properties:
+        draft: {type: boolean, enum: [true], description: 'Always true: a draft for a person to review, never an approval.'}
+        register_key: {type: string, enum: [permit_to_work]}
+        record_id: {type: string, format: uuid}
+        ptw_no: {type: [string, 'null']}
+        work_type: {type: [string, 'null']}
+        hazard_level: {type: [string, 'null']}
+        status: {type: [string, 'null']}
+        valid_from: {type: [string, 'null'], format: date}
+        valid_to: {type: [string, 'null'], format: date}
+        hazards: {type: [string, 'null']}
+        controls: {type: [string, 'null']}
+        executor: {type: [string, 'null'], description: 'The named executor user id.'}
+        extension_count: {type: [string, 'null']}
+        checks:
+          type: object
+          required: [jsa_tra, toolbox_talk, ppe_verified, certificates_verified, rescue_plan, loto]
+          properties:
+            jsa_tra: {type: [string, 'null']}
+            toolbox_talk: {type: [string, 'null']}
+            ppe_verified: {type: [string, 'null']}
+            certificates_verified: {type: [string, 'null']}
+            rescue_plan: {type: [string, 'null']}
+            loto: {type: [string, 'null']}
+        note: {type: string, description: 'States that a person reviews and approves and the draft never approves.'}
     OnAirBoard:
       type: object
       required: [available, as_of, month, items]

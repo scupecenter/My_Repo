@@ -4551,6 +4551,22 @@
       "draft_factor": "Draft",
       "draft_note": "A factor marked draft is not yet approved by the owner."
     },
+    "ehs_ptw": {
+      "title": "EHS / Permit to Work",
+      "hint": "Live figures from the Permit to Work, EHS Certificates and PPE Issues registers, counted in your scope. Read only.",
+      "open_register": "Open Permit to Work",
+      "error": "The EHS figures could not be loaded.",
+      "unavailable": "You cannot view Permit to Work, EHS Certificates or PPE Issues.",
+      "empty": "No Permits to Work yet.",
+      "active": "Active permits",
+      "stop_work": "Stop-work",
+      "expiring_7d": "Expiring within 7 days",
+      "expired_open": "Expired but still open",
+      "extensions": "Extensions",
+      "certificates_expiring": "Certificates expiring within 30 days",
+      "certificates_expired": "Expired certificates",
+      "ppe_due": "PPE inspection due within 30 days"
+    },
     "stock": {
       "title": "Warehouse stock",
       "hint": "What was received, issued to sites and returned in the period, and what is on hand and available today, per item group. Posted movements only. Click a group for the split by region.",
