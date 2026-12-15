@@ -54632,6 +54632,7 @@ components:
         triage: { $ref: '#/components/schemas/UiTriage' }
         notify_bundle: { $ref: '#/components/schemas/UiNotifyBundle' }
         contractor_watch: { $ref: '#/components/schemas/UiContractorWatch' }
+        contract_lifecycle: { $ref: '#/components/schemas/UiContractLifecycle' }
         quality_capa: { $ref: '#/components/schemas/UiQualityCapa' }
         cpm: { $ref: '#/components/schemas/UiCpm' }
         field_first: { $ref: '#/components/schemas/UiFieldFirst' }
@@ -54668,6 +54669,7 @@ components:
         triage: { $ref: '#/components/schemas/UiTriage' }
         notify_bundle: { $ref: '#/components/schemas/UiNotifyBundle' }
         contractor_watch: { $ref: '#/components/schemas/UiContractorWatch' }
+        contract_lifecycle: { $ref: '#/components/schemas/UiContractLifecycle' }
         quality_capa: { $ref: '#/components/schemas/UiQualityCapa' }
         cpm: { $ref: '#/components/schemas/UiCpm' }
         field_first: { $ref: '#/components/schemas/UiFieldFirst' }
