@@ -120,7 +120,7 @@ migrations are documented exceptions below, not renames.
 | 9686 | baseline_settings_counters | #3914 |
 | 9687 | pmo_settings_registry_keys | #3825 |
 | 9688 | notification_alert_dedupe | main |
-| 9689 | settings_registry_ai_reader | #3916 (renumbered from 9669, pmo_allocation keeper) |
+| 9669 | settings_registry_ai_reader | main (applied name kept; duplicate number with pmo_allocation is pre-existing on main, not renamed) |
 | 9690 | pmo_programmes | #3915 |
 | 9691 | pmo_project_dependencies | #3915 |
 | 9692 | pmo_change_control | #3915 |
@@ -181,11 +181,11 @@ migrations are documented exceptions below, not renames.
 | 9941 | ai_config_union | main |
 | 9942 | data_quality_trends_registry | main |
 | 9943 | report_calendar_registry_guard | main |
-| 9944 | report_governance_registry_guard | #3916 (renumbered from 9943, report_calendar_registry_guard keeper) |
+| 9943 | report_governance_registry_guard | main (applied name kept; duplicate number is pre-existing on main, not renamed) |
 | 9945 | ai_write_config_keep | main |
 | 9946 | ai_qc_governed_write | main |
 | 9947 | ai_ops_automation_draft | main |
-| 9948 | observability_registry_guard | #3916 (renumbered from 9943, report_calendar_registry_guard keeper) |
+| 9943 | observability_registry_guard | main (applied name kept; duplicate number is pre-existing on main, not renamed) |
 | 9949 | offline_conflict_inbox | main |
 | 10210 | data_quality_dq8 | main |
 | 10260 | report_folders_tags | main |
@@ -261,10 +261,8 @@ open carriers on 2026-12-14 that had no row above is registered here, with
 the renumbering of unapplied claimants to free numbers done in their own
 carriers the same day (mirror included). Applied-on-main collisions are
 not renumbered: 8040 (chain_rules_seed + worker_registry_complete, below
-the reserved range), 9669 (pmo_allocation keeper; the settings reader
-copy is renumbered to 9689 in #3916, which removes the duplicate name
-from the tree when it merges) and 9943 (report_calendar_registry_guard
-keeper; observability renumbered to 9948 and report_governance to 9944
+the reserved range\), 9669 and 9943 (duplicate numbers already applied on main;
+applied migration names are never renamed, so the duplicates stay as shipped)
 in #3916). The check script carries those three as named historical
 exceptions so the gate can run on any tree; delete the exception entries
 once #3916 has merged and no tree contains the duplicate names.
@@ -304,7 +302,7 @@ once #3916 has merged and no tree contains the duplicate names.
 | 11730 | notification_intelligence | #3889 |
 | 11990 | quality_ncr_capa | #3719 |
 | 12042 | ai48_automation_persisted | #4026 |
-| 12043 | ai48_domain_persisted | #3915 |
+| 12043 | ai48_domain_persisted | removed from #3915: duplicate ai48 core, sole owner is 12081 in #3916 (also seeds ai48.domain) |
 | 12044 | ai48_report_qal_persisted | #3800 (renamed from ai48_report-qal_persisted: registry names are [a-z0-9_]) |
 | 12045 | ai48_connect_persisted | #3889 |
 | 12046 | ai48_mobile_persisted | #2610 |

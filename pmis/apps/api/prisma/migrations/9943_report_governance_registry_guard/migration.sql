@@ -1,13 +1,12 @@
--- 9944_report_governance_registry_guard: the report governance settings keys
+-- 9943_report_governance_registry_guard: the report governance settings keys
 -- registered in the central registry.
--- Mirror: db/sql/9944_report_governance_registry_guard.sql (kept byte-identical).
+-- Mirror: db/sql/9943_report_governance_registry_guard.sql (kept byte-identical).
 --
 -- The keys are seeded by 10321_report_source_governance (reports.source_index) and
 -- 11711_report_governance (reports.governance), but those numbers sort before
 -- 9639_settings_registry in lexical migration order, so settings_registry does not
 -- exist yet when they run and the declaration cannot live in them (the 9940 pattern).
--- The number 9944 keeps lexical migration order after 9639; 9943 is held by
--- 9943_report_calendar_registry_guard on main.
+-- The number 9943 is free on main and keeps lexical migration order after 9639.
 -- Each key is declared once, with the complete default its seed carries, global
 -- scope only, an editor with Arabic and English labels, its owner door, its
 -- screen, its audit policy and its where-used consumers. No default value changes
@@ -30,5 +29,5 @@ ON CONFLICT (key) DO NOTHING;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('report_governance_registry_guard_applied', 'workflow', NULL,
-        jsonb_build_object('migration', 9944, 'registered', 2),
-        'The report governance settings keys registered in the central registry (migration 9944).');
+        jsonb_build_object('migration', 9943, 'registered', 2),
+        'The report governance settings keys registered in the central registry (migration 9943).');

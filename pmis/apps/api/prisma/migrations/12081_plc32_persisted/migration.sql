@@ -1,4 +1,6 @@
--- 12081_plc32_persisted: persisted completion for PLC-074 PLC-075 PLC-076 PLC-077 PLC-078 PLC-079 PLC-080 PLC-081 PLC-082 PLC-083 PLC-084 PLC-085 PLC-086 PLC-087 PLC-088 PLC-089 PLC-090 PLC-091 PLC-092 PLC-093 PLC-094 PLC-095 PLC-096 PLC-097 PLC-098 PLC-099 PLC-100 PLC-101 PLC-102 PLC-103 PLC-104 PLC-105.
+-- 12081_plc32_persisted: sole ai48 core owner for the PMO carriers (the duplicate
+-- 12043 copy in #3915 is removed; this file also seeds ai48.domain for that surface).
+-- Persisted completion for PLC-074 PLC-075 PLC-076 PLC-077 PLC-078 PLC-079 PLC-080 PLC-081 PLC-082 PLC-083 PLC-084 PLC-085 PLC-086 PLC-087 PLC-088 PLC-089 PLC-090 PLC-091 PLC-092 PLC-093 PLC-094 PLC-095 PLC-096 PLC-097 PLC-098 PLC-099 PLC-100 PLC-101 PLC-102 PLC-103 PLC-104 PLC-105.
 -- ai48 persisted core: hierarchical stored settings, scoped records, event log,
 -- notification outbox with DLQ, background trigger tick. Idempotent: the same
 -- core is carried by each ai-design48 carrier under its own migration number;
@@ -410,3 +412,13 @@ INSERT INTO public.ai48_settings_history (scope, scope_id, key, value, version, 
 SELECT scope, scope_id, key, value, version, reason FROM public.ai48_settings
 WHERE scope='global' AND scope_id='' AND key='ai48.plc32'
   AND NOT EXISTS (SELECT 1 FROM public.ai48_settings_history h WHERE h.key='ai48.plc32' AND h.version=1);
+
+-- Seed the ai48.domain global layer too: #3915's domain surface reads this key and
+-- its duplicate core copy (12043) was removed so one carrier owns the ai48 core.
+INSERT INTO public.ai48_settings (scope, scope_id, key, value, version, reason)
+VALUES ('global', '', 'ai48.domain', '{"enabled": true}'::jsonb, 1, 'ai48 domain global seed')
+ON CONFLICT (scope, scope_id, key) DO NOTHING;
+INSERT INTO public.ai48_settings_history (scope, scope_id, key, value, version, reason)
+SELECT scope, scope_id, key, value, version, reason FROM public.ai48_settings
+WHERE scope='global' AND scope_id='' AND key='ai48.domain'
+  AND NOT EXISTS (SELECT 1 FROM public.ai48_settings_history h WHERE h.key='ai48.domain' AND h.version=1);
