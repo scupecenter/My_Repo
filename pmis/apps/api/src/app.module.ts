@@ -16,6 +16,12 @@ import { AiReaderController } from './ai/ai-reader.controller';
 import { AiAskController } from './ai/ai-ask.controller';
 import { AiReaderService } from './ai/ai-reader.service';
 import { AiAskService } from './ai/ai-ask.service';
+import { AiAnswersController } from './ai/ai-answers.controller';
+import { AiAnswersService } from './ai/ai-answers.service';
+import { Design48ReportQalController } from './ai-design48/report-qal.controller';
+import { Design48ReportQalService } from './ai-design48/report-qal.service';
+import { AiQal22Controller } from './ai-qal22/qal22.controller';
+import { AiQal22Service } from './ai-qal22/qal22.service';
 import { AiGovernance52Controller } from './ai-governance52/governance52.controller';
 import { AiSearch14Controller } from './ai-design48/search14.controller';
 import { AiPlcAsk11Controller } from './ai-design48/plcask11.controller';
@@ -505,7 +511,7 @@ export function appModuleFor(config: AppConfig) {
       Design48ConnectController, // ai-design48 connect wiring
       Design48FoundationController, // ai-design48 foundation wiring
       ...BI_CONTROLLERS,
-      AiController, AiFeaturesController, AiReaderController, AiAskController, AiGovernance52Controller, AiSearch14Controller, AiPlcAsk11Controller, MaskedFieldsController, // 1661/1843/9586 (own line)
+      AiController, AiFeaturesController, AiReaderController, AiAskController, AiAnswersController, Design48ReportQalController, AiQal22Controller, AiGovernance52Controller, AiSearch14Controller, AiPlcAsk11Controller, MaskedFieldsController, // 1661/1843/9586 (own line)
       ConnectMobileSettingsController, ConnectMobileController, // 9732 (0.15.9732, Connect Mobile settings, devices, sync): own line
       ...PMO_REPORTS_CONTROLLERS, // 0.15.9649 (own line)
       CustomWidgetsController, // 0.15.594 (own line)
@@ -626,7 +632,7 @@ GuestAccessController,
     ],
     providers: [
       Design48ConnectService, // ai-design48 connect wiring
-      AiService, AiFeaturesService, AiReaderService, AiAskService, AiGovernance52Service, AiSearch14Service, AiPlcAsk11Service, MaskedFieldsService, // 1661/1843/9586 (own line)
+      AiService, AiFeaturesService, AiReaderService, AiAskService, AiAnswersService, Design48ReportQalService, AiQal22Service, AiGovernance52Service, AiSearch14Service, AiPlcAsk11Service, MaskedFieldsService, // 1661/1843/9586 (own line)
       Design48FoundationService, // ai-design48 foundation wiring
       ...BI_PROVIDERS,
       ...PMO_REPORTS_PROVIDERS, // 0.15.9649 (own line)
