@@ -12560,5 +12560,6 @@
     "smtpTlsNone": "None",
     "smtpUsername": "SMTP username (optional: the mailbox user is used)",
     "smtpSecret": "SMTP password (optional: the mailbox password is used)"
-  }
+  },
+  "attfl": {"title": "Field clock-in today", "punches": "Clock-ins", "linked": "Linked", "open": "Still on site", "out_of_range": "Out of range", "avg_distance": "Average distance", "metres": "{{distance}} m", "team_people": "Team people", "ehs_photos": "EHS photos", "task": "Task", "work_order": "Work order", "ehs_photo": "EHS photo", "team_count": "Team on site", "distance_report": "Distance report"}
 }

@@ -12674,5 +12674,6 @@
     "smtpTlsNone": "بدون",
     "smtpUsername": "اسم مستخدم SMTP (اختياري: يُستخدم مستخدم البريد)",
     "smtpSecret": "كلمة مرور SMTP (اختياري: تُستخدم كلمة مرور البريد)"
-  }
+  },
+  "attfl": {"title": "تسجيل الحضور الميداني اليوم", "punches": "تسجيلات الحضور", "linked": "مرتبطة", "open": "ما زالوا في الموقع", "out_of_range": "خارج النطاق", "avg_distance": "متوسط المسافة", "metres": "{{distance}} م", "team_people": "أفراد الفريق", "ehs_photos": "صور السلامة", "task": "المهمة", "work_order": "أمر العمل", "ehs_photo": "صورة السلامة", "team_count": "عدد الفريق في الموقع", "distance_report": "تقرير المسافة"}
 }
