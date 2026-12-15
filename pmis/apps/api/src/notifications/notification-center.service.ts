@@ -23,6 +23,10 @@ import {
 import type { FetchLike } from "./channel-registry";
 import { escalationPlan, escalationStepDefaults, type EscalationPlan, type EscalationStepSettings } from "./escalation";
 import { ALERT_DEDUPE_DEFAULTS, dedupeAlerts, type AlertDedupeSettings, type DedupeAlert } from "./alert-dedupe";
+import {
+  PLC_NOTIFICATION_DEFAULTS, PLC_NOTIFICATION_EVENTS, plcEscalationDue, plcMaskNotificationValue, plcNotificationPlan,
+  type PlcNotificationEvent,
+} from "./plc-notification-surface.rules";
 
 /** One notice to write, through the one writer (1097). The database triggers govern it: the policy gate (0530), the personal layer (0583), the mail trigger (0055) and the outbound trigger (0613). */
 export interface CenterEmit {
@@ -297,6 +301,42 @@ export class NotificationCenterService {
    *  inserts is the zz_notifications_alert_dedupe trigger on the same central table. */
   async dedupePlan(alerts: DedupeAlert[]) {
     return dedupeAlerts(alerts, await this.alertDedupeSettings());
+  }
+
+  /** The PLC notification surface settings (PLC-130, setting notifications.plc_surface).
+   * Absent row: off by default, no channels, sensitive values masked. The center only
+   * plans; delivery stays with the existing notification doors. */
+  async plcNotificationSettings(): Promise<{ enabled: boolean; channels: string[]; mask_sensitive: boolean }> {
+    const rows = await this.db.tx.$queryRaw<{ cfg: unknown }[]>(
+      Prisma.sql`SELECT coalesce((SELECT value FROM settings WHERE key = 'notifications.plc_surface'), '{}'::jsonb) AS cfg`,
+    );
+    const cfg = (rows[0]?.cfg ?? {}) as { enabled?: boolean; channels?: string[]; mask_sensitive?: boolean };
+    return {
+      enabled: cfg.enabled === true,
+      channels: Array.isArray(cfg.channels) ? cfg.channels.filter((c) => typeof c === "string") : [...PLC_NOTIFICATION_DEFAULTS.channels],
+      mask_sensitive: cfg.mask_sensitive !== false,
+    };
+  }
+
+  /** The one PLC event-to-notification plan (PLC-130): once per recipient, root event,
+   * channel and template; redelivery never duplicates. Off creates nothing. */
+  async plcPlan(
+    candidates: { recipient_id: string; root_event_id: string; channel: string; template: string; event: PlcNotificationEvent }[],
+    alreadySentKeys: string[] = [],
+  ) {
+    const cfg = await this.plcNotificationSettings();
+    const known = candidates.filter((c) => (PLC_NOTIFICATION_EVENTS as readonly string[]).includes(c.event));
+    return { ...plcNotificationPlan(cfg, known, alreadySentKeys), mask_sensitive: cfg.mask_sensitive };
+  }
+
+  /** Escalation is a new root event only once its SLA has passed (PLC-130). */
+  plcEscalationDue(sentAt: string, slaHours: number, now: Date = new Date()): boolean {
+    return plcEscalationDue(sentAt, slaHours, now);
+  }
+
+  /** Sensitive PLC values are masked in every notification surface (PLC-130). */
+  plcMaskValue(value: string, sensitive: boolean): string {
+    return plcMaskNotificationValue(value, sensitive);
   }
 
   /** Extra channels the policy matrix learned with this work (off by default until the admin switches one on). */

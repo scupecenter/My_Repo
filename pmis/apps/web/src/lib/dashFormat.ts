@@ -20,3 +20,12 @@ export const fmtPct = (n: number, digits = 1): string => {
 
 /** The placeholder of a figure that is not available. A dash until the setting `na_label` supplies a word. */
 export const na = (): string => cfg.na || '–';
+
+/** A percentage, or the not-available placeholder for a missing value. */
+export const pct = (n: number | null | undefined, digits = 1): string =>
+  n === null || n === undefined ? na() : fmtPct(n, digits);
+/** One number format on the whole dashboard: Western digits with a thousands separator (the digits of the charts and the tables match). */
+export function num(n: number | null | undefined): string {
+  return n === null || n === undefined || !Number.isFinite(n) ? na() : fmtNum(n);
+}
+export const signed = (n: number): string => (n > 0 ? `+${num(n)}` : num(n));

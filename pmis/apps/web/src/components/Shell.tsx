@@ -5,7 +5,7 @@ import * as Popover from '@radix-ui/react-popover';
 import { AutoHints } from './AutoHints';
 import { PageTitle } from './PageTitle';
 import { useQueryClient } from '@tanstack/react-query';
-import { WhatsNewDot } from '@/pages/WhatsNew';
+import { WhatsNewDot } from './WhatsNewDot';
 import { BookOpen, Download, GraduationCap, MessagesSquare, ShieldAlert, Palette, Sparkles, Plus, Menu, Moon, PanelLeftClose, PanelLeftOpen, Pin, PinOff, Search, Sun, LogOut, Lock, UserRound, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -42,6 +42,7 @@ import { RowActions } from './RowActions';
 import { RowQuick } from './RowHoverBar';
 import { NotificationBell } from './NotificationPanel';
 import { AskButton, AskContextBar, AskNavEntry, useAskGate } from './AskPanel';
+import { QalAccessLayer } from './QalAccessLayer';
 import { loadShortcutPrefs, matchesModShortcut } from '@/lib/shortcuts';
 import { ProjectSwitcher } from './ProjectSwitcher';
 import { useProjectPickerRedirect } from '@/api/projects';
@@ -347,6 +348,7 @@ function ShellFrame() {
             </Link>
           )}
           <AskButton slot="header_end" />
+          <QalAccessLayer />
           <NotificationBell count={pending} />
           <Popover.Root>
             <Popover.Trigger asChild>

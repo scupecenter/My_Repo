@@ -6,6 +6,7 @@ info:
   description: |
     - 0.15.2895 (2026-12-02): MSG-1 GAP-3, propose a task from a message (migration 2895, mirror `db/sql/2895_msg_task_proposals.sql`). Additive: `POST /messages/actions/{message_id}/task-proposals`, `GET /messages/threads/{thread_id}/task-proposals`, `POST /messages/task-proposals/{proposal_id}/withdraw`, `POST /messages/task-proposals/{proposal_id}/link-task`, `GET /messages/task-proposals-for-task/{task_id}`; a proposal never creates a task, a member links it to an existing task.
     - PMI/PRINCE2 report Ask context (2026-12-14, topic 9, no migration): `POST /ask/pmi-report-context` builds a sourced, proposal-only context over an exception/checkpoint/highlight report assembled in the Report Center — dedupe key, lineage and decision/tolerance/stage references carried, mismatched decision or unsourced claim refused, gated by the one Ask switch and dashboard view scope, same context on wide/mobile/connect/field. Ask never issues, approves or re-sends the report. Additive, no new permission key.
+    - 0.15.9589 (2026-12-09): AI-INT-E, save an AI answer as a report (BUILD-AI-01 lane E, migration 9589, mirror `db/sql/9589_ai_saved_answers.sql`; spec `docs/spec/ai-saved-answers.md`). Additive. New table `ai_saved_answers` (definer-only, KEEP in the data reset). New `POST /ai/answers` (`postAiAnswer`), `GET /ai/answers` (`listAiAnswers`), `GET`/`DELETE /ai/answers/{id}` (`getAiAnswer`/`deleteAiAnswer`) and `GET /ai/answers/{id}/export` (`exportAiAnswer`, Markdown or CSV, the `disable_export` lock applies). Written as the caller, owner only (another person's id is 404); needs the `ai` view right and the AI mode `read_write`; each cited record is re-read as the caller (422 when not readable); audit rows `ai_answer_save`, `ai_answer_export`, `ai_answer_delete`. No new permission key.
     - 0.15.9940 (2026-12-14, migration 9940, mirror `db/sql/9940_settings_registry_ai_reader.sql`): the ONE Ask entry, panel and shortcut, unified with the Ask experience on main (9939), plus the ai.reader settings-registry declaration renumbered from the colliding 9659 (taken on main by the Connect registry keys). Wide screens: a fixed header entry with a contextual panel, never a floating button over tables, forms or maps; mobile, Connect and field: a restricted navigation entry (bottom tab bar, or the menu drawer while no tab bar shows) with a bottom panel. `ask.features.experience.visibility` (Settings > Ask, the single Ask settings set) holds show/hide, header position (header_start|header_end), panel size (sm|md|lg), the one shortcut (ctrl+shift+k|ctrl+.|ctrl+/|alt+a|none, default ctrl+shift+k) and excluded_surfaces (subset of tables|forms|maps|connect|field|reports|settings|records|centres), validated in admin_set_ask_features and governing the header entry, navigation entry, contextual bar, command palette, record entry, panel and shortcut alike; `ai.config.ask` holds model tuning only and refuses a visibility key. The entry also requires the caller's ai view role permission inside their membership (region) scope. `GET /ai/ask/availability` (`getAiAskAvailability`) answers 200 `{available}` whether or not the independent Ask module is present; while absent no Ask entry is shown. There is no parallel answer door: questions run through the one Ask panel and `POST /ask` with context, history and Connect threads. Additive.
     - 0.15.9586 (2026-12-14): the AI record reader, `GET /ai/records/{kind}/{id}` (`getAiRecord`, spec `docs/spec/ai-record-reader.md`). Additive, read only, no migration: one read path for the five record kinds an AI feature may quote (register-record, task, document, company, warehouse-item), answering `AiRecordView` (kind, id, display, fields of code/value). The door needs a mode that is not off, the `ai` view right and the kind's `ai_read.<scope>` scope through `ai_can_read(scope)` (migration 9592: registers, tasks, documents, companies, warehouse); a missing right or scope is 403. The read runs in the request transaction as the caller, so row security decides the row and a hidden or missing record answers the same 404; field codes in `privacy.masked_fields` (scope ai or both) are omitted, never placeholdered. No model call and no `ai_calls` row: the audit row comes with the feature call that uses the reader.
     - 0.15.9937 (2026-12-12): AI Ask settings (migration 9937, mirror `db/sql/9937_ai_ask_settings.sql`): ai.config gains the ask object (max_records, question/answer lengths, require_citations, answer_language, allow_unanchored, scope_kinds, per_user_daily, temperature, system_prompt_extra), validated in admin_set_ai_config and enforced per call. Additive; ask stays off by default. The Connect Ask surface is a consumer of this one engine through `POST /ai/ask/connect-thread` (`postAiAskConnectThread`): it answers a queued Connect Ask thread through the ask engine and writes the answer through the surface's answer door with labelled citations; while that surface has not merged, or no record was read, it answers 200 `written: false` with a reason instead of failing. Governance (Master 8403-8407, every switch off by default): evaluation gate over versioned golden sets with recorded runs linked to ai_calls, borderline human-review queue and activation block on model/prompt/provider change; model registry entries and system-prompt versioning with diff/approve/rollback stamped on every call; usage/cost/latency analytics with alert thresholds and correction feedback feeding golden-set candidates; knowledge-source governance (owner, approval, review/expiry, stale/conflict, de-index, citation freshness); policy routing by feature/language/sensitivity/cost/latency with sensitive local-first, audited fallback reason and simulation. Capability switches for QC/automation/operations-manager/contracts/meetings/images/scheduling/finance/training/monitoring/writing (closed by default, enforced only while switched on; auto-publish, delete and financial approval refused outright) and an automation policy preview (POST /settings/ai/automation/simulate; simulate first, high-impact always human-approved, delete/financial denied). Sensitive data stays local even while routing is off; uploaded document images are sniffed against their declared type; the reader free-form search understands Arabic words.
@@ -21528,6 +21529,68 @@ paths:
         '200': { description: The line diff., content: { application/json: { schema: { type: object, required: [from, to, added, removed, unchanged], properties: { from: { type: string }, to: { type: string }, added: { type: array, items: { type: string } }, removed: { type: array, items: { type: string } }, unchanged: { type: integer } } } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /ai/answers:
+    post:
+      operationId: postAiAnswer
+      summary: Save an AI answer as a report (0.15.9589)
+      description: 'Saves the answer text, its question and the records it cited as the caller. Needs the ai view right and the AI mode read_write. Every cited record is read again as the caller; one the caller cannot read answers 422. Audited (ai_answer_save).'
+      tags: [AI]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AiSavedAnswerInput' } } } }
+      responses:
+        '200': { description: The saved report., content: { application/json: { schema: { $ref: '#/components/schemas/AiSavedAnswer' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    get:
+      operationId: listAiAnswers
+      summary: The caller's saved AI answers, newest first (0.15.9589)
+      tags: [AI]
+      parameters:
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+        - { name: offset, in: query, required: false, schema: { type: integer, minimum: 0, default: 0 } }
+      responses:
+        '200': { description: The page., content: { application/json: { schema: { type: object, required: [total, items], properties: { total: { type: integer }, items: { type: array, items: { $ref: '#/components/schemas/AiSavedAnswer' } } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /ai/answers/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getAiAnswer
+      summary: One saved AI answer of the caller (0.15.9589)
+      description: 'Another person''s id answers 404, the same as an id that does not exist.'
+      tags: [AI]
+      responses:
+        '200': { description: The saved report., content: { application/json: { schema: { $ref: '#/components/schemas/AiSavedAnswer' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      operationId: deleteAiAnswer
+      summary: Delete one saved AI answer of the caller (0.15.9589)
+      description: 'Audited (ai_answer_delete). Another person''s id answers 404.'
+      tags: [AI]
+      responses:
+        '204': { description: Deleted. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /ai/answers/{id}/export:
+    get:
+      operationId: exportAiAnswer
+      summary: Export one saved AI answer as a file (0.15.9589)
+      description: 'Markdown (default) or CSV (one row per cited record; cells starting with = + - @ are prefixed with an apostrophe). A file export: the disable_export lock key applies. Audited (ai_answer_export).'
+      tags: [AI]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: format, in: query, required: false, schema: { type: string, enum: [md, csv], default: md } }
+      responses:
+        '200': { description: The file., content: { text/markdown: { schema: { type: string } }, text/csv: { schema: { type: string } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Unprocessable' }
   /ai/draft-text:
     post:
@@ -48366,6 +48429,28 @@ components:
             observability: { type: object, properties: { enabled: { type: boolean }, sample_rate: { type: number, minimum: 0, maximum: 1 }, include_prompt_hash: { type: boolean } } }
             knowledge: { type: object, properties: { enabled: { type: boolean }, allowed_source_kinds: { type: array, items: { type: string } }, blocked_source_kinds: { type: array, items: { type: string } }, require_sources: { type: boolean }, require_approved_source: { type: boolean }, block_stale: { type: boolean }, deindex_on_expiry: { type: boolean }, citation_freshness: { type: boolean }, stale_after_days: { type: integer, minimum: 1 }, sources: { type: array, maxItems: 100, items: { type: object, properties: { kind: { type: string }, owner: { type: string }, status: { type: string, enum: [draft, approved, expired, revoked] }, version: { type: string }, review_due: { type: string }, expires_at: { type: string }, approved_by: { type: string } } } } } }
             routing: { type: object, properties: { enabled: { type: boolean }, strategy: { type: string, enum: [configured, local_first, external_first] }, fallback_chain: { type: array, items: { type: string, enum: [local, external] } }, max_attempts: { type: integer, minimum: 1, maximum: 2 }, sensitive_local_only: { type: boolean }, rules: { type: array, maxItems: 50, items: { type: object, properties: { id: { type: string }, feature: { type: string }, language: { type: string, enum: [any, ar, en] }, sensitivity: { type: string, enum: [any, public, internal, sensitive] }, prefer: { type: string, enum: [configured, local, external] }, fallback_chain: { type: array, items: { type: string, enum: [local, external] } }, max_cost_per_1k: { type: number }, max_latency_ms: { type: integer } } } } } }
+    AiSavedAnswer:
+      type: object
+      required: [id, title, question, answer, sources, created_at]
+      description: 'A saved AI answer (0.15.9589): its owner''s report.'
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        question: { type: string }
+        answer: { type: string }
+        sources: { type: array, items: { $ref: '#/components/schemas/AiSource' } }
+        ai_call_id: { type: [string, 'null'], format: uuid }
+        created_at: { type: string, format: date-time }
+    AiSavedAnswerInput:
+      type: object
+      additionalProperties: false
+      required: [title, question, answer]
+      properties:
+        title: { type: string, minLength: 1, maxLength: 200 }
+        question: { type: string, minLength: 1, maxLength: 2000 }
+        answer: { type: string, minLength: 1, maxLength: 50000 }
+        sources: { type: array, maxItems: 200, items: { $ref: '#/components/schemas/AiSource' } }
+        ai_call_id: { type: [string, 'null'], format: uuid }
     AiSource:
       type: object
       required: [entity, id, display]

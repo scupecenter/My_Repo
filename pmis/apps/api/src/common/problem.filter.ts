@@ -4,7 +4,7 @@ import type { Request, Response } from 'express';
 import { mapDbError } from './db-errors';
 import { ProblemException, problemTitle, ErrorCode } from './problem';
 import { redactPathForLog, redactString } from './redact';
-import { SyslogService } from '../auth/syslog.service';
+import { SyslogService } from './syslog.service';
 
 const PROBLEM_BASE = 'https://pmis.aljeel.internal/problems/';
 
