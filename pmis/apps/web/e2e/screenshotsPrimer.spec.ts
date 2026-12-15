@@ -27,7 +27,7 @@ for (const locale of ['en', 'ar'] as const) {
       await page.evaluate(() => document.documentElement.setAttribute('data-brand', 'primer'));
       await page.waitForTimeout(400);
       await page.screenshot({ path: `${OUT}/primer-pmo-${locale}-${theme}.png` });
-      await expect(page.locator('body')).toBeVisible();
+      await expect(page.locator('html')).toHaveAttribute('data-brand', 'primer');
     });
   }
 }

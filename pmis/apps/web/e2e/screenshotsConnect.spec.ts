@@ -23,7 +23,7 @@ for (const locale of ['en', 'ar'] as const) {
         await page.getByTestId('page-connect').waitFor({ timeout: 15000 });
         await page.waitForTimeout(800);
         await page.screenshot({ path: `${OUT}/connect-${locale}-${theme}-${view.name}.png` });
-        await expect(page.locator('body')).toBeVisible();
+        await expect(page.getByTestId('page-connect')).toBeVisible();
       });
     }
   }

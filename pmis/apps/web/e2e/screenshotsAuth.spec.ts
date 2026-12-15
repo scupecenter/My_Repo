@@ -33,7 +33,7 @@ for (const locale of ['en', 'ar'] as const) {
         await page.getByTestId('reset-password').fill('Brand-New-Passphrase-2026');
         await page.getByTestId('reset-password2').fill('Brand-New-Passphrase-2026');
         await shot('reset');
-        await expect(page.locator('body')).toBeVisible();
+        await expect(page.getByTestId('reset-password')).toBeVisible();
       });
     }
   }

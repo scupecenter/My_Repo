@@ -41,6 +41,6 @@ for (const [locale, theme] of [['en', 'light'], ['ar', 'dark']] as const) {
     await page.getByTestId('matrix-row-site_release').waitFor();
     await page.waitForTimeout(400);
     await page.screenshot({ path: `${OUT}/matrix-${locale}-${theme}.png` });
-    await expect(page.locator('body')).toBeVisible();
+    await expect(page.getByTestId('matrix-row-site_release')).toBeVisible();
   });
 }
