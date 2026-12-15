@@ -26253,6 +26253,23 @@ export interface components {
             weather_note_ar: string;
             /** @description 0.15.863. The map link of the route planner: empty (the built-in default) or an https address with {points}. Optional in a stored section. */
             route_link_url?: string;
+            tile_source?: "self_hosted" | "google";
+            google_enabled?: boolean;
+            google_layer?: "roadmap" | "satellite";
+            geocoding_provider?: "none" | "google";
+            google_region?: string;
+            gis_enabled?: boolean;
+            gis_provider?: "osm" | "google";
+            gis_layers_visible?: string[];
+            gis_cluster_radius_px?: number;
+            gis_geofence_radius_m?: number;
+            gis_field_collection_enabled?: boolean;
+            gis_offline_enabled?: boolean;
+            gis_require_geofence?: boolean;
+            gis_max_accuracy_m?: number;
+            gis_notify_on_collection?: boolean;
+            gis_ai_draft_enabled?: boolean;
+            gis_route_max_stops?: number;
         };
         /** @description 0.15.262. The unsaved-changes guard: the master switch and one switch per area. */
         UiUnsavedGuard: {
