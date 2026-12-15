@@ -15,7 +15,7 @@ export class ReportAiController {
   constructor(private readonly reportAi: ReportAiService) {}
 
   /** A1: natural-language query over the report through the 11720 engine. */
-  @Post('ask')
+  @Post('ask') @HttpCode(200)
   ask(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.reportAi.ask(auth, body);
   }
@@ -34,19 +34,19 @@ export class ReportAiController {
   async removeConversation(@Auth() auth: AuthContext, @Param('id') id: string): Promise<void> { await this.reportAi.removeConversation(auth, id); }
 
   /** A2: executive summary of one report / pack, grounded on the dictionary values in the caller's scope. */
-  @Post('summary')
+  @Post('summary') @HttpCode(200)
   summary(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.reportAi.summary(auth, body);
   }
 
   /** A4: variance explainer for one metric at the drill-down. */
-  @Post('variance')
+  @Post('variance') @HttpCode(200)
   variance(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.reportAi.variance(auth, body);
   }
 
   /** A3: anomaly and early-warning scan over the banded metrics. Admin only. */
-  @Post('anomaly-scan')
+  @Post('anomaly-scan') @HttpCode(200)
   anomalyScan(@Auth() auth: AuthContext) {
     return this.reportAi.anomalyScan(auth);
   }
@@ -58,13 +58,13 @@ export class ReportAiController {
   }
 
   /** Acknowledges one open anomaly (a human owns it now). */
-  @Post('anomalies/:id/acknowledge')
+  @Post('anomalies/:id/acknowledge') @HttpCode(200)
   acknowledgeAnomaly(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
     return this.reportAi.acknowledgeAnomaly(auth, id, body);
   }
 
   /** Dismisses one open or acknowledged anomaly. */
-  @Post('anomalies/:id/dismiss')
+  @Post('anomalies/:id/dismiss') @HttpCode(200)
   dismissAnomaly(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
     return this.reportAi.dismissAnomaly(auth, id, body);
   }
@@ -82,19 +82,19 @@ export class ReportAiController {
   }
 
   /** A human confirms a draft output for sending. */
-  @Post('outputs/:id/confirm')
+  @Post('outputs/:id/confirm') @HttpCode(200)
   confirm(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
     return this.reportAi.confirm(auth, id, body);
   }
 
   /** Sends a confirmed output onward. A draft is refused: confirm it first. */
-  @Post('outputs/:id/send')
+  @Post('outputs/:id/send') @HttpCode(200)
   send(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
     return this.reportAi.send(auth, id, body);
   }
 
   /** Discards a draft or confirmed output. */
-  @Post('outputs/:id/discard')
+  @Post('outputs/:id/discard') @HttpCode(200)
   discard(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
     return this.reportAi.discard(auth, id, body);
   }

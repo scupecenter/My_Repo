@@ -172,7 +172,7 @@ describe('report AI and conversation (11721)', () => {
     const cur = await admin.api.call('get', '/reports/ai/settings');
     expect(cur.status).toBe(200);
     expect(cur.body).toMatchObject({ kill_switch: false, require_confirmation: true, summary_max_chars: 4000 });
-    const saved = await admin.api.call('put', '/reports/ai/settings', { ...REPORT_AI_OFF, summary_max_chars: 8000, reason: 'longer summaries' });
+    const saved = await admin.api.call('put', '/reports/ai/settings', { ...REPORT_AI_OFF, summary_max_chars: 8000, reason: 'longer summaries' }, { 'If-Match': String(cur.headers.etag) });
     expect(saved.status).toBe(200);
     expect(saved.body.summary_max_chars).toBe(8000);
     await setReportAiCfg(REPORT_AI_OFF);

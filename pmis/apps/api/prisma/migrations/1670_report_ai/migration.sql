@@ -370,7 +370,7 @@ BEGIN
          coalesce((SELECT c.provider FROM public.ai_calls c WHERE c.id = p_ai_call_id), ''),
          p_ai_call_id, coalesce(p_sources, '[]'::jsonb), p_status, p_grounding, a
   RETURNING report_ai_outputs.id INTO v_id;
-  PERFORM public.log_audit_write('report_ai_output_created', 'report_ai_output', v_id, NULL,
+  PERFORM public.log_audit_write('report_ai_output_created', 'report_ai_output', v_id::text, NULL,
     jsonb_build_object('feature', p_feature, 'report_view_id', p_report_view_id, 'status', p_status, 'ai_call_id', p_ai_call_id),
     'AI output recorded (full audit row).');
   RETURN jsonb_build_object('id', v_id, 'feature', p_feature, 'status', p_status, 'ai_call_id', p_ai_call_id);
@@ -389,7 +389,7 @@ BEGIN
   IF v.id IS NULL THEN PERFORM public.wf_err('not_found'); END IF;
   IF v.status <> 'draft' THEN PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'Only a draft output can be confirmed.')); END IF;
   UPDATE public.report_ai_outputs SET status = 'confirmed', confirmed_by = a, confirmed_at = now() WHERE id = p_id;
-  PERFORM public.log_audit_write('report_ai_output_confirmed', 'report_ai_output', p_id,
+  PERFORM public.log_audit_write('report_ai_output_confirmed', 'report_ai_output', p_id::text,
     jsonb_build_object('status', 'draft'), jsonb_build_object('status', 'confirmed', 'confirmed_by', a), btrim(p_reason));
   RETURN jsonb_build_object('id', p_id, 'status', 'confirmed');
 END $$;
@@ -414,7 +414,7 @@ BEGIN
   END IF;
   IF v.status = 'sent' THEN PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'The output was already sent.')); END IF;
   UPDATE public.report_ai_outputs SET status = 'sent', sent_at = now() WHERE id = p_id;
-  PERFORM public.log_audit_write('report_ai_output_sent', 'report_ai_output', p_id,
+  PERFORM public.log_audit_write('report_ai_output_sent', 'report_ai_output', p_id::text,
     jsonb_build_object('status', v.status), jsonb_build_object('status', 'sent', 'sent_by', a), btrim(p_reason));
   RETURN jsonb_build_object('id', p_id, 'status', 'sent');
 END $$;
@@ -432,7 +432,7 @@ BEGIN
   IF v.id IS NULL THEN PERFORM public.wf_err('not_found'); END IF;
   IF v.status NOT IN ('draft', 'confirmed') THEN PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'Only a draft or confirmed output can be discarded.')); END IF;
   UPDATE public.report_ai_outputs SET status = 'discarded' WHERE id = p_id;
-  PERFORM public.log_audit_write('report_ai_output_discarded', 'report_ai_output', p_id,
+  PERFORM public.log_audit_write('report_ai_output_discarded', 'report_ai_output', p_id::text,
     jsonb_build_object('status', v.status), jsonb_build_object('status', 'discarded'), btrim(p_reason));
   RETURN jsonb_build_object('id', p_id, 'status', 'discarded');
 END $$;
@@ -470,7 +470,7 @@ BEGIN
   INSERT INTO public.report_ai_anomalies (metric_key, as_of, observed_value, expected_low, expected_high, severity, ai_output_id, created_by)
   VALUES (btrim(p_metric_key), coalesce(p_as_of, CURRENT_DATE), p_observed, p_low, p_high, p_severity, p_ai_output_id, a)
   RETURNING id INTO id;
-  PERFORM public.log_audit_write('report_ai_anomaly_recorded', 'report_ai_anomaly', id, NULL,
+  PERFORM public.log_audit_write('report_ai_anomaly_recorded', 'report_ai_anomaly', id::text, NULL,
     jsonb_build_object('metric_key', btrim(p_metric_key), 'observed_value', p_observed, 'severity', p_severity),
     'Anomaly recorded by the early-warning scan.');
   RETURN jsonb_build_object('id', id, 'metric_key', btrim(p_metric_key), 'severity', p_severity, 'status', 'open');
@@ -501,7 +501,7 @@ BEGIN
   IF v.id IS NULL THEN PERFORM public.wf_err('not_found'); END IF;
   IF v.status <> 'open' THEN PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'Only an open anomaly can be acknowledged.')); END IF;
   UPDATE public.report_ai_anomalies SET status = 'acknowledged', acknowledged_by = a, acknowledged_at = now() WHERE id = p_id;
-  PERFORM public.log_audit_write('report_ai_anomaly_acknowledged', 'report_ai_anomaly', p_id,
+  PERFORM public.log_audit_write('report_ai_anomaly_acknowledged', 'report_ai_anomaly', p_id::text,
     jsonb_build_object('status', 'open'), jsonb_build_object('status', 'acknowledged', 'acknowledged_by', a), btrim(p_reason));
   RETURN jsonb_build_object('id', p_id, 'status', 'acknowledged');
 END $$;
@@ -519,7 +519,7 @@ BEGIN
   IF v.id IS NULL THEN PERFORM public.wf_err('not_found'); END IF;
   IF v.status = 'dismissed' THEN PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'The anomaly is already dismissed.')); END IF;
   UPDATE public.report_ai_anomalies SET status = 'dismissed' WHERE id = p_id;
-  PERFORM public.log_audit_write('report_ai_anomaly_dismissed', 'report_ai_anomaly', p_id,
+  PERFORM public.log_audit_write('report_ai_anomaly_dismissed', 'report_ai_anomaly', p_id::text,
     jsonb_build_object('status', v.status), jsonb_build_object('status', 'dismissed'), btrim(p_reason));
   RETURN jsonb_build_object('id', p_id, 'status', 'dismissed');
 END $$;
