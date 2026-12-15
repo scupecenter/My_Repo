@@ -41,6 +41,7 @@ const Field = lazy(() => import('@/pages/Field').then((m) => ({ default: m.Field
 const PerfSettings = lazy(() => import('@/pages/PerfSettings').then((m) => ({ default: m.PerfSettings })));
 const AiDesign48Mobile = lazy(() => import('@/pages/AiDesign48Mobile').then((m) => ({ default: m.AiDesign48Mobile })));
 const AiDesign48Foundation = lazy(() => import('@/pages/AiDesign48Foundation').then((m) => ({ default: m.AiDesign48Foundation })));
+const AiDesign48Ask29 = lazy(() => import('@/pages/AiDesign48Ask29').then((m) => ({ default: m.AiDesign48Ask29 })));
 const Attendance = lazy(() => import('@/pages/Attendance').then((m) => ({ default: m.Attendance })));
 const Inbox = lazy(() => import('@/pages/Inbox').then((m) => ({ default: m.Inbox })));
 const LinkProposals = lazy(() => import('@/pages/LinkProposals').then((m) => ({ default: m.LinkProposals })));
@@ -195,6 +196,7 @@ function staffRoutes() {
     <Routes>
       <Route element={<Shell />}>
         <Route index element={<Home />} />
+        <Route path="ai/design48/ask29" element={<AiDesign48Ask29 />} />
         <Route path="change-password" element={<ChangePassword />} />
         <Route path="profile" element={<Profile />} />
         <Route path="whats-new" element={<WhatsNew />} />
