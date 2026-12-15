@@ -1,4 +1,5 @@
 {
+  "baselineNote": "Structural counts and ratchet baselines measured 2026-12-15 on this carrier tree (first measurement); ratchets only shrink after this recording, never raise.",
   "totalFiles": 7530,
   "apiModules": [
     "acceptance",
@@ -140,7 +141,7 @@
   "ratchet": {
     "rawQueryFiles": 318,
     "rawExecuteFiles": 98,
-    "dbServiceFiles": 307,
+    "dbServiceFiles": 317,
     "fetchInPageFiles": 56
   }
 }

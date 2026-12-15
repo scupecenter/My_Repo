@@ -13,6 +13,7 @@ const SKIP_DIRS = new Set(['.git', 'node_modules']);
 const SELF_PREFIXES = [
   'pmis/docs/architecture/c4/',
   'pmis/tools/quality/structurizr/',
+  'structurizr-c4-reports/',
 ];
 
 export function listFiles(root) {
