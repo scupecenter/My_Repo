@@ -233,18 +233,19 @@ BEGIN
   END IF;
 END $$;
 DO $$
-DECLARE r record; def text; hit int := 0;
+DECLARE r record; def text; hit int := 0; marker text := '''baseline_entries'', ''baseline_versions'',';
 BEGIN
+  -- data_reset_core has two overloads: only the core carrying the delete
+  -- order has the baseline_entries/baseline_versions marker; the operator
+  -- wrapper forwards to it and is skipped.
   FOR r IN SELECT oid FROM pg_proc WHERE proname = 'data_reset_core' AND pronamespace = 'public'::regnamespace LOOP
     def := pg_get_functiondef(r.oid);
-    hit := hit + 1;
-    IF position('''installation_restores''' IN def) = 0 THEN
-    IF position('''baseline_entries''' IN def) > 0 THEN
-      EXECUTE replace(def, '''baseline_entries''', '''installation_restores'', ''installation_backups'', ''baseline_entries''');
-    ELSE
-      RAISE EXCEPTION 'data_reset_core: no delete-order anchor was found';
-    END IF;
+    IF position(marker IN def) > 0 THEN
+      hit := hit + 1;
+      IF position('''installation_restores''' IN def) = 0 THEN
+        EXECUTE replace(def, marker, '''installation_restores'', ''installation_backups'', ' || marker);
+      END IF;
     END IF;
   END LOOP;
-  IF hit = 0 THEN RAISE EXCEPTION 'data_reset_core: function not found'; END IF;
+  IF hit = 0 THEN RAISE EXCEPTION 'data_reset_core: the delete-order anchor was not found'; END IF;
 END $$;
