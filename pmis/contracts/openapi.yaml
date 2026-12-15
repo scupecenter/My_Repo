@@ -4,6 +4,8 @@ info:
   version: 0.15.12224
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.12113 (2026-12-14, migration 12113, mirror `db/sql/12113_pmi_uncertainty.sql`): PMI uncertainty simulation as a dry consumer of baseline/scenario identity and tolerance settings — three-point PERT, seeded Monte Carlo (triangular/beta-PERT, correlation groups), sensitivity ranking, contingency at confidence, probability within target; drivers reference owning task/stage/change/risk records, no parallel schedule store, baseline never changed. Off by default (`pmo.pmi_uncertainty`). New `GET/POST /pmo-baseline/pmi-uncertainty/settings`, `POST /pmo-baseline/pmi-uncertainty/simulate`. No new permission key.
+    - 0.15.9923 (2026-12-12): EVM control accounts (migration 9923, mirror `db/sql/9923_pmo_evm_control_accounts.sql`): control accounts with period PV/EV/AC and variance analysis (CV/SV, CPI/SPI, EAC/ETC/VAC, TCPI), behind the `pmo.evm.control_accounts` settings (off by default). Additive.
     - 0.15.2895 (2026-12-02): MSG-1 GAP-3, propose a task from a message (migration 2895, mirror `db/sql/2895_msg_task_proposals.sql`). Additive: `POST /messages/actions/{message_id}/task-proposals`, `GET /messages/threads/{thread_id}/task-proposals`, `POST /messages/task-proposals/{proposal_id}/withdraw`, `POST /messages/task-proposals/{proposal_id}/link-task`, `GET /messages/task-proposals-for-task/{task_id}`; a proposal never creates a task, a member links it to an existing task.
     - PMI/PRINCE2 report Ask context (2026-12-14, topic 9, no migration): `POST /ask/pmi-report-context` builds a sourced, proposal-only context over an exception/checkpoint/highlight report assembled in the Report Center — dedupe key, lineage and decision/tolerance/stage references carried, mismatched decision or unsourced claim refused, gated by the one Ask switch and dashboard view scope, same context on wide/mobile/connect/field. Ask never issues, approves or re-sends the report. Additive, no new permission key.
     - 0.15.9589 (2026-12-09): AI-INT-E, save an AI answer as a report (BUILD-AI-01 lane E, migration 9589, mirror `db/sql/9589_ai_saved_answers.sql`; spec `docs/spec/ai-saved-answers.md`). Additive. New table `ai_saved_answers` (definer-only, KEEP in the data reset). New `POST /ai/answers` (`postAiAnswer`), `GET /ai/answers` (`listAiAnswers`), `GET`/`DELETE /ai/answers/{id}` (`getAiAnswer`/`deleteAiAnswer`) and `GET /ai/answers/{id}/export` (`exportAiAnswer`, Markdown or CSV, the `disable_export` lock applies). Written as the caller, owner only (another person's id is 404); needs the `ai` view right and the AI mode `read_write`; each cited record is re-read as the caller (422 when not readable); audit rows `ai_answer_save`, `ai_answer_export`, `ai_answer_delete`. No new permission key.
@@ -82,7 +84,6 @@ info:
     - 0.15.10210 (2026-12-12): data intake DI-8, the Data quality report gains three checks (item #934; migration 10210, mirror `db/sql/10210_data_quality_dq8.sql`). Additive. `register_required_empty`: current records in an open state with a required field missing, by the V4 submission rule (missing key or JSON null; an empty string counts as present); rows carry the record, the register and the missing field codes only, never values, and link to the record. `intake_waiting`: one row per kind with names waiting in the review queue, the pending and conflict counts and the age of the oldest waiting name; rows link to the review queue filtered by that kind. `pmo_data_freshness`: approved baselines older than 90 days, and sites whose latest approved baseline has no cost match or a match older than 30 days (the EVM data age, from `pmo_baseline_cost_matches` of bundle J-3, migration 9681); it answers no rows until the PMO tables land. All three are independent toggles inside the existing `data_quality.report` card, default OFF, with the same admin change (reason, If-Match, audit) as today; the register check covers the risk, benefit and contract registers the moment their register_fields rows exist. The register scan runs per register over the (register_key, region_id, state) index and the GIN (data) index, capped by max_rows. No new setting, no table, no permission change.
     - 0.15.3123 (2026-12-13): ENG-27, the comment-thread actions join the one shared comment engine (migration 3123, mirror `db/sql/3123_comment_engine_thread_actions.sql`). Additive, no contract change to the comment routes. React, unreact, resolve and unresolve (`PUT`/`DELETE /comments/{comment_id}/reactions`, `PUT`/`DELETE /comments/{comment_id}/resolved`) now call one database door `comment_thread_action` behind the same `comment_engine` switch (default off): off, the legacy doors `comment_react` / `comment_unreact` / `comment_set_resolved` run unchanged; on, one shared body with the same visibility check, emoji rule, errors and writes. The thread storage and settings (0833/0346) are unchanged; no new table, no permission is widened.
     - 0.15.4731 (2026-12-02): contract payment installments and end reminders (R13 and R14; migration 4731, mirror `db/sql/4731_contract_payment_end_reminders.sql`). Additive and off by default from Settings. Group membership gains an end date: `PATCH /groups/{id}/members/{userId}` (`setGroupMemberEnd`, through the guarded new function `idm_group_set_member_end` of migration 4731). Contract payment installments every 6 or 12 months and reminders before delegations, roles and group memberships end; both reminder sources are edited on Settings > Alerts > Expiry radar (`contract_payments` and `delegation_ends` of `GET`/`PUT /settings/expiry-radar`, off by default, lead days and end-date toggles, absent keys preserved on save). Two documented EXECUTE grants to the application role (`idm_group_set_member_end(uuid, uuid, date, text)` and `admin_set_expiry_radar_reminders(jsonb, jsonb, text)`); no new table grant. Numbered above 4730 so the in-place `expiry_radar_notify` patch applies after 3032/3822 and the reminders door after 4730 (`admin_set_expiry_radar`).
-    - 0.15.11712 (2026-12-13): scheduling calendar and delivery subscriptions (migration 11712, mirror `db/sql/11712_report_calendar_subscriptions.sql`). Additive. `GET /exports/schedules/calendar` expands the caller's schedules and subscriptions over a window of at most 62 days, grouped by day with load, weekend and holiday flags (holiday policy flag/skip/next working day), same-hour and recipient conflicts, missed-run alerts, pause from the calendar, and definition-version pin/follow per subscription. Delivery subscriptions (`GET/PUT /exports/subscriptions`, `DELETE /exports/subscriptions/{id}`) define their own cadence, send hour, format, channel, digest grouping and saved-layout descriptor for a report, a saved design or a pack; off by default, delivery runs through the existing schedule/export engine and re-checks grants at send time. Full calendar settings at `GET/PUT /exports/calendar/settings` (System Admin, reason, If-Match, audit). Scheduling, retries, alerts, scheduled packs and schedule self-subscribe keep their own carriers and are not rebuilt.
     - 0.15.9418 (2026-12-02): M9 Attendance off-site approval workflow (migration 9418, mirror `db/sql/9418_attendance_approvals.sql`; spec `docs/plans/specs/m9-attendance-approvals.md`). Additive, no new table, no new permission key. `GET /admin/attendance/approvals` gains `status`/`from`/`to` (admin.settings, or attendance.read for the regions of the grant): the punches waiting for a decision with their age and an `overdue` flag, or the decided ones of a date range, with the counts `pending` and `overdue`. New `POST /admin/attendance/entries/decide-many` (admin.settings): one decision and one reason for 1 to 50 punches, all or nothing, one audit row each. The attendance setting gains `approval_sla_hours` (default 48) and `approval_notify` (default true), the latter gating the existing notices (the existing kind `approval_due` to the approvers when a punch waits, the existing kind `system` to the person on a decision). Nothing is decided automatically.
     - 0.15.10261 (2026-12-12, migration 10261, mirror `db/sql/10261_report_templates.sql`): report definition templates (C1-2) — a complete saved report definition (screen, filter tree, columns and order, layout, default format, schedule cadence, default recipients) shared at organisation, team or project scope, with every version kept, archive instead of delete and one default template per team or project (`GET /reports/templates`, `GET /reports/templates/default`, `GET /reports/templates/{id}`, `/versions`, `/uses`; `POST /reports/templates`, `/default`, `/{id}/publish`, `/{id}/archive`, `/{id}/instantiate`, `/{id}/reapply`). Instantiating creates the caller's own saved view through sv_save and re-applying is explicit, so editing a template never changes reports already created from it; managing templates needs the reports.manage_templates action, every write needs a reason and is audited, and writes go only through the report_template_* definer doors (dual-role revoke in `app_grants.sql`). Additive; no existing report path, grant or visibility rule changes.
     - 0.15.10260 (2026-12-12, migration 10260, mirror `db/sql/10260_report_folders_tags.sql`): report library organisation (C1-1) — hierarchical folders and a unified tag registry over the reports the caller may read (`GET /reports/library`, `GET /reports/library/suggest`); folder and tag create/rename, tag merge, folder/tag delete and report assignment (`POST /reports/library/folders`, `/folders/{id}/delete`, `/tags`, `/tags/merge`, `/tags/{id}/delete`, `/assign-folder`, `/assign-tags`) are audited, need a reason and their own right, and write only through the report_* definer doors (dual-role revoke in `app_grants.sql`); Settings > Data > Report library carries the complete bilingual settings screen. Additive; no existing report path, grant or visibility rule changes.
@@ -115,6 +116,15 @@ info:
     - 0.15.9669 (2026-12-11): dated resource allocation by hours or by percentages, with skills, request-and-commit and simulation (migration 9669, mirror `db/sql/9669_pmo_allocation.sql`; spec `docs/specs/pmo-04-allocation.md`). Additive. New setting `pmo.allocation` (the PMO type is a setting: supportive, controlling, directive or strategic, default controlling; it gates no feature; default mode hours or percentages, default weekly hours 40, over-allocation threshold 100%, request TTL 7 days, simulation horizon 8 weeks, decision notifications off by default) with `GET`/`PUT /settings/pmo-allocation` (System Admin, reason, step-up, If-Match, audited `pmo_allocation_update`). New tables `pmo_allocations` (site, region, person, skill, mode, hours or percentage, dated span, status requested, committed, released or cancelled, version, requester and decider), `pmo_allocation_simulations` and `pmo_allocation_simulation_items`, all with row-level security and no policy (only SECURITY DEFINER doors), part of the data reset. New paths `GET`/`POST /pmo/allocations` (request capacity; the skill must be in the capacity plan; the response carries the weeks the request would push over capacity), `GET /pmo/allocations/{id}`, `POST /pmo/allocations/{id}/commit` (the requester cannot commit an own request; refused 422 `conflict_over_allocated` while any week is over capacity), `/release`, `/cancel` and `/resolve` (move, reduce or reassign; a committed allocation must come out with no over-allocated week left), `GET /pmo/allocations/export` (CSV of the list), `GET /pmo/allocations/conflicts` (over-allocated weeks), `GET /pmo/allocations/skills/{person_id}/{skill}` (in the capacity plan, held competencies, best level) and `POST /pmo/allocations/simulate` (a simulation never writes anything and is never applied before approval; at most 20 proposals), plus the saved scenarios `GET`/`POST /pmo/allocation-simulations`, `GET`/`PUT /pmo/allocation-simulations/{id}` and `DELETE /pmo/allocation-simulations/{id}` (hiding never deletes). Decisions are audited (`pmo_allocation_applied`). Reads need `sites` view; a request needs `sites` edit; commit, resolve, release, cancel and saving a simulation need `overrides.reassign` administer. No grant, role or permission change beyond the new tables.
     - 0.15.9612 (2026-12-13): server-side API performance measurement (migration 9612, mirror `db/sql/9612_api_perf_measurement.sql`). Additive. Per request: total time, database time inside calls through the request transaction client, query count per route template, safe labels only (method, route template, status class, timings, counts, query fingerprint; never ids, query strings, bodies or argument values). Setting `observability.api_perf` with sampling, retention, flush/buffer/refresh cadences, query budget (count and database time, warn or enforce in-flight; total time alert-only), N+1 threshold, aggregated alerts with channels, regression thresholds and excluded routes. New `GET`/`PUT /settings/api-perf` (settings view/edit, reason, audited; the GET answers per-route p50/p95/p99 with split database time and the aggregated alerts) and `POST /settings/api-perf/alerts/{id}/ack`. New tables `api_perf_samples` and `api_perf_alerts` (FORCE RLS, definer doors only, KEEP in the data reset). No permission key or role change.
     - 0.15.9364 (2026-12-08): Report2 client error receiver and settings coverage, one carrier, ordered fixes: (1) migration 9113 the receiver store and alert doors, (2) migration 9126 the daily quota per signed-in user, (3) migration 9337 the log text of a client error, (4) migration 9364 `client_error_purge()` runs only as the signed background job named `client_error_purge` (mirror `db/sql/9364_client_error_purge_job_only.sql`, identical; plan `docs/plans/2026-12-06-portfolio-merge-order.md`). Contract-visible change: new `GET /settings/coverage` (`getSettingsCoverage`, admin only). Additive, no table or key removed.
+    - 0.15.11711 (2026-12-13): report governance (migration 11711, mirror `db/sql/11711_report_governance.sql`). Additive. Definition versioning with an approval workflow (`GET/POST /reports/source-index/versions/{reportKey}`, submit/approve/reject, diff, rollback into a new draft; an approval supersedes the previous approved version), approval publishes the version (`published_at`), certification binds to the exact published version and hash and is flagged stale when a newer version is published, certification can require an approved version when the admin enables it, a quality monitor over source quality history (`GET /reports/source-index/quality-monitor`: trend, changes, flapping, critical-since and stale-measurement alerts), and the full governance settings (`GET/PUT /reports/source-index/governance/settings`, System Admin, reason, If-Match, audit). Certification, lineage and current quality status (10321) are not rebuilt.
+    - 0.15.9611 (2026-12-09): no hard cap on the number of sites (migration 9611, mirror `db/sql/9611_no_site_caps.sql`). No path or schema changes; only limits go. A selection of sites for a workflow-version migration, the sites of a wiki page, the sites of a forecast request, a `multi_site` field value and the sites of a workflow lock or unlock are accepted at any count, and the Master sheet is staged at any row count. The errors `too_many_rows` (selection), `invalid_length` (`/site_ids` of a wiki page) and `template_rejected` (more than 5000 rows) for those counts no longer occur. An empty lock selection still answers 422 `required`.
+    - 0.15.9686 (2026-12-11): PMO bundle J-3, baseline settings, counters and rollup (migration 9686, mirror `db/sql/9686_baseline_settings_counters.sql`; spec `docs/specs/pmo-bundle-j3-baseline-measurement.md`). The five `pmo_baseline` settings (cut-off required, cost matching required, default hourly rate, approved weeks only, unbillable included) in the system-values catalogue, the cheap baseline counters (`GET /pmo-baseline/counters`, `pmo_baseline_counters`) and the rollup over any number of project ids (`POST /pmo-baseline/rollup`, `pmo_baseline_rollup`; `j1_pending` is true until the project object of bundle J-1 exists; no fixed project limit).
+    - 0.15.9685 (2026-12-11): PMO bundle J-3, shared scenario identity (migration 9685, mirror `db/sql/9685_scenario_identity.sql`; spec `docs/specs/pmo-bundle-j3-baseline-measurement.md`). One shared scenario identity between funding scenarios and capacity/schedule simulation (`GET /pmo-baseline/scenarios`, `GET /pmo-baseline/scenarios/{id}`, `POST /pmo-baseline/scenarios`, `POST /pmo-baseline/scenarios/{id}/links`, `POST /pmo-baseline/scenarios/{id}/status`; `pmo_scenario_create`, `pmo_scenario_link`, `pmo_scenario_set_status`; draft to active to archived; reason, audited). The delivery-scenario applicability of migration 0052 stays separate by design.
+    - 0.15.9684 (2026-12-11): PMO bundle J-3, timesheet actuals (migration 9684, mirror `db/sql/9684_timesheet_actuals.sql`; spec `docs/specs/pmo-bundle-j3-baseline-measurement.md`). Person hourly rates and the timesheet actuals feed (`GET /pmo-baseline/actuals/{site_id}`, `POST /pmo-baseline/person-rates`; `pmo_task_actuals`, `pmo_actuals_summary`, `pmo_person_rate_save`; approved weeks only while the setting is on; hours without a rate are reported, never costed at zero; reason, audited). The manual benefit path stays.
+    - 0.15.9683 (2026-12-11): PMO bundle J-3, the "unavailable" state (migration 9683, mirror `db/sql/9683_evm_availability.sql`; spec `docs/specs/pmo-bundle-j3-baseline-measurement.md`). When earned-value inputs are unavailable, EVM shows "unavailable" with reasons while operational progress keeps running (`GET /pmo-baseline/evm/{site_id}/availability`, `GET /pmo-baseline/progress/{site_id}`; `pmo_evm_availability`, `pmo_task_progress`; progress is null, never zero, with no milestone-counting tasks).
+    - 0.15.9682 (2026-12-11): PMO bundle J-3, financial periods (migration 9682, mirror `db/sql/9682_financial_periods.sql`; spec `docs/specs/pmo-bundle-j3-baseline-measurement.md`). A new financial-period object and period matching, separate from ERP permissions (`GET /pmo-baseline/periods`, `GET /pmo-baseline/periods/match`, `POST /pmo-baseline/periods`, `POST /pmo-baseline/periods/{id}/close`; `pmo_financial_period_save`, `pmo_financial_period_close`, `pmo_financial_period_match`; periods overlap per currency only; close freezes, never deletes; reason, audited).
+    - 0.15.9681 (2026-12-11): PMO bundle J-3, cost matching and the earned-value gate (migration 9681, mirror `db/sql/9681_baseline_cost_match_evm.sql`; spec `docs/specs/pmo-bundle-j3-baseline-measurement.md`). Planned costs matched to actuals by scope, period and currency (`POST /pmo-baseline/versions/{id}/costs`, `POST /pmo-baseline/versions/{id}/match-costs`, `GET /pmo-baseline/evm/{site_id}`; `baseline_cost_save`, `pmo_baseline_cost_match`, `pmo_labour_actual`, `pmo_evm_status`; EVM is not declared valid until an approved baseline and a matching exist; invoices follow the register rule of 0.15.594/0.15.673 and labour follows approved timesheet weeks; reason, audited).
+    - 0.15.9680 (2026-12-11): PMO bundle J-3, the chosen baseline writer with a cut-off date (migration 9680, mirror `db/sql/9680_baseline_writer_cutoff.sql`; spec `docs/specs/pmo-bundle-j3-baseline-measurement.md`). The fuller writer of #2958 (per-entry save with the milestone-order rule, draft seeded from the latest approved version or from the proposal, region-filtered reads, variance capture through PR #950) with a cut-off date on `baseline_versions` (`GET /pmo-baseline/versions`, `GET /pmo-baseline/versions/{id}`, `POST /pmo-baseline/versions/draft`, `POST /pmo-baseline/versions/{id}/entries`, `POST /pmo-baseline/versions/{id}/approve`; `baseline_create_draft`, `baseline_entry_save`, `baseline_version_approve`; approval requires a cut-off date while `pmo_baseline.require_cut_off` is on and supersedes the previous approved version; reason, audited). Project-scoped drafts wait for the project object of bundle J-1.
     - 0.15.11711 (2026-12-13): report governance (migration 11711, mirror `db/sql/11711_report_governance.sql`). Additive. Definition versioning with an approval workflow (`GET/POST /reports/source-index/versions/{reportKey}`, submit/approve/reject, diff, rollback into a new draft; an approval supersedes the previous approved version), approval publishes the version (`published_at`), certification binds to the exact published version and hash and is flagged stale when a newer version is published, certification can require an approved version when the admin enables it, a quality monitor over source quality history (`GET /reports/source-index/quality-monitor`: trend, changes, flapping, critical-since and stale-measurement alerts), and the full governance settings (`GET/PUT /reports/source-index/governance/settings`, System Admin, reason, If-Match, audit). Certification, lineage and current quality status (10321) are not rebuilt.    - 0.15.9611 (2026-12-09): no hard cap on the number of sites (migration 9611, mirror `db/sql/9611_no_site_caps.sql`). No path or schema changes; only limits go. A selection of sites for a workflow-version migration, the sites of a wiki page, the sites of a forecast request, a `multi_site` field value and the sites of a workflow lock or unlock are accepted at any count, and the Master sheet is staged at any row count. The errors `too_many_rows` (selection), `invalid_length` (`/site_ids` of a wiki page) and `template_rejected` (more than 5000 rows) for those counts no longer occur. An empty lock selection still answers 422 `required`.
     - 0.15.9886 (2026-12-12): R3, the due-date escalation settings screen contract sync (migration 9886, mirror `db/sql/9886_due_date_escalation.sql`). Additive; documents what the server already answers: `GET`/`PUT /settings/due-date-escalation` (System Admin or a delegate of admin.settings; reason and If-Match on the write; ETag carries the version) edit the setting `due_dates.escalation` {enabled (default false), overdue_days, escalate_after_days, quiet_start, quiet_end, channels {in_app, email, push}}; external channels stay off, in-app only is written and the notification preferences decide further delivery. No table, grant or permission change.
     - 0.15.2731 (2026-12-14): knowledge governance for AI sources (platform review point 4; migration 2731 expanded, mirror `db/sql/2731_kb_setting.sql`). Additive, off by default. Stored guarded setting `knowledge_base.governance` with `GET`/`PUT /settings/knowledge-governance` (reason, If-Match, audited); per-article lifecycle on the article row (owner, approval bound to the exact published version, review and expiry dates, conflicts, revocation) with `PUT /knowledge-base/articles/{id}/governance`; `POST /knowledge-base/governance/evaluate` (stored settings only, never from the request), `GET /knowledge-base/governance/citable` (the indexing and citation gate, citation carries slug, exact version and freshness) and `GET /knowledge-base/governance/deindex` (editors; every source an indexer must drop). A content edit stales the approval. No new table.
@@ -138,7 +148,6 @@ info:
     - 0.15.9120 (2026-12-06, GAP2-06..09): advanced operations (migration 9120, off by default): `GET`/`PUT /settings/advanced-ops`, approval quorum, vendor SLA, document review and incident investigation routes. Contract sync for PR #3425; no behaviour change.
     - 0.15.9668 (2026-12-13): N-063, the union of 4038 and 5066 (migration 9668, mirror `db/sql/9668_notification_channel_kinds_after_chat.sql`). Additive. 5066 re-created the destination kind CHECK and `admin_save_outbound_destination` with (webhook, email, chat) only, which dropped the messenger channel kinds of 4038; 9668 restores the union (webhook, email, chat, whatsapp, sms, telegram, mock) in both places with the same asserted, idempotent patch as 4038. No contract shape change: the `kind` enum already listed the union. No table, permission key, role or grant.
     - 0.15.8855 (2026-12-07, FT-46): weekly re-fire of the company document expiry rule (migration 8855, mirror `db/sql/8855_company_doc_expiry_weekly.sql`). Additive. The kind `company_doc_expiry` takes one more optional param `repeat_weekly` (boolean, default false) in `AlertRule.params`, `AlertRuleInput.params` and the catalogue of `GET /settings/alert-rules`. Off: one fire per document and expiry date, as before. On: while the document stays expired and not renewed it fires again once per full 7 days past the expiry date (period `exp:<date>:w<n>`). No new path, table or grant.
-    - 0.15.9907 (2026-12-12, R1-3): scheduled reports and report/PMO alerts (migrations 0896 and 0900, mirrors `db/sql/0896_report_scheduling.sql` and `db/sql/0900_report_alerts.sql`). Additive. The scheduled exports gain a send hour per schedule (`send_time` 0..23 Libya time, default 08:00), recipients (1 to 20 active users holding read grants on the report, checked at save and at every run; whoever loses the grant is dropped and the drop is logged), a kind (`report`, or a scheduled PMO pack: `pmo_portfolio_pack`, `pmo_gate_pack`, `pmo_benefits_pack` — a pack starts only when its backing content has landed, otherwise the schedule stays due and is retried), soft delete (`deleted`, listed for restore, never runs) and an alert slot on the schedule (`alert` {metric, op, value, pending_minutes 0..1440, cooldown_hours 1..720, channels in_app|mail|both}). Pause/resume is the existing `enabled` switch. A first failure keeps the schedule due for one retry; the second failure records the error and notifies the owner (`report_schedule_failed`). Ownership transfer (`export_schedule_transfer`, owner or System Admin, the new owner active with read grants, audited) and auto-pause of the schedules of owners who are no longer active. New paths `POST /exports/schedules/test-send` (start a draft now, without saving or marking it) and `POST /exports/schedules/{id}/transfer`. The alert-rules engine (0342) gains the kinds `report_threshold` (a register count crossing a threshold; a filtered view or an unknown source never fires), `pmo_evm_variance`, `pmo_risk_threshold`, `pmo_budget_overrun` and `pmo_capacity_crisis` (one metric from the PMO dictionary for today; no dictionary or no value today means the visible `awaiting_source` state (`AlertRulesResponse.source_states`, shown in Settings > Alert rules) and a skip log row (audit `alert_rule_skip`, once per rule, day and reason)), `pmo_gate_due` and `pmo_benefits_review_due` (a count of gates / benefit reviews due inside `window_days`, default 7). Every new kind takes `op`, `value`, `pending_minutes` (default 0) and `cooldown_hours` (default 24) and `channels` (in_app|mail|both, default in_app); a hit is recorded in `report_alert_hits` and the pending clock in `report_alert_pending`. New tables `report_alert_hits` and `report_alert_pending`; no permission key, role or grant change beyond the new functions.
     - 0.15.9103 (2026-12-06, GAP2-16): staff registry completion (migration 9103, mirror `db/sql/9103_staff_registry_status_import.sql`). Deactivate/reactivate are real (`people_set_staff_status`, administrator only, reason, step-up, If-Match, audited; deactivation disables the linked account and revokes its sessions, refused `last_admin`/`self_beneficiary`; reactivation is registry-only). New `POST /staff-registry/bulk-deactivate` (one step-up, done/skipped/failed) and `GET /staff-registry/import/template` (issued TPL-STAFF). `POST /staff-registry/import` is two-phase: `mode=preview` returns the diff (new/changed/unchanged/error) and writes nothing, `mode=apply` with a reason imports the valid rows only and answers the batch ID and counts; absent rows untouched, a status change of an existing row is an error row, a missing/invalid `_tpl` or retired version is 422 `template_rejected` and logged. No table, permission key, role or RLS change.
     - 0.15.4297 (2026-12-07, I-1 stage 1): the automation rules (migration 4297, mirror `db/sql/4297_automation_flows.sql`; spec I-1, PR #3070). Additive. One rule = trigger + conditions + actions, a Settings row (System Admin, reason, If-Match, audited `automation_flow_create`/`automation_flow_update`); rules start OFF. Triggers (closed): `state_changed` {register_key, to [submitted, in_review, approved, returned]} (the spec words map onto the version's lifecycle marks: submitted = submitted_at set and past entry, returned = entry with return_count > 0), `date_reached` {register_key, date_field, days_before 0..365, days_after 0..365}, `record_idle` {register_key, state, days 1..3650} (the live version, not only approved ones), `weekly_status_missing` {}. Conditions are a filter tree in the saved-views grammar on screen `register-<key>`, compiled server-side (FilterCatalogService); a weekly rule takes none. Actions (1..10): `notify` {audience system_admin|module|group|role|ball_holder, EN/AR templates with {{record}}, {{region}}, {{state}}, {{days}}, {{due}}, {{field}}, {{register}}, {{week}}} (in-app, kind `alert_rule`, so the mail opt-in applies unchanged), `link_proposal` {link_trigger_id} (what the named enabled link trigger would propose for the record, one proposal per trigger and source version, entry holders told), `pm_draft` {schedule_id} (one entry draft from a pm.schedules schedule when due, as the System actor, then the schedule moves on; claimed once per rule, schedule and due date). New `GET /settings/automation-flows` (`getAutomationFlows`, System Admin: the rules, the alert rules of the two reused kinds and the link triggers read through, plus the form catalogues), `POST /settings/automation-flows` (`createAutomationFlow`), `PUT /settings/automation-flows/{id}` (`updateAutomationFlow`, If-Match, code immutable), `GET /settings/automation-flows/{id}/preview` (`getAutomationFlowPreview`: what the rule would do today, writes nothing, targets already fired in the period left out) and `GET /settings/automation-flows/{id}/log` (`getAutomationFlowLog`: the fire log). The daily job reads the rules after the link triggers (`automation_flows` step): pending targets narrowed by the compiled conditions, fired one by one (one fire per rule, period key and target), then the PM drafts. A rule never writes an approved record in place. No new right, role, grant or mail kind.
     - 0.15.8005 (2026-12-05, C3-19): which number columns warn about a duplicate is a setting of the column (migration 8005, mirror `db/sql/8005_register_warn_duplicates.sql`). Additive. `register_fields.warn_duplicates` (false = off) is served on the register definition and on `RegisterColumn`; `PUT /registers/{register_key}/fields/{code}/warn-duplicates` switches it (System Admin or a delegate of `fields.edit`; text columns only; audited `register_field_warn_duplicates`). `GET /registers/{register_key}/duplicate-check` and the `duplicate_number` warning on a record follow the flag instead of a list in code; the three columns of B2 stay on and the GECOL meter, the vehicle plate, the equipment and serial numbers and the invoice number are seeded on. Warn only, nothing is refused.
@@ -904,7 +913,6 @@ tags:
     description: "Personal templates of register records: saved field values that fill a new form (0.15.621)."
   - name: saved-views
     description: "Saved views of the list screens, shared with roles, groups, users or everyone (Q117), and the caller's server-side drafts (Q115)."
-
   - name: AI
     description: "AI assistance doors (draft, summarize, search, data quality) behind the AI settings switches."
   - name: Fleet
@@ -931,6 +939,653 @@ tags:
     description: Wiki pages.
 
 paths:
+  /pmo-baseline/evm/settings:
+    get:
+      tags: [settings]
+      operationId: pmoEvmSettings
+      summary: EVM control account settings
+      x-db-path: pmo_evm_settings_state
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [settings]
+      operationId: pmoEvmSettingsSave
+      summary: Save EVM settings (audited)
+      x-db-path: admin_set_pmo_evm_settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-baseline/pmi-uncertainty/settings:
+    get:
+      tags: [pmo-baseline]
+      operationId: getPmiUncertaintySettings
+      summary: PMI uncertainty simulation settings (0.15.12113)
+      description: Off by default; iterations, drivers, confidence levels and distribution.
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [pmo-baseline]
+      operationId: savePmiUncertaintySettings
+      summary: Save PMI uncertainty simulation settings (0.15.12113)
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Settings., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /pmo-baseline/pmi-uncertainty/simulate:
+    post:
+      tags: [pmo-baseline]
+      operationId: simulatePmiUncertainty
+      summary: Dry PMI uncertainty simulation (0.15.12113)
+      description: Three-point PERT, seeded Monte Carlo, sensitivity and contingency over referenced schedule/cost drivers. Compute only; the baseline is never changed.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Simulation result with baseline_changed false., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /pmo-baseline/plc-budget/assess:
+    post:
+      tags: [settings]
+      operationId: pmoPlcBudgetAssess
+      summary: Assess a budget and reserve position (compute only, writes nothing)
+      description: Cost baseline is base estimate plus contingency reserve; total budget adds management reserve; funding gap and forecast variance are reported, never assumed away.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-baseline/procurement-match/assess:
+    post:
+      tags: [settings]
+      operationId: pmoProcurementMatchAssess
+      summary: Assess a three-way procurement match (compute only, writes nothing)
+      description: Purchase order, goods receipt and invoice discrepancies and duplicate invoices are review flags with citations, off by default; AI never approves a purchase and never pays.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-baseline/plc-budget/budgets:
+    post:
+      tags: [settings]
+      operationId: pmoPlcBudgetCreate
+      summary: Create a persisted budget with contingency and management reserve (idempotent, audited)
+      x-db-path: plc_budget_create
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '201': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    get:
+      tags: [settings]
+      operationId: pmoPlcBudgetList
+      summary: List persisted budgets with reserve drawdowns
+      x-db-path: plc_budget_list
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /pmo-baseline/plc-budget/budgets/{id}:
+    get:
+      tags: [settings]
+      operationId: pmoPlcBudgetGet
+      summary: One persisted budget with its reserve drawdowns
+      x-db-path: plc_budget_get
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /pmo-baseline/plc-budget/budgets/{id}/drawdown:
+    post:
+      tags: [settings]
+      operationId: pmoPlcReserveDrawdown
+      summary: Draw down contingency (inside tolerance) or management reserve (governance decision required)
+      x-db-path: plc_reserve_drawdown
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-baseline/plc-business-case-finance/assess:
+    post:
+      tags: [settings]
+      operationId: pmoPlcBusinessCaseFinanceAssess
+      summary: Assess Business Case finance limits and tolerance (INIT-02, compute only, writes nothing)
+      description: Budget cap, contingency, approval limit, cost/benefit tolerance and sensitivity over the one Business Case; forecast or approval-limit breach escalates to the lead Sponsor before commitment, budget-cap breach stops until an Executive/board decision, an unset cap refuses and is never unlimited, Controlling PMO never overrides Sponsor, board or independent acceptance, and silence is never approval.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-baseline/plc-governance/layer:
+    post:
+      tags: [settings]
+      operationId: pmoPlcGovernanceLayerResolve
+      summary: Resolve the deciding governance layer over the one stored decision quorum
+      description: Portfolio, programme, project, stage and gate layers set amount ceilings and quorum floors only; the stored decision policy stays the only quorum and external approval-quorum areas are referenced by name.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+
+  /pmo-baseline/plc-tolerance/settings:
+    get:
+      tags: [settings]
+      operationId: pmoPlcToleranceSettings
+      summary: PLC tolerance settings (PLC-069/070/071, stored caps, off by default)
+      x-db-path: pmo_plc_tolerance_settings_state
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [settings]
+      operationId: pmoPlcToleranceSettingsSave
+      summary: Save PLC tolerance settings (admin, reason, version, audited; a locked cap is never removed or loosened)
+      x-db-path: admin_set_pmo_plc_tolerance_settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-baseline/plc-tolerance/assess:
+    post:
+      tags: [settings]
+      operationId: pmoPlcToleranceAssess
+      summary: Assess a commitment against the stored PLC tolerance caps (compute only, writes nothing)
+      description: Narrowest cap wins (PLC-069); a forecast breach escalates before commitment and an actual breach stops increasing it (PLC-070); cumulative anti-splitting inside the stored window and a variance record that opens a decision without rewriting the baseline (PLC-071). Caps, escalation target and window come from the stored settings only, never from the request body.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-baseline/plc-governance/settings:
+    get:
+      tags: [settings]
+      operationId: pmoPlcGovernanceSettings
+      summary: PLC governance settings (PLC-063..068, stored matrix and decision policy, off by default)
+      x-db-path: pmo_plc_governance_settings_state
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [settings]
+      operationId: pmoPlcGovernanceSettingsSave
+      summary: Save PLC governance settings (admin, reason, version, audited; a locked matrix row is never removed or loosened)
+      x-db-path: admin_set_pmo_plc_governance_settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-baseline/plc-governance/assess:
+    post:
+      tags: [settings]
+      operationId: pmoPlcGovernanceAssess
+      summary: Assess a decision against the stored PLC responsibility matrix and policy (compute only, writes nothing)
+      description: One accountable per scope (PLC-063); quorum, majority, veto, abstention, absence and separation of creator, approver, executor, verifier and exception requester/granter (PLC-064); conflict bars the vote and delegation needs scope, type, dates and ceiling with no sub-delegation unless stored (PLC-065); alternate activation manual or automatic as stored, decision-only visibility (PLC-066); revocation blocks despite the submitted snapshot and reassigns by audited decision (PLC-067); graded escalation where a timeout escalates and never approves (PLC-068). Matrix and policy come from the stored settings only, never from the request body.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-baseline/plc-governance/decisions:
+    post:
+      tags: [settings]
+      operationId: pmoPlcDecisionOpen
+      summary: Open a PLC decision with the stored matrix and policy snapshot frozen (PLC-063/064)
+      description: One accountable from the stored responsibility matrix; a missing row refuses closed. Matrix and policy come from the stored settings only.
+      x-db-path: plc_decision_create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    get:
+      tags: [settings]
+      operationId: pmoPlcDecisionList
+      summary: List PLC decisions visible to the caller (PLC-063..068)
+      x-db-path: plc_decision_list
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-baseline/plc-governance/decisions/{id}:
+    get:
+      tags: [settings]
+      operationId: pmoPlcDecisionGet
+      summary: One PLC decision with recorded votes and current revocations
+      x-db-path: plc_decision_get
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-baseline/plc-governance/decisions/{id}/vote:
+    post:
+      tags: [settings]
+      operationId: pmoPlcDecisionVote
+      summary: Record a vote and re-assess from persisted votes plus current revocations (PLC-064..068)
+      description: Quorum, majority, veto, abstention, absence, separation, conflict, delegation and alternate rules from the stored policy; revocation blocks despite the snapshot; a timeout escalates and never approves.
+      x-db-path: plc_decision_vote
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-baseline/plc-governance/delegations:
+    post:
+      tags: [settings]
+      operationId: pmoPlcDelegationCreate
+      summary: Create a delegation within the stored ceilings (PLC-065)
+      x-db-path: plc_delegation_create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    get:
+      tags: [settings]
+      operationId: pmoPlcDelegationList
+      summary: List delegations visible to the caller (PLC-065)
+      x-db-path: plc_delegation_list
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-baseline/plc-governance/delegations/{id}/revoke:
+    post:
+      tags: [settings]
+      operationId: pmoPlcDelegationRevoke
+      summary: Revoke a delegation with a reason (PLC-065/067)
+      x-db-path: plc_delegation_revoke
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-baseline/plc-governance/alternates:
+    post:
+      tags: [settings]
+      operationId: pmoPlcAlternateCreate
+      summary: Name an alternate as the stored activation setting allows (PLC-066)
+      x-db-path: plc_alternate_create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    get:
+      tags: [settings]
+      operationId: pmoPlcAlternateList
+      summary: List alternates visible to the caller (PLC-066)
+      x-db-path: plc_alternate_list
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-baseline/plc-governance/alternates/{id}/activate:
+    post:
+      tags: [settings]
+      operationId: pmoPlcAlternateActivate
+      summary: Activate an alternate; decision-only visibility (PLC-066)
+      x-db-path: plc_alternate_activate
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-baseline/plc-governance/revocations:
+    post:
+      tags: [settings]
+      operationId: pmoPlcRevocationCreate
+      summary: Revoke authority with audited reassignment (PLC-067, admin)
+      x-db-path: plc_revocation_create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    get:
+      tags: [settings]
+      operationId: pmoPlcRevocationList
+      summary: List revocations and currently revoked ids (PLC-067)
+      x-db-path: plc_revocation_list
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-baseline/plc-governance/tick:
+    post:
+      tags: [settings]
+      operationId: pmoPlcGovernanceTick
+      summary: Graded escalation tick; a timeout escalates and never approves (PLC-068)
+      x-db-path: plc_gov_tick
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-baseline/plc-tolerance/deviations:
+    post:
+      tags: [settings]
+      operationId: pmoPlcDeviationOpen
+      summary: Register a tolerance deviation against the frozen baseline (PLC-069/070/071)
+      description: Narrowest stored cap wins; forecast breach or cumulative request-splitting inside the stored window escalates before commitment, actual breach stops increasing it; the variance opens a decision and never rewrites the baseline. Caps, window and escalation target come from the stored settings only.
+      x-db-path: plc_deviation_create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    get:
+      tags: [settings]
+      operationId: pmoPlcDeviationList
+      summary: List the deviation register visible to the caller (PLC-071)
+      x-db-path: plc_deviation_list
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-baseline/plc-tolerance/deviations/{id}:
+    get:
+      tags: [settings]
+      operationId: pmoPlcDeviationGet
+      summary: One registered deviation (PLC-071)
+      x-db-path: plc_deviation_get
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-baseline/plc-tolerance/deviations/{id}/settle:
+    post:
+      tags: [settings]
+      operationId: pmoPlcDeviationSettle
+      summary: Settle a deviation by explicit decision of a non-requester (PLC-070)
+      x-db-path: plc_deviation_settle
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-baseline/evm:
+    get:
+      tags: [settings]
+      operationId: pmoEvm
+      summary: Control accounts with period variance analysis
+      x-db-path: pmo_evm_json
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-baseline/evm-records/{kind}:
+    post:
+      tags: [settings]
+      operationId: pmoEvmSave
+      summary: Save a control account or a period (audited)
+      x-db-path: pmo_evm_save
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [control_account, period]}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /pmo-wbs/{site_id}/structures/settings:
     get:
       tags: [settings]
@@ -1387,6 +2042,113 @@ paths:
               schema: {$ref: '#/components/schemas/EntityKindList'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /exports/calendar/settings:
+    get:
+      tags: [exports]
+      operationId: getCalendarSettings
+      summary: Calendar and subscription settings (0.15.11712)
+      description: 0.15.11712. Full calendar settings (switches, conflict threshold, weekend days, holidays and holiday policy, missed-run alert hours, subscription cap, default send hour, digest, format/channel choices and definition-version mode), with the version for If-Match.
+      responses:
+        '200': {description: The settings., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [exports]
+      operationId: saveCalendarSettings
+      summary: Save calendar and subscription settings (0.15.11712)
+      description: 0.15.11712. System Admin only, with a reason and If-Match; before/after audit.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: The settings., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /exports/schedules/calendar:
+    get:
+      tags: [exports]
+      operationId: getScheduleCalendar
+      summary: Scheduling calendar (0.15.11712)
+      description: 0.15.11712. The caller's schedules and subscriptions expanded over a window of at most 62 days (the month/week calendar surface navigates this window), grouped by day with load, weekend and holiday flags, same-hour and recipient conflicts, and missed runs. Pause/resume and reschedule (send hour) act from the calendar through the existing schedule/subscription save doors; missed-run alerts notify the owner once per due instant from the hourly pass.
+      parameters:
+      - {name: from, in: query, required: false, schema: {type: string, format: date}}
+      - {name: to, in: query, required: false, schema: {type: string, format: date}}
+      responses:
+        '200': {description: The calendar., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /exports/schedules/test-send:
+    post:
+      tags: [exports]
+      operationId: testSendExportSchedule
+      summary: Test-send a schedule draft before saving it (0.15.9907)
+      description: 0.15.9907. Starts the export of the draft schedule now, in the caller's own session, without saving the schedule or marking it. The body is an ExportScheduleInput (without `id`); recipients, when given, are checked the same way as on save. The mailed copy goes to the owner, as for a scheduled run.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ExportScheduleInput'}
+      responses:
+        '202':
+          description: The test export started.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TestSendResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /exports/schedules/{id}/transfer:
+    post:
+      tags: [exports]
+      operationId: transferExportSchedule
+      summary: Transfer a schedule to a new owner (0.15.9907)
+      description: 0.15.9907. The owner or a System Admin; the new owner must be active and hold read grants on the report. Audited as `export_schedule_transfer`.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ScheduleTransferInput'}
+      responses:
+        '200':
+          description: The caller's schedules after the change.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ExportScheduleList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /exports/subscriptions:
+    get:
+      tags: [exports]
+      operationId: listDeliverySubscriptions
+      summary: Delivery subscriptions of the caller (0.15.11712)
+      description: 0.15.11712. Each subscription with its next due day.
+      responses:
+        '200': {description: The subscriptions., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [exports]
+      operationId: saveDeliverySubscription
+      summary: Save a delivery subscription (0.15.11712)
+      description: 0.15.11712. Own cadence, format, channel, digest and saved layout for a report, design or pack. Off by default in Settings.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: The subscription., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /exports/subscriptions/{id}:
+    delete:
+      tags: [exports]
+      operationId: removeDeliverySubscription
+      summary: Remove a delivery subscription (0.15.11712)
+      description: 0.15.11712. Only the subscriber removes their own subscription; the row stays hidden.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204': {description: Removed.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /file-sources:
     get:
       tags: [settings]
@@ -1970,6 +2732,19 @@ paths:
               schema: {type: object, additionalProperties: true}
         '401': {$ref: '#/components/responses/Unauthorized'}
   /integrations/esign/envelopes:
+    get:
+      tags: [integrations]
+      operationId: listEsignEnvelopes
+      summary: The e-signature envelopes
+      description: |
+        0.15.4296. FT-39. `Cache-Control: no-store`.
+      responses:
+        '200':
+          description: The envelopes.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
     post:
       tags: [integrations]
       operationId: createEsignEnvelope
@@ -2013,19 +2788,529 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-baseline/status:
     get:
-      tags: [integrations]
-      operationId: listEsignEnvelopes
-      summary: The e-signature envelopes
+      tags: [settings]
+      operationId: getPmoBaselineStatus
+      summary: The baseline and measurement status (0.15.9686)
       description: |
-        0.15.4296. FT-39. `Cache-Control: no-store`.
+        0.15.9686. One read of the whole baseline and measurement page: the counters, the five `pmo_baseline` settings, and whether the caller can write baselines. Needs `admin.settings` view (403 `action_forbidden`).
       responses:
         '200':
-          description: The envelopes.
+          description: The status.
           content:
             application/json:
-              schema: {type: object, additionalProperties: true}
+              schema: {$ref: '#/components/schemas/PmoBaselineStatus'}
         '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /pmo-baseline/versions:
+    get:
+      tags: [settings]
+      operationId: listBaselineVersions
+      summary: The baseline versions (0.15.9680)
+      description: |
+        0.15.9680. The baseline versions, newest first, with their entries and planned costs, region-filtered by the `sites` view scope. Needs `admin.settings` view or a `sites` view scope (403 `action_forbidden`).
+      responses:
+        '200':
+          description: The versions.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BaselineVersions'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /pmo-baseline/versions/{id}:
+    parameters:
+    - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      tags: [settings]
+      operationId: getBaselineVersion
+      summary: One baseline version (0.15.9680)
+      description: |
+        0.15.9680. One baseline version with its entries and planned costs, region-filtered by the `sites` view scope. Needs `admin.settings` view or a `sites` view scope (403 `action_forbidden`). 404 `not_found` for an unknown version.
+      responses:
+        '200':
+          description: The version.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BaselineVersion'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /pmo-baseline/versions/draft:
+    post:
+      tags: [settings]
+      operationId: createBaselineDraft
+      summary: Create a baseline draft (0.15.9680)
+      description: |
+        0.15.9680. Creates a draft baseline version (`baseline_create_draft`; label; optional cut-off date; optional project id; seed `latest_approved` or `proposal`; reason 3 to 500 characters, audited `baseline_version_create`). The seed `latest_approved` copies the entries of the latest approved version; `proposal` builds the entries from `baseline_proposal`. A project-scoped draft is refused 412 `precondition_failed` naming bundle J-1 until the project object exists. Needs `admin.settings` edit (403 `action_forbidden`). Field errors (422 `validation_failed`).
+      x-db-path: baseline_create_draft
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/PmoBaselineCreateDraftInput'}
+      responses:
+        '201':
+          description: The created draft.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BaselineVersion'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-baseline/versions/{id}/entries:
+    parameters:
+    - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      tags: [settings]
+      operationId: saveBaselineEntry
+      summary: Save one baseline entry (0.15.9680)
+      description: |
+        0.15.9680. Saves one baseline entry of a draft version (`baseline_entry_save`; the site; the milestone MS1 to MS10; the baseline date, which may be null; reason 3 to 500 characters, audited `baseline_entry_save`). Only a draft version can be edited; a dated milestone must not be earlier than the previous dated milestone of the same site. Needs `admin.settings` edit (403 `action_forbidden`). 404 `not_found` for an unknown version; field errors (422 `validation_failed`).
+      x-db-path: baseline_entry_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/PmoBaselineEntryInput'}
+      responses:
+        '200':
+          description: The version with the saved entry.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BaselineVersion'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-baseline/versions/{id}/approve:
+    parameters:
+    - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      tags: [settings]
+      operationId: approveBaselineVersion
+      summary: Approve a baseline version (0.15.9680)
+      description: |
+        0.15.9680. Approves a draft baseline version (`baseline_version_approve`; optional cut-off date; reason 3 to 500 characters, audited `baseline_version_approve`). The cut-off date is required while `pmo_baseline.require_cut_off` is on; approval supersedes every other approved version. Needs a fresh re-authentication (401 `step_up_required` otherwise) and `admin.settings` edit (403 `action_forbidden`). 404 `not_found` for an unknown version; field errors (422 `validation_failed`).
+      x-db-path: baseline_version_approve
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/PmoBaselineApproveInput'}
+      responses:
+        '200':
+          description: The approved version.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BaselineVersion'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-baseline/versions/{id}/costs:
+    parameters:
+    - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      tags: [settings]
+      operationId: saveBaselineCost
+      summary: Save a planned cost (0.15.9681)
+      description: |
+        0.15.9681. Saves the planned cost of one site in one currency on a draft version (`baseline_cost_save`; the site; the currency; the planned cost; reason 3 to 500 characters, audited `baseline_cost_save`). Only a draft version can be edited. Needs `admin.settings` edit (403 `action_forbidden`). 404 `not_found` for an unknown version; field errors (422 `validation_failed`).
+      x-db-path: baseline_cost_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/PmoBaselineCostInput'}
+      responses:
+        '200':
+          description: The version with the saved cost.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BaselineVersion'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-baseline/versions/{id}/match-costs:
+    parameters:
+    - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      tags: [settings]
+      operationId: matchBaselineCosts
+      summary: Match actual costs to a baseline (0.15.9681)
+      description: |
+        0.15.9681. Matches actual costs to the approved baseline version (`pmo_baseline_cost_match`; reason 3 to 500 characters, audited `baseline_cost_match`). Only an approved version can be matched, and it needs a cut-off date. Invoices follow the register rule of 0.15.594/0.15.673 (latest version only, never Cancelled); labour follows approved timesheet weeks up to the cut-off, at the person's rate or the default rate, and a match with labour hours but no rate is incomplete. Needs a fresh re-authentication (401 `step_up_required` otherwise) and `admin.settings` edit (403 `action_forbidden`). 404 `not_found` for an unknown version; field errors (422 `validation_failed`).
+      x-db-path: pmo_baseline_cost_match
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/PmoBaselineReasonInput'}
+      responses:
+        '200':
+          description: The match result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoBaselineMatchResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-baseline/evm/{site_id}:
+    parameters:
+    - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      tags: [settings]
+      operationId: getPmoEvmStatus
+      summary: The earned value of one site (0.15.9681)
+      description: |
+        0.15.9681. The earned value of one site (`pmo_evm_status`). Earned value is only `valid` with an approved baseline and a matching; otherwise it is `unavailable` with reasons and every money value is null, never a misleading zero. Needs `admin.settings` view or a `sites` view scope (403 `action_forbidden`). 404 `not_found` for an unknown or out-of-scope site.
+      responses:
+        '200':
+          description: The earned value.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/EvmStatus'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /pmo-baseline/evm/{site_id}/availability:
+    parameters:
+    - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      tags: [settings]
+      operationId: getPmoEvmAvailability
+      summary: The earned-value availability of one site (0.15.9683)
+      description: |
+        0.15.9683. Whether earned value is available for one site (`pmo_evm_availability`), the same source as the earned-value status. Needs `admin.settings` view or a `sites` view scope (403 `action_forbidden`). 404 `not_found` for an unknown or out-of-scope site.
+      responses:
+        '200':
+          description: The availability.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/EvmAvailability'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /pmo-baseline/progress/{site_id}:
+    parameters:
+    - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      tags: [settings]
+      operationId: getPmoTaskProgress
+      summary: The operational progress of one site (0.15.9683)
+      description: |
+        0.15.9683. The operational progress of one site (`pmo_task_progress`): the share of approved milestone-counting tasks, with no baseline, cost or period in its path. The progress is null, never zero, with no milestone-counting tasks. Needs `admin.settings` view or a `sites` view scope (403 `action_forbidden`). 404 `not_found` for an unknown or out-of-scope site.
+      responses:
+        '200':
+          description: The progress.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TaskProgress'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /pmo-baseline/actuals/{site_id}:
+    parameters:
+    - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      tags: [settings]
+      operationId: getPmoActualsSummary
+      summary: The actuals of one site (0.15.9684)
+      description: |
+        0.15.9684. The timesheet actuals of one site (`pmo_actuals_summary`): task completion, hours, hours without a rate, labour cost per currency, and whether the cost is available. Only approved weeks count while `pmo_baseline.require_approved_weeks` is on. Needs `admin.settings` view or a `sites` view scope (403 `action_forbidden`). 404 `not_found` for an unknown or out-of-scope site.
+      responses:
+        '200':
+          description: The actuals.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ActualsSummary'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /pmo-baseline/periods:
+    get:
+      tags: [settings]
+      operationId: listFinancialPeriods
+      summary: The financial periods (0.15.9682)
+      description: |
+        0.15.9682. The financial periods, newest first. Period matching never consults ERP permissions. Needs `admin.settings` view (403 `action_forbidden`).
+      responses:
+        '200':
+          description: The periods.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FinancialPeriods'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [settings]
+      operationId: saveFinancialPeriod
+      summary: Save a financial period (0.15.9682)
+      description: |
+        0.15.9682. Saves a financial period (`pmo_financial_period_save`; code; label; start and end dates; currency; reason 3 to 500 characters, audited `financial_period_save`). Periods overlap per currency only; the code is unique. Needs `admin.settings` edit (403 `action_forbidden`). Field errors (422 `validation_failed`).
+      x-db-path: pmo_financial_period_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/FinancialPeriodInput'}
+      responses:
+        '201':
+          description: The saved period.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FinancialPeriod'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-baseline/periods/match:
+    parameters:
+    - {name: date, in: query, required: true, schema: {type: string, format: date}}
+    - {name: currency, in: query, required: true, schema: {type: string, pattern: '^[A-Z]{3}$'}}
+    get:
+      tags: [settings]
+      operationId: matchFinancialPeriod
+      summary: The financial period of a date (0.15.9682)
+      description: |
+        0.15.9682. The open financial period that covers a date in a currency (`pmo_financial_period_match`); null when no period covers it. Needs `admin.settings` view (403 `action_forbidden`).
+      responses:
+        '200':
+          description: The matched period, or null.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FinancialPeriodMatch'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /pmo-baseline/periods/{id}/close:
+    parameters:
+    - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      tags: [settings]
+      operationId: closeFinancialPeriod
+      summary: Close a financial period (0.15.9682)
+      description: |
+        0.15.9682. Closes a financial period (`pmo_financial_period_close`; reason 3 to 500 characters, audited `financial_period_close`). Close freezes, never deletes: matches that already point at the period stay readable. Needs a fresh re-authentication (401 `step_up_required` otherwise) and `admin.settings` edit (403 `action_forbidden`). 404 `not_found` for an unknown period; field errors (422 `validation_failed`).
+      x-db-path: pmo_financial_period_close
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/PmoBaselineReasonInput'}
+      responses:
+        '200':
+          description: The closed period.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FinancialPeriod'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-baseline/person-rates:
+    post:
+      tags: [settings]
+      operationId: savePersonRate
+      summary: Save a person hourly rate (0.15.9684)
+      description: |
+        0.15.9684. Saves one person's hourly rate in the currency they are paid in (`pmo_person_rate_save`; the person; the hourly rate; the currency; reason 3 to 500 characters, audited `person_rate_save`). One rate per person; matching in another currency falls back to the default rate. Needs `admin.settings` edit (403 `action_forbidden`). Field errors (422 `validation_failed`).
+      x-db-path: pmo_person_rate_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/PersonRateInput'}
+      responses:
+        '200':
+          description: The saved rate.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PersonRate'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-baseline/scenarios:
+    get:
+      tags: [settings]
+      operationId: listPmoScenarios
+      summary: The scenarios (0.15.9685)
+      description: |
+        0.15.9685. The scenarios, newest first, each with its linked sources. Needs `admin.settings` view (403 `action_forbidden`).
+      responses:
+        '200':
+          description: The scenarios.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoScenarios'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [settings]
+      operationId: createPmoScenario
+      summary: Create a scenario (0.15.9685)
+      description: |
+        0.15.9685. Creates a scenario (`pmo_scenario_create`; code; kind `funding`, `capacity`, `schedule` or `combined`; label; reason 3 to 500 characters, audited `scenario_create`). The code is unique and lowercase. Needs `admin.settings` edit (403 `action_forbidden`). Field errors (422 `validation_failed`).
+      x-db-path: pmo_scenario_create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/PmoScenarioInput'}
+      responses:
+        '201':
+          description: The created scenario.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoScenario'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-baseline/scenarios/{id}:
+    parameters:
+    - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      tags: [settings]
+      operationId: getPmoScenario
+      summary: One scenario (0.15.9685)
+      description: |
+        0.15.9685. One scenario with its linked sources. Needs `admin.settings` view (403 `action_forbidden`). 404 `not_found` for an unknown scenario.
+      responses:
+        '200':
+          description: The scenario.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoScenario'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /pmo-baseline/scenarios/{id}/links:
+    parameters:
+    - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      tags: [settings]
+      operationId: linkPmoScenario
+      summary: Link a source to a scenario (0.15.9685)
+      description: |
+        0.15.9685. Links a source to a scenario (`pmo_scenario_link`; the source kind `funding`, `capacity`, `schedule` or `simulation`; the source id; reason 3 to 500 characters, audited `scenario_link`). An archived scenario cannot be linked. Needs `admin.settings` edit (403 `action_forbidden`). 404 `not_found` for an unknown scenario; field errors (422 `validation_failed`).
+      x-db-path: pmo_scenario_link
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/PmoScenarioLinkInput'}
+      responses:
+        '200':
+          description: The scenario with the linked source.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoScenario'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-baseline/scenarios/{id}/status:
+    parameters:
+    - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      tags: [settings]
+      operationId: setPmoScenarioStatus
+      summary: Move a scenario (0.15.9685)
+      description: |
+        0.15.9685. Moves a scenario along the allowed path (`pmo_scenario_set_status`; draft to active, active to archived, archived is final; reason 3 to 500 characters, audited `scenario_set_status`). Needs `admin.settings` edit (403 `action_forbidden`). 404 `not_found` for an unknown scenario; field errors (422 `validation_failed`).
+      x-db-path: pmo_scenario_set_status
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/PmoScenarioStatusInput'}
+      responses:
+        '200':
+          description: The moved scenario.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoScenario'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-baseline/counters:
+    get:
+      tags: [settings]
+      operationId: getPmoBaselineCounters
+      summary: The baseline counters (0.15.9686)
+      description: |
+        0.15.9686. The baseline counters (`pmo_baseline_counters`): versions by status, sites with an approved baseline, cost matches, periods by status, scenarios by status, scenario references, person rates. Needs `admin.settings` view (403 `action_forbidden`).
+      responses:
+        '200':
+          description: The counters.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoBaselineCounters'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /pmo-baseline/rollup:
+    post:
+      tags: [settings]
+      operationId: getPmoBaselineRollup
+      summary: The baseline rollup (0.15.9686)
+      description: |
+        0.15.9686. The baseline rollup over any number of project ids (`pmo_baseline_rollup`; the project ids, or null for all projects). One row per project plus totals; `j1_pending` is true until the project object of bundle J-1 exists. Needs `admin.settings` view (403 `action_forbidden`).
+      x-db-path: pmo_baseline_rollup
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoBaselineRollupInput'}
+      responses:
+        '200':
+          description: The rollup.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoBaselineRollup'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /integrations/esign/envelopes/{envelope_id}:
     get:
       tags: [integrations]
@@ -14700,71 +15985,6 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/FinanceHubOutstanding'}
         '401': {$ref: '#/components/responses/Unauthorized'}
-  /exports/schedules/calendar:
-    get:
-      tags: [exports]
-      operationId: getScheduleCalendar
-      summary: Scheduling calendar (0.15.11712)
-      description: 0.15.11712. The caller's schedules and subscriptions expanded over a window of at most 62 days (the month/week calendar surface navigates this window), grouped by day with load, weekend and holiday flags, same-hour and recipient conflicts, and missed runs. Pause/resume and reschedule (send hour) act from the calendar through the existing schedule/subscription save doors; missed-run alerts notify the owner once per due instant from the hourly pass.
-      parameters:
-      - {name: from, in: query, required: false, schema: {type: string, format: date}}
-      - {name: to, in: query, required: false, schema: {type: string, format: date}}
-      responses:
-        '200': {description: The calendar., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /exports/calendar/settings:
-    get:
-      tags: [exports]
-      operationId: getCalendarSettings
-      summary: Calendar and subscription settings (0.15.11712)
-      description: 0.15.11712. Full calendar settings (switches, conflict threshold, weekend days, holidays and holiday policy, missed-run alert hours, subscription cap, default send hour, digest, format/channel choices and definition-version mode), with the version for If-Match.
-      responses:
-        '200': {description: The settings., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-    put:
-      tags: [exports]
-      operationId: saveCalendarSettings
-      summary: Save calendar and subscription settings (0.15.11712)
-      description: 0.15.11712. System Admin only, with a reason and If-Match; before/after audit.
-      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
-      responses:
-        '200': {description: The settings., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /exports/subscriptions:
-    get:
-      tags: [exports]
-      operationId: listDeliverySubscriptions
-      summary: Delivery subscriptions of the caller (0.15.11712)
-      description: 0.15.11712. Each subscription with its next due day.
-      responses:
-        '200': {description: The subscriptions., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-    put:
-      tags: [exports]
-      operationId: saveDeliverySubscription
-      summary: Save a delivery subscription (0.15.11712)
-      description: 0.15.11712. Own cadence, format, channel, digest and saved layout for a report, design or pack. Off by default in Settings.
-      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
-      responses:
-        '200': {description: The subscription., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '404': {$ref: '#/components/responses/NotFound'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /exports/subscriptions/{id}:
-    delete:
-      tags: [exports]
-      operationId: removeDeliverySubscription
-      summary: Remove a delivery subscription (0.15.11712)
-      description: 0.15.11712. Only the subscriber removes their own subscription; the row stays hidden.
-      parameters:
-      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
-      responses:
-        '204': {description: Removed.}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '404': {$ref: '#/components/responses/NotFound'}
   /exports/schedules:
     get:
       tags: [exports]
@@ -14854,49 +16074,6 @@ paths:
               schema: {$ref: '#/components/schemas/ExportScheduleList'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
-
-  /exports/schedules/test-send:
-    post:
-      tags: [exports]
-      operationId: testSendExportSchedule
-      summary: Test-send a schedule draft before saving it (0.15.9907)
-      description: 0.15.9907. Starts the export of the draft schedule now, in the caller's own session, without saving the schedule or marking it. The body is an ExportScheduleInput (without `id`); recipients, when given, are checked the same way as on save. The mailed copy goes to the owner, as for a scheduled run.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/ExportScheduleInput'}
-      responses:
-        '202':
-          description: The test export started.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/TestSendResult'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /exports/schedules/{id}/transfer:
-    post:
-      tags: [exports]
-      operationId: transferExportSchedule
-      summary: Transfer a schedule to a new owner (0.15.9907)
-      description: 0.15.9907. The owner or a System Admin; the new owner must be active and hold read grants on the report. Audited as `export_schedule_transfer`.
-      parameters:
-        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/ScheduleTransferInput'}
-      responses:
-        '200':
-          description: The caller's schedules after the change.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/ExportScheduleList'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '404': {$ref: '#/components/responses/NotFound'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
   /exports/master:
     post:
       tags: [exports]
@@ -46398,7 +47575,7 @@ components:
     NotificationIntelligenceState:
       type: object
       description: '0.15.11730. Setting `notifications.intelligence` (migration 11730) with the scored inbox while enabled.'
-      required: [enabled, fatigue_cap_per_day, collapse_window_minutes, urgent_score_floor, kind_weights, version, can_edit, items]
+      required: [enabled, fatigue_cap_per_day, collapse_window_minutes, urgent_score_floor, kind_weights, role_weights, deadline_window_hours, deadline_boost, fatigue_cap_by_role, smart_send_time_enabled, quiet_start_hour, quiet_end_hour, send_step_minutes, max_defer_hours, conflict_notify_owner, conflict_dedupe_window_hours, version, can_edit, items]
       properties:
         enabled: { type: boolean }
         fatigue_cap_per_day: { type: integer, minimum: 1, maximum: 10000 }
@@ -55391,7 +56568,7 @@ components:
     UiFeatures:
       type: object
       description: '0.15.185. The sections of the interface features setting; every section is complete.'
-      required: [avatars, new_badge, inbox, panel, data_hub, row_quick, dash_number_format, field_pwa, field_registers, map, unsaved_guard, finance_hub, polling, records, charts, my_day, field_first, triage, notify_bundle, cpm, contractor_watch, pmo_wbs, contract_lifecycle]
+      required: [avatars, new_badge, inbox, panel, data_hub, row_quick, dash_number_format, field_pwa, field_registers, map, unsaved_guard, finance_hub, polling, records, charts, my_day, field_first, triage, notify_bundle, cpm, contractor_watch, contract_lifecycle, pmo_wbs]
       properties:
         avatars: { $ref: '#/components/schemas/UiAvatars' }
         new_badge: { $ref: '#/components/schemas/UiNewBadge' }
@@ -55422,11 +56599,11 @@ components:
         triage: { $ref: '#/components/schemas/UiTriage' }
         notify_bundle: { $ref: '#/components/schemas/UiNotifyBundle' }
         contractor_watch: { $ref: '#/components/schemas/UiContractorWatch' }
+        contract_lifecycle: { $ref: '#/components/schemas/UiContractLifecycle' }
         quality_capa: { $ref: '#/components/schemas/UiQualityCapa' }
         cpm: { $ref: '#/components/schemas/UiCpm' }
         field_first: { $ref: '#/components/schemas/UiFieldFirst' }
         pmo_wbs: { $ref: '#/components/schemas/UiPmoWbs' }
-        contract_lifecycle: { $ref: '#/components/schemas/UiContractLifecycle' }
     UiFeaturesPatch:
       type: object
       additionalProperties: false
@@ -55460,11 +56637,11 @@ components:
         triage: { $ref: '#/components/schemas/UiTriage' }
         notify_bundle: { $ref: '#/components/schemas/UiNotifyBundle' }
         contractor_watch: { $ref: '#/components/schemas/UiContractorWatch' }
+        contract_lifecycle: { $ref: '#/components/schemas/UiContractLifecycle' }
         quality_capa: { $ref: '#/components/schemas/UiQualityCapa' }
         cpm: { $ref: '#/components/schemas/UiCpm' }
         field_first: { $ref: '#/components/schemas/UiFieldFirst' }
         pmo_wbs: { $ref: '#/components/schemas/UiPmoWbs' }
-        contract_lifecycle: { $ref: '#/components/schemas/UiContractLifecycle' }
     UiFeaturesSetting:
       type: object
       required: [sections, version]
@@ -62704,6 +63881,380 @@ components:
         items: {type: array, items: {$ref: '#/components/schemas/SystemValueItem'}}
         updated_at: {type: [string, 'null'], format: date-time}
         updated_by: { anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+    PmoBaselineSettingItem:
+      type: object
+      properties:
+        key: {type: string}
+        value: {description: "The value: boolean, integer, or string."}
+        type: {type: string}
+        description: {type: string}
+      required: [key, value]
+    PmoBaselineSettings:
+      type: object
+      properties:
+        version: {type: integer}
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/PmoBaselineSettingItem'}
+      required: [version, items]
+    PmoBaselineCounters:
+      type: object
+      properties:
+        versions:
+          type: object
+          properties:
+            total: {type: integer}
+            draft: {type: integer}
+            approved: {type: integer}
+            superseded: {type: integer}
+          required: [total, draft, approved, superseded]
+        sites_with_approved_baseline: {type: integer}
+        cost_matches: {type: integer}
+        periods:
+          type: object
+          properties:
+            total: {type: integer}
+            open: {type: integer}
+            closed: {type: integer}
+          required: [total, open, closed]
+        scenarios:
+          type: object
+          properties:
+            total: {type: integer}
+            draft: {type: integer}
+            active: {type: integer}
+            archived: {type: integer}
+          required: [total, draft, active, archived]
+        scenario_refs: {type: integer}
+        person_rates: {type: integer}
+      required: [versions, sites_with_approved_baseline, cost_matches, periods, scenarios, scenario_refs, person_rates]
+    PmoBaselineStatus:
+      type: object
+      properties:
+        counters: {$ref: '#/components/schemas/PmoBaselineCounters'}
+        pmo_baseline_settings: {$ref: '#/components/schemas/PmoBaselineSettings'}
+        can_write: {type: boolean}
+      required: [counters, pmo_baseline_settings, can_write]
+    BaselineEntry:
+      type: object
+      properties:
+        site_id: {type: string, format: uuid}
+        milestone_code: {type: string, enum: [MS1, MS2, MS3, MS4, MS5, MS6, MS7, MS8, MS9, MS10]}
+        baseline_date: {type: [string, 'null'], format: date}
+      required: [site_id, milestone_code, baseline_date]
+    BaselineCost:
+      type: object
+      properties:
+        site_id: {type: string, format: uuid}
+        currency: {type: string, pattern: '^[A-Z]{3}$'}
+        planned_cost: {type: number}
+      required: [site_id, currency, planned_cost]
+    BaselineVersion:
+      type: object
+      properties:
+        id: {type: string, format: uuid}
+        version: {type: integer}
+        label: {type: string}
+        status: {type: string, enum: [draft, approved, superseded]}
+        cut_off_date: {type: [string, 'null'], format: date}
+        project_id: {type: [string, 'null'], format: uuid}
+        approved_at: {type: [string, 'null'], format: date-time}
+        approved_by: {type: [string, 'null'], format: uuid}
+        entries:
+          type: array
+          items: {$ref: '#/components/schemas/BaselineEntry'}
+        costs:
+          type: array
+          items: {$ref: '#/components/schemas/BaselineCost'}
+      required: [id, version, label, status, cut_off_date, project_id, approved_at, approved_by, entries, costs]
+    BaselineVersions:
+      type: object
+      properties:
+        versions:
+          type: array
+          items: {$ref: '#/components/schemas/BaselineVersion'}
+      required: [versions]
+    PmoEvmCurrency:
+      type: object
+      properties:
+        currency: {type: string}
+        planned: {type: [number, 'null']}
+        earned: {type: [number, 'null']}
+        actual: {type: [number, 'null']}
+        cpi: {type: [number, 'null']}
+        spi: {type: [number, 'null']}
+        eac: {type: [number, 'null']}
+        vac: {type: [number, 'null']}
+      required: [currency, planned, earned, actual, cpi, spi, eac, vac]
+    EvmStatus:
+      type: object
+      properties:
+        site_id: {type: string, format: uuid}
+        status: {type: string, enum: [valid, unavailable]}
+        reasons:
+          type: array
+          items: {type: string}
+        warnings:
+          type: array
+          items: {type: string}
+        baseline_version_id: {type: [string, 'null'], format: uuid}
+        cut_off_date: {type: [string, 'null'], format: date}
+        period_id: {type: [string, 'null'], format: uuid}
+        currency: {type: [string, 'null']}
+        planned: {type: [number, 'null']}
+        earned: {type: [number, 'null']}
+        actual: {type: [number, 'null']}
+        cpi: {type: [number, 'null']}
+        spi: {type: [number, 'null']}
+        eac: {type: [number, 'null']}
+        vac: {type: [number, 'null']}
+        progress_pct: {type: [number, 'null']}
+        as_of: {type: string, format: date}
+        currencies:
+          type: array
+          items: {$ref: '#/components/schemas/PmoEvmCurrency'}
+      required: [site_id, status, reasons, warnings, baseline_version_id, cut_off_date, period_id, currency, planned, earned, actual, cpi, spi, eac, vac, progress_pct, as_of, currencies]
+    EvmAvailability:
+      type: object
+      properties:
+        site_id: {type: string, format: uuid}
+        available: {type: boolean}
+        reasons:
+          type: array
+          items: {type: string}
+        warnings:
+          type: array
+          items: {type: string}
+      required: [site_id, available, reasons, warnings]
+    TaskProgress:
+      type: object
+      properties:
+        site_id: {type: string, format: uuid}
+        total: {type: integer}
+        done: {type: integer}
+        progress_pct: {type: [number, 'null']}
+        as_of: {type: string, format: date}
+      required: [site_id, total, done, progress_pct, as_of]
+    ActualsTask:
+      type: object
+      properties:
+        task_id: {type: string, format: uuid}
+        task_code: {type: string}
+        hours: {type: number}
+        cost: {type: [number, 'null']}
+        currency: {type: [string, 'null']}
+      required: [task_id, task_code, hours, cost, currency]
+    ActualsLabour:
+      type: object
+      properties:
+        currency: {type: string}
+        hours: {type: number}
+        cost: {type: [number, 'null']}
+      required: [currency, hours, cost]
+    ActualsSummary:
+      type: object
+      properties:
+        site_id: {type: string, format: uuid}
+        completion_pct: {type: [number, 'null']}
+        tasks_total: {type: integer}
+        tasks_done: {type: integer}
+        hours_total: {type: number}
+        hours_without_rate: {type: number}
+        labour_by_currency:
+          type: array
+          items: {$ref: '#/components/schemas/ActualsLabour'}
+        default_rate_hours: {type: number}
+        default_rate_cost: {type: [number, 'null']}
+        cost_available: {type: boolean}
+        weeks_approved: {type: integer}
+        weeks_submitted_not_approved: {type: integer}
+        tasks:
+          type: array
+          items: {$ref: '#/components/schemas/ActualsTask'}
+        as_of: {type: string, format: date}
+      required: [site_id, completion_pct, tasks_total, tasks_done, hours_total, hours_without_rate, labour_by_currency, default_rate_hours, default_rate_cost, cost_available, weeks_approved, weeks_submitted_not_approved, tasks, as_of]
+    FinancialPeriod:
+      type: object
+      properties:
+        id: {type: string, format: uuid}
+        code: {type: string}
+        label: {type: string}
+        start_date: {type: string, format: date}
+        end_date: {type: string, format: date}
+        currency: {type: string, pattern: '^[A-Z]{3}$'}
+        status: {type: string, enum: [open, closed]}
+        created_at: {type: string, format: date-time}
+      required: [id, code, label, start_date, end_date, currency, status, created_at]
+    FinancialPeriods:
+      type: object
+      properties:
+        periods:
+          type: array
+          items: {$ref: '#/components/schemas/FinancialPeriod'}
+      required: [periods]
+    FinancialPeriodMatch:
+      type: object
+      properties:
+        period:
+          anyOf:
+          - {$ref: '#/components/schemas/FinancialPeriod'}
+          - {type: 'null'}
+      required: [period]
+    PersonRate:
+      type: object
+      properties:
+        person_id: {type: string, format: uuid}
+        hourly_rate: {type: number}
+        currency: {type: string, pattern: '^[A-Z]{3}$'}
+        updated_at: {type: string, format: date-time}
+      required: [person_id, hourly_rate, currency, updated_at]
+    PmoScenarioRef:
+      type: object
+      properties:
+        id: {type: string, format: uuid}
+        source_kind: {type: string, enum: [funding, capacity, schedule, simulation, monte_carlo, portfolio, roadmap]}
+        source_id: {type: string}
+        created_at: {type: string, format: date-time}
+      required: [id, source_kind, source_id, created_at]
+    PmoScenario:
+      type: object
+      properties:
+        id: {type: string, format: uuid}
+        code: {type: string}
+        kind: {type: string, enum: [funding, capacity, schedule, combined, monte_carlo]}
+        label: {type: string}
+        status: {type: string, enum: [draft, active, archived]}
+        refs:
+          type: array
+          items: {$ref: '#/components/schemas/PmoScenarioRef'}
+        created_at: {type: string, format: date-time}
+      required: [id, code, kind, label, status, refs, created_at]
+    PmoScenarios:
+      type: object
+      properties:
+        scenarios:
+          type: array
+          items: {$ref: '#/components/schemas/PmoScenario'}
+      required: [scenarios]
+    PmoBaselineRollupProject:
+      type: object
+      properties:
+        project_id: {type: [string, 'null'], format: uuid}
+        versions: {type: integer}
+        sites: {type: integer}
+        sites_with_approved_baseline: {type: integer}
+        evm_valid: {type: integer}
+        evm_unavailable: {type: integer}
+        planned_cost: {type: number}
+        actual_cost: {type: number}
+      required: [project_id, versions, sites, sites_with_approved_baseline, evm_valid, evm_unavailable, planned_cost, actual_cost]
+    PmoBaselineRollupTotals:
+      type: object
+      properties:
+        projects: {type: integer}
+        sites: {type: integer}
+        evm_valid: {type: integer}
+        evm_unavailable: {type: integer}
+      required: [projects, sites, evm_valid, evm_unavailable]
+    PmoBaselineRollup:
+      type: object
+      properties:
+        projects:
+          type: array
+          items: {$ref: '#/components/schemas/PmoBaselineRollupProject'}
+        j1_pending: {type: boolean}
+        totals: {$ref: '#/components/schemas/PmoBaselineRollupTotals'}
+      required: [projects, j1_pending, totals]
+    PmoBaselineMatchResult:
+      type: object
+      properties:
+        version_id: {type: string, format: uuid}
+        cut_off_date: {type: [string, 'null'], format: date}
+        matched: {type: integer}
+      required: [version_id, cut_off_date, matched]
+    PmoBaselineCreateDraftInput:
+      type: object
+      properties:
+        label: {type: string, minLength: 3, maxLength: 200}
+        cut_off_date: {type: [string, 'null'], format: date}
+        project_id: {type: [string, 'null'], format: uuid}
+        seed: {type: string, enum: [latest_approved, proposal]}
+        reason: {type: string, minLength: 3, maxLength: 1000}
+      required: [label, reason]
+    PmoBaselineEntryInput:
+      type: object
+      properties:
+        site_id: {type: string, format: uuid}
+        milestone_code: {type: string, enum: [MS1, MS2, MS3, MS4, MS5, MS6, MS7, MS8, MS9, MS10]}
+        baseline_date: {type: [string, 'null'], format: date}
+        reason: {type: string, minLength: 3, maxLength: 1000}
+      required: [site_id, milestone_code, reason]
+    PmoBaselineApproveInput:
+      type: object
+      properties:
+        cut_off_date: {type: [string, 'null'], format: date}
+        reason: {type: string, minLength: 3, maxLength: 1000}
+      required: [reason]
+    PmoBaselineCostInput:
+      type: object
+      properties:
+        site_id: {type: string, format: uuid}
+        currency: {type: string, pattern: '^[A-Z]{3}$'}
+        planned_cost: {type: number, minimum: 0}
+        reason: {type: string, minLength: 3, maxLength: 1000}
+      required: [site_id, currency, planned_cost, reason]
+    PmoBaselineReasonInput:
+      type: object
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+      required: [reason]
+    FinancialPeriodInput:
+      type: object
+      properties:
+        id: {type: [string, 'null'], format: uuid}
+        code: {type: string, pattern: '^[A-Z0-9][A-Z0-9_-]{0,39}$'}
+        label: {type: string, minLength: 3, maxLength: 200}
+        start_date: {type: string, format: date}
+        end_date: {type: string, format: date}
+        currency: {type: string, pattern: '^[A-Z]{3}$'}
+        reason: {type: string, minLength: 3, maxLength: 1000}
+      required: [code, label, start_date, end_date, currency, reason]
+    PersonRateInput:
+      type: object
+      properties:
+        person_id: {type: string, format: uuid}
+        hourly_rate: {type: number, minimum: 0, maximum: 100000}
+        currency: {type: string, pattern: '^[A-Z]{3}$'}
+        reason: {type: string, minLength: 3, maxLength: 1000}
+      required: [person_id, hourly_rate, currency, reason]
+    PmoScenarioInput:
+      type: object
+      properties:
+        code: {type: string, pattern: '^[a-z0-9][a-z0-9_-]{0,39}$'}
+        kind: {type: string, enum: [funding, capacity, schedule, combined, monte_carlo]}
+        label: {type: string, minLength: 3, maxLength: 200}
+        reason: {type: string, minLength: 3, maxLength: 1000}
+      required: [code, kind, label, reason]
+    PmoScenarioLinkInput:
+      type: object
+      properties:
+        source_kind: {type: string, enum: [funding, capacity, schedule, simulation, monte_carlo, portfolio, roadmap]}
+        source_id: {type: string, minLength: 1, maxLength: 200}
+        reason: {type: string, minLength: 3, maxLength: 1000}
+      required: [source_kind, source_id, reason]
+    PmoScenarioStatusInput:
+      type: object
+      properties:
+        status: {type: string, enum: [draft, active, archived]}
+        reason: {type: string, minLength: 3, maxLength: 1000}
+      required: [status, reason]
+    PmoBaselineRollupInput:
+      type: object
+      properties:
+        project_ids:
+          type: [array, 'null']
+          items: {type: string, format: uuid}
+      required: [project_ids]
     RagThresholds:
       description: '0.15.4918 (ENG-19). The setting rag.thresholds: one entry per threshold context of the catalogue, in the catalogue order.'
       type: object
