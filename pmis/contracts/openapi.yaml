@@ -80,6 +80,7 @@ info:
     - 0.15.10522 (2026-12-12): C5-9, automatic anomaly detection in quality checks (migration 10522, mirror `db/sql/10522_data_quality_anomaly.sql`): a rolling baseline (mean + standard deviation) over the daily snapshots of C5-8, per check — a jump (spike), a collapse, or a stop of the updates (stalled); the board marks the check anomalous with the expected range and the deviation; `GET`/`PUT /settings/data-quality/anomaly` (setting `data_quality.anomaly`, audited `data_quality_anomaly_update`), `GET /reports/data-quality/anomalies` and `POST /reports/data-quality/anomalies/{id}/acknowledge` (audited). The notice goes through the unified notifications (off by default), muted inside a maintenance window; one open anomaly per check, scope, register and kind. Before C5-8 lands the scan answers nothing. Additive: one setting, one table, four doors.
     - 0.15.10521 (2026-12-12): C5-8, the Data quality board gains a freshness check, threshold alerts and daily trend snapshots (general + PMO; migration 10521, mirror `db/sql/10521_data_quality_trends.sql`): `register_stale` (current register records not updated for X days, X per register, default 30; rows link to their register record), `GET`/`PUT /settings/data-quality/trends` (setting `data_quality.trends`, audited `data_quality_trends_update`), `GET /reports/data-quality/trend` and `GET /reports/data-quality/trend.csv` (the daily series with the day-over-day delta), `GET /reports/data-quality/alerts` (warning at 80% of the threshold, critical at the breach, one alert per check per day, notified through the unified notifications when on, muted inside a maintenance window) and `POST /reports/data-quality/snapshots/prune` (weekly rollup after 90 days, retention 365 days). After each board run the service writes one idempotent snapshot row per check per day and evaluates the thresholds, only when the caller sees all regions. Additive: one setting, two tables, six doors.
     - 0.15.10210 (2026-12-12): data intake DI-8, the Data quality report gains three checks (item #934; migration 10210, mirror `db/sql/10210_data_quality_dq8.sql`). Additive. `register_required_empty`: current records in an open state with a required field missing, by the V4 submission rule (missing key or JSON null; an empty string counts as present); rows carry the record, the register and the missing field codes only, never values, and link to the record. `intake_waiting`: one row per kind with names waiting in the review queue, the pending and conflict counts and the age of the oldest waiting name; rows link to the review queue filtered by that kind. `pmo_data_freshness`: approved baselines older than 90 days, and sites whose latest approved baseline has no cost match or a match older than 30 days (the EVM data age, from `pmo_baseline_cost_matches` of bundle J-3, migration 9681); it answers no rows until the PMO tables land. All three are independent toggles inside the existing `data_quality.report` card, default OFF, with the same admin change (reason, If-Match, audit) as today; the register check covers the risk, benefit and contract registers the moment their register_fields rows exist. The register scan runs per register over the (register_key, region_id, state) index and the GIN (data) index, capped by max_rows. No new setting, no table, no permission change.
+    - 0.15.3123 (2026-12-13): ENG-27, the comment-thread actions join the one shared comment engine (migration 3123, mirror `db/sql/3123_comment_engine_thread_actions.sql`). Additive, no contract change to the comment routes. React, unreact, resolve and unresolve (`PUT`/`DELETE /comments/{comment_id}/reactions`, `PUT`/`DELETE /comments/{comment_id}/resolved`) now call one database door `comment_thread_action` behind the same `comment_engine` switch (default off): off, the legacy doors `comment_react` / `comment_unreact` / `comment_set_resolved` run unchanged; on, one shared body with the same visibility check, emoji rule, errors and writes. The thread storage and settings (0833/0346) are unchanged; no new table, no permission is widened.
     - 0.15.4731 (2026-12-02): contract payment installments and end reminders (R13 and R14; migration 4731, mirror `db/sql/4731_contract_payment_end_reminders.sql`). Additive and off by default from Settings. Group membership gains an end date: `PATCH /groups/{id}/members/{userId}` (`setGroupMemberEnd`, through the guarded new function `idm_group_set_member_end` of migration 4731). Contract payment installments every 6 or 12 months and reminders before delegations, roles and group memberships end; both reminder sources are edited on Settings > Alerts > Expiry radar (`contract_payments` and `delegation_ends` of `GET`/`PUT /settings/expiry-radar`, off by default, lead days and end-date toggles, absent keys preserved on save). Two documented EXECUTE grants to the application role (`idm_group_set_member_end(uuid, uuid, date, text)` and `admin_set_expiry_radar_reminders(jsonb, jsonb, text)`); no new table grant. Numbered above 4730 so the in-place `expiry_radar_notify` patch applies after 3032/3822 and the reminders door after 4730 (`admin_set_expiry_radar`).
     - 0.15.9418 (2026-12-02): M9 Attendance off-site approval workflow (migration 9418, mirror `db/sql/9418_attendance_approvals.sql`; spec `docs/plans/specs/m9-attendance-approvals.md`). Additive, no new table, no new permission key. `GET /admin/attendance/approvals` gains `status`/`from`/`to` (admin.settings, or attendance.read for the regions of the grant): the punches waiting for a decision with their age and an `overdue` flag, or the decided ones of a date range, with the counts `pending` and `overdue`. New `POST /admin/attendance/entries/decide-many` (admin.settings): one decision and one reason for 1 to 50 punches, all or nothing, one audit row each. The attendance setting gains `approval_sla_hours` (default 48) and `approval_notify` (default true), the latter gating the existing notices (the existing kind `approval_due` to the approvers when a punch waits, the existing kind `system` to the person on a decision). Nothing is decided automatically.
     - 0.15.10261 (2026-12-12, migration 10261, mirror `db/sql/10261_report_templates.sql`): report definition templates (C1-2) — a complete saved report definition (screen, filter tree, columns and order, layout, default format, schedule cadence, default recipients) shared at organisation, team or project scope, with every version kept, archive instead of delete and one default template per team or project (`GET /reports/templates`, `GET /reports/templates/default`, `GET /reports/templates/{id}`, `/versions`, `/uses`; `POST /reports/templates`, `/default`, `/{id}/publish`, `/{id}/archive`, `/{id}/instantiate`, `/{id}/reapply`). Instantiating creates the caller's own saved view through sv_save and re-applying is explicit, so editing a template never changes reports already created from it; managing templates needs the reports.manage_templates action, every write needs a reason and is audited, and writes go only through the report_template_* definer doors (dual-role revoke in `app_grants.sql`). Additive; no existing report path, grant or visibility rule changes.
@@ -200,6 +201,7 @@ info:
     - 0.15.9885 (2026-12-12): R3 Due dates (migration 9885, mirror `db/sql/9885_due_date_alerts.sql`). Additive, off by default. The interface features setting gains the section `due_dates` (`enabled`, `lead_days`, five source switches, schema `UiDueDates`). The hourly notification step sends the in-app notice `due_date` from 07:00 for snag target dates, issue due dates, risk review and target dates, meeting action due dates and document expiry dates. Notify only. No other operation changes.
     - 0.15.1461 (2026-12-01): item 14, derived dates (migration 1461, mirror `db/sql/1531_derived_dates.sql`). Additive. The interface features setting gains the section `derived_dates` (warranty_end, equipment_next_due, equipment_interval_months, template_tokens; all off). No new table, endpoint or grant.
     - 0.15.5087 (2026-12-03): DAY1-6 code part, the web sends the screen keys `site-master-<menu>` for the saved views and the filter builder of the Site Master menus (the server stores them so since 0.15.75 and still reads the old `site360-<menu>` key as the new one for one release). UI and code only: no database rename, no path, schema or rule change.
+    - 0.15.3121 (2026-12-02): ENG-27, one shared comment engine (migrations 3120 and 3121, mirrors `db/sql/3120_comment_engine_switch.sql` and `db/sql/3121_comment_engine.sql`). Additive, no contract change to the comment routes. The interface features setting gains the section `comment_engine` (`enabled`, default false). The two routes that write a comment (`POST /tasks/{task_id}/comments`, `POST /registers/{register_key}/records/{record_id}/comments`) now call one database door `comment_post` that also does the reply/field attach. While the switch is off it runs the two legacy doors unchanged; on, one shared body does the same steps with the same checks, errors, notifications and audit actions (`task_comment`, `register_record_comment`). No new table; no permission is widened.
     - 0.15.1902 (2026-12-01): document classification (item 20; migration 1902, mirror `db/sql/1902_document_classification.sql`; spec `docs/spec/legal-hold.md`). Additive. `DocumentTypeFields.classification` (`public`, `internal` default, `restricted`), set through the existing Library save and publish. A restricted file downloads only for the System Admin, its uploader, holders of its task and holders of `document_types` view in its region (403 `restricted_document`); the zip leaves restricted files out for others. The file download audit row carries `classification`. No new permission, table or grant.
     - 0.15.1370 (2026-12-01): legal hold on a document file or a site (migration 1370, mirror `db/sql/1370_legal_hold.sql`; spec `docs/spec/legal-hold.md`). Additive. New: `GET /legal-holds` (`listLegalHolds`), `POST /legal-holds` (`placeLegalHold`) and `POST /legal-holds/{hold_id}/release` (`releaseLegalHold`), for the System Admin or an all-regions delegate of `document_types` edit, with a reason, audited. While a hold is active the withdrawal and the move of the file (a file hold covers all versions of its file group; a site hold covers every file in the site's slots) and the voiding of a generated Library document of the site answer 409 `legal_hold`. `ErrorCode` gains `legal_hold`. No new permission.
     ## Conventions
@@ -44365,6 +44367,56 @@ paths:
         '200': {description: OK.}
         '401': {$ref: '#/components/responses/Unauthorized'}
 
+  /settings/engines-hub/surface:
+    get:
+      tags: [settings]
+      operationId: getEnginesHubSurface
+      summary: Engines hub surface (APPROVED-12 unified calendar/comments/data-quality, PLATREV-26 integration-hub monitoring)
+      responses:
+        '200': {description: 'Items, grants, stored settings, operations and guardrails.'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/engines-hub/settings:
+    get:
+      tags: [settings]
+      operationId: getEnginesHubSettings
+      summary: Stored hierarchical engines.hub settings (resolved and effective)
+      responses:
+        '200': {description: The settings layers and effective value.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: saveEnginesHubSettings
+      summary: Save engines.hub settings at a scope (admin.settings administer, reason, audited)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: The saved settings layer.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/engines-hub/run:
+    post:
+      tags: [settings]
+      operationId: runEnginesHubOperation
+      summary: Run a typed engines-hub operation (engine_registry, door_migration_plan, quality_gate, hub_health, retry_plan, replay_decision)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [op]
+              properties:
+                op: {type: string}
+                body: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: The operation result.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /pmo/wbs21/surface:
     get:
       operationId: pmoWbs21Surface
@@ -48229,6 +48281,12 @@ components:
         equipment_next_due: { type: boolean }
         equipment_interval_months: { type: integer, minimum: 1, maximum: 120 }
         template_tokens: { type: boolean }
+    UiCommentEngine:
+      type: object
+      description: '0.15.3121 (ENG-27): the shared comment engine (Settings > Screens > Interface). Off by default; off, the two legacy comment doors run unchanged.'
+      additionalProperties: false
+      properties:
+        enabled: { type: boolean }
     UiTriage:
       type: object
       description: '0.15.945 (UX-2): the Inbox triage (Settings > Screens > Interface).'
@@ -55460,6 +55518,7 @@ components:
         dash_print: { $ref: '#/components/schemas/UiDashPrint' }
         calendar_feed: { $ref: '#/components/schemas/UiCalendarFeed' }
         derived_dates: { $ref: '#/components/schemas/UiDerivedDates' }
+        comment_engine: { $ref: '#/components/schemas/UiCommentEngine' }
         acceptance: { $ref: '#/components/schemas/UiAcceptance' }
         field_pwa: { $ref: '#/components/schemas/UiFieldPwa' }
         due_dates: { $ref: '#/components/schemas/UiDueDates' }
@@ -55497,6 +55556,7 @@ components:
         dash_print: { $ref: '#/components/schemas/UiDashPrint' }
         calendar_feed: { $ref: '#/components/schemas/UiCalendarFeed' }
         derived_dates: { $ref: '#/components/schemas/UiDerivedDates' }
+        comment_engine: { $ref: '#/components/schemas/UiCommentEngine' }
         acceptance: { $ref: '#/components/schemas/UiAcceptance' }
         field_pwa: { $ref: '#/components/schemas/UiFieldPwa' }
         due_dates: { $ref: '#/components/schemas/UiDueDates' }

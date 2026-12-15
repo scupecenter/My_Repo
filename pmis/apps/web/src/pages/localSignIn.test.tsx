@@ -234,7 +234,7 @@ describe('reset password', () => {
 describe('hybrid mode list', () => {
   it('passes exactly the agreed method + path patterns through, and nothing without the switch', () => {
     expect(REAL_API_AUTH_USERS.map(([m, p]) => `${m.toUpperCase()} ${p}`)).toEqual([
-      'GET /engines/catalogue', 'POST /engines/graph/validate', 'GET /settings/advanced-ops',
+      'GET /settings/engines-hub/surface', 'GET /settings/engines-hub/settings', 'PUT /settings/engines-hub/settings', 'POST /settings/engines-hub/settings/rollback', 'GET /settings/engines-hub/settings/export', 'GET /settings/engines-hub/records', 'POST /settings/engines-hub/records', 'POST /settings/engines-hub/records/:id/transition', 'POST /settings/engines-hub/tick', 'POST /settings/engines-hub/run', 'GET /engines/catalogue', 'POST /engines/graph/validate', 'GET /settings/advanced-ops',
       'PUT /settings/advanced-ops', 'POST /approval-quorum/policies', 'POST /approval-quorum/evaluate',
       'POST /approval-quorum/votes', 'POST /vendor-sla/rules', 'POST /vendor-sla/assess',
       'POST /vendor-sla/scorecards/generate', 'GET /vendor-sla/scorecards', 'POST /document-review/compare',
