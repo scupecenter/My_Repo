@@ -67,6 +67,36 @@ const rollup = (refDate: string | null) => ({
   excluded: { sites: 0, regions: [] },
 });
 
+// Business case/economics/leakage/PIR (migration 11624): off by default.
+let bcSettings = { enabled: false, pir_due_days_after_go_live: 90, leakage_warn_pct: 20,
+  require_options: true, require_do_nothing_option: true, discount_rate_pct: 8, hurdle_rate_pct: 10,
+  cost_of_delay_months: 6, require_economics_clear_hurdle: false,
+  require_sustainability: false, require_ethics_review: false,
+  require_code_of_conduct: false, require_declarations: false,
+  require_supplier_criteria: false, require_esg_classification: false,
+  declaration_cadence_months: 12, declaration_overdue_grace_days: 0,
+  declaration_min_rate_pct: 100, supplier_min_coverage_pct: 100,
+  conflict_escalation_days: 5, esg_review_cadence_months: 3,
+  code_of_conduct_version: "", ethics_notify_channels: ["in_app"],
+  require_esg_categories: [] as string[], conflict_escalation_severities: ["high", "critical"],
+  labels: { en: "Business case and post-implementation review", ar: "دراسة الجدوى ومراجعة ما بعد التنفيذ" },
+  updated_at: null as string | null, updated_by: null as string | null, version: 0, can_edit: true };
+const bcCases: Record<string, unknown>[] = [];
+const bcEnrich = (c: Record<string, unknown>) => ({ ...c, settings: bcSettings,
+  economics: { options: [], best_key: null, recommended_is_best: false },
+  leakage: { total_planned: 0, total_realised: 0, leakage: 0, leakage_pct: null, warning: false, by_cause: [] },
+  pir: { status: "not_due", due_date: null, errors: [] },
+  sustainability: { errors: [], metrics: ((c.sustainability_metrics as unknown[]) ?? []).length,
+    sourced_metrics: ((c.sustainability_metrics as unknown[]) ?? []).length,
+    ethics_status: (c.ethics_review as { status?: string } | null)?.status ?? "not_started", approvable: true,
+    by_category: {}, ethics_register: { code_version: null, declarations_total: 0,
+      declarations_complete: 0, declaration_rate: null, declarations_overdue: 0,
+      declarations_overdue_refs: [], conflicts_total: 0, conflicts_undeclared: 0,
+      conflicts_undeclared_refs: [], conflicts_escalated: 0, conflicts_open: 0,
+      supplier_criteria_defined: 0, supplier_total: 0, supplier_assessed: 0,
+      supplier_coverage: null, supplier_failed: 0, escalation_required: false,
+      escalation_owner_id: null, notify_channels: ["in_app"], auditable: true } } });
+
 export const pmoHandlers = [
   http.get(`${B}/pmo/portfolios`, () => HttpResponse.json({ portfolios })),
   http.post(`${B}/pmo/portfolios`, async ({ request }) => {
@@ -155,4 +185,58 @@ export const pmoHandlers = [
     pmoSettings = { ...pmoSettings, version: pmoSettings.version + 1, updated_at: "2026-12-11T10:00:00.000Z" };
     return HttpResponse.json(pmoSettings, tag(pmoSettings.version));
   }),
+  http.get(`${B}/settings/pmo-business-case`, () => HttpResponse.json(bcSettings, tag(bcSettings.version))),
+  http.put(`${B}/settings/pmo-business-case`, async ({ request }) => {
+    if (request.headers.get("If-Match") !== `"${bcSettings.version}"`) return problem(412, "precondition_failed", "Changed by someone else; reload");
+    const b = (await request.json()) as Record<string, unknown>;
+    if (!b.reason || String(b.reason).trim().length < 3) return problem(422, "validation_failed", "A reason is required");
+    const rest = { ...b };
+    delete rest.reason;
+    bcSettings = { ...bcSettings, ...rest, version: bcSettings.version + 1 } as typeof bcSettings;
+    return HttpResponse.json(bcSettings, tag(bcSettings.version));
+  }),
+  http.get(`${B}/pmo-business-cases`, () => HttpResponse.json({ enabled: bcSettings.enabled, settings: bcSettings, items: bcCases.map(bcEnrich) })),
+  http.get(`${B}/pmo-business-cases/ai-drafts`, () => HttpResponse.json({ items: [] })),
+  http.post(`${B}/pmo-business-cases/ai-drafts`, async ({ request }) => {
+    const b = await request.json() as Record<string, unknown>;
+    return HttpResponse.json({ id: crypto.randomUUID(), version: 1, status: 'draft', ...b }, { status: 201 });
+  }),
+  http.post(`${B}/pmo-business-cases/ai-drafts/:id/decide`, async ({ params, request }) => {
+    const b = await request.json() as { action?: string };
+    return HttpResponse.json({ id: params.id, version: 2, status: b.action ?? 'in_review' });
+  }),
+  http.get(`${B}/pmo-business-cases/benefit-dashboard`, () => HttpResponse.json({ items: [] })),
+  http.get(`${B}/pmo-business-cases/leakage-register`, () => HttpResponse.json({ enabled: bcSettings.enabled, leakage_warn_pct: bcSettings.leakage_warn_pct, portfolios: [] })),
+  http.post(`${B}/pmo-business-cases`, async ({ request }) => {
+    if (!bcSettings.enabled) return problem(422, "invalid_transition", "Business case is off in settings.");
+    const b = (await request.json()) as Record<string, unknown>;
+    const c = { id: `20000000-0000-4000-8000-${String(bcCases.length + 1).padStart(12, "0")}`,
+      status: "draft", version: 1, benefit_lines: [], ...b };
+    bcCases.push(c);
+    return HttpResponse.json(bcEnrich(c), { status: 201, ...tag(1) });
+  }),
+  http.get(`${B}/pmo-business-cases/:id`, ({ params }) => {
+    const c = bcCases.find((x) => x.id === params.id);
+    return c ? HttpResponse.json(bcEnrich(c), tag(Number(c.version))) : problem(404, "not_found", "No such business case");
+  }),
+  http.put(`${B}/pmo-business-cases/:id`, async ({ params, request }) => {
+    const c = bcCases.find((x) => x.id === params.id);
+    if (!c) return problem(404, "not_found", "No such business case");
+    if (request.headers.get("If-Match") !== `"${c.version}"`) return problem(412, "precondition_failed", "Changed by someone else; reload");
+    Object.assign(c, await request.json() as Record<string, unknown>, { version: Number(c.version) + 1, status: "draft" });
+    return HttpResponse.json(bcEnrich(c), tag(Number(c.version)));
+  }),
+  http.post(`${B}/pmo-business-cases/:id/decide`, async ({ params, request }) => {
+    const c = bcCases.find((x) => x.id === params.id);
+    if (!c) return problem(404, "not_found", "No such business case");
+    if (request.headers.get("If-Match") !== `"${c.version}"`) return problem(412, "precondition_failed", "Changed by someone else; reload");
+    const b = (await request.json()) as { action?: string; pir_lessons?: string; pir_verdict?: string };
+    if (b.action === "submit") c.status = "submitted";
+    else if (b.action === "approve") c.status = "approved";
+    else if (b.action === "reject") c.status = "rejected";
+    else if (b.action === "pir_close") { c.pir_closed_at = "2026-12-14"; c.pir_lessons = b.pir_lessons; c.pir_verdict = b.pir_verdict; }
+    c.version = Number(c.version) + 1;
+    return HttpResponse.json(bcEnrich(c), tag(Number(c.version)));
+  }),
+
 ];
