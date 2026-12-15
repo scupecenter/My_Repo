@@ -42,6 +42,8 @@ import { PmoProjectSites } from '@/pages/PmoProjectSites';
 import { PmoRegionSites } from '@/pages/PmoRegionSites';
 import { Portfolio } from '@/pages/Portfolio';
 import { ProjectPicker } from '@/pages/ProjectPicker';
+import { PmoBenefits } from '@/pages/PmoBenefits';
+import { PmoBenefitsComplete } from '@/pages/PmoBenefitsComplete';
 import { PmoGates } from '@/pages/PmoGates';
 import { PlcSurfaces15 } from '@/pages/PlcSurfaces15';
 import { PmoPlcAutomation } from '@/pages/PmoPlcAutomation';
@@ -246,6 +248,8 @@ function staffRoutes() {
         <Route path="pmo/regions/:regionId" element={<PmoRegionSites />} />
         <Route path="portfolio" element={<Portfolio />} />
         <Route path="projects" element={<ProjectPicker />} />
+        <Route path="pmo/benefits" element={<PmoBenefits />} />
+        <Route path="pmo/benefits/complete" element={<PmoBenefitsComplete />} />
         <Route path="pmo/gates" element={<PmoGates />} />
         <Route path="pmo/plc-surfaces" element={<PlcSurfaces15 />} />
         <Route path="pmo/plc-automation" element={<PmoPlcAutomation />} />
