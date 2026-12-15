@@ -253,7 +253,7 @@ export class RegistersService {
   }
 
   /** ISDP-02/03: dashboard/report figures and the AI/Ask draft, read under the caller's own register view scope; neither writes. */
-  async workOrderSummary(auth: AuthContext): Promise<Record<string, unknown>> {
+  async workOrderSummary(_auth: AuthContext): Promise<Record<string, unknown>> {
     const def = await this.definition('corrective_work_orders');
     const regs = await this.access.requireRegions(def.module_key, 'view');
     const rows = await this.db.tx.$queryRaw<{ data: Record<string, unknown> }[]>(Prisma.sql`
