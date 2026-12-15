@@ -159,7 +159,7 @@ export class DataQualityService extends SettingsDoorService {
     const on = DQ_CHECKS.filter((c) => cfg.checks.includes(c) && (asked === undefined || asked === c));
     const lim = cfg.max_rows;
     const out: DataQualityCheckResult[] = [];
-    for (const check of on) out.push(await this.run(check, cfg, regions, region, lim));
+    for (const check of on) out.push(await this.runCheck(check, cfg, regions, region, lim));
     let perRegister: { key: string; stale: number }[] = [];
     if (trends.freshness_enabled && (asked === undefined || asked === 'register_stale')) {
       const fresh = await this.runFreshness(trends, regions, region, lim);
@@ -297,7 +297,7 @@ export class DataQualityService extends SettingsDoorService {
     return (await this.db.tx.$queryRaw<{ r: { deleted: number; rolled_up: number } }[]>(Prisma.sql`SELECT data_quality_snapshot_prune() AS r`))[0]!.r;
   }
 
-  private async run(check: Check, cfg: DataQualitySettingsDto, regions: number[] | null, region: number | null, lim: number): Promise<DataQualityCheckResult> {
+  private async runCheck(check: Check, cfg: DataQualitySettingsDto, regions: number[] | null, region: number | null, lim: number): Promise<DataQualityCheckResult> {
     // The caller's visible regions (requireRegions in report) limit every read below, register records included.
     const scope = (alias: string): Prisma.Sql => regionScope(regions, region, alias);
     // DI-8 (10210): register records may be global (region_id NULL): a global record is readable in every region

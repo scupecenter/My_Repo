@@ -15,7 +15,8 @@ export const str = (b: Body, k: string): string => {
 export const opt = (b: Body, k: string): string => (typeof b[k] === 'string' ? (b[k] as string).trim() : '');
 export const optStr = (b: Body, k: string): string | undefined =>
   typeof b[k] === 'string' && (b[k] as string).trim() ? (b[k] as string).trim() : undefined;
-export const csv = (b: Body, k: string): string[] => opt(b, k).split(',').map((x) => x.trim()).filter(Boolean);
+export const csvText = (s: string): string[] => s.split(',').map((x) => x.trim()).filter(Boolean);
+export const csv = (b: Body, k: string): string[] => csvText(opt(b, k));
 export const bool = (b: Body, k: string): boolean => b[k] === true || b[k] === 'true';
 export const num = (b: Body, k: string): number => {
   const v = Number(b[k]);

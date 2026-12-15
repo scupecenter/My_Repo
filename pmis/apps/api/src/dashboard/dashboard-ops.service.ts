@@ -1011,9 +1011,3 @@ function phaseSiteSql(phase: string[] | null, siteIdCol: string): Prisma.Sql {
     : Prisma.empty;
 }
 
-/** The intersection of two region scopes (null = every region), as in dashboard-extras.service.ts. */
-function intersectRegions(a: number[] | null, b: number[] | null): number[] | null {
-  if (a === null) return b;
-  if (b === null) return a;
-  return a.filter((r) => b.includes(r)).sort((x, y) => x - y);
-}

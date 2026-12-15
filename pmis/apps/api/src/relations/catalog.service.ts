@@ -30,7 +30,7 @@ export type CatalogJson = { version: number; [k: string]: unknown };
 
 export interface CatalogConfig<J extends CatalogJson> {
   list: (db: DbService) => Promise<J[]>;
-  save: (db: DbService, key: string, patchJson: string, reason: string, version: number) => Promise<J>;
+  save: (db: DbService, key: string, patchJson: string, reason: string, version: number | null) => Promise<J>;
   /** The rows-of-one-record door, when the catalogue has one. */
   ofRecord?: {
     rows: (db: DbService, kind: string, id: string) => Promise<Record<string, unknown>[]>;

@@ -46,15 +46,15 @@ export async function resolveUpdatedBy(db: DbService, id: string | null): Promis
  * Admin only, open read, step-up) passes its guard, which runs in
  * the same position the inline code ran it (before validation).
  */
-export abstract class RulesSettingService<J extends SettingJson, S extends ZodTypeAny> {
+export abstract class RulesSettingService<J extends SettingJson, S extends ZodTypeAny, D extends { version: number } = { version: number }> {
   protected constructor(
     protected readonly db: DbService,
     protected readonly access: AccessService,
     private readonly cfg: {
       schema: S;
       getSql: Prisma.Sql;
-      saveSql: (body: z.infer<S>, version: number) => Prisma.Sql;
-      dto: (j: J, updatedBy: UpdatedBy | null) => unknown;
+      saveSql: (body: z.infer<S>, version: number | null) => Prisma.Sql;
+      dto: (j: J, updatedBy: UpdatedBy | null) => D;
       readGuard?: (auth: AuthContext | undefined) => Promise<void>;
       writeGuard?: (auth: AuthContext | undefined) => Promise<void>;
     },

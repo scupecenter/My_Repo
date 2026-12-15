@@ -348,12 +348,13 @@ export class InboundService implements OnApplicationBootstrap, OnModuleDestroy {
   async receiveFile(code: string, ip: string | null, headers: Record<string, string | string[] | undefined>, bytes: Buffer | undefined): Promise<InboundResult> {
     const auth = await this.authenticate(code, ip, headers, false, Boolean(bytes && bytes.length > 0));
     if (!auth.ok) return auth.result;
+    if (!bytes) return { http: 401, body: { code: "unauthenticated", detail: "Not accepted." } };
     const { src, keyId, ts, nonce, sig, secret, h } = auth;
     const unauthorised: InboundResult = { http: 401, body: { code: "unauthenticated", detail: "Not accepted." } };
     const pushNonce = h("x-inbound-request");
     const claimed = (h("x-inbound-sha256") ?? "").toLowerCase();
     const name = h("x-inbound-filename") ?? "";
-    const sha = createHash("sha256").update(bytes!).digest("hex");
+    const sha = createHash("sha256").update(bytes).digest("hex");
     if (!nonceOk(nonce) || !nonceOk(pushNonce) || !verifyInbound(secret, ts!, nonce, `${pushNonce}.${sha}`, sig)) {
       await this.reject(src.id, keyId, ip, "bad_signature");
       return unauthorised;

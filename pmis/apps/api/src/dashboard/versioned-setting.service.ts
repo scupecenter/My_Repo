@@ -24,7 +24,7 @@ export interface VersionedSettingConfig<J extends VersionedSettingJson, S extend
   viewModule?: string;
   schema: S;
   read: (db: DbService) => Promise<J>;
-  save: (db: DbService, body: z.infer<S>, version: number) => Promise<J>;
+  save: (db: DbService, body: z.infer<S>, version: number | null) => Promise<J>;
   pick: (j: J) => Record<string, unknown>;
   /** Goals DTO carries no employee_id; every other setting does. */
   includeEmployeeId?: boolean;
@@ -79,7 +79,7 @@ export abstract class VersionedSettingService<J extends VersionedSettingJson, S 
     ifMatch: string | undefined,
     raw: unknown,
     schema: T,
-    save: (db: DbService, body: z.infer<T>, version: number) => Promise<K>,
+    save: (db: DbService, body: z.infer<T>, version: number | null) => Promise<K>,
   ): Promise<K> {
     await this.access.requireAdmin("admin.settings", "edit");
     const version = parseIfMatch(ifMatch);
@@ -92,7 +92,7 @@ export abstract class VersionedSettingService<J extends VersionedSettingJson, S 
     ifMatch: string | undefined,
     raw: unknown,
     schema: T,
-    save: (db: DbService, body: z.infer<T>, version: number) => Promise<K>,
+    save: (db: DbService, body: z.infer<T>, version: number | null) => Promise<K>,
     pick: (j: K) => Record<string, unknown>,
   ) {
     const j = await this.writeSettingJson(ifMatch, raw, schema, save);
@@ -127,7 +127,7 @@ export abstract class StepUpSettingService<D extends { version: number }, S exte
     private readonly cfg: {
       schema: S;
       read: (db: DbService) => Promise<D>;
-      save: (db: DbService, body: z.infer<S>, etag: number) => Promise<D>;
+      save: (db: DbService, body: z.infer<S>, etag: number | null) => Promise<D>;
     },
   ) {}
 

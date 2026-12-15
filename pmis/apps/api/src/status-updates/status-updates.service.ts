@@ -148,7 +148,7 @@ export class StatusUpdatesService extends DoorService {
     return { week_start, items };
   }
 
-  private async one(auth: AuthContext, id: string): Promise<StatusUpdateDto> {
+  private async oneDto(auth: AuthContext, id: string): Promise<StatusUpdateDto> {
     const rows = await this.select(auth, Prisma.sql`u.id = ${id}::uuid`);
     const [dto] = await this.dtos(rows);
     if (!dto) throw this.problems.notFound();
@@ -161,7 +161,7 @@ export class StatusUpdatesService extends DoorService {
     await this.access.requireRegions('sites', 'view');
     const id = await this.run<string>(
       Prisma.sql`SELECT x_status_post(${b.scope}::text, ${b.region_id ?? null}::int, ${b.team ?? null}::text, ${b.health}::text, ${b.summary}::text)::text AS r`);
-    return this.one(auth, id);
+    return this.oneDto(auth, id);
   }
 
   async patch(auth: AuthContext, id: string, ifMatch: string | undefined, raw: unknown): Promise<StatusUpdateDto> {
@@ -171,6 +171,6 @@ export class StatusUpdatesService extends DoorService {
     if (!this.isUuid(id)) throw this.problems.notFound();
     await this.run<unknown>(
       Prisma.sql`SELECT true AS r FROM (SELECT x_status_edit(${id}::uuid, ${version}::int, ${b.health ?? null}::text, ${b.summary ?? null}::text)) v`);
-    return this.one(auth, id);
+    return this.oneDto(auth, id);
   }
 }

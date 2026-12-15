@@ -24,7 +24,7 @@ import { aiCostMeter, aiPlatformCallerContext } from "./ai-platform-context";
  * `companies` and warehouse-item reads `warehouse`. A missing scope is a 403, never a hint about the record.
  */
 
-const AI_RECORD_KINDS = ["register-record", "task", "document", "company", "warehouse-item"] as const;
+export const AI_RECORD_KINDS = ["register-record", "task", "document", "company", "warehouse-item"] as const;
 export type AiRecordKind = (typeof AI_RECORD_KINDS)[number];
 
 export const kindParam = z.enum(AI_RECORD_KINDS);

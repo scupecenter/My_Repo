@@ -5,7 +5,7 @@ import {
   reviewAiDraft, undoAiDraftEdit,
   type AiDraftKind, type AiDraftProposal, type AiDraftRole,
 } from '../pmo-wbs/initiation-scope-ai-draft-rules';
-import { type Body, str, opt, csv, num, hash, lines } from '../ai-design48/dispatch-helpers';
+import { type Body, str, opt, csvText, num, hash, lines } from '../ai-design48/dispatch-helpers';
 
 /**
  * WBS-21 persisted completion on carrier #3873 (feat/pmo-06-wbs-scheduling):
@@ -189,7 +189,7 @@ export function criticalPath(tasks: Array<{ code: string; duration: number; pred
 }
 const parseTasks = (s: string) => rows(s).map((r) => {
   if (!r[0] || !Number.isFinite(Number(r[1]))) throw new Error(`task row must be code|durationDays|predecessors: ${r.join('|')}`);
-  return { code: r[0], duration: Number(r[1]), preds: csv(r[2] ?? '') };
+  return { code: r[0], duration: Number(r[1]), preds: csvText(r[2] ?? '') };
 });
 
 /** Pure decision logic per operation; exported for unit tests. */
@@ -220,9 +220,9 @@ export function parseAiDraftBody(body: Body): {
         const i = l.indexOf(':');
         return { type: l.slice(0, i).trim(), id: l.slice(i + 1).trim() };
       }),
-      ownerId: str(body, 'owner'), assignees: csv(opt(body, 'assignees')),
+      ownerId: str(body, 'owner'), assignees: csvText(opt(body, 'assignees')),
       startDate: str(body, 'start'), finishDate: str(body, 'finish'),
-      dependencies: csv(opt(body, 'dependencies')), evidence: lines(str(body, 'evidence')),
+      dependencies: csvText(opt(body, 'dependencies')), evidence: lines(str(body, 'evidence')),
       sources: lines(str(body, 'sources')),
     },
     current: kv(opt(body, 'current')),
@@ -279,9 +279,9 @@ export function wbs21Decide(kind: string, body: Body, settings: Record<string, u
         throw new Error('a blocked task needs a reason, an unblock owner and a follow-up date');
       }
       if (num(body, 'effortHours') < 0) throw new Error('effort cannot be negative');
-      return { decision: 'task-defined', owner: str(body, 'owner'), assignees: csv(str(body, 'assignees')),
+      return { decision: 'task-defined', owner: str(body, 'owner'), assignees: csvText(str(body, 'assignees')),
         reviewer: str(body, 'reviewer'), due: str(body, 'due'), priority: str(body, 'priority'),
-        effortHours: num(body, 'effortHours'), status, dependencies: csv(opt(body, 'dependencies')),
+        effortHours: num(body, 'effortHours'), status, dependencies: csvText(opt(body, 'dependencies')),
         evidence: lines(opt(body, 'evidence')), linksRecorded: true,
         block: status === 'blocked' ? { reason: opt(body, 'blockReason'), unblockOwner: opt(body, 'unblockOwner'), followUp: opt(body, 'followUp') } : null };
     }
@@ -335,10 +335,10 @@ export function wbs21Decide(kind: string, body: Body, settings: Record<string, u
       const days = Math.round((Date.parse(str(body, 'newDate')) - Date.parse(str(body, 'oldDate'))) / 86_400_000);
       if (!Number.isFinite(days)) throw new Error('dates must be ISO dates');
       const tolerance = Number(cfg.toleranceDays ?? 5);
-      const material = Math.abs(days) > tolerance || csv(opt(body, 'milestones')).length > 0 || Boolean(opt(body, 'gate'));
+      const material = Math.abs(days) > tolerance || csvText(opt(body, 'milestones')).length > 0 || Boolean(opt(body, 'gate'));
       return { decision: material ? 'impact-shown-approval-required' : 'impact-shown-within-tolerance',
         node: str(body, 'node'), shiftDays: days, toleranceDays: tolerance,
-        dependents: csv(opt(body, 'dependents')), milestones: csv(opt(body, 'milestones')),
+        dependents: csvText(opt(body, 'dependents')), milestones: csvText(opt(body, 'milestones')),
         gate: opt(body, 'gate') || null, impactShownBeforeSave: true, approvalRequired: material };
     }
     case 'workflow-lifecycle': {
@@ -353,7 +353,7 @@ export function wbs21Decide(kind: string, body: Body, settings: Record<string, u
         rollbackPlan: opt(body, 'rollbackPlan') || null };
     }
     case 'workflow-transition': {
-      const role = str(body, 'role'); const allowed = csv(str(body, 'allowedRoles'));
+      const role = str(body, 'role'); const allowed = csvText(str(body, 'allowedRoles'));
       const shape = str(body, 'shape');
       if (shape === 'controlled-loop' && !(num(body, 'loopBound') > 0)) throw new Error('a controlled loop needs a positive bound');
       const ok = allowed.includes(role) && str(body, 'guard') === 'pass'

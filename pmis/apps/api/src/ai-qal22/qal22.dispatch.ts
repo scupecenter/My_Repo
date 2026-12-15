@@ -1,5 +1,5 @@
 import type { Ai48Ctx, Ai48Op, Ai48Store } from '../ai-design48/persisted';
-import { hash, type Body, str, opt, csv, num, lines } from '../ai-design48/dispatch-helpers';
+import { hash, type Body, str, opt, csvText, num, lines } from '../ai-design48/dispatch-helpers';
 
 /**
  * QAL-22 quick-access layer (QAL-01..07,09..18,20,21,23,26,27 on carrier
@@ -75,10 +75,10 @@ export function qal22Decide(kind: string, body: Body, settings: Record<string, u
     }
     case 'search':
       return { decision: 'unified-search', queryHash: hash(str(body, 'query')),
-        kinds: csv(opt(body, 'kinds') || 'records,documents,reports,knowledge,settings'),
+        kinds: csvText(opt(body, 'kinds') || 'records,documents,reports,knowledge,settings'),
         permissionTrimBeforeRanking: true, askAboutResults: true, questionContentStored: false };
     case 'quick': {
-      const selection = csv(opt(body, 'selection'));
+      const selection = csvText(opt(body, 'selection'));
       const max = Number(cfg.maxSelection ?? 50);
       if (selection.length > max) throw new Error(`selection exceeds the context limit of ${max} ids`);
       return { decision: 'quick-action', action: str(body, 'action'), selectionCount: selection.length,

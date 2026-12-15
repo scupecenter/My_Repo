@@ -439,10 +439,10 @@ export function assertPlcWorkflowTransitionAllowed(input: {
   }
   if (!t.withinLimits) fail('workflow transition stays within its limits (PLC-039)');
   if (t.kind === 'loop') {
-    if (!t.maxIterations || t.maxIterations < 1) {
+    const maxIterations = t.maxIterations;
+    if (!maxIterations || maxIterations < 1) {
       fail('a workflow loop is bounded; the Sequence no-cycle rule is never generalised onto Workflow (PLC-039)');
-    }
-    if (input.iteration > t.maxIterations) fail('workflow loop iteration bound reached (PLC-039)');
+    } else if (input.iteration > maxIterations) fail('workflow loop iteration bound reached (PLC-039)');
   }
 }
 

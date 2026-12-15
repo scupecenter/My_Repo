@@ -27,12 +27,12 @@ export class StructuralFreezeService extends DoorService {
     super(db);
   }
 
-  private one(sql: Prisma.Sql): Promise<Json> {
+  private oneJson(sql: Prisma.Sql): Promise<Json> {
     return this.rawR(sql, {});
   }
 
   get(): Promise<Json> {
-    return this.one(Prisma.sql`SELECT wf_freeze_state() AS r`);
+    return this.oneJson(Prisma.sql`SELECT wf_freeze_state() AS r`);
   }
 
   async set(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<Json> {
@@ -40,7 +40,7 @@ export class StructuralFreezeService extends DoorService {
     await this.access.requireAdmin('workflow_versions', 'administer');
     const etag = parseIfMatch(ifMatch);
     await this.stepUp.require(auth);
-    return this.one(Prisma.sql`SELECT admin_set_structural_freeze(${b.starts_on}::date, ${b.ends_on}::date, ${b.reason}::text, ${etag}::int) AS r`);
+    return this.oneJson(Prisma.sql`SELECT admin_set_structural_freeze(${b.starts_on}::date, ${b.ends_on}::date, ${b.reason}::text, ${etag}::int) AS r`);
   }
 
   async lift(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<Json> {
@@ -52,6 +52,6 @@ export class StructuralFreezeService extends DoorService {
     }
     const etag = parseIfMatch(ifMatch);
     await this.stepUp.require(auth);
-    return this.one(Prisma.sql`SELECT admin_lift_structural_freeze(${b.reason}::text, ${etag}::int) AS r`);
+    return this.oneJson(Prisma.sql`SELECT admin_lift_structural_freeze(${b.reason}::text, ${etag}::int) AS r`);
   }
 }

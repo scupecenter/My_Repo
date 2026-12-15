@@ -27,7 +27,7 @@ export abstract class FeatureSettingsService extends DoorService {
     protected readonly stepUp: StepUpService,
     private readonly cfg: {
       stateSql: Prisma.Sql;
-      saveSql: (value: Record<string, unknown>, reason: string, etag: number) => Prisma.Sql;
+      saveSql: (value: Record<string, unknown>, reason: string, etag: number | null) => Prisma.Sql;
     },
   ) {
     super(db);

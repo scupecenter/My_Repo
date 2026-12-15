@@ -2,7 +2,7 @@ import { OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { z } from 'zod';
 import { AccessService, type DbAction } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
-import { ProblemException } from '../common/problem';
+import { ProblemException, type ErrorCode } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { Ai48Store, rejectForgedScope, type PersistedStoreConfig } from './persisted';
@@ -160,7 +160,7 @@ export abstract class Design48SurfaceService implements OnModuleInit, OnModuleDe
     return this.cfg.run(this.store, ctx, op, body, settings);
   }
 
-  protected runError(_message: string): { status: number; code: string } {
+  protected runError(_message: string): { status: number; code: ErrorCode } {
     return { status: 422, code: 'validation_failed' };
   }
 
