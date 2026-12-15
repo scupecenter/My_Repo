@@ -346,16 +346,18 @@ describe("pmo features (contract 0.15.9690)", () => {
     expect((await admin.api.call("post", "/pmo-features/gate-evidence", {
       reason: REASON, gate_code: "G3", project_id: projectA, document_file_id: fileId, kind: "evidence",
     })).status).toBe(200);
-    const doc = await admin.api.call("post", "/pmo-features/controlled-documents", {
+    // no controlled-document store: documents live in document slots (#2082), so the
+    // write doors refuse and the read door consumes the slots
+    expect((await admin.api.call("post", "/pmo-features/controlled-documents", {
       reason: REASON, portfolio_id: portfolioId, document_file_id: fileId, control_status: "draft", gate_code: "G3",
-    });
-    expect(doc.status, JSON.stringify(doc.body)).toBe(200);
-    expect((await admin.api.call("put", `/pmo-features/controlled-documents/${doc.body.id}`, {
+    })).status).toBe(422);
+    expect((await admin.api.call("put", `/pmo-features/controlled-documents/${fileId}`, {
       reason: REASON, portfolio_id: portfolioId, document_file_id: fileId, control_status: "controlled", gate_code: "G3",
-    }, { "If-Match": '"1"' })).status).toBe(200);
-    expect((await admin.api.call("put", `/pmo-features/controlled-documents/${doc.body.id}`, {
-      reason: REASON, portfolio_id: portfolioId, document_file_id: fileId, control_status: "draft", gate_code: "G3",
-    }, { "If-Match": '"2"' })).status).toBe(422);
+    }, { "If-Match": '"1"' })).status).toBe(422);
+    const docs = await admin.api.call("get", `/pmo-features/controlled-documents?portfolio=${portfolioId}`);
+    expect(docs.status, JSON.stringify(docs.body)).toBe(200);
+    expect(docs.body.source).toBe("document_slots_2082");
+    expect(Array.isArray(docs.body.documents)).toBe(true);
 
     // H-11 roadmap: items, scenario moves, apply moves the date
     const item = await admin.api.call("post", "/pmo-features/roadmap/items", {
