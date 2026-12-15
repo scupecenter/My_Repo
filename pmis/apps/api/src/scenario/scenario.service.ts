@@ -1,15 +1,15 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
-import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
-import { StepUpService } from '../auth/step-up.service';
 import { parseIfMatch } from '../common/etag';
 import { problems } from '../common/problem';
 import { oneParam, Query } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { DoorService } from '../common/db-door';
+import { SettingsDoorService } from '../common/settings-door.service';
+import { AccessService } from '../access/access.service';
+import { StepUpService } from '../auth/step-up.service';
 
 const reason = z.string().trim().min(3).max(1000);
 const SCENARIOS = ['new_build', 'expansion', 'hot_swap', 'cold_swap', 'relocation'] as const;
@@ -54,13 +54,9 @@ interface Applicability {
  * The database decides every rule; writes go through the audited admin_* functions (owner sham_definer).
  */
 @Injectable()
-export class ScenarioService extends DoorService {
-  constructor(
-    db: DbService,
-    private readonly access: AccessService,
-    private readonly stepUp: StepUpService,
-  ) {
-    super(db);
+export class ScenarioService extends SettingsDoorService {
+  constructor(db: DbService, access: AccessService, stepUp: StepUpService) {
+    super(db, access, stepUp);
   }
 
   // ------------------------------------------------------------------ settings

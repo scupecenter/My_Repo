@@ -60,15 +60,20 @@ interface Row {
 export class SearchService {
   constructor(private readonly db: DbService, private readonly access: AccessService, private readonly limiter: RateLimiter, private readonly syslog: SyslogService) {}
 
-  async search(auth: AuthContext, q: Query): Promise<{ q: string; groups: SearchGroup[] }> {
-    const perMinute = opsLimit('rate.search_per_minute'); // 0913 (S-3)
-    if (perMinute > 0) {
-      const wait = await this.limiter.hit(`search:${auth.user.id}`, perMinute);
-      if (wait > 0) {
-        await this.syslog.write('warn', 'search_rate_limited', { limit: perMinute }, auth.user.id);
-        throw new ProblemException(429, 'rate_limited', { detail: 'Too many searches were run in the last minute. Try again later.', headers: { 'Retry-After': String(wait) }, commit: true });
-      }
+  /** 0913 (S-3): the per-user search rate limit, shared by search and site-id lookup. */
+  private async rateLimit(auth: AuthContext): Promise<void> {
+  const perMinute = opsLimit('rate.search_per_minute'); // 0913 (S-3)
+  if (perMinute > 0) {
+    const wait = await this.limiter.hit(`search:${auth.user.id}`, perMinute);
+    if (wait > 0) {
+    await this.syslog.write('warn', 'search_rate_limited', { limit: perMinute }, auth.user.id);
+    throw new ProblemException(429, 'rate_limited', { detail: 'Too many searches were run in the last minute. Try again later.', headers: { 'Retry-After': String(wait) }, commit: true });
     }
+  }
+  }
+
+  async search(auth: AuthContext, q: Query): Promise<{ q: string; groups: SearchGroup[] }> {
+    await this.rateLimit(auth);
     const text = (oneParam(q, 'q') ?? '').trim();
     if (text.length < 2 || text.length > 100) {
       throw problems.validation([{ path: '/q', code: 'invalid', message: 'q is 2 to 100 characters.' }]);
@@ -116,14 +121,7 @@ export class SearchService {
 
   /** Many Site IDs at once: the sites found (in the caller's reach) and the IDs not found, in input order. */
   async lookupSiteIds(auth: AuthContext, body: unknown): Promise<{ found: unknown[]; not_found: string[] }> {
-    const perMinute = opsLimit('rate.search_per_minute'); // 0913 (S-3)
-    if (perMinute > 0) {
-      const wait = await this.limiter.hit(`search:${auth.user.id}`, perMinute);
-      if (wait > 0) {
-        await this.syslog.write('warn', 'search_rate_limited', { limit: perMinute }, auth.user.id);
-        throw new ProblemException(429, 'rate_limited', { detail: 'Too many searches were run in the last minute. Try again later.', headers: { 'Retry-After': String(wait) }, commit: true });
-      }
-    }
+    await this.rateLimit(auth);
 
     const input = parse(siteIdsSchema, body);
     const tokens: string[] = [];

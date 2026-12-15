@@ -19,6 +19,13 @@ export interface SettingJson {
 
 /** The short code every rules-setting schema shares. */
 export const settingCode = z.string().trim().min(1).max(60);
+/** The save-body tail of the registry screens: reason, and the GET answer's version/can_edit may stay in the body. */
+export const registrySaveTail = {
+  reason: z.string().trim().min(3).max(1000),
+  version: z.number().int().min(0).optional(),
+  can_edit: z.boolean().optional(),
+};
+
 /** The audited reason every settings write carries. */
 export const settingReason = z.string().trim().min(3).max(1000);
 

@@ -1,3 +1,4 @@
+import { offsetPage } from './list-page';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { AccessService } from '../access/access.service';
@@ -262,10 +263,7 @@ export class SitesService {
   // ------------------------------------------------------------------ GET /sites
   async list(auth: AuthContext, q: Record<string, unknown>): Promise<unknown> {
     const regions = await this.access.requireRegions('sites', 'view');
-    const limit = parseLimit(oneParam(q, 'limit'));
-    const cursor = decodeCursor(oneParam(q, 'cursor'), 1);
-    const offset = cursor ? Number(cursor[0]) : 0;
-    if (!Number.isInteger(offset) || offset < 0) throw problems.badRequest('The cursor is not valid.');
+    const { limit, offset } = offsetPage(q);
 
     const stageCode = oneParam(q, 'stage_code');
     const bucket = oneParam(q, 'bucket') ?? 'all';

@@ -1,3 +1,4 @@
+import { registrySaveTail } from '../settings/rules-setting.service';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
@@ -16,8 +17,7 @@ const SECURITY_LOOPS = ['security_alerts', 'integrity_chain', 'malware_rescan', 
 type Json = Record<string, unknown>;
 const saveBody = z.object({
   jobs: z.array(z.object({ code: z.string().regex(/^[a-z][a-z0-9_]{1,60}$/), is_active: z.boolean() }).strip()).max(100),
-  reason: z.string().trim().min(3).max(1000),
-  version: z.number().int().min(0).optional(), can_edit: z.boolean().optional(),
+  ...registrySaveTail,
 }).strict();
 
 /**

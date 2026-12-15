@@ -540,6 +540,29 @@ export const plcGovernanceSettingsSaveSchema = z
   })
   .strict();
 
+const plcId = z.string().trim().min(1).max(200);
+const plcDelegationSchema = z
+  .object({
+    scope_ref: plcId,
+    decision_types: z.array(plcId).max(50),
+    valid_from: z.string().trim().min(1).max(60),
+    valid_to: z.string().trim().min(1).max(60),
+    amount_ceiling: z.number().min(0).nullable(),
+    subdelegated: z.boolean().optional(),
+  })
+  .strict()
+  .nullable()
+  .optional();
+const plcAlternateSchema = z
+  .object({
+    activation: z.enum(["manual", "automatic"]),
+    absent_hours: z.number().min(0).max(8760),
+    scope_ref: plcId,
+  })
+  .strict()
+  .nullable()
+  .optional();
+
 export const plcGovernanceAssessSchema = z
   .object({
     scope_type: z.enum(["project", "stage", "gate", "wbs_package", "record_type"]),
@@ -560,28 +583,9 @@ export const plcGovernanceAssessSchema = z
             vote: z.enum(["approve", "reject", "abstain", "veto"]),
             conflict_declared: z.boolean().optional(),
             delegated_from: z.string().trim().min(1).max(200).nullable().optional(),
-            delegation: z
-              .object({
-                scope_ref: z.string().trim().min(1).max(200),
-                decision_types: z.array(z.string().trim().min(1).max(200)).max(50),
-                valid_from: z.string().trim().min(1).max(60),
-                valid_to: z.string().trim().min(1).max(60),
-                amount_ceiling: z.number().min(0).nullable(),
-                subdelegated: z.boolean().optional(),
-              })
-              .strict()
-              .nullable()
-              .optional(),
+            delegation: plcDelegationSchema,
             alternate_for: z.string().trim().min(1).max(200).nullable().optional(),
-            alternate: z
-              .object({
-                activation: z.enum(["manual", "automatic"]),
-                absent_hours: z.number().min(0).max(8760),
-                scope_ref: z.string().trim().min(1).max(200),
-              })
-              .strict()
-              .nullable()
-              .optional(),
+            alternate: plcAlternateSchema,
           })
           .strict(),
       )
@@ -597,7 +601,6 @@ export const plcGovernanceAssessSchema = z
  *  delegations, alternates, revocations, tolerance requests and the
  *  deviation register. Matrix, policy and caps never come from the body;
  *  they are read from the stored settings in the service. */
-const plcId = z.string().trim().min(1).max(200);
 export const plcDecisionOpenSchema = z
   .object({
     scope_type: z.enum(["project", "stage", "gate", "wbs_package", "record_type"]),
@@ -619,28 +622,9 @@ export const plcDecisionVoteSchema = z
     vote: z.enum(["approve", "reject", "abstain", "veto"]),
     conflict_declared: z.boolean().optional(),
     delegated_from: plcId.nullable().optional(),
-    delegation: z
-      .object({
-        scope_ref: plcId,
-        decision_types: z.array(plcId).max(50),
-        valid_from: z.string().trim().min(1).max(60),
-        valid_to: z.string().trim().min(1).max(60),
-        amount_ceiling: z.number().min(0).nullable(),
-        subdelegated: z.boolean().optional(),
-      })
-      .strict()
-      .nullable()
-      .optional(),
+    delegation: plcDelegationSchema,
     alternate_for: plcId.nullable().optional(),
-    alternate: z
-      .object({
-        activation: z.enum(["manual", "automatic"]),
-        absent_hours: z.number().min(0).max(8760),
-        scope_ref: plcId,
-      })
-      .strict()
-      .nullable()
-      .optional(),
+    alternate: plcAlternateSchema,
     absent_ids: z.array(plcId).max(100).optional(),
   })
   .strict();

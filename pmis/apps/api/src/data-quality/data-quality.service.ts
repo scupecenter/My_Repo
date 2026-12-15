@@ -1,15 +1,15 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
-import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
-import { StepUpService } from '../auth/step-up.service';
 import { parseIfMatch } from '../common/etag';
 import { problems } from '../common/problem';
 import { oneParam, Query } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { DoorService } from '../common/db-door';
+import { SettingsDoorService } from '../common/settings-door.service';
+import { AccessService } from '../access/access.service';
+import { StepUpService } from '../auth/step-up.service';
 
 const DQ_CHECKS = ['site_required_empty', 'dates_out_of_order', 'site_without_contractor', 'orphan_ids', 'missing_photos', 'register_required_empty', 'intake_waiting', 'pmo_data_freshness'] as const;
 type Check = (typeof DQ_CHECKS)[number];
@@ -93,9 +93,9 @@ function regionScope(regions: number[] | null, region: number | null, alias: str
 }
 
 @Injectable()
-export class DataQualityService extends DoorService {
-  constructor(db: DbService, private readonly access: AccessService, private readonly stepUp: StepUpService) {
-    super(db);
+export class DataQualityService extends SettingsDoorService {
+  constructor(db: DbService, access: AccessService, stepUp: StepUpService) {
+    super(db, access, stepUp);
   }
 
   getSettings(): Promise<DataQualitySettingsDto> {
