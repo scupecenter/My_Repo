@@ -531,6 +531,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | team_scope_match_scopes | KEEP | Team scope rules. |
 | data_reset_marker | KEEP | The marker of a running reset (migration 0146): empty outside the reset's own transaction. |
 | settings_scoped | KEEP | Scoped settings (system, project, user, device), migration 9152: configuration, kept by a reset. |
+| pmo_financial_periods | KEEP | The financial periods (close freezes, never deletes). |
+| pmo_person_rates | KEEP | One hourly rate per person. |
 | search_corpora | KEEP | Search corpus registry (engine package H): configuration. |
 | score_profiles | KEEP | Score profiles and bands (engine package H): configuration. |
 | score_factors | KEEP | Score factors (engine package H): configuration. |
@@ -693,6 +695,12 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | site_weather | The weather forecast cache per site (migrations 2770, 5067): a copy of public forecast data, deleted with the sites part. |
 | site_drafts | Proposed sites. |
 | baseline_versions | Baseline plan versions (the project plan; no seed). |
+| pmo_evm_control_accounts | Deleted with the sites part | The EVM control accounts (9923). |
+| pmo_evm_periods | Deleted with the sites part | The EVM periods per control account (9923). |
+| pmo_baseline_costs | Planned costs per baseline version, site and currency; deleted with the sites part. |
+| pmo_baseline_cost_matches | Matched actual costs per baseline version, site and currency; deleted with the sites part. |
+| pmo_scenarios | The shared scenario identities; deleted with the sites part. |
+| pmo_scenario_refs | The linked sources of the scenarios; deleted with the sites part. |
 | pmo_structure_nodes | Deleted with the sites part | The OBS/CBS/RBS/WPS structure trees per site (9921). |
 | pmo_wbs_raci | Deleted with the sites part | The RACI assignments of the WBS nodes (9921). |
 | pmo_control_accounts | Deleted with the sites part | The WBS control accounts per site (9921). |
