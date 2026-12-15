@@ -4,79 +4,174 @@ import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router-dom';
 import {
   normalizeAskExperience, useAskFeatures, useConnectAskFeatures, useAskMessages, useAskQuestion,
-  useAskThreads, useDropAskThread, useShareAskAnswer, type AskContext,
+  useAskThreads, useDropAskThread, useShareAskAnswer, type AskContext, type AskExperience,
+  type AskSurface, type AskVisibility,
 } from '@/api/ask';
+import { useAiAskAvailability } from '@/api/ai';
 import { ApiError } from '@/api/client';
+import { useMe } from '@/api/hooks';
 import { useMessageThreads } from '@/api/msg';
+import { canViewModule } from '@/lib/perm';
 import { isAskExcluded, loadAskPresence, type AskPresencePrefs } from '@/lib/askPresence';
-import { AskExperience } from './AskExperience';
+import { AskExperience as AskExperienceView } from './AskExperience';
+import { PmiReportAskChip } from './PmiReportAskChip';
 import { EmptyState, LoadingSkeleton } from './States';
 import '../styles/connect.css';
 
 /**
- * The one Ask entry (9939, QAL-14/15/19): a clearly labelled header button on
- * wide web and ONE extended floating "Ask" entry on mobile, opening the same
- * anchored panel (bottom sheet on small screens) over the one Ask experience
- * plus the Connect conversation surface. Ctrl/Cmd+Shift+K and contextual
- * bars open it through the `ask:open` event with a visible context envelope.
- * While ask.features is off, no entry shows anywhere.
+ * The ONE Ask entry, panel and shortcut (9939 + 9940): a clearly labelled
+ * fixed header entry on wide web (position from settings) and ONE restricted
+ * navigation entry on mobile/Connect/field (bottom tab bar, or the menu
+ * drawer while no tab bar shows) — never a floating button over tables,
+ * forms or maps. Both open the same panel (contextual panel on wide screens,
+ * bottom sheet on small screens) over the one Ask experience plus the
+ * Connect conversation surface; contextual bars and "Ask about this record"
+ * open that same panel through the `ask:open` event with a visible context
+ * envelope. ask.features.experience.visibility (show/position/size/shortcut/
+ * excluded_surfaces) governs all of it — there is no second entry, panel,
+ * shortcut or visibility set. The entry shows only while ask.features is on,
+ * the independent Ask module is present (GET /ai/ask/availability, so a
+ * shown entry never fails with the delegation 503), the caller holds the
+ * `ai` view role permission inside their membership (region) scope, and the
+ * current surface is not excluded. The server still enforces rights, row
+ * security and masked fields on every answer.
  */
 export function openAsk(context?: AskContext) {
   window.dispatchEvent(new CustomEvent<AskContext>('ask:open', { detail: context ?? {} }));
 }
 
-export function askSurfaceFor(pathname: string): string {
-  if (pathname.startsWith('/connect')) return 'connect';
+export function askSurfaceFor(pathname: string): AskSurface {
+  if (pathname === '/connect' || pathname.startsWith('/connect/')) return 'connect';
+  if (pathname === '/field' || pathname.startsWith('/field/')) return 'field';
+  if (pathname.startsWith('/settings') || pathname.startsWith('/admin')) return 'settings';
   if (/^\/(reports|templates|dashboard)/.test(pathname)) return 'reports';
+  if (pathname.includes('map')) return 'maps';
+  if (/\/(new|edit|form)(\/|$)/.test(pathname)) return 'forms';
   if (/\/records\//.test(pathname) || /^\/(sites|companies|tasks)\/[^/]+/.test(pathname)) return 'records';
   if (/^\/(sites|registers|companies|tasks|my-work)/.test(pathname)) return 'tables';
   return 'centres';
 }
 
-export function AskButton() {
-  const { t } = useTranslation();
-  const loc = useLocation();
+/** The person's own Ask presence preferences (show mode, panel side/width,
+ * mobile entry, excluded surfaces). They can only hide an entry, never grant
+ * a capability: the gate above (admin visibility, role permission and
+ * membership scope) always wins. */
+function useAskPresence(): AskPresencePrefs {
   const [presence, setPresence] = useState<AskPresencePrefs>(() => loadAskPresence());
-  const [keyboardOpen, setKeyboardOpen] = useState(false);
   useEffect(() => {
     const h = () => setPresence(loadAskPresence());
     window.addEventListener('ask:presence', h);
     return () => window.removeEventListener('ask:presence', h);
   }, []);
-  useEffect(() => {
-    const vv = window.visualViewport;
-    if (!vv) return;
-    const h = () => setKeyboardOpen(window.innerHeight - vv.height > 150);
-    vv.addEventListener('resize', h);
-    return () => vv.removeEventListener('resize', h);
-  }, []);
+  return presence;
+}
+
+/** The single gate every Ask entry (header, navigation, contextual, palette,
+ * record) shares. Fails closed while any read is pending or in error. */
+export function useAskGate(): {
+  visible: boolean; pending: boolean; experience: AskExperience; visibility: AskVisibility; surface: AskSurface;
+} {
+  const loc = useLocation();
+  const presence = useAskPresence();
   const features = useAskFeatures();
+  const availability = useAiAskAvailability();
+  const me = useMe(true);
+  const experience = normalizeAskExperience(
+    (features.data as { experience?: Partial<AskExperience> } | undefined)?.experience,
+  );
+  const visibility = experience.visibility;
+  const surface = askSurfaceFor(loc.pathname);
+  // Role permission + membership scope: the `ai` view grant must apply in at
+  // least one of the caller's regions (or all regions); a System Admin holds
+  // it everywhere.
+  const inScope = !!me.data && (!!me.data.is_system_admin
+    || me.data.effective.grants.some((g) => g.action === 'view' && (g.module_key === 'ai' || g.module_key === '*')
+      && (g.region_ids === 'all' || (Array.isArray(g.region_ids) && g.region_ids.length > 0))));
+  const visible = features.data?.enabled === true
+    && availability.data?.available === true
+    && visibility.show && !visibility.excluded_surfaces.includes(surface)
+    && !isAskExcluded(presence, surface)
+    && canViewModule(me.data, 'ai') && inScope;
+  return { visible, pending: features.isPending, experience, visibility, surface };
+}
+
+const SHORTCUT_LABEL: Record<AskVisibility['shortcut'], string | null> = {
+  'ctrl+shift+k': 'Ctrl+Shift+K', 'ctrl+.': 'Ctrl+.', 'ctrl+/': 'Ctrl+/', 'alt+a': 'Alt+A', none: null,
+};
+const SIZE_CLASS: Record<AskVisibility['size'], string> = {
+  sm: 'max-h-[70dvh] md:max-h-[70dvh]',
+  md: 'max-h-[85dvh] md:max-h-[80dvh]',
+  lg: 'max-h-[92dvh] md:max-h-[88dvh]',
+};
+
+
+/**
+ * The header entry + the one panel. The shell renders both header slots;
+ * only the configured position renders (and owns the panel and the one
+ * shortcut), so exactly one entry and one panel exist at any time. With the
+ * header switch off the owner still mounts the panel for the navigation,
+ * contextual and record entries.
+ */
+export function AskButton({ slot = 'header_end' }: { slot?: 'header_start' | 'header_end' }) {
+  const { t } = useTranslation();
+  const loc = useLocation();
   const connect = useConnectAskFeatures();
+  const { visible, pending, experience, visibility, surface } = useAskGate();
+  const presence = useAskPresence();
   const [open, setOpen] = useState(false);
   const [context, setContext] = useState<AskContext | null>(null);
+  const [seed, setSeed] = useState<{ question: string; nonce: number } | null>(null);
+  const seedNonce = useRef(0);
   const [tab, setTab] = useState<'ask' | 'conversations'>('ask');
-  const experience = normalizeAskExperience(
-    (features.data as { experience?: Parameters<typeof normalizeAskExperience>[0] } | undefined)?.experience,
-  );
+  const owner = visibility.position === slot;
   useEffect(() => {
+    if (!owner) return;
     const h = (e: Event) => {
-      setContext((e as CustomEvent<AskContext>).detail ?? null);
+      const detail = (e as CustomEvent<AskContext>).detail ?? {};
+      const { question, ...ctx } = detail;
+      setContext(ctx);
+      // A seeded question (confirmed voice command) remounts the experience so it is asked once;
+      // an open without one clears any old seed, and switching to conversations or closing
+      // consumes it, so returning to Ask never re-sends the old question.
+      setSeed(question?.trim() ? { question: question.trim(), nonce: ++seedNonce.current } : null);
+      if (question?.trim()) setTab('ask');
       setOpen(true);
     };
     window.addEventListener('ask:open', h);
     return () => window.removeEventListener('ask:open', h);
-  }, []);
+  }, [owner]);
+  const panelOpen = open && visible;
   useEffect(() => {
-    if (!open) return;
-    const h = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    if (!owner || !visible || visibility.shortcut === 'none' || isAskExcluded(presence, surface)) return;
+    const h = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;
+      const key = e.key.toLowerCase();
+      const hit = (visibility.shortcut === 'ctrl+shift+k'
+          && (e.ctrlKey || e.metaKey) && e.shiftKey && e.code === 'KeyK')
+        || (visibility.shortcut === 'ctrl+.' && (e.ctrlKey || e.metaKey) && key === '.')
+        || (visibility.shortcut === 'ctrl+/' && (e.ctrlKey || e.metaKey) && key === '/')
+        || (visibility.shortcut === 'alt+a' && e.altKey && !e.ctrlKey && !e.metaKey && key === 'a');
+      if (!hit) return;
+      e.preventDefault();
+      setContext({ surface, screen: loc.pathname });
+      setSeed(null);
+      setOpen((v) => !v);
+    };
     window.addEventListener('keydown', h);
     return () => window.removeEventListener('keydown', h);
-  }, [open ]);
+  }, [owner, visible, visibility.shortcut, surface, loc.pathname, presence]);
+  useEffect(() => {
+    if (!panelOpen) return;
+    const h = (e: KeyboardEvent) => { if (e.key === 'Escape') { setSeed(null); setOpen(false); } };
+    window.addEventListener('keydown', h);
+    return () => window.removeEventListener('keydown', h);
+  }, [panelOpen]);
   // Zero layout shift (QAL-16/24): the header slot is reserved from first
   // paint while the feature flags load, at the button's own size.
-  if (features.isPending) return <span aria-hidden data-testid="ask-reserved" className="hidden min-h-11 min-w-[7.5rem] md:inline-flex" />;
-  if (features.data?.enabled !== true) return null;
-  if (isAskExcluded(presence, askSurfaceFor(loc.pathname))) return null;
+  if (owner && pending) return <span aria-hidden data-testid="ask-reserved" className="hidden min-h-11 min-w-[7.5rem] md:inline-flex" />;
+  if (!owner || !visible || isAskExcluded(presence, surface)) return null;
+  const shortcut = SHORTCUT_LABEL[visibility.shortcut];
   return (
     <>
       {experience.header && presence.show === 'full' && (
@@ -85,61 +180,64 @@ export function AskButton() {
           className="btn hidden min-h-11 md:inline-flex"
           data-connect-surface
           data-testid="topbar-ask"
+          data-position={visibility.position}
           aria-label={t('ask.title')}
-          aria-expanded={open}
-          title={`${t('ask.title')} (Ctrl+Shift+K)`}
-          onClick={() => { setContext(null); setOpen((v) => !v); }}
+          aria-expanded={panelOpen}
+          aria-keyshortcuts={shortcut ?? undefined}
+          title={shortcut ? `${t('ask.title')} (${shortcut})` : t('ask.title')}
+          onClick={() => { setContext(null); setSeed(null); setOpen((v) => !v); }}
         >
           <Sparkles size={16} aria-hidden />{t('ask.title')}
-          <kbd className="mono px-1 text-xs">Ctrl⇧K</kbd>
+          {shortcut && <kbd className="mono px-1 text-xs">{shortcut}</kbd>}
         </button>
       )}
-      {experience.mobile_entry && presence.show === 'full' && presence.mobileEntry === 'fab' && !open && !keyboardOpen && (
-        <button
-          type="button"
-          className={`btn btn-accent fixed bottom-24 z-40 min-h-12 rounded-full px-4 shadow md:hidden ${presence.panelSide === 'start' ? 'start-4' : 'end-4'}`}
-          style={{ marginBottom: 'env(safe-area-inset-bottom)' }}
-          data-testid="ask-fab"
-          aria-label={t('ask.title')}
-          aria-expanded={open}
-          onClick={() => { setContext(null); setOpen(true); }}
-        >
-          <Sparkles size={16} aria-hidden />{t('ask.title')}
-        </button>
-      )}
-      {open && (
+      {panelOpen && (
         <div
           role="dialog"
           aria-modal="false"
           aria-label={t('ask.title')}
           data-testid="ask-panel"
+          data-size={visibility.size}
+          data-surface={surface}
+          data-mode={surface === 'settings' ? 'explain_only' : 'draft_support'}
           data-connect-surface
-          className={`card fixed inset-x-0 bottom-0 z-50 flex max-h-[85dvh] flex-col overflow-y-auto rounded-t-2xl p-3 shadow-xl md:inset-x-auto md:bottom-auto md:top-16 md:max-h-[80dvh] md:w-[min(var(--ask-panel-w),94vw)] md:rounded-2xl ${presence.panelSide === 'start' ? 'md:start-4' : 'md:end-4'}`}
+          className={`card fixed inset-x-0 bottom-0 z-50 flex flex-col overflow-y-auto rounded-t-2xl p-3 shadow-xl md:inset-x-auto md:bottom-auto md:top-16 md:w-[min(var(--ask-panel-w),94vw)] md:rounded-2xl ${presence.panelSide === 'start' ? 'md:start-4' : 'md:end-4'} ${SIZE_CLASS[visibility.size]}`}
           style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))', '--ask-panel-w': `${presence.panelWidth}px` } as CSSProperties}
         >
           <div className="mb-2 flex items-center gap-2">
             <h2 className="me-auto flex items-center gap-2 text-sm font-bold">
               <Sparkles size={16} aria-hidden />{t('ask.title')}
             </h2>
-            <Link className="btn btn-sm" data-testid="ask-open-page" to="/ask" onClick={() => setOpen(false)}>
+            <Link className="btn btn-sm" data-testid="ask-open-page" to="/ask" onClick={() => { setSeed(null); setOpen(false); }}>
               {t('ask.open_page')}
             </Link>
-            <button type="button" className="btn btn-sm min-h-11 min-w-11" data-testid="ask-panel-close" aria-label={t('ask.close')} onClick={() => setOpen(false)}>
+            <Link className="btn btn-sm" data-testid="ask-open-search-knowledge" to="/ai/search-knowledge" onClick={() => { setSeed(null); setOpen(false); }}>
+              {t('ask.search_knowledge', { defaultValue: 'Search & knowledge' })}
+            </Link>
+            <Link className="btn btn-sm" data-testid="ask-open-plc-draft-ask" to="/ai/plc-draft-ask" onClick={() => { setSeed(null); setOpen(false); }}>
+              {t('ask.plc_draft_ask', { defaultValue: 'PLC draft Ask' })}
+            </Link>
+            <button type="button" className="btn btn-sm min-h-11 min-w-11" data-testid="ask-panel-close" aria-label={t('ask.close')} onClick={() => { setSeed(null); setOpen(false); }}>
               <X size={14} aria-hidden />
             </button>
           </div>
           {experience.connect && connect.data?.enabled === true && (
             <div className="mb-2 flex gap-2" role="tablist" aria-label={t('ask.title')}>
               <button type="button" role="tab" aria-selected={tab === 'ask'} className="btn btn-sm min-h-11" data-testid="ask-tab-experience" onClick={() => setTab('ask')}>{t('ask.title')}</button>
-              <button type="button" role="tab" aria-selected={tab === 'conversations'} className="btn btn-sm min-h-11" data-testid="ask-tab-conversations" onClick={() => setTab('conversations')}>{t('ask.conversations')}</button>
+              <button type="button" role="tab" aria-selected={tab === 'conversations'} className="btn btn-sm min-h-11" data-testid="ask-tab-conversations" onClick={() => { setSeed(null); setTab('conversations'); }}>{t('ask.conversations')}</button>
             </div>
+          )}
+          {surface === 'settings' && (
+            <p className="mb-2 text-xs text-mute" data-testid="ask-settings-explain-only">
+              {t('ask.settings_explain_only', { defaultValue: 'In Settings, Ask explains only — it creates no draft and changes nothing.' })}
+            </p>
           )}
           {tab === 'conversations' && experience.connect && connect.data?.enabled === true ? (
             <div className="flex min-h-0 flex-col" data-testid="ask-connect-conversations">
               <AskPanel />
             </div>
           ) : (
-            <AskExperience context={context} compact />
+            <AskExperienceView key={seed ? `seed-${seed.nonce}` : 'panel'} context={context} initialQuestion={seed?.question} compact />
           )}
         </div>
       )}
@@ -147,16 +245,60 @@ export function AskButton() {
   );
 }
 
+/** The restricted mobile/Connect/field navigation entry: a bottom-tab-bar
+ * cell, or a menu-drawer row while no tab bar shows (the shell renders one
+ * or the other, never both). It opens the same one panel as a bottom sheet;
+ * there is no floating entry. */
+export function AskNavEntry({ variant }: { variant: 'tabbar' | 'drawer' }) {
+  const { t } = useTranslation();
+  const loc = useLocation();
+  const { visible, experience, surface } = useAskGate();
+  const presence = useAskPresence();
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const h = () => setKeyboardOpen(window.innerHeight - vv.height > 150);
+    vv.addEventListener('resize', h);
+    return () => vv.removeEventListener('resize', h);
+  }, []);
+  // The personal mobile-entry preference governs this restricted navigation
+  // entry (never a floating button); hidden, an excluded surface or an open
+  // keyboard hides it.
+  if (!visible || !experience.mobile_entry || presence.show !== 'full'
+    || presence.mobileEntry === 'hidden' || isAskExcluded(presence, surface)
+    || (variant === 'tabbar' && keyboardOpen)) return null;
+  const open = () => openAsk({ surface, screen: loc.pathname });
+  if (variant === 'drawer') {
+    return (
+      <button type="button" className="btn m-2 min-h-11 justify-start md:hidden" data-testid="ask-drawer-entry"
+        aria-label={t('ask.title')} onClick={open}>
+        <Sparkles size={16} aria-hidden />{t('ask.title')}
+      </button>
+    );
+  }
+  return (
+    <button type="button" data-testid="ask-tabbar-entry" aria-label={t('ask.title')}
+      className="flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-xs text-mute md:hidden"
+      onClick={open}>
+      <Sparkles size={20} aria-hidden /><span className="truncate">{t('ask.title')}</span>
+    </button>
+  );
+}
+
 /**
- * The contextual Ask bar (QAL-04/17): one clearly labelled entry on reports,
- * records, tables, centres and Connect screens, carrying the visible screen
- * context (and any selection a page announces through `ask:selection`).
- * It sits in normal flow above the page, so it never covers work.
+ * The contextual Ask bar (QAL-04/17): one clearly labelled in-flow entry on
+ * reports, records, tables, centres and Connect screens, carrying the visible
+ * screen context (and any selection a page announces through
+ * `ask:selection`). It sits in normal flow above the page, so it never
+ * covers work, and the same visibility gate (show/excluded surfaces) and
+ * per-surface switches govern it.
  */
 export function AskContextBar() {
   const { t } = useTranslation();
   const loc = useLocation();
-  const features = useAskFeatures();
+  const { visible, experience, surface } = useAskGate();
+  const presence = useAskPresence();
   const [sel, setSel] = useState<{ path: string; selection: AskContext['selection'] }>({ path: '', selection: [] });
   useEffect(() => {
     const h = (e: Event) => setSel({ path: window.location.pathname, selection: (e as CustomEvent<AskContext['selection']>).detail ?? [] });
@@ -164,22 +306,13 @@ export function AskContextBar() {
     return () => window.removeEventListener('ask:selection', h);
   }, []);
   const selection = sel.path === loc.pathname ? sel.selection : [];
-  const experience = normalizeAskExperience(
-    (features.data as { experience?: Parameters<typeof normalizeAskExperience>[0] } | undefined)?.experience,
-  );
-  const surface = askSurfaceFor(loc.pathname);
-  const surfaceOn = (experience as unknown as Record<string, boolean>)[surface] !== false;
-  const [presence, setPresence] = useState<AskPresencePrefs>(() => loadAskPresence());
-  useEffect(() => {
-    const h = () => setPresence(loadAskPresence());
-    window.addEventListener('ask:presence', h);
-    return () => window.removeEventListener('ask:presence', h);
-  }, []);
-  if (features.data?.enabled !== true || !experience.contextual || !surfaceOn) return null;
+  const surfaceOn = (experience as unknown as Record<string, unknown>)[surface] !== false;
+  if (!visible || !experience.contextual || !surfaceOn) return null;
   if (presence.show === 'commands' || isAskExcluded(presence, surface)) return null;
   if (loc.pathname.startsWith('/ask') || loc.pathname.startsWith('/login')) return null;
   return (
     <div className="mb-3 flex flex-wrap items-center gap-2" data-testid="ask-contextual-bar">
+      <PmiReportAskChip pathname={loc.pathname} />
       <button
         type="button"
         className="btn min-h-11"

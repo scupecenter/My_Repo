@@ -10,7 +10,9 @@ const EXCLUDED: Record<string, string> = {
   'components/AnnotatePhoto.tsx': 'arrows and circles drawn on a photo in a short in-memory step with explicit Use and Cancel buttons; nothing typed, redrawn in seconds (follow-up if wanted)',
   'pages/settings/SiteMasterColumns.tsx': 'row selector for a FormDialog',
   'components/FieldRegistersPanel.tsx': 'the Field mode entry form: a short step on a narrow screen with explicit Queue and Cancel buttons; the entry is queued on the device, nothing is typed into a long-lived draft',
+  'pages/Field.tsx': 'the Field mode register entry/edit form: a short step on a narrow screen with explicit Queue and Cancel buttons; the entry is queued on the device, nothing is typed into a long-lived draft',
   'pages/DailyPlan.tsx': 'row selector for a FormDialog',
+  'pages/PortfolioDetail.tsx': 'the edit state only opens the edit FormDialog, which guards its own typed input',
   'pages/TemplateMapping.tsx': 'row selector for a FormDialog',
   'pages/StaffRegistry.tsx': 'row selector and filters for FormDialogs (add, edit); the form drafts live inside the dialogs, which are guarded',
   'pages/Warehouse.tsx': 'row selector for a FormDialog; the cell editing state is the single-cell edit below',
@@ -33,7 +35,9 @@ const EXCLUDED: Record<string, string> = {
   'pages/settings/EntityKindsSettings.tsx': 'the draft seeds a FormDialog, which guards its own typed input',
   'pages/settings/LinkTypesSettings.tsx': 'the draft seeds a FormDialog, which guards its own typed input',
   'pages/settings/FileSourcesSettings.tsx': 'the draft seeds a FormDialog, which guards its own typed input',
+  'pages/KnowledgeBase.tsx': 'the edit flag opens the article editor, a FormDialog, which guards its own typed input',
   'pages/settings/RecycleBin.tsx': 'row selector for a FormDialog',
+  'components/VoiceNotes.tsx': 'a recording is a take the person keeps or discards with its own buttons, and the transcript is an inline field with its own Save and Cancel',
   'pages/settings/FinanceReadersPanel.tsx': 'the draft seeds a FormDialog, which guards its own typed input',
   'pages/settings/SettingsRegistry.tsx': 'the edit state is typed into a FormDialog, which guards its own typed input; the search and scope fields are view state',
   'pages/settings/ScopedSettings.tsx': 'the edit state holds the row typed into a FormDialog, which guards its own typed input; nothing else is drafted on the page (the scope tab and owner field are view state)',
@@ -69,3 +73,4 @@ describe('unsaved-changes guard coverage (Decision 11)', () => {
     expect(stale).toEqual([]);
   });
 });
+

@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
-import ExcelJS from 'exceljs';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
@@ -10,9 +9,8 @@ import { parseIfMatch } from '../common/etag';
 import { ProblemException, problems } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { DATA_SHEET, TPL_SHEET } from '../templates/templates.service';
+import { runTemplateImport, type ImportProfile } from '../imports/import-runner';
 import { importMaxRows, type UploadedFile } from '../templates/upload.interceptor';
-import { guardXlsx } from '../templates/xlsx-guard';
 
 type Json = Record<string, unknown>;
 const text = (n: number) => z.string().trim().max(n);
@@ -120,70 +118,37 @@ export class CompanyOnboardingService {
   /** The xlsx of one of the three company templates (TPL-COMPANY-CONTACTS, -DOCUMENTS, -ONBOARDING), applied at once; one refused row refuses the file. */
   async importTemplate(auth: AuthContext, file: UploadedFile | undefined, requestId: string | undefined): Promise<Json> {
     await this.canWrite();
-    if (!file || file.size === 0) throw problems.validation([{ path: '/file', code: 'required', message: 'Send the filled company template as the form field "file".' }]);
-    const fileName = (file.originalname ?? '').slice(0, 200);
-    const reject = async (code: string, detail: string, ctx: Record<string, unknown> = {}): Promise<never> => {
-      await this.syslog.write('warn', `company import rejected: ${code}`, { reason: code, detail, file_name: fileName, ...ctx }, auth.user.id, requestId, 'company-import');
-      throw new ProblemException(422, 'template_rejected', { detail, extra: { reason: code }, commit: true });
+    const profile: ImportProfile<Json, CompanyImportOut> = {
+      source: 'company-import',
+      label: 'company import',
+      messages: {
+        fileRequired: 'Send the filled company template as the form field "file".',
+        guardFallback: 'The file is not accepted: upload a company template (.xlsx).',
+        tplMissing: 'This file is not a Sham PMIS template: the hidden _tpl sheet is missing. Download the template from the Data hub.',
+        wrongTemplate: (id) => `This file is not a company template; it names ${id || 'no template'}.`,
+        unknownOrInactive: 'This template is not in use.',
+        outdated: (v, cur, id) => `This file was made from version ${v} of ${id}; the current version is ${cur}. Download the template again.`,
+        tooManyRows: (max) => `At most ${max} rows per file.`,
+        noRows: 'The Data sheet has no row.',
+      },
+      dateCells: true,
+      accepts: (id) => Boolean(COMPANY_TEMPLATES[id]),
+      parseRow: (cells, line, cols) => {
+        const row: Json = { line };
+        cols.forEach((c, i) => { row[c.code ?? ''] = cells[i]; });
+        return row;
+      },
+      apply: async (rows, meta) => {
+        const kind = COMPANY_TEMPLATES[meta.template_id];
+        const m = { file_name: meta.file_name, template_version: meta.template_version };
+        return (await this.door(Prisma.sql`SELECT company_import_rows(${kind}::text, ${JSON.stringify(rows)}::jsonb, ${JSON.stringify(m)}::jsonb) AS r`)) as CompanyImportOut;
+      },
+      successMessage: 'company template imported',
+      successContext: (out, m) => ({ import_id: out.id, ...out, template_id: m.template_id, version: m.version }),
     };
-    const guard = guardXlsx(file.originalname ?? '', file.buffer);
-    if (!guard.ok) return reject(guard.reason ?? 'not_xlsx', guard.detail ?? 'The file is not accepted: upload a company template (.xlsx).');
-    const wb = new ExcelJS.Workbook();
-    try {
-      await wb.xlsx.load(file.buffer as unknown as ExcelJS.Buffer);
-    } catch {
-      return reject('not_xlsx', 'The file is not a valid .xlsx workbook.');
-    }
-    const cellText = (cell: ExcelJS.Cell): string => {
-      const v = cell.value;
-      if (v instanceof Date) return v.toISOString().slice(0, 10);
-      return (cell.text ?? '').toString().trim();
-    };
-    const tpl = wb.getWorksheet(TPL_SHEET);
-    if (!tpl) return reject('tpl_missing', 'This file is not a Sham PMIS template: the hidden _tpl sheet is missing. Download the template from the Data hub.');
-    const kv = new Map<string, string>();
-    tpl.eachRow((row) => {
-      const k = cellText(row.getCell(1));
-      if (k) kv.set(k, cellText(row.getCell(2)));
-    });
-    const templateId = (kv.get('template_id') ?? '').slice(0, 60);
-    const versionText = (kv.get('version') ?? '').slice(0, 12);
-    const kind = COMPANY_TEMPLATES[templateId];
-    if (!kind || !/^[0-9]{1,6}$/.test(versionText)) {
-      return reject('wrong_template', `This file is not a company template; it names ${templateId || 'no template'}.`, { template_id: templateId });
-    }
-    const cur = await this.db.tx.$queryRaw<{ current_version: number; columns: { code: string; header: string }[] }[]>(Prisma.sql`
-      SELECT d.current_version, v.columns FROM template_definitions d
-      JOIN template_versions v ON v.template_def_id = d.id AND v.is_current
-      WHERE d.template_id = ${templateId} AND d.is_active`);
-    if (!cur[0]) return reject('template_unknown_or_inactive', 'This template is not in use.');
-    const version = Number(versionText);
-    if (version !== cur[0].current_version) {
-      return reject('outdated_version', `This file was made from version ${version} of ${templateId}; the current version is ${cur[0].current_version}. Download the template again.`,
-        { version, current_version: cur[0].current_version });
-    }
-    const data = wb.getWorksheet(DATA_SHEET);
-    if (!data) return reject('checksum_mismatch', 'The Data sheet is missing.');
-    const cols = cur[0].columns;
-    const head = data.getRow(1);
-    if (cols.some((c, i) => cellText(head.getCell(i + 1)) !== c.header)) {
-      return reject('checksum_mismatch', 'The header row of the file was changed. Use the template as it was issued, without adding, moving or renaming columns.');
-    }
-    const rows: Json[] = [];
-    for (let r = 2; r <= data.rowCount; r++) {
-      const cells = cols.map((_, i) => cellText(data.getRow(r).getCell(i + 1)));
-      if (cells.every((v) => v === '')) continue;
-      if (rows.length >= importMaxRows()) return reject('size_or_rows_exceeded', `At most ${importMaxRows()} rows per file.`);
-      const row: Json = { line: r };
-      cols.forEach((c, i) => { row[c.code] = cells[i]; });
-      rows.push(row);
-    }
-    if (rows.length === 0) throw problems.validation([{ path: '/file', code: 'empty', message: 'The Data sheet has no row.' }]);
-    const meta = { file_name: fileName, template_version: version };
-    const out = (await this.door(Prisma.sql`SELECT company_import_rows(${kind}::text, ${JSON.stringify(rows)}::jsonb, ${JSON.stringify(meta)}::jsonb) AS r`)) as {
-      id: string; rows: number; added: number; updated: number; unchanged: number;
-    };
-    await this.syslog.write('info', 'company template imported', { import_id: out.id, ...out, template_id: templateId, version }, auth.user.id, requestId, 'company-import');
-    return { ...out, template_id: templateId, template_version: version, source: 'template', file_name: fileName, status: 'applied' };
+    const run = await runTemplateImport({ db: this.db, syslog: this.syslog }, profile, { file, userId: auth.user.id, requestId, ctx: undefined });
+    return { ...run.out, template_id: run.templateId, template_version: run.version, source: 'template', file_name: run.fileName, status: 'applied' };
   }
 }
+
+interface CompanyImportOut { id: string; rows: number; added: number; updated: number; unchanged: number }

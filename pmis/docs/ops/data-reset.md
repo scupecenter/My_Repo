@@ -362,6 +362,13 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 
 | Table | Decision | Reason |
 |---|---|---|
+| report_source_stats | Cached source freshness/quality metrics (migration 10321); report governance configuration, kept. |
+| report_certifications | Certified reports and their terms (migration 10321); kept. |
+| report_certification_log | Certification history (migration 10321); kept. |
+| report_lineage_snapshots | Lineage snapshot per report run (migration 10321); kept. |
+| report_definition_versions | Report definition versions and approval state (migration 11711); kept. |
+| report_definition_version_log | Definition version history (migration 11711); kept. |
+| report_source_quality_history | Source quality history for the monitor (migration 11711); kept. |
 | workflow_definitions | KEEP | Workflow versions. |
 | marketplace_releases | KEEP | FT-32 PART 2 (9401): release records (fingerprint, scan, compatibility, snapshot) are audit evidence. |
 | marketplace_requests | KEEP | FT-32 PART 2 (9402): request, decision and apply history is audit evidence. |
@@ -405,15 +412,25 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | approval_quorum_policies | KEEP | Approval quorum policies (N-of-M, parallel branches, value bands; migration 9120): configuration, like the SLA rules. |
 | vendor_sla_rules | KEEP | Contractor/vendor SLA rules (migration 9120): configuration; the parties they name are master data and stay. |
 | alert_rules | KEEP | If/then alert rules (configuration, 0342). |
+| report_delivery_subscriptions | KEEP | Delivery subscriptions (migration 11712): a subscriber's own cadence, format, channel, digest and saved-layout descriptor for a report, design or pack. Door table; hidden, never deleted. |
 | register_link_fills | KEEP | Link fill rules (0772): which field of an approved record fills the empty field of the record it links to. Configuration, seeded empty. |
 | job_registry | KEEP | The named ticks of the scheduler loop (1097): configuration, a tick is switched off and never deleted. |
 | link_triggers | KEEP | Cross-module link triggers (0629): configuration, one row per link field and rule. |
 | automation_flows | KEEP | Automation rules (configuration, 4297): one rule = trigger + conditions + actions, a Settings row a System Admin manages; rules start OFF. |
 | ai_provider | KEEP | AI foundation (1661): the encrypted provider keys, one row per provider (local, external). |
 | ai_calls | KEEP | AI foundation (1661): the per-use audit of AI calls (who, feature, provider and model actually used, byte counts, status; prompt text only while keep_text is on). Door table, written only by ai_call_begin()/ai_call_finish(); rows older than ai.config retention_days are deleted by the daily sweep ai_retention (1662). |
+| ai_feedback | KEEP | AI governance (9937): one up/down rating per user per AI call, only while governance.feedback is on. |
+| ai_eval_runs | KEEP | AI governance (9937): recorded golden-set evaluation runs gating model/prompt activation. |
+| ai_eval_reviews | KEEP | AI governance (9937): borderline evaluation failures queued for human review. |
+| ai_saved_answers | KEEP | Saved AI answers (migration 9589): the title, question, answer and cited records a person chose to keep as a report. Definer-only, read and written through ai_answer_* doors for the owner; kept by a reset like ai_calls. |
+| ai_write_keys | KEEP | AI write (2020): the encrypted write token, one row per scope (draft_records, comments, status_moves, documents). |
+| ai_write_requests | KEEP | AI write (2020): the audit of every AI write proposal and its outcome (who, scope, kind, target, payload, dry-run, approval, result). Door table, written only by the ai_write_* doors. |
+| ai_governance_reviews | KEEP | AI write governance (9661): one row per monthly governance review (what was checked, by whom, the findings). Door table, written only by governance_review_mark(); never deleted by the product and exempt from the retention sweep. |
 | audit_log_archive | KEEP | Audit log retention (1844): the exported prefix of the audit log past its retention window (compliance archive); append-only, written only by log_purge_audit_log, read through audit_archive_read (System Admin, audited). |
 | register_links | KEEP | Declared links between registers (configuration, 0409): one row per link field. |
 | alert_rule_fires | LOG | Alert-rule firing journal: one row per rule, period and target (0342). |
+| initiation_ai_drafts | LOG | Saved initiation AI drafts (migration 12223); they follow their project/initiation card and are never official records. |
+| report_alert_hits | LOG | Report and PMO alert hits (migration 0900): one row per fired alert mode, rule, target and period, with its channels, recipients and status. |
 | sla_master_columns | KEEP | SLA to Master column map (reference). |
 | sla_e2e_bounds | KEEP | The three fixed end-to-end CW bounds E2E-B1 / B2 / B3 (D40, 5080): configuration. |
 | sla_e2e_state | KEEP | Version of the end-to-end CW bounds (5080): configuration. |
@@ -456,6 +473,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | nav_item_catalogue | KEEP | Menu keys. |
 | master_columns | KEEP | Master columns. |
 | master_header_aliases | KEEP | Accepted Master header aliases. |
+| import_column_mappings | KEEP | Learned import column mappings per profile (migration 10960, classified by 10961): header-to-field configuration with confirmation counts, no site or record data; kept like the accepted Master header aliases so imports keep mapping themselves after a reset. |
 | regions | KEEP | Regions (seed). |
 | projects | KEEP | Projects (2640 seed `program`): configuration, row-level security on and forced; the carrier of the project access scope. |
 | pmo_portfolios | KEEP | PMO portfolios (9643): portfolio configuration, kept with the projects. |
@@ -471,6 +489,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | pmo_metric_inputs | KEEP | PMO metric inputs (9645): dictionary configuration, kept with pmo_metric_definitions. |
 | pmo_metric_values | DELETE | PMO computed metric values (9645): snapshots, removed with the sites part. |
 | pmo_benefit_goal_links | DELETE | PMO benefit-to-goal links (9646): operational records. |
+| pmo_workforce_plan | DELETE | PMO workforce plan rows by skill and period (11621): operational records. |
+| pmo_reprioritization_decision | DELETE | PMO dynamic reprioritization decisions (11621): operational records. |
 | pmo_stage_gate_definitions | KEEP | PMO stage gate definitions (9795): governance configuration. |
 | pmo_stage_gate_decisions | KEEP | PMO stage gate decisions (9795): decision audit trail. |
 | pmo_maturity_levels | KEEP | PMO maturity ladder levels (9795): configuration. |
@@ -523,6 +543,9 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | project_members | KEEP | Project membership (7226): which user belongs to which project; kept with projects. |
 | project_portfolios | KEEP | Portfolios (9343): configuration; kept in the keep list of data_reset_plan(). |
 | project_portfolio_projects | KEEP | The projects of a portfolio (9343): kept with project_portfolios. |
+| kb_articles | KEEP | Knowledge base articles (N-135, migration 2730): curated SOP/wiki content, kept by a reset. |
+| kb_article_revisions | KEEP | Knowledge base article revisions (N-135, migration 2730): the version history of every article, kept by a reset. |
+| kb_article_files | KEEP | Knowledge base article file links (N-135, migration 2730): the files attached to articles, kept by a reset. |
 
 ### Master data of companies, between users, preferences (KEEP)
 
@@ -540,6 +563,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | message_participants | KEEP | Thread participants. |
 | message_attachments | KEEP | Message attachment records: name, type, size, uploader (2100, written only through the message doors). |
 | message_links | KEEP | Links from a message to a site, register or record (2100). |
+| message_task_proposals | KEEP | Task proposals made from a message thread (2895): conversation records, kept with the messages. |
 | message_versions | KEEP | Earlier versions of an edited message (2100). |
 | message_reads | KEEP | Per-user read marks of a message (2100). |
 | message_thread_prefs | KEEP | Per-user thread mute and mute-until (2110). |
@@ -571,6 +595,9 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | announcement_responses | KEEP | Answers (append-only). |
 | email_in_drafts | KEEP | Inbound mail staged for review (0901). Discarding one is a review decision, not a reset. |
 | saved_views | KEEP | Saved views (user preferences). |
+| portfolios | KEEP | FT-02 (migration 4253): named groupings of sites for leadership roll-up; owned by users, who are deactivated, never deleted. |
+| portfolio_sites | KEEP | FT-02 (migration 4253): the sites of a portfolio with their priority and owner; a row still goes with its site by the cascade. |
+| portfolio_status_updates | KEEP | FT-02 (migration 4253): weekly status updates posted on a portfolio (audit evidence). |
 | intake_forms | KEEP | Public intake forms (configuration, token stored as a hash; 0730). |
 | intake_submissions | KEEP | Public intake submissions log (sender hash, reporter name and contact; 0730). |
 | home_view_pins | KEEP | Saved views pinned as home dashboard cards (personal display preference, 0344). |
@@ -602,10 +629,17 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | status_updates | KEEP | Weekly status updates by region or team (append-only by design, never removed); see Open. |
 | data_reset_requests | KEEP | The requests of the Settings reset (migration 0146): who asked, who approved, who ran, the backup, the result. Evidence, never deleted. |
 | data_reset_request_files | KEEP | The files of each Settings reset and where they went (moved, missing, refused). Evidence, never deleted. |
+| client_error_reports | KEEP | The client error receiver store (migration 9113): sanitised reports from signed-in sessions, fingerprinted and counted for the threshold alerts. Operational evidence, never deleted. |
+| client_error_alerts | KEEP | The deduplicated client error alerts and their acknowledgements (migration 9113). Operational evidence, never deleted. |
+| api_perf_samples | KEEP | Server-side API performance samples (migration 9612): safe labels only (method, route template, status class, timings, query counts). Operational evidence, purged by its own retention job. |
+| api_perf_alerts | KEEP | Aggregated API performance alerts and their acknowledgements (migration 9612): regression, N+1 and query-budget breaches. Operational evidence, never deleted while open. |
 | inbound_requests | KEEP | Received inbound pushes and their retry state (append-only). |
 | legal_holds | KEEP | The legal holds of Documents (migration 1370): who placed and who released each hold, when and why. Evidence, never deleted by a reset. While any hold is active a real reset is refused (a dry run is not). Written only by the definer doors `legal_hold_place` and `legal_hold_release`. |
 | inbound_proposals | KEEP | Inbound intake proposals log (4085, append-only). |
 | inbound_files | KEEP | Held inbound files log (4086, append-only). |
+| data_quality_snapshots | KEEP | Daily Data quality board snapshots (migration 10521): one count per check per day, append-only derived history; a reset never deletes them. |
+| data_quality_alerts | KEEP | Data quality threshold alerts (migration 10521): append-only alert history, like security_alerts. |
+| data_quality_anomalies | KEEP | Data quality anomaly history (migration 10522): append-only, like security_alerts. |
 
 ### MIXED
 
@@ -645,6 +679,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | task_level_voters | Task level votes. |
 | task_checklist_items | Checklist items of a task; they go with their task (0887). |
 | attendance_entries, attendance_adjustments | Clock-in and clock-out punches with GPS and their audited adjustments (M4, migration 9416); they go with their site. |
+| voice_notes | Voice notes on a site, a task or a snag, with their stored audio objects (M-voice, migration 2520); they go with their site. |
 | time_entries | Timesheet minutes per person, task and day (migration 1452); they go with their task. |
 | timesheet_weeks | Submitted timesheet weeks (migration 1452); deleted with the sites part. |
 | task_delay_periods | Delay periods (TRUNCATE, see Guards). |
@@ -658,14 +693,29 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | site_weather | The weather forecast cache per site (migrations 2770, 5067): a copy of public forecast data, deleted with the sites part. |
 | site_drafts | Proposed sites. |
 | baseline_versions | Baseline plan versions (the project plan; no seed). |
+| pmo_structure_nodes | Deleted with the sites part | The OBS/CBS/RBS/WPS structure trees per site (9921). |
+| pmo_wbs_raci | Deleted with the sites part | The RACI assignments of the WBS nodes (9921). |
+| pmo_control_accounts | Deleted with the sites part | The WBS control accounts per site (9921). |
+| launch_waves | Launch waves (migration 10946); project data, deleted with the sites part. |
+| launch_wave_sites | Sites of a launch wave (migration 10946); deleted with the sites part, before its wave. |
+| material_readiness | Material readiness by site and wave (migration 10946); deleted with the sites part. |
+| plan_scenarios | Plan scenarios, compare and promote (migration 10946); deleted with the sites part. |
 | search_index_entries | Search index entries; deleted with the sites part. |
 | score_history | Score evaluations; deleted with the sites part. |
 | attachments | Attachment records; deleted with the sites part. |
 | attachment_downloads | Attachment download register; deleted with the sites part. |
 | label_drafts | Arabic label draft queue (migration 10970); deleted with the sites part. |
 | baseline_entries | Baseline dates per site. |
+| report_alert_pending | The report alert pending clock (migration 0900): when a condition first held, per rule and target; deleted with the sites part. |
 | plan_freezes | Frozen plans (a named copy of the baseline dates). |
 | plan_freeze_rows | The frozen baseline dates per site and milestone. |
+| pmo_wbs_dependencies | WBS dependencies between work packages. |
+| pmo_wbs_nodes | WBS work packages per site. |
+| pmo_schedule_runs | WBS schedule simulation runs (journal only). |
+| pmo_allocations | Dated allocations (migration 9669); they follow their site. |
+| pmo_allocation_simulations | Saved allocation simulations (migration 9669); they follow their region. |
+| pmo_allocation_simulation_items | The proposals of a saved allocation simulation (migration 9669); they follow their simulation. |
+| pmo_qualification_exemptions | Approved qualification waivers (migration 9669); they follow their person. |
 | change_requests | Change Control. |
 | rf_design_records | RF & Design register. |
 | acquisition_candidates | Acquisition register. |
@@ -804,3 +854,4 @@ The approval does not open the run at once. Settings > Data > Data reset has a s
 ## Custom registers (migration 0592)
 
 The records of the custom registers (keys `custom_...`) are one part, `custom_registers`. Their definitions and columns are settings and stay.
+- pmo_board_packs (11722) are records: DELETE with project data; reports.board_pack setting KEEP.

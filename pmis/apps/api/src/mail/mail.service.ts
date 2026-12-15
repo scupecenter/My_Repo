@@ -13,6 +13,8 @@ import { applyContext, jobContext } from '../logs/context';
 import { JobRunsService } from '../logs/job-runs.service';
 import { gated } from '../jobs/job-gate';
 import { SmtpError, smtpSend } from './smtp';
+import { renderTemplate } from '../template-engine/template-engine';
+import { getTransport, saveTransport } from '../common/transport-settings';
 
 /** One mail. `kind` is a lower-case code (for example `identity.email_verify`); `security_alert` is reserved for the database. */
 export interface MailMessage {
@@ -143,7 +145,8 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy {
       return { outcome: 'logged', error: null, messageId: null };
     }
     try {
-      const text = m.body_text.split('{{app_url}}').join(this.config.appBaseUrl ?? '');
+      // One template/form engine (10900): {{app_url}} and the shared placeholder grammar; unknown placeholders stay as written.
+      const text = renderTemplate(m.body_text, { app_url: this.config.appBaseUrl ?? '' }, { mode: 'text', missing: 'keep' });
       const r = await smtpSend(this.cfg, { to: m.to_address, subject: m.subject, text, kind: m.kind, messageId: `${m.id}@${this.cfg.fromAddress.split('@')[1] ?? 'sham'}` });
       return { outcome: 'sent', error: null, messageId: r.messageId };
     } catch (e) {
@@ -184,6 +187,10 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy {
       last_error: (s.last_error as string | null) ?? null,
     };
   }
+
+  /** The sealed dormant SMTP store (migration 12225): entered in Settings, OFF by default, never activates mail. */
+  transport() { return getTransport(this.db, 'smtp'); }
+  saveTransport(raw: unknown) { return saveTransport(this.db, this.config, 'smtp', raw); }
 
   /** Sends a test mail to the caller now, inside the request, and answers the outcome (System Admin; audited). */
   async test(auth: AuthContext) {

@@ -6,7 +6,10 @@ import {
   normalizeAskExperience, normalizeAskExtensions, useAsk, useAskExtension, useAskFeatures,
   type AskAnswerBundle, type AskContext, type AskExtensions, type AskQuickAction, type AskTurn,
 } from '@/api/ask';
+import { useAiSaveAnswer, useAiState, type AiSavedAnswer } from '@/api/ai';
+import { API_BASE } from '@/api/client';
 import { errText } from '@/components/FormDialog';
+import { useVoiceConfig } from '@/api/voice';
 
 /**
  * The ONE Ask experience (9939, ASK/QAL/MOB): multi-turn conversation with a
@@ -24,8 +27,9 @@ interface Turn { question: string; answer: AskAnswerBundle }
 type SpeechRecognitionLike = {
   lang: string;
   interimResults: boolean;
-  onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+  onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string; confidence?: number }> & { isFinal?: boolean }> }) => void) | null;
   onend: (() => void) | null;
+  onerror: (() => void) | null;
   start: () => void;
   stop: () => void;
 };
@@ -56,6 +60,9 @@ export function AskExperience({
   const [mode, setMode] = useState<'ask' | 'draft' | 'rewrite' | 'summarize' | 'translate'>('ask');
   const [writingText, setWritingText] = useState('');
   const [listening, setListening] = useState(false);
+  const [interim, setInterim] = useState('');
+  const [voiceNote, setVoiceNote] = useState<string | null>(null);
+  const voiceCfg = useVoiceConfig();
   const [speaking, setSpeaking] = useState(false);
   const [feedbackDone, setFeedbackDone] = useState<string | null>(null);
   const recRef = useRef<SpeechRecognitionLike | null>(null);
@@ -118,16 +125,45 @@ export function AskExperience({
     } else if (a.action === 'writing') setMode('draft');
   };
 
+  // AI-14: one voice configuration (voice.config) governs dictation and read-aloud here too.
+  // Fail-closed: while the config is off, the emergency stop is on, the capability flag is off, or
+  // the configured provider is not the browser recogniser, nothing is recognised, stored or sent;
+  // the browser recogniser may send audio to the browser vendor's service, and the raw-retention
+  // note under the composer says so. Dictated text stays editable and is never sent by itself.
+  const vc = voiceCfg.data;
+  const voiceLang = vc?.language === 'ar' ? (vc.dialect || 'ar-LY') : vc?.language === 'en' ? 'en-GB' : i18n.language === 'ar' ? (vc?.dialect || 'ar-LY') : 'en-GB';
+  const dictationOn = extensions.voice.enabled && extensions.voice.input
+    && vc?.enabled === true && vc.dictation_enabled && !vc.emergency_stop && vc.provider === 'browser';
+  const dictationBlocked = extensions.voice.enabled && extensions.voice.input
+    && vc?.enabled === true && vc.dictation_enabled && !vc.emergency_stop && vc.provider !== 'browser';
+  const readAloudOn = extensions.voice.enabled && extensions.voice.output
+    && vc?.enabled === true && vc.tts_enabled && !vc.emergency_stop;
   const startListening = () => {
     const rec = recognition();
-    if (!rec) return;
-    rec.lang = i18n.language === 'ar' ? 'ar' : 'en';
-    rec.interimResults = false;
+    if (!rec) { setVoiceNote(t('voice.dictation_unsupported')); return; }
+    setVoiceNote(null);
+    setInterim('');
+    rec.lang = voiceLang;
+    rec.interimResults = true;
     rec.onresult = (e) => {
-      const text = e.results[0]?.[0]?.transcript ?? '';
-      if (text) setQ((prev) => (prev ? `${prev} ${text}` : text));
+      let interimText = '';
+      for (let i = 0; i < e.results.length; i += 1) {
+        const alt = e.results[i]?.[0];
+        if (!alt?.transcript) continue;
+        if (e.results[i]?.isFinal) {
+          const text = alt.transcript;
+          setQ((prev) => (prev ? `${prev} ${text}` : text));
+          if (typeof alt.confidence === 'number' && alt.confidence > 0 && alt.confidence < 0.6) {
+            setVoiceNote(t('voice.low_confidence'));
+          }
+        } else {
+          interimText += alt.transcript;
+        }
+      }
+      setInterim(interimText);
     };
-    rec.onend = () => setListening(false);
+    rec.onend = () => { setListening(false); setInterim(''); };
+    rec.onerror = () => { setListening(false); setInterim(''); setVoiceNote(t('voice.mic_denied')); };
     recRef.current = rec;
     setListening(true);
     rec.start();
@@ -137,8 +173,10 @@ export function AskExperience({
     if (!('speechSynthesis' in window)) return;
     window.speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
-    u.lang = i18n.language === 'ar' ? 'ar' : 'en';
+    u.lang = voiceLang;
+    u.rate = Math.min(1.5, Math.max(0.75, vc?.tts_rate ?? 1));
     u.onend = () => setSpeaking(false);
+    u.onerror = () => setSpeaking(false);
     setSpeaking(true);
     window.speechSynthesis.speak(u);
   };
@@ -154,7 +192,6 @@ export function AskExperience({
     );
   }
 
-  const voiceOn = extensions.voice.enabled;
   const writingOn = extensions.writing.enabled;
 
   return (
@@ -192,6 +229,7 @@ export function AskExperience({
           <div key={i} className="space-y-2" data-testid={`ask-turn-${i}`}>
             <p className="ms-auto max-w-[85%] rounded bg-card2 p-2 text-sm" data-testid={`ask-turn-q-${i}`}>{turn.question}</p>
             <AnswerBundle
+              question={turn.question}
               answer={turn.answer}
               onClarify={send}
               onQuick={quick}
@@ -305,7 +343,7 @@ export function AskExperience({
               onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); send(q); } }}
             />
           </label>
-          {voiceOn && extensions.voice.input && (
+          {dictationOn && (
             <button
               type="button"
               className="btn min-h-11 min-w-11"
@@ -318,7 +356,7 @@ export function AskExperience({
               {listening ? <Square size={14} aria-hidden /> : <Mic size={14} aria-hidden />}
             </button>
           )}
-          {voiceOn && extensions.voice.output && last?.text && (
+          {readAloudOn && last?.text && (
             <button
               type="button"
               className="btn min-h-11 min-w-11"
@@ -342,6 +380,18 @@ export function AskExperience({
           </button>
         </div>
       )}
+      {listening && (
+        <p role="status" className="text-xs text-mute" data-testid="ask-voice-listening">
+          {t('voice.recording')}{interim ? ` - ${interim}` : ''}
+        </p>
+      )}
+      {dictationOn && (
+        <p className="text-xs text-mute" data-testid="ask-voice-raw-note">
+          {(vc?.raw_retention_days ?? 0) === 0 ? t('voice.raw_zero_note') : t('voice.raw_kept_note', { n: vc?.raw_retention_days ?? 0 })}
+        </p>
+      )}
+      {dictationBlocked && <p role="status" className="text-xs text-mute" data-testid="ask-voice-provider-unavailable">{t('voice.provider_unavailable')}</p>}
+      {voiceNote && <p role="alert" className="text-xs text-lateInk" data-testid="ask-voice-note">{voiceNote}</p>}
       {ask.isError && <p role="alert" className="text-sm text-lateInk" data-testid="ask-error">{errText(ask.error, t)}</p>}
       {extOut && (
         <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded bg-panel p-2 text-xs" data-testid="ask-ext-output">{extOut}</pre>
@@ -351,12 +401,14 @@ export function AskExperience({
 }
 
 function AnswerBundle({
+  question,
   answer,
   onClarify,
   onQuick,
   onConfirm,
   confirmPending,
 }: {
+  question: string;
   answer: AskAnswerBundle;
   onClarify: (q: string) => void;
   onQuick: (a: AskQuickAction) => void;
@@ -365,6 +417,17 @@ function AnswerBundle({
 }) {
   const { t, i18n } = useTranslation();
   const a = answer as AskAnswerBundle & Record<string, unknown>;
+  const aiState = useAiState();
+  const save = useAiSaveAnswer();
+  const [saved, setSaved] = useState<AiSavedAnswer | null>(null);
+  // Save an AI answer as a report (0.15.9589) inside the ONE Ask experience:
+  // shown only in the read_write AI mode behind the single Ask gate (ai view
+  // role in membership scope); the server door re-checks the right, re-reads
+  // every cited record as the caller, and writes owner-only with an audit row.
+  const answerText = answer.narrative ?? answer.text ?? '';
+  const saveSources = ((answer as { sources?: { entity: string; id: string; display: string }[] }).sources ?? [])
+    .filter((s) => ['register-record', 'task', 'document', 'company', 'warehouse-item'].includes(s.entity))
+    .map((s) => ({ entity: s.entity, id: s.id, display: s.display.slice(0, 300) }));
   const maxChart = Math.max(1, ...(answer.chart?.series.map((s) => s.value) ?? [1]));
   return (
     <div className="card max-w-[95%] space-y-2 p-3" data-testid="ask-answer">
@@ -552,6 +615,37 @@ function AnswerBundle({
               </button>
             ),
           )}
+        </div>
+      )}
+
+      {answerText && !answer.pending && aiState.data?.access === 'read_write' && !saved && (
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            className="btn btn-sm min-h-11"
+            data-testid="ask-save-report"
+            disabled={save.isPending}
+            onClick={() => save.mutate(
+              {
+                title: question.trim().slice(0, 200),
+                question: question.trim(),
+                answer: answerText,
+                sources: saveSources,
+                ai_call_id: answer.id && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(answer.id) ? answer.id : null,
+              },
+              { onSuccess: (r) => setSaved(r) },
+            )}
+          >
+            {t('ai.ask.save')}
+          </button>
+          {save.isError && <p role="alert" className="text-sm text-lateInk" data-testid="ask-save-error">{errText(save.error, t)}</p>}
+        </div>
+      )}
+      {saved && (
+        <div className="flex flex-wrap items-center gap-2" data-testid="ask-saved-report">
+          <span className="text-xs text-mute">{t('ai.ask.saved')}</span>
+          <a className="text-xs underline" data-testid="ask-export-md" href={`${API_BASE}/ai/answers/${saved.id}/export?format=md`}>{t('ai.ask.export_md')}</a>
+          <a className="text-xs underline" data-testid="ask-export-csv" href={`${API_BASE}/ai/answers/${saved.id}/export?format=csv`}>{t('ai.ask.export_csv')}</a>
         </div>
       )}
 

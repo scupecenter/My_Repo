@@ -13,9 +13,9 @@ const REGISTERED_WITH_ONSAVE: readonly string[] = [
   'CompanyOnboardingItems.tsx', 'ContractorPerfThresholds.tsx', 'ContractorRules.tsx',
   'CurveSource.tsx', 'DailyPlanSettings.tsx', 'DashboardSettings.tsx', 'DataQuality.tsx',
   'DeriveRules.tsx', 'DisplaySettings.tsx', 'DocumentMarksSettings.tsx', 'EmailIn.tsx',
-  'FieldFormsSettings.tsx', 'FileLimitsSettings.tsx', 'FlowSettings.tsx', 'ForecastMethod.tsx',
+  'EnginesSettings.tsx', 'FieldFormsSettings.tsx', 'FileLimitsSettings.tsx', 'FlowSettings.tsx', 'ForecastMethod.tsx',
   'ForecastWindow.tsx', 'GecolOrderWarnings.tsx', 'GoalsSettings.tsx', 'GuestAccess.tsx',
-  'HealthBands.tsx', 'Identity.tsx', 'Imports.tsx', 'InterfaceSettings.tsx', 'KanbanWip.tsx',
+  'HealthBands.tsx', 'Identity.tsx', 'Imports.tsx', 'InterfaceSettings.tsx', 'KanbanWip.tsx', 'KnowledgeBaseSettings.tsx',
   'LinkFills.tsx', 'LoginPage.tsx', 'MailKinds.tsx', 'MailPolicy.tsx', 'MediaGeoSettings.tsx',
   'MediaSettings.tsx', 'MeetingCarrySettings.tsx', 'NewDeviceCode.tsx', 'Notifications.tsx',
   'OpsLimits.tsx', 'PartyTypeMap.tsx', 'Passkeys.tsx', 'PmSchedulesSettings.tsx',
@@ -64,10 +64,12 @@ const REGISTERED_WITH_ONSAVE: readonly string[] = [
   'ReactionsSettings.tsx',
   'AskSettings.tsx',
   'StageGatesSettings.tsx',
+  'ReportCalendarPanel.tsx',
 ];
 const REGISTERED_WITHOUT_ONSAVE: readonly string[] = [
   // dirty-only: each saves through its own dialog or button, never through the guard
-  'ExpiryRadar.tsx', 'WarehouseLots.tsx',
+  'AiWriteSettings.tsx', 'ExpiryRadar.tsx', 'WarehouseLots.tsx', 'ApiPerfSettings.tsx', 'ClientErrorSettings.tsx',
+  'SystemHealth.tsx', 'SettingsCoverage.tsx',
 ];
 const EXCLUDED: Record<string, string> = {
   // the edit state only selects the row whose edit dialog is open: the dialog is a FormDialog, which guards its own typed input

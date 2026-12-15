@@ -5,6 +5,8 @@ import type { TFunction } from 'i18next';
 
 const EXACT: Record<string, string> = {
   "A new site was approved": "t_a_new_site_was_approved",
+  "A report source turned critical": "t_a_report_source_turned_critical",
+  "A report certification is expiring soon": "t_a_report_certification_is_expiring_soon",
   "Your structure proposal was rejected": "t_your_structure_proposal_was_rejected",
   "Your structure proposal was applied": "t_your_structure_proposal_was_applied",
   "A structure proposal waits for review": "t_a_structure_proposal_waits_for_review",
@@ -41,6 +43,10 @@ const EXACT: Record<string, string> = {
   "A task was returned": "t_a_task_was_returned",
   "Review the type of a contractor": "t_review_the_type_of_a_contractor",
   "A task was reassigned to you": "t_a_task_was_reassigned_to_you",
+  "WBS node assigned to you": "t_wbs_node_assigned",
+  "WBS responsibility assigned to you": "t_wbs_responsibility_assigned",
+  "Control account assigned to you": "t_control_account_assigned",
+  "WBS structure assigned to you": "t_wbs_structure_assigned",
   "A task of yours was reassigned": "t_a_task_of_yours_was_reassigned",
   "Set an L2 holder: a converted task is held": "t_set_an_l2_holder_a_converted_task_is_held",
   "Set an L2 holder: a converted record is held": "t_set_an_l2_holder_a_converted_record_is_held",
@@ -89,10 +95,15 @@ const EXACT: Record<string, string> = {
   "Your proofing pin was approved": "t_your_proofing_pin_was_approved",
   "Your proofing pin was rejected": "t_your_proofing_pin_was_rejected",
   "Changes were requested on your proofing pin": "t_changes_were_requested_on_your_proofing_pin",
+  "Allocation committed": "t_allocation_committed",
+  "Allocation released": "t_allocation_released",
+  "Allocation cancelled": "t_allocation_cancelled",
+  "Allocation resolved": "t_allocation_resolved",
   "External channel": "t_external_channel"
 };
 
 const PATTERNS: [RegExp, string][] = [
+  [/^Initiation AI draft (.+)$/, 'p_initiation_ai_draft'],
   [/^SLA escalation: (.+)$/, 'p_sla_escalation'],
   [/^Marketplace: (.+)$/, 'p_marketplace'],
   [/^Escalated: (.+)$/, 'p_escalation_notice'],
@@ -111,6 +122,7 @@ const PATTERNS: [RegExp, string][] = [
   [/^Demand (.+)$/, 'p_demand_assignment'],
   [/^Updated: (.+)$/, 'p_meeting_updated'],
   [/^Cancelled: (.+)$/, 'p_meeting_cancelled'],
+  [/^Initiation AI draft (.+)$/, 'p_initiation_ai_draft'],
 ];
 
 export function notificationTitle(title: string, lang: string, t: TFunction): string {

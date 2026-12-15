@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useTask } from '@/api/hooks';
-import { AttendanceClockCard } from '@/pages/Attendance';
+import { AttendanceClockCard } from './AttendanceClockCard';
 import { AiRecordPreview } from '@/components/AiRecordPreview';
 import { taskErrorMessage } from '@/lib/taskErrors';
 import { errText } from './FormDialog';
@@ -19,6 +19,7 @@ import { useCommentReaction, useCommentResolved } from '@/api/x';
 import { CommentsPanel } from './Comments';
 import { DelayPeriodsPanel } from './DelayPeriods';
 import { TaskChecklistPanel } from './TaskChecklist';
+import { VoiceNotes } from './VoiceNotes';
 import { Holders } from './HolderChip';
 import { BlockedByPanel, TimeInStatePanel } from './InsightPanels';
 import { AdminTaskOverride } from './AdminTaskOverride';
@@ -30,6 +31,7 @@ import { ChangeDiff } from './logs/ChangeDiff';
 import { RejectDialog } from './RejectDialog';
 import { useToast } from './Toast';
 import { DateInput } from '@/components/DateInput';
+import { AskAboutRecordButton } from '@/components/AskAboutRecord';
 import { LabelPicker } from './LabelPicker';
 import { LoadingSkeleton } from './States';
 
@@ -137,6 +139,7 @@ function Body({ task, regFields, intent }: { task: TaskDetail; regFields: TaskRe
         {task.holder_absent && <div className="flex gap-2 rounded-md bg-waitBg p-3 text-sm text-waitInk" data-testid="drawer-absent"><UserX size={16} />{t('drawer.absent')}</div>}
 
         <div {...panelProps('data', tab)} className="space-y-4">
+        <AskAboutRecordButton kind="task" id={task.id} />
         {/* item 17 widened: the same soft "… is editing" notice as the register record editor, on the task record */}
         {edit && <EditingNotice kind="task" id={task.id} editing={edit} testid="task-editing-notice" />}
         <div data-testid="drawer-labels"><LabelPicker kind="task" refId={task.id} /></div>
@@ -190,7 +193,7 @@ function Body({ task, regFields, intent }: { task: TaskDetail; regFields: TaskRe
           <DocSlots task={task} edit={edit} />
         </section>
         <EntityRelated kind="task" id={task.id} />
-        <div {...panelProps('comments', tab)}><Comments task={task} /></div>
+        <div {...panelProps('comments', tab)}><Comments task={task} />{tab === 'comments' && <VoiceNotes targetType="task" targetId={task.id} />}</div>
         <div {...panelProps('history', tab)}><History task={task} /></div>
         <div {...panelProps('time', tab)}>{tab === 'time' && <TimeInStatePanel taskId={task.id} />}</div>
         <div {...panelProps('delay', tab)}>{tab === 'delay' && <DelayPeriodsPanel taskId={task.id} />}</div>

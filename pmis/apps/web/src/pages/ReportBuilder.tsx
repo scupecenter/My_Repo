@@ -80,7 +80,8 @@ export function ReportBuilderPage() {
   const schedule = () => sched.mutate({ name: name.trim() || part?.label_en || source, cadence: cad, ...(cad === 'weekly' ? { weekday: 1 } : {}), ...(cad === 'monthly' ? { day_of_month: 1 } : {}), spec: { view: view() } as never, enabled: true, mail },
     { onSuccess: () => toast(t('reports.scheduled')), onError: (e) => toast(errText(e, t), 'err') });
 
-  if (!parts.data) return <div data-testid="page-reports"><PageHeader title={t('reports.title')} subtitle={t('reports.subtitle')} /><QueryFallback queries={[parts]} testid="reports-loading" /></div>;
+  if (!parts.data) return <div data-testid="page-reports">
+      <p><Link className="underline" to="/ai/design48/report-qal">AI report clarification and quick access</Link></p><PageHeader title={t('reports.title')} subtitle={t('reports.subtitle')} /><QueryFallback queries={[parts]} testid="reports-loading" /></div>;
   if (!registers.length) return <div data-testid="page-reports"><PageHeader title={t('reports.title')} subtitle={t('reports.subtitle')} /><EmptyState title={t('reports.none_exportable')} /></div>;
   return (
     <div data-testid="page-reports" className="space-y-4">

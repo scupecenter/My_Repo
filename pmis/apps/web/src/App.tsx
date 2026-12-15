@@ -1,5 +1,9 @@
+import { AiDesign48Connect } from '@/pages/AiDesign48Connect';
+import { AiDesign48Foundation } from '@/pages/AiDesign48Foundation';
+import { AiDesign48Ask29 } from '@/pages/AiDesign48Ask29';
+import { DESIGN48_FOUNDATION_ROUTE } from '@/api/aiDesign48Foundation';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { setPasswordChangeHandler } from '@/api/client';
@@ -19,18 +23,27 @@ import { Inbox } from '@/pages/Inbox';
 import { LinkProposals } from '@/pages/LinkProposals';
 import { StatusUpdates } from '@/pages/StatusUpdates';
 import { Workload } from '@/pages/Workload';
+import { PmoWbsPage } from '@/pages/PmoWbs';
+import { PmoWbsComplete } from '@/pages/PmoWbsComplete';
 import { Capacity } from '@/pages/Capacity';
+import { PmoAllocation } from '@/pages/PmoAllocation';
 import { PmoDemands } from '@/pages/PmoDemands';
+import { Portfolios } from '@/pages/Portfolios';
+import { PortfolioDetail } from '@/pages/PortfolioDetail';
 import { Dashboard } from '@/pages/Dashboard';
 import { Ask } from '@/pages/Ask';
+import { AiGovernance52 } from '@/pages/AiGovernance52';
+import { AiSearch14 } from '@/pages/AiSearch14';
+import { AiPlcDraftAsk } from '@/pages/AiPlcDraftAsk';
 import { Pmo } from '@/pages/Pmo';
+import { EnginesHubPage } from '@/pages/EnginesHubPage';
 import { PmoDashboard } from '@/pages/PmoDashboard';
 import { PmoProjectSites } from '@/pages/PmoProjectSites';
 import { PmoRegionSites } from '@/pages/PmoRegionSites';
 import { Portfolio } from '@/pages/Portfolio';
 import { ProjectPicker } from '@/pages/ProjectPicker';
 import { PmoGates } from '@/pages/PmoGates';
-import { SharedDashboard } from '@/components/DashboardShare';
+import { SharedDashboard } from '@/pages/SharedDashboard';
 import { ManualItems } from '@/pages/ManualItems';
 import { ChangePassword } from '@/pages/ChangePassword';
 import { InviteAccept } from '@/pages/InviteAccept';
@@ -54,6 +67,7 @@ import { DataHubPage } from '@/pages/DataHub';
 import { ReportBuilderPage } from '@/pages/ReportBuilder';
 import { FinanceHubPage } from '@/pages/FinanceHub';
 import { ContractLifecycle } from '@/pages/ContractLifecycle';
+import { KnowledgeBase } from '@/pages/KnowledgeBase';
 import { CustomRegistersHub } from './pages/CustomRegistersHub';
 import { TemplatesPage } from '@/pages/Templates';
 import { DataHubMapping } from '@/pages/DataHubMapping';
@@ -86,6 +100,8 @@ import { Profile } from '@/pages/Profile';
 import { WhatsNew } from '@/pages/WhatsNew';
 import { Guide } from '@/pages/Guide';
 import { AiPage } from '@/pages/ai/AiPage';
+import { AiDesign48ReportQal } from '@/pages/AiDesign48ReportQal';
+import { AiQal22 } from '@/pages/AiQal22';
 import { Wiki } from '@/pages/Wiki';
 import { SecurityLog } from '@/pages/SecurityLog';
 import { ActivityReport } from '@/pages/logs/ActivityReport';
@@ -98,6 +114,7 @@ import { MailDelivery } from '@/pages/logs/MailDelivery';
 import { IntegrityRuns } from '@/pages/logs/IntegrityRuns';
 import { SystemLog } from '@/pages/logs/SystemLog';
 import { SettingsRoutes } from '@/pages/settings/Settings';
+import { AiPlcExternal } from '@/pages/AiPlcExternal';
 import { FaviconSync } from '@/components/PublicLogo';
 import { ConnectManifestSync } from '@/components/ConnectManifestSync';
 
@@ -149,6 +166,14 @@ function gated(session: Session) {
   return <GuestOrStaff />;
 }
 
+/**
+ * One definition for the two routes both trees carry. The guest and staff
+ * trees are mutually exclusive (GuestOrStaff renders exactly one), so the
+ * path is owned once here and reused, never declared twice.
+ */
+const changePasswordRoute = <Route path="change-password" element={<ChangePassword />} />;
+const wildcardRoute = (element: ReactNode) => <Route path="*" element={element} />;
+
 /** A guest account sees only the calm read-only portal (spec `docs/spec/client-readonly-portal.md`); the staff shell never renders for it. */
 function GuestOrStaff() {
   const me = useMe(true);
@@ -157,8 +182,8 @@ function GuestOrStaff() {
     return (
       <Routes>
         <Route path="portal" element={<Portal me={me.data} />} />
-        <Route path="change-password" element={<ChangePassword />} />
-        <Route path="*" element={<Navigate to="/portal" replace />} />
+        {changePasswordRoute}
+        {wildcardRoute(<Navigate to="/portal" replace />)}
       </Routes>
     );
   }
@@ -170,11 +195,15 @@ function staffRoutes() {
     <Routes>
       <Route element={<Shell />}>
         <Route index element={<Home />} />
-        <Route path="change-password" element={<ChangePassword />} />
+        <Route path="ai/design48/ask29" element={<AiDesign48Ask29 />} />
+        {changePasswordRoute}
         <Route path="profile" element={<Profile />} />
         <Route path="whats-new" element={<WhatsNew />} />
           <Route path="ai" element={<AiPage />} />
+        <Route path="ai/plc-external" element={<AiPlcExternal />} />
         <Route path="guide" element={<Guide />} />
+            <Route path="ai/design48/connect" element={<AiDesign48Connect />} />
+            <Route path={DESIGN48_FOUNDATION_ROUTE.slice(1)} element={<AiDesign48Foundation />} />
         <Route path="wiki" element={<Wiki />} />
         <Route path="wiki/:id" element={<Wiki />} />
         <Route path="my-work" element={<MyWork />} />
@@ -187,16 +216,27 @@ function staffRoutes() {
         <Route path="field" element={<Field />} />
         <Route path="attendance" element={<Attendance />} />
         <Route path="workload" element={<Workload />} />
+        <Route path="pmo-wbs" element={<PmoWbsPage />} />
+        <Route path="pmo-wbs/complete" element={<PmoWbsComplete />} />
         <Route path="capacity" element={<Capacity />} />
+        <Route path="pmo/allocation" element={<PmoAllocation />} />
         <Route path="pmo-demands" element={<PmoDemands />} />
+        <Route path="portfolios" element={<Portfolios />} />
+        <Route path="portfolios/:id" element={<PortfolioDetail />} />
         <Route path="companies" element={<Companies />} />
         <Route path="companies/:id" element={<CompanyPage />} />
         <Route path="reports/contractors" element={<Navigate to="/companies?tab=ranking" replace />} />
         <Route path="status-updates" element={<StatusUpdates />} />
         <Route path="dashboard" element={<Dashboard />} />
         <Route path="ask" element={<Ask />} />
+        <Route path="ai/governance" element={<AiGovernance52 />} />
+        <Route path="ai/search-knowledge" element={<AiSearch14 />} />
+        <Route path="ai/plc-draft-ask" element={<AiPlcDraftAsk />} />
+        <Route path="ai/design48/report-qal" element={<AiDesign48ReportQal />} />
+        <Route path="ai/qal" element={<AiQal22 />} />
         <Route path="ask/shared/:token" element={<Ask />} />
         <Route path="pmo" element={<Pmo />} />
+        <Route path="settings/engines-hub" element={<EnginesHubPage />} />
         <Route path="pmo/foundation" element={<PmoDashboard />} />
         <Route path="pmo/projects/:projectId" element={<PmoProjectSites />} />
         <Route path="pmo/regions/:regionId" element={<PmoRegionSites />} />
@@ -219,6 +259,7 @@ function staffRoutes() {
         <Route path="reports" element={<ReportBuilderPage />} />
         <Route path="finance-hub" element={<FinanceHubPage />} />
         <Route path="contract-lifecycle" element={<ContractLifecycle />} />
+        <Route path="knowledge-base" element={<KnowledgeBase />} />
         <Route path="custom-registers" element={<CustomRegistersHub />} />
         <Route path="data-hub/templates" element={<TemplatesPage />} />
         <Route path="data-hub/master-import" element={<ReconciliationPage />} />
@@ -273,7 +314,7 @@ function staffRoutes() {
         <Route path="admin/logs/system" element={<SystemLog />} />
         <Route path="admin/logs/integrity" element={<IntegrityRuns />} />
         <Route path="settings/*" element={<SettingsAlias />} />
-        <Route path="*" element={<Soon />} />
+        {wildcardRoute(<Soon />)}
       </Route>
     </Routes>
   );

@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { api, ApiError, downloadFile, type RequestOptions } from './client';
-import type { NotificationsModule, LoginPageInput, CapacityPlan, CapacityPlanSettings, OpsLimits, TrainingMode, PasskeyItem, PasskeySetting, MyPasskeys, AlertRuleInput, AlertRuleSaved, AlertRulesResponse, AutomationFlowSaved, IssueStoppedRowList, IssueTaskMapItem, IssueTaskMapList, ActiveSession, ActOnBehalfRequest, DownloadLocks, UiAsset, UiPublicIdentity, Calendar, CalendarConfirmation, MailNotificationKinds, ImportsSettings, ContractorPerformanceReport, ContractorPerformanceThresholds, DashboardFinanceReaders, ContractorPerformanceSettings, NavLayoutSetting, UiIdentity, UiBrand, LoginPage, SecurityLocks, SupportAccessSetting, GuestAccessSetting, Guest, Delegation, LoginPagePublic, NavLayoutT, ContractorRules, ContractorRulesInput, GecolHlcCounts, ContractorsCompletenessReport, TeamScopeMismatchReport, DeletedUser, PurgedUser, DlpSettings, DlpVersion, DlpVersionInput, Holiday, HolidayChangeResult, HolidayInput, HolidayPatch, HolidaySummary, IdleTaskAlertSetting, Job, LogIntegrity, LogLegalHold, LogLegalHoldInput, LogRetention, LogRetentionInput, NewDeviceCodeSetting, DashboardTargetPolicy, AlertRuleRun, ApiToken, ApiTokenSetting, WarehouseLots, CalendarEngine,
+import type { NotificationsModule, NotificationIntelligenceState, LoginPageInput, CapacityPlan, CapacityPlanSettings, OpsLimits, TrainingMode, PasskeyItem, PasskeySetting, MyPasskeys, AlertRuleInput, AlertRuleSaved, AlertRulesResponse, AutomationFlowSaved, IssueStoppedRowList, IssueTaskMapItem, IssueTaskMapList, ActiveSession, ActOnBehalfRequest, DownloadLocks, UiAsset, UiPublicIdentity, Calendar, CalendarConfirmation, MailNotificationKinds, ImportsSettings, ContractorPerformanceReport, ContractorPerformanceThresholds, DashboardFinanceReaders, ContractorPerformanceSettings, NavLayoutSetting, UiIdentity, UiBrand, LoginPage, SecurityLocks, SupportAccessSetting, GuestAccessSetting, Guest, Delegation, LoginPagePublic, NavLayoutT, ContractorRules, ContractorRulesInput, GecolHlcCounts, ContractorsCompletenessReport, TeamScopeMismatchReport, DeletedUser, PurgedUser, DlpSettings, DlpVersion, DlpVersionInput, Holiday, HolidayChangeResult, HolidayInput, HolidayPatch, HolidaySummary, IdleTaskAlertSetting, Job, LogIntegrity, LogLegalHold, LogLegalHoldInput, LogRetention, LogRetentionInput, NewDeviceCodeSetting, DashboardTargetPolicy, AlertRuleRun, ApiToken, ApiTokenSetting, WarehouseLots, CalendarEngine, PmoAllocationSimulationList, PmoAllocationConflicts, PmoAllocationList, PmoAllocationSettings, PmoWorkforceState, PmoReprioritizationState,
   NotificationPolicy, NotificationPolicyInput, NotificationTypeDef, Page, ReassignmentAlert, SecurityLogEntry, SessionRevokeResult, SlaPublishPreview, SlaRuleSet, SlaRuleSetPublishResult, SlaRuleSetSummary, SlaTaskRule, StaffCard, StaffVisibility, StructuralFreeze,
   TaskDefinition, TeamScopeMatch, TeamScopeMatchInput, TransitionResultT, User, UserDetail, WeekendDaysResult, WeightSet, WeightSetCode, WeightSetInput, WeightSetPreview, WeightSetPublishResult, WorkflowVersion, WorkflowVersionSummary,
   AccessExplanation, AccessReview, ViewLogSettings, ViewLog,
@@ -113,6 +113,31 @@ export const useSetCapacitySettings = () => {
     mutationFn: ({ version, ...body }) => api.put('/settings/capacity-plan', { version, body }), onSettled: () => refresh(qc, 'capacity-settings', 'capacity-plan'),
   });
 };
+/** 0.15.9669 (migration 9669): PMO allocation. Dated allocations by hours or percentages, request-and-commit, conflicts and simulation. */
+export const usePmoAllocationSettings = () => useQuery({ queryKey: ['pmo-allocation-settings'], queryFn: () => api.get<PmoAllocationSettings>('/settings/pmo-allocation') });
+export const useSetPmoAllocationSettings = () => {
+  const qc = useQueryClient();
+  return useMutation<PmoAllocationSettings, ApiError, { version: number; default_mode: PmoAllocationSettings['default_mode']; default_weekly_hours: number; over_allocation_pct: number; request_ttl_days: number; simulation_weeks: number; notify_decisions: boolean; reallocation_enabled: boolean; reallocation_go_live_weight: number; reallocation_capacity_weight: number; reallocation_min_score: number; reallocation_horizon_weeks: number; qualification_mode?: PmoAllocationSettings['qualification_mode']; critical_skill_codes?: string[]; critical_skill_requirements?: PmoAllocationSettings['critical_skill_requirements']; qualification_warn_days?: number; qualification_waiver_enabled?: boolean; qualification_waiver_max_days?: number; qualification_notify_enabled?: boolean; qualification_warn_only?: boolean; qualification_min_levels?: Record<string, string>; qualification_proof_required_skills?: string[]; qualification_certificate_codes?: Record<string, string>; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/pmo-allocation', { version, body }), onSettled: () => refresh(qc, 'pmo-allocation-settings'),
+  });
+};
+export const usePmoAllocations = (regionId: string, status: string) => useQuery({ queryKey: ['pmo-allocations', regionId, status], queryFn: () => api.get<PmoAllocationList>('/pmo/allocations', { query: { region_id: regionId || undefined, status: status || undefined } }) });
+export const usePmoAllocConflicts = (regionId: string) => useQuery({ queryKey: ['pmo-alloc-conflicts', regionId], queryFn: () => api.get<PmoAllocationConflicts>('/pmo/allocations/conflicts', { query: { region_id: regionId || undefined } }) });
+export const usePmoWorkforce = () => useQuery({ queryKey: ['pmo-workforce'], queryFn: () => api.get<PmoWorkforceState>('/pmo/workforce') });
+export const useSetPmoWorkforceSettings = () => {
+  const qc = useQueryClient();
+  return useMutation<PmoWorkforceState, ApiError, { version: number; enabled: boolean; horizon_periods: number; target_utilisation_pct: number; overload_pct: number; contractor_share_cap_pct: number; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/pmo-workforce', { version, body }), onSettled: () => refresh(qc, 'pmo-workforce'),
+  });
+};
+export const usePmoReprioritization = () => useQuery({ queryKey: ['pmo-reprioritization'], queryFn: () => api.get<PmoReprioritizationState>('/pmo/allocations/reprioritization') });
+export const useSetPmoReprioritizationSettings = () => {
+  const qc = useQueryClient();
+  return useMutation<PmoReprioritizationState, ApiError, { version: number; enabled: boolean; funding_weight: number; risk_weight: number; strategy_weight: number; min_change_score: number; max_rank_move: number; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/pmo-reprioritization', { version, body }), onSettled: () => refresh(qc, 'pmo-reprioritization'),
+  });
+};
+export const usePmoAllocSimulations = () => useQuery({ queryKey: ['pmo-alloc-simulations'], queryFn: () => api.get<PmoAllocationSimulationList>('/pmo/allocation-simulations') });
 /** 0.15.97 (migration 0197): Settings, Screens, Login page. The public read answers only what the signed-out pages render. */
 export const useLoginPage = () => useQuery({ queryKey: ['login-page'], queryFn: () => api.get<LoginPage>('/settings/login-page') });
 export const useLoginPagePublic = () => useQuery({ queryKey: ['login-page-public'], queryFn: () => api.get<LoginPagePublic>('/settings/login-page/public'), staleTime: 30_000, retry: 1 });
@@ -479,6 +504,13 @@ export const useSetPolicy = () => {
 };
 /** ENG-24 (3030): the unified notifications switch, off by default; System Admin only, a reason, a step-up and If-Match; the database audits. */
 export const useNotificationsModule = () => useQuery({ queryKey: ['notifications-module'], queryFn: () => api.get<NotificationsModule>('/settings/notifications-module') });
+export const useNotificationIntelligence = () => useQuery({ queryKey: ['notification-intelligence'], queryFn: () => api.get<NotificationIntelligenceState>('/settings/notification-intelligence') });
+export const useSetNotificationIntelligence = () => {
+  const qc = useQueryClient();
+  return useMutation<NotificationIntelligenceState, ApiError, { version: number; enabled: boolean; fatigue_cap_per_day: number; collapse_window_minutes: number; urgent_score_floor: number; kind_weights: Record<string, number>; role_weights: Record<string, number>; deadline_window_hours: number; deadline_boost: number; fatigue_cap_by_role: Record<string, number>; smart_send_time_enabled: boolean; quiet_start_hour: number; quiet_end_hour: number; send_step_minutes: number; max_defer_hours: number; conflict_notify_owner: boolean; conflict_dedupe_window_hours: number; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/notification-intelligence', { version, body }), onSettled: () => refresh(qc, 'notification-intelligence'),
+  });
+};
 export const useSaveNotificationsModule = () => {
   const qc = useQueryClient();
   return useMutation<NotificationsModule, ApiError, { version: number; enabled: boolean; reason: string }>({
@@ -1037,4 +1069,25 @@ export const useSetCalendarEngine = () => {
     onSettled: () => refresh(qc, 'calendar-engine'),
   });
 };
+export type { NotificationIntelligenceState };
 
+/** PMI/PRINCE2 communications & engagement (12112): quadrant cadence over the centralized unit. Off by default. */
+export interface PmiCommunicationsState {
+  enabled: boolean; channels: string[];
+  cadence_days: { manage_closely: number; keep_satisfied: number; keep_informed: number; monitor: number };
+  ack_required_quadrants: string[]; escalation_sla_hours: number;
+  quiet_hours_respected: boolean; fatigue_cap_per_day: number;
+  connect_thread_enabled: boolean; ask_context_enabled: boolean; mobile_enabled: boolean;
+  initiation?: { enabled: boolean; plan_required: boolean; min_stakeholders: number;
+    require_stakeholder_owner: boolean; require_manage_closely_ack: boolean;
+    ai_draft_enabled: boolean; notify_on_blocked: boolean };
+  version: number; can_edit: boolean;
+}
+export const usePmiCommunications = () => useQuery({ queryKey: ['pmi-communications'], retry: false, queryFn: () => api.get<PmiCommunicationsState>('/settings/pmi-communications') });
+export const useSetPmiCommunications = () => {
+  const qc = useQueryClient();
+  return useMutation<PmiCommunicationsState, ApiError, { version: number; reason: string } & Omit<PmiCommunicationsState, 'version' | 'can_edit'>>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/pmi-communications', { version, body }),
+    onSettled: () => refresh(qc, 'pmi-communications'),
+  });
+};

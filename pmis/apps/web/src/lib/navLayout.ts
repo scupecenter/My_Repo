@@ -1,5 +1,5 @@
-import { NAV, type NavItem } from '@/components/navItems';
-import { PEOPLE_KEYS } from '@/components/PeopleAdmin';
+import { NAV, type NavItem } from '@/lib/navItems';
+import { PEOPLE_KEYS } from './peopleTabs';
 import ar from '@/i18n/ar.json';
 import en from '@/i18n/en.json';
 import { ICONS, type Concept } from './icons';

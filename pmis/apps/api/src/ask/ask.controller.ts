@@ -28,6 +28,27 @@ export class AskController {
     return this.svc.ask(auth, body);
   }
 
+  /** PMI/PRINCE2 report context (topic 9): sourced, proposal-only, Ask-gated. */
+  @Post('ask/pmi-report-context')
+  @HttpCode(200)
+  pmiReportContext(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.pmiReportContext(auth, body);
+  }
+
+  /** Project-initiation assistant: Draft proposals, review/approve/reject/undo. */
+  @Post('ask/initiation-proposal')
+  @HttpCode(200)
+  initiationProposal(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.initiationProposal(auth, body);
+  }
+
+  /** INIT-07 Fully Supporting Ask: draft preview for any suitable surface. */
+  @Post('ask/supporting-draft')
+  @HttpCode(200)
+  supportingDraft(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.supportingDraft(auth, body);
+  }
+
   @Post('ask/extensions')
   @HttpCode(200)
   extension(@Auth() auth: AuthContext, @Body() body: unknown) {

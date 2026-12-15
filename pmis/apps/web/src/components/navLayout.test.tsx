@@ -29,7 +29,7 @@ describe('the layout model (lib/navLayout)', () => {
     expect(d.headings[0]!.children).toEqual(['dashboard', 'pmo']); // Dashboard is the first main entry on its own (owner, 2026-11-25); PMO-01 adds pmo after it
     expect(d.headings[2]).toMatchObject({ name_en: 'Site Master', name_ar: 'سجل المواقع', children: ['sites'] });
 
-    expect(d.headings[1]!.children).toEqual(['my_work', 'daily_plan', 'inbox', 'mail', 'approvals', 'workload', 'status_updates', 'ask', 'messages', 'ai', 'capacity', 'absence', 'timesheet', 'field']);
+    expect(d.headings[1]!.children).toEqual(['my_work', 'daily_plan', 'inbox', 'mail', 'approvals', 'workload', 'portfolios', 'status_updates', 'ask', 'messages', 'ai', 'capacity', 'pmo_allocation', 'absence', 'timesheet', 'field']);
 
     expect(resolveLayout(null)).toEqual(d);
   });
@@ -40,14 +40,14 @@ describe('the layout model (lib/navLayout)', () => {
     // Later releases add their screens in their own migration (0082: the System Log), one INSERT ... VALUES row per key: (key, default group, ord, added_in).
     // 0149: My Work > Daily Plan; 0151 (W5): Library > Forms and Archive (two rows of one INSERT)
 
-    const added = ['0082_nav_system_log', '0149_daily_plan', '0151_library', '0183_incidents_register', '0184_lessons_learned_register', '0185_invoices_register', '0326_deliverables_register', '0597_tools_equipment_register', '3830_n094_sms_cal_connectors', '1770_site_daily_reports_register', '1130_contract_boq_register', '1131_acceptance_tests_register', '1137_warranty_dlp_register', '8260_tenders_register', '0400_data_hub', '0406_finance_hub', '0411_field_pwa', '0592_custom_registers', '0981_library_menu', '0666_capacity_plan', '2200_mail_section', '1452_time_tracking', '8066_wiki_pages_history_sites', '1661_ai_foundation', '3210_ask'].flatMap((m) => [...read(m).matchAll(/INSERT INTO nav_item_catalogue[^;]*?VALUES([^;]*);/g)]
+    const added = ['0082_nav_system_log', '0149_daily_plan', '0151_library', '0183_incidents_register', '0184_lessons_learned_register', '0185_invoices_register', '0326_deliverables_register', '0597_tools_equipment_register', '3830_n094_sms_cal_connectors', '1770_site_daily_reports_register', '1130_contract_boq_register', '1131_acceptance_tests_register', '1137_warranty_dlp_register', '8260_tenders_register', '0400_data_hub', '0406_finance_hub', '0411_field_pwa', '0592_custom_registers', '0981_library_menu', '0666_capacity_plan', '2732_kb_nav_search', '2200_mail_section', '1452_time_tracking', '8066_wiki_pages_history_sites', '4253_portfolio_rollup', '1661_ai_foundation', '9669_pmo_allocation', '3210_ask'].flatMap((m) => [...read(m).matchAll(/INSERT INTO nav_item_catalogue[^;]*?VALUES([^;]*);/g)]
       .flatMap((x) => [...x[1]!.matchAll(/\('([^']+)',\s*'([^']+)'/g)].map((y) => ({ key: y[1]!, group: y[2]! }))));
     // The 9636 migration inserts contract_lifecycle with INSERT ... SELECT (its ord is max(ord)+1 in the registers group), so the VALUES parser above does not see it; the catalogue row is added here.
     added.push({ key: 'contract_lifecycle', group: 'registers' });
     // PMO-01 (spec pmo-01-entry-portfolio): Web-only, no migration, so the pmo screen has no migration INSERT; it is registered in the code only
     // (components/navItems.ts). The DB catalogue row is not added by this PR.
     added.push({ key: 'pmo', group: 'home' });
-    expect(added).toEqual([{ key: 'logs.system', group: 'logs' }, { key: 'daily_plan', group: 'work' }, { key: 'library.forms', group: 'library' }, { key: 'library.archive', group: 'library' }, { key: 'incidents', group: 'registers' }, { key: 'lessons_learned', group: 'registers' }, { key: 'invoices', group: 'registers' }, { key: 'deliverables', group: 'registers' }, { key: 'tools_equipment', group: 'registers' }, { key: 'sms_connectors', group: 'registers' }, { key: 'calendar_connectors', group: 'registers' }, { key: 'site_daily_reports', group: 'registers' }, { key: 'contract_boq', group: 'registers' }, { key: 'acceptance_tests', group: 'registers' }, { key: 'warranty_dlp', group: 'registers' }, { key: 'tenders', group: 'registers' }, { key: 'data_hub', group: 'data' }, { key: 'master_import', group: 'data' }, { key: 'column_mapping', group: 'data' }, { key: 'data_reset', group: 'data' }, { key: 'recycle_bin', group: 'data' }, { key: 'finance_hub', group: 'registers' }, { key: 'field', group: 'work' }, { key: 'registers.custom', group: 'registers' }, { key: 'library.templates', group: 'library' }, { key: 'library.media', group: 'library' }, { key: 'capacity', group: 'work' }, { key: 'mail', group: 'work' }, { key: 'timesheet', group: 'work' }, { key: 'library.wiki', group: 'library' }, { key: 'library.docs', group: 'library' }, { key: 'ai', group: 'work' }, { key: 'ask', group: 'work' }, { key: 'contract_lifecycle', group: 'registers' }, { key: 'pmo', group: 'home' }]);    // contractor_reports stays in the catalogue (hidden, never deleted): its screen is a tab of the Companies page
+    expect(added).toEqual([{ key: 'logs.system', group: 'logs' }, { key: 'daily_plan', group: 'work' }, { key: 'library.forms', group: 'library' }, { key: 'library.archive', group: 'library' }, { key: 'incidents', group: 'registers' }, { key: 'lessons_learned', group: 'registers' }, { key: 'invoices', group: 'registers' }, { key: 'deliverables', group: 'registers' }, { key: 'tools_equipment', group: 'registers' }, { key: 'sms_connectors', group: 'registers' }, { key: 'calendar_connectors', group: 'registers' }, { key: 'site_daily_reports', group: 'registers' }, { key: 'contract_boq', group: 'registers' }, { key: 'acceptance_tests', group: 'registers' }, { key: 'warranty_dlp', group: 'registers' }, { key: 'tenders', group: 'registers' }, { key: 'data_hub', group: 'data' }, { key: 'master_import', group: 'data' }, { key: 'column_mapping', group: 'data' }, { key: 'data_reset', group: 'data' }, { key: 'recycle_bin', group: 'data' }, { key: 'finance_hub', group: 'registers' }, { key: 'field', group: 'work' }, { key: 'registers.custom', group: 'registers' }, { key: 'library.templates', group: 'library' }, { key: 'library.media', group: 'library' }, { key: 'capacity', group: 'work' }, { key: 'knowledge_base', group: 'library' }, { key: 'mail', group: 'work' }, { key: 'timesheet', group: 'work' }, { key: 'library.wiki', group: 'library' }, { key: 'library.docs', group: 'library' }, { key: 'portfolios', group: 'work' }, { key: 'ai', group: 'work' }, { key: 'pmo_allocation', group: 'work' }, { key: 'ask', group: 'work' }, { key: 'contract_lifecycle', group: 'registers' }, { key: 'pmo', group: 'home' }]);    // contractor_reports stays in the catalogue (hidden, never deleted): its screen is a tab of the Companies page
 
     expect([...list, ...added.map((a) => a.key)].filter((k) => !['contractor_reports', 'templates', 'master_import', 'column_mapping'].includes(k)).sort()).toEqual(NAV_SIDE.map((n) => n.key).sort());
     // Templates, Master import and Column mapping are tabs of the Data hub page (decision 4): in the catalogue, not in the menu
@@ -219,14 +219,14 @@ describe('the side menu with a shared layout', () => {
     expect(screen.getByTestId('nav-editor')).toBeInTheDocument();
     expect(editItems('work').slice(0, 4)).toEqual(['my_work', 'daily_plan', 'inbox', 'mail']);
     key('i:approvals', ' ');
-    expect(live()).toMatch(/Approvals picked up: position 5 of 14 in Work/);
+    expect(live()).toMatch(/Approvals picked up: position 5 of 16 in Work/);
     key('i:approvals', 'ArrowUp');
     key('i:approvals', 'ArrowUp');
     key('i:approvals', 'ArrowUp');
     key('i:approvals', 'ArrowUp');
-    expect(live()).toMatch(/Approvals: position 1 of 14 in Work/);
+    expect(live()).toMatch(/Approvals: position 1 of 16 in Work/);
     key('i:approvals', ' ');
-    expect(live()).toMatch(/Approvals dropped at position 1 of 14 in Work/);
+    expect(live()).toMatch(/Approvals dropped at position 1 of 16 in Work/);
     expect(editItems('work').slice(0, 4)).toEqual(['approvals', 'my_work', 'daily_plan', 'inbox']);
     expect(screen.getByTestId('nav-edit-handle-i:approvals')).toHaveFocus();
     // Escape puts a move back
@@ -328,3 +328,4 @@ describe('the side menu with a shared layout', () => {
     key('i:inbox', 'Escape');
   }, 30_000);
 });
+
