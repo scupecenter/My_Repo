@@ -34001,21 +34001,21 @@ export interface components {
             kind_weights: {
                 [key: string]: number;
             };
-            role_weights?: {
+            role_weights: {
                 [key: string]: number;
             };
-            deadline_window_hours?: number;
-            deadline_boost?: number;
-            fatigue_cap_by_role?: {
+            deadline_window_hours: number;
+            deadline_boost: number;
+            fatigue_cap_by_role: {
                 [key: string]: number;
             };
-            smart_send_time_enabled?: boolean;
-            quiet_start_hour?: number;
-            quiet_end_hour?: number;
-            send_step_minutes?: number;
-            max_defer_hours?: number;
-            conflict_notify_owner?: boolean;
-            conflict_dedupe_window_hours?: number;
+            smart_send_time_enabled: boolean;
+            quiet_start_hour: number;
+            quiet_end_hour: number;
+            send_step_minutes: number;
+            max_defer_hours: number;
+            conflict_notify_owner: boolean;
+            conflict_dedupe_window_hours: number;
             /** Format: date-time */
             updated_at?: string | null;
             updated_by?: components["schemas"]["UserRef"] | null;
