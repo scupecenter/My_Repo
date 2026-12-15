@@ -18,6 +18,9 @@
       "project": [
         "src/**/*.ts",
         "test/**/*.ts"
+      ],
+      "ignoreBinaries": [
+        "openssl"
       ]
     },
     "../../apps/web": {
@@ -30,6 +33,9 @@
       "project": [
         "src/**/*.{ts,tsx}",
         "e2e/**/*.ts"
+      ],
+      "ignoreDependencies": [
+        "axe-core"
       ]
     }
   },

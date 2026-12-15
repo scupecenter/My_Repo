@@ -59,6 +59,31 @@ written next to it. Baselines only shrink.
   group each have one owner. No new exclusion: the count only shrinks,
   and the remaining clones stay numbered for the next waves.
 
+## Knip exclusions (TOOLS4-KNIP-X02/X03)
+
+Two raw Knip entries are documented exclusions, scoped to one workspace
+each in `pmis/tools/quality/knip.json`; no other Knip category is excluded.
+
+- `axe-core` (`ignoreDependencies`, web workspace only): no file imports
+  `axe-core` directly. `e2e/a11y.spec.ts` and `e2e/visual-gate.spec.ts`
+  run `AxeBuilder` from `@axe-core/playwright` 4.14.1, which loads
+  `axe-core` as its own dependency (`~4.14.1`). The direct devDependency
+  `axe-core` 4.14.1 is the deliberate exact pin beside it, keeping the
+  installed engine at the reviewed version recorded in the D67 license
+  exception (`pmis/docs/ops/licenses.md`, `pmis/THIRD_PARTY_NOTICES.md`);
+  it is a development dependency only and is never shipped. Removing the
+  pin would let the transitive engine float within the `~` range on a
+  later update, away from the exact version D67 reviewed.
+- `openssl` (`ignoreBinaries`, API workspace only): a system binary, not
+  an npm package, so there is no dependency to declare. Production code
+  (`apps/api/src/connect-mobile/signing-key.ts`) runs it by fixed absolute
+  path with `execFile` and no shell, passwords on stdin only, and a plain
+  error when it is absent; the test
+  (`apps/api/test/connect-mobile-signing-key.test.ts`) probes
+  `execFile('openssl', ['version'])` and skips when it is not installed.
+  Deleting either use would remove the Android signing-key function and
+  its test, not dead code.
+
 ## Spectral repair (TOOLS4-FIND-20261215-03)
 
 Measured 2026-12-15 on `pmis/contracts/openapi.yaml`: 147 errors and 348
