@@ -50122,6 +50122,7 @@ components:
         - step_up_required
         - pending_assignment
         - module_forbidden
+        - license_module_not_licensed
         - action_forbidden
         - field_read_only
         - not_eligible_holder
