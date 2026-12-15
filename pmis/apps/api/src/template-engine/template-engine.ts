@@ -246,7 +246,7 @@ export function sanitizeHtml(html: string): string {
     const allowed = ALLOWED_ATTRS[tag];
     const kept: string[] = [];
     if (allowed) {
-      for (const m of attrs.matchAll(/([A-Za-z-]+)[ 	]*=[ 	]*("[^"]*"|'[^']*'|[^\s>"']+)/g)) {
+      for (const m of attrs.matchAll(/([A-Za-z][A-Za-z0-9-]*)[ 	]*=[ 	]*("[^"]*"|'[^']*'|[^\s>"']+)/g)) {
         const name = m[1]!.toLowerCase();
         if (!allowed.has(name)) continue;
         const value = m[2]!.replace(/^["']|["']$/g, '');
