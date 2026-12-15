@@ -4,6 +4,356 @@
  */
 
 export interface paths {
+    "/pmo-wbs/{site_id}/structures/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** WBS structures settings */
+        get: operations["pmoWbsStructuresSettings"];
+        /** Save WBS structures settings (audited) */
+        put: operations["pmoWbsStructuresSettingsSave"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-wbs/{site_id}/structures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** OBS/CBS/RBS/WPS structures and control accounts of one site */
+        get: operations["pmoWbsStructures"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-wbs/{site_id}/dictionary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The WBS dictionary of one site with RACI */
+        get: operations["pmoWbsDictionary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-wbs/{site_id}/control-accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Save a control account (audited) */
+        post: operations["pmoControlAccountSave"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-wbs/{site_id}/structures/nodes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Save an OBS/CBS/RBS/WPS structure node (audited) */
+        post: operations["pmoWbsStructureNodeSave"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-wbs/{site_id}/wbs/nodes/{node_id}/structure": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save the dictionary and structure assignment of one WBS node (audited) */
+        put: operations["pmoWbsNodeStructureSave"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-wbs/{site_id}/coding/next": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The next WBS child code by the coding settings */
+        get: operations["pmoWbsCodingNext"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-wbs/{site_id}/wbs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The WBS tree of one site, with its dependencies
+         * @description 0.15.9648. PMO-06. 404 while the interface feature `pmo_wbs` is off, for an unknown site, or for a site outside the caller's regions.
+         *     The live nodes with their level in the tree and the baseline date of the milestone they name, the live dependencies, and the approved
+         *     baseline version in force. Needs `view` on the dashboard module (caller's regions).
+         */
+        get: operations["pmoWbsTree"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-wbs/{site_id}/wbs/nodes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a WBS node (audited)
+         * @description 0.15.9648. PMO-06. 404 while the interface feature `pmo_wbs` is off. Needs the existing `overrides.reassign` grant (403 `action_forbidden`
+         *     otherwise). The finish is derived from the start plus the duration in working days on the default work calendar. Audit `pmo_wbs_node_create`.
+         */
+        post: operations["pmoWbsNodeCreate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-wbs/{site_id}/wbs/nodes/{node_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update a WBS node (version required, audited)
+         * @description 0.15.9648. PMO-06. 404 while the interface feature `pmo_wbs` is off or for an unknown node. Needs the existing `overrides.reassign` grant
+         *     (403 `action_forbidden` otherwise). `version` is required: send the version you read (422 `validation_failed` `required` without it, 409
+         *     `conflict` on a stale one). Audit `pmo_wbs_node_update`.
+         */
+        put: operations["pmoWbsNodeUpdate"];
+        post?: never;
+        /**
+         * Hide a WBS node (audited)
+         * @description 0.15.9648. PMO-06. 404 while the interface feature `pmo_wbs` is off or for an unknown node. Needs the existing `overrides.reassign` grant
+         *     (403 `action_forbidden` otherwise). The node is hidden, never deleted; refused while it has live children or live dependencies (409
+         *     `invalid_transition`). Audit `pmo_wbs_node_hide`.
+         */
+        delete: operations["pmoWbsNodeHide"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-wbs/{site_id}/wbs/dependencies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add or update a WBS dependency (audited)
+         * @description 0.15.9648. PMO-06. 404 while the interface feature `pmo_wbs` is off. Needs the existing `overrides.reassign` grant (403 `action_forbidden`
+         *     otherwise). A dependency that closes a cycle is refused (422 `validation_failed`). Audit `pmo_wbs_dependency_create` / `pmo_wbs_dependency_update`.
+         */
+        post: operations["pmoWbsDependencySave"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-wbs/{site_id}/wbs/dependencies/{dependency_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Hide a WBS dependency (audited)
+         * @description 0.15.9648. PMO-06. 404 while the interface feature `pmo_wbs` is off or for an unknown dependency. Needs the existing `overrides.reassign`
+         *     grant (403 `action_forbidden` otherwise). The dependency is hidden, never deleted. Audit `pmo_wbs_dependency_hide`.
+         */
+        delete: operations["pmoWbsDependencyHide"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-wbs/{site_id}/cpm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The critical path of one site's WBS
+         * @description 0.15.9648. PMO-06. 404 while the interface feature `pmo_wbs` is off, for an unknown site, or for a site outside the caller's regions.
+         *     The forward and backward pass over the live nodes and dependencies, in working days on the default work calendar, against the approved
+         *     baseline version in force (or `baseline_version`). Needs `view` on the dashboard module (caller's regions).
+         */
+        get: operations["pmoWbsCpm"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-wbs/{site_id}/simulate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Simulate the WBS schedule with adjustments (computes, never stores the plan)
+         * @description 0.15.9648. PMO-06. 404 while the interface feature `pmo_wbs` is off. Computes, without writing the plan, the effect of the given
+         *     `adjustments` (at most 20: `supply_delay`, `shift`, `extra_crew`, the same kinds as the what-if engine) on the WBS dates and the critical
+         *     path, against the approved baseline version in force (or `baseline_version_id`); `scenario_id` reads the adjustments of a saved what-if
+         *     scenario instead. The run itself is stored as a journal row. Needs `view` on the dashboard module (caller's regions). Rate limited per
+         *     user (429 `rate_limited`).
+         */
+        post: operations["pmoWbsSimulate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-wbs/{site_id}/level": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The resource-levelled schedule preview with suggested moves (suggests only)
+         * @description 0.15.9648. PMO-06. 404 while the interface feature `pmo_wbs` is off. The weekly demand per skill from the critical-path dates against
+         *     the capacity plan, with the moves that would bring overloaded weeks back inside capacity. The moves are suggestions only: nothing is
+         *     applied, the person moves a node through the normal WBS save. Needs `view` on the dashboard module (caller's regions). Rate limited per
+         *     user (429 `rate_limited`).
+         */
+        post: operations["pmoWbsLevel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-wbs/{site_id}/plc/task-context-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview the PLC context a task inherits from its origin (PLC-031, computes only)
+         * @description PLC-031 on carrier #3873. 404 while the interface feature `pmo_wbs` is off, for an unknown site, or for a site outside the caller's
+         *     regions (the permission-filtered site tree read runs first). Resolves the project/stage/WBS-package context inherited from the task
+         *     origin (stage, WBS package, template, milestone or gate condition); a cross-project origin or package is refused and an explicit
+         *     stage/package that disagrees with the origin stops the save naming both values. Writes nothing. Rate limited per user
+         *     (429 `rate_limited`). No new permission key.
+         */
+        post: operations["pmoWbsPlcTaskContextPreview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-wbs/{site_id}/plc/sequence-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview a PLC Sequence with critical path and float (PLC-034/035/036, computes only)
+         * @description PLC-034/035/036 on carrier #3873. 404 while the interface feature `pmo_wbs` is off (the permission-filtered site tree read runs
+         *     first). Validates FS/SS/FF/SF links with lag/lead, the work calendar and timezone, date constraints and per-node stage attribution
+         *     across stages; cycles are refused and isolated, unreachable and ownerless nodes are reported before approval/publishing. Returns
+         *     the critical path with total float and the stated critical reason. Writes nothing: the plan is written only through the existing
+         *     dependency save. Rate limited per user (429 `rate_limited`). No new permission key.
+         */
+        post: operations["pmoWbsPlcSequencePreview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/entity-kinds": {
         parameters: {
             query?: never;
@@ -2015,30 +2365,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/settings/knowledge-governance": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The stored knowledge-governance settings
-         * @description Platform review point 4, migration 2731. Every signed-in user may read it. Default off.
-         */
-        get: operations["getKnowledgeGovernanceSettings"];
-        /**
-         * Save the knowledge-governance settings (reason, If-Match, audited)
-         * @description A System Admin, or a delegate of `settings` edit for all regions. Audited as `kb_governance_settings_update`.
-         */
-        put: operations["setKnowledgeGovernanceSettings"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/knowledge-base/articles/{id}/governance": {
         parameters: {
             query?: never;
@@ -2076,6 +2402,30 @@ export interface paths {
          * @description N-135. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden` otherwise). A reason and If-Match; audited as `kb_settings_update` with before and after. Decision by Instinct as tech lead: off by default.
          */
         put: operations["setKnowledgeBaseSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/knowledge-governance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The stored knowledge-governance settings
+         * @description Platform review point 4, migration 2731. Every signed-in user may read it. Default off.
+         */
+        get: operations["getKnowledgeGovernanceSettings"];
+        /**
+         * Save the knowledge-governance settings (reason, If-Match, audited)
+         * @description A System Admin, or a delegate of `settings` edit for all regions. Audited as `kb_governance_settings_update`.
+         */
+        put: operations["setKnowledgeGovernanceSettings"];
         post?: never;
         delete?: never;
         options?: never;
@@ -3557,170 +3907,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/pmo/stage-gates/settings": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Stage gates settings — PMO type, maturity target, gates, ladder (0.15.9795)
-         * @description Every signed-in user with the dashboard view may read it. `type` is the live PMO type setting (read-only here; the editor is PMO-13). `can_edit` is true for a System Admin or an all-regions delegate of `settings` edit.
-         */
-        get: operations["getStageGateSettings"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pmo/stage-gates/settings/maturity": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Set the maturity target level (reason, step-up, If-Match, audited) (0.15.9795)
-         * @description A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up and `If-Match` are required. Audited `pmo_maturity_update`.
-         */
-        put: operations["setStageGateMaturity"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pmo/stage-gates/definitions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Save a stage gate definition (0.15.9795)
-         * @description A System Admin, or a delegate of `settings` edit. The gate key is stable; a gate with a quorum policy must name a policy of area `pmo_stage_gate`. Spec `docs/spec/pmo-stage-gates.md`.
-         */
-        post: operations["saveStageGateDefinition"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pmo/stage-gates/state": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The gate state of a project or a site (0.15.9795)
-         * @description Dashboard view. Status is `in_flight`, `held`, `killed` or `complete`; the current gate is the first gate without a `go`. Linked goals carry their health.
-         */
-        get: operations["getStageGateState"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pmo/stage-gates/decisions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List the gate decisions of a project or a site (0.15.9795)
-         * @description Dashboard view. Append-only log, oldest first.
-         */
-        get: operations["listStageGateDecisions"];
-        put?: never;
-        /**
-         * Record a documented gate decision (0.15.9795)
-         * @description Any signed-in user may attempt it; the SQL door refuses callers without the decision right for the live PMO type (403 `action_forbidden`). A `go` needs the previous gate passed and the exit evidence; a gate with an attached quorum policy needs the quorum `approved` for a `go` and `rejected` for a `kill`. Decisions are append-only.
-         */
-        post: operations["saveStageGateDecision"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pmo/stage-gates/decision-rights": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Who may decide a gate under the live PMO type (0.15.9795)
-         * @description Dashboard view. The rule in words, the quorum policy and its eligible voters when one is attached, and whether the caller may decide.
-         */
-        get: operations["getStageGateDecisionRights"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pmo/stage-gates/maturity": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The maturity of a project or a site against the target (0.15.9795)
-         * @description Dashboard view. The current level is the latest assessment; the target is the `pmo.maturity` setting.
-         */
-        get: operations["getStageGateMaturity"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pmo/stage-gates/maturity/assessments": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Assess the maturity of a project or a site (0.15.9795)
-         * @description A System Admin, or a delegate of `settings` edit. Level 1 to 5 with a note (3+ characters). Audited `pmo_maturity_assess`.
-         */
-        post: operations["assessStageGateMaturity"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/messages/external/invites/{invite_id}/revoke": {
         parameters: {
             query?: never;
@@ -4237,6 +4423,170 @@ export interface paths {
          */
         put: operations["setConnectDraftsSettings"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/stage-gates/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stage gates settings — PMO type, maturity target, gates, ladder (0.15.9795)
+         * @description Every signed-in user with the dashboard view may read it. `type` is the live PMO type setting (read-only here; the editor is PMO-13). `can_edit` is true for a System Admin or an all-regions delegate of `settings` edit.
+         */
+        get: operations["getStageGateSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/stage-gates/settings/maturity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the maturity target level (reason, step-up, If-Match, audited) (0.15.9795)
+         * @description A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up and `If-Match` are required. Audited `pmo_maturity_update`.
+         */
+        put: operations["setStageGateMaturity"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/stage-gates/definitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save a stage gate definition (0.15.9795)
+         * @description A System Admin, or a delegate of `settings` edit. The gate key is stable; a gate with a quorum policy must name a policy of area `pmo_stage_gate`. Spec `docs/spec/pmo-stage-gates.md`.
+         */
+        post: operations["saveStageGateDefinition"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/stage-gates/state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The gate state of a project or a site (0.15.9795)
+         * @description Dashboard view. Status is `in_flight`, `held`, `killed` or `complete`; the current gate is the first gate without a `go`. Linked goals carry their health.
+         */
+        get: operations["getStageGateState"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/stage-gates/decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the gate decisions of a project or a site (0.15.9795)
+         * @description Dashboard view. Append-only log, oldest first.
+         */
+        get: operations["listStageGateDecisions"];
+        put?: never;
+        /**
+         * Record a documented gate decision (0.15.9795)
+         * @description Any signed-in user may attempt it; the SQL door refuses callers without the decision right for the live PMO type (403 `action_forbidden`). A `go` needs the previous gate passed and the exit evidence; a gate with an attached quorum policy needs the quorum `approved` for a `go` and `rejected` for a `kill`. Decisions are append-only.
+         */
+        post: operations["saveStageGateDecision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/stage-gates/decision-rights": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who may decide a gate under the live PMO type (0.15.9795)
+         * @description Dashboard view. The rule in words, the quorum policy and its eligible voters when one is attached, and whether the caller may decide.
+         */
+        get: operations["getStageGateDecisionRights"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/stage-gates/maturity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The maturity of a project or a site against the target (0.15.9795)
+         * @description Dashboard view. The current level is the latest assessment; the target is the `pmo.maturity` setting.
+         */
+        get: operations["getStageGateMaturity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/stage-gates/maturity/assessments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Assess the maturity of a project or a site (0.15.9795)
+         * @description A System Admin, or a delegate of `settings` edit. Level 1 to 5 with a note (3+ characters). Audited `pmo_maturity_assess`.
+         */
+        post: operations["assessStageGateMaturity"];
         delete?: never;
         options?: never;
         head?: never;
@@ -9548,6 +9898,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/exports/schedules/test-send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test-send a schedule draft before saving it (0.15.9907)
+         * @description 0.15.9907. Starts the export of the draft schedule now, in the caller's own session, without saving the schedule or marking it. The body is an ExportScheduleInput (without `id`); recipients, when given, are checked the same way as on save. The mailed copy goes to the owner, as for a scheduled run.
+         */
+        post: operations["testSendExportSchedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/exports/schedules/{id}/transfer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Transfer a schedule to a new owner (0.15.9907)
+         * @description 0.15.9907. The owner or a System Admin; the new owner must be active and hold read grants on the report. Audited as `export_schedule_transfer`.
+         */
+        post: operations["transferExportSchedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/exports/master": {
         parameters: {
             query?: never;
@@ -10687,30 +11077,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/settings/ask-features": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The Ask settings and their state
-         * @description 0.15.3210 (migration 3210): the setting `ask.features` (`enabled` default off, `tier`, `audit_all`, `confirm_query`, `model_endpoint`) with `updated_at`, `updated_by`, `version` and `can_edit` (a System Admin or an all-regions delegate of admin.settings).
-         */
-        get: operations["getAskFeaturesState"];
-        /**
-         * Change the Ask settings
-         * @description 0.15.3210 (migration 3210): System Admin or an all-regions delegate of admin.settings, a reason and If-Match. The PUT merges the sent keys. Audited (`ask_features_update`). `tier` and `model_endpoint` are inert until stage B.
-         */
-        put: operations["putAskFeatures"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/settings/partial-credit": {
         parameters: {
             query?: never;
@@ -11608,6 +11974,174 @@ export interface paths {
          * @description 0.15.5065. System Admin only; a reason, If-Match and a fresh step-up are required; one audit row. An owner is an active account that is not a System Admin. Switching on needs at least one owner.
          */
         put: operations["putBiFeedSetting"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/source-index/governance/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Report governance settings (0.15.11711)
+         * @description 0.15.11711. Versioning, approval and quality-monitor settings, with the version for If-Match.
+         */
+        get: operations["getReportGovernanceSettings"];
+        /**
+         * Save report governance settings (0.15.11711)
+         * @description 0.15.11711. System Admin only, with a reason and If-Match; before/after audit.
+         */
+        put: operations["saveReportGovernanceSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/source-index/versions/{reportKey}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Definition versions of a report (0.15.11711)
+         * @description 0.15.11711. Every version with its status, the approved version and the full log.
+         */
+        get: operations["listReportVersions"];
+        put?: never;
+        /**
+         * Create a draft definition version (0.15.11711)
+         * @description 0.15.11711. The same definition as the latest version answers that version instead of creating a duplicate.
+         */
+        post: operations["createReportVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/source-index/versions/{reportKey}/diff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Diff two definition versions (0.15.11711)
+         * @description 0.15.11711. Added, removed and changed definition keys between two versions.
+         */
+        get: operations["diffReportVersions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/source-index/versions/{reportKey}/rollback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Roll back to a definition version (0.15.11711)
+         * @description 0.15.11711. Copies the old version into a new draft; it goes through approval again.
+         */
+        post: operations["rollbackReportVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/source-index/version/{id}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Submit a definition version for review (0.15.11711)
+         * @description 0.15.11711. Draft or rejected versions only.
+         */
+        post: operations["submitReportVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/source-index/version/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a definition version (0.15.11711)
+         * @description 0.15.11711. reports.certify or System Admin, with a reason; supersedes the previous approved version.
+         */
+        post: operations["approveReportVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/source-index/version/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject a definition version (0.15.11711)
+         * @description 0.15.11711. reports.certify or System Admin, with a reason.
+         */
+        post: operations["rejectReportVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/source-index/quality-monitor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Source quality monitor (0.15.11711)
+         * @description 0.15.11711. Per-source quality history with trend, change count, flapping, critical-since and stale-measurement alerts.
+         */
+        get: operations["getReportQualityMonitor"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -12559,6 +13093,30 @@ export interface paths {
          * @description 0.15.9886. System Admin or a delegate of admin.settings. A reason and `If-Match` (the version) are required; the change is audited.
          */
         put: operations["setDueDateEscalation"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/ask-features": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The Ask settings and their state
+         * @description 0.15.3210 (migration 3210): the setting `ask.features` (`enabled` default off, `tier`, `audit_all`, `confirm_query`, `model_endpoint`) with `updated_at`, `updated_by`, `version` and `can_edit` (a System Admin or an all-regions delegate of admin.settings).
+         */
+        get: operations["getAskFeaturesState"];
+        /**
+         * Change the Ask settings
+         * @description 0.15.3210 (migration 3210): System Admin or an all-regions delegate of admin.settings, a reason and If-Match. The PUT merges the sent keys. Audited (`ask_features_update`). `tier` and `model_endpoint` are inert until stage B.
+         */
+        put: operations["putAskFeatures"];
         post?: never;
         delete?: never;
         options?: never;
@@ -13630,6 +14188,200 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/ai/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test one saved AI provider connection (local server or paid provider)
+         * @description Admin and step-up. A fixed ping with no workspace data, using the saved endpoint, default model and sealed key. The external lock still applies. Wire style is detected from the endpoint host (Anthropic, Azure OpenAI, or chat-completions compatible).
+         */
+        post: operations["testAiConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/ai/analytics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * AI usage analytics over the ai_calls audit (admin, governance.analytics)
+         * @description Off by default; 403 while governance.analytics is off. Aggregates the day's audit rows by the configured group_by (feature/provider/model/status/user) with success rates, byte and estimated-token totals, estimated cost from registry entries, average/p95 latency and threshold alerts (error rate, daily cost, latency p95; 0 = off).
+         */
+        get: operations["getAiAnalytics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/ai/eval": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run AI evaluation golden cases through the configured model (admin, governance.evaluation)
+         * @description Off by default; 403 while governance.evaluation is off. Runs a versioned golden set (set_id; Arabic telecom Q&A, citations, refusal, RLS-leak, masking categories) or ad-hoc cases through the normal door, optionally against a candidate provider/model before activation. The run is recorded (ai_eval_runs) with each case linked to its ai_calls row; borderline failures queue for human review; block_on_fail turns a non-borderline failed gate into 422, and gate_on_change blocks activating a model/prompt/provider change without a passing run for that candidate fingerprint.
+         */
+        post: operations["runAiEval"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/ai/eval/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Borderline AI evaluation human-review queue (admin)
+         * @description Recorded borderline evaluation failures awaiting a human decision, newest first, each linked to its run and ai_calls row.
+         */
+        get: operations["getAiEvalReviews"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/ai/eval/reviews/{id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Decide one borderline AI evaluation case (admin, step-up, audited) */
+        post: operations["decideAiEvalReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/ai/knowledge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * AI knowledge-source governance status (admin, governance.knowledge)
+         * @description Off by default; 403 while governance.knowledge is off. Each source with its lifecycle state (approved, draft, stale, expired, revoked, conflict), stale/conflict detection and the de-indexed kinds.
+         */
+        get: operations["getAiKnowledgeStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/ai/feedback/candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Correction feedback as draft golden cases (admin, governance.feedback)
+         * @description Down-rated answers with a correction inside the retention window, shaped as draft evaluation cases for the golden sets.
+         */
+        get: operations["getAiFeedbackCandidates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/ai/routing/simulate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Simulate the AI policy-routing decision without calling a model (admin)
+         * @description First matching rule by feature, language and sensitivity; cost/latency budget demotion from registry entries; sensitive work stays local while sensitive_local_only is on. Returns the provider order and the reason that would be stamped on ai_calls.
+         */
+        post: operations["simulateAiRouting"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/ai/automation/simulate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview the AI automation / operations-manager decision for one action kind (admin)
+         * @description Delete and financial actions are denied at every mode; high-impact actions (data write, external send, publish) always wait for human approval; simulate mode executes nothing. Governance automation section of ai.config (9937), off by default.
+         */
+        post: operations["simulateAiAutomation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/ai/prompt-diff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Diff two system-prompt versions for approve/rollback review (admin) */
+        post: operations["diffAiPromptVersions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ai/draft-text": {
         parameters: {
             query?: never;
@@ -13724,140 +14476,6 @@ export interface paths {
          * @description Same door as /ai/draft-text. One JPEG/PNG/WebP image up to 10 MB (base64 JSON; this path alone has a larger body parser). The image is sent to the provider as a data-URL part and is never stored; the upload is the source of the answer.
          */
         post: operations["postAiDocReading"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/voice-notes/config": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The voice notes setting
-         * @description 0.15.2520. Readable by every signed-in person. Voice notes are off by default.
-         */
-        get: operations["getVoiceConfig"];
-        /**
-         * Change the voice notes setting (audited, reason required)
-         * @description 0.15.2520. Send `If-Match`. Only the fields sent change. `retention_days` null keeps every note for ever. admin.settings.
-         */
-        put: operations["setVoiceConfig"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/voice-notes": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The voice notes of a site, a task or a snag
-         * @description 0.15.2520. Follows the read scope of the record. `can_add` says whether the caller has the edit right in its region. Withdrawn and purged notes are not listed.
-         */
-        get: operations["listVoiceNotes"];
-        put?: never;
-        /**
-         * Add a voice note
-         * @description 0.15.2520. Needs the switch on and the edit right in the region of the record (sites for a site or task, quality for a snag). The type is decided from the bytes (webm, m4a, ogg, wav, mp3). The file is virus scanned before it is stored; a refused file is 422 file_rejected and nothing is stored. Over the size limit is 413; longer than the limit is 422.
-         */
-        post: operations["addVoiceNote"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/voice-notes/{id}/audio": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        /**
-         * The audio of a note
-         * @description 0.15.2520. Streams the stored audio; answers a single Range request (206) so a phone can seek. Follows the read scope of the record.
-         */
-        get: operations["getVoiceNoteAudio"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/voice-notes/{id}/transcript": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Type or clear the transcript of a note
-         * @description 0.15.2520. A person types it; nothing is sent to any service. Needs the edit right in the region of the record and the transcript option on. Empty or null clears it.
-         */
-        put: operations["setVoiceNoteTranscript"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/voice-notes/{id}/withdraw": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Withdraw a note (hide it)
-         * @description 0.15.2520. The author, or admin.settings. The audio stays in the store; it is hidden. Audited with the reason.
-         */
-        post: operations["withdrawVoiceNote"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/admin/voice-notes/purge": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Remove the notes older than the retention (admin run)
-         * @description 0.15.2520. admin.settings. Refused (422) while `retention_days` is null. Marks the old notes purged and removes their objects from the store. No background job runs this.
-         */
-        post: operations["purgeVoiceNotes"];
         delete?: never;
         options?: never;
         head?: never;
@@ -13982,6 +14600,126 @@ export interface paths {
          * @description Dry-run only (System Admin): the platform gate decision, orchestrator plan validation, semantic-metric check, evaluation drift report and incident response for the given inputs. No model call and no data change.
          */
         post: operations["simulateAiPlatform"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ask/pmi-report-context": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * PMI/PRINCE2 report Ask context (topic 9)
+         * @description Sourced, proposal-only context over an exception/checkpoint/highlight report; decision reference must match the report's own, unsourced claims are refused. Gated by the one Ask switch and dashboard view scope.
+         */
+        post: operations["pmiReportAskContext"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ask/initiation-proposal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Project-initiation assistant proposal decision (12114)
+         * @description Draft-only proposals in the initiation topics (business case, document, plan, task, milestone, workflow, WBS, sequence, risk, resource, quality, communications, finance, contracts, stakeholder, steering committee) with correct place, attributes, relations, owner, dates, dependencies, evidence, Diff/preview, sources and copied-vs-inferred separation. Propose/review/edit/approve/reject/undo under the role+permission matrix (server-derived dashboard grants/roles); official entry only on approval, through the record owner; idempotency and audit enforced; Ask never commits, sends, activates or changes evidence. Settings ask.features.initiation, off by default.
+         */
+        post: operations["initiationProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ask/supporting-draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Fully Supporting Ask draft preview for any suitable surface (INIT-07)
+         * @description One clear Ask in initiation/projects/tasks/milestones/workflow/WBS/sequence/risks/resources/quality/finance/contracts/documents/reports/tables/Dashboard/PMO/Connect/mobile, explanation-only in Settings (no draft there). Analysis and Draft creation only inside the requester permissions/membership/scope (server-derived dashboard regions); place, values, attributes, relations, owner, dates, dependencies, sources and Diff for Review. Approve only by an authorised human other than the creator, through the owning door; AI never approves, sends, activates or changes evidence.
+         */
+        post: operations["supportingDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/ask/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether the independent Ask module is present in this installation (0.15.9940)
+         * @description The one Ask entry gate: answers 200 {available} in both cases, never 503 for absence. While available is false the one Ask entry (header, mobile/Connect/field navigation, contextual bar, command palette, or Ask about this record) is not shown, so a shown entry never fails with the delegation 503. Needs a signed-in caller.
+         */
+        get: operations["getAiAskAvailability"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/ask/connect-thread": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer a queued Connect Ask thread through the one AI engine (0.15.9937)
+         * @description The Connect Ask surface is a consumer of the one Ask answer path: the question is answered exactly as POST /ask (read as the caller, citations verified, audited, ask switch and settings enforced) and the answer is written through the surface answer door (ask_answer_write) with labelled citations. Guarded: while the Connect Ask surface has not merged the answer is 200 written false reason connect_ask_surface_not_merged, and an answer built on no record read is never written (written false reason no_citations, the door refuses citation-less answers by design); the queued question itself is never failed by this bridge. Needs the ai view right and a mode that is not off.
+         */
+        post: operations["postAiAskConnectThread"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rate one of the caller's own AI calls (governance.feedback)
+         * @description Off by default; 403 while governance.feedback is off. One up/down rating per user per call, with an optional correction; a negative rating needs a reason while require_reason_for_negative is on. Corrections feed golden-set candidates (GET /settings/ai/feedback/candidates) inside the retention window.
+         */
+        post: operations["postAiFeedback"];
         delete?: never;
         options?: never;
         head?: never;
@@ -14547,214 +15285,6 @@ export interface paths {
          *     `invalid_transition`. Audited `ui_asset_update`.
          */
         patch: operations["setUiLogoEnabled"];
-        trace?: never;
-    };
-    "/settings/dashboard/portfolio-exceptions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The exception-first portfolio dashboard settings (0.15.11614)
-         * @description 0.15.11614. The setting `dashboard.portfolio_exceptions`: enabled (default false), SPI and lag thresholds, decision window, max items, ordering, region/unassigned inclusion, freshness warning and performance budget. `version` is 0 until the first save (the ETag). Reads need `dashboard.view`.
-         */
-        get: operations["getPortfolioExceptions"];
-        /**
-         * Save the exception-first portfolio dashboard settings (reason, If-Match, audited)
-         * @description 0.15.11614. System Admin, or a delegation of `admin.settings` edit for all regions. The full document plus `reason`; ranges as on the GET. One audit row `portfolio_exceptions_update` with before and after.
-         */
-        put: operations["setPortfolioExceptions"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/dashboard/portfolio-insight": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The portfolio insight settings (0.15.10947)
-         * @description 0.15.10947. The setting `portfolio.insight`: enabled (default false, preserved exactly), benchmark minimum sample, capability target maturity, coverage default radius, engagement overdue days, contractor-360 minimum sample and notify-admins. `version` is the ETag. Reads need `dashboard.view`.
-         */
-        get: operations["getPortfolioInsightSettings"];
-        /**
-         * Save the portfolio insight settings (reason, If-Match, audited)
-         * @description 0.15.10947. System Admin, or a delegation of `admin.settings` edit for all regions. The settings keys plus `reason`; unknown keys are refused. One audit row `portfolio_insight_settings_update` with before and after.
-         */
-        put: operations["setPortfolioInsightSettings"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/portfolio/insight": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The portfolio insight records in one document (0.15.10947)
-         * @description 0.15.10947. Stakeholder engagements, benchmark metrics, telecom capabilities, site coverage profiles and lesson project links, with the settings. The records carry no region and the aggregations span every region, so data reads need `dashboard.view` in all regions plus the pmo dashboard tab; a region-scoped caller is 403. While `portfolio.insight` is off (the default) the answer is 404 `not_found` from the database gate.
-         */
-        get: operations["getPortfolioInsight"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/portfolio/insight/stakeholder-engagement": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Stakeholder engagement picture (0.15.10947)
-         * @description 0.15.10947. Overdue next actions, sentiment counts and influence/interest quadrants. Reads need `dashboard.view` in all regions plus the pmo tab; 404 `not_found` while off.
-         */
-        get: operations["getStakeholderEngagement"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/portfolio/insight/benchmark": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Internal benchmarking for one metric and period (0.15.10947)
-         * @description 0.15.10947. Own scopes only, ranked above the configured minimum sample with median, best and gaps. Reads need `dashboard.view` in all regions plus the pmo tab; 404 `not_found` while off; 422 when metric or period is missing.
-         */
-        get: operations["getPortfolioBenchmark"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/portfolio/insight/capability-map": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Telecom capability map by domain (0.15.10947)
-         * @description 0.15.10947. Average maturity against target and below-target counts per domain. Reads need `dashboard.view` in all regions plus the pmo tab; 404 `not_found` while off.
-         */
-        get: operations["getCapabilityMap"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/portfolio/insight/contractor-360": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Contractor 360 aggregation (0.15.10947)
-         * @description 0.15.10947. Computed on read from the existing sources only, with the 0-100 score or null below the minimum sample. Reads need `dashboard.view` in all regions plus the pmo tab; 404 `not_found` while off.
-         */
-        get: operations["getContractor360"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/portfolio/insight/coverage-layer": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Coverage layer for the existing site map (0.15.10947)
-         * @description 0.15.10947. One row per coverage profile joined to the site coordinates the existing map draws. Reads need `dashboard.view` in all regions plus the pmo tab; 404 `not_found` while off.
-         */
-        get: operations["getCoverageLayer"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/portfolio/insight/lessons": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Lessons linked to a new project (0.15.10947)
-         * @description 0.15.10947. Approved Lessons Learned with the link state for the project, optionally filtered by category. Reads need `dashboard.view` in all regions plus the pmo tab; 404 `not_found` while off; 422 when project is missing.
-         */
-        get: operations["getLessonsForNewProject"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/portfolio/insight/{kind}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Save one portfolio insight record (reason, audited)
-         * @description 0.15.10947. System Admin, or a delegation of `admin.settings` edit for all regions. `kind` is one of stakeholder_engagement, benchmark_metric, telecom_capability, site_coverage_profile, lesson_project_link. The record plus `reason`; a code and an English title are required and the Arabic title is stored beside it. Each kind also requires its own fields (benchmark_metric: metric_code, scope_ref, period, value; telecom_capability: domain; site_coverage_profile: site_ref; lesson_project_link: lesson_ref, project_ref) and a status of that kind; a missing or invalid field is 422 `validation_failed` with field-level errors. Audited `portfolio_insight_<kind>_save`; admins are notified through the central notification engine when `notify_admins` is on. While off the answer is 404 `not_found`.
-         */
-        post: operations["savePortfolioInsight"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
         trace?: never;
     };
     "/settings/identity/logo/display": {
@@ -16199,6 +16729,151 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/coverage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Feature switch badges, settings page coverage and backend doors without UI (Report2 F5/F6/F7)
+         * @description Report2 F5/F6/F7 (SQL doors in migration 9112). `switches.items` lists every boolean/enabled setting with its effective on/off state and EN/AR badge labels (documented default off). `settings` lists every settings key with its Settings page route, or `sql_only: true` when no page edits it. `backend` lists every registered backend door with its UI route, or null when it has no UI yet. Reads need `admin.settings` view, checked in the database doors.
+         */
+        get: operations["getSettingsCoverage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/client-errors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Client error receiver settings (9372) */
+        get: operations["getClientErrorSettings"];
+        /** Save client error settings (admin, reason, audited; omitted fields keep current values) */
+        put: operations["putClientErrorSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/health-checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Health check settings (9373) */
+        get: operations["getHealthCheckSettings"];
+        /** Save health check settings (admin, reason, audited; omitted fields keep current values; defaults equal the former constants) */
+        put: operations["putHealthCheckSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/api-perf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** API performance settings, per-route p50/p95/p99 and aggregated alerts (9612) */
+        get: operations["getApiPerf"];
+        /** Save API performance settings (admin, reason, audited; omitted fields keep current values) */
+        put: operations["putApiPerfSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/api-perf/alerts/{id}/ack": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Acknowledge an aggregated API performance alert (admin, reason, audited) */
+        post: operations["ackApiPerfAlert"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/client-errors/alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Client error alerts (admin) */
+        get: operations["getClientErrorAlerts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/client-errors/alerts/{id}/ack": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Acknowledge a client error alert (admin, reason, audited) */
+        post: operations["ackClientErrorAlert"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/coverage/backend-doors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Register or update a backend door in the coverage registry (reason, audited)
+         * @description Report2 F5. Needs `admin.settings` edit, checked in the database door `admin_register_backend_door`. `ui_route` is an in-app path starting with `/`, or empty/null when the door has no UI yet. One audit row with the reason.
+         */
+        post: operations["registerBackendDoor"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/dlp": {
         parameters: {
             query?: never;
@@ -16351,6 +17026,628 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pmo/allocations/reprioritization": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Dynamic reprioritization settings and decision register (0.15.11621)
+         * @description The stored settings (off by default) and the latest recorded human decisions. Every signed-in user may read it; `can_edit` is true for a System Admin or a delegate of `settings` edit for all regions.
+         */
+        get: operations["getPmoReprioritization"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/allocations/reprioritization-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview a signal-driven priority order (never applied) (0.15.11621)
+         * @description Funding, risk and strategy deltas propose a new order with drivers named, under the stored settings only. Preview only, `applied: false`; while the feature is off the proposal list is empty.
+         */
+        post: operations["previewPmoReprioritization"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/allocations/reprioritization-decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record a human reprioritization decision (reason, audited) (0.15.11621)
+         * @description The approver is the signed-in caller and must differ from the proposer; a reason is mandatory. The approved subset, rejected subset and proposals are recorded in the decision register. Nothing is applied; applying the approved order goes through the existing commit/resolve doors.
+         */
+        post: operations["decidePmoReprioritization"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/workforce": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Workforce planning state (0.15.11621)
+         * @description The workforce planning settings (off by default), the plan register by skill, period and scenario with the computed gap, utilisation, contractor share, succession coverage and hiring need per row, the contractor-cap breaches, the succession thin spots and the scenario comparison. Every signed-in user may read it; `can_edit` is true for a System Admin or a delegate of `settings` edit for all regions.
+         */
+        get: operations["getPmoWorkforce"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/workforce/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Write one workforce plan row (reason, step-up, audited) (0.15.11621)
+         * @description One row per scenario, skill and period: demand, internal supply, contractor and succession-ready FTE. A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters) and a step-up are required; refused while workforce planning is off in settings. Audited `pmo_workforce_plan_upsert`. Answers the full state.
+         */
+        post: operations["upsertPmoWorkforcePlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/workforce/plan/{id}/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete one workforce plan row (reason, step-up, audited) (0.15.11621)
+         * @description A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters) and a step-up are required. Audited `pmo_workforce_plan_delete`. Answers the full state.
+         */
+        post: operations["deletePmoWorkforcePlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/allocations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The dated allocations of one region, or of every region (0.15.9669)
+         * @description Dated allocation by hours or by percentages, with the skill of each row. Requested, committed, released and cancelled rows; expired requests are flagged. Reads need `sites` view on the region. The list also returns the allocation settings and whether the caller may write.
+         */
+        get: operations["listPmoAllocations"];
+        put?: never;
+        /**
+         * Request capacity (0.15.9669)
+         * @description A request starts in `requested`. The skill must be in the capacity plan. The response carries the weeks the request would push over capacity. Needs `sites` edit on the region.
+         */
+        post: operations["requestPmoAllocation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/allocations/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The allocations as a CSV download (0.15.9669)
+         * @description The same region scope and filters as the list, as CSV. Reads need `sites` view on the region.
+         */
+        get: operations["exportPmoAllocations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/allocations/conflicts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The over-allocated weeks of the committed allocations (0.15.9669)
+         * @description One row per person and week over the configured threshold. Reads need `sites` view on the region.
+         */
+        get: operations["getPmoAllocationConflicts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/allocations/simulate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Simulate proposals against the committed allocations (0.15.9669)
+         * @description A simulation never writes anything and is never applied before approval. Reads need `sites` view on the region. At most 20 proposals per run.
+         */
+        post: operations["simulatePmoAllocations"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/allocations/reallocation-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview capacity reallocation ranking (0.15.9669)
+         * @description Ranks candidate site allocations by go-live urgency and the simulated actual team capacity (settings weights, minimum score and horizon). Recommendation only: applied is always false and an authorized human decides through commit or resolve. Off by default (enabled false, no recommendations). Reads need `sites` view on the region. At most 20 candidates.
+         */
+        post: operations["previewPmoAllocationReallocation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/allocation-simulations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The saved allocation simulations (0.15.9669)
+         * @description Saved scenarios only; a simulation itself never writes. Reads need `sites` view on the region.
+         */
+        get: operations["listPmoAllocationSimulations"];
+        put?: never;
+        /**
+         * Save an allocation simulation (0.15.9669)
+         * @description Needs `overrides.reassign` administer on the region. The saved copy keeps the proposals and the summary of the run.
+         */
+        post: operations["savePmoAllocationSimulation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/allocation-simulations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One saved allocation simulation (0.15.9669)
+         * @description Reads need `sites` view on the region.
+         */
+        get: operations["getPmoAllocationSimulation"];
+        /**
+         * Update a saved allocation simulation (0.15.9669)
+         * @description Needs `overrides.reassign` administer on the region. The body carries the version last read (412 `precondition_failed` when it moved).
+         */
+        put: operations["updatePmoAllocationSimulation"];
+        post?: never;
+        /**
+         * Hide a saved allocation simulation (0.15.9669)
+         * @description Hiding never deletes: the row stays in the database with `removed_at` set. Needs `overrides.reassign` administer on the region.
+         */
+        delete: operations["hidePmoAllocationSimulation"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/allocations/skills/{person_id}/{skill}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The skill match of one person (0.15.9669)
+         * @description Whether the skill is in the capacity plan, the competencies the person holds for it, the best level held, the qualification eligibility verdict for critical skills, a pre-expiry warning, and eligible alternatives valid through the allocation end. Reads need `sites` view on the region.
+         */
+        get: operations["getPmoAllocationSkills"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/allocations/qualification-gaps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Live competence gap report for critical skills (PMI-07)
+         * @description Verdicts computed from the live Competencies register and open allocations for the stored critical skills: eligible, expiring soon, waived and every gap status, with one deduped trigger per gap. Reads need `sites` view.
+         */
+        get: operations["getPmoQualificationGaps"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/allocations/qualification-waivers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Approved qualification waivers (PMI-07)
+         * @description Every waiver with its approver, reason, span and status, plus whether waivers are enabled and the stored maximum days. Reads need `sites` view.
+         */
+        get: operations["listPmoQualificationWaivers"];
+        put?: never;
+        /**
+         * Approve a time-boxed qualification waiver (PMI-07)
+         * @description System Admin (the Sponsor/Board authority), step-up and a reason; never for oneself, only for a stored critical skill, at most the stored maximum days, and only while waivers are enabled in settings. Audited.
+         */
+        post: operations["createPmoQualificationWaiver"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/allocations/qualification-waivers/{id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revoke an approved qualification waiver (PMI-07)
+         * @description System Admin, step-up, version and reason; the row stays as revoked and the guard blocks again. Audited.
+         */
+        post: operations["revokePmoQualificationWaiver"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/allocations/qualification-exemptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Approved qualification exemptions (PMI-07)
+         * @description Every exemption with its approver, reason, span and status, plus whether exemptions are enabled and the stored maximum days. Reads need `sites` view.
+         */
+        get: operations["listPmoQualificationExemptions"];
+        put?: never;
+        /**
+         * Approve a time-boxed qualification exemption (PMI-07)
+         * @description System Admin (the Sponsor/Board authority), step-up and a reason; never for oneself, only for a stored critical skill, at most the stored maximum days, and only while exemptions are enabled in settings. Audited.
+         */
+        post: operations["createPmoQualificationExemption"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/allocations/qualification-exemptions/{id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revoke an approved qualification exemption (PMI-07)
+         * @description System Admin, step-up, version and reason; the row stays as revoked and the guard blocks again. Audited.
+         */
+        post: operations["revokePmoQualificationExemption"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/allocations/initiation-assessment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Initiation Resource/Competence assessment (INIT-05/PMI-07)
+         * @description Preview only under the caller sites view scope: critical roles, competence evidence, role holders 318-320, competence gap report, PMO dashboard row and triggers. Assignment stays with request/commit and the qualification guard.
+         */
+        post: operations["assessInitiationResource"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/allocations/initiation-ai-draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Governed initiation resource AI draft (INIT-AI)
+         * @description Draft only under the caller own permission and scope, enabled by the stored initiation_ai_draft_enabled admin setting. AI never commits, assigns, approves, submits, sends or activates.
+         */
+        post: operations["draftInitiationResourceAi"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/initiation-resource-drafts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List saved initiation resource AI drafts (12222) */
+        get: operations["listInitiationResourceDrafts"];
+        put?: never;
+        /**
+         * Save a governed initiation resource AI draft (INIT-AI, 12222)
+         * @description Builds the draft under the caller own permission and scope and the stored initiation settings, then persists it in the one initiation draft store. Idempotent on the draft key. A draft is never official; AI never approves, submits, sends, commits or activates.
+         */
+        post: operations["createInitiationResourceDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/initiation-resource-drafts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One saved initiation resource AI draft (12222) */
+        get: operations["getInitiationResourceDraft"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/initiation-resource-drafts/{id}/transition": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Review, approve, reject or undo an initiation resource AI draft (12222)
+         * @description Human decision door with current-permission re-check in SQL: submit_review needs edit, approve/reject/undo need approve; the approver differs from the proposer; a stale base version refuses approval; undo returns the revert patch. Every move is audited and the proposer is notified in-app on a decision.
+         */
+        post: operations["transitionInitiationResourceDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/allocations/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Project role matrix and authority verdict (318-320)
+         * @description PMO Controlling above PM without overriding Sponsor/Board/Assurance/Acceptance; Senior Supplier feasibility/resources/quality; qualification waiver only Sponsor/Board.
+         */
+        post: operations["initiationResourceRoles"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/allocations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One dated allocation (0.15.9669)
+         * @description Reads need `sites` view on the region.
+         */
+        get: operations["getPmoAllocation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/allocations/{id}/commit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Commit a requested allocation (0.15.9669)
+         * @description Needs `overrides.reassign` administer on the region; the requester cannot commit an own request. Refused with 422 `conflict_over_allocated` while any week of the span is over capacity. The body carries a reason (3+ characters) and the version last read (412 `precondition_failed` when it moved).
+         */
+        post: operations["commitPmoAllocation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/allocations/{id}/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Release a committed allocation (0.15.9669)
+         * @description Needs `overrides.reassign` administer on the region. The body carries a reason (3+ characters) and the version last read (412 `precondition_failed` when it moved).
+         */
+        post: operations["releasePmoAllocation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/allocations/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel a requested allocation (0.15.9669)
+         * @description Needs `overrides.reassign` administer on the region. The body carries a reason (3+ characters) and the version last read (412 `precondition_failed` when it moved).
+         */
+        post: operations["cancelPmoAllocation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/allocations/{id}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resolve a requested or committed allocation (0.15.9669)
+         * @description Move it to other dates, reduce its hours or percentage, or reassign it to another person. Needs `overrides.reassign` administer on the region. A committed allocation must come out with no over-allocated week left (422 `conflict_over_allocated` otherwise). The body carries a reason (3+ characters) and the version last read (412 `precondition_failed` when it moved).
+         */
+        post: operations["resolvePmoAllocation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/registers/car_dispatcher/order-options": {
         parameters: {
             query?: never;
@@ -16386,6 +17683,78 @@ export interface paths {
          */
         get: operations["listFinancialAdvanceOrderOptions"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/pmo-reprioritization": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Dynamic reprioritization settings (0.15.11621)
+         * @description The stored settings (off by default) with the decision register; the ETag carries the version.
+         */
+        get: operations["getPmoReprioritizationSettings"];
+        /**
+         * Save dynamic reprioritization settings (reason, step-up, If-Match, audited) (0.15.11621)
+         * @description A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up and If-Match are required; audited `pmo_reprioritization_update`. Answers the full state.
+         */
+        put: operations["setPmoReprioritizationSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/pmo-workforce": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The workforce planning settings and plan (0.15.11621)
+         * @description Every signed-in user may read it. `can_edit` is true for a System Admin or a delegate of `settings` edit for all regions.
+         */
+        get: operations["getPmoWorkforceSettings"];
+        /**
+         * Set the workforce planning settings (reason, step-up, If-Match, audited) (0.15.11621)
+         * @description A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412) are required. Unknown keys and invalid values are 422; saving the values in force is 409 `invalid_transition`. Audited `pmo_workforce_update`.
+         */
+        put: operations["setPmoWorkforceSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/pmo-allocation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The PMO allocation settings (0.15.9669)
+         * @description The PMO type is a setting (supportive, controlling, directive or strategic); it gates no feature. Every signed-in user may read it. `can_edit` is true for a System Admin or a delegate of `settings` edit for all regions.
+         */
+        get: operations["getPmoAllocationSettings"];
+        /**
+         * Set the PMO allocation settings (reason, step-up, If-Match, audited) (0.15.9669)
+         * @description A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412) are required. Unknown keys and invalid values are 422; saving the values in force is 409 `invalid_transition`. Audited `pmo_allocation_update`.
+         */
+        put: operations["setPmoAllocationSettings"];
         post?: never;
         delete?: never;
         options?: never;
@@ -17462,6 +18831,214 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/dashboard/portfolio-exceptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The exception-first portfolio dashboard settings (0.15.11614)
+         * @description 0.15.11614. The setting `dashboard.portfolio_exceptions`: enabled (default false), SPI and lag thresholds, decision window, max items, ordering, region/unassigned inclusion, freshness warning and performance budget. `version` is 0 until the first save (the ETag). Reads need `dashboard.view`.
+         */
+        get: operations["getPortfolioExceptions"];
+        /**
+         * Save the exception-first portfolio dashboard settings (reason, If-Match, audited)
+         * @description 0.15.11614. System Admin, or a delegation of `admin.settings` edit for all regions. The full document plus `reason`; ranges as on the GET. One audit row `portfolio_exceptions_update` with before and after.
+         */
+        put: operations["setPortfolioExceptions"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/dashboard/portfolio-insight": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The portfolio insight settings (0.15.10947)
+         * @description 0.15.10947. The setting `portfolio.insight`: enabled (default false, preserved exactly), benchmark minimum sample, capability target maturity, coverage default radius, engagement overdue days, contractor-360 minimum sample and notify-admins. `version` is the ETag. Reads need `dashboard.view`.
+         */
+        get: operations["getPortfolioInsightSettings"];
+        /**
+         * Save the portfolio insight settings (reason, If-Match, audited)
+         * @description 0.15.10947. System Admin, or a delegation of `admin.settings` edit for all regions. The settings keys plus `reason`; unknown keys are refused. One audit row `portfolio_insight_settings_update` with before and after.
+         */
+        put: operations["setPortfolioInsightSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portfolio/insight": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The portfolio insight records in one document (0.15.10947)
+         * @description 0.15.10947. Stakeholder engagements, benchmark metrics, telecom capabilities, site coverage profiles and lesson project links, with the settings. The records carry no region and the aggregations span every region, so data reads need `dashboard.view` in all regions plus the pmo dashboard tab; a region-scoped caller is 403. While `portfolio.insight` is off (the default) the answer is 404 `not_found` from the database gate.
+         */
+        get: operations["getPortfolioInsight"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portfolio/insight/stakeholder-engagement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stakeholder engagement picture (0.15.10947)
+         * @description 0.15.10947. Overdue next actions, sentiment counts and influence/interest quadrants. Reads need `dashboard.view` in all regions plus the pmo tab; 404 `not_found` while off.
+         */
+        get: operations["getStakeholderEngagement"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portfolio/insight/benchmark": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Internal benchmarking for one metric and period (0.15.10947)
+         * @description 0.15.10947. Own scopes only, ranked above the configured minimum sample with median, best and gaps. Reads need `dashboard.view` in all regions plus the pmo tab; 404 `not_found` while off; 422 when metric or period is missing.
+         */
+        get: operations["getPortfolioBenchmark"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portfolio/insight/capability-map": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Telecom capability map by domain (0.15.10947)
+         * @description 0.15.10947. Average maturity against target and below-target counts per domain. Reads need `dashboard.view` in all regions plus the pmo tab; 404 `not_found` while off.
+         */
+        get: operations["getCapabilityMap"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portfolio/insight/contractor-360": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Contractor 360 aggregation (0.15.10947)
+         * @description 0.15.10947. Computed on read from the existing sources only, with the 0-100 score or null below the minimum sample. Reads need `dashboard.view` in all regions plus the pmo tab; 404 `not_found` while off.
+         */
+        get: operations["getContractor360"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portfolio/insight/coverage-layer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Coverage layer for the existing site map (0.15.10947)
+         * @description 0.15.10947. One row per coverage profile joined to the site coordinates the existing map draws. Reads need `dashboard.view` in all regions plus the pmo tab; 404 `not_found` while off.
+         */
+        get: operations["getCoverageLayer"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portfolio/insight/lessons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lessons linked to a new project (0.15.10947)
+         * @description 0.15.10947. Approved Lessons Learned with the link state for the project, optionally filtered by category. Reads need `dashboard.view` in all regions plus the pmo tab; 404 `not_found` while off; 422 when project is missing.
+         */
+        get: operations["getLessonsForNewProject"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portfolio/insight/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save one portfolio insight record (reason, audited)
+         * @description 0.15.10947. System Admin, or a delegation of `admin.settings` edit for all regions. `kind` is one of stakeholder_engagement, benchmark_metric, telecom_capability, site_coverage_profile, lesson_project_link. The record plus `reason`; a code and an English title are required and the Arabic title is stored beside it. Each kind also requires its own fields (benchmark_metric: metric_code, scope_ref, period, value; telecom_capability: domain; site_coverage_profile: site_ref; lesson_project_link: lesson_ref, project_ref) and a status of that kind; a missing or invalid field is 422 `validation_failed` with field-level errors. Audited `portfolio_insight_<kind>_save`; admins are notified through the central notification engine when `notify_admins` is on. While off the answer is 404 `not_found`.
+         */
+        post: operations["savePortfolioInsight"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/dashboard/custom-widgets": {
         parameters: {
             query?: never;
@@ -18134,6 +19711,26 @@ export interface paths {
         get: operations["getOutboundChannels"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/outbound/channels/custom": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add an admin-defined channel (created off, secret write-only)
+         * @description 0.15.9627. `admin.settings` edit, reason, audited as `outbound_channel_add`. The definition (labels, https endpoint, auth, sender, payload/message templates, events, attempts/backoff) is stored; the secret is sealed and never returned. Nothing sends until the master switch and the channel are on.
+         */
+        post: operations["addCustomOutboundChannel"];
         delete?: never;
         options?: never;
         head?: never;
@@ -20747,6 +22344,220 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/registers/quality/records/{record_id}/reinspect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register record. */
+                record_id: components["parameters"]["RegisterRecordId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Re-inspect a failed Quality inspection (0.15.11990)
+         * @description Creates a new Quality record for an approved QC or ITP record whose result is Fail or Rejected: same type, site and party; stage, activity, point type,
+         *     description, severity and team copied; result Pending; `linked_record` = the failed record code; code `<old>-R<n>`; `failure_event_key` names the event.
+         *     The normal create door applies (rights, region, field rules, L1/L2 route, notifications). 409 while an earlier re-inspection is Pending or after one passed; 422 otherwise.
+         */
+        post: operations["reinspectQualityRecord"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/registers/quality/records/{record_id}/ncr": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register record. */
+                record_id: components["parameters"]["RegisterRecordId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Raise the one non-conformance of a failed inspection (0.15.11990)
+         * @description Creates the Quality `ncr` record of a failed approved QC/ITP inspection when its severity opens an NCR under `ui.features.quality_capa`:
+         *     code `<code>-NCR`, `linked_record` and `failure_event_key` name the failure event, severity, description, stage, activity, contractor and the SLA due date are carried.
+         *     Idempotent: a repeat call answers the existing NCR of the same failure event instead of duplicating it. 422 when the record is not a failed approved
+         *     inspection or its severity does not open an NCR.
+         */
+        post: operations["raiseQualityNcr"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/registers/quality/records/{record_id}/capa-close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register record. */
+                record_id: components["parameters"]["RegisterRecordId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Verify and close the corrective action of an NCR (0.15.11990)
+         * @description The caller is the reviewer. Closure needs named evidence on the NCR record, a passed approved re-inspection of the failed record, an effectiveness
+         *     check whose due date has arrived, and a reviewer independent of the action owner and the raiser (settings may relax independence/recheck).
+         *     Sets `ncr_status` Verified with the closure date. A notification or an Ask answer never closes an NCR. 409 when already closed; 422 naming each missing piece.
+         */
+        post: operations["closeQualityCapa"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/registers/quality/initiation-assessment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Initiation Quality/Acceptance assessment (INIT-05/PMI-02)
+         * @description Preview only under the caller quality view scope: measurable criteria, QC checkpoints, NCR/CAPA path, role holders 318-320, acceptance gate, PMO dashboard row and triggers.
+         */
+        post: operations["assessInitiationQuality"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/registers/quality/ncr-report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * NCR open/overdue/repeat report (PMI-02)
+         * @description Region-scoped report with overdue and recurrence escalation per quality_capa settings.
+         */
+        get: operations["qualityNcrReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/registers/quality/initiation-ai-draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Governed initiation quality AI draft (INIT-AI)
+         * @description Draft only under the caller own permission and scope, enabled by quality_capa ai_draft_enabled. AI never closes an NCR, accepts, approves, submits or sends.
+         */
+        post: operations["draftInitiationQualityAi"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/registers/quality/initiation-ai-drafts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List saved initiation quality AI drafts (12223) */
+        get: operations["listInitiationQualityDrafts"];
+        put?: never;
+        /**
+         * Save a governed initiation quality AI draft (INIT-AI, 12223)
+         * @description Builds the draft under the caller own permission and scope and the stored initiation settings, then persists it in the one initiation draft store. Idempotent on the draft key. A draft is never official; AI never approves, submits, sends, commits or activates.
+         */
+        post: operations["createInitiationQualityDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/registers/quality/initiation-ai-drafts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One saved initiation quality AI draft (12223) */
+        get: operations["getInitiationQualityDraft"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/registers/quality/initiation-ai-drafts/{id}/transition": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Review, approve, reject or undo an initiation quality AI draft (12223)
+         * @description Human decision door with current-permission re-check in SQL: submit_review needs edit, approve/reject/undo need approve; the approver differs from the proposer; a stale base version refuses approval; undo returns the revert patch. Every move is audited and the proposer is notified in-app on a decision.
+         */
+        post: operations["transitionInitiationQualityDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/registers/quality/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Project role matrix and authority verdict (318-320)
+         * @description Senior User benefits/acceptance, Senior Supplier feasibility/resources/quality, independent Assurance and Acceptance, PMO Controlling without override.
+         */
+        post: operations["initiationQualityRoles"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/registers/{register_key}/records/{record_id}/triage": {
         parameters: {
             query?: never;
@@ -23119,6 +24930,140 @@ export interface paths {
         head?: never;
         /** Edit title or description */
         patch: operations["updateSnag"];
+        trace?: never;
+    };
+    "/voice-notes/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The voice notes setting
+         * @description 0.15.2520. Readable by every signed-in person. Voice notes are off by default.
+         */
+        get: operations["getVoiceConfig"];
+        /**
+         * Change the voice notes setting (audited, reason required)
+         * @description 0.15.2520. Send `If-Match`. Only the fields sent change. `retention_days` null keeps every note for ever. admin.settings.
+         */
+        put: operations["setVoiceConfig"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/voice-notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The voice notes of a site, a task or a snag
+         * @description 0.15.2520. Follows the read scope of the record. `can_add` says whether the caller has the edit right in its region. Withdrawn and purged notes are not listed.
+         */
+        get: operations["listVoiceNotes"];
+        put?: never;
+        /**
+         * Add a voice note
+         * @description 0.15.2520. Needs the switch on and the edit right in the region of the record (sites for a site or task, quality for a snag). The type is decided from the bytes (webm, m4a, ogg, wav, mp3). The file is virus scanned before it is stored; a refused file is 422 file_rejected and nothing is stored. Over the size limit is 413; longer than the limit is 422.
+         */
+        post: operations["addVoiceNote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/voice-notes/{id}/audio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * The audio of a note
+         * @description 0.15.2520. Streams the stored audio; answers a single Range request (206) so a phone can seek. Follows the read scope of the record.
+         */
+        get: operations["getVoiceNoteAudio"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/voice-notes/{id}/transcript": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Type or clear the transcript of a note
+         * @description 0.15.2520. A person types it; nothing is sent to any service. Needs the edit right in the region of the record and the transcript option on. Empty or null clears it.
+         */
+        put: operations["setVoiceNoteTranscript"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/voice-notes/{id}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Withdraw a note (hide it)
+         * @description 0.15.2520. The author, or admin.settings. The audio stays in the store; it is hidden. Audited with the reason.
+         */
+        post: operations["withdrawVoiceNote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/voice-notes/purge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove the notes older than the retention (admin run)
+         * @description 0.15.2520. admin.settings. Refused (422) while `retention_days` is null. Marks the old notes purged and removes their objects from the store. No background job runs this.
+         */
+        post: operations["purgeVoiceNotes"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/snags/{snag_id}/photos": {
@@ -27242,6 +29187,747 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ai/write": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What AI writing allows this user right now (0.15.2020)
+         * @description can_write is true only while the mode is read_write, the write switch is on and the user holds the ai.write right; scopes says which scopes are usable (switched on and holding a token). An admin of ai also gets the write block, the token presence, the version and today's usage.
+         */
+        get: operations["aiWriteState"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/write/qc": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Unified AI QC over supplied records (0.15.9943)
+         * @description Deterministic completeness, contradiction, duplicate, anomaly, freshness and evidence checks with severity (blocker, warning, note) and quarantine of blockers. Read-only, off by default (write.qc), ai.write right required. A blocker is never finally approved automatically; a person decides and corrections go through governed proposals. Optional output reconciliation and citation check.
+         */
+        post: operations["aiWriteQc"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/write/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Governed-write preview, diff and QC, nothing stored or executed (0.15.9943) */
+        post: operations["aiWritePreview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/write/requests/{id}/rollback-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Rollback preview for the asker's request, nothing executed (0.15.9943) */
+        post: operations["aiWriteRollbackPreview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/write/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The caller's AI write requests, newest first (all of them for an admin with all=1) (0.15.2020) */
+        get: operations["aiWriteRequests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/write/propose": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask the model for one write proposal (0.15.2020)
+         * @description The model turns the instruction into one request of a closed kind (record_create, comment_record, comment_task, record_transition submit/review, task_transition start/submit, task_document). The API validates it against the record the request was made on and stores it with a dry-run (what would change; nothing changes). It runs only after the person approves, except a scope an admin relaxed (a status move always needs the approval). Never touches permissions, roles, settings, security or locks. Idempotent by client_id.
+         */
+        post: operations["aiWritePropose"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/write/requests/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a proposal; it runs once as the person who asked (0.15.2020)
+         * @description Only the person who asked can settle it. The existing service runs with that person's own rights; a refusal is recorded as failed with its reason. A proposal older than a day is refused.
+         */
+        post: operations["aiWriteApprove"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/write/requests/{id}/second": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Second approval of a proposal by another holder of ai.write (0.15.2020)
+         * @description Only while write.second_approver is on, never by the asker. Nothing runs: the asker then approves and it runs as the asker.
+         */
+        post: operations["aiWriteSecond"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/write/requests/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject a proposal (0.15.2020) */
+        post: operations["aiWriteReject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/ai/write": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save the AI write block (admin) (0.15.2020)
+         * @description Switches, per-scope approval and the daily write limits. Admin of ai, all regions, reason, step-up, If-Match; audited. Everything is off and approval is required by default.
+         */
+        put: operations["settingsAiWritePut"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/ai/write/key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set or replace the write token of one scope (write-only, encrypted at rest) (0.15.2020)
+         * @description A scope without its own token cannot write. Never returned. Reason and step-up, audited without the value.
+         */
+        put: operations["settingsAiWriteKeyPut"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/ai/write/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm a staged relaxing AI write governance change (second admin) (0.15.9650)
+         * @description Two-admin save: a second holder of the ai edit right, never the stager, with reason, step-up and If-Match, applies the staged change. Tightening never stages.
+         */
+        post: operations["settingsAiWriteConfirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/ai/write/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record a monthly AI write governance review (0.15.9650) */
+        post: operations["settingsAiWriteReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/write/ops-plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Draft an operations/automation plan from natural language (simulation only, never executed)
+         * @description Returns a draft plan with approval points, loop/conflict detection and impact estimate. Activation goes through the automation centre and the write-proposal doors.
+         */
+        post: operations["aiWriteOpsPlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/write/plc-external/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stored PLC external read-only settings (PLC-117..125, admin only, off by default)
+         * @description The plc_external block of the AI write config: per-connector and per-source enablement, destination allowlists, data-class allowances, kill switches and rate/timeout/cost limits. Read-only; no external write exists and connector secrets never live here.
+         */
+        get: operations["aiWritePlcExternalSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/write/plc-external/assess": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Assess a PLC external read against the stored settings (compute-only, nothing fetched or sent)
+         * @description Connector, allowlist, allowances and kill switches come from the stored settings only; the body cannot supply or widen them. Egress is minimised, masked and secret-scanned; caller-supplied facts are reconciled (conflict shows both, absence is unavailable with manual fallback, never an estimate). Disabled settings, an active kill switch, an unknown connector or a source not separately enabled refuse.
+         */
+        post: operations["aiWritePlcExternalAssess"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/construction": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The construction pack records (0.15.9927)
+         * @description 0.15.9927. Needs the `contract_lifecycle` view grant (403 `module_forbidden` without it). The settings plus delay recovery, claims, extension-of-time notices, HSE events and final accounts (with the balance due), filtered in SQL to the caller regions and project memberships; a record whose contract/project/site reference does not resolve into that scope is visible only to a System Admin, so nothing outside scope leaks. While the pack is off it answers 404 `not_found`.
+         */
+        get: operations["getConstructionPack"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/construction/deadlines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Construction deadlines and LTIFR (0.15.9927)
+         * @description 0.15.9927. Counts of overdue EOT and claim notices and responses, overdue recovery and HSE actions and final accounts due, and the LTIFR against the configured target. While the pack is off it answers 404 `not_found`.
+         */
+        get: operations["getConstructionDeadlines"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/construction/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The construction pack settings (0.15.9927)
+         * @description 0.15.9927. Needs the `contract_lifecycle` view grant (403 `module_forbidden` without it). The `construction.pack` setting: `enabled` (false by default), the EOT notice and response days, the claim notice days, the delay-recovery trigger days, the HSE LTIFR target, the final-account days, whether a handover checklist is required before agreement, and whether admins are notified centrally. `version` is the settings etag.
+         */
+        get: operations["getConstructionPackSettings"];
+        /**
+         * Save the construction pack settings (reason, audited) (0.15.9927)
+         * @description 0.15.9927. Needs `admin.settings` edit (403 `action_forbidden` otherwise). Only the known settings keys and a boolean `enabled` are accepted (422 `validation_failed` otherwise); `version`, when sent, must match the current etag (412 `precondition_failed`). One audit row `construction_pack_settings_update` with the reason.
+         */
+        put: operations["setConstructionPackSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/construction/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save one construction record by code (0.15.9927)
+         * @description 0.15.9927. Needs `admin.settings` edit and a reason; audited, and admins are notified through the central notification engine when `notify_admins` is on. `kind` is `delay_recovery`, `claim`, `eot_notice`, `hse_event` or `final_account` (422 `validation_failed` otherwise, and while the pack is off 404 `not_found`). The record carries its bilingual titles and the fields of its kind; saving an existing code updates that record and moves its version. Notice and response deadlines default from the settings; a final account cannot be agreed, certified, paid or closed without a handover checklist while `require_handover_checklist` is on.
+         */
+        post: operations["saveConstructionRecord"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contract-lifecycle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List contracts (0.15.9636)
+         * @description 0.15.9636. Region-scoped contract list with contractor/site names resolved and days to expiry/renewal. View grant; 403 `module_forbidden` while off.
+         */
+        get: operations["listContracts"];
+        put?: never;
+        /**
+         * Create a contract in draft (0.15.9636)
+         * @description 0.15.9636. Creates a draft contract; the contractor is a contractors-register record, the site must be in the caller's regions (403 otherwise). Needs the contract_lifecycle create grant. Answers the contract detail with an ETag of its version.
+         */
+        post: operations["createContract"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contract-lifecycle/expiry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Contract expiry and renewal alerts (0.15.9636)
+         * @description 0.15.9636. Live contracts with days to expiry/renewal classified expired/critical/warning/ok against the contract_lifecycle settings windows. Region-scoped; view grant; 403 `module_forbidden` while off.
+         */
+        get: operations["getContractLifecycleExpiry"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contract-lifecycle/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Contract lifecycle summary by state (0.15.9636)
+         * @description 0.15.9636 (migration 9636). Counts by lifecycle state, live contract value totals per currency, expiring/expired/renewal-due counts and the read-only PMO type, region-scoped to the caller. Needs the contract_lifecycle view grant; while the ui.features contract_lifecycle section is off, answers 403 `module_forbidden`.
+         */
+        get: operations["getContractLifecycleSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contract-lifecycle/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One contract with amendments and history (0.15.9636)
+         * @description 0.15.9636. The contract detail: resolved contractor/site/advance links, amendments, append-only event history and days to expiry/renewal. View grant, region-scoped (404 outside the caller's regions).
+         */
+        get: operations["getContract"];
+        /**
+         * Update a contract (If-Match) (0.15.9636)
+         * @description 0.15.9636. Partial update under If-Match on the row version (412 on a stale tag). Closed and terminated contracts take no edits at all (422). Needs the edit grant; moving to a site outside the caller's regions answers 403.
+         */
+        put: operations["updateContract"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contract-lifecycle/{id}/amendments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a contract amendment (0.15.9636)
+         * @description 0.15.9636. Adds a draft amendment (scope, value, time, parties, renewal or other). Needs the edit grant. Amendment decisions record through the one approval engine (area contract_amendment) once it is merged.
+         */
+        post: operations["addContractAmendment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contract-lifecycle/{id}/amendments/{amendmentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update a draft amendment (0.15.9636)
+         * @description 0.15.9636. Partial update of a draft amendment; decided amendments do not change. Needs the edit grant.
+         */
+        put: operations["updateContractAmendment"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contract-lifecycle/{id}/amendments/{amendmentId}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply an approved amendment (0.15.9636)
+         * @description 0.15.9636. Applies an approved amendment once, in order: the value delta and new end date move onto the contract, never below zero and never ending before an explicit renewal date; a renewal amendment must extend the term. Needs the edit grant.
+         */
+        post: operations["applyContractAmendment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contract-lifecycle/{id}/amendments/{amendmentId}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve an amendment (0.15.9636)
+         * @description 0.15.9636. Approves a draft amendment; above one approval level in the contract_lifecycle settings the approve grant is required. The decision records through the one approval engine (area contract_amendment) once merged.
+         */
+        post: operations["approveContractAmendment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contract-lifecycle/{id}/amendments/{amendmentId}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject an amendment (0.15.9636)
+         * @description 0.15.9636. Rejects a draft amendment with an optional reason; needs the approve grant above one approval level.
+         */
+        post: operations["rejectContractAmendment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contract-lifecycle/{id}/renewal/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Complete a contract renewal (0.15.9636)
+         * @description 0.15.9636. Completes the renewal with a new end date (and optional value delta), returning the contract to active; above one approval level the approve grant is required.
+         */
+        post: operations["completeContractRenewal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contract-lifecycle/{id}/renewal/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a contract renewal (0.15.9636)
+         * @description 0.15.9636. Moves an active contract to renewal_pending. Needs the edit grant.
+         */
+        post: operations["startContractRenewal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contract-lifecycle/{id}/transition": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move a contract through its lifecycle (0.15.9636)
+         * @description 0.15.9636. draft -> awarded -> active -> suspended/expired/renewal_pending -> closed/terminated; allowed moves are enforced in the API and by a database trigger (422 otherwise). Awarding stamps the award date when none was given. Needs the edit grant, approve for closure above one approval level.
+         */
+        post: operations["transitionContract"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/site-esg-asset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The site ESG / asset lifecycle records (0.15.10948)
+         * @description 0.15.10948. Needs the `contract_lifecycle` view grant (403 `module_forbidden` without it). The settings plus site ESG assessments and asset lifecycles, filtered in SQL to the caller regions and project memberships through each record site; a record whose site reference does not resolve into that scope is visible only to a System Admin, so nothing outside scope leaks. While the pack is off it answers 404 `not_found`.
+         */
+        get: operations["getSiteEsgAsset"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/site-esg-asset/assets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The asset warranty / maintenance picture (0.15.10948)
+         * @description 0.15.10948. Needs the `contract_lifecycle` view grant (403 `module_forbidden` without it). Per asset: next maintenance from the interval, warranty days left, and the warranty-expiring / maintenance-due flags banded by the configured alert days, over only the assets inside the caller regions and project memberships. While the pack is off it answers 404 `not_found`.
+         */
+        get: operations["getAssetLifecycle"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/site-esg-asset/esg": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The site ESG picture (0.15.10948)
+         * @description 0.15.10948. Needs the `contract_lifecycle` view grant (403 `module_forbidden` without it). Per site and period: CO2e from the configured factors, renewable and recycling shares, and the ESG score against the configured target, over only the sites inside the caller regions and project memberships. While the pack is off it answers 404 `not_found`.
+         */
+        get: operations["getSiteEsg"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/site-esg-asset/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The site ESG / asset lifecycle settings (0.15.10948)
+         * @description 0.15.10948. Needs the `contract_lifecycle` view grant (403 `module_forbidden` without it). The `site.esg_asset` setting: `enabled` (false by default), the diesel and grid CO2e factors, the ESG target score, the warranty and maintenance alert days, and whether admins are notified centrally. `version` is the settings etag.
+         */
+        get: operations["getSiteEsgAssetSettings"];
+        /**
+         * Save the site ESG / asset lifecycle settings (reason, audited) (0.15.10948)
+         * @description 0.15.10948. Needs `contract_lifecycle` edit and `admin.settings` edit in SQL (403 `action_forbidden` otherwise). Only the known settings keys and a boolean `enabled` are accepted (422 `validation_failed` otherwise); `version`, when sent, must match the current etag (412 `precondition_failed`). One audit row `site_esg_asset_settings_update` with the reason.
+         */
+        put: operations["setSiteEsgAssetSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/site-esg-asset/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save one site ESG / asset record by code (0.15.10948)
+         * @description 0.15.10948. Needs `contract_lifecycle` edit and `admin.settings` edit in SQL and a reason; audited, and admins are notified through the central notification engine when `notify_admins` is on. `kind` is `site_esg_assessment` or `asset_lifecycle` (422 `validation_failed` otherwise, and while the pack is off 404 `not_found`). The record carries its bilingual titles and the fields of its kind, including the `site_ref` that scopes it to a region and project the caller holds (403 outside that scope); saving an existing code updates that record and moves its version.
+         */
+        post: operations["saveSiteEsgAssetRecord"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/integration/global": {
         parameters: {
             query?: never;
@@ -28074,1814 +30760,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/ai/write": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * What AI writing allows this user right now (0.15.2020)
-         * @description can_write is true only while the mode is read_write, the write switch is on and the user holds the ai.write right; scopes says which scopes are usable (switched on and holding a token). An admin of ai also gets the write block, the token presence, the version and today's usage.
-         */
-        get: operations["aiWriteState"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/ai/write": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Save the AI write block (admin) (0.15.2020)
-         * @description Switches, per-scope approval and the daily write limits. Admin of ai, all regions, reason, step-up, If-Match; audited. Everything is off and approval is required by default.
-         */
-        put: operations["settingsAiWritePut"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/ai/write/key": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Set or replace the write token of one scope (write-only, encrypted at rest) (0.15.2020)
-         * @description A scope without its own token cannot write. Never returned. Reason and step-up, audited without the value.
-         */
-        put: operations["settingsAiWriteKeyPut"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/ai/write/qc": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Unified AI QC over supplied records (0.15.9943)
-         * @description Deterministic completeness, contradiction, duplicate, anomaly, freshness and evidence checks with severity (blocker, warning, note) and quarantine of blockers. Read-only, off by default (write.qc), ai.write right required. A blocker is never finally approved automatically; a person decides and corrections go through governed proposals. Optional output reconciliation and citation check.
-         */
-        post: operations["aiWriteQc"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/ai/write/preview": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Governed-write preview, diff and QC, nothing stored or executed (0.15.9943) */
-        post: operations["aiWritePreview"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/ai/write/requests/{id}/rollback-preview": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Rollback preview for the asker's request, nothing executed (0.15.9943) */
-        post: operations["aiWriteRollbackPreview"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/ai/write/requests": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** The caller's AI write requests, newest first (all of them for an admin with all=1) (0.15.2020) */
-        get: operations["aiWriteRequests"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/ai/write/propose": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Ask the model for one write proposal (0.15.2020)
-         * @description The model turns the instruction into one request of a closed kind (record_create, comment_record, comment_task, record_transition submit/review, task_transition start/submit, task_document). The API validates it against the record the request was made on and stores it with a dry-run (what would change; nothing changes). It runs only after the person approves, except a scope an admin relaxed (a status move always needs the approval). Never touches permissions, roles, settings, security or locks. Idempotent by client_id.
-         */
-        post: operations["aiWritePropose"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/ai/write/requests/{id}/approve": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Approve a proposal; it runs once as the person who asked (0.15.2020)
-         * @description Only the person who asked can settle it. The existing service runs with that person's own rights; a refusal is recorded as failed with its reason. A proposal older than a day is refused.
-         */
-        post: operations["aiWriteApprove"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/ai/write/requests/{id}/second": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Second approval of a proposal by another holder of ai.write (0.15.2020)
-         * @description Only while write.second_approver is on, never by the asker. Nothing runs: the asker then approves and it runs as the asker.
-         */
-        post: operations["aiWriteSecond"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/ai/write/requests/{id}/reject": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Reject a proposal (0.15.2020) */
-        post: operations["aiWriteReject"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pmo/workforce": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Workforce planning state (0.15.11621)
-         * @description The workforce planning settings (off by default), the plan register by skill, period and scenario with the computed gap, utilisation, contractor share, succession coverage and hiring need per row, the contractor-cap breaches, the succession thin spots and the scenario comparison. Every signed-in user may read it; `can_edit` is true for a System Admin or a delegate of `settings` edit for all regions.
-         */
-        get: operations["getPmoWorkforce"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pmo/workforce/plan": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Write one workforce plan row (reason, step-up, audited) (0.15.11621)
-         * @description One row per scenario, skill and period: demand, internal supply, contractor and succession-ready FTE. A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters) and a step-up are required; refused while workforce planning is off in settings. Audited `pmo_workforce_plan_upsert`. Answers the full state.
-         */
-        post: operations["upsertPmoWorkforcePlan"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pmo/workforce/plan/{id}/delete": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Delete one workforce plan row (reason, step-up, audited) (0.15.11621)
-         * @description A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters) and a step-up are required. Audited `pmo_workforce_plan_delete`. Answers the full state.
-         */
-        post: operations["deletePmoWorkforcePlan"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pmo/allocations": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The dated allocations of one region, or of every region (0.15.9669)
-         * @description Dated allocation by hours or by percentages, with the skill of each row. Requested, committed, released and cancelled rows; expired requests are flagged. Reads need `sites` view on the region. The list also returns the allocation settings and whether the caller may write.
-         */
-        get: operations["listPmoAllocations"];
-        put?: never;
-        /**
-         * Request capacity (0.15.9669)
-         * @description A request starts in `requested`. The skill must be in the capacity plan. The response carries the weeks the request would push over capacity. Needs `sites` edit on the region.
-         */
-        post: operations["requestPmoAllocation"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pmo/allocations/export": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The allocations as a CSV download (0.15.9669)
-         * @description The same region scope and filters as the list, as CSV. Reads need `sites` view on the region.
-         */
-        get: operations["exportPmoAllocations"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pmo/allocations/conflicts": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The over-allocated weeks of the committed allocations (0.15.9669)
-         * @description One row per person and week over the configured threshold. Reads need `sites` view on the region.
-         */
-        get: operations["getPmoAllocationConflicts"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pmo/allocations/simulate": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Simulate proposals against the committed allocations (0.15.9669)
-         * @description A simulation never writes anything and is never applied before approval. Reads need `sites` view on the region. At most 20 proposals per run.
-         */
-        post: operations["simulatePmoAllocations"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pmo/allocations/reallocation-preview": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Preview capacity reallocation ranking (0.15.9669)
-         * @description Ranks candidate site allocations by go-live urgency and the simulated actual team capacity (settings weights, minimum score and horizon). Recommendation only: applied is always false and an authorized human decides through commit or resolve. Off by default (enabled false, no recommendations). Reads need `sites` view on the region. At most 20 candidates.
-         */
-        post: operations["previewPmoAllocationReallocation"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pmo/allocation-simulations": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The saved allocation simulations (0.15.9669)
-         * @description Saved scenarios only; a simulation itself never writes. Reads need `sites` view on the region.
-         */
-        get: operations["listPmoAllocationSimulations"];
-        put?: never;
-        /**
-         * Save an allocation simulation (0.15.9669)
-         * @description Needs `overrides.reassign` administer on the region. The saved copy keeps the proposals and the summary of the run.
-         */
-        post: operations["savePmoAllocationSimulation"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pmo/allocation-simulations/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * One saved allocation simulation (0.15.9669)
-         * @description Reads need `sites` view on the region.
-         */
-        get: operations["getPmoAllocationSimulation"];
-        /**
-         * Update a saved allocation simulation (0.15.9669)
-         * @description Needs `overrides.reassign` administer on the region. The body carries the version last read (412 `precondition_failed` when it moved).
-         */
-        put: operations["updatePmoAllocationSimulation"];
-        post?: never;
-        /**
-         * Hide a saved allocation simulation (0.15.9669)
-         * @description Hiding never deletes: the row stays in the database with `removed_at` set. Needs `overrides.reassign` administer on the region.
-         */
-        delete: operations["hidePmoAllocationSimulation"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pmo/allocations/skills/{person_id}/{skill}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The skill match of one person (0.15.9669)
-         * @description Whether the skill is in the capacity plan, the competencies the person holds for it, the best level held, the qualification eligibility verdict for critical skills, a pre-expiry warning, and eligible alternatives valid through the allocation end. Reads need `sites` view on the region.
-         */
-        get: operations["getPmoAllocationSkills"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pmo/allocations/qualification-gaps": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Live competence gap report for critical skills (PMI-07)
-         * @description Verdicts computed from the live Competencies register and open allocations for the stored critical skills: eligible, expiring soon, waived and every gap status, with one deduped trigger per gap. Reads need `sites` view.
-         */
-        get: operations["getPmoQualificationGaps"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pmo/allocations/qualification-waivers": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Approved qualification waivers (PMI-07)
-         * @description Every waiver with its approver, reason, span and status, plus whether waivers are enabled and the stored maximum days. Reads need `sites` view.
-         */
-        get: operations["listPmoQualificationWaivers"];
-        put?: never;
-        /**
-         * Approve a time-boxed qualification waiver (PMI-07)
-         * @description System Admin (the Sponsor/Board authority), step-up and a reason; never for oneself, only for a stored critical skill, at most the stored maximum days, and only while waivers are enabled in settings. Audited.
-         */
-        post: operations["createPmoQualificationWaiver"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pmo/allocations/qualification-waivers/{id}/revoke": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Revoke an approved qualification waiver (PMI-07)
-         * @description System Admin, step-up, version and reason; the row stays as revoked and the guard blocks again. Audited.
-         */
-        post: operations["revokePmoQualificationWaiver"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pmo/allocations/qualification-exemptions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Approved qualification exemptions (PMI-07)
-         * @description Every exemption with its approver, reason, span and status, plus whether exemptions are enabled and the stored maximum days. Reads need `sites` view.
-         */
-        get: operations["listPmoQualificationExemptions"];
-        put?: never;
-        /**
-         * Approve a time-boxed qualification exemption (PMI-07)
-         * @description System Admin (the Sponsor/Board authority), step-up and a reason; never for oneself, only for a stored critical skill, at most the stored maximum days, and only while exemptions are enabled in settings. Audited.
-         */
-        post: operations["createPmoQualificationExemption"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pmo/allocations/qualification-exemptions/{id}/revoke": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Revoke an approved qualification exemption (PMI-07)
-         * @description System Admin, step-up, version and reason; the row stays as revoked and the guard blocks again. Audited.
-         */
-        post: operations["revokePmoQualificationExemption"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pmo/allocations/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * One dated allocation (0.15.9669)
-         * @description Reads need `sites` view on the region.
-         */
-        get: operations["getPmoAllocation"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pmo/allocations/{id}/commit": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Commit a requested allocation (0.15.9669)
-         * @description Needs `overrides.reassign` administer on the region; the requester cannot commit an own request. Refused with 422 `conflict_over_allocated` while any week of the span is over capacity. The body carries a reason (3+ characters) and the version last read (412 `precondition_failed` when it moved).
-         */
-        post: operations["commitPmoAllocation"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pmo/allocations/{id}/release": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Release a committed allocation (0.15.9669)
-         * @description Needs `overrides.reassign` administer on the region. The body carries a reason (3+ characters) and the version last read (412 `precondition_failed` when it moved).
-         */
-        post: operations["releasePmoAllocation"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pmo/allocations/{id}/cancel": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Cancel a requested allocation (0.15.9669)
-         * @description Needs `overrides.reassign` administer on the region. The body carries a reason (3+ characters) and the version last read (412 `precondition_failed` when it moved).
-         */
-        post: operations["cancelPmoAllocation"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pmo/allocations/{id}/resolve": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Resolve a requested or committed allocation (0.15.9669)
-         * @description Move it to other dates, reduce its hours or percentage, or reassign it to another person. Needs `overrides.reassign` administer on the region. A committed allocation must come out with no over-allocated week left (422 `conflict_over_allocated` otherwise). The body carries a reason (3+ characters) and the version last read (412 `precondition_failed` when it moved).
-         */
-        post: operations["resolvePmoAllocation"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/pmo-workforce": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The workforce planning settings and plan (0.15.11621)
-         * @description Every signed-in user may read it. `can_edit` is true for a System Admin or a delegate of `settings` edit for all regions.
-         */
-        get: operations["getPmoWorkforceSettings"];
-        /**
-         * Set the workforce planning settings (reason, step-up, If-Match, audited) (0.15.11621)
-         * @description A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412) are required. Unknown keys and invalid values are 422; saving the values in force is 409 `invalid_transition`. Audited `pmo_workforce_update`.
-         */
-        put: operations["setPmoWorkforceSettings"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/pmo-allocation": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The PMO allocation settings (0.15.9669)
-         * @description The PMO type is a setting (supportive, controlling, directive or strategic); it gates no feature. Every signed-in user may read it. `can_edit` is true for a System Admin or a delegate of `settings` edit for all regions.
-         */
-        get: operations["getPmoAllocationSettings"];
-        /**
-         * Set the PMO allocation settings (reason, step-up, If-Match, audited) (0.15.9669)
-         * @description A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412) are required. Unknown keys and invalid values are 422; saving the values in force is 409 `invalid_transition`. Audited `pmo_allocation_update`.
-         */
-        put: operations["setPmoAllocationSettings"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/exports/schedules/test-send": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Test-send a schedule draft before saving it (0.15.9907)
-         * @description 0.15.9907. Starts the export of the draft schedule now, in the caller's own session, without saving the schedule or marking it. The body is an ExportScheduleInput (without `id`); recipients, when given, are checked the same way as on save. The mailed copy goes to the owner, as for a scheduled run.
-         */
-        post: operations["testSendExportSchedule"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/exports/schedules/{id}/transfer": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Transfer a schedule to a new owner (0.15.9907)
-         * @description 0.15.9907. The owner or a System Admin; the new owner must be active and hold read grants on the report. Audited as `export_schedule_transfer`.
-         */
-        post: operations["transferExportSchedule"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/reports/source-index/governance/settings": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Report governance settings (0.15.11711)
-         * @description 0.15.11711. Versioning, approval and quality-monitor settings, with the version for If-Match.
-         */
-        get: operations["getReportGovernanceSettings"];
-        /**
-         * Save report governance settings (0.15.11711)
-         * @description 0.15.11711. System Admin only, with a reason and If-Match; before/after audit.
-         */
-        put: operations["saveReportGovernanceSettings"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/reports/source-index/versions/{reportKey}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Definition versions of a report (0.15.11711)
-         * @description 0.15.11711. Every version with its status, the approved version and the full log.
-         */
-        get: operations["listReportVersions"];
-        put?: never;
-        /**
-         * Create a draft definition version (0.15.11711)
-         * @description 0.15.11711. The same definition as the latest version answers that version instead of creating a duplicate.
-         */
-        post: operations["createReportVersion"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/reports/source-index/versions/{reportKey}/diff": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Diff two definition versions (0.15.11711)
-         * @description 0.15.11711. Added, removed and changed definition keys between two versions.
-         */
-        get: operations["diffReportVersions"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/reports/source-index/versions/{reportKey}/rollback": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Roll back to a definition version (0.15.11711)
-         * @description 0.15.11711. Copies the old version into a new draft; it goes through approval again.
-         */
-        post: operations["rollbackReportVersion"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/reports/source-index/version/{id}/submit": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Submit a definition version for review (0.15.11711)
-         * @description 0.15.11711. Draft or rejected versions only.
-         */
-        post: operations["submitReportVersion"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/reports/source-index/version/{id}/approve": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Approve a definition version (0.15.11711)
-         * @description 0.15.11711. reports.certify or System Admin, with a reason; supersedes the previous approved version.
-         */
-        post: operations["approveReportVersion"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/reports/source-index/version/{id}/reject": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Reject a definition version (0.15.11711)
-         * @description 0.15.11711. reports.certify or System Admin, with a reason.
-         */
-        post: operations["rejectReportVersion"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/reports/source-index/quality-monitor": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Source quality monitor (0.15.11711)
-         * @description 0.15.11711. Per-source quality history with trend, change count, flapping, critical-since and stale-measurement alerts.
-         */
-        get: operations["getReportQualityMonitor"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/coverage": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Feature switch badges, settings page coverage and backend doors without UI (Report2 F5/F6/F7)
-         * @description Report2 F5/F6/F7 (SQL doors in migration 9112). `switches.items` lists every boolean/enabled setting with its effective on/off state and EN/AR badge labels (documented default off). `settings` lists every settings key with its Settings page route, or `sql_only: true` when no page edits it. `backend` lists every registered backend door with its UI route, or null when it has no UI yet. Reads need `admin.settings` view, checked in the database doors.
-         */
-        get: operations["getSettingsCoverage"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/client-errors": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Client error receiver settings (9372) */
-        get: operations["getClientErrorSettings"];
-        /** Save client error settings (admin, reason, audited; omitted fields keep current values) */
-        put: operations["putClientErrorSettings"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/health-checks": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Health check settings (9373) */
-        get: operations["getHealthCheckSettings"];
-        /** Save health check settings (admin, reason, audited; omitted fields keep current values; defaults equal the former constants) */
-        put: operations["putHealthCheckSettings"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/api-perf": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** API performance settings, per-route p50/p95/p99 and aggregated alerts (9612) */
-        get: operations["getApiPerf"];
-        /** Save API performance settings (admin, reason, audited; omitted fields keep current values) */
-        put: operations["putApiPerfSettings"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/api-perf/alerts/{id}/ack": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Acknowledge an aggregated API performance alert (admin, reason, audited) */
-        post: operations["ackApiPerfAlert"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/client-errors/alerts": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Client error alerts (admin) */
-        get: operations["getClientErrorAlerts"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/client-errors/alerts/{id}/ack": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Acknowledge a client error alert (admin, reason, audited) */
-        post: operations["ackClientErrorAlert"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/coverage/backend-doors": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Register or update a backend door in the coverage registry (reason, audited)
-         * @description Report2 F5. Needs `admin.settings` edit, checked in the database door `admin_register_backend_door`. `ui_route` is an in-app path starting with `/`, or empty/null when the door has no UI yet. One audit row with the reason.
-         */
-        post: operations["registerBackendDoor"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pmo/allocations/reprioritization": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Dynamic reprioritization settings and decision register (0.15.11621)
-         * @description The stored settings (off by default) and the latest recorded human decisions. Every signed-in user may read it; `can_edit` is true for a System Admin or a delegate of `settings` edit for all regions.
-         */
-        get: operations["getPmoReprioritization"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pmo/allocations/reprioritization-preview": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Preview a signal-driven priority order (never applied) (0.15.11621)
-         * @description Funding, risk and strategy deltas propose a new order with drivers named, under the stored settings only. Preview only, `applied: false`; while the feature is off the proposal list is empty.
-         */
-        post: operations["previewPmoReprioritization"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pmo/allocations/reprioritization-decision": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Record a human reprioritization decision (reason, audited) (0.15.11621)
-         * @description The approver is the signed-in caller and must differ from the proposer; a reason is mandatory. The approved subset, rejected subset and proposals are recorded in the decision register. Nothing is applied; applying the approved order goes through the existing commit/resolve doors.
-         */
-        post: operations["decidePmoReprioritization"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pmo/allocations/initiation-assessment": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Initiation Resource/Competence assessment (INIT-05/PMI-07)
-         * @description Preview only under the caller sites view scope: critical roles, competence evidence, role holders 318-320, competence gap report, PMO dashboard row and triggers. Assignment stays with request/commit and the qualification guard.
-         */
-        post: operations["assessInitiationResource"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pmo/allocations/initiation-ai-draft": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Governed initiation resource AI draft (INIT-AI)
-         * @description Draft only under the caller own permission and scope, enabled by the stored initiation_ai_draft_enabled admin setting. AI never commits, assigns, approves, submits, sends or activates.
-         */
-        post: operations["draftInitiationResourceAi"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pmo/initiation-resource-drafts": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List saved initiation resource AI drafts (12222) */
-        get: operations["listInitiationResourceDrafts"];
-        put?: never;
-        /**
-         * Save a governed initiation resource AI draft (INIT-AI, 12222)
-         * @description Builds the draft under the caller own permission and scope and the stored initiation settings, then persists it in the one initiation draft store. Idempotent on the draft key. A draft is never official; AI never approves, submits, sends, commits or activates.
-         */
-        post: operations["createInitiationResourceDraft"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pmo/initiation-resource-drafts/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** One saved initiation resource AI draft (12222) */
-        get: operations["getInitiationResourceDraft"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pmo/initiation-resource-drafts/{id}/transition": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Review, approve, reject or undo an initiation resource AI draft (12222)
-         * @description Human decision door with current-permission re-check in SQL: submit_review needs edit, approve/reject/undo need approve; the approver differs from the proposer; a stale base version refuses approval; undo returns the revert patch. Every move is audited and the proposer is notified in-app on a decision.
-         */
-        post: operations["transitionInitiationResourceDraft"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pmo/allocations/roles": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Project role matrix and authority verdict (318-320)
-         * @description PMO Controlling above PM without overriding Sponsor/Board/Assurance/Acceptance; Senior Supplier feasibility/resources/quality; qualification waiver only Sponsor/Board.
-         */
-        post: operations["initiationResourceRoles"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/pmo-reprioritization": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Dynamic reprioritization settings (0.15.11621)
-         * @description The stored settings (off by default) with the decision register; the ETag carries the version.
-         */
-        get: operations["getPmoReprioritizationSettings"];
-        /**
-         * Save dynamic reprioritization settings (reason, step-up, If-Match, audited) (0.15.11621)
-         * @description A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up and If-Match are required; audited `pmo_reprioritization_update`. Answers the full state.
-         */
-        put: operations["setPmoReprioritizationSettings"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/integrations/outbound/channels/custom": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Add an admin-defined channel (created off, secret write-only)
-         * @description 0.15.9627. `admin.settings` edit, reason, audited as `outbound_channel_add`. The definition (labels, https endpoint, auth, sender, payload/message templates, events, attempts/backoff) is stored; the secret is sealed and never returned. Nothing sends until the master switch and the channel are on.
-         */
-        post: operations["addCustomOutboundChannel"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/ai/write/confirm": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Confirm a staged relaxing AI write governance change (second admin) (0.15.9650)
-         * @description Two-admin save: a second holder of the ai edit right, never the stager, with reason, step-up and If-Match, applies the staged change. Tightening never stages.
-         */
-        post: operations["settingsAiWriteConfirm"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/ai/write/review": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Record a monthly AI write governance review (0.15.9650) */
-        post: operations["settingsAiWriteReview"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/ai/write/ops-plan": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Draft an operations/automation plan from natural language (simulation only, never executed)
-         * @description Returns a draft plan with approval points, loop/conflict detection and impact estimate. Activation goes through the automation centre and the write-proposal doors.
-         */
-        post: operations["aiWriteOpsPlan"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/ai/write/plc-external/settings": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Stored PLC external read-only settings (PLC-117..125, admin only, off by default)
-         * @description The plc_external block of the AI write config: per-connector and per-source enablement, destination allowlists, data-class allowances, kill switches and rate/timeout/cost limits. Read-only; no external write exists and connector secrets never live here.
-         */
-        get: operations["aiWritePlcExternalSettings"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/ai/write/plc-external/assess": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Assess a PLC external read against the stored settings (compute-only, nothing fetched or sent)
-         * @description Connector, allowlist, allowances and kill switches come from the stored settings only; the body cannot supply or widen them. Egress is minimised, masked and secret-scanned; caller-supplied facts are reconciled (conflict shows both, absence is unavailable with manual fallback, never an estimate). Disabled settings, an active kill switch, an unknown connector or a source not separately enabled refuse.
-         */
-        post: operations["aiWritePlcExternalAssess"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/construction": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The construction pack records (0.15.9927)
-         * @description 0.15.9927. Needs the `contract_lifecycle` view grant (403 `module_forbidden` without it). The settings plus delay recovery, claims, extension-of-time notices, HSE events and final accounts (with the balance due), filtered in SQL to the caller regions and project memberships; a record whose contract/project/site reference does not resolve into that scope is visible only to a System Admin, so nothing outside scope leaks. While the pack is off it answers 404 `not_found`.
-         */
-        get: operations["getConstructionPack"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/construction/deadlines": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Construction deadlines and LTIFR (0.15.9927)
-         * @description 0.15.9927. Counts of overdue EOT and claim notices and responses, overdue recovery and HSE actions and final accounts due, and the LTIFR against the configured target. While the pack is off it answers 404 `not_found`.
-         */
-        get: operations["getConstructionDeadlines"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/construction/settings": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The construction pack settings (0.15.9927)
-         * @description 0.15.9927. Needs the `contract_lifecycle` view grant (403 `module_forbidden` without it). The `construction.pack` setting: `enabled` (false by default), the EOT notice and response days, the claim notice days, the delay-recovery trigger days, the HSE LTIFR target, the final-account days, whether a handover checklist is required before agreement, and whether admins are notified centrally. `version` is the settings etag.
-         */
-        get: operations["getConstructionPackSettings"];
-        /**
-         * Save the construction pack settings (reason, audited) (0.15.9927)
-         * @description 0.15.9927. Needs `admin.settings` edit (403 `action_forbidden` otherwise). Only the known settings keys and a boolean `enabled` are accepted (422 `validation_failed` otherwise); `version`, when sent, must match the current etag (412 `precondition_failed`). One audit row `construction_pack_settings_update` with the reason.
-         */
-        put: operations["setConstructionPackSettings"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/construction/{kind}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Save one construction record by code (0.15.9927)
-         * @description 0.15.9927. Needs `admin.settings` edit and a reason; audited, and admins are notified through the central notification engine when `notify_admins` is on. `kind` is `delay_recovery`, `claim`, `eot_notice`, `hse_event` or `final_account` (422 `validation_failed` otherwise, and while the pack is off 404 `not_found`). The record carries its bilingual titles and the fields of its kind; saving an existing code updates that record and moves its version. Notice and response deadlines default from the settings; a final account cannot be agreed, certified, paid or closed without a handover checklist while `require_handover_checklist` is on.
-         */
-        post: operations["saveConstructionRecord"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/contract-lifecycle": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List contracts (0.15.9636)
-         * @description 0.15.9636. Region-scoped contract list with contractor/site names resolved and days to expiry/renewal. View grant; 403 `module_forbidden` while off.
-         */
-        get: operations["listContracts"];
-        put?: never;
-        /**
-         * Create a contract in draft (0.15.9636)
-         * @description 0.15.9636. Creates a draft contract; the contractor is a contractors-register record, the site must be in the caller's regions (403 otherwise). Needs the contract_lifecycle create grant. Answers the contract detail with an ETag of its version.
-         */
-        post: operations["createContract"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/contract-lifecycle/expiry": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Contract expiry and renewal alerts (0.15.9636)
-         * @description 0.15.9636. Live contracts with days to expiry/renewal classified expired/critical/warning/ok against the contract_lifecycle settings windows. Region-scoped; view grant; 403 `module_forbidden` while off.
-         */
-        get: operations["getContractLifecycleExpiry"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/contract-lifecycle/summary": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Contract lifecycle summary by state (0.15.9636)
-         * @description 0.15.9636 (migration 9636). Counts by lifecycle state, live contract value totals per currency, expiring/expired/renewal-due counts and the read-only PMO type, region-scoped to the caller. Needs the contract_lifecycle view grant; while the ui.features contract_lifecycle section is off, answers 403 `module_forbidden`.
-         */
-        get: operations["getContractLifecycleSummary"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/contract-lifecycle/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * One contract with amendments and history (0.15.9636)
-         * @description 0.15.9636. The contract detail: resolved contractor/site/advance links, amendments, append-only event history and days to expiry/renewal. View grant, region-scoped (404 outside the caller's regions).
-         */
-        get: operations["getContract"];
-        /**
-         * Update a contract (If-Match) (0.15.9636)
-         * @description 0.15.9636. Partial update under If-Match on the row version (412 on a stale tag). Closed and terminated contracts take no edits at all (422). Needs the edit grant; moving to a site outside the caller's regions answers 403.
-         */
-        put: operations["updateContract"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/contract-lifecycle/{id}/amendments": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Add a contract amendment (0.15.9636)
-         * @description 0.15.9636. Adds a draft amendment (scope, value, time, parties, renewal or other). Needs the edit grant. Amendment decisions record through the one approval engine (area contract_amendment) once it is merged.
-         */
-        post: operations["addContractAmendment"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/contract-lifecycle/{id}/amendments/{amendmentId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Update a draft amendment (0.15.9636)
-         * @description 0.15.9636. Partial update of a draft amendment; decided amendments do not change. Needs the edit grant.
-         */
-        put: operations["updateContractAmendment"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/contract-lifecycle/{id}/amendments/{amendmentId}/apply": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Apply an approved amendment (0.15.9636)
-         * @description 0.15.9636. Applies an approved amendment once, in order: the value delta and new end date move onto the contract, never below zero and never ending before an explicit renewal date; a renewal amendment must extend the term. Needs the edit grant.
-         */
-        post: operations["applyContractAmendment"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/contract-lifecycle/{id}/amendments/{amendmentId}/approve": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Approve an amendment (0.15.9636)
-         * @description 0.15.9636. Approves a draft amendment; above one approval level in the contract_lifecycle settings the approve grant is required. The decision records through the one approval engine (area contract_amendment) once merged.
-         */
-        post: operations["approveContractAmendment"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/contract-lifecycle/{id}/amendments/{amendmentId}/reject": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Reject an amendment (0.15.9636)
-         * @description 0.15.9636. Rejects a draft amendment with an optional reason; needs the approve grant above one approval level.
-         */
-        post: operations["rejectContractAmendment"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/contract-lifecycle/{id}/renewal/complete": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Complete a contract renewal (0.15.9636)
-         * @description 0.15.9636. Completes the renewal with a new end date (and optional value delta), returning the contract to active; above one approval level the approve grant is required.
-         */
-        post: operations["completeContractRenewal"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/contract-lifecycle/{id}/renewal/start": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Start a contract renewal (0.15.9636)
-         * @description 0.15.9636. Moves an active contract to renewal_pending. Needs the edit grant.
-         */
-        post: operations["startContractRenewal"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/contract-lifecycle/{id}/transition": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Move a contract through its lifecycle (0.15.9636)
-         * @description 0.15.9636. draft -> awarded -> active -> suspended/expired/renewal_pending -> closed/terminated; allowed moves are enforced in the API and by a database trigger (422 otherwise). Awarding stamps the award date when none was given. Needs the edit grant, approve for closure above one approval level.
-         */
-        post: operations["transitionContract"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/site-esg-asset": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The site ESG / asset lifecycle records (0.15.10948)
-         * @description 0.15.10948. Needs the `contract_lifecycle` view grant (403 `module_forbidden` without it). The settings plus site ESG assessments and asset lifecycles, filtered in SQL to the caller regions and project memberships through each record site; a record whose site reference does not resolve into that scope is visible only to a System Admin, so nothing outside scope leaks. While the pack is off it answers 404 `not_found`.
-         */
-        get: operations["getSiteEsgAsset"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/site-esg-asset/assets": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The asset warranty / maintenance picture (0.15.10948)
-         * @description 0.15.10948. Needs the `contract_lifecycle` view grant (403 `module_forbidden` without it). Per asset: next maintenance from the interval, warranty days left, and the warranty-expiring / maintenance-due flags banded by the configured alert days, over only the assets inside the caller regions and project memberships. While the pack is off it answers 404 `not_found`.
-         */
-        get: operations["getAssetLifecycle"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/site-esg-asset/esg": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The site ESG picture (0.15.10948)
-         * @description 0.15.10948. Needs the `contract_lifecycle` view grant (403 `module_forbidden` without it). Per site and period: CO2e from the configured factors, renewable and recycling shares, and the ESG score against the configured target, over only the sites inside the caller regions and project memberships. While the pack is off it answers 404 `not_found`.
-         */
-        get: operations["getSiteEsg"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/site-esg-asset/settings": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The site ESG / asset lifecycle settings (0.15.10948)
-         * @description 0.15.10948. Needs the `contract_lifecycle` view grant (403 `module_forbidden` without it). The `site.esg_asset` setting: `enabled` (false by default), the diesel and grid CO2e factors, the ESG target score, the warranty and maintenance alert days, and whether admins are notified centrally. `version` is the settings etag.
-         */
-        get: operations["getSiteEsgAssetSettings"];
-        /**
-         * Save the site ESG / asset lifecycle settings (reason, audited) (0.15.10948)
-         * @description 0.15.10948. Needs `contract_lifecycle` edit and `admin.settings` edit in SQL (403 `action_forbidden` otherwise). Only the known settings keys and a boolean `enabled` are accepted (422 `validation_failed` otherwise); `version`, when sent, must match the current etag (412 `precondition_failed`). One audit row `site_esg_asset_settings_update` with the reason.
-         */
-        put: operations["setSiteEsgAssetSettings"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/site-esg-asset/{kind}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Save one site ESG / asset record by code (0.15.10948)
-         * @description 0.15.10948. Needs `contract_lifecycle` edit and `admin.settings` edit in SQL and a reason; audited, and admins are notified through the central notification engine when `notify_admins` is on. `kind` is `site_esg_assessment` or `asset_lifecycle` (422 `validation_failed` otherwise, and while the pack is off 404 `not_found`). The record carries its bilingual titles and the fields of its kind, including the `site_ref` that scopes it to a region and project the caller holds (403 outside that scope); saving an existing code updates that record and moves its version.
-         */
-        post: operations["saveSiteEsgAssetRecord"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/engines/import/column-mapping/learn": {
         parameters: {
             query?: never;
@@ -30113,33 +30991,15 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/pmo-wbs/{site_id}/structures/settings": {
+    "/pmo/wbs21/surface": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** WBS structures settings */
-        get: operations["pmoWbsStructuresSettings"];
-        /** Save WBS structures settings (audited) */
-        put: operations["pmoWbsStructuresSettingsSave"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pmo-wbs/{site_id}/structures": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** OBS/CBS/RBS/WPS structures and control accounts of one site */
-        get: operations["pmoWbsStructures"];
+        /** WBS21 surface (PLC-029..040, APPROVED38-26..32, AI-09.02, AI-09.04) */
+        get: operations["pmoWbs21Surface"];
         put?: never;
         post?: never;
         delete?: never;
@@ -30148,16 +31008,17 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/pmo-wbs/{site_id}/dictionary": {
+    "/pmo/wbs21/settings": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** The WBS dictionary of one site with RACI */
-        get: operations["pmoWbsDictionary"];
-        put?: never;
+        /** Resolve stored hierarchical wbs21 settings */
+        get: operations["pmoWbs21Settings"];
+        /** Save a wbs21 settings layer with reason */
+        put: operations["pmoWbs21SaveSettings"];
         post?: never;
         delete?: never;
         options?: never;
@@ -30165,7 +31026,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/pmo-wbs/{site_id}/control-accounts": {
+    "/pmo/wbs21/settings/rollback": {
         parameters: {
             query?: never;
             header?: never;
@@ -30174,15 +31035,50 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Save a control account (audited) */
-        post: operations["pmoControlAccountSave"];
+        /** Roll back a wbs21 settings layer */
+        post: operations["pmoWbs21SettingsRollback"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/pmo-wbs/{site_id}/structures/nodes": {
+    "/pmo/wbs21/settings/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export wbs21 settings */
+        get: operations["pmoWbs21SettingsExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/wbs21/records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List scoped wbs21 records for an item */
+        get: operations["pmoWbs21Records"];
+        put?: never;
+        /** Create a scoped wbs21 record with links */
+        post: operations["pmoWbs21CreateRecord"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/wbs21/records/{id}/transition": {
         parameters: {
             query?: never;
             header?: never;
@@ -30191,15 +31087,15 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Save an OBS/CBS/RBS/WPS structure node (audited) */
-        post: operations["pmoWbsStructureNodeSave"];
+        /** Transition a wbs21 record with reason */
+        post: operations["pmoWbs21RecordTransition"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/pmo-wbs/{site_id}/wbs/nodes/{node_id}/structure": {
+    "/pmo/wbs21/tick": {
         parameters: {
             query?: never;
             header?: never;
@@ -30207,55 +31103,16 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Save the dictionary and structure assignment of one WBS node (audited) */
-        put: operations["pmoWbsNodeStructureSave"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pmo-wbs/{site_id}/coding/next": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** The next WBS child code by the coding settings */
-        get: operations["pmoWbsCodingNext"];
         put?: never;
-        post?: never;
+        /** Run the wbs21 background trigger tick */
+        post: operations["pmoWbs21Tick"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/pmo-wbs/{site_id}/wbs": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The WBS tree of one site, with its dependencies
-         * @description 0.15.9648. PMO-06. 404 while the interface feature `pmo_wbs` is off, for an unknown site, or for a site outside the caller's regions.
-         *     The live nodes with their level in the tree and the baseline date of the milestone they name, the live dependencies, and the approved
-         *     baseline version in force. Needs `view` on the dashboard module (caller's regions).
-         */
-        get: operations["pmoWbsTree"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pmo-wbs/{site_id}/wbs/nodes": {
+    "/pmo/wbs21/run": {
         parameters: {
             query?: never;
             header?: never;
@@ -30265,150 +31122,24 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Add a WBS node (audited)
-         * @description 0.15.9648. PMO-06. 404 while the interface feature `pmo_wbs` is off. Needs the existing `overrides.reassign` grant (403 `action_forbidden`
-         *     otherwise). The finish is derived from the start plus the duration in working days on the default work calendar. Audit `pmo_wbs_node_create`.
+         * Run one typed wbs21 operation
+         * @description Typed operations include `initiation-scope` (scope statement, requirements traced to a
+         *     WBS package/phase, approval freezes the version) and `ai-creation-draft` (AI drafts for
+         *     Task/Milestone/Workflow/WBS/Sequence with placement, values, attributes, relations,
+         *     owner, assignees, dates and dependencies). `ai-creation-draft` is a persisted
+         *     multi-step session: `propose` or `generate` opens one session record, later
+         *     `edit`/`undo`/`review`/`approve`/`reject`/`publish` steps name `sessionId` and
+         *     `expectedVersion` (optimistic concurrency, 409 on a moved version) with an
+         *     idempotency key per step. `generate` runs only through the one existing
+         *     AiInterface (the AI system's own switches, caps, redaction and audit) and cites
+         *     only supplied sources; while the AI system is absent or off it refuses plainly.
+         *     Review/Approve/Reject/Publish run under the role and permission matrix before
+         *     official entry; approval is the only official entry and the AI never approves,
+         *     sends or activates. The actor, role and approver are server-derived from the
+         *     signed-in user and their real grants; a request body never supplies them and no
+         *     reviewer/approver identity or grant is fabricated.
          */
-        post: operations["pmoWbsNodeCreate"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pmo-wbs/{site_id}/wbs/nodes/{node_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Update a WBS node (version required, audited)
-         * @description 0.15.9648. PMO-06. 404 while the interface feature `pmo_wbs` is off or for an unknown node. Needs the existing `overrides.reassign` grant
-         *     (403 `action_forbidden` otherwise). `version` is required: send the version you read (422 `validation_failed` `required` without it, 409
-         *     `conflict` on a stale one). Audit `pmo_wbs_node_update`.
-         */
-        put: operations["pmoWbsNodeUpdate"];
-        post?: never;
-        /**
-         * Hide a WBS node (audited)
-         * @description 0.15.9648. PMO-06. 404 while the interface feature `pmo_wbs` is off or for an unknown node. Needs the existing `overrides.reassign` grant
-         *     (403 `action_forbidden` otherwise). The node is hidden, never deleted; refused while it has live children or live dependencies (409
-         *     `invalid_transition`). Audit `pmo_wbs_node_hide`.
-         */
-        delete: operations["pmoWbsNodeHide"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pmo-wbs/{site_id}/wbs/dependencies": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Add or update a WBS dependency (audited)
-         * @description 0.15.9648. PMO-06. 404 while the interface feature `pmo_wbs` is off. Needs the existing `overrides.reassign` grant (403 `action_forbidden`
-         *     otherwise). A dependency that closes a cycle is refused (422 `validation_failed`). Audit `pmo_wbs_dependency_create` / `pmo_wbs_dependency_update`.
-         */
-        post: operations["pmoWbsDependencySave"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pmo-wbs/{site_id}/wbs/dependencies/{dependency_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Hide a WBS dependency (audited)
-         * @description 0.15.9648. PMO-06. 404 while the interface feature `pmo_wbs` is off or for an unknown dependency. Needs the existing `overrides.reassign`
-         *     grant (403 `action_forbidden` otherwise). The dependency is hidden, never deleted. Audit `pmo_wbs_dependency_hide`.
-         */
-        delete: operations["pmoWbsDependencyHide"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pmo-wbs/{site_id}/cpm": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The critical path of one site's WBS
-         * @description 0.15.9648. PMO-06. 404 while the interface feature `pmo_wbs` is off, for an unknown site, or for a site outside the caller's regions.
-         *     The forward and backward pass over the live nodes and dependencies, in working days on the default work calendar, against the approved
-         *     baseline version in force (or `baseline_version`). Needs `view` on the dashboard module (caller's regions).
-         */
-        get: operations["pmoWbsCpm"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pmo-wbs/{site_id}/simulate": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Simulate the WBS schedule with adjustments (computes, never stores the plan)
-         * @description 0.15.9648. PMO-06. 404 while the interface feature `pmo_wbs` is off. Computes, without writing the plan, the effect of the given
-         *     `adjustments` (at most 20: `supply_delay`, `shift`, `extra_crew`, the same kinds as the what-if engine) on the WBS dates and the critical
-         *     path, against the approved baseline version in force (or `baseline_version_id`); `scenario_id` reads the adjustments of a saved what-if
-         *     scenario instead. The run itself is stored as a journal row. Needs `view` on the dashboard module (caller's regions). Rate limited per
-         *     user (429 `rate_limited`).
-         */
-        post: operations["pmoWbsSimulate"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pmo-wbs/{site_id}/level": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * The resource-levelled schedule preview with suggested moves (suggests only)
-         * @description 0.15.9648. PMO-06. 404 while the interface feature `pmo_wbs` is off. The weekly demand per skill from the critical-path dates against
-         *     the capacity plan, with the moves that would bring overloaded weeks back inside capacity. The moves are suggestions only: nothing is
-         *     applied, the person moves a node through the normal WBS save. Needs `view` on the dashboard module (caller's regions). Rate limited per
-         *     user (429 `rate_limited`).
-         */
-        post: operations["pmoWbsLevel"];
+        post: operations["pmoWbs21Run"];
         delete?: never;
         options?: never;
         head?: never;
@@ -30416,252 +31147,596 @@ export interface paths {
         trace?: never;
     };
 }
-
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        VoiceNotes: {
-            enabled: boolean;
-            transcript: boolean;
-            max_seconds: number;
-            can_add: boolean;
-            items: components["schemas"]["VoiceNote"][];
+        AssetLifecyclePicture: {
+            warranty_alert_days: number;
+            maintenance_alert_days: number;
+            assets: {
+                code?: string;
+                asset_ref?: string;
+                site_ref?: string | null;
+                asset_kind?: string | null;
+                title_en?: string;
+                title_ar?: string | null;
+                status?: string;
+                condition?: string | null;
+                /** Format: date */
+                installed_date?: string | null;
+                /** Format: date */
+                warranty_start?: string | null;
+                /** Format: date */
+                warranty_end?: string | null;
+                warranty_days_left?: number | null;
+                warranty_expiring?: boolean;
+                /** Format: date */
+                last_maintenance_date?: string | null;
+                maintenance_interval_days?: number | null;
+                /** Format: date */
+                next_maintenance_date?: string | null;
+                maintenance_due?: boolean;
+                /** Format: date */
+                replacement_due?: string | null;
+            }[];
         };
-        VoiceNote: {
+        AssetLifecycleRecord: {
             /** Format: uuid */
             id: string;
-            /** @enum {string} */
-            target_type: "site" | "task" | "snag";
-            /** Format: uuid */
-            target_id: string;
-            mime_type: string;
-            size_bytes: number;
-            duration_ms: number;
-            transcript?: string | null;
-            /** Format: uuid */
-            created_by?: string;
-            author_name?: string | null;
-            /** Format: date-time */
-            created_at: string;
-            mine: boolean;
-            purged?: boolean;
-        };
-        VoiceConfigInput: {
-            enabled?: boolean;
-            max_seconds?: number;
-            max_mb?: number;
-            retention_days?: number | null;
-            transcript?: boolean;
-            reason: string;
-        };
-        VoiceConfig: {
-            version: number;
-            enabled: boolean;
-            max_seconds: number;
-            max_mb: number;
-            /** @description null = no auto-delete (the default). */
-            retention_days: number | null;
-            transcript: boolean;
-        };
-        /** @description N-135. A Knowledge Base page without its body. */
-        KbArticleSummary: {
-            /** Format: uuid */
-            id: string;
-            slug: string;
+            code: string;
+            asset_ref: string;
+            site_ref?: string | null;
+            asset_kind?: string | null;
             title_en: string;
             title_ar?: string | null;
-            summary_en?: string | null;
-            summary_ar?: string | null;
-            category: string;
-            /** @description The app path of the screen the page explains, such as /sites. */
-            route?: string | null;
-            /** @description Role codes. Empty means every signed-in user. */
-            roles: string[];
-            sort: number;
-            /** @enum {string} */
-            status: "draft" | "published" | "archived";
-            /** @description The ETag value. */
-            version: number;
-            created_by?: components["schemas"]["UserRef"];
-            /** Format: date-time */
-            created_at: string;
-            updated_by?: components["schemas"]["UserRef"];
-            /** Format: date-time */
-            updated_at: string;
-            /** Format: date-time */
-            published_at?: string | null;
-            file_count: number;
-        };
-        KbAttachInput: components["schemas"]["WithReason"] & {
+            /** Format: date */
+            installed_date?: string | null;
+            /** Format: date */
+            warranty_start?: string | null;
+            /** Format: date */
+            warranty_end?: string | null;
+            maintenance_interval_days?: number | null;
+            /** Format: date */
+            last_maintenance_date?: string | null;
+            /** @enum {string|null} */
+            condition?: "good" | "fair" | "poor" | "failed" | null;
+            /** Format: date */
+            replacement_due?: string | null;
             /** Format: uuid */
-            file_id: string;
+            owner_id?: string | null;
+            /** @enum {string} */
+            status: "planned" | "in_service" | "under_maintenance" | "warranty_claim" | "retired" | "disposed";
+            version: number;
         };
-        /** @description N-135. A Document Library file attached to a page. */
-        KbFile: {
-            /**
-             * Format: uuid
-             * @description Download it with GET /files/{id}/download.
-             */
-            file_id: string;
-            name: string;
-            mime_type: string;
-            size_bytes: number;
-            /** Format: date-time */
-            added_at: string;
-        };
-        KbList: {
-            /** @description The module switch. Off: only an editor sees pages. */
-            enabled: boolean;
-            can_edit: boolean;
-            categories: string[];
-            items: components["schemas"]["KbArticleSummary"][];
-        };
-        KbRevision: {
+        ConstructionClaim: {
             /** Format: uuid */
             id: string;
-            version: number;
-            /** @enum {string} */
-            action: "create" | "edit" | "publish" | "unpublish" | "archive" | "restore" | "attach" | "detach" | "governance";
-            reason: string;
-            by?: components["schemas"]["UserRef"];
-            /** Format: date-time */
-            at: string;
+            code: string;
+            contract_ref?: string | null;
+            project_ref?: string | null;
             title_en: string;
-            status: string;
-        };
-        KbRevisionList: {
-            items: components["schemas"]["KbRevision"][];
-        };
-        /** @description N-135, migration 2731. The setting `knowledge_base.settings`. */
-        KbSettings: {
-            enabled: boolean;
-            /** @description Show Help on a screen that has a published page linked to it. */
-            help_button: boolean;
-            /** @description false */
-            default_enabled: boolean;
-            /** @description true */
-            default_help_button: boolean;
-            /** Format: date-time */
-            updated_at?: string | null;
-            updated_by?: components["schemas"]["UserRef"] | null;
-            /** @description The ETag value. */
+            title_ar?: string | null;
+            /** @enum {string} */
+            claim_kind: "time" | "cost" | "time_and_cost" | "disruption" | "acceleration";
+            /** Format: date */
+            event_date?: string | null;
+            /** Format: date */
+            notice_date?: string | null;
+            /** Format: date */
+            notice_deadline?: string | null;
+            amount?: number | null;
+            currency: string;
+            days_claimed?: number | null;
+            days_awarded?: number | null;
+            amount_awarded?: number | null;
+            /** @enum {string} */
+            status: "draft" | "notified" | "submitted" | "under_review" | "approved" | "partly_approved" | "rejected" | "settled" | "withdrawn";
             version: number;
-            can_edit: boolean;
         };
-        KbSettingsInput: components["schemas"]["WithReason"] & {
-            enabled: boolean;
-            help_button: boolean;
+        ConstructionDeadlines: {
+            eot_notice_overdue: number;
+            eot_response_overdue: number;
+            claim_notice_overdue: number;
+            recovery_overdue: number;
+            hse_action_overdue: number;
+            final_account_overdue: number;
+            ltifr: number | null;
+            ltifr_target: number | null;
         };
-        /** @description Platform review point 4, migration 2731. The stored setting `knowledge_base.governance`, off by default. */
-        KbGovernanceSettings: {
-            enabled: boolean;
-            stale_after_days: number;
-            expiry_warning_days: number;
-            require_owner: boolean;
-            require_approval: boolean;
-            block_expired_citation: boolean;
-            block_conflicted_citation: boolean;
-            block_stale_citation: boolean;
-            labels?: {
-                en: string;
-                ar: string;
+        ConstructionDelayRecovery: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            contract_ref?: string | null;
+            project_ref?: string | null;
+            title_en: string;
+            title_ar?: string | null;
+            delay_days: number;
+            recovered_days: number;
+            /** @enum {string|null} */
+            cause?: "employer" | "contractor" | "neutral" | "force_majeure" | "concurrent" | null;
+            recovery_plan?: string | null;
+            /** Format: uuid */
+            owner_id?: string | null;
+            /** Format: date */
+            due_date?: string | null;
+            /** @enum {string} */
+            status: "open" | "in_progress" | "recovered" | "accepted" | "closed";
+            version: number;
+        };
+        ConstructionEotNotice: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            contract_ref?: string | null;
+            project_ref?: string | null;
+            title_en: string;
+            title_ar?: string | null;
+            /** Format: date */
+            event_date: string;
+            /** Format: date */
+            notice_date?: string | null;
+            /** Format: date */
+            notice_deadline: string;
+            /** Format: date */
+            response_deadline?: string | null;
+            days_requested: number;
+            days_granted?: number | null;
+            /** Format: date */
+            revised_completion_date?: string | null;
+            /** @enum {string} */
+            status: "draft" | "notified" | "particulars_submitted" | "under_review" | "granted" | "partly_granted" | "rejected" | "withdrawn";
+            version: number;
+        };
+        ConstructionFinalAccount: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            contract_ref?: string | null;
+            project_ref?: string | null;
+            title_en: string;
+            title_ar?: string | null;
+            currency: string;
+            original_value: number;
+            variations_value: number;
+            claims_value: number;
+            deductions: number;
+            retention_released: number;
+            previously_paid: number;
+            balance_due: number;
+            /** Format: date */
+            completion_date?: string | null;
+            /** Format: date */
+            final_account_due?: string | null;
+            /** Format: date */
+            handover_date?: string | null;
+            /** Format: date */
+            defects_end_date?: string | null;
+            handover_checklist: {
+                [key: string]: unknown;
             };
-            /** Format: date-time */
-            updated_at?: string | null;
-            /** Format: uuid */
-            updated_by?: string | null;
-            /** @description The ETag value. */
-            version: number;
-            can_edit: boolean;
-        };
-        KbGovernanceSettingsInput: components["schemas"]["WithReason"] & {
-            enabled: boolean;
-            stale_after_days: number;
-            expiry_warning_days: number;
-            require_owner: boolean;
-            require_approval: boolean;
-            block_expired_citation: boolean;
-            block_conflicted_citation: boolean;
-            block_stale_citation: boolean;
-        };
-        KbGovernanceInput: components["schemas"]["WithReason"] & {
-            /** Format: uuid */
-            owner_id?: string | null;
-            /** Format: date-time */
-            review_at?: string | null;
-            /** Format: date-time */
-            expires_at?: string | null;
-            conflicts_with?: string[];
             /** @enum {string} */
-            action?: "approve" | "revoke" | "restore";
+            status: "draft" | "submitted" | "under_review" | "agreed" | "certified" | "paid" | "disputed" | "closed";
+            version: number;
         };
-        KbGovernanceCitation: {
+        ConstructionHseEvent: {
             /** Format: uuid */
             id: string;
-            slug: string | null;
-            version: number | null;
-            /** Format: date-time */
-            updated_at: string;
-            age_days: number;
-            freshness: string;
-            /** Format: date-time */
-            expires_at: string | null;
-        };
-        KbGovernanceVerdict: {
-            id: string;
-            slug?: string | null;
-            title_en?: string;
+            code: string;
+            project_ref?: string | null;
+            site_ref?: string | null;
+            title_en: string;
             title_ar?: string | null;
             /** @enum {string} */
-            article_status?: "draft" | "published" | "archived";
-            /** @enum {string} */
-            status: "fresh" | "stale" | "expiring" | "expired" | "conflicted" | "unapproved" | "no_owner" | "revoked" | "review_due" | "unpublished";
-            citation_allowed: boolean;
-            age_days: number;
-            days_to_expiry: number | null;
-            reasons: string[];
+            event_kind: "near_miss" | "first_aid" | "medical_treatment" | "lost_time_injury" | "fatality" | "environmental" | "property_damage" | "unsafe_act" | "unsafe_condition";
+            /** Format: date-time */
+            occurred_at: string;
+            lost_days: number;
+            man_hours?: number | null;
+            root_cause?: string | null;
+            corrective_action?: string | null;
             /** Format: uuid */
             owner_id?: string | null;
+            /** Format: date */
+            due_date?: string | null;
+            /** @enum {string} */
+            status: "open" | "investigating" | "action_in_progress" | "closed";
+            version: number;
+        };
+        ConstructionPack: {
+            settings: components["schemas"]["ConstructionPackSettings"];
+            delay_recovery: components["schemas"]["ConstructionDelayRecovery"][];
+            claims: components["schemas"]["ConstructionClaim"][];
+            eot_notices: components["schemas"]["ConstructionEotNotice"][];
+            hse_events: components["schemas"]["ConstructionHseEvent"][];
+            final_accounts: components["schemas"]["ConstructionFinalAccount"][];
+        };
+        /** @description 0.15.9927: the construction pack settings (Settings > Screens > Contract lifecycle > Construction pack), off by default. */
+        ConstructionPackSettings: {
+            /**
+             * @description The pack switch; while off every pack door answers 404 not_found.
+             * @default false
+             */
+            enabled: boolean;
+            /** @default 28 */
+            eot_notice_days: number;
+            /** @default 42 */
+            eot_response_days: number;
+            /** @default 28 */
+            claim_notice_days: number;
+            /** @default 14 */
+            delay_recovery_trigger_days: number;
+            /** @default 1 */
+            hse_ltifr_target: number;
+            /** @default 90 */
+            final_account_days: number;
+            /** @default true */
+            require_handover_checklist: boolean;
+            /** @default true */
+            notify_admins: boolean;
+        };
+        ConstructionPackSettingsInput: {
+            settings: components["schemas"]["ConstructionPackSettings"];
+            reason: string;
+            version?: number | null;
+        };
+        ConstructionPackSettingsState: {
+            settings: components["schemas"]["ConstructionPackSettings"];
+            /** @description The settings etag; send it back as version on save. */
+            version: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+        };
+        ConstructionRecordInput: {
+            /** @description The bilingual record of the kind in the path, keyed by its code; the fields are those of the matching Construction schema. */
+            record: {
+                code: string;
+                title_en: string;
+                title_ar?: string;
+            } & {
+                [key: string]: unknown;
+            };
+            reason: string;
+        };
+        ConstructionSaveResult: {
             /** Format: uuid */
-            approved_by?: string | null;
+            id: string;
+            version: number;
+        };
+        ContractAmendment: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            contract_id: string;
+            amendment_no: number;
+            /** @enum {string} */
+            amendment_type: "scope" | "value" | "time" | "parties" | "renewal" | "other";
+            title: string;
+            value_delta: number;
+            /** Format: date */
+            new_end_date?: string | null;
+            /** @enum {string} */
+            status: "draft" | "approved" | "rejected" | "applied";
+            /** Format: date */
+            effective_date?: string | null;
+            reason?: string | null;
             /** Format: date-time */
-            approved_at?: string | null;
-            approved_version?: number | null;
-            version?: number;
-            /** Format: date-time */
-            review_at?: string | null;
-            /** Format: date-time */
-            expires_at?: string | null;
-            conflicts_with?: string[];
-            /** Format: date-time */
-            revoked_at?: string | null;
+            created_at?: string;
             /** Format: date-time */
             updated_at?: string;
-            citation: components["schemas"]["KbGovernanceCitation"] | null;
         };
-        KbGovernanceEvaluate: {
-            enabled: boolean;
-            settings?: components["schemas"]["KbGovernanceSettings"];
-            verdicts: components["schemas"]["KbGovernanceVerdict"][];
-            citable_ids: string[];
-            deindex_ids: string[];
-        };
-        KbGovernanceCitable: {
-            enabled: boolean;
-            items: components["schemas"]["KbGovernanceVerdict"][];
-            citable_ids: string[];
-        };
-        KbGovernanceDeindex: {
-            enabled: boolean;
-            items: components["schemas"]["KbGovernanceVerdict"][];
-            deindex_ids: string[];
-        };
-        KbArticleGoverned: components["schemas"]["KbArticle"] & {
-            governance: components["schemas"]["KbGovernanceVerdict"];
-        };
-        KbStatusInput: components["schemas"]["WithReason"] & {
+        ContractAmendmentInput: {
             /** @enum {string} */
-            status: "draft" | "published" | "archived";
+            amendment_type: "scope" | "value" | "time" | "parties" | "renewal" | "other";
+            title: string;
+            value_delta?: number;
+            /** Format: date */
+            new_end_date?: string;
+            /** Format: date */
+            effective_date?: string;
+            reason?: string;
+        };
+        ContractAmendmentUpdateInput: {
+            /** @enum {string} */
+            amendment_type?: "scope" | "value" | "time" | "parties" | "renewal" | "other";
+            title?: string;
+            value_delta?: number;
+            /** Format: date */
+            new_end_date?: string | null;
+            /** Format: date */
+            effective_date?: string | null;
+            reason?: string | null;
+        };
+        ContractCreateInput: {
+            contract_ref: string;
+            title_en: string;
+            title_ar?: string;
+            project_label?: string;
+            /** Format: uuid */
+            site_id?: string;
+            /** Format: uuid */
+            contractor_record_id?: string;
+            contract_value?: number;
+            currency?: string;
+            advance_amount?: number;
+            /** Format: uuid */
+            advance_record_id?: string;
+            /** Format: date */
+            start_date?: string;
+            /** Format: date */
+            end_date?: string;
+            /** Format: date */
+            signed_date?: string;
+            /** Format: date */
+            award_date?: string;
+            /** Format: date */
+            renewal_due_date?: string;
+            auto_renewal?: boolean;
+            renewal_notice_days?: number;
+            renewal_terms?: string;
+        };
+        /** @description 0.15.9636. One contract with resolved links, amendments and append-only history. */
+        ContractDetail: {
+            /** Format: uuid */
+            id: string;
+            contract_ref: string;
+            title_en: string;
+            title_ar?: string | null;
+            project_label?: string | null;
+            /** Format: uuid */
+            site_id?: string | null;
+            /** Format: uuid */
+            contractor_record_id?: string | null;
+            contract_value?: number;
+            currency?: string;
+            advance_amount?: number;
+            /** Format: uuid */
+            advance_record_id?: string | null;
+            /** Format: date */
+            start_date?: string | null;
+            /** Format: date */
+            end_date?: string | null;
+            /** Format: date */
+            signed_date?: string | null;
+            /** Format: date */
+            award_date?: string | null;
+            state: components["schemas"]["ContractState"];
+            version: number;
+            current_amendment_no?: number;
+            /** Format: date */
+            renewal_due_date?: string | null;
+            auto_renewal?: boolean;
+            renewal_notice_days?: number | null;
+            renewal_terms?: string | null;
+            /** Format: date-time */
+            closed_at?: string | null;
+            closure_reason?: string | null;
+            contractor?: Record<string, never> | null;
+            site?: Record<string, never> | null;
+            advance?: Record<string, never> | null;
+            amendments: components["schemas"]["ContractAmendment"][];
+            events: {
+                /** Format: uuid */
+                id?: string;
+                event_type?: string;
+                /** Format: uuid */
+                actor_id?: string | null;
+                detail?: unknown;
+                /** Format: date-time */
+                created_at?: string;
+            }[];
+            days_to_expiry?: number | null;
+            days_to_renewal?: number | null;
+            /** Format: date-time */
+            created_at?: string;
+            /** Format: date-time */
+            updated_at?: string;
+        };
+        ContractExpiryAlerts: {
+            items: {
+                /** Format: uuid */
+                contract_id?: string;
+                contract_ref?: string;
+                title_en?: string;
+                state?: components["schemas"]["ContractState"];
+                /** Format: date */
+                end_date?: string | null;
+                /** Format: date */
+                renewal_due_date?: string | null;
+                contract_value?: number;
+                currency?: string;
+                days_to_expiry?: number | null;
+                days_to_renewal?: number | null;
+                /** @enum {string} */
+                level?: "expired" | "critical" | "warning" | "ok";
+                /** @enum {string} */
+                renewal_level?: "expired" | "critical" | "warning" | "ok";
+            }[];
+            settings: {
+                expiry_warn_days?: number;
+                renewal_warn_days?: number;
+                critical_days?: number;
+            };
+        };
+        ContractLifecycleSummary: {
+            by_state: {
+                [key: string]: number;
+            };
+            totals: {
+                currency?: string;
+                total_value?: number;
+                n?: number;
+            }[];
+            expiring: number;
+            expired: number;
+            renewal_due: number;
+            total: number;
+            pmo_type?: string | null;
+        };
+        ContractListItem: {
+            /** Format: uuid */
+            id: string;
+            contract_ref: string;
+            title_en: string;
+            title_ar?: string | null;
+            project_label?: string | null;
+            /** Format: uuid */
+            site_id?: string | null;
+            site_code?: string | null;
+            site_name?: string | null;
+            /** Format: uuid */
+            contractor_record_id?: string | null;
+            contractor_name?: string | null;
+            contract_value: number;
+            currency: string;
+            advance_amount?: number;
+            /** Format: date */
+            start_date?: string | null;
+            /** Format: date */
+            end_date?: string | null;
+            state: components["schemas"]["ContractState"];
+            version: number;
+            current_amendment_no?: number;
+            /** Format: date */
+            renewal_due_date?: string | null;
+            auto_renewal?: boolean;
+            days_to_expiry?: number | null;
+            days_to_renewal?: number | null;
+            /** Format: date-time */
+            created_at?: string;
+            /** Format: date-time */
+            updated_at?: string;
+        };
+        ContractReasonInput: {
+            reason?: string;
+        };
+        /**
+         * @description 0.15.9636. The contract lifecycle state.
+         * @enum {string}
+         */
+        ContractState: "draft" | "awarded" | "active" | "suspended" | "expired" | "renewal_pending" | "closed" | "terminated";
+        ContractUpdateInput: {
+            title_en?: string;
+            title_ar?: string | null;
+            project_label?: string | null;
+            /** Format: uuid */
+            site_id?: string | null;
+            /** Format: uuid */
+            contractor_record_id?: string | null;
+            contract_value?: number;
+            currency?: string;
+            advance_amount?: number;
+            /** Format: uuid */
+            advance_record_id?: string | null;
+            /** Format: date */
+            start_date?: string | null;
+            /** Format: date */
+            end_date?: string | null;
+            /** Format: date */
+            signed_date?: string | null;
+            /** Format: date */
+            award_date?: string | null;
+            /** Format: date */
+            renewal_due_date?: string | null;
+            auto_renewal?: boolean;
+            renewal_notice_days?: number | null;
+            renewal_terms?: string | null;
+        };
+        SiteEsgAssessment: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            site_ref: string;
+            period: string;
+            title_en: string;
+            title_ar?: string | null;
+            /** @enum {string|null} */
+            energy_source?: "grid" | "diesel" | "solar" | "hybrid" | "other" | null;
+            diesel_litres?: number;
+            grid_kwh?: number;
+            solar_kwh?: number;
+            waste_kg?: number;
+            recycled_kg?: number;
+            water_m3?: number;
+            community_incidents?: number;
+            /** @enum {string|null} */
+            permit_status?: "valid" | "pending" | "expired" | "not_required" | null;
+            /** Format: uuid */
+            assessor_id?: string | null;
+            /** @enum {string} */
+            status: "draft" | "submitted" | "approved" | "rejected";
+            version: number;
+        };
+        SiteEsgAssetPack: {
+            settings: components["schemas"]["SiteEsgAssetSettings"];
+            site_esg_assessments: components["schemas"]["SiteEsgAssessment"][];
+            asset_lifecycles: components["schemas"]["AssetLifecycleRecord"][];
+        };
+        SiteEsgAssetRecordInput: {
+            record: {
+                [key: string]: unknown;
+            };
+            reason: string;
+        };
+        SiteEsgAssetSaveResult: {
+            /** Format: uuid */
+            id: string;
+            version: number;
+        };
+        /** @description 0.15.10948: the site ESG / asset lifecycle settings (Settings > Screens > Contract lifecycle > Site ESG and asset lifecycle), off by default. */
+        SiteEsgAssetSettings: {
+            enabled: boolean;
+            diesel_co2e_kg_per_litre: number;
+            grid_co2e_kg_per_kwh: number;
+            esg_target_score: number;
+            warranty_alert_days: number;
+            maintenance_alert_days: number;
+            notify_admins: boolean;
+        };
+        SiteEsgAssetSettingsInput: {
+            settings: components["schemas"]["SiteEsgAssetSettings"];
+            reason: string;
+            version?: number | null;
+        };
+        SiteEsgAssetSettingsState: {
+            settings: components["schemas"]["SiteEsgAssetSettings"];
+            version: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+        };
+        SiteEsgPicture: {
+            target_score: number;
+            sites: {
+                site_ref?: string;
+                period?: string;
+                title_en?: string;
+                title_ar?: string | null;
+                energy_source?: string | null;
+                status?: string;
+                permit_status?: string | null;
+                community_incidents?: number;
+                co2e_kg?: number;
+                renewable_pct?: number | null;
+                recycling_pct?: number | null;
+                score?: number;
+            }[];
+        };
+        /** @description 0.15.9636 (PMO-12): the contract lifecycle (Settings > Screens > Contract lifecycle). While enabled is off, every contract lifecycle door answers 403 module_forbidden and the page shows the disabled notice. */
+        UiContractLifecycle: {
+            /** @description The contract lifecycle module switch (default true). */
+            enabled?: boolean;
+            /** @description A live contract ending within this many days warns about expiry (default 30). */
+            expiry_warn_days?: number;
+            /** @description A live contract whose renewal date is within this many days warns about renewal (default 45). */
+            renewal_warn_days?: number;
+            /** @description An expiry within this many days is critical (default 14). */
+            critical_days?: number;
+            /** @description The currency a new contract takes when none is given (default LYD). */
+            default_currency?: string;
+            /** @description With 1 level a draft amendment can be applied directly; with 2 or 3 it must be approved first, and completing a renewal then also needs the approve grant (default 1). */
+            amendment_approval_levels?: number;
+            /** @description A lifecycle move, a renewal start and a renewal completion need a reason (default true). */
+            require_reason?: boolean;
         };
         StageGateEvidenceItem: {
             key: string;
@@ -31008,6 +32083,229 @@ export interface components {
             roles?: string[];
             sort?: number;
         };
+        /** @description N-135. A Knowledge Base page without its body. */
+        KbArticleSummary: {
+            /** Format: uuid */
+            id: string;
+            slug: string;
+            title_en: string;
+            title_ar?: string | null;
+            summary_en?: string | null;
+            summary_ar?: string | null;
+            category: string;
+            /** @description The app path of the screen the page explains, such as /sites. */
+            route?: string | null;
+            /** @description Role codes. Empty means every signed-in user. */
+            roles: string[];
+            sort: number;
+            /** @enum {string} */
+            status: "draft" | "published" | "archived";
+            /** @description The ETag value. */
+            version: number;
+            created_by?: components["schemas"]["UserRef"];
+            /** Format: date-time */
+            created_at: string;
+            updated_by?: components["schemas"]["UserRef"];
+            /** Format: date-time */
+            updated_at: string;
+            /** Format: date-time */
+            published_at?: string | null;
+            file_count: number;
+        };
+        KbAttachInput: components["schemas"]["WithReason"] & {
+            /** Format: uuid */
+            file_id: string;
+        };
+        /** @description N-135. A Document Library file attached to a page. */
+        KbFile: {
+            /**
+             * Format: uuid
+             * @description Download it with GET /files/{id}/download.
+             */
+            file_id: string;
+            name: string;
+            mime_type: string;
+            size_bytes: number;
+            /** Format: date-time */
+            added_at: string;
+        };
+        KbList: {
+            /** @description The module switch. Off: only an editor sees pages. */
+            enabled: boolean;
+            can_edit: boolean;
+            categories: string[];
+            items: components["schemas"]["KbArticleSummary"][];
+        };
+        KbRevision: {
+            /** Format: uuid */
+            id: string;
+            version: number;
+            /** @enum {string} */
+            action: "create" | "edit" | "publish" | "unpublish" | "archive" | "restore" | "attach" | "detach" | "governance";
+            reason: string;
+            by?: components["schemas"]["UserRef"];
+            /** Format: date-time */
+            at: string;
+            title_en: string;
+            status: string;
+        };
+        KbRevisionList: {
+            items: components["schemas"]["KbRevision"][];
+        };
+        /** @description N-135, migration 2731. The setting `knowledge_base.settings`. */
+        KbSettings: {
+            enabled: boolean;
+            /** @description Show Help on a screen that has a published page linked to it. */
+            help_button: boolean;
+            /** @description false */
+            default_enabled: boolean;
+            /** @description true */
+            default_help_button: boolean;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            can_edit: boolean;
+        };
+        KbSettingsInput: components["schemas"]["WithReason"] & {
+            enabled: boolean;
+            help_button: boolean;
+        };
+        /** @description Platform review point 4, migration 2731. The stored setting `knowledge_base.governance`, off by default. */
+        KbGovernanceSettings: {
+            enabled: boolean;
+            stale_after_days: number;
+            expiry_warning_days: number;
+            require_owner: boolean;
+            require_approval: boolean;
+            block_expired_citation: boolean;
+            block_conflicted_citation: boolean;
+            block_stale_citation: boolean;
+            labels?: {
+                en: string;
+                ar: string;
+            };
+            /** Format: date-time */
+            updated_at?: string | null;
+            /** Format: uuid */
+            updated_by?: string | null;
+            /** @description The ETag value. */
+            version: number;
+            can_edit: boolean;
+        };
+        KbGovernanceSettingsInput: components["schemas"]["WithReason"] & {
+            enabled: boolean;
+            stale_after_days: number;
+            expiry_warning_days: number;
+            require_owner: boolean;
+            require_approval: boolean;
+            block_expired_citation: boolean;
+            block_conflicted_citation: boolean;
+            block_stale_citation: boolean;
+        };
+        KbGovernanceInput: components["schemas"]["WithReason"] & {
+            /** Format: uuid */
+            owner_id?: string | null;
+            /** Format: date-time */
+            review_at?: string | null;
+            /** Format: date-time */
+            expires_at?: string | null;
+            conflicts_with?: string[];
+            /** @enum {string} */
+            action?: "approve" | "revoke" | "restore";
+        };
+        KbGovernanceCitation: {
+            /** Format: uuid */
+            id: string;
+            slug: string | null;
+            version: number | null;
+            /** Format: date-time */
+            updated_at: string;
+            age_days: number;
+            freshness: string;
+            /** Format: date-time */
+            expires_at: string | null;
+        };
+        KbGovernanceVerdict: {
+            id: string;
+            slug?: string | null;
+            title_en?: string;
+            title_ar?: string | null;
+            /** @enum {string} */
+            article_status?: "draft" | "published" | "archived";
+            /** @enum {string} */
+            status: "fresh" | "stale" | "expiring" | "expired" | "conflicted" | "unapproved" | "no_owner" | "revoked" | "review_due" | "unpublished";
+            citation_allowed: boolean;
+            age_days: number;
+            days_to_expiry: number | null;
+            reasons: string[];
+            /** Format: uuid */
+            owner_id?: string | null;
+            /** Format: uuid */
+            approved_by?: string | null;
+            /** Format: date-time */
+            approved_at?: string | null;
+            approved_version?: number | null;
+            version?: number;
+            /** Format: date-time */
+            review_at?: string | null;
+            /** Format: date-time */
+            expires_at?: string | null;
+            conflicts_with?: string[];
+            /** Format: date-time */
+            revoked_at?: string | null;
+            /** Format: date-time */
+            updated_at?: string;
+            citation: components["schemas"]["KbGovernanceCitation"] | null;
+        };
+        KbGovernanceEvaluateInput: {
+            sources?: {
+                id: string;
+                owner_id: string | null;
+                approved_by: string | null;
+                /** Format: date-time */
+                approved_at: string | null;
+                /** Format: date-time */
+                expires_at: string | null;
+                /** Format: date-time */
+                updated_at: string;
+                conflicts_with: string[];
+                approved_version?: number | null;
+                version?: number | null;
+                /** Format: date-time */
+                review_at?: string | null;
+                /** Format: date-time */
+                revoked_at?: string | null;
+                slug?: string | null;
+                /** @enum {string|null} */
+                status?: "draft" | "published" | "archived" | null;
+            }[];
+        };
+        KbGovernanceEvaluate: {
+            enabled: boolean;
+            settings?: components["schemas"]["KbGovernanceSettings"];
+            verdicts: components["schemas"]["KbGovernanceVerdict"][];
+            citable_ids: string[];
+            deindex_ids: string[];
+        };
+        KbGovernanceCitable: {
+            enabled: boolean;
+            items: components["schemas"]["KbGovernanceVerdict"][];
+            citable_ids: string[];
+        };
+        KbGovernanceDeindex: {
+            enabled: boolean;
+            items: components["schemas"]["KbGovernanceVerdict"][];
+            deindex_ids: string[];
+        };
+        KbArticleGoverned: components["schemas"]["KbArticle"] & {
+            governance: components["schemas"]["KbGovernanceVerdict"];
+        };
+        KbStatusInput: components["schemas"]["WithReason"] & {
+            /** @enum {string} */
+            status: "draft" | "published" | "archived";
+        };
         MailModule: {
             enabled: boolean;
             version: number;
@@ -31144,6 +32442,49 @@ export interface components {
             subject: string;
             from: string;
             body_text: string;
+        };
+        VoiceConfig: {
+            version: number;
+            enabled: boolean;
+            max_seconds: number;
+            max_mb: number;
+            /** @description null = no auto-delete (the default). */
+            retention_days: number | null;
+            transcript: boolean;
+        };
+        VoiceConfigInput: {
+            enabled?: boolean;
+            max_seconds?: number;
+            max_mb?: number;
+            retention_days?: number | null;
+            transcript?: boolean;
+            reason: string;
+        };
+        VoiceNote: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            target_type: "site" | "task" | "snag";
+            /** Format: uuid */
+            target_id: string;
+            mime_type: string;
+            size_bytes: number;
+            duration_ms: number;
+            transcript?: string | null;
+            /** Format: uuid */
+            created_by?: string;
+            author_name?: string | null;
+            /** Format: date-time */
+            created_at: string;
+            mine: boolean;
+            purged?: boolean;
+        };
+        VoiceNotes: {
+            enabled: boolean;
+            transcript: boolean;
+            max_seconds: number;
+            can_add: boolean;
+            items: components["schemas"]["VoiceNote"][];
         };
         /** @description 0.15.731. The API token setting (`security.api_tokens`, migration 0890). */
         ApiTokenSetting: {
@@ -32081,6 +33422,18 @@ export interface components {
              * @enum {string}
              */
             channels?: "in_app" | "mail" | "both";
+        };
+        ScheduleTransferInput: {
+            /** Format: uuid */
+            new_owner_id: string;
+            reason: string;
+        };
+        TestSendResult: {
+            /**
+             * Format: uuid
+             * @description The started export job.
+             */
+            job_id: string | null;
         };
         /** @description 0.15.584. The system switch `export.unattended`. */
         ExportUnattended: {
@@ -33163,6 +34516,18 @@ export interface components {
             /** @description No stage counts as shorter than this many days (default 0). */
             min_duration_days?: number;
         };
+        /** @description 0.15.9648 (PMO-06): the WBS with what-if and resource-levelled scheduling (Settings > Screens > Interface); while off every /pmo-wbs/* route answers 404. */
+        UiPmoWbs: {
+            enabled?: boolean;
+            /** @description Suggest moves that level overloaded weeks (default true). */
+            levelling_enabled?: boolean;
+            /** @description A node with this many days of float or less is near critical (default 5). */
+            near_days?: number;
+            /** @description At most this many suggested moves per level run (default 20). */
+            max_moves?: number;
+            /** @description The weeks the level preview covers (default 12). */
+            horizon_weeks?: number;
+        };
         /** @description 0.15.946 (UX-5): the phone layout (Settings > Screens > Interface). */
         UiFieldFirst: {
             /** @description A bottom tab bar on phones. */
@@ -33873,6 +35238,8 @@ export interface components {
                 nl_search?: boolean;
                 data_quality?: boolean;
                 doc_reading?: boolean;
+                /** @description The free-form ask over the record reader (0.15.9588). */
+                ask?: boolean;
             };
             per_user_daily: number;
             global_daily: number;
@@ -33880,8 +35247,138 @@ export interface components {
             keep_text: boolean;
             /** @description Literal texts never sent to the model. */
             redact: string[];
-            /** @description How long an ai_calls audit row is kept; the daily sweep deletes older rows (0.15.9893). */
+            /** @description How long an ai_calls audit row is kept; the daily sweep deletes older rows (0.15.1662). */
             retention_days: number;
+            /** @description AI-side Ask model tuning only (9937). Ask caps, citations, answer language and entry visibility live once in ask.features. */
+            ask?: {
+                max_records?: number;
+                max_answer_chars?: number;
+                allow_unanchored?: boolean;
+                scope_kinds?: string[];
+                temperature?: number;
+                system_prompt_extra?: string;
+            };
+            /** @description AI governance (9937, Master 8403-8407): evaluation gate over versioned golden sets, model registry entries, system-prompt versioning, usage/cost/latency analytics with alerts, correction feedback, observability, knowledge-source governance and policy routing. Every switch off by default. */
+            governance?: {
+                evaluation?: {
+                    enabled?: boolean;
+                    min_pass_rate?: number;
+                    max_cases?: number;
+                    block_on_fail?: boolean;
+                    gate_on_change?: boolean;
+                    borderline_margin?: number;
+                    require_human_review?: boolean;
+                    golden_sets?: {
+                        id?: string;
+                        version?: string;
+                        /** @enum {string} */
+                        category?: "arabic_telecom" | "citations" | "refusal" | "rls_leak" | "masking" | "custom";
+                        cases?: {
+                            id?: string;
+                            feature?: string;
+                            prompt?: string;
+                            category?: string;
+                            expect?: Record<string, never>;
+                        }[];
+                    }[];
+                };
+                registry?: {
+                    enabled?: boolean;
+                    require_approved?: boolean;
+                    approved_models?: string[];
+                    blocked_models?: string[];
+                    entries?: {
+                        /** @enum {string} */
+                        provider?: "local" | "external";
+                        model?: string;
+                        capabilities?: string[];
+                        context_tokens?: number;
+                        input_cost_per_1k?: number;
+                        output_cost_per_1k?: number;
+                        currency?: string;
+                        data_residency?: string;
+                        expected_latency_ms?: number;
+                        /** @enum {string} */
+                        status?: "approved" | "blocked" | "deprecated" | "pending";
+                    }[];
+                };
+                versioning?: {
+                    enabled?: boolean;
+                    prompt_version?: string;
+                    agent_version?: string;
+                    prompt_versions?: {
+                        version?: string;
+                        text?: string;
+                        /** @enum {string} */
+                        status?: "draft" | "approved" | "active" | "retired";
+                        note?: string;
+                    }[];
+                };
+                analytics?: {
+                    enabled?: boolean;
+                    /** @enum {string} */
+                    group_by?: "feature" | "provider" | "model" | "status" | "user";
+                    alert_error_rate?: number;
+                    alert_daily_cost?: number;
+                    alert_latency_p95_ms?: number;
+                    alert_min_calls?: number;
+                };
+                feedback?: {
+                    enabled?: boolean;
+                    require_reason_for_negative?: boolean;
+                    min_rating_count?: number;
+                    allow_correction?: boolean;
+                    feed_eval?: boolean;
+                    retention_days?: number;
+                };
+                observability?: {
+                    enabled?: boolean;
+                    sample_rate?: number;
+                    include_prompt_hash?: boolean;
+                };
+                knowledge?: {
+                    enabled?: boolean;
+                    allowed_source_kinds?: string[];
+                    blocked_source_kinds?: string[];
+                    require_sources?: boolean;
+                    require_approved_source?: boolean;
+                    block_stale?: boolean;
+                    deindex_on_expiry?: boolean;
+                    citation_freshness?: boolean;
+                    stale_after_days?: number;
+                    sources?: {
+                        kind?: string;
+                        owner?: string;
+                        /** @enum {string} */
+                        status?: "draft" | "approved" | "expired" | "revoked";
+                        version?: string;
+                        review_due?: string;
+                        expires_at?: string;
+                        approved_by?: string;
+                    }[];
+                };
+                routing?: {
+                    enabled?: boolean;
+                    /** @enum {string} */
+                    strategy?: "configured" | "local_first" | "external_first";
+                    fallback_chain?: ("local" | "external")[];
+                    max_attempts?: number;
+                    sensitive_local_only?: boolean;
+                    rules?: {
+                        id?: string;
+                        feature?: string;
+                        /** @enum {string} */
+                        language?: "any" | "ar" | "en";
+                        /** @enum {string} */
+                        sensitivity?: "any" | "public" | "internal" | "sensitive";
+                        /** @enum {string} */
+                        prefer?: "configured" | "local" | "external";
+                        fallback_chain?: ("local" | "external")[];
+                        max_cost_per_1k?: number;
+                        max_latency_ms?: number;
+                    }[];
+                };
+            };
         };
         /** @description One record an AI answer used (the citations spec); entity site links to /sites/:id. */
         AiSource: {
@@ -34028,6 +35525,23 @@ export interface components {
             user?: components["schemas"]["UserRef"];
             prompt_text?: string | null;
             response_text?: string | null;
+            /**
+             * Format: uuid
+             * @description Observability trace stamp (governance.observability), null while off/unsampled.
+             */
+            trace_id?: string | null;
+            prompt_version?: string | null;
+            agent_version?: string | null;
+            prompt_hash?: string | null;
+            duration_ms?: number | null;
+            /** Format: uuid */
+            user_id?: string;
+            /** @description Policy-routing decision and fallback reason stamped on the call (governance.routing). */
+            routing_reason?: string | null;
+            /** @enum {string|null} */
+            language?: "ar" | "en" | null;
+            /** @enum {string|null} */
+            sensitivity?: "public" | "internal" | "sensitive" | null;
         };
         UserRef: {
             /** Format: uuid */
@@ -35163,6 +36677,450 @@ export interface components {
                 days: number;
                 open: boolean;
             }[];
+        };
+        /** @description 0.15.9648 (PMO-06): one work package of the WBS of a site. planned_finish is derived from planned_start plus duration_days working days on the default work calendar. */
+        PmoWbsNode: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            parent_id: string | null;
+            level: number;
+            code: string;
+            name: string;
+            name_ar?: string | null;
+            milestone_code: string | null;
+            /**
+             * Format: date
+             * @description The baseline date of the linked milestone in the approved baseline version in force.
+             */
+            baseline_date: string | null;
+            /** Format: date */
+            planned_start: string | null;
+            /** Format: date */
+            planned_finish: string | null;
+            /** @description Working days. */
+            duration_days: number;
+            /** @description Person-days. */
+            effort_days: number;
+            /** @description A skill code of the capacity plan. */
+            skill_code: string | null;
+            /** @enum {string} */
+            status: "planned" | "active" | "done" | "on_hold";
+            /** Format: date */
+            actual_start: string | null;
+            /** Format: date */
+            actual_finish: string | null;
+            version: number;
+        };
+        /** @description 0.15.9648 (PMO-06): the save body; version is required on update (the version read, 409 on a stale one). */
+        PmoWbsNodeWrite: {
+            /** Format: uuid */
+            parent_id?: string | null;
+            code: string;
+            name: string;
+            name_ar?: string | null;
+            milestone_code?: string | null;
+            /** Format: date */
+            planned_start?: string | null;
+            duration_days: number;
+            effort_days?: number;
+            skill_code?: string | null;
+            /** @enum {string} */
+            status?: "planned" | "active" | "done" | "on_hold";
+            /** Format: date */
+            actual_start?: string | null;
+            /** Format: date */
+            actual_finish?: string | null;
+            version?: number;
+        };
+        PmoWbsNodeSaved: {
+            /** Format: uuid */
+            id: string;
+            version: number;
+            level: number;
+        };
+        /** @description 0.15.9648 (PMO-06): one dependency between two WBS nodes. lag_days is working days. */
+        PmoWbsDependency: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            from_node_id: string;
+            /** Format: uuid */
+            to_node_id: string;
+            /** @enum {string} */
+            kind: "FS" | "SS" | "FF" | "SF";
+            lag_days: number;
+            version: number;
+        };
+        /** @description 0.15.9648 (PMO-06): the save body; saving the same from, to and kind updates the lag. */
+        PmoWbsDependencyWrite: {
+            /** Format: uuid */
+            from_node_id: string;
+            /** Format: uuid */
+            to_node_id: string;
+            /** @enum {string} */
+            kind?: "FS" | "SS" | "FF" | "SF";
+            lag_days?: number;
+        };
+        PmoWbsDependencySaved: {
+            /** Format: uuid */
+            id: string;
+            version: number;
+        };
+        /** @description 0.15.9648 (PMO-06): the WBS of one site. */
+        PmoWbsTree: {
+            /** Format: uuid */
+            site_id: string;
+            site_code: string;
+            region_id: number;
+            baseline_version: components["schemas"]["PmoWbsBaselineVersion"] | null;
+            nodes: components["schemas"]["PmoWbsNode"][];
+            dependencies: components["schemas"]["PmoWbsDependency"][];
+            /** @description False while the caller lacks the grant that saves nodes. */
+            can_write: boolean;
+        };
+        /** @description 0.15.9648 (PMO-06): one baseline version (the writer of #3179/#2958). */
+        PmoWbsBaselineVersion: {
+            /** Format: uuid */
+            id: string;
+            version: number;
+            label: string | null;
+            status: string;
+        };
+        /** @description 0.15.9648 (PMO-06): one WBS node with its early and late dates, float and state. Done nodes carry no float. */
+        PmoWbsCpmNode: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            level: number;
+            /** @enum {string} */
+            status: "planned" | "active" | "done" | "on_hold";
+            done: boolean;
+            /** Format: date */
+            es: string | null;
+            /** Format: date */
+            ef: string | null;
+            /** Format: date */
+            ls: string | null;
+            /** Format: date */
+            lf: string | null;
+            /** @description Working days of float. */
+            float_days: number | null;
+            /** @enum {string} */
+            state: "critical" | "near" | "ok" | "done";
+            /** Format: date */
+            baseline_date: string | null;
+            duration_days: number;
+            effort_days: number;
+            skill_code: string | null;
+        };
+        /** @description 0.15.9648 (PMO-06): the critical path of one site WBS, in working days on the default work calendar. */
+        PmoWbsCpm: {
+            /** Format: date */
+            as_of: string;
+            /** Format: date */
+            finish: string | null;
+            /** Format: date */
+            baseline_finish: string | null;
+            /** @description Calendar days the finish sits after the baseline finish (negative: ahead). */
+            variance_days: number | null;
+            baseline_version: components["schemas"]["PmoWbsBaselineVersion"] | null;
+            nodes: components["schemas"]["PmoWbsCpmNode"][];
+            /** @description The codes of the open nodes with no float, in early-start order. */
+            critical_path: string[];
+        };
+        /** @description 0.15.9648 (PMO-06): one adjustment of a WBS simulation, the same three kinds as the what-if engine (#1933) at WBS granularity. supply_delay: days 1 to 365, optionally from_node (a node code: that node and the ones starting on or after it). shift: node_id required, days -365 to 365 and never 0. extra_crew: crews_pct 1 to 100, optionally skill_code. note at most 200 characters. Days are working days. */
+        PmoWbsAdjustment: {
+            /** @enum {string} */
+            kind: "supply_delay" | "shift" | "extra_crew";
+            days?: number;
+            crews_pct?: number;
+            /** Format: uuid */
+            node_id?: string;
+            from_node?: string;
+            skill_code?: string;
+            note?: string;
+        };
+        /** @description 0.15.9648 (PMO-06): the simulation input: a baseline version (or the approved one in force), the adjustments (at most 20), or a saved what-if scenario id whose adjustments are used instead. */
+        PmoWbsSimulateRequest: {
+            /** Format: uuid */
+            baseline_version_id?: string | null;
+            /** Format: uuid */
+            scenario_id?: string | null;
+            adjustments?: components["schemas"]["PmoWbsAdjustment"][];
+        };
+        /** @description 0.15.9648 (PMO-06): the simulation. cur is the current path, sim the adjusted one; the plan itself is never written. */
+        PmoWbsSimulateResult: {
+            /** Format: date */
+            as_of: string;
+            source: {
+                /** @enum {string} */
+                kind: "baseline";
+                /** Format: uuid */
+                baseline_version_id: string | null;
+                baseline_version: number | null;
+                label: string | null;
+                /** Format: uuid */
+                scenario_id: string | null;
+            };
+            adjustments: number;
+            totals: {
+                nodes?: number;
+                affected?: number;
+                later?: number;
+                earlier?: number;
+                unchanged?: number;
+                /** Format: date */
+                cur_finish?: string | null;
+                /** Format: date */
+                sim_finish?: string | null;
+                /** @description Calendar days. */
+                delta_days?: number | null;
+                vs_base_days?: number | null;
+            };
+            nodes: {
+                /** Format: uuid */
+                id?: string;
+                code?: string;
+                /** Format: date */
+                cur_start?: string | null;
+                /** Format: date */
+                cur_finish?: string | null;
+                /** Format: date */
+                sim_start?: string | null;
+                /** Format: date */
+                sim_finish?: string | null;
+                /** @description Calendar days the finish moves. */
+                delta_days?: number | null;
+                critical?: boolean;
+            }[];
+            critical_path: string[];
+            critical_path_cur: string[];
+        };
+        PlcTaskContextPreviewRequest: {
+            /** Format: uuid */
+            project_id: string;
+            copy_stage_codes: string[];
+            origin: {
+                /** @enum {string} */
+                kind: "stage" | "wbs_package" | "template" | "milestone" | "gate_condition";
+                origin_id: string;
+                /** Format: uuid */
+                project_id: string;
+                stage_code: string;
+                /** Format: uuid */
+                wbs_package_id?: string | null;
+                /** Format: uuid */
+                wbs_package_project_id?: string | null;
+            };
+            explicit_stage_code?: string | null;
+            /** Format: uuid */
+            explicit_wbs_package_id?: string | null;
+        };
+        PlcTaskContextPreview: {
+            context: {
+                /** Format: uuid */
+                projectId: string;
+                stageCode: string;
+                /** Format: uuid */
+                wbsPackageId: string | null;
+                /** @enum {string} */
+                originKind: "stage" | "wbs_package" | "template" | "milestone" | "gate_condition";
+                originId: string;
+                inherited: ("project" | "stage" | "wbs_package")[];
+            };
+            /** @enum {boolean} */
+            writes: false;
+        };
+        PlcSequencePreviewRequest: {
+            nodes: {
+                id: string;
+                stage_code: string;
+                duration_days: number;
+                owner_id: string;
+            }[];
+            links: {
+                from_id: string;
+                to_id: string;
+                /** @enum {string} */
+                type: "FS" | "SS" | "FF" | "SF";
+                lag_days: number;
+            }[];
+            calendar: {
+                timezone: string;
+                working_weekdays: number[];
+                holidays: string[];
+            };
+            /**
+             * @description INIT-03/INIT-AI optional AI creation draft assessed inside the preview (compute only,
+             *     writes nothing, never official entry). The actor is the authenticated user; AI inherits
+             *     that user's membership, permissions and scope and can never approve, send, publish or
+             *     activate. Review/Approve by role and permission happens before any official entry,
+             *     which goes through the existing WBS/dependency/workflow saves.
+             */
+            ai_draft?: {
+                project_id: string;
+                schedule_shift_days?: number;
+                existing_ids?: string[];
+                assignments: {
+                    user_id: string;
+                    role: string;
+                    project_id: string;
+                    stage_code?: string | null;
+                    work_package_id?: string | null;
+                    is_primary?: boolean;
+                    deputy_user_id?: string | null;
+                    actions?: string[];
+                }[];
+                items: {
+                    id: string;
+                    /** @enum {string} */
+                    kind: "task" | "milestone" | "wbs_node" | "sequence_link" | "workflow_transition";
+                    placement: {
+                        project_id: string;
+                        stage_code: string;
+                        wbs_package_id?: string | null;
+                        parent_id?: string | null;
+                    };
+                    values: {
+                        [key: string]: string | number | boolean | null;
+                    };
+                    attributes?: {
+                        [key: string]: string | number | boolean | null;
+                    };
+                    relations?: {
+                        type: string;
+                        target_id: string;
+                    }[];
+                    owner_id: string;
+                    assignee_ids?: string[];
+                    planned_start?: string | null;
+                    planned_finish?: string | null;
+                    dependencies?: {
+                        from_id: string;
+                        /** @enum {string} */
+                        type: "FS" | "SS" | "FF" | "SF";
+                        lag_days: number;
+                    }[];
+                    verification_criteria?: string[];
+                    verifier_id?: string | null;
+                    workflow_from?: string | null;
+                    workflow_to?: string | null;
+                    workflow_roles?: string[];
+                    touches_frozen_baseline?: boolean;
+                    change_request_id?: string | null;
+                    sources: {
+                        ref: string;
+                        title?: string;
+                        retrieved_at?: string;
+                    }[];
+                    confidence: number;
+                    current?: {
+                        [key: string]: string | number | boolean | null;
+                    } | null;
+                }[];
+            };
+            date_constraints?: {
+                node_id: string;
+                /** @enum {string} */
+                kind: "not_before" | "not_after";
+                date: string;
+            }[];
+        };
+        PlcSequencePreview: {
+            /** @enum {boolean} */
+            publishable: true;
+            report: {
+                isolated: string[];
+                unreachable: string[];
+                ownerlessTransitions: string[];
+            };
+            critical_path: {
+                id: string;
+                earliestStart: number;
+                earliestFinish: number;
+                latestStart: number;
+                latestFinish: number;
+                totalFloat: number;
+                critical: boolean;
+                criticalReason: string | null;
+            }[];
+            calendar: {
+                timezone: string;
+                workingWeekdays: number[];
+                holidays: string[];
+            };
+            /** @enum {boolean} */
+            writes: false;
+        };
+        /** @description 0.15.9648 (PMO-06): the level input: a baseline version (or the approved one in force) and the horizon in weeks. */
+        PmoWbsLevelRequest: {
+            /** Format: uuid */
+            baseline_version_id?: string | null;
+            horizon_weeks?: number;
+        };
+        /** @description 0.15.9648 (PMO-06): the resource-levelled schedule preview. moves are suggestions only: nothing is applied. */
+        PmoWbsLevel: {
+            /** Format: uuid */
+            site_id: string;
+            site_code: string;
+            region_id: number;
+            /** Format: date */
+            as_of: string;
+            horizon_weeks: number;
+            /** @description The Mondays of the horizon. */
+            weeks: string[];
+            skills: {
+                skill?: string;
+                name_en?: string;
+                /** @description Days per week from the capacity plan. */
+                capacity_days?: number;
+                cells?: {
+                    /** Format: date */
+                    week?: string;
+                    demand_days?: number;
+                    /** @enum {string} */
+                    status?: "none" | "ok" | "tight" | "over";
+                }[];
+            }[];
+            nodes: {
+                /** Format: uuid */
+                id?: string;
+                code?: string;
+                skill?: string | null;
+                /** @description The index of the week the node starts in. */
+                week?: number;
+                /** @description Person-days in that week. */
+                days?: number;
+                /** Format: date */
+                planned_finish?: string | null;
+            }[];
+            unestimated: {
+                /** Format: date */
+                week?: string;
+                /** @description Nodes with no skill or no effort in that week. */
+                count?: number;
+            }[];
+            levelling_enabled: boolean;
+            /** @description At most this many suggested moves (the pmo_wbs setting). */
+            max_moves: number;
+            baseline_version: components["schemas"]["PmoWbsBaselineVersion"] | null;
+            /** Format: date */
+            finish: string | null;
+            moves: {
+                /** Format: uuid */
+                node_id: string;
+                /** Format: uuid */
+                site_id: string;
+                site_code: string;
+                code: string;
+                skill: string;
+                from_week: number;
+                to_week: number;
+                days: number;
+            }[];
+            /** @description False while the levelling setting is off (the preview is still shown, with no moves). */
+            levelled: boolean;
         };
         /** @description 0.15.833. The setting `comments.threads` (migration 0833). */
         CommentThreadSettings: {
@@ -40105,6 +42063,7 @@ export interface components {
             triage: components["schemas"]["UiTriage"];
             notify_bundle: components["schemas"]["UiNotifyBundle"];
             contractor_watch: components["schemas"]["UiContractorWatch"];
+            quality_capa?: components["schemas"]["UiQualityCapa"];
             cpm: components["schemas"]["UiCpm"];
             field_first: components["schemas"]["UiFieldFirst"];
             pmo_wbs: components["schemas"]["UiPmoWbs"];
@@ -40139,9 +42098,9 @@ export interface components {
             triage?: components["schemas"]["UiTriage"];
             notify_bundle?: components["schemas"]["UiNotifyBundle"];
             contractor_watch?: components["schemas"]["UiContractorWatch"];
+            quality_capa?: components["schemas"]["UiQualityCapa"];
             cpm?: components["schemas"]["UiCpm"];
             field_first?: components["schemas"]["UiFieldFirst"];
-            pmo_wbs?: components["schemas"]["UiPmoWbs"];
             contract_lifecycle?: components["schemas"]["UiContractLifecycle"];
         };
         UiFeaturesSetting: {
@@ -40575,7 +42534,7 @@ export interface components {
                     output?: boolean;
                 };
             };
-            /** @description 0.15.9939: where Ask is clearly visible; every surface on by default once Ask is on, hidden only here in the single Ask settings set. */
+            /** @description 0.15.9939/0.15.9940: where the one Ask entry is clearly visible; every surface on by default once Ask is on, hidden only here in the single Ask settings set, with visibility governing the one entry, panel and shortcut. */
             experience?: {
                 header?: boolean;
                 command_palette?: boolean;
@@ -40588,6 +42547,17 @@ export interface components {
                 mobile_entry?: boolean;
                 quick_actions?: boolean;
                 feedback?: boolean;
+                /** @description 0.15.9940: the one Ask entry/panel/shortcut visibility inside ask.features — wide screens a fixed header entry with a contextual panel (never a floating button over tables, forms or maps), mobile/Connect/field a restricted navigation entry with a bottom panel. */
+                visibility?: {
+                    show?: boolean;
+                    /** @enum {string} */
+                    position?: "header_start" | "header_end";
+                    /** @enum {string} */
+                    size?: "sm" | "md" | "lg";
+                    /** @enum {string} */
+                    shortcut?: "ctrl+shift+k" | "ctrl+." | "ctrl+/" | "alt+a" | "none";
+                    excluded_surfaces?: ("tables" | "forms" | "maps" | "connect" | "field" | "reports" | "settings" | "records" | "centres")[];
+                };
             };
         };
         AskFeaturesState: components["schemas"]["AskFeatures"] & {
@@ -40607,7 +42577,7 @@ export interface components {
             extensions?: {
                 [key: string]: unknown;
             };
-            /** @description 0.15.9939 per-surface Ask visibility; all surfaces on by default once Ask is on. */
+            /** @description 0.15.9939/0.15.9940 per-surface Ask visibility plus the one entry/panel/shortcut visibility; all surfaces on by default once Ask is on; omitting visibility keeps the stored one. */
             experience?: {
                 header?: boolean;
                 command_palette?: boolean;
@@ -40620,6 +42590,16 @@ export interface components {
                 mobile_entry?: boolean;
                 quick_actions?: boolean;
                 feedback?: boolean;
+                visibility?: {
+                    show?: boolean;
+                    /** @enum {string} */
+                    position?: "header_start" | "header_end";
+                    /** @enum {string} */
+                    size?: "sm" | "md" | "lg";
+                    /** @enum {string} */
+                    shortcut?: "ctrl+shift+k" | "ctrl+." | "ctrl+/" | "alt+a" | "none";
+                    excluded_surfaces?: ("tables" | "forms" | "maps" | "connect" | "field" | "reports" | "settings" | "records" | "centres")[];
+                };
             };
             max_question_chars?: number;
             daily_questions_per_user?: number;
@@ -42028,7 +44008,7 @@ export interface components {
             external_party?: components["schemas"]["ExternalPartyRef"];
             return_count?: number;
             last_return_note?: string | null;
-            allowed_actions?: ("edit" | "submit" | "review" | "approve" | "reject" | "void" | "claim" | "release" | "new_version" | "transfer" | "cancel_snag" | "triage")[];
+            allowed_actions?: ("edit" | "submit" | "review" | "approve" | "reject" | "void" | "claim" | "release" | "new_version" | "transfer" | "cancel_snag" | "triage" | "reinspect" | "raise_ncr" | "close_capa")[];
             /** @description 0.15.240. The intake triage of a record of a triage-enabled register (absent while the record was never queued). */
             triage?: {
                 state: components["schemas"]["TriageState"];
@@ -43151,36 +45131,6 @@ export interface components {
             deleted: number;
             rolled_up: number;
         };
-        DataQualityAnomalies: {
-            items: components["schemas"]["DataQualityAnomaly"][];
-            counts: {
-                [key: string]: number;
-            };
-        };
-        DataQualityAnomaly: {
-            /** Format: uuid */
-            id: string;
-            check_key: string;
-            /** Format: date-time */
-            detected_at: string;
-            count: number;
-            expected_low: number | null;
-            expected_high: number | null;
-            mean: number | null;
-            stddev: number | null;
-            /** @description How many standard deviations the count is from the rolling mean; null for a stalled check. */
-            z: number | null;
-            /** @enum {string} */
-            kind: "spike" | "collapse" | "stalled";
-            /** @enum {string} */
-            severity: "warning" | "critical";
-            /** @enum {string} */
-            status: "open" | "acknowledged" | "muted";
-            /** @enum {string} */
-            scope: "general" | "pmo";
-            register_key: string;
-            notified: boolean;
-        };
         /** @description C5-9. Setting `data_quality.anomaly` (migration 10522). */
         DataQualityAnomalySettings: {
             enabled: boolean;
@@ -43211,6 +45161,36 @@ export interface components {
             maintenance_until: string | null;
             min_history_days: number;
             baseline_days: number;
+        };
+        DataQualityAnomaly: {
+            /** Format: uuid */
+            id: string;
+            check_key: string;
+            /** Format: date-time */
+            detected_at: string;
+            count: number;
+            expected_low: number | null;
+            expected_high: number | null;
+            mean: number | null;
+            stddev: number | null;
+            /** @description How many standard deviations the count is from the rolling mean; null for a stalled check. */
+            z: number | null;
+            /** @enum {string} */
+            kind: "spike" | "collapse" | "stalled";
+            /** @enum {string} */
+            severity: "warning" | "critical";
+            /** @enum {string} */
+            status: "open" | "acknowledged" | "muted";
+            /** @enum {string} */
+            scope: "general" | "pmo";
+            register_key: string;
+            notified: boolean;
+        };
+        DataQualityAnomalies: {
+            items: components["schemas"]["DataQualityAnomaly"][];
+            counts: {
+                [key: string]: number;
+            };
         };
         /** @description 0.15.292. Setting `media.gallery` (migration 0396). */
         MediaSettings: {
@@ -43601,6 +45581,667 @@ export interface components {
             supply_fte: number;
             contractor_fte: number;
             succession_ready_fte: number;
+        };
+        /** @description 0.15.11621. One workforce plan row with its computed gap (migration 11621). */
+        PmoWorkforceRow: {
+            /** Format: uuid */
+            id: string;
+            skill: string;
+            period: string;
+            scenario: string;
+            demand_fte: number;
+            supply_fte: number;
+            contractor_fte: number;
+            succession_ready_fte: number;
+            total_supply_fte: number;
+            /** @description Positive means short. */
+            gap_fte: number;
+            utilisation_pct?: number | null;
+            contractor_share_pct?: number | null;
+            /** @description Ready successors as a percent of internal supply. */
+            succession_coverage_pct?: number | null;
+            /** @description FTE to add so demand sits at the target utilisation. */
+            hiring_need_fte: number;
+            /** @enum {string} */
+            status: "short" | "balanced" | "surplus" | "overloaded";
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+        };
+        PmoWorkforceScenario: {
+            name: string;
+            shortfall_fte: number;
+            overloaded_periods: number;
+            contractor_share_pct?: number | null;
+        };
+        /** @description 0.15.11621. Setting `pmo.workforce_planning` (migration 11621) with the plan register and computed gaps. */
+        PmoWorkforceState: {
+            enabled: boolean;
+            horizon_periods: number;
+            target_utilisation_pct: number;
+            overload_pct: number;
+            contractor_share_cap_pct: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            can_edit: boolean;
+            rows: components["schemas"]["PmoWorkforceRow"][];
+            /** @description Skill:period rows over the contractor share cap. */
+            contractor_cap_breaches: string[];
+            /** @description Skill:period rows whose succession bench is under 25 percent of internal supply. */
+            succession_thin_spots: string[];
+            scenarios: components["schemas"]["PmoWorkforceScenario"][];
+        };
+        PmoReprioritizationItemInput: {
+            id: string;
+            current_rank: number;
+            current_score: number;
+            funding_delta_pct: number;
+            /** @description Positive means risk grew. */
+            risk_delta: number;
+            strategy_delta: number;
+        };
+        PmoReprioritizationPreviewInput: {
+            items: components["schemas"]["PmoReprioritizationItemInput"][];
+        };
+        PmoReprioritizationDecisionInput: components["schemas"]["WithReason"] & {
+            items: components["schemas"]["PmoReprioritizationItemInput"][];
+            /** @description Must differ from the approver. */
+            proposer_id: string;
+            approved_ids: string[];
+        };
+        PmoReprioritizationProposal: {
+            id: string;
+            from_rank: number;
+            to_rank: number;
+            current_score: number;
+            proposed_score: number;
+            score_delta: number;
+            drivers: ("funding" | "risk" | "strategy")[];
+            /** @enum {boolean} */
+            requires_approval: true;
+            /** @enum {boolean} */
+            applied: false;
+        };
+        PmoReprioritizationPreview: {
+            enabled: boolean;
+            /** @enum {boolean} */
+            applied: false;
+            decision?: string;
+            proposals: components["schemas"]["PmoReprioritizationProposal"][];
+        };
+        PmoReprioritizationDecisionRow: {
+            /** Format: uuid */
+            id: string;
+            proposer_id: string;
+            approver?: components["schemas"]["UserRef"] | null;
+            /** @enum {string} */
+            status: "approved_pending_apply" | "rejected";
+            approved_ids: string[];
+            rejected_ids: string[];
+            proposals: components["schemas"]["PmoReprioritizationProposal"][];
+            reason: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        PmoReprioritizationDecision: {
+            /** @enum {string} */
+            status: "approved_pending_apply" | "rejected";
+            approved_ids: string[];
+            rejected_ids: string[];
+            approver_id?: string;
+            reason?: string;
+            /** @enum {boolean} */
+            applied: false;
+            /** @enum {string} */
+            next_step?: "existing_commit_doors";
+            /** Format: uuid */
+            decision_id?: string | null;
+            proposals: components["schemas"]["PmoReprioritizationProposal"][];
+            decisions?: components["schemas"]["PmoReprioritizationDecisionRow"][];
+        };
+        /** @description 0.15.11621. Setting `pmo.reprioritization` (migration 11621) with the decision register. */
+        PmoReprioritizationState: {
+            enabled: boolean;
+            funding_weight: number;
+            risk_weight: number;
+            strategy_weight: number;
+            min_change_score: number;
+            max_rank_move: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            can_edit: boolean;
+            decisions: components["schemas"]["PmoReprioritizationDecisionRow"][];
+        };
+        PmoReprioritizationSettingsInput: components["schemas"]["WithReason"] & {
+            enabled: boolean;
+            funding_weight: number;
+            risk_weight: number;
+            strategy_weight: number;
+            min_change_score: number;
+            max_rank_move: number;
+        };
+        PmoCriticalSkillRequirement: {
+            skill_code: string;
+            /** @enum {string|null} */
+            min_level?: "Awareness" | "Practitioner" | "Advanced" | "Trainer" | null;
+            mandatory_certificate?: boolean;
+            /** @description The exact certificate the holder must carry, when one is named. */
+            certificate_code?: string | null;
+            require_evidence?: boolean;
+            /** @description No expiry recorded fails; a mandatory certificate also demands an expiry and evidence. */
+            require_expiry?: boolean;
+        };
+        PmoQualificationEligibility: {
+            skill_code: string;
+            critical: boolean;
+            /** @enum {string} */
+            mode: "off" | "warn" | "block";
+            /** @description The assignment may proceed (warn mode and waivers included). */
+            eligible: boolean;
+            /** @description Block mode refuses the assignment. */
+            blocked: boolean;
+            /** @description The assignment proceeds with a named warning. */
+            warning: boolean;
+            /** @enum {string} */
+            status: "eligible" | "expiring_soon" | "expired" | "missing" | "below_min_level" | "certificate_missing" | "evidence_missing" | "expiry_missing" | "proof_missing" | "proof_no_expiry" | "waived" | "exempt" | "not_critical" | "guard_off";
+            /** Format: date */
+            valid_until: string | null;
+            level?: string | null;
+            min_level?: string | null;
+            certificate_code?: string | null;
+            evidence_ref?: string | null;
+            waiver?: components["schemas"]["PmoQualificationWaiver"] | null;
+            errors: string[];
+            warnings: string[];
+        };
+        PmoQualificationWaiver: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            person_id: string;
+            person_name?: string | null;
+            skill_code: string;
+            /** Format: date */
+            valid_from: string;
+            /** Format: date */
+            valid_until: string;
+            reason: string;
+            /** @enum {string} */
+            status: "active" | "revoked";
+            /** Format: uuid */
+            approved_by: string;
+            approved_by_name?: string | null;
+            /** Format: uuid */
+            revoked_by?: string | null;
+            /** Format: date-time */
+            revoked_at?: string | null;
+            revoke_reason?: string | null;
+            version: number;
+            /** Format: date-time */
+            created_at?: string;
+            /** Format: date-time */
+            updated_at?: string;
+        };
+        PmoQualificationWaiverInput: components["schemas"]["WithReason"] & {
+            /** Format: uuid */
+            person_id: string;
+            skill_code: string;
+            /** Format: date */
+            valid_from: string;
+            /** Format: date */
+            valid_until: string;
+        };
+        /** @description PMI-07. The approved time-boxed qualification exemption (the waiver under its exemption name, with the approving authority named). */
+        PmoQualificationExemption: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            person_id: string;
+            person_name?: string | null;
+            skill_code: string;
+            /** @enum {string} */
+            authority: "executive_sponsor" | "steering_board";
+            /** Format: date */
+            valid_from: string;
+            /** Format: date */
+            valid_until: string;
+            reason: string;
+            /** @enum {string} */
+            status: "active" | "revoked";
+            /** Format: uuid */
+            approved_by: string;
+            approved_by_name?: string | null;
+            /** Format: uuid */
+            revoked_by?: string | null;
+            /** Format: date-time */
+            revoked_at?: string | null;
+            revoke_reason?: string | null;
+            version: number;
+            /** Format: date-time */
+            created_at?: string;
+            /** Format: date-time */
+            updated_at?: string;
+        };
+        PmoQualificationExemptionInput: components["schemas"]["WithReason"] & {
+            /** Format: uuid */
+            person_id: string;
+            skill_code: string;
+            /** @enum {string} */
+            authority: "executive_sponsor" | "steering_board";
+            /** Format: date */
+            valid_from: string;
+            /** Format: date */
+            valid_until: string;
+        };
+        /** @description 0.15.9669. Setting `pmo.allocation` (migration 9669). The PMO type is a setting; it gates no feature. */
+        PmoAllocationSettings: {
+            /** @description Read-only PMO type from #3865 (null until it merges); never written here. */
+            pmo_type?: string | null;
+            /** @enum {string} */
+            default_mode: "hours" | "percentages";
+            default_weekly_hours: number;
+            over_allocation_pct: number;
+            request_ttl_days: number;
+            simulation_weeks: number;
+            /** @description Tell the requester and the allocated person of a commit, release, cancel or resolve (off by default). */
+            notify_decisions: boolean;
+            /** @description Capacity reallocation preview on or off (off by default; recommendation only, never auto-applied). */
+            reallocation_enabled: boolean;
+            reallocation_go_live_weight: number;
+            /** @description At least one ranking weight is above zero. */
+            reallocation_capacity_weight: number;
+            reallocation_min_score: number;
+            reallocation_horizon_weeks: number;
+            /** @description Derived from qualification_mode (mode is not off); kept for older forms. */
+            qualification_guard_enabled: boolean;
+            /**
+             * @description Off by default. Warn assigns an ineligible holder with a named warning (audited, notified when enabled); block refuses at request, commit and reassign.
+             * @enum {string}
+             */
+            qualification_mode: "off" | "warn" | "block";
+            /** @description The skill codes the qualification guard protects; kept in step with critical_skill_requirements. */
+            critical_skill_codes: string[];
+            /** @description Per critical skill: minimum level, mandatory certificate (exact code when named), evidence and expiry requirements. */
+            critical_skill_requirements: components["schemas"]["PmoCriticalSkillRequirement"][];
+            /** @description Pre-expiry warning window in days after the allocation end. */
+            qualification_warn_days: number;
+            /** @description Warn-only view of qualification_mode warn; kept in sync. */
+            qualification_warn_only: boolean;
+            /** @description Minimum level per skill code. */
+            qualification_min_levels: {
+                [key: string]: "Awareness" | "Practitioner" | "Advanced" | "Trainer";
+            };
+            /** @description Skills requiring certificate/proof with recorded expiry. */
+            qualification_proof_required_skills: string[];
+            /** @description Exact mandatory certificate code per skill. */
+            qualification_certificate_codes: {
+                [key: string]: string;
+            };
+            /** @description Approved time-boxed qualification waivers on or off (off by default). */
+            qualification_waiver_enabled: boolean;
+            /** @description Longest approved waiver, in days. */
+            qualification_waiver_max_days: number;
+            /** @description Notify the holder and requester of a qualification warning or expiring qualification, once per state (off by default). */
+            qualification_notify_enabled: boolean;
+            /** @description Governed initiation AI drafts on or off (off by default). */
+            initiation_ai_draft_enabled?: boolean;
+            /** @description Stored initiation Resource settings (12222): enabled, plan_required, require_critical_role_holder, require_competence_evidence, competence_review_cadence_days, ai_draft_enabled, notify_on_blocked. */
+            initiation?: {
+                [key: string]: unknown;
+            };
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            can_edit: boolean;
+        };
+        PmoAllocationSettingsInput: components["schemas"]["WithReason"] & {
+            /** @enum {string} */
+            default_mode: "hours" | "percentages";
+            default_weekly_hours: number;
+            over_allocation_pct: number;
+            request_ttl_days: number;
+            simulation_weeks: number;
+            notify_decisions: boolean;
+            reallocation_enabled: boolean;
+            reallocation_go_live_weight: number;
+            reallocation_capacity_weight: number;
+            reallocation_min_score: number;
+            reallocation_horizon_weeks: number;
+            /** @description Optional; absent keeps the stored guard. True reads as block, false as off, when no mode is sent. */
+            qualification_guard_enabled?: boolean;
+            /** @enum {string} */
+            qualification_mode?: "off" | "warn" | "block";
+            critical_skill_codes?: string[];
+            critical_skill_requirements?: components["schemas"]["PmoCriticalSkillRequirement"][];
+            qualification_warn_days?: number;
+            qualification_warn_only?: boolean;
+            qualification_min_levels?: {
+                [key: string]: "Awareness" | "Practitioner" | "Advanced" | "Trainer";
+            };
+            qualification_proof_required_skills?: string[];
+            qualification_certificate_codes?: {
+                [key: string]: string;
+            };
+            qualification_waiver_enabled?: boolean;
+            qualification_waiver_max_days?: number;
+            qualification_notify_enabled?: boolean;
+            initiation_ai_draft_enabled?: boolean;
+            /** @description Full initiation Resource settings (12222); absent keeps the stored object. */
+            initiation?: {
+                [key: string]: unknown;
+            };
+        };
+        /** @description 0.15.9669. A dated allocation (migration 9669). */
+        PmoAllocation: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            site_id: string;
+            site_code: string;
+            region_id: components["schemas"]["RegionId"];
+            /** Format: uuid */
+            person_id?: string | null;
+            person_name?: string | null;
+            skill_code: string;
+            skill_name: string;
+            /** @enum {string} */
+            mode: "hours" | "percentages";
+            hours?: number | null;
+            pct?: number | null;
+            /** Format: date */
+            start_date: string;
+            /** Format: date */
+            end_date: string;
+            /** @enum {string} */
+            status: "requested" | "committed" | "released" | "cancelled";
+            note?: string | null;
+            decision_reason?: string | null;
+            version: number;
+            requested_by_name: string;
+            decided_by_name?: string | null;
+            /** Format: date-time */
+            decided_at?: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            /** @description True when a request passed its request TTL without a decision. */
+            expired: boolean;
+            /** @description Present on commit and resolve answers: the guard verdict for the assigned person. */
+            qualification?: components["schemas"]["PmoQualificationEligibility"];
+            qualification_warning?: boolean;
+        };
+        PmoAllocationList: {
+            items: components["schemas"]["PmoAllocation"][];
+            can_write: boolean;
+            settings: components["schemas"]["PmoAllocationSettings"];
+        };
+        PmoAllocationProposal: {
+            /** Format: uuid */
+            site_id: string;
+            /** Format: uuid */
+            person_id?: string | null;
+            person_name?: string | null;
+            skill_code: string;
+            /** @enum {string} */
+            mode: "hours" | "percentages";
+            hours?: number | null;
+            pct?: number | null;
+            /** Format: date */
+            start_date: string;
+            /** Format: date */
+            end_date: string;
+            note?: string | null;
+        };
+        PmoAllocationDecision: components["schemas"]["WithReason"] & {
+            version: number;
+        };
+        PmoAllocationResolveInput: components["schemas"]["WithReason"] & {
+            version: number;
+            /** @enum {string} */
+            action: "move" | "reduce" | "reassign";
+            /** Format: date */
+            start_date?: string | null;
+            /** Format: date */
+            end_date?: string | null;
+            hours?: number | null;
+            pct?: number | null;
+            /** Format: uuid */
+            person_id?: string | null;
+            person_name?: string | null;
+        };
+        PmoAllocationCreated: {
+            /** Format: uuid */
+            id: string;
+            version: number;
+            /** @enum {string} */
+            status: "requested" | "committed" | "released" | "cancelled";
+            would_conflict: components["schemas"]["PmoAllocationConflict"][];
+            qualification?: components["schemas"]["PmoQualificationEligibility"];
+            /** @description Warn mode, a waiver, or an expiring qualification: assigned with the warning named. */
+            qualification_warning?: boolean;
+        };
+        PmoAllocationConflict: {
+            /** Format: uuid */
+            person_id?: string | null;
+            person_name?: string | null;
+            /**
+             * Format: date
+             * @description The Monday of the week.
+             */
+            week: string;
+            capacity_hours: number;
+            allocated_hours: number;
+            load_pct: number;
+            /** @enum {string} */
+            status: "over";
+            allocation_ids: string[];
+        };
+        PmoAllocationConflicts: {
+            /** Format: date */
+            as_of: string;
+            region_id?: components["schemas"]["RegionId"] | null;
+            items: components["schemas"]["PmoAllocationConflict"][];
+        };
+        PmoAllocationSkills: {
+            /** Format: uuid */
+            person_id: string;
+            person_name?: string | null;
+            employee_no?: string | null;
+            skill_code: string;
+            skill_name?: string | null;
+            in_plan: boolean;
+            competencies: {
+                code: string;
+                /** @enum {string} */
+                level: "Awareness" | "Practitioner" | "Advanced" | "Trainer";
+            }[];
+            direct_match: boolean;
+            /** @enum {string|null} */
+            best_level?: "Awareness" | "Practitioner" | "Advanced" | "Trainer" | null;
+            eligibility?: components["schemas"]["PmoQualificationEligibility"];
+            /** @description Active approved waivers for this person and skill. */
+            waivers?: components["schemas"]["PmoQualificationWaiver"][];
+            /** @description Eligible, but the qualification ends inside the warning window after the allocation end. */
+            expiry_warning?: boolean;
+            /** @description Other holders whose qualification is valid through the allocation end, best level first; an expired holder never appears. */
+            alternatives?: {
+                /** Format: uuid */
+                person_id: string | null;
+                person_name: string | null;
+                level: string | null;
+                /** Format: date */
+                valid_until: string | null;
+                certificate_code?: string | null;
+                evidence_ref?: string | null;
+            }[];
+        };
+        PmoAllocationSimulationRow: {
+            /** Format: uuid */
+            person_id?: string | null;
+            person_name?: string | null;
+            /**
+             * Format: date
+             * @description The Monday of the week.
+             */
+            week: string;
+            capacity_hours: number;
+            allocated_hours: number;
+            load_pct: number;
+            /** @enum {string} */
+            status: "none" | "ok" | "tight" | "over";
+            allocation_ids: string[];
+        };
+        PmoAllocationSimulationResult: {
+            /** Format: date */
+            as_of: string;
+            region_id?: components["schemas"]["RegionId"] | null;
+            weeks: number;
+            proposals: number;
+            totals: {
+                people: number;
+                over: number;
+                tight: number;
+                ok: number;
+            };
+            rows: components["schemas"]["PmoAllocationSimulationRow"][];
+        };
+        PmoAllocationReallocationCandidate: components["schemas"]["PmoAllocationProposal"] & {
+            /**
+             * Format: date
+             * @description The site go-live date the candidate protects.
+             */
+            go_live_date: string;
+        };
+        PmoAllocationReallocationInput: {
+            region_id?: components["schemas"]["RegionId"] | null;
+            candidates: components["schemas"]["PmoAllocationReallocationCandidate"][];
+        };
+        PmoAllocationPlanMetrics: {
+            candidates: number;
+            /** @description Team-weeks double-booked above capacity requiring manual resolution. */
+            booking_conflicts: number;
+            excess_hours: number;
+            scheduled_conflicts: number;
+            displaced: number;
+            /** @description Planning-effort proxy: 45 minutes per manual booking conflict plus 15 minutes review per displaced candidate. */
+            replan_minutes: number;
+            go_live_hits: number;
+            go_live_hit_pct: number;
+        };
+        PmoAllocationReallocationPreview: {
+            enabled: boolean;
+            /** @description Always false; the preview never applies anything. */
+            applied: boolean;
+            /** @enum {string} */
+            decision: "authorized_human";
+            /** Format: date */
+            as_of: string;
+            horizon_weeks?: number;
+            simulation_totals?: {
+                people?: number;
+                over?: number;
+                tight?: number;
+                ok?: number;
+            };
+            recommendations: {
+                rank: number;
+                /** Format: uuid */
+                site_id: string;
+                /** Format: uuid */
+                person_id?: string | null;
+                person_name?: string | null;
+                skill_code: string;
+                /** Format: date */
+                start_date: string;
+                /** Format: date */
+                end_date: string;
+                /** Format: date */
+                go_live_date: string;
+                slack_days: number;
+                within_horizon: boolean;
+                score: number;
+                go_live_score: number;
+                capacity_score: number;
+                max_load_pct: number;
+                over_weeks: number;
+                /** @enum {string} */
+                recommendation: "protect" | "resolve_first" | "defer_or_reassign" | "schedule_after";
+            }[];
+            metrics?: {
+                baseline: components["schemas"]["PmoAllocationPlanMetrics"];
+                recommended: components["schemas"]["PmoAllocationPlanMetrics"];
+            } | null;
+        };
+        PmoAllocationSimulation: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            note?: string | null;
+            region_id?: components["schemas"]["RegionId"] | null;
+            version: number;
+            proposals: number;
+            summary: {
+                /** Format: date */
+                as_of: string;
+                proposals: number;
+                people: number;
+                over: number;
+                tight: number;
+                ok: number;
+            };
+            created_by_name: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        PmoAllocationSimulationList: {
+            items: components["schemas"]["PmoAllocationSimulation"][];
+            can_write: boolean;
+        };
+        PmoAllocationSimulationDetail: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            note?: string | null;
+            region_id?: components["schemas"]["RegionId"] | null;
+            version: number;
+            proposals: components["schemas"]["PmoAllocationProposal"][];
+            summary: {
+                /** Format: date */
+                as_of: string;
+                proposals: number;
+                people: number;
+                over: number;
+                tight: number;
+                ok: number;
+            };
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        PmoAllocationSimulationInput: {
+            name: string;
+            note?: string | null;
+            region_id?: components["schemas"]["RegionId"] | null;
+            proposals: components["schemas"]["PmoAllocationProposal"][];
+        };
+        PmoAllocationSimulationUpdate: components["schemas"]["PmoAllocationSimulationInput"] & {
+            version: number;
+        };
+        PmoAllocationSimulateInput: {
+            region_id?: components["schemas"]["RegionId"] | null;
+            proposals: components["schemas"]["PmoAllocationProposal"][];
         };
         /** @description 0.15.97. Settings, Screens, Login page (setting `ui.login_page`, migration 0197). */
         LoginPage: {
@@ -51644,6 +54285,35 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        /** @description 0.15.11990: quality failure, NCR and CAPA effectiveness settings (ui.features section quality_capa). */
+        UiQualityCapa: {
+            /** @description The NCR/CAPA chain switch (default true). */
+            enabled?: boolean;
+            /** @description Severities that open a non-conformance (default Critical, Major). */
+            ncr_severities?: string[];
+            /** @description CAPA due-date SLA in days per severity (default Critical 7, Major 14, Minor 30). */
+            sla_days?: {
+                [key: string]: number;
+            };
+            /** @description A critical open NCR blocks acceptance/readiness approval for its site (default true). */
+            critical_blocks_acceptance?: boolean;
+            /** @description The CAPA closure reviewer must differ from owner and raiser (default true). */
+            independent_reviewer?: boolean;
+            /** @description Effectiveness re-check delay in days (default 30). */
+            effectiveness_days?: number;
+            /** @description Closure needs a passed approved re-inspection (default true). */
+            recheck_required?: boolean;
+            /** @description CAPA overdue days before escalation (default 7). */
+            overdue_escalation_days?: number;
+            /** @description Repeat NCR count that escalates severity/CAPA (default 3). */
+            recurrence_escalation_count?: number;
+            /** @description Governed initiation quality AI drafts (default false; draft only, AI never closes or accepts). */
+            ai_draft_enabled?: boolean;
+            /** @description Stored initiation Quality settings (12223): enabled, plan_required, min_acceptance_criteria, min_qc_checkpoints, require_measurable_criteria, require_independent_effectiveness_reviewer, ai_draft_enabled, notify_on_blocked. */
+            initiation?: {
+                [key: string]: unknown;
+            };
+        };
         TaskSourceRulesInput: {
             reason: string;
             rows: {
@@ -51659,23 +54329,6 @@ export interface components {
                 sort_order?: number;
                 is_active?: boolean;
             }[];
-        };
-        /** @description 0.15.9636 (PMO-12): the contract lifecycle (Settings > Screens > Contract lifecycle). While enabled is off, every contract lifecycle door answers 403 module_forbidden and the page shows the disabled notice. */
-        UiContractLifecycle: {
-            /** @description The contract lifecycle module switch (default true). */
-            enabled?: boolean;
-            /** @description A live contract ending within this many days warns about expiry (default 30). */
-            expiry_warn_days?: number;
-            /** @description A live contract whose renewal date is within this many days warns about renewal (default 45). */
-            renewal_warn_days?: number;
-            /** @description An expiry within this many days is critical (default 14). */
-            critical_days?: number;
-            /** @description The currency a new contract takes when none is given (default LYD). */
-            default_currency?: string;
-            /** @description With 1 level a draft amendment can be applied directly; with 2 or 3 it must be approved first, and completing a renewal then also needs the approve grant (default 1). */
-            amendment_approval_levels?: number;
-            /** @description A lifecycle move, a renewal start and a renewal completion need a reason (default true). */
-            require_reason?: boolean;
         };
         /** @description 0.15.9612 (PMO-02). One scoring criterion; the weights of all criteria add to 100. */
         PmoScoringCriterion: {
@@ -51941,1273 +54594,6 @@ export interface components {
             mine?: boolean;
             second_approved?: boolean;
         };
-        /** @description 0.15.11621. One workforce plan row with its computed gap (migration 11621). */
-        PmoWorkforceRow: {
-            /** Format: uuid */
-            id: string;
-            skill: string;
-            period: string;
-            scenario: string;
-            demand_fte: number;
-            supply_fte: number;
-            contractor_fte: number;
-            succession_ready_fte: number;
-            total_supply_fte: number;
-            /** @description Positive means short. */
-            gap_fte: number;
-            utilisation_pct?: number | null;
-            contractor_share_pct?: number | null;
-            /** @description Ready successors as a percent of internal supply. */
-            succession_coverage_pct?: number | null;
-            /** @description FTE to add so demand sits at the target utilisation. */
-            hiring_need_fte: number;
-            /** @enum {string} */
-            status: "short" | "balanced" | "surplus" | "overloaded";
-            /** Format: date-time */
-            updated_at?: string | null;
-            updated_by?: components["schemas"]["UserRef"] | null;
-        };
-        PmoWorkforceScenario: {
-            name: string;
-            shortfall_fte: number;
-            overloaded_periods: number;
-            contractor_share_pct?: number | null;
-        };
-        /** @description 0.15.11621. Setting `pmo.workforce_planning` (migration 11621) with the plan register and computed gaps. */
-        PmoWorkforceState: {
-            enabled: boolean;
-            horizon_periods: number;
-            target_utilisation_pct: number;
-            overload_pct: number;
-            contractor_share_cap_pct: number;
-            /** Format: date-time */
-            updated_at?: string | null;
-            updated_by?: components["schemas"]["UserRef"] | null;
-            /** @description The ETag value. */
-            version: number;
-            can_edit: boolean;
-            rows: components["schemas"]["PmoWorkforceRow"][];
-            /** @description Skill:period rows over the contractor share cap. */
-            contractor_cap_breaches: string[];
-            /** @description Skill:period rows whose succession bench is under 25 percent of internal supply. */
-            succession_thin_spots: string[];
-            scenarios: components["schemas"]["PmoWorkforceScenario"][];
-        };
-        /** @description 0.15.9669. Setting `pmo.allocation` (migration 9669). The PMO type is a setting; it gates no feature. */
-        PmoAllocationSettings: {
-            /** @description Read-only PMO type from #3865 (null until it merges); never written here. */
-            pmo_type?: string | null;
-            /** @enum {string} */
-            default_mode: "hours" | "percentages";
-            default_weekly_hours: number;
-            over_allocation_pct: number;
-            request_ttl_days: number;
-            simulation_weeks: number;
-            /** @description Tell the requester and the allocated person of a commit, release, cancel or resolve (off by default). */
-            notify_decisions: boolean;
-            /** @description Capacity reallocation preview on or off (off by default; recommendation only, never auto-applied). */
-            reallocation_enabled: boolean;
-            reallocation_go_live_weight: number;
-            /** @description At least one ranking weight is above zero. */
-            reallocation_capacity_weight: number;
-            reallocation_min_score: number;
-            reallocation_horizon_weeks: number;
-            /** @description Derived from qualification_mode (mode is not off); kept for older forms. */
-            qualification_guard_enabled: boolean;
-            /**
-             * @description Off by default. Warn assigns an ineligible holder with a named warning (audited, notified when enabled); block refuses at request, commit and reassign.
-             * @enum {string}
-             */
-            qualification_mode: "off" | "warn" | "block";
-            /** @description The skill codes the qualification guard protects; kept in step with critical_skill_requirements. */
-            critical_skill_codes: string[];
-            /** @description Per critical skill: minimum level, mandatory certificate (exact code when named), evidence and expiry requirements. */
-            critical_skill_requirements: components["schemas"]["PmoCriticalSkillRequirement"][];
-            /** @description Pre-expiry warning window in days after the allocation end. */
-            qualification_warn_days: number;
-            /** @description Warn-only view of qualification_mode warn; kept in sync. */
-            qualification_warn_only: boolean;
-            /** @description Minimum level per skill code. */
-            qualification_min_levels: {
-                [key: string]: "Awareness" | "Practitioner" | "Advanced" | "Trainer";
-            };
-            /** @description Skills requiring certificate/proof with recorded expiry. */
-            qualification_proof_required_skills: string[];
-            /** @description Exact mandatory certificate code per skill. */
-            qualification_certificate_codes: {
-                [key: string]: string;
-            };
-            /** @description Approved time-boxed qualification waivers on or off (off by default). */
-            qualification_waiver_enabled: boolean;
-            /** @description Longest approved waiver, in days. */
-            qualification_waiver_max_days: number;
-            /** @description Notify the holder and requester of a qualification warning or expiring qualification, once per state (off by default). */
-            qualification_notify_enabled: boolean;
-            /** @description Governed initiation AI drafts on or off (off by default). */
-            initiation_ai_draft_enabled?: boolean;
-            /** @description Stored initiation Resource settings (12222): enabled, plan_required, require_critical_role_holder, require_competence_evidence, competence_review_cadence_days, ai_draft_enabled, notify_on_blocked. */
-            initiation?: {
-                [key: string]: unknown;
-            };
-            /** Format: date-time */
-            updated_at?: string | null;
-            updated_by?: components["schemas"]["UserRef"] | null;
-            /** @description The ETag value. */
-            version: number;
-            can_edit: boolean;
-        };
-        PmoAllocationSettingsInput: components["schemas"]["WithReason"] & {
-            /** @enum {string} */
-            default_mode: "hours" | "percentages";
-            default_weekly_hours: number;
-            over_allocation_pct: number;
-            request_ttl_days: number;
-            simulation_weeks: number;
-            notify_decisions: boolean;
-            reallocation_enabled: boolean;
-            reallocation_go_live_weight: number;
-            reallocation_capacity_weight: number;
-            reallocation_min_score: number;
-            reallocation_horizon_weeks: number;
-            /** @description Optional; absent keeps the stored guard. True reads as block, false as off, when no mode is sent. */
-            qualification_guard_enabled?: boolean;
-            /** @enum {string} */
-            qualification_mode?: "off" | "warn" | "block";
-            critical_skill_codes?: string[];
-            critical_skill_requirements?: components["schemas"]["PmoCriticalSkillRequirement"][];
-            qualification_warn_days?: number;
-            qualification_warn_only?: boolean;
-            qualification_min_levels?: {
-                [key: string]: "Awareness" | "Practitioner" | "Advanced" | "Trainer";
-            };
-            qualification_proof_required_skills?: string[];
-            qualification_certificate_codes?: {
-                [key: string]: string;
-            };
-            qualification_waiver_enabled?: boolean;
-            qualification_waiver_max_days?: number;
-            qualification_notify_enabled?: boolean;
-            initiation_ai_draft_enabled?: boolean;
-            /** @description Full initiation Resource settings (12222); absent keeps the stored object. */
-            initiation?: {
-                [key: string]: unknown;
-            };
-        };
-        PmoCriticalSkillRequirement: {
-            skill_code: string;
-            /** @enum {string|null} */
-            min_level?: "Awareness" | "Practitioner" | "Advanced" | "Trainer" | null;
-            mandatory_certificate?: boolean;
-            /** @description The exact certificate the holder must carry, when one is named. */
-            certificate_code?: string | null;
-            require_evidence?: boolean;
-            /** @description No expiry recorded fails; a mandatory certificate also demands an expiry and evidence. */
-            require_expiry?: boolean;
-        };
-        PmoQualificationEligibility: {
-            skill_code: string;
-            critical: boolean;
-            /** @enum {string} */
-            mode: "off" | "warn" | "block";
-            /** @description The assignment may proceed (warn mode and waivers included). */
-            eligible: boolean;
-            /** @description Block mode refuses the assignment. */
-            blocked: boolean;
-            /** @description The assignment proceeds with a named warning. */
-            warning: boolean;
-            /** @enum {string} */
-            status: "eligible" | "expiring_soon" | "expired" | "missing" | "below_min_level" | "certificate_missing" | "evidence_missing" | "expiry_missing" | "proof_missing" | "proof_no_expiry" | "waived" | "exempt" | "not_critical" | "guard_off";
-            /** Format: date */
-            valid_until: string | null;
-            level?: string | null;
-            min_level?: string | null;
-            certificate_code?: string | null;
-            evidence_ref?: string | null;
-            waiver?: components["schemas"]["PmoQualificationWaiver"] | null;
-            errors: string[];
-            warnings: string[];
-        };
-        PmoQualificationWaiver: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            person_id: string;
-            person_name?: string | null;
-            skill_code: string;
-            /** Format: date */
-            valid_from: string;
-            /** Format: date */
-            valid_until: string;
-            reason: string;
-            /** @enum {string} */
-            status: "active" | "revoked";
-            /** Format: uuid */
-            approved_by: string;
-            approved_by_name?: string | null;
-            /** Format: uuid */
-            revoked_by?: string | null;
-            /** Format: date-time */
-            revoked_at?: string | null;
-            revoke_reason?: string | null;
-            version: number;
-            /** Format: date-time */
-            created_at?: string;
-            /** Format: date-time */
-            updated_at?: string;
-        };
-        PmoQualificationWaiverInput: components["schemas"]["WithReason"] & {
-            /** Format: uuid */
-            person_id: string;
-            skill_code: string;
-            /** Format: date */
-            valid_from: string;
-            /** Format: date */
-            valid_until: string;
-        };
-        /** @description 0.15.9669. A dated allocation (migration 9669). */
-        PmoAllocation: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            site_id: string;
-            site_code: string;
-            region_id: components["schemas"]["RegionId"];
-            /** Format: uuid */
-            person_id?: string | null;
-            person_name?: string | null;
-            skill_code: string;
-            skill_name: string;
-            /** @enum {string} */
-            mode: "hours" | "percentages";
-            hours?: number | null;
-            pct?: number | null;
-            /** Format: date */
-            start_date: string;
-            /** Format: date */
-            end_date: string;
-            /** @enum {string} */
-            status: "requested" | "committed" | "released" | "cancelled";
-            note?: string | null;
-            decision_reason?: string | null;
-            version: number;
-            requested_by_name: string;
-            decided_by_name?: string | null;
-            /** Format: date-time */
-            decided_at?: string | null;
-            /** Format: date-time */
-            created_at: string;
-            /** Format: date-time */
-            updated_at: string;
-            /** @description True when a request passed its request TTL without a decision. */
-            expired: boolean;
-            /** @description Present on commit and resolve answers: the guard verdict for the assigned person. */
-            qualification?: components["schemas"]["PmoQualificationEligibility"];
-            qualification_warning?: boolean;
-        };
-        PmoAllocationList: {
-            items: components["schemas"]["PmoAllocation"][];
-            can_write: boolean;
-            settings: components["schemas"]["PmoAllocationSettings"];
-        };
-        PmoAllocationProposal: {
-            /** Format: uuid */
-            site_id: string;
-            /** Format: uuid */
-            person_id?: string | null;
-            person_name?: string | null;
-            skill_code: string;
-            /** @enum {string} */
-            mode: "hours" | "percentages";
-            hours?: number | null;
-            pct?: number | null;
-            /** Format: date */
-            start_date: string;
-            /** Format: date */
-            end_date: string;
-            note?: string | null;
-        };
-        PmoAllocationDecision: components["schemas"]["WithReason"] & {
-            version: number;
-        };
-        PmoAllocationResolveInput: components["schemas"]["WithReason"] & {
-            version: number;
-            /** @enum {string} */
-            action: "move" | "reduce" | "reassign";
-            /** Format: date */
-            start_date?: string | null;
-            /** Format: date */
-            end_date?: string | null;
-            hours?: number | null;
-            pct?: number | null;
-            /** Format: uuid */
-            person_id?: string | null;
-            person_name?: string | null;
-        };
-        PmoAllocationCreated: {
-            /** Format: uuid */
-            id: string;
-            version: number;
-            /** @enum {string} */
-            status: "requested" | "committed" | "released" | "cancelled";
-            would_conflict: components["schemas"]["PmoAllocationConflict"][];
-            qualification?: components["schemas"]["PmoQualificationEligibility"];
-            /** @description Warn mode, a waiver, or an expiring qualification: assigned with the warning named. */
-            qualification_warning?: boolean;
-        };
-        PmoAllocationConflict: {
-            /** Format: uuid */
-            person_id?: string | null;
-            person_name?: string | null;
-            /**
-             * Format: date
-             * @description The Monday of the week.
-             */
-            week: string;
-            capacity_hours: number;
-            allocated_hours: number;
-            load_pct: number;
-            /** @enum {string} */
-            status: "over";
-            allocation_ids: string[];
-        };
-        PmoAllocationConflicts: {
-            /** Format: date */
-            as_of: string;
-            region_id?: components["schemas"]["RegionId"] | null;
-            items: components["schemas"]["PmoAllocationConflict"][];
-        };
-        PmoAllocationSkills: {
-            /** Format: uuid */
-            person_id: string;
-            person_name?: string | null;
-            employee_no?: string | null;
-            skill_code: string;
-            skill_name?: string | null;
-            in_plan: boolean;
-            competencies: {
-                code: string;
-                /** @enum {string} */
-                level: "Awareness" | "Practitioner" | "Advanced" | "Trainer";
-            }[];
-            direct_match: boolean;
-            /** @enum {string|null} */
-            best_level?: "Awareness" | "Practitioner" | "Advanced" | "Trainer" | null;
-            eligibility?: components["schemas"]["PmoQualificationEligibility"];
-            /** @description Active approved waivers for this person and skill. */
-            waivers?: components["schemas"]["PmoQualificationWaiver"][];
-            /** @description Eligible, but the qualification ends inside the warning window after the allocation end. */
-            expiry_warning?: boolean;
-            /** @description Other holders whose qualification is valid through the allocation end, best level first; an expired holder never appears. */
-            alternatives?: {
-                /** Format: uuid */
-                person_id: string | null;
-                person_name: string | null;
-                level: string | null;
-                /** Format: date */
-                valid_until: string | null;
-                certificate_code?: string | null;
-                evidence_ref?: string | null;
-            }[];
-        };
-        PmoAllocationSimulationRow: {
-            /** Format: uuid */
-            person_id?: string | null;
-            person_name?: string | null;
-            /**
-             * Format: date
-             * @description The Monday of the week.
-             */
-            week: string;
-            capacity_hours: number;
-            allocated_hours: number;
-            load_pct: number;
-            /** @enum {string} */
-            status: "none" | "ok" | "tight" | "over";
-            allocation_ids: string[];
-        };
-        PmoAllocationSimulationResult: {
-            /** Format: date */
-            as_of: string;
-            region_id?: components["schemas"]["RegionId"] | null;
-            weeks: number;
-            proposals: number;
-            totals: {
-                people: number;
-                over: number;
-                tight: number;
-                ok: number;
-            };
-            rows: components["schemas"]["PmoAllocationSimulationRow"][];
-        };
-        PmoAllocationReallocationCandidate: components["schemas"]["PmoAllocationProposal"] & {
-            /**
-             * Format: date
-             * @description The site go-live date the candidate protects.
-             */
-            go_live_date: string;
-        };
-        PmoAllocationReallocationInput: {
-            region_id?: components["schemas"]["RegionId"] | null;
-            candidates: components["schemas"]["PmoAllocationReallocationCandidate"][];
-        };
-        PmoAllocationPlanMetrics: {
-            candidates: number;
-            /** @description Team-weeks double-booked above capacity requiring manual resolution. */
-            booking_conflicts: number;
-            excess_hours: number;
-            scheduled_conflicts: number;
-            displaced: number;
-            /** @description Planning-effort proxy: 45 minutes per manual booking conflict plus 15 minutes review per displaced candidate. */
-            replan_minutes: number;
-            go_live_hits: number;
-            go_live_hit_pct: number;
-        };
-        PmoAllocationReallocationPreview: {
-            enabled: boolean;
-            /** @description Always false; the preview never applies anything. */
-            applied: boolean;
-            /** @enum {string} */
-            decision: "authorized_human";
-            /** Format: date */
-            as_of: string;
-            horizon_weeks?: number;
-            simulation_totals?: {
-                people?: number;
-                over?: number;
-                tight?: number;
-                ok?: number;
-            };
-            recommendations: {
-                rank: number;
-                /** Format: uuid */
-                site_id: string;
-                /** Format: uuid */
-                person_id?: string | null;
-                person_name?: string | null;
-                skill_code: string;
-                /** Format: date */
-                start_date: string;
-                /** Format: date */
-                end_date: string;
-                /** Format: date */
-                go_live_date: string;
-                slack_days: number;
-                within_horizon: boolean;
-                score: number;
-                go_live_score: number;
-                capacity_score: number;
-                max_load_pct: number;
-                over_weeks: number;
-                /** @enum {string} */
-                recommendation: "protect" | "resolve_first" | "defer_or_reassign" | "schedule_after";
-            }[];
-            metrics?: {
-                baseline: components["schemas"]["PmoAllocationPlanMetrics"];
-                recommended: components["schemas"]["PmoAllocationPlanMetrics"];
-            } | null;
-        };
-        PmoAllocationSimulation: {
-            /** Format: uuid */
-            id: string;
-            name: string;
-            note?: string | null;
-            region_id?: components["schemas"]["RegionId"] | null;
-            version: number;
-            proposals: number;
-            summary: {
-                /** Format: date */
-                as_of: string;
-                proposals: number;
-                people: number;
-                over: number;
-                tight: number;
-                ok: number;
-            };
-            created_by_name: string;
-            /** Format: date-time */
-            created_at: string;
-            /** Format: date-time */
-            updated_at: string;
-        };
-        PmoAllocationSimulationList: {
-            items: components["schemas"]["PmoAllocationSimulation"][];
-            can_write: boolean;
-        };
-        PmoAllocationSimulationDetail: {
-            /** Format: uuid */
-            id: string;
-            name: string;
-            note?: string | null;
-            region_id?: components["schemas"]["RegionId"] | null;
-            version: number;
-            proposals: components["schemas"]["PmoAllocationProposal"][];
-            summary: {
-                /** Format: date */
-                as_of: string;
-                proposals: number;
-                people: number;
-                over: number;
-                tight: number;
-                ok: number;
-            };
-            /** Format: date-time */
-            created_at: string;
-            /** Format: date-time */
-            updated_at: string;
-        };
-        PmoAllocationSimulationInput: {
-            name: string;
-            note?: string | null;
-            region_id?: components["schemas"]["RegionId"] | null;
-            proposals: components["schemas"]["PmoAllocationProposal"][];
-        };
-        PmoAllocationSimulationUpdate: components["schemas"]["PmoAllocationSimulationInput"] & {
-            version: number;
-        };
-        PmoAllocationSimulateInput: {
-            region_id?: components["schemas"]["RegionId"] | null;
-            proposals: components["schemas"]["PmoAllocationProposal"][];
-        };
-        AssetLifecyclePicture: {
-            warranty_alert_days: number;
-            maintenance_alert_days: number;
-            assets: {
-                code?: string;
-                asset_ref?: string;
-                site_ref?: string | null;
-                asset_kind?: string | null;
-                title_en?: string;
-                title_ar?: string | null;
-                status?: string;
-                condition?: string | null;
-                /** Format: date */
-                installed_date?: string | null;
-                /** Format: date */
-                warranty_start?: string | null;
-                /** Format: date */
-                warranty_end?: string | null;
-                warranty_days_left?: number | null;
-                warranty_expiring?: boolean;
-                /** Format: date */
-                last_maintenance_date?: string | null;
-                maintenance_interval_days?: number | null;
-                /** Format: date */
-                next_maintenance_date?: string | null;
-                maintenance_due?: boolean;
-                /** Format: date */
-                replacement_due?: string | null;
-            }[];
-        };
-        AssetLifecycleRecord: {
-            /** Format: uuid */
-            id: string;
-            code: string;
-            asset_ref: string;
-            site_ref?: string | null;
-            asset_kind?: string | null;
-            title_en: string;
-            title_ar?: string | null;
-            /** Format: date */
-            installed_date?: string | null;
-            /** Format: date */
-            warranty_start?: string | null;
-            /** Format: date */
-            warranty_end?: string | null;
-            maintenance_interval_days?: number | null;
-            /** Format: date */
-            last_maintenance_date?: string | null;
-            /** @enum {string|null} */
-            condition?: "good" | "fair" | "poor" | "failed" | null;
-            /** Format: date */
-            replacement_due?: string | null;
-            /** Format: uuid */
-            owner_id?: string | null;
-            /** @enum {string} */
-            status: "planned" | "in_service" | "under_maintenance" | "warranty_claim" | "retired" | "disposed";
-            version: number;
-        };
-        ConstructionClaim: {
-            /** Format: uuid */
-            id: string;
-            code: string;
-            contract_ref?: string | null;
-            project_ref?: string | null;
-            title_en: string;
-            title_ar?: string | null;
-            /** @enum {string} */
-            claim_kind: "time" | "cost" | "time_and_cost" | "disruption" | "acceleration";
-            /** Format: date */
-            event_date?: string | null;
-            /** Format: date */
-            notice_date?: string | null;
-            /** Format: date */
-            notice_deadline?: string | null;
-            amount?: number | null;
-            currency: string;
-            days_claimed?: number | null;
-            days_awarded?: number | null;
-            amount_awarded?: number | null;
-            /** @enum {string} */
-            status: "draft" | "notified" | "submitted" | "under_review" | "approved" | "partly_approved" | "rejected" | "settled" | "withdrawn";
-            version: number;
-        };
-        ConstructionDeadlines: {
-            eot_notice_overdue: number;
-            eot_response_overdue: number;
-            claim_notice_overdue: number;
-            recovery_overdue: number;
-            hse_action_overdue: number;
-            final_account_overdue: number;
-            ltifr: number | null;
-            ltifr_target: number | null;
-        };
-        ConstructionDelayRecovery: {
-            /** Format: uuid */
-            id: string;
-            code: string;
-            contract_ref?: string | null;
-            project_ref?: string | null;
-            title_en: string;
-            title_ar?: string | null;
-            delay_days: number;
-            recovered_days: number;
-            /** @enum {string|null} */
-            cause?: "employer" | "contractor" | "neutral" | "force_majeure" | "concurrent" | null;
-            recovery_plan?: string | null;
-            /** Format: uuid */
-            owner_id?: string | null;
-            /** Format: date */
-            due_date?: string | null;
-            /** @enum {string} */
-            status: "open" | "in_progress" | "recovered" | "accepted" | "closed";
-            version: number;
-        };
-        ConstructionEotNotice: {
-            /** Format: uuid */
-            id: string;
-            code: string;
-            contract_ref?: string | null;
-            project_ref?: string | null;
-            title_en: string;
-            title_ar?: string | null;
-            /** Format: date */
-            event_date: string;
-            /** Format: date */
-            notice_date?: string | null;
-            /** Format: date */
-            notice_deadline: string;
-            /** Format: date */
-            response_deadline?: string | null;
-            days_requested: number;
-            days_granted?: number | null;
-            /** Format: date */
-            revised_completion_date?: string | null;
-            /** @enum {string} */
-            status: "draft" | "notified" | "particulars_submitted" | "under_review" | "granted" | "partly_granted" | "rejected" | "withdrawn";
-            version: number;
-        };
-        ConstructionFinalAccount: {
-            /** Format: uuid */
-            id: string;
-            code: string;
-            contract_ref?: string | null;
-            project_ref?: string | null;
-            title_en: string;
-            title_ar?: string | null;
-            currency: string;
-            original_value: number;
-            variations_value: number;
-            claims_value: number;
-            deductions: number;
-            retention_released: number;
-            previously_paid: number;
-            balance_due: number;
-            /** Format: date */
-            completion_date?: string | null;
-            /** Format: date */
-            final_account_due?: string | null;
-            /** Format: date */
-            handover_date?: string | null;
-            /** Format: date */
-            defects_end_date?: string | null;
-            handover_checklist: {
-                [key: string]: unknown;
-            };
-            /** @enum {string} */
-            status: "draft" | "submitted" | "under_review" | "agreed" | "certified" | "paid" | "disputed" | "closed";
-            version: number;
-        };
-        ConstructionHseEvent: {
-            /** Format: uuid */
-            id: string;
-            code: string;
-            project_ref?: string | null;
-            site_ref?: string | null;
-            title_en: string;
-            title_ar?: string | null;
-            /** @enum {string} */
-            event_kind: "near_miss" | "first_aid" | "medical_treatment" | "lost_time_injury" | "fatality" | "environmental" | "property_damage" | "unsafe_act" | "unsafe_condition";
-            /** Format: date-time */
-            occurred_at: string;
-            lost_days: number;
-            man_hours?: number | null;
-            root_cause?: string | null;
-            corrective_action?: string | null;
-            /** Format: uuid */
-            owner_id?: string | null;
-            /** Format: date */
-            due_date?: string | null;
-            /** @enum {string} */
-            status: "open" | "investigating" | "action_in_progress" | "closed";
-            version: number;
-        };
-        ConstructionPack: {
-            settings: components["schemas"]["ConstructionPackSettings"];
-            delay_recovery: components["schemas"]["ConstructionDelayRecovery"][];
-            claims: components["schemas"]["ConstructionClaim"][];
-            eot_notices: components["schemas"]["ConstructionEotNotice"][];
-            hse_events: components["schemas"]["ConstructionHseEvent"][];
-            final_accounts: components["schemas"]["ConstructionFinalAccount"][];
-        };
-        /** @description 0.15.9927: the construction pack settings (Settings > Screens > Contract lifecycle > Construction pack), off by default. */
-        ConstructionPackSettings: {
-            /**
-             * @description The pack switch; while off every pack door answers 404 not_found.
-             * @default false
-             */
-            enabled: boolean;
-            /** @default 28 */
-            eot_notice_days: number;
-            /** @default 42 */
-            eot_response_days: number;
-            /** @default 28 */
-            claim_notice_days: number;
-            /** @default 14 */
-            delay_recovery_trigger_days: number;
-            /** @default 1 */
-            hse_ltifr_target: number;
-            /** @default 90 */
-            final_account_days: number;
-            /** @default true */
-            require_handover_checklist: boolean;
-            /** @default true */
-            notify_admins: boolean;
-        };
-        ConstructionPackSettingsInput: {
-            settings: components["schemas"]["ConstructionPackSettings"];
-            reason: string;
-            version?: number | null;
-        };
-        ConstructionPackSettingsState: {
-            settings: components["schemas"]["ConstructionPackSettings"];
-            /** @description The settings etag; send it back as version on save. */
-            version: number;
-            /** Format: date-time */
-            updated_at?: string | null;
-        };
-        ConstructionRecordInput: {
-            /** @description The bilingual record of the kind in the path, keyed by its code; the fields are those of the matching Construction schema. */
-            record: {
-                code: string;
-                title_en: string;
-                title_ar?: string;
-            } & {
-                [key: string]: unknown;
-            };
-            reason: string;
-        };
-        ConstructionSaveResult: {
-            /** Format: uuid */
-            id: string;
-            version: number;
-        };
-        ContractAmendment: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            contract_id: string;
-            amendment_no: number;
-            /** @enum {string} */
-            amendment_type: "scope" | "value" | "time" | "parties" | "renewal" | "other";
-            title: string;
-            value_delta: number;
-            /** Format: date */
-            new_end_date?: string | null;
-            /** @enum {string} */
-            status: "draft" | "approved" | "rejected" | "applied";
-            /** Format: date */
-            effective_date?: string | null;
-            reason?: string | null;
-            /** Format: date-time */
-            created_at?: string;
-            /** Format: date-time */
-            updated_at?: string;
-        };
-        ContractAmendmentInput: {
-            /** @enum {string} */
-            amendment_type: "scope" | "value" | "time" | "parties" | "renewal" | "other";
-            title: string;
-            value_delta?: number;
-            /** Format: date */
-            new_end_date?: string;
-            /** Format: date */
-            effective_date?: string;
-            reason?: string;
-        };
-        ContractAmendmentUpdateInput: {
-            /** @enum {string} */
-            amendment_type?: "scope" | "value" | "time" | "parties" | "renewal" | "other";
-            title?: string;
-            value_delta?: number;
-            /** Format: date */
-            new_end_date?: string | null;
-            /** Format: date */
-            effective_date?: string | null;
-            reason?: string | null;
-        };
-        ContractCreateInput: {
-            contract_ref: string;
-            title_en: string;
-            title_ar?: string;
-            project_label?: string;
-            /** Format: uuid */
-            site_id?: string;
-            /** Format: uuid */
-            contractor_record_id?: string;
-            contract_value?: number;
-            currency?: string;
-            advance_amount?: number;
-            /** Format: uuid */
-            advance_record_id?: string;
-            /** Format: date */
-            start_date?: string;
-            /** Format: date */
-            end_date?: string;
-            /** Format: date */
-            signed_date?: string;
-            /** Format: date */
-            award_date?: string;
-            /** Format: date */
-            renewal_due_date?: string;
-            auto_renewal?: boolean;
-            renewal_notice_days?: number;
-            renewal_terms?: string;
-        };
-        /** @description 0.15.9636. One contract with resolved links, amendments and append-only history. */
-        ContractDetail: {
-            /** Format: uuid */
-            id: string;
-            contract_ref: string;
-            title_en: string;
-            title_ar?: string | null;
-            project_label?: string | null;
-            /** Format: uuid */
-            site_id?: string | null;
-            /** Format: uuid */
-            contractor_record_id?: string | null;
-            contract_value?: number;
-            currency?: string;
-            advance_amount?: number;
-            /** Format: uuid */
-            advance_record_id?: string | null;
-            /** Format: date */
-            start_date?: string | null;
-            /** Format: date */
-            end_date?: string | null;
-            /** Format: date */
-            signed_date?: string | null;
-            /** Format: date */
-            award_date?: string | null;
-            state: components["schemas"]["ContractState"];
-            version: number;
-            current_amendment_no?: number;
-            /** Format: date */
-            renewal_due_date?: string | null;
-            auto_renewal?: boolean;
-            renewal_notice_days?: number | null;
-            renewal_terms?: string | null;
-            /** Format: date-time */
-            closed_at?: string | null;
-            closure_reason?: string | null;
-            contractor?: Record<string, never> | null;
-            site?: Record<string, never> | null;
-            advance?: Record<string, never> | null;
-            amendments: components["schemas"]["ContractAmendment"][];
-            events: {
-                /** Format: uuid */
-                id?: string;
-                event_type?: string;
-                /** Format: uuid */
-                actor_id?: string | null;
-                detail?: unknown;
-                /** Format: date-time */
-                created_at?: string;
-            }[];
-            days_to_expiry?: number | null;
-            days_to_renewal?: number | null;
-            /** Format: date-time */
-            created_at?: string;
-            /** Format: date-time */
-            updated_at?: string;
-        };
-        ContractExpiryAlerts: {
-            items: {
-                /** Format: uuid */
-                contract_id?: string;
-                contract_ref?: string;
-                title_en?: string;
-                state?: components["schemas"]["ContractState"];
-                /** Format: date */
-                end_date?: string | null;
-                /** Format: date */
-                renewal_due_date?: string | null;
-                contract_value?: number;
-                currency?: string;
-                days_to_expiry?: number | null;
-                days_to_renewal?: number | null;
-                /** @enum {string} */
-                level?: "expired" | "critical" | "warning" | "ok";
-                /** @enum {string} */
-                renewal_level?: "expired" | "critical" | "warning" | "ok";
-            }[];
-            settings: {
-                expiry_warn_days?: number;
-                renewal_warn_days?: number;
-                critical_days?: number;
-            };
-        };
-        ContractLifecycleSummary: {
-            by_state: {
-                [key: string]: number;
-            };
-            totals: {
-                currency?: string;
-                total_value?: number;
-                n?: number;
-            }[];
-            expiring: number;
-            expired: number;
-            renewal_due: number;
-            total: number;
-            pmo_type?: string | null;
-        };
-        ContractListItem: {
-            /** Format: uuid */
-            id: string;
-            contract_ref: string;
-            title_en: string;
-            title_ar?: string | null;
-            project_label?: string | null;
-            /** Format: uuid */
-            site_id?: string | null;
-            site_code?: string | null;
-            site_name?: string | null;
-            /** Format: uuid */
-            contractor_record_id?: string | null;
-            contractor_name?: string | null;
-            contract_value: number;
-            currency: string;
-            advance_amount?: number;
-            /** Format: date */
-            start_date?: string | null;
-            /** Format: date */
-            end_date?: string | null;
-            state: components["schemas"]["ContractState"];
-            version: number;
-            current_amendment_no?: number;
-            /** Format: date */
-            renewal_due_date?: string | null;
-            auto_renewal?: boolean;
-            days_to_expiry?: number | null;
-            days_to_renewal?: number | null;
-            /** Format: date-time */
-            created_at?: string;
-            /** Format: date-time */
-            updated_at?: string;
-        };
-        ContractReasonInput: {
-            reason?: string;
-        };
-        /**
-         * @description 0.15.9636. The contract lifecycle state.
-         * @enum {string}
-         */
-        ContractState: "draft" | "awarded" | "active" | "suspended" | "expired" | "renewal_pending" | "closed" | "terminated";
-        ContractUpdateInput: {
-            title_en?: string;
-            title_ar?: string | null;
-            project_label?: string | null;
-            /** Format: uuid */
-            site_id?: string | null;
-            /** Format: uuid */
-            contractor_record_id?: string | null;
-            contract_value?: number;
-            currency?: string;
-            advance_amount?: number;
-            /** Format: uuid */
-            advance_record_id?: string | null;
-            /** Format: date */
-            start_date?: string | null;
-            /** Format: date */
-            end_date?: string | null;
-            /** Format: date */
-            signed_date?: string | null;
-            /** Format: date */
-            award_date?: string | null;
-            /** Format: date */
-            renewal_due_date?: string | null;
-            auto_renewal?: boolean;
-            renewal_notice_days?: number | null;
-            renewal_terms?: string | null;
-        };
-        SiteEsgAssessment: {
-            /** Format: uuid */
-            id: string;
-            code: string;
-            site_ref: string;
-            period: string;
-            title_en: string;
-            title_ar?: string | null;
-            /** @enum {string|null} */
-            energy_source?: "grid" | "diesel" | "solar" | "hybrid" | "other" | null;
-            diesel_litres?: number;
-            grid_kwh?: number;
-            solar_kwh?: number;
-            waste_kg?: number;
-            recycled_kg?: number;
-            water_m3?: number;
-            community_incidents?: number;
-            /** @enum {string|null} */
-            permit_status?: "valid" | "pending" | "expired" | "not_required" | null;
-            /** Format: uuid */
-            assessor_id?: string | null;
-            /** @enum {string} */
-            status: "draft" | "submitted" | "approved" | "rejected";
-            version: number;
-        };
-        SiteEsgAssetPack: {
-            settings: components["schemas"]["SiteEsgAssetSettings"];
-            site_esg_assessments: components["schemas"]["SiteEsgAssessment"][];
-            asset_lifecycles: components["schemas"]["AssetLifecycleRecord"][];
-        };
-        SiteEsgAssetRecordInput: {
-            record: {
-                [key: string]: unknown;
-            };
-            reason: string;
-        };
-        SiteEsgAssetSaveResult: {
-            /** Format: uuid */
-            id: string;
-            version: number;
-        };
-        /** @description 0.15.10948: the site ESG / asset lifecycle settings (Settings > Screens > Contract lifecycle > Site ESG and asset lifecycle), off by default. */
-        SiteEsgAssetSettings: {
-            enabled: boolean;
-            diesel_co2e_kg_per_litre: number;
-            grid_co2e_kg_per_kwh: number;
-            esg_target_score: number;
-            warranty_alert_days: number;
-            maintenance_alert_days: number;
-            notify_admins: boolean;
-        };
-        SiteEsgAssetSettingsInput: {
-            settings: components["schemas"]["SiteEsgAssetSettings"];
-            reason: string;
-            version?: number | null;
-        };
-        SiteEsgAssetSettingsState: {
-            settings: components["schemas"]["SiteEsgAssetSettings"];
-            version: number;
-            /** Format: date-time */
-            updated_at?: string | null;
-        };
-        SiteEsgPicture: {
-            target_score: number;
-            sites: {
-                site_ref?: string;
-                period?: string;
-                title_en?: string;
-                title_ar?: string | null;
-                energy_source?: string | null;
-                status?: string;
-                permit_status?: string | null;
-                community_incidents?: number;
-                co2e_kg?: number;
-                renewable_pct?: number | null;
-                recycling_pct?: number | null;
-                score?: number;
-            }[];
-        };
-        KbGovernanceEvaluateInput: {
-            sources?: {
-                id: string;
-                owner_id: string | null;
-                approved_by: string | null;
-                /** Format: date-time */
-                approved_at: string | null;
-                /** Format: date-time */
-                expires_at: string | null;
-                /** Format: date-time */
-                updated_at: string;
-                conflicts_with: string[];
-                approved_version?: number | null;
-                version?: number | null;
-                /** Format: date-time */
-                review_at?: string | null;
-                /** Format: date-time */
-                revoked_at?: string | null;
-                slug?: string | null;
-                /** @enum {string|null} */
-                status?: "draft" | "published" | "archived" | null;
-            }[];
-        };
-        ScheduleTransferInput: {
-            /** Format: uuid */
-            new_owner_id: string;
-            reason: string;
-        };
-        TestSendResult: {
-            /**
-             * Format: uuid
-             * @description The started export job.
-             */
-            job_id: string | null;
-        };
-        PmoReprioritizationItemInput: {
-            id: string;
-            current_rank: number;
-            current_score: number;
-            funding_delta_pct: number;
-            /** @description Positive means risk grew. */
-            risk_delta: number;
-            strategy_delta: number;
-        };
-        PmoReprioritizationPreviewInput: {
-            items: components["schemas"]["PmoReprioritizationItemInput"][];
-        };
-        PmoReprioritizationDecisionInput: components["schemas"]["WithReason"] & {
-            items: components["schemas"]["PmoReprioritizationItemInput"][];
-            /** @description Must differ from the approver. */
-            proposer_id: string;
-            approved_ids: string[];
-        };
-        PmoReprioritizationProposal: {
-            id: string;
-            from_rank: number;
-            to_rank: number;
-            current_score: number;
-            proposed_score: number;
-            score_delta: number;
-            drivers: ("funding" | "risk" | "strategy")[];
-            /** @enum {boolean} */
-            requires_approval: true;
-            /** @enum {boolean} */
-            applied: false;
-        };
-        PmoReprioritizationPreview: {
-            enabled: boolean;
-            /** @enum {boolean} */
-            applied: false;
-            decision?: string;
-            proposals: components["schemas"]["PmoReprioritizationProposal"][];
-        };
-        PmoReprioritizationDecisionRow: {
-            /** Format: uuid */
-            id: string;
-            proposer_id: string;
-            approver?: components["schemas"]["UserRef"] | null;
-            /** @enum {string} */
-            status: "approved_pending_apply" | "rejected";
-            approved_ids: string[];
-            rejected_ids: string[];
-            proposals: components["schemas"]["PmoReprioritizationProposal"][];
-            reason: string;
-            /** Format: date-time */
-            created_at: string;
-        };
-        PmoReprioritizationDecision: {
-            /** @enum {string} */
-            status: "approved_pending_apply" | "rejected";
-            approved_ids: string[];
-            rejected_ids: string[];
-            approver_id?: string;
-            reason?: string;
-            /** @enum {boolean} */
-            applied: false;
-            /** @enum {string} */
-            next_step?: "existing_commit_doors";
-            /** Format: uuid */
-            decision_id?: string | null;
-            proposals: components["schemas"]["PmoReprioritizationProposal"][];
-            decisions?: components["schemas"]["PmoReprioritizationDecisionRow"][];
-        };
-        /** @description 0.15.11621. Setting `pmo.reprioritization` (migration 11621) with the decision register. */
-        PmoReprioritizationState: {
-            enabled: boolean;
-            funding_weight: number;
-            risk_weight: number;
-            strategy_weight: number;
-            min_change_score: number;
-            max_rank_move: number;
-            /** Format: date-time */
-            updated_at?: string | null;
-            updated_by?: components["schemas"]["UserRef"] | null;
-            /** @description The ETag value. */
-            version: number;
-            can_edit: boolean;
-            decisions: components["schemas"]["PmoReprioritizationDecisionRow"][];
-        };
-        PmoReprioritizationSettingsInput: components["schemas"]["WithReason"] & {
-            enabled: boolean;
-            funding_weight: number;
-            risk_weight: number;
-            strategy_weight: number;
-            min_change_score: number;
-            max_rank_move: number;
-        };
-        /** @description PMI-07. The approved time-boxed qualification exemption (the waiver under its exemption name, with the approving authority named). */
-        PmoQualificationExemption: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            person_id: string;
-            person_name?: string | null;
-            skill_code: string;
-            /** @enum {string} */
-            authority: "executive_sponsor" | "steering_board";
-            /** Format: date */
-            valid_from: string;
-            /** Format: date */
-            valid_until: string;
-            reason: string;
-            /** @enum {string} */
-            status: "active" | "revoked";
-            /** Format: uuid */
-            approved_by: string;
-            approved_by_name?: string | null;
-            /** Format: uuid */
-            revoked_by?: string | null;
-            /** Format: date-time */
-            revoked_at?: string | null;
-            revoke_reason?: string | null;
-            version: number;
-            /** Format: date-time */
-            created_at?: string;
-            /** Format: date-time */
-            updated_at?: string;
-        };
-        PmoQualificationExemptionInput: components["schemas"]["WithReason"] & {
-            /** Format: uuid */
-            person_id: string;
-            skill_code: string;
-            /** @enum {string} */
-            authority: "executive_sponsor" | "steering_board";
-            /** Format: date */
-            valid_from: string;
-            /** Format: date */
-            valid_until: string;
-        };
         EnginesSettingsUpdate: {
             reason: string;
             import: {
@@ -53248,306 +54634,6 @@ export interface components {
              * @enum {string}
              */
             mode: "text" | "html";
-        };
-        /** @description 0.15.9648 (PMO-06): the WBS with what-if and resource-levelled scheduling (Settings > Screens > Interface); while off every /pmo-wbs/* route answers 404. */
-        UiPmoWbs: {
-            enabled?: boolean;
-            /** @description Suggest moves that level overloaded weeks (default true). */
-            levelling_enabled?: boolean;
-            /** @description A node with this many days of float or less is near critical (default 5). */
-            near_days?: number;
-            /** @description At most this many suggested moves per level run (default 20). */
-            max_moves?: number;
-            /** @description The weeks the level preview covers (default 12). */
-            horizon_weeks?: number;
-        };
-        /** @description 0.15.9648 (PMO-06): one work package of the WBS of a site. planned_finish is derived from planned_start plus duration_days working days on the default work calendar. */
-        PmoWbsNode: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            parent_id: string | null;
-            level: number;
-            code: string;
-            name: string;
-            name_ar?: string | null;
-            milestone_code: string | null;
-            /**
-             * Format: date
-             * @description The baseline date of the linked milestone in the approved baseline version in force.
-             */
-            baseline_date: string | null;
-            /** Format: date */
-            planned_start: string | null;
-            /** Format: date */
-            planned_finish: string | null;
-            /** @description Working days. */
-            duration_days: number;
-            /** @description Person-days. */
-            effort_days: number;
-            /** @description A skill code of the capacity plan. */
-            skill_code: string | null;
-            /** @enum {string} */
-            status: "planned" | "active" | "done" | "on_hold";
-            /** Format: date */
-            actual_start: string | null;
-            /** Format: date */
-            actual_finish: string | null;
-            version: number;
-        };
-        /** @description 0.15.9648 (PMO-06): the save body; version is required on update (the version read, 409 on a stale one). */
-        PmoWbsNodeWrite: {
-            /** Format: uuid */
-            parent_id?: string | null;
-            code: string;
-            name: string;
-            name_ar?: string | null;
-            milestone_code?: string | null;
-            /** Format: date */
-            planned_start?: string | null;
-            duration_days: number;
-            effort_days?: number;
-            skill_code?: string | null;
-            /** @enum {string} */
-            status?: "planned" | "active" | "done" | "on_hold";
-            /** Format: date */
-            actual_start?: string | null;
-            /** Format: date */
-            actual_finish?: string | null;
-            version?: number;
-        };
-        PmoWbsNodeSaved: {
-            /** Format: uuid */
-            id: string;
-            version: number;
-            level: number;
-        };
-        /** @description 0.15.9648 (PMO-06): one dependency between two WBS nodes. lag_days is working days. */
-        PmoWbsDependency: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            from_node_id: string;
-            /** Format: uuid */
-            to_node_id: string;
-            /** @enum {string} */
-            kind: "FS" | "SS" | "FF" | "SF";
-            lag_days: number;
-            version: number;
-        };
-        /** @description 0.15.9648 (PMO-06): the save body; saving the same from, to and kind updates the lag. */
-        PmoWbsDependencyWrite: {
-            /** Format: uuid */
-            from_node_id: string;
-            /** Format: uuid */
-            to_node_id: string;
-            /** @enum {string} */
-            kind?: "FS" | "SS" | "FF" | "SF";
-            lag_days?: number;
-        };
-        PmoWbsDependencySaved: {
-            /** Format: uuid */
-            id: string;
-            version: number;
-        };
-        /** @description 0.15.9648 (PMO-06): the WBS of one site. */
-        PmoWbsTree: {
-            /** Format: uuid */
-            site_id: string;
-            site_code: string;
-            region_id: number;
-            baseline_version: components["schemas"]["PmoWbsBaselineVersion"] | null;
-            nodes: components["schemas"]["PmoWbsNode"][];
-            dependencies: components["schemas"]["PmoWbsDependency"][];
-            /** @description False while the caller lacks the grant that saves nodes. */
-            can_write: boolean;
-        };
-        /** @description 0.15.9648 (PMO-06): one baseline version (the writer of #3179/#2958). */
-        PmoWbsBaselineVersion: {
-            /** Format: uuid */
-            id: string;
-            version: number;
-            label: string | null;
-            status: string;
-        };
-        /** @description 0.15.9648 (PMO-06): one WBS node with its early and late dates, float and state. Done nodes carry no float. */
-        PmoWbsCpmNode: {
-            /** Format: uuid */
-            id: string;
-            code: string;
-            level: number;
-            /** @enum {string} */
-            status: "planned" | "active" | "done" | "on_hold";
-            done: boolean;
-            /** Format: date */
-            es: string | null;
-            /** Format: date */
-            ef: string | null;
-            /** Format: date */
-            ls: string | null;
-            /** Format: date */
-            lf: string | null;
-            /** @description Working days of float. */
-            float_days: number | null;
-            /** @enum {string} */
-            state: "critical" | "near" | "ok" | "done";
-            /** Format: date */
-            baseline_date: string | null;
-            duration_days: number;
-            effort_days: number;
-            skill_code: string | null;
-        };
-        /** @description 0.15.9648 (PMO-06): the critical path of one site WBS, in working days on the default work calendar. */
-        PmoWbsCpm: {
-            /** Format: date */
-            as_of: string;
-            /** Format: date */
-            finish: string | null;
-            /** Format: date */
-            baseline_finish: string | null;
-            /** @description Calendar days the finish sits after the baseline finish (negative: ahead). */
-            variance_days: number | null;
-            baseline_version: components["schemas"]["PmoWbsBaselineVersion"] | null;
-            nodes: components["schemas"]["PmoWbsCpmNode"][];
-            /** @description The codes of the open nodes with no float, in early-start order. */
-            critical_path: string[];
-        };
-        /** @description 0.15.9648 (PMO-06): one adjustment of a WBS simulation, the same three kinds as the what-if engine (#1933) at WBS granularity. supply_delay: days 1 to 365, optionally from_node (a node code: that node and the ones starting on or after it). shift: node_id required, days -365 to 365 and never 0. extra_crew: crews_pct 1 to 100, optionally skill_code. note at most 200 characters. Days are working days. */
-        PmoWbsAdjustment: {
-            /** @enum {string} */
-            kind: "supply_delay" | "shift" | "extra_crew";
-            days?: number;
-            crews_pct?: number;
-            /** Format: uuid */
-            node_id?: string;
-            from_node?: string;
-            skill_code?: string;
-            note?: string;
-        };
-        /** @description 0.15.9648 (PMO-06): the simulation input: a baseline version (or the approved one in force), the adjustments (at most 20), or a saved what-if scenario id whose adjustments are used instead. */
-        PmoWbsSimulateRequest: {
-            /** Format: uuid */
-            baseline_version_id?: string | null;
-            /** Format: uuid */
-            scenario_id?: string | null;
-            adjustments?: components["schemas"]["PmoWbsAdjustment"][];
-        };
-        /** @description 0.15.9648 (PMO-06): the simulation. cur is the current path, sim the adjusted one; the plan itself is never written. */
-        PmoWbsSimulateResult: {
-            /** Format: date */
-            as_of: string;
-            source: {
-                /** @enum {string} */
-                kind: "baseline";
-                /** Format: uuid */
-                baseline_version_id: string | null;
-                baseline_version: number | null;
-                label: string | null;
-                /** Format: uuid */
-                scenario_id: string | null;
-            };
-            adjustments: number;
-            totals: {
-                nodes?: number;
-                affected?: number;
-                later?: number;
-                earlier?: number;
-                unchanged?: number;
-                /** Format: date */
-                cur_finish?: string | null;
-                /** Format: date */
-                sim_finish?: string | null;
-                /** @description Calendar days. */
-                delta_days?: number | null;
-                vs_base_days?: number | null;
-            };
-            nodes: {
-                /** Format: uuid */
-                id?: string;
-                code?: string;
-                /** Format: date */
-                cur_start?: string | null;
-                /** Format: date */
-                cur_finish?: string | null;
-                /** Format: date */
-                sim_start?: string | null;
-                /** Format: date */
-                sim_finish?: string | null;
-                /** @description Calendar days the finish moves. */
-                delta_days?: number | null;
-                critical?: boolean;
-            }[];
-            critical_path: string[];
-            critical_path_cur: string[];
-        };
-        /** @description 0.15.9648 (PMO-06): the level input: a baseline version (or the approved one in force) and the horizon in weeks. */
-        PmoWbsLevelRequest: {
-            /** Format: uuid */
-            baseline_version_id?: string | null;
-            horizon_weeks?: number;
-        };
-        /** @description 0.15.9648 (PMO-06): the resource-levelled schedule preview. moves are suggestions only: nothing is applied. */
-        PmoWbsLevel: {
-            /** Format: uuid */
-            site_id: string;
-            site_code: string;
-            region_id: number;
-            /** Format: date */
-            as_of: string;
-            horizon_weeks: number;
-            /** @description The Mondays of the horizon. */
-            weeks: string[];
-            skills: {
-                skill?: string;
-                name_en?: string;
-                /** @description Days per week from the capacity plan. */
-                capacity_days?: number;
-                cells?: {
-                    /** Format: date */
-                    week?: string;
-                    demand_days?: number;
-                    /** @enum {string} */
-                    status?: "none" | "ok" | "tight" | "over";
-                }[];
-            }[];
-            nodes: {
-                /** Format: uuid */
-                id?: string;
-                code?: string;
-                skill?: string | null;
-                /** @description The index of the week the node starts in. */
-                week?: number;
-                /** @description Person-days in that week. */
-                days?: number;
-                /** Format: date */
-                planned_finish?: string | null;
-            }[];
-            unestimated: {
-                /** Format: date */
-                week?: string;
-                /** @description Nodes with no skill or no effort in that week. */
-                count?: number;
-            }[];
-            levelling_enabled: boolean;
-            /** @description At most this many suggested moves (the pmo_wbs setting). */
-            max_moves: number;
-            baseline_version: components["schemas"]["PmoWbsBaselineVersion"] | null;
-            /** Format: date */
-            finish: string | null;
-            moves: {
-                /** Format: uuid */
-                node_id: string;
-                /** Format: uuid */
-                site_id: string;
-                site_code: string;
-                code: string;
-                skill: string;
-                from_week: number;
-                to_week: number;
-                days: number;
-            }[];
-            /** @description False while the levelling setting is off (the preview is still shown, with no moves). */
-            levelled: boolean;
         };
     };
     responses: {
@@ -53755,69 +54841,35 @@ export interface components {
         /** @description Notification. */
         NotificationId: string;
     };
+    requestBodies: never;
     headers: {
         /** @description Version of the resource, to send back as `If-Match`. */
         ETag: string;
     };
     pathItems: never;
 }
-
 export type $defs = Record<string, never>;
 export interface operations {
-    withdrawVoiceNote: {
+    pmoWbsStructuresSettings: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                id: string;
+                site_id: string;
             };
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": {
-                    reason: string;
-                };
-            };
-        };
+        requestBody?: never;
         responses: {
-            /** @description Withdrawn. */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    setVoiceNoteTranscript: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    text: string | null;
-                };
-            };
-        };
-        responses: {
-            /** @description Saved. */
+            /** @description Done. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["VoiceNote"];
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -53826,47 +54878,19 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
-    setVoiceConfig: {
-        parameters: {
-            query?: never;
-            header: {
-                "If-Match": string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["VoiceConfigInput"];
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["VoiceConfig"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    purgeVoiceNotes: {
+    pmoWbsStructuresSettingsSave: {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                site_id: string;
+            };
             cookie?: never;
         };
         requestBody: {
             content: {
                 "application/json": {
-                    reason: string;
+                    [key: string]: unknown;
                 };
             };
         };
@@ -53878,138 +54902,544 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        purged: number;
-                        removed: number;
+                        [key: string]: unknown;
                     };
                 };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
     };
-    listVoiceNotes: {
-        parameters: {
-            query: {
-                target_type: "site" | "task" | "snag";
-                target_id: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The notes, newest first. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["VoiceNotes"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    getVoiceNoteAudio: {
+    pmoWbsStructures: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                id: string;
+                site_id: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description The audio. */
+            /** @description Done. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "audio/*": string;
-                };
-            };
-            /** @description A part of the audio. */
-            206: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            401: components["responses"]["Unauthorized"];
-            404: components["responses"]["NotFound"];
-            /** @description The range cannot be served. */
-            416: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    getVoiceConfig: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The setting. */
-            200: {
-                headers: {
-                    ETag?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["VoiceConfig"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
-    addVoiceNote: {
-        parameters: {
-            query?: never;
-            header?: {
-                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "multipart/form-data": {
-                    /** Format: binary */
-                    file: string;
-                    /** @enum {string} */
-                    target_type: "site" | "task" | "snag";
-                    /** Format: uuid */
-                    target_id: string;
-                    duration_ms: number;
-                };
-            };
-        };
-        responses: {
-            /** @description Stored. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["VoiceNote"];
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            413: components["responses"]["PayloadTooLarge"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    pmoWbsDictionary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    pmoControlAccountSave: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    pmoWbsStructureNodeSave: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    pmoWbsNodeStructureSave: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+                node_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    pmoWbsCodingNext: {
+        parameters: {
+            query?: {
+                parent_id?: string;
+            };
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    pmoWbsTree: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The tree. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoWbsTree"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    pmoWbsNodeCreate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoWbsNodeWrite"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoWbsNodeSaved"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    pmoWbsNodeUpdate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+                node_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoWbsNodeWrite"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoWbsNodeSaved"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    pmoWbsNodeHide: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+                node_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Hidden. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    pmoWbsDependencySave: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoWbsDependencyWrite"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoWbsDependencySaved"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    pmoWbsDependencyHide: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+                dependency_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Hidden. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    pmoWbsCpm: {
+        parameters: {
+            query?: {
+                baseline_version?: string;
+            };
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The path. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoWbsCpm"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    pmoWbsSimulate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PmoWbsSimulateRequest"];
+            };
+        };
+        responses: {
+            /** @description The simulation. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoWbsSimulateResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            /** @description Rate limited. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    pmoWbsLevel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PmoWbsLevelRequest"];
+            };
+        };
+        responses: {
+            /** @description The preview and the suggested moves. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoWbsLevel"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            /** @description Rate limited. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    pmoWbsPlcTaskContextPreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlcTaskContextPreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description The inherited context. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlcTaskContextPreview"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            /** @description Rate limited. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    pmoWbsPlcSequencePreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlcSequencePreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description The publishability report and critical path. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlcSequencePreview"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            /** @description Rate limited. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     listEntityKinds: {
@@ -54202,6 +55632,245 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    detachKnowledgeBaseFile: {
+        parameters: {
+            query: {
+                reason: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+                file_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KbArticle"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    attachKnowledgeBaseFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KbAttachInput"];
+            };
+        };
+        responses: {
+            /** @description Attached. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KbArticle"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listKnowledgeBaseRevisions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The revisions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KbRevisionList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setKnowledgeBaseArticleStatus: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KbStatusInput"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KbArticle"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getKnowledgeBaseArticle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The page. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KbArticle"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateKnowledgeBaseArticle: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KbArticleInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KbArticle"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    listKnowledgeBaseArticles: {
+        parameters: {
+            query?: {
+                q?: string;
+                route?: string;
+                category?: string;
+                /** @description Editors only; everyone else always gets published pages. */
+                status?: "draft" | "published" | "archived";
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The pages. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KbList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    createKnowledgeBaseArticle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KbArticleInput"];
+            };
+        };
+        responses: {
+            /** @description Created. */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KbArticle"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getExternalIntegrations: {
@@ -57111,61 +58780,6 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
-    getKnowledgeGovernanceSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The setting. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["KbGovernanceSettings"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
-    setKnowledgeGovernanceSettings: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description The ETag last read. */
-                "If-Match": components["parameters"]["IfMatch"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["KbGovernanceSettingsInput"];
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["KbGovernanceSettings"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-            428: components["responses"]["PreconditionRequired"];
-        };
-    };
     getKnowledgeBaseSettings: {
         parameters: {
             query?: never;
@@ -57212,6 +58826,61 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["KbSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getKnowledgeGovernanceSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KbGovernanceSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setKnowledgeGovernanceSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KbGovernanceSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KbGovernanceSettings"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -60295,6 +61964,254 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getStageGateSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StageGateSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setStageGateMaturity: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StageGateSettingsMaturityInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StageGateSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    saveStageGateDefinition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StageGateDefinitionInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StageGateDefinition"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getStageGateState: {
+        parameters: {
+            query: {
+                subject_kind: "project" | "site";
+                subject_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StageGateState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listStageGateDecisions: {
+        parameters: {
+            query: {
+                subject_kind: "project" | "site";
+                subject_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The decisions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StageGateDecision"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    saveStageGateDecision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StageGateDecisionInput"];
+            };
+        };
+        responses: {
+            /** @description Recorded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StageGateDecisionResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getStageGateDecisionRights: {
+        parameters: {
+            query: {
+                gate_key: string;
+                subject_kind: "project" | "site";
+                subject_id: string;
+                goal_id?: string;
+                /** @description Amount judged against the financial delegation band by can_approve. */
+                amount?: number;
+                currency?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The decision rights. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StageGateDecisionRights"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getStageGateMaturity: {
+        parameters: {
+            query: {
+                subject_kind: "project" | "site";
+                subject_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The maturity. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StageGateMaturity"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    assessStageGateMaturity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StageGateMaturityAssessmentInput"];
+            };
+        };
+        responses: {
+            /** @description Assessed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StageGateMaturity"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getConnectPresenceSettings: {
@@ -64127,254 +66044,6 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    getStageGateSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The settings. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StageGateSettings"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    setStageGateMaturity: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description The ETag last read. */
-                "If-Match": components["parameters"]["IfMatch"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["StageGateSettingsMaturityInput"];
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StageGateSettings"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            409: components["responses"]["Conflict"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-            428: components["responses"]["PreconditionRequired"];
-        };
-    };
-    saveStageGateDefinition: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["StageGateDefinitionInput"];
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StageGateDefinition"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    getStageGateState: {
-        parameters: {
-            query: {
-                subject_kind: "project" | "site";
-                subject_id: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The state. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StageGateState"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    listStageGateDecisions: {
-        parameters: {
-            query: {
-                subject_kind: "project" | "site";
-                subject_id: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The decisions. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StageGateDecision"][];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    saveStageGateDecision: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["StageGateDecisionInput"];
-            };
-        };
-        responses: {
-            /** @description Recorded. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StageGateDecisionResult"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    getStageGateDecisionRights: {
-        parameters: {
-            query: {
-                gate_key: string;
-                subject_kind: "project" | "site";
-                subject_id: string;
-                goal_id?: string;
-                /** @description Amount judged against the financial delegation band by can_approve. */
-                amount?: number;
-                currency?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The decision rights. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StageGateDecisionRights"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    getStageGateMaturity: {
-        parameters: {
-            query: {
-                subject_kind: "project" | "site";
-                subject_id: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The maturity. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StageGateMaturity"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    assessStageGateMaturity: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["StageGateMaturityAssessmentInput"];
-            };
-        };
-        responses: {
-            /** @description Assessed. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StageGateMaturity"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
         };
     };
@@ -69862,245 +71531,6 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
-    detachKnowledgeBaseFile: {
-        parameters: {
-            query: {
-                reason: string;
-            };
-            header?: never;
-            path: {
-                id: string;
-                file_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Removed. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["KbArticle"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    attachKnowledgeBaseFile: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["KbAttachInput"];
-            };
-        };
-        responses: {
-            /** @description Attached. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["KbArticle"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    listKnowledgeBaseRevisions: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The revisions. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["KbRevisionList"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    setKnowledgeBaseArticleStatus: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description The ETag last read. */
-                "If-Match": components["parameters"]["IfMatch"];
-            };
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["KbStatusInput"];
-            };
-        };
-        responses: {
-            /** @description Done. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["KbArticle"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-            428: components["responses"]["PreconditionRequired"];
-        };
-    };
-    getKnowledgeBaseArticle: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The page. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["KbArticle"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    updateKnowledgeBaseArticle: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description The ETag last read. */
-                "If-Match": components["parameters"]["IfMatch"];
-            };
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["KbArticleInput"];
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["KbArticle"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-            428: components["responses"]["PreconditionRequired"];
-        };
-    };
-    listKnowledgeBaseArticles: {
-        parameters: {
-            query?: {
-                q?: string;
-                route?: string;
-                category?: string;
-                /** @description Editors only; everyone else always gets published pages. */
-                status?: "draft" | "published" | "archived";
-                limit?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The pages. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["KbList"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    createKnowledgeBaseArticle: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["KbArticleInput"];
-            };
-        };
-        responses: {
-            /** @description Created. */
-            201: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["KbArticle"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
     listDeliverySubscriptions: {
         parameters: {
             query?: never;
@@ -70302,6 +71732,62 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    testSendExportSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExportScheduleInput"];
+            };
+        };
+        responses: {
+            /** @description The test export started. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestSendResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    transferExportSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScheduleTransferInput"];
+            };
+        };
+        responses: {
+            /** @description The caller's schedules after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportScheduleList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     listMasterExports: {
@@ -72391,60 +73877,6 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
-    getAskFeaturesState: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The state. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AskFeaturesState"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
-    putAskFeatures: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description The ETag last read. */
-                "If-Match": components["parameters"]["IfMatch"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AskSaveInput"];
-            };
-        };
-        responses: {
-            /** @description The new state. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AskFeaturesState"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
     getPartialCredit: {
         parameters: {
             query?: never;
@@ -74224,6 +75656,296 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    getReportGovernanceSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    saveReportGovernanceSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listReportVersions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reportKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The versions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    createReportVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reportKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The version. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    diffReportVersions: {
+        parameters: {
+            query: {
+                from: number;
+                to: number;
+            };
+            header?: never;
+            path: {
+                reportKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The diff. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    rollbackReportVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reportKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The new draft version. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    submitReportVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The version. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    approveReportVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The version. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    rejectReportVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The version. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getReportQualityMonitor: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The monitor. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
     getContractorPerformance: {
         parameters: {
             query?: never;
@@ -75916,6 +77638,60 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getAskFeaturesState: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The state. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AskFeaturesState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    putAskFeatures: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AskSaveInput"];
+            };
+        };
+        responses: {
+            /** @description The new state. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AskFeaturesState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getNotificationPolicy: {
@@ -77914,6 +79690,388 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
+    testAiConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    provider: "local" | "external";
+                };
+            };
+        };
+        responses: {
+            /** @description Connection OK. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ok: boolean;
+                        /** @enum {string} */
+                        provider: "local" | "external";
+                        /** @enum {string} */
+                        style: "openai_compatible" | "anthropic" | "azure_openai";
+                        model: string;
+                        ms: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getAiAnalytics: {
+        parameters: {
+            query?: {
+                day?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The analytics. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        group_by: string;
+                        total: number;
+                        buckets: {
+                            key?: string;
+                            calls?: number;
+                            ok?: number;
+                            errors?: number;
+                            success_rate?: number;
+                            request_bytes?: number;
+                            response_bytes?: number;
+                            est_input_tokens?: number;
+                            est_output_tokens?: number;
+                            est_cost?: number;
+                            avg_latency_ms?: number | null;
+                            p95_latency_ms?: number | null;
+                        }[];
+                        est_cost?: number;
+                        alerts?: {
+                            /** @enum {string} */
+                            kind?: "error_rate" | "daily_cost" | "latency_p95";
+                            threshold?: number;
+                            value?: number;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    runAiEval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    set_id?: string;
+                    candidate?: {
+                        /** @enum {string} */
+                        provider: "local" | "external";
+                        model: string;
+                    };
+                    cases?: {
+                        id: string;
+                        feature: string;
+                        prompt: string;
+                        expect: {
+                            contains?: string[];
+                            not_contains?: string[];
+                            min_chars?: number;
+                            max_chars?: number;
+                        };
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description The gate and per-case results. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        total: number;
+                        passed: number;
+                        pass_rate: number;
+                        min_pass_rate: number;
+                        /** @enum {string} */
+                        gate: "pass" | "fail" | "disabled";
+                        borderline?: boolean;
+                        /** Format: uuid */
+                        run_id?: string;
+                        fingerprint?: string;
+                        set_id?: string | null;
+                        set_version?: string | null;
+                        review_queued?: number;
+                        by_category?: {
+                            category?: string;
+                            total?: number;
+                            passed?: number;
+                            pass_rate?: number;
+                        }[];
+                        results: {
+                            id?: string;
+                            category?: string;
+                            pass?: boolean;
+                            failures?: string[];
+                            /** Format: uuid */
+                            call_id?: string | null;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getAiEvalReviews: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The queue. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: Record<string, never>[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    decideAiEvalReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    decision: "approved" | "rejected";
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Decided. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id?: string;
+                        status?: string;
+                        case_id?: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getAiKnowledgeStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The status. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        sources: Record<string, never>[];
+                        conflicts: Record<string, never>[];
+                        deindexed_kinds: string[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getAiFeedbackCandidates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The draft cases. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: Record<string, never>[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    simulateAiRouting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    feature: string;
+                    /** @enum {string} */
+                    language?: "ar" | "en";
+                    /** @enum {string} */
+                    sensitivity?: "public" | "internal" | "sensitive";
+                    prompt?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The decision. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        order: ("local" | "external")[];
+                        reason: string;
+                        rule_id?: string | null;
+                        language?: string;
+                        sensitivity?: string;
+                        external_allowed?: boolean;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    simulateAiAutomation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    action: "read" | "draft" | "task_create" | "data_write" | "external_send" | "publish" | "delete" | "financial";
+                };
+            };
+        };
+        responses: {
+            /** @description The decision. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        decision: "simulate" | "approve" | "allow" | "deny";
+                        reason: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    diffAiPromptVersions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    from: string;
+                    to: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The line diff. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        from: string;
+                        to: string;
+                        added: string[];
+                        removed: string[];
+                        unchanged: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     postAiDraftText: {
         parameters: {
             query?: never;
@@ -78292,6 +80450,201 @@ export interface operations {
                 content: {
                     "application/json": {
                         [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    pmiReportAskContext: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Context with claims, lineage and suggested questions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    initiationProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Decision with next status, preview and (on approval) the record-owner entry instruction. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    supportingDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Draft-only preview with placement and review state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getAiAskAvailability: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Whether the Ask module is present. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        available: boolean;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    postAiAskConnectThread: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    thread_id: string;
+                    question: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Whether the answer was written into the Connect Ask thread; written false carries the reason (no_citations or connect_ask_surface_not_merged) and written true carries the answer message id. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        written: boolean;
+                        /** @enum {string} */
+                        reason?: "no_citations" | "connect_ask_surface_not_merged";
+                        /** Format: uuid */
+                        id?: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    postAiFeedback: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    call_id: string;
+                    /** @enum {string} */
+                    rating: "up" | "down";
+                    reason?: string;
+                    correction?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved, with the feedback summary. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ok: boolean;
+                        summary: {
+                            total?: number;
+                            up?: number;
+                            down?: number;
+                            positive_rate?: number | null;
+                            enough?: boolean;
+                        };
                     };
                 };
             };
@@ -78759,32 +81112,6 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
-    getDataQualityReport: {
-        parameters: {
-            query?: {
-                check?: "site_required_empty" | "dates_out_of_order" | "site_without_contractor" | "orphan_ids" | "missing_photos" | "register_required_empty" | "intake_waiting" | "pmo_data_freshness" | "register_stale";
-                region_id?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The report. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DataQualityReport"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
     getDataQualityTrendsSettings: {
         parameters: {
             query?: never;
@@ -78837,6 +81164,87 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             409: components["responses"]["Conflict"];
             412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getDataQualityAnomalySettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataQualityAnomalySettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setDataQualityAnomalySettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DataQualityAnomalySettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataQualityAnomalySettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getDataQualityReport: {
+        parameters: {
+            query?: {
+                check?: "site_required_empty" | "dates_out_of_order" | "site_without_contractor" | "orphan_ids" | "missing_photos" | "register_required_empty" | "intake_waiting" | "pmo_data_freshness" | "register_stale";
+                region_id?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataQualityReport"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
         };
     };
@@ -78946,32 +81354,6 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
-    acknowledgeDataQualityAnomaly: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The anomaly. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DataQualityAnomaly"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
     getDataQualityAnomalies: {
         parameters: {
             query?: {
@@ -78999,59 +81381,30 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
-    setDataQualityAnomalySettings: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description The ETag last read. */
-                "If-Match": components["parameters"]["IfMatch"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DataQualityAnomalySettingsInput"];
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DataQualityAnomalySettings"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            409: components["responses"]["Conflict"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    getDataQualityAnomalySettings: {
+    acknowledgeDataQualityAnomaly: {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description The settings. */
+            /** @description The anomaly. */
             200: {
                 headers: {
-                    ETag: components["headers"]["ETag"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DataQualityAnomalySettings"];
+                    "application/json": components["schemas"]["DataQualityAnomaly"];
                 };
             };
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     listMediaItems: {
@@ -81818,6 +84171,397 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    getSettingsCoverage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The coverage report. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        switches: {
+                            items: {
+                                key: string;
+                                description?: string | null;
+                                on: boolean;
+                                badge_en: string;
+                                badge_ar: string;
+                                /** @enum {string} */
+                                default: "off";
+                            }[];
+                        };
+                        settings: {
+                            total: number;
+                            sql_only: number;
+                            items: {
+                                key: string;
+                                description?: string | null;
+                                page_route: string | null;
+                                sql_only: boolean;
+                            }[];
+                        };
+                        backend: {
+                            total: number;
+                            without_ui: number;
+                            items: {
+                                door: string;
+                                /** @enum {string} */
+                                kind: "api" | "sql" | "job";
+                                ui_route: string | null;
+                                label_en: string;
+                                label_ar: string;
+                            }[];
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getClientErrorSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    putClientErrorSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled?: boolean;
+                    alert_threshold?: number;
+                    alert_window_minutes?: number;
+                    daily_quota?: number;
+                    per_user_per_minute?: number;
+                    per_ip_per_minute?: number;
+                    retention_days?: number | null;
+                    notify_admins_on_alert?: boolean;
+                    escalation_enabled?: boolean;
+                    escalation_after_minutes?: number;
+                    escalation_repeat_minutes?: number;
+                    escalation_max_repeats?: number;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The saved settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getHealthCheckSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    putHealthCheckSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    check_storage?: boolean;
+                    check_migrations?: boolean;
+                    check_pdf?: boolean;
+                    check_mail?: boolean;
+                    check_integrity?: boolean;
+                    check_jobs?: boolean;
+                    storage_timeout_ms?: number;
+                    jobs_failed_window_hours?: number;
+                    jobs_failed_threshold?: number;
+                    integrity_unknown_degraded?: boolean;
+                    alert_cadence_minutes?: number;
+                    backup_check_hours?: number;
+                    purge_interval_hours?: number;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The saved settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getApiPerf: {
+        parameters: {
+            query?: {
+                window_hours?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Settings, routes and alerts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    putApiPerfSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled?: boolean;
+                    sample_rate_percent?: number;
+                    retention_days?: number;
+                    flush_interval_seconds?: number;
+                    max_buffer_samples?: number;
+                    config_refresh_seconds?: number;
+                    /** @enum {string} */
+                    budget_mode?: "warn" | "enforce";
+                    budget_max_queries?: number;
+                    budget_max_db_ms?: number;
+                    budget_max_total_ms?: number;
+                    nplus1_enabled?: boolean;
+                    nplus1_threshold?: number;
+                    alerts_enabled?: boolean;
+                    alert_window_minutes?: number;
+                    alert_min_occurrences?: number;
+                    alert_channels?: ("in_app" | "email" | "sms" | "whatsapp")[];
+                    regression_enabled?: boolean;
+                    regression_recent_minutes?: number;
+                    regression_baseline_hours?: number;
+                    regression_min_samples?: number;
+                    regression_ratio_percent?: number;
+                    regression_min_delta_ms?: number;
+                    regression_cooldown_minutes?: number;
+                    excluded_routes?: string[];
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The saved settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    ackApiPerfAlert: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Settings, routes and alerts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getClientErrorAlerts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The alerts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    ackClientErrorAlert: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The alerts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    registerBackendDoor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    door: string;
+                    /** @enum {string} */
+                    kind: "api" | "sql" | "job";
+                    ui_route?: string | null;
+                    label_en: string;
+                    label_ar: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The updated backend registry. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        backend: Record<string, never>;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     getDlpSettings: {
         parameters: {
             query?: never;
@@ -82024,6 +84768,1042 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    getPmoReprioritization: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The reprioritization state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoReprioritizationState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    previewPmoReprioritization: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoReprioritizationPreviewInput"];
+            };
+        };
+        responses: {
+            /** @description The proposals. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoReprioritizationPreview"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    decidePmoReprioritization: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoReprioritizationDecisionInput"];
+            };
+        };
+        responses: {
+            /** @description The recorded decision. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoReprioritizationDecision"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoWorkforce: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The workforce planning state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoWorkforceState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    upsertPmoWorkforcePlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoWorkforcePlanInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoWorkforceState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    deletePmoWorkforcePlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"];
+            };
+        };
+        responses: {
+            /** @description Deleted. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoWorkforceState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listPmoAllocations: {
+        parameters: {
+            query?: {
+                region_id?: components["schemas"]["RegionId"];
+                status?: "requested" | "committed" | "released" | "cancelled";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The allocations. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoAllocationList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    requestPmoAllocation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoAllocationProposal"];
+            };
+        };
+        responses: {
+            /** @description Requested. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoAllocationCreated"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    exportPmoAllocations: {
+        parameters: {
+            query?: {
+                region_id?: components["schemas"]["RegionId"];
+                status?: "requested" | "committed" | "released" | "cancelled";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The CSV file. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoAllocationConflicts: {
+        parameters: {
+            query?: {
+                region_id?: components["schemas"]["RegionId"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The over-allocated weeks. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoAllocationConflicts"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    simulatePmoAllocations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoAllocationSimulateInput"];
+            };
+        };
+        responses: {
+            /** @description The simulation result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoAllocationSimulationResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    previewPmoAllocationReallocation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoAllocationReallocationInput"];
+            };
+        };
+        responses: {
+            /** @description The ranked preview with baseline vs recommended metrics. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoAllocationReallocationPreview"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listPmoAllocationSimulations: {
+        parameters: {
+            query?: {
+                region_id?: components["schemas"]["RegionId"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The saved simulations. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoAllocationSimulationList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    savePmoAllocationSimulation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoAllocationSimulationInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoAllocationSimulation"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoAllocationSimulation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The saved simulation. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoAllocationSimulationDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updatePmoAllocationSimulation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoAllocationSimulationUpdate"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoAllocationSimulation"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    hidePmoAllocationSimulation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Hidden. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getPmoAllocationSkills: {
+        parameters: {
+            query?: {
+                /** @description The allocation end the qualification must stay valid through; defaults to today. */
+                end_date?: string;
+                /** @description The allocation start a waiver must cover from; defaults to today. */
+                start_date?: string;
+            };
+            header?: never;
+            path: {
+                person_id: string;
+                skill: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The skill match. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoAllocationSkills"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoQualificationGaps: {
+        parameters: {
+            query?: {
+                /** @description The date qualifications must stay valid through; defaults to today. */
+                end_date?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The gap report. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listPmoQualificationWaivers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The waivers. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createPmoQualificationWaiver: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoQualificationWaiverInput"];
+            };
+        };
+        responses: {
+            /** @description Approved. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoQualificationWaiver"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    revokePmoQualificationWaiver: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoAllocationDecision"];
+            };
+        };
+        responses: {
+            /** @description Revoked. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoQualificationWaiver"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listPmoQualificationExemptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The exemptions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createPmoQualificationExemption: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoQualificationExemptionInput"];
+            };
+        };
+        responses: {
+            /** @description Approved. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoQualificationExemption"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    revokePmoQualificationExemption: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoAllocationDecision"];
+            };
+        };
+        responses: {
+            /** @description Revoked. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoQualificationExemption"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    assessInitiationResource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Preview verdict or draft; writes nothing. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    draftInitiationResourceAi: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Preview verdict or draft; writes nothing. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listInitiationResourceDrafts: {
+        parameters: {
+            query?: {
+                initiation_card_ref?: string;
+                status?: "draft" | "in_review" | "approved" | "rejected" | "undone";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Drafts visible to the caller (own, or review/approve scope). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createInitiationResourceDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The saved draft with its lifecycle status. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getInitiationResourceDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The draft. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    transitionInitiationResourceDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    action: "submit_review" | "approve" | "reject" | "undo";
+                    current_version?: number;
+                    reason?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The draft after the transition, with triggers. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    initiationResourceRoles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Preview verdict or draft; writes nothing. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoAllocation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The allocation. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoAllocation"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    commitPmoAllocation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoAllocationDecision"];
+            };
+        };
+        responses: {
+            /** @description Committed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoAllocation"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    releasePmoAllocation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoAllocationDecision"];
+            };
+        };
+        responses: {
+            /** @description Released. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoAllocation"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    cancelPmoAllocation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoAllocationDecision"];
+            };
+        };
+        responses: {
+            /** @description Cancelled. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoAllocation"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    resolvePmoAllocation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoAllocationResolveInput"];
+            };
+        };
+        responses: {
+            /** @description Resolved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoAllocation"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     listCarDispatcherOrderOptions: {
         parameters: {
             query?: {
@@ -82075,6 +85855,166 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getPmoReprioritizationSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The reprioritization state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoReprioritizationState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setPmoReprioritizationSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoReprioritizationSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoReprioritizationState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoWorkforceSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings and plan. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoWorkforceState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setPmoWorkforceSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoWorkforceSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoWorkforceState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getPmoAllocationSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoAllocationSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setPmoAllocationSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoAllocationSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoAllocationSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
         };
@@ -85474,6 +89414,33 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    addCustomOutboundChannel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OutboundCustomChannelInput"];
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutboundChannels"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     saveOutboundChannel: {
@@ -89990,6 +93957,333 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    reinspectQualityRecord: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register record. */
+                record_id: components["parameters"]["RegisterRecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The new record, in entry. */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterRecord"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    raiseQualityNcr: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register record. */
+                record_id: components["parameters"]["RegisterRecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The non-conformance record (new or the existing one of this failure event). */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterRecord"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    closeQualityCapa: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register record. */
+                record_id: components["parameters"]["RegisterRecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The closed non-conformance record. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterRecord"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    assessInitiationQuality: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Preview verdict or draft; writes nothing. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    qualityNcrReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Preview verdict or draft; writes nothing. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    draftInitiationQualityAi: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Preview verdict or draft; writes nothing. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listInitiationQualityDrafts: {
+        parameters: {
+            query?: {
+                initiation_card_ref?: string;
+                status?: "draft" | "in_review" | "approved" | "rejected" | "undone";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Drafts visible to the caller (own, or review/approve scope). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createInitiationQualityDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The saved draft with its lifecycle status. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getInitiationQualityDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The draft. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    transitionInitiationQualityDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    action: "submit_review" | "approve" | "reject" | "undo";
+                    current_version?: number;
+                    reason?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The draft after the transition, with triggers. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    initiationQualityRoles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Preview verdict or draft; writes nothing. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     triageRegisterRecord: {
@@ -94587,6 +98881,254 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getVoiceConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceConfig"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setVoiceConfig: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoiceConfigInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceConfig"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listVoiceNotes: {
+        parameters: {
+            query: {
+                target_type: "site" | "task" | "snag";
+                target_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The notes, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceNotes"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    addVoiceNote: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                    /** @enum {string} */
+                    target_type: "site" | "task" | "snag";
+                    /** Format: uuid */
+                    target_id: string;
+                    duration_ms: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Stored. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceNote"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            413: components["responses"]["PayloadTooLarge"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getVoiceNoteAudio: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The audio. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "audio/*": string;
+                };
+            };
+            /** @description A part of the audio. */
+            206: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            /** @description The range cannot be served. */
+            416: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    setVoiceNoteTranscript: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    text: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceNote"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    withdrawVoiceNote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Withdrawn. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    purgeVoiceNotes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        purged: number;
+                        removed: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     uploadSnagPhoto: {
@@ -101561,6 +106103,1192 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
+    aiWriteState: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiWriteState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    aiWriteQc: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    records: {
+                        id: string;
+                        fields: {
+                            [key: string]: unknown;
+                        };
+                        evidence?: string[];
+                        updated_at?: string;
+                    }[];
+                    required_fields?: string[];
+                    duplicate_keys?: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description The QC decision, findings, counts and quarantined record ids. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    aiWritePreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    scope: "draft_records" | "comments" | "status_moves" | "documents";
+                    proposal: {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description The dry-run diff, QC result and rollback plan. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    aiWriteRollbackPreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The compensating action plan, approval required. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    aiWriteRequests: {
+        parameters: {
+            query?: {
+                all?: "1" | "true";
+                /** @description Other people proposals waiting for a second approval (needs ai.write while the second approval is on). */
+                pending?: "1" | "true";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The requests (at most 100). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items?: components["schemas"]["AiWriteRequest"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    aiWritePropose: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    scope: "draft_records" | "comments" | "status_moves" | "documents";
+                    client_id: string;
+                    instruction: string;
+                    target?: {
+                        register_key?: string;
+                        /** Format: uuid */
+                        record_id?: string;
+                        /** Format: uuid */
+                        task_id?: string;
+                        /** Format: uuid */
+                        slot_id?: string;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description The proposal (or the outcome when no approval was needed). */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiWriteRequest"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    aiWriteApprove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    reason?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The outcome. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiWriteRequest"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    aiWriteSecond: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    reason?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Confirmed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiWriteRequest"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    aiWriteReject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    reason?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Closed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiWriteRequest"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    settingsAiWritePut: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiWriteConfigPut"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiWriteState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    settingsAiWriteKeyPut: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    scope: "draft_records" | "comments" | "status_moves" | "documents";
+                    key: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiWriteState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    settingsAiWriteConfirm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Applied. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiWriteState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    settingsAiWriteReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    checked: string[];
+                    findings: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Recorded. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    aiWriteOpsPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    instruction: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The draft plan. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    aiWritePlcExternalSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The stored settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    aiWritePlcExternalAssess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    connector_key: string;
+                    source: string;
+                    destination: string;
+                    fields: Record<string, never>[];
+                    facts: Record<string, never>[];
+                };
+            };
+        };
+        responses: {
+            /** @description The assessment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getConstructionPack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The pack. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConstructionPack"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getConstructionDeadlines: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The deadlines picture. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConstructionDeadlines"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getConstructionPackSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConstructionPackSettingsState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setConstructionPackSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConstructionPackSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConstructionPackSettingsState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    saveConstructionRecord: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "delay_recovery" | "claim" | "eot_notice" | "hse_event" | "final_account";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConstructionRecordInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConstructionSaveResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listContracts: {
+        parameters: {
+            query?: {
+                state?: components["schemas"]["ContractState"];
+                site_id?: string;
+                contractor_record_id?: string;
+                search?: string;
+                expiring?: boolean;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The contracts page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["ContractListItem"][];
+                        total: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    createContract: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContractCreateInput"];
+            };
+        };
+        responses: {
+            /** @description The created contract detail. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getContractLifecycleExpiry: {
+        parameters: {
+            query?: {
+                level?: "all" | "expired" | "critical" | "warning" | "ok";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The expiry alerts with the windows used. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractExpiryAlerts"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getContractLifecycleSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The summary. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractLifecycleSummary"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getContract: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The contract detail. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateContract: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContractUpdateInput"];
+            };
+        };
+        responses: {
+            /** @description The updated contract detail. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    addContractAmendment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContractAmendmentInput"];
+            };
+        };
+        responses: {
+            /** @description The amendment. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractAmendment"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    updateContractAmendment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                amendmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContractAmendmentUpdateInput"];
+            };
+        };
+        responses: {
+            /** @description The amendment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractAmendment"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    applyContractAmendment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                amendmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The contract detail after applying. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    approveContractAmendment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                amendmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The approved amendment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractAmendment"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    rejectContractAmendment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                amendmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ContractReasonInput"];
+            };
+        };
+        responses: {
+            /** @description The rejected amendment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractAmendment"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    completeContractRenewal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: date */
+                    new_end_date: string;
+                    value_delta?: number;
+                    reason?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The contract detail after renewal. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    startContractRenewal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ContractReasonInput"];
+            };
+        };
+        responses: {
+            /** @description The contract detail. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    transitionContract: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    to_state: components["schemas"]["ContractState"];
+                    reason?: string;
+                    closure_reason?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The contract detail after the move. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getSiteEsgAsset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The pack. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteEsgAssetPack"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getAssetLifecycle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The asset picture. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetLifecyclePicture"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getSiteEsg: {
+        parameters: {
+            query?: {
+                period?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The ESG picture. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteEsgPicture"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getSiteEsgAssetSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteEsgAssetSettingsState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setSiteEsgAssetSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SiteEsgAssetSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteEsgAssetSettingsState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    saveSiteEsgAssetRecord: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "site_esg_assessment" | "asset_lifecycle";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SiteEsgAssetRecordInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteEsgAssetSaveResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     getIntegrationGlobal: {
         parameters: {
             query?: never;
@@ -102862,3152 +108590,6 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
         };
     };
-    aiWriteQc: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    records: {
-                        id: string;
-                        fields: {
-                            [key: string]: unknown;
-                        };
-                        evidence?: string[];
-                        updated_at?: string;
-                    }[];
-                    required_fields?: string[];
-                    duplicate_keys?: string[];
-                };
-            };
-        };
-        responses: {
-            /** @description The QC decision, findings, counts and quarantined record ids. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    aiWritePreview: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    /** @enum {string} */
-                    scope: "draft_records" | "comments" | "status_moves" | "documents";
-                    proposal: {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-        responses: {
-            /** @description The dry-run diff, QC result and rollback plan. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    aiWriteRollbackPreview: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The compensating action plan, approval required. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    listPmoAllocations: {
-        parameters: {
-            query?: {
-                region_id?: components["schemas"]["RegionId"];
-                status?: "requested" | "committed" | "released" | "cancelled";
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The allocations. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PmoAllocationList"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    requestPmoAllocation: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PmoAllocationProposal"];
-            };
-        };
-        responses: {
-            /** @description Requested. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PmoAllocationCreated"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    exportPmoAllocations: {
-        parameters: {
-            query?: {
-                region_id?: components["schemas"]["RegionId"];
-                status?: "requested" | "committed" | "released" | "cancelled";
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The CSV file. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/csv": string;
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    getPmoAllocationConflicts: {
-        parameters: {
-            query?: {
-                region_id?: components["schemas"]["RegionId"];
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The over-allocated weeks. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PmoAllocationConflicts"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    simulatePmoAllocations: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PmoAllocationSimulateInput"];
-            };
-        };
-        responses: {
-            /** @description The simulation result. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PmoAllocationSimulationResult"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    previewPmoAllocationReallocation: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PmoAllocationReallocationInput"];
-            };
-        };
-        responses: {
-            /** @description The ranked preview with baseline vs recommended metrics. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PmoAllocationReallocationPreview"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    listPmoAllocationSimulations: {
-        parameters: {
-            query?: {
-                region_id?: components["schemas"]["RegionId"];
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The saved simulations. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PmoAllocationSimulationList"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    savePmoAllocationSimulation: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PmoAllocationSimulationInput"];
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PmoAllocationSimulation"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    getPmoAllocationSimulation: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The saved simulation. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PmoAllocationSimulationDetail"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    updatePmoAllocationSimulation: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PmoAllocationSimulationUpdate"];
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PmoAllocationSimulation"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    hidePmoAllocationSimulation: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Hidden. */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    getPmoAllocationSkills: {
-        parameters: {
-            query?: {
-                /** @description The allocation end the qualification must stay valid through; defaults to today. */
-                end_date?: string;
-                /** @description The allocation start a waiver must cover from; defaults to today. */
-                start_date?: string;
-            };
-            header?: never;
-            path: {
-                person_id: string;
-                skill: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The skill match. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PmoAllocationSkills"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    getPmoQualificationGaps: {
-        parameters: {
-            query?: {
-                /** @description The date qualifications must stay valid through; defaults to today. */
-                end_date?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The gap report. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    listPmoQualificationWaivers: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The waivers. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    createPmoQualificationWaiver: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PmoQualificationWaiverInput"];
-            };
-        };
-        responses: {
-            /** @description Approved. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PmoQualificationWaiver"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    revokePmoQualificationWaiver: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PmoAllocationDecision"];
-            };
-        };
-        responses: {
-            /** @description Revoked. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PmoQualificationWaiver"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    getPmoAllocation: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The allocation. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PmoAllocation"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    commitPmoAllocation: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PmoAllocationDecision"];
-            };
-        };
-        responses: {
-            /** @description Committed. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PmoAllocation"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    releasePmoAllocation: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PmoAllocationDecision"];
-            };
-        };
-        responses: {
-            /** @description Released. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PmoAllocation"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    cancelPmoAllocation: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PmoAllocationDecision"];
-            };
-        };
-        responses: {
-            /** @description Cancelled. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PmoAllocation"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    resolvePmoAllocation: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PmoAllocationResolveInput"];
-            };
-        };
-        responses: {
-            /** @description Resolved. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PmoAllocation"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    getPmoWorkforce: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The workforce planning state. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PmoWorkforceState"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
-    upsertPmoWorkforcePlan: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PmoWorkforcePlanInput"];
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PmoWorkforceState"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    deletePmoWorkforcePlan: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["WithReason"];
-            };
-        };
-        responses: {
-            /** @description Deleted. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PmoWorkforceState"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    getPmoWorkforceSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The settings and plan. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PmoWorkforceState"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
-    setPmoWorkforceSettings: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description The ETag last read. */
-                "If-Match": components["parameters"]["IfMatch"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PmoWorkforceSettingsInput"];
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PmoWorkforceState"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            409: components["responses"]["Conflict"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-            428: components["responses"]["PreconditionRequired"];
-        };
-    };
-    getPmoAllocationSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The settings. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PmoAllocationSettings"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
-    setPmoAllocationSettings: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description The ETag last read. */
-                "If-Match": components["parameters"]["IfMatch"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PmoAllocationSettingsInput"];
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PmoAllocationSettings"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            409: components["responses"]["Conflict"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-            428: components["responses"]["PreconditionRequired"];
-        };
-    };
-    testSendExportSchedule: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ExportScheduleInput"];
-            };
-        };
-        responses: {
-            /** @description The test export started. */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TestSendResult"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    transferExportSchedule: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ScheduleTransferInput"];
-            };
-        };
-        responses: {
-            /** @description The caller's schedules after the change. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ExportScheduleList"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    getReportGovernanceSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The settings. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
-    saveReportGovernanceSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
-        responses: {
-            /** @description The settings. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    listReportVersions: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                reportKey: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The versions. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
-    createReportVersion: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                reportKey: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
-        responses: {
-            /** @description The version. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    diffReportVersions: {
-        parameters: {
-            query: {
-                from: number;
-                to: number;
-            };
-            header?: never;
-            path: {
-                reportKey: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The diff. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    rollbackReportVersion: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                reportKey: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
-        responses: {
-            /** @description The new draft version. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    submitReportVersion: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The version. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    approveReportVersion: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
-        responses: {
-            /** @description The version. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    rejectReportVersion: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
-        responses: {
-            /** @description The version. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    getReportQualityMonitor: {
-        parameters: {
-            query?: {
-                days?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The monitor. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
-    getSettingsCoverage: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The coverage report. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        switches: {
-                            items: {
-                                key: string;
-                                description?: string | null;
-                                on: boolean;
-                                badge_en: string;
-                                badge_ar: string;
-                                /** @enum {string} */
-                                default: "off";
-                            }[];
-                        };
-                        settings: {
-                            total: number;
-                            sql_only: number;
-                            items: {
-                                key: string;
-                                description?: string | null;
-                                page_route: string | null;
-                                sql_only: boolean;
-                            }[];
-                        };
-                        backend: {
-                            total: number;
-                            without_ui: number;
-                            items: {
-                                door: string;
-                                /** @enum {string} */
-                                kind: "api" | "sql" | "job";
-                                ui_route: string | null;
-                                label_en: string;
-                                label_ar: string;
-                            }[];
-                        };
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    getClientErrorSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The settings. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    putClientErrorSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    enabled?: boolean;
-                    alert_threshold?: number;
-                    alert_window_minutes?: number;
-                    daily_quota?: number;
-                    per_user_per_minute?: number;
-                    per_ip_per_minute?: number;
-                    retention_days?: number | null;
-                    notify_admins_on_alert?: boolean;
-                    escalation_enabled?: boolean;
-                    escalation_after_minutes?: number;
-                    escalation_repeat_minutes?: number;
-                    escalation_max_repeats?: number;
-                    reason: string;
-                };
-            };
-        };
-        responses: {
-            /** @description The saved settings. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    getHealthCheckSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The settings. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    putHealthCheckSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    check_storage?: boolean;
-                    check_migrations?: boolean;
-                    check_pdf?: boolean;
-                    check_mail?: boolean;
-                    check_integrity?: boolean;
-                    check_jobs?: boolean;
-                    storage_timeout_ms?: number;
-                    jobs_failed_window_hours?: number;
-                    jobs_failed_threshold?: number;
-                    integrity_unknown_degraded?: boolean;
-                    alert_cadence_minutes?: number;
-                    backup_check_hours?: number;
-                    purge_interval_hours?: number;
-                    reason: string;
-                };
-            };
-        };
-        responses: {
-            /** @description The saved settings. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    getApiPerf: {
-        parameters: {
-            query?: {
-                window_hours?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Settings, routes and alerts. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    putApiPerfSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    enabled?: boolean;
-                    sample_rate_percent?: number;
-                    retention_days?: number;
-                    flush_interval_seconds?: number;
-                    max_buffer_samples?: number;
-                    config_refresh_seconds?: number;
-                    /** @enum {string} */
-                    budget_mode?: "warn" | "enforce";
-                    budget_max_queries?: number;
-                    budget_max_db_ms?: number;
-                    budget_max_total_ms?: number;
-                    nplus1_enabled?: boolean;
-                    nplus1_threshold?: number;
-                    alerts_enabled?: boolean;
-                    alert_window_minutes?: number;
-                    alert_min_occurrences?: number;
-                    alert_channels?: ("in_app" | "email" | "sms" | "whatsapp")[];
-                    regression_enabled?: boolean;
-                    regression_recent_minutes?: number;
-                    regression_baseline_hours?: number;
-                    regression_min_samples?: number;
-                    regression_ratio_percent?: number;
-                    regression_min_delta_ms?: number;
-                    regression_cooldown_minutes?: number;
-                    excluded_routes?: string[];
-                    reason: string;
-                };
-            };
-        };
-        responses: {
-            /** @description The saved settings. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    ackApiPerfAlert: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    reason: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Settings, routes and alerts. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    getClientErrorAlerts: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The alerts. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    ackClientErrorAlert: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    reason: string;
-                };
-            };
-        };
-        responses: {
-            /** @description The alerts. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    registerBackendDoor: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    door: string;
-                    /** @enum {string} */
-                    kind: "api" | "sql" | "job";
-                    ui_route?: string | null;
-                    label_en: string;
-                    label_ar: string;
-                    reason: string;
-                };
-            };
-        };
-        responses: {
-            /** @description The updated backend registry. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        backend: Record<string, never>;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    getPmoReprioritization: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The reprioritization state. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PmoReprioritizationState"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
-    previewPmoReprioritization: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PmoReprioritizationPreviewInput"];
-            };
-        };
-        responses: {
-            /** @description The proposals. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PmoReprioritizationPreview"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    decidePmoReprioritization: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PmoReprioritizationDecisionInput"];
-            };
-        };
-        responses: {
-            /** @description The recorded decision. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PmoReprioritizationDecision"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    listPmoQualificationExemptions: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The exemptions. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    createPmoQualificationExemption: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PmoQualificationExemptionInput"];
-            };
-        };
-        responses: {
-            /** @description Approved. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PmoQualificationExemption"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    revokePmoQualificationExemption: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PmoAllocationDecision"];
-            };
-        };
-        responses: {
-            /** @description Revoked. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PmoQualificationExemption"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    assessInitiationResource: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
-        responses: {
-            /** @description Preview verdict or draft; writes nothing. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    draftInitiationResourceAi: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
-        responses: {
-            /** @description Preview verdict or draft; writes nothing. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    listInitiationResourceDrafts: {
-        parameters: {
-            query?: {
-                initiation_card_ref?: string;
-                status?: "draft" | "in_review" | "approved" | "rejected" | "undone";
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Drafts visible to the caller (own, or review/approve scope). */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    createInitiationResourceDraft: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
-        responses: {
-            /** @description The saved draft with its lifecycle status. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    getInitiationResourceDraft: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The draft. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    transitionInitiationResourceDraft: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    /** @enum {string} */
-                    action: "submit_review" | "approve" | "reject" | "undo";
-                    current_version?: number;
-                    reason?: string;
-                };
-            };
-        };
-        responses: {
-            /** @description The draft after the transition, with triggers. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    initiationResourceRoles: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
-        responses: {
-            /** @description Preview verdict or draft; writes nothing. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    getPmoReprioritizationSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The reprioritization state. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PmoReprioritizationState"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
-    setPmoReprioritizationSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PmoReprioritizationSettingsInput"];
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PmoReprioritizationState"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    addCustomOutboundChannel: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["OutboundCustomChannelInput"];
-            };
-        };
-        responses: {
-            /** @description OK. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["OutboundChannels"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    aiWriteState: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The state. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AiWriteState"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    aiWriteRequests: {
-        parameters: {
-            query?: {
-                all?: "1" | "true";
-                /** @description Other people proposals waiting for a second approval (needs ai.write while the second approval is on). */
-                pending?: "1" | "true";
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The requests (at most 100). */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        items?: components["schemas"]["AiWriteRequest"][];
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    aiWritePropose: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    /** @enum {string} */
-                    scope: "draft_records" | "comments" | "status_moves" | "documents";
-                    client_id: string;
-                    instruction: string;
-                    target?: {
-                        register_key?: string;
-                        /** Format: uuid */
-                        record_id?: string;
-                        /** Format: uuid */
-                        task_id?: string;
-                        /** Format: uuid */
-                        slot_id?: string;
-                    };
-                };
-            };
-        };
-        responses: {
-            /** @description The proposal (or the outcome when no approval was needed). */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AiWriteRequest"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            409: components["responses"]["Conflict"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    aiWriteApprove: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    reason?: string;
-                };
-            };
-        };
-        responses: {
-            /** @description The outcome. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AiWriteRequest"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-        };
-    };
-    aiWriteSecond: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    reason?: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Confirmed. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AiWriteRequest"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-        };
-    };
-    aiWriteReject: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    reason?: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Closed. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AiWriteRequest"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-        };
-    };
-    settingsAiWritePut: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AiWriteConfigPut"];
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AiWriteState"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    settingsAiWriteKeyPut: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    /** @enum {string} */
-                    scope: "draft_records" | "comments" | "status_moves" | "documents";
-                    key: string;
-                    reason: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AiWriteState"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    settingsAiWriteConfirm: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    reason: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Applied. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AiWriteState"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            409: components["responses"]["Conflict"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    settingsAiWriteReview: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    checked: string[];
-                    findings: string;
-                    reason: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Recorded. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": Record<string, never>;
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    aiWriteOpsPlan: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    instruction: string;
-                };
-            };
-        };
-        responses: {
-            /** @description The draft plan. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": Record<string, never>;
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    aiWritePlcExternalSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The stored settings. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": Record<string, never>;
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    aiWritePlcExternalAssess: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    connector_key: string;
-                    source: string;
-                    destination: string;
-                    fields: Record<string, never>[];
-                    facts: Record<string, never>[];
-                };
-            };
-        };
-        responses: {
-            /** @description The assessment. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": Record<string, never>;
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    getConstructionPack: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The pack. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ConstructionPack"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    getConstructionDeadlines: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The deadlines picture. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ConstructionDeadlines"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    getConstructionPackSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The settings state. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ConstructionPackSettingsState"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    setConstructionPackSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ConstructionPackSettingsInput"];
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ConstructionPackSettingsState"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    saveConstructionRecord: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                kind: "delay_recovery" | "claim" | "eot_notice" | "hse_event" | "final_account";
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ConstructionRecordInput"];
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ConstructionSaveResult"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    listContracts: {
-        parameters: {
-            query?: {
-                state?: components["schemas"]["ContractState"];
-                site_id?: string;
-                contractor_record_id?: string;
-                search?: string;
-                expiring?: boolean;
-                limit?: number;
-                offset?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The contracts page. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        items: components["schemas"]["ContractListItem"][];
-                        total: number;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    createContract: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ContractCreateInput"];
-            };
-        };
-        responses: {
-            /** @description The created contract detail. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ContractDetail"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    getContractLifecycleExpiry: {
-        parameters: {
-            query?: {
-                level?: "all" | "expired" | "critical" | "warning" | "ok";
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The expiry alerts with the windows used. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ContractExpiryAlerts"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    getContractLifecycleSummary: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The summary. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ContractLifecycleSummary"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    getContract: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The contract detail. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ContractDetail"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    updateContract: {
-        parameters: {
-            query?: never;
-            header: {
-                "If-Match": string;
-            };
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ContractUpdateInput"];
-            };
-        };
-        responses: {
-            /** @description The updated contract detail. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ContractDetail"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    addContractAmendment: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ContractAmendmentInput"];
-            };
-        };
-        responses: {
-            /** @description The amendment. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ContractAmendment"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    updateContractAmendment: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-                amendmentId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ContractAmendmentUpdateInput"];
-            };
-        };
-        responses: {
-            /** @description The amendment. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ContractAmendment"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    applyContractAmendment: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-                amendmentId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The contract detail after applying. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ContractDetail"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    approveContractAmendment: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-                amendmentId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The approved amendment. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ContractAmendment"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    rejectContractAmendment: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-                amendmentId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["ContractReasonInput"];
-            };
-        };
-        responses: {
-            /** @description The rejected amendment. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ContractAmendment"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    completeContractRenewal: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    /** Format: date */
-                    new_end_date: string;
-                    value_delta?: number;
-                    reason?: string;
-                };
-            };
-        };
-        responses: {
-            /** @description The contract detail after renewal. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ContractDetail"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    startContractRenewal: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["ContractReasonInput"];
-            };
-        };
-        responses: {
-            /** @description The contract detail. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ContractDetail"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    transitionContract: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    to_state: components["schemas"]["ContractState"];
-                    reason?: string;
-                    closure_reason?: string;
-                };
-            };
-        };
-        responses: {
-            /** @description The contract detail after the move. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ContractDetail"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    getSiteEsgAsset: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The pack. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SiteEsgAssetPack"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    getAssetLifecycle: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The asset picture. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AssetLifecyclePicture"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    getSiteEsg: {
-        parameters: {
-            query?: {
-                period?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The ESG picture. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SiteEsgPicture"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    getSiteEsgAssetSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The settings state. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SiteEsgAssetSettingsState"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    setSiteEsgAssetSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SiteEsgAssetSettingsInput"];
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SiteEsgAssetSettingsState"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    saveSiteEsgAssetRecord: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                kind: "site_esg_assessment" | "asset_lifecycle";
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SiteEsgAssetRecordInput"];
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SiteEsgAssetSaveResult"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
     learnImportColumnMapping: {
         parameters: {
             query?: never;
@@ -106533,27 +109115,166 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
-    pmoWbsStructuresSettings: {
+    pmoWbs21Surface: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Surface with stored settings, scope, grants and typed operations */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    pmoWbs21Settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resolved layers and effective settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    pmoWbs21SaveSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Saved layer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    pmoWbs21SettingsRollback: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Rolled-back layer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    pmoWbs21SettingsExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Exported settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    pmoWbs21Records: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Records */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    pmoWbs21CreateRecord: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Record */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    pmoWbs21RecordTransition: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                site_id: string;
+                id: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Done. */
+            /** @description Record */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
+                content?: never;
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
@@ -106561,494 +109282,46 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
-    pmoWbsStructuresSettingsSave: {
+    pmoWbs21Tick: {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                site_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
-        responses: {
-            /** @description Done. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    pmoWbsStructures: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                site_id: string;
-            };
+            path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Done. */
+            /** @description Tick result */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
+                content?: never;
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
         };
     };
-    pmoWbsDictionary: {
+    pmoWbs21Run: {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                site_id: string;
-            };
+            path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Done. */
+            /** @description Operation result with persisted record id */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
+                content?: never;
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    pmoControlAccountSave: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                site_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
-        responses: {
-            /** @description Done. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    pmoWbsStructureNodeSave: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                site_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
-        responses: {
-            /** @description Done. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    pmoWbsNodeStructureSave: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                site_id: string;
-                node_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
-        responses: {
-            /** @description Done. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    pmoWbsCodingNext: {
-        parameters: {
-            query?: {
-                parent_id?: string;
-            };
-            header?: never;
-            path: {
-                site_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Done. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    pmoWbsTree: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                site_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The tree. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PmoWbsTree"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    pmoWbsNodeCreate: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                site_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PmoWbsNodeWrite"];
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PmoWbsNodeSaved"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    pmoWbsNodeUpdate: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                site_id: string;
-                node_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PmoWbsNodeWrite"];
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PmoWbsNodeSaved"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
-        };
-    };
-    pmoWbsNodeHide: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                site_id: string;
-                node_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Hidden. */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-        };
-    };
-    pmoWbsDependencySave: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                site_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PmoWbsDependencyWrite"];
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PmoWbsDependencySaved"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    pmoWbsDependencyHide: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                site_id: string;
-                dependency_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Hidden. */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    pmoWbsCpm: {
-        parameters: {
-            query?: {
-                baseline_version?: string;
-            };
-            header?: never;
-            path: {
-                site_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The path. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PmoWbsCpm"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    pmoWbsSimulate: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                site_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["PmoWbsSimulateRequest"];
-            };
-        };
-        responses: {
-            /** @description The simulation. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PmoWbsSimulateResult"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-            /** @description Rate limited. */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    pmoWbsLevel: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                site_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["PmoWbsLevelRequest"];
-            };
-        };
-        responses: {
-            /** @description The preview and the suggested moves. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PmoWbsLevel"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-            /** @description Rate limited. */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
         };
     };
 }

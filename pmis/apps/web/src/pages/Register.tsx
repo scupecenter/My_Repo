@@ -20,7 +20,9 @@ import {
   Ruler,
   FileSpreadsheet,
 } from "lucide-react";
+import { AskAboutRecordButton } from '@/components/AskAboutRecord';
 import { RegisterRiskMatrix } from "@/components/RegisterRiskMatrix";
+import { InitiationDraftsPanel } from "@/components/InitiationDraftsPanel";
 import { useRagThresholds } from "@/api/ragThresholds";
 import { ragContext } from "@/lib/rag";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
@@ -476,7 +478,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   const lockRec = useRecordLock(key);
   const lockCol = useColumnLock(key);
   const voidRec = useRecordOp(key);
-  const [bulk, setBulk] = useState<null | "lock" | "unlock" | "void">(null);
+  const [bulk, setBulk] = useState<null | "lock" | "unlock" | "void" | "reject">(null);
   const [pickOpen, setPickOpen] = useState(false);
   const [bulkSet, setBulkSet] = useState(false);
   const [bulkLink, setBulkLink] = useState(false); // L-A5
@@ -492,11 +494,11 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     const x = def.fields.find((c) => c.code === code);
     return x ? fieldLabel(x, i18n.language) : code;
   };
-  const runBulk = async (kind: "lock" | "unlock" | "void", reason: string) => {
+  const runBulk = async (kind: "lock" | "unlock" | "void" | "reject", reason: string) => {
     const rows = real.filter((r) => picked.has(r.id));
     const eligible = (r: RegisterRecord) =>
-      kind === "void"
-        ? !!r.allowed_actions?.includes("void")
+      kind === "void" || kind === "reject"
+        ? !!r.allowed_actions?.includes(kind)
         : (kind === "lock") !== !!r.locked;
     let done = 0;
     const notDone: string[] = [];
@@ -506,8 +508,8 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
         continue;
       }
       try {
-        if (kind === "void")
-          await voidRec.mutateAsync({ record: r, op: "void", note: reason });
+        if (kind === "void" || kind === "reject")
+          await voidRec.mutateAsync({ record: r, op: kind, note: reason });
         else
           await lockRec.mutateAsync({
             record: r,
@@ -523,6 +525,28 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     if (notDone.length)
       toast(t("registers.bulk_refused", { list: notDone.join(", ") }), "err");
     setBulk(null);
+  };
+  // B14 (F12): bulk submit and approve. Each record goes through its own door (If-Match, level, self-approval and step-up checks); the ones the person may not move,
+  // or the database refuses, are named. "Approve" is the approval of the level the record is at (review at L1, approve at L2).
+  const runBulkDecide = async (kind: "submit" | "approve") => {
+    const rows = real.filter((r) => picked.has(r.id));
+    let done = 0;
+    const notDone: string[] = [];
+    for (const r of rows) {
+      const op = kind === "submit" ? (r.allowed_actions?.includes("submit") ? "submit" : null) : r.allowed_actions?.includes("approve") ? "approve" : r.allowed_actions?.includes("review") ? "review" : null;
+      if (!op) {
+        notDone.push(r.site_code ?? r.id.slice(0, 8));
+        continue;
+      }
+      try {
+        await voidRec.mutateAsync({ record: r, op });
+        done += 1;
+      } catch {
+        notDone.push(r.site_code ?? r.id.slice(0, 8));
+      }
+    }
+    toast(t("registers.bulk_result", { done, refused: notDone.length }));
+    if (notDone.length) toast(t("registers.bulk_refused", { list: notDone.join(", ") }), "err");
   };
   const startCopy = (id: string) => {
     const src = real.find((x) => x.id === id);
@@ -1484,6 +1508,15 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
             onSelectAll={() => void selectAllMatching()}
             selectAllBusy={selectingAll}
           >
+            <button type="button" className="btn" data-testid="register-bulk-submit" onClick={() => void runBulkDecide("submit")}>
+              {t("registers.submit_selected")}
+            </button>
+            <button type="button" className="btn" data-testid="register-bulk-approve" onClick={() => void runBulkDecide("approve")}>
+              {t("registers.approve_selected")}
+            </button>
+            <button type="button" className="btn" data-testid="register-bulk-reject" onClick={() => setBulk("reject")}>
+              {t("registers.reject_selected")}
+            </button>
             <button
               type="button"
               className="btn"
@@ -1663,7 +1696,15 @@ export function RegisterPage({ registerKey }: { registerKey?: string } = {}) {
     ) : (
       <Navigate to="/my-work" replace />
     );
-  return <RegisterList key={key} def={def} />;
+  return (<>
+    <RegisterList key={key} def={def} />
+    {key === "quality" ? (
+      <div className="mx-auto max-w-5xl p-4">
+        <InitiationDraftsPanel endpoint="/registers/quality/initiation-ai-drafts" testid="initiation-quality-drafts"
+          titleAr="مسودات تأسيس الجودة والقبول المحفوظة" titleEn="Saved initiation quality AI drafts" />
+      </div>
+    ) : null}
+  </>);
 }
 
 /**
@@ -1702,11 +1743,14 @@ function RegisterRecordView({ def, id }: { def: RegisterDefinition; id: string }
         {t("openrec.back", { name })}
       </Link>
       {q.data ? (
-        <Dialog.Root open modal={false} onOpenChange={(o) => { if (!o) nav(`/registers/${def.register_key}`); }}>
-          <div className="card p-4">
-            <RegisterRecordBody def={def} record={q.data} onCreated={(rid) => nav(`/registers/${def.register_key}/records/${encodeURIComponent(rid)}`)} />
-          </div>
-        </Dialog.Root>
+        <>
+          <Dialog.Root open modal={false} onOpenChange={(o) => { if (!o) nav(`/registers/${def.register_key}`); }}>
+            <div className="card p-4">
+              <RegisterRecordBody def={def} record={q.data} onCreated={(rid) => nav(`/registers/${def.register_key}/records/${encodeURIComponent(rid)}`)} />
+            </div>
+          </Dialog.Root>
+          <AskAboutRecordButton kind="register-record" id={id} />
+        </>
       ) : (
         <p role={q.isError ? "alert" : undefined} className="card p-4 text-sm text-mute" data-testid="register-record-missing">
           {q.isError ? t("regErrors.not_found") : t("common.loading")}
