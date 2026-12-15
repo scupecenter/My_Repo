@@ -72,7 +72,7 @@ DECLARE def text; anchor text := '  INSERT INTO public.stage_definitions (id, wo
     SELECT m.new, nid, s.code, s.seq, s.name_en, s.name_ar, s.milestone_name, s.master_export_column, s.counts_in_project_status, s.approval_levels, s.is_active, s.custom, s.counts_in_weight, s.weight_value, s.weight_group';
     hits int;
 BEGIN
-  def := public.pg_get_functiondef('public.admin_create_workflow_draft(uuid,text)'::regprocedure);
+  def := pg_catalog.pg_get_functiondef('public.admin_create_workflow_draft(uuid,text)'::regprocedure);
   IF def IS NULL THEN RAISE EXCEPTION 'admin_create_workflow_draft not found'; END IF;
   hits := (length(def) - length(replace(def, anchor, ''))) / length(anchor);
   IF hits <> 1 THEN RAISE EXCEPTION 'admin_create_workflow_draft: expected one stage INSERT to patch, found %', hits; END IF;
@@ -88,7 +88,7 @@ DECLARE def text;
   replacement text := $a$'counts_in_project_status', s.counts_in_project_status, 'master_export_column', s.master_export_column, 'counts_in_weight', s.counts_in_weight, 'weight_value', s.weight_value, 'weight_group', s.weight_group, 'task_weight_sum', (SELECT coalesce(sum(td.weight_value), 0) FROM public.task_definitions td WHERE td.stage_id = s.id AND td.is_active AND td.counts_in_weight), 'task_weight_tasks', (SELECT count(*) FROM public.task_definitions td WHERE td.stage_id = s.id AND td.is_active AND td.counts_in_weight), 'custom', s.custom$a$;
   hits int;
 BEGIN
-  def := public.pg_get_functiondef('public.wfe_version_json(uuid)'::regprocedure);
+  def := pg_catalog.pg_get_functiondef('public.wfe_version_json(uuid)'::regprocedure);
   IF def IS NULL THEN RAISE EXCEPTION 'wfe_version_json not found'; END IF;
   hits := (length(def) - length(replace(def, anchor, ''))) / length(anchor);
   IF hits <> 1 THEN RAISE EXCEPTION 'wfe_version_json: expected one milestone object to patch, found %', hits; END IF;
