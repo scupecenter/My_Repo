@@ -258,9 +258,9 @@ export function PmoBusinessCasePanel() {
     esg_review_cadence_months: s.esg_review_cadence_months ?? 3,
     code_of_conduct_version: s.code_of_conduct_version ?? '',
     ethics_notify_channels: s.ethics_notify_channels ?? ['in_app'],
-    require_esg_categories: (s as { require_esg_categories?: string[] }).require_esg_categories ?? [],
+    require_esg_categories: (s as { require_esg_categories?: ('environmental' | 'social' | 'governance' | 'supplier')[] }).require_esg_categories ?? [],
     conflict_escalation_severities:
-      (s as { conflict_escalation_severities?: string[] }).conflict_escalation_severities
+      (s as { conflict_escalation_severities?: ('low' | 'medium' | 'high' | 'critical')[] }).conflict_escalation_severities
       ?? ['high', 'critical'],
     ...patch,
   });
