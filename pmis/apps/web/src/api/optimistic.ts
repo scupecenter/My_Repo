@@ -3,10 +3,6 @@ import type { QueryClient } from '@tanstack/react-query';
 /** The optimistic-mutation snapshot: roll the cache back when the server refuses. */
 export type Snap = { rollback: () => void };
 
-/** Invalidate the named query keys. */
-export const refreshKeys = (qc: QueryClient, ...ks: string[]): void =>
-  ks.forEach((k) => void qc.invalidateQueries({ queryKey: [k] }));
-
 /**
  * Hide the matching alerts at once, rolled back when the mutation
  * fails: the one optimistic alert removal the reassign and

@@ -5,8 +5,8 @@ import type { StepUpService } from '../auth/step-up.service';
 import { problems } from '../common/problem';
 import type { DbService } from '../db/db.service';
 
-export const PUBLIC_LIMIT_PER_IP = 30;
-export const PUBLIC_WINDOW_MS = 60_000;
+const PUBLIC_LIMIT_PER_IP = 30;
+const PUBLIC_WINDOW_MS = 60_000;
 
 /**
  * One owner for the sign-in settings services (jscpd wave 3): the

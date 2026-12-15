@@ -25,7 +25,7 @@ export type RejectReason =
   | 'not_xlsx' | 'macros_not_allowed' | 'tpl_invalid';
 
 /** 0083: an upload is staged in the background above this many times imports.async_rows data rows (default 4 x 50 = 200). */
-export const UPLOAD_ASYNC_FACTOR = 4;
+const UPLOAD_ASYNC_FACTOR = 4;
 
 /** 0083: the data rows above which an upload is staged in the background (UPLOAD_ASYNC_FACTOR x imports.async_rows, default 200). */
 export async function uploadAsyncRows(db: DbService): Promise<number> {
