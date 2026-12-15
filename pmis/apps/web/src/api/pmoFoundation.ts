@@ -57,6 +57,13 @@ export const usePmoProject = (projectId: string) =>
     enabled: !!projectId,
   });
 
+export const usePmoPortfolioSites = (portfolioId: string) =>
+  useQuery({
+    queryKey: ["pmoPortfolioSites", portfolioId],
+    queryFn: () => api.get<PmoPortfolioSites>(`/pmo/portfolios/${portfolioId}/sites`),
+    enabled: !!portfolioId,
+  });
+
 export const usePmoRegions = () =>
   useQuery({
     queryKey: ["pmoRegions"],

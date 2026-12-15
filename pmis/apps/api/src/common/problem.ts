@@ -30,7 +30,8 @@ export type ErrorCode =
   // 0371 (0.15.266): the archive before a project data reset
   | 'archive_required' | 'archive_expired' | 'cooloff_active'
   // 2200 (0.15.75): the Mail section switch
-  | 'mail_off';
+  | 'mail_off'
+  | 'ask_model_unavailable' | 'service_unavailable';
 
 export interface FieldError {
   path: string;
@@ -132,6 +133,7 @@ const TITLES: Record<string, string> = {
   maintenance: 'A project data reset is running',
   mail_off: 'The Mail section is off',
   sign_in_paused: 'Sign-ins are paused',
+  service_unavailable: 'Service unavailable',
 };
 
 export const problemTitle = (code: string): string => TITLES[code] ?? code;

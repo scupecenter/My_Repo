@@ -2,6 +2,9 @@ import { screen, waitFor } from "@testing-library/react";
 import { fireEvent } from "@testing-library/react";
 import { Route, Routes } from "react-router-dom";
 import { describe, expect, it } from "vitest";
+import { http, HttpResponse } from "msw";
+import { API_BASE } from "@/api/client";
+import { server } from "@/mocks/server";
 import { renderApp, signIn } from "@/test/utils";
 import { PmoDashboard as Pmo } from "./PmoDashboard";
 import { PmoProjectSites } from "./PmoProjectSites";
@@ -60,5 +63,29 @@ describe("pmo dashboard", () => {
     open("/pmo");
     expect(await screen.findByTestId("pmo-export-open")).toBeInTheDocument();
     expect(screen.getByTestId("pmo-link-settings")).toHaveAttribute("href", "/admin/settings/pmo/overview");
+  });
+
+  it("selects a site on the dashboard and starts its site package from the export dialog", async () => {
+    await signIn("pm");
+    let posted: unknown = null;
+    server.use(
+      http.get(`${API_BASE}/settings/pmo-exports`, () =>
+        HttpResponse.json({ default_format: "pdf", pdf_orientation: "portrait", site_row_cap: 1500, bulk_max_sites: 50, include_cover: true, notify_on_done: false, updated_at: null, updated_by: null, version: 1, can_edit: true })),
+      http.post(`${API_BASE}/pmo/exports/site-package`, async ({ request }) => {
+        posted = await request.json();
+        return HttpResponse.json({ id: "00000000-0000-4000-8000-0000000000b1", kind: "pmo_export", export_kind: "site_package", format: "pdf", parts: ["tasks"], site_id: "a0000000-0000-4000-8000-000000000001", site_code: "S-001", status: "queued", progress: 0, row_count: null, created_at: new Date().toISOString(), finished_at: null, expires_at: null }, { status: 202 });
+      }),
+      http.get(`${API_BASE}/pmo/exports`, () => HttpResponse.json({ items: [], page: { limit: 50, next_cursor: null } })),
+    );
+    open("/pmo");
+    const box = await screen.findByTestId("pmo-export-site-S-001");
+    fireEvent.click(box);
+    expect(screen.getByTestId("pmo-export-selected")).toHaveTextContent("1");
+    fireEvent.click(screen.getByTestId("pmo-export-open"));
+    expect(await screen.findByTestId("pmo-export-dialog")).toBeInTheDocument();
+    expect(screen.getByTestId("pmo-export-start")).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("pmo-export-start"));
+    expect(await screen.findByTestId("pmo-export-job")).toBeInTheDocument();
+    expect(posted).toMatchObject({ site_id: "a0000000-0000-4000-8000-000000000001", format: "pdf" });
   });
 });

@@ -4,7 +4,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { problems } from '../common/problem';
 import { DbService } from '../db/db.service';
 import { BI_DATASET_SOURCE, BI_SINCE_RE, type BiColumn, type BiDatasetRead, type BiDatasetSource } from './bi-dataset-source';
-import { MaskedFieldsService, maskRun } from '../common/masked-fields.service';
+import { MaskedFieldsService, maskRun } from '../auth/masked-fields.service';
 import { applyQuery, metadataXml, ODataError, parseQuery, serviceDocument as serviceDocJson } from './odata';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
