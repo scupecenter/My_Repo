@@ -223,6 +223,11 @@ export class PmoFoundationController {
     return this.svc.metricValue(auth, key, scope, refDate);
   }
 
+  @Post("metrics/telecom/assess")
+  async telecomMetricsAssess(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.telecomMetricsAssess(auth, body);
+  }
+
   @Post("metrics/compute")
   async metricsCompute(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.svc.metricsCompute(auth, body);

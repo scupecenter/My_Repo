@@ -2,6 +2,8 @@ import { AiDesign48Connect } from '@/pages/AiDesign48Connect';
 import { AiDesign48Foundation } from '@/pages/AiDesign48Foundation';
 import { AiDesign48Ask29 } from '@/pages/AiDesign48Ask29';
 import { DESIGN48_FOUNDATION_ROUTE } from '@/api/aiDesign48Foundation';
+import { AiDesign48Domain } from '@/pages/AiDesign48Domain';
+import { Pmo14Page } from '@/pages/Pmo14Page';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -37,6 +39,7 @@ import { AiSearch14 } from '@/pages/AiSearch14';
 import { AiPlcDraftAsk } from '@/pages/AiPlcDraftAsk';
 import { Pmo } from '@/pages/Pmo';
 import { EnginesHubPage } from '@/pages/EnginesHubPage';
+import { PmoInitiation } from '@/pages/PmoInitiation';
 import { PmoDashboard } from '@/pages/PmoDashboard';
 import { PmoProjectSites } from '@/pages/PmoProjectSites';
 import { PmoRegionSites } from '@/pages/PmoRegionSites';
@@ -45,6 +48,10 @@ import { ProjectPicker } from '@/pages/ProjectPicker';
 import { PmoBenefits } from '@/pages/PmoBenefits';
 import { PmoBenefitsComplete } from '@/pages/PmoBenefitsComplete';
 import { PmoGates } from '@/pages/PmoGates';
+import { PlcSurfaces15 } from '@/pages/PlcSurfaces15';
+import { PmoPlcAutomation } from '@/pages/PmoPlcAutomation';
+import { PlcCreation22 } from '@/pages/PlcCreation22';
+import { PlcFoundation28 } from '@/pages/PlcFoundation28';
 import { SharedDashboard } from '@/pages/SharedDashboard';
 import { ManualItems } from '@/pages/ManualItems';
 import { ChangePassword } from '@/pages/ChangePassword';
@@ -206,6 +213,8 @@ function staffRoutes() {
         <Route path="guide" element={<Guide />} />
             <Route path="ai/design48/connect" element={<AiDesign48Connect />} />
             <Route path={DESIGN48_FOUNDATION_ROUTE.slice(1)} element={<AiDesign48Foundation />} />
+            <Route path="ai/design48/domain" element={<AiDesign48Domain />} />
+            <Route path="ai/design48/pmo14" element={<Pmo14Page />} />
         <Route path="wiki" element={<Wiki />} />
         <Route path="wiki/:id" element={<Wiki />} />
         <Route path="my-work" element={<MyWork />} />
@@ -239,6 +248,7 @@ function staffRoutes() {
         <Route path="ask/shared/:token" element={<Ask />} />
         <Route path="pmo" element={<Pmo />} />
         <Route path="settings/engines-hub" element={<EnginesHubPage />} />
+        <Route path="pmo/initiation" element={<PmoInitiation />} />
         <Route path="pmo/foundation" element={<PmoDashboard />} />
         <Route path="pmo/projects/:projectId" element={<PmoProjectSites />} />
         <Route path="pmo/regions/:regionId" element={<PmoRegionSites />} />
@@ -247,6 +257,10 @@ function staffRoutes() {
         <Route path="pmo/benefits" element={<PmoBenefits />} />
         <Route path="pmo/benefits/complete" element={<PmoBenefitsComplete />} />
         <Route path="pmo/gates" element={<PmoGates />} />
+        <Route path="pmo/plc-surfaces" element={<PlcSurfaces15 />} />
+        <Route path="pmo/plc-automation" element={<PmoPlcAutomation />} />
+        <Route path="pmo/plc-creation" element={<PlcCreation22 />} />
+        <Route path="pmo/plc-foundation" element={<PlcFoundation28 />} />
         <Route path="dashboard/shared/:token" element={<SharedDashboard />} />
         <Route path="dashboard/manual-items" element={<ManualItems />} />
         <Route path="sites" element={<Sites />} />

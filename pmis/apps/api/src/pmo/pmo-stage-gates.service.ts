@@ -7,7 +7,7 @@ import { StepUpService } from '../auth/step-up.service';
 import { parseIfMatch } from '../common/etag';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { GATE_ASSURANCE_SETTINGS } from './gate-assurance.rules';
+import { GATE_ASSURANCE_SETTINGS, assuranceCoverage, assuranceErrors, decisionErrors, evidencePackCheck, gateAnalytics } from './gate-assurance.rules';
 
 const uuid = z.string().uuid();
 const subjectKind = z.enum(['project', 'site']);
@@ -151,6 +151,38 @@ export class PmoStageGatesService {
     const k = parse(subjectKind, kind);
     const s = parse(uuid, id);
     return this.call(Prisma.sql`SELECT pmo_maturity_json(${k}::text, ${s}::uuid) AS j`);
+  }
+
+  /** Gate assurance / decision register / evidence pack assess (11620, compute-only):
+   * independent-assurer checks, assurance coverage, unified decision shape errors, gate
+   * analytics and evidence-pack completeness over caller-supplied records; writes nothing. */
+  gateAssuranceAssess(raw: unknown) {
+    const b = parse(z.object({
+      assurance: z.array(z.object({ gate_key: z.string().min(1).max(80), criterion_key: z.string().min(1).max(80),
+        submitted_by: z.string().min(1).max(120), assured_by: z.string().min(1).max(120).nullable(),
+        assured_at: z.string().max(40).nullable(),
+        outcome: z.enum(['assured', 'assured_with_conditions', 'not_assured']).nullable(),
+        conditions: z.string().max(2000).nullable() }).strict()).max(1000).optional(),
+      decisions: z.array(z.object({ id: z.string().min(1).max(120),
+        kind: z.enum(['gate', 'waiver', 'reprioritization', 'investment', 'other']),
+        subject_key: z.string().min(1).max(120), decided_by: z.string().max(120),
+        decided_at: z.string().max(40),
+        outcome: z.enum(['approved', 'approved_with_conditions', 'rejected', 'deferred']),
+        rationale: z.string().max(4000), evidence_links: z.array(z.string().min(1).max(500)).max(100),
+        conditions: z.string().max(2000).nullable() }).strict()).max(1000).optional(),
+      evidence: z.array(z.object({ key: z.string().min(1).max(120), required: z.boolean(),
+        present: z.boolean(), hash: z.string().max(200).nullable() }).strict()).max(1000).optional(),
+      today: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    }).strict(), raw);
+    const today = b.today ?? new Date().toISOString().slice(0, 10);
+    return {
+      settings: GATE_ASSURANCE_SETTINGS,
+      ...(b.assurance ? { assurance_errors: b.assurance.map((r) => ({ criterion_key: r.criterion_key, errors: assuranceErrors(r) })),
+        assurance_coverage: assuranceCoverage(b.assurance, today) } : {}),
+      ...(b.decisions ? { decision_errors: b.decisions.map((d) => ({ id: d.id, errors: decisionErrors(d) })),
+        gate_analytics: gateAnalytics(b.decisions) } : {}),
+      ...(b.evidence ? { evidence_pack: evidencePackCheck(b.evidence) } : {}),
+    };
   }
 
   assessMaturity(raw: unknown) {

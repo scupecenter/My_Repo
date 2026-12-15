@@ -30,13 +30,17 @@ export const portfolioPutSchema = z
   })
   .strict();
 
+// Activation contract (12085): creation is always a draft, server-side.
+// status "active" (or any non-draft state) at creation is refused here and
+// again by the projects trigger; activation is the separate initiation
+// decision (plc22_initiation_activate), never a create/edit field.
 export const projectCreateSchema = z
   .object({
     reason,
     code: projectCode,
     name_en: nameEn,
     name_ar: nameAr,
-    status: z.enum(["draft", "active", "on_hold", "terminated", "complete"]).optional(),
+    status: z.literal("draft").optional(),
     portfolio_id: uuidSchema.nullable().optional(),
   })
   .strict();
@@ -56,7 +60,7 @@ export const portfolioMemberSchema = z
   .object({
     reason,
     user_id: uuidSchema,
-    level: z.enum(["executive", "pmo", "delivery", "operator"]),
+    level: z.enum(["executive", "pmo", "delivery", "operator", "viewer"]),
   })
   .strict();
 
