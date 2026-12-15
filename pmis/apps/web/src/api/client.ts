@@ -1,4 +1,4 @@
-import { diffLeaves, type Change } from '@/lib/changeDiff';
+import { diffLeaves, type Change } from './changeDiff';
 import type { Problem } from './types';
 
 export const API_BASE: string = import.meta.env.VITE_API_BASE_URL ?? '/api/v1';

@@ -1,6 +1,6 @@
 import { useMe } from '@/api/hooks';
 import { useUpdateMyProfile } from '@/api/profile';
-import { PIN_MAX } from '@/lib/pinKeys';
+import { PIN_MAX } from './pinKeys';
 import { sanitizeUiNav } from '@/lib/sidebarPrefs';
 
 /** The personal pin list of the profile (ui_prefs.sidebar.pins): read it and write the whole list back. One list for menu items, records, views and so on. */

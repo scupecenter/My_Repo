@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useUiFeatures, type UiFeatures } from './uiFeatures';
-import { disableFieldWorker, enableFieldWorker } from '@/lib/fieldPwa';
+import { disableFieldWorker, enableFieldWorker } from './fieldWorker';
 
 /** Contract 0.15.340 (migration 0411): Field mode, a section of the interface features (Settings > Screens > Field mode). Off by default. */
 export type UiFieldPwa = UiFeatures['field_pwa'];
