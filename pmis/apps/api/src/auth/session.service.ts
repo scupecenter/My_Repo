@@ -7,6 +7,7 @@ import type { Request, Response } from 'express';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
 import type { AuthMethod, SessionRow, UserRow, UserStatus } from './auth.types';
+import { ProblemException } from '../common/problem';
 
 export const COOKIE_NAME = 'sham_session';
 export const LEGACY_COOKIE_NAME = 'pmis_session';
@@ -69,6 +70,12 @@ export class SessionService {
     const csrf = randomBytes(32).toString('base64url');
     const ipValue = ip && isIP(ip) ? ip : null;
     const ua = userAgent ? userAgent.slice(0, 400) : null;
+    // 10860: an expired trial set to block sign-in refuses every new session (local, two-factor, passkey,
+    // device code, enrolment, SSO) at this one door; a System Admin is exempt inside the function.
+    const trial = await this.db.tx.$queryRaw<{ b: string }[]>(Prisma.sql`SELECT client_trial_enforcement(${userId}::uuid) AS b`);
+    if (trial[0]?.b === 'block_signin') {
+      throw new ProblemException(403, 'trial_expired', { detail: 'The trial period has ended. A System Admin can still sign in.' });
+    }
     // auth_session_create (migration 0014) checks the account and the recent password check, and sets the 12-hour limit.
     const rows = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`
       SELECT auth_session_create(${userId}::uuid, ${sha256Hex(token)}, ${method}::"AuthMethod", ${csrf}, ${ipValue}::inet, ${ua})::text AS id`);

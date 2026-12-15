@@ -64,7 +64,7 @@ describe('Client Setup (10860)', () => {
     const a = await read(admin);
     expect(a.status).toBe(200);
     expect(a.body.branding.enabled).toBe(false);
-    expect(a.body.branding.client_name.length).toBeGreaterThan(1); // one branding source: ui.product_name
+    expect(a.body.branding.client_name).toBe(''); // the client name is separate from ui.product_name
     expect(a.body.trial).toMatchObject({ enabled: false, status: 'disabled', duration_days: 30 });
     expect(a.body.can_edit).toBe(true);
     const p = await read(plain);
@@ -102,9 +102,9 @@ describe('Client Setup (10860)', () => {
     const audits = await q<{ after: any }>(db, `SELECT after FROM audit_log WHERE action = 'client_branding_update' AND entity_id = 'client.branding' ORDER BY id DESC LIMIT 1`);
     expect(audits[0]?.after).toMatchObject({ enabled: true, client_name: 'Acme Telecom' });
     const stored = await q<{ v: any }>(db, `SELECT value AS v FROM settings WHERE key = 'client.branding'`);
-    expect(stored[0]?.v.client_name).toBeUndefined(); // the name lives only in ui.product_name
+    expect(stored[0]?.v.client_name).toBe('Acme Telecom'); // stored separately in client.branding
     const pname = await q<{ v: any }>(db, `SELECT value AS v FROM settings WHERE key = 'ui.product_name'`);
-    expect(pname[0]?.v.name).toBe('Acme Telecom');
+    expect(pname[0]?.v.name).not.toBe('Acme Telecom'); // branding never rewrites the product name
     const off = await putBranding(admin, { ...BRANDING_OFF, reason: REASON }, `"${res.body.branding.version}"`);
     expect(off.status).toBe(200);
     expect(off.body.branding.enabled).toBe(false);
@@ -130,7 +130,7 @@ describe('Client Setup (10860)', () => {
   it('the public branding read serves nothing while show_on_login is off; the signed-in read still carries it', async () => {
     const cur = (await read(admin)).body;
     const body = {
-      ...BRANDING_OFF, enabled: true, client_name: 'Acme Telecom', show_on_login: false,
+      ...BRANDING_OFF, enabled: true, client_name: 'Acme Telecom', short_name: 'Acme', show_on_login: false,
       footer_text: 'Acme footer', support_email: 'support@acme.example', website: 'https://acme.example', reason: REASON,
     };
     const res = await putBranding(admin, body, `"${cur.branding.version}"`);
@@ -145,8 +145,16 @@ describe('Client Setup (10860)', () => {
     const signedIn = await read(plain);
     expect(signedIn.status).toBe(200);
     expect(signedIn.body.branding).toMatchObject({ enabled: true, show_on_login: false, support_email: 'support@acme.example' });
+    // show_in_emails is on: the fingerprint closes outbound email; show_on_login off does not hide it there.
+    const foot = await q<{ f: string }>(db, `SELECT client_branding_email_footer() AS f`);
+    expect(foot[0]?.f).toContain('Acme Telecom');
+    expect(foot[0]?.f).toContain('Acme footer');
+    expect(foot[0]?.f).toContain('support@acme.example');
+    expect(foot[0]?.f).toContain('https://acme.example');
     const off = await putBranding(admin, { ...BRANDING_OFF, reason: REASON }, `"${res.body.branding.version}"`);
     expect(off.status).toBe(200);
+    const footOff = await q<{ f: string }>(db, `SELECT client_branding_email_footer() AS f`);
+    expect(footOff[0]?.f).toBe('');
   });
 
   it('visible_to admins is enforced server-side: a plain user gets the redacted trial, the admin the real one', async () => {
@@ -193,6 +201,30 @@ describe('Client Setup (10860)', () => {
     expect((await putFooter(admin, { ...body, identifier: 'Other' }, `"${cur.version}"`)).status).toBe(422);
     expect((await putFooter(admin, { ...body, year: 2000 }, `"${cur.version}"`)).status).toBe(422);
     expect((await putFooter(admin, { ...body, links: { ...FOOTER_DEFAULT.links, privacy: { ...FOOTER_LINK, url: 'http://example.com/privacy' } } }, `"${cur.version}"`)).status).toBe(422);
+    expect((await putFooter(admin, { ...body, effective_date: '2026-02-30' }, `"${cur.version}"`)).status).toBe(422); // not a real calendar date
+  });
+
+  it('an expired trial enforces read_only then block_signin for non-admins; the admin stays exempt', async () => {
+    const past = new Date(Date.now() - 2 * 86400_000).toISOString();
+    let cur = (await read(admin)).body;
+    const ro = await putTrial(admin, { ...TRIAL_OFF, enabled: true, duration_days: 1, started_at: past, expiry_behaviour: 'read_only', reason: REASON }, `"${cur.trial.version}"`);
+    expect(ro.status).toBe(200);
+    expect(ro.body.trial.status).toBe('expired');
+    expect((await read(plain)).status).toBe(200); // reads still work
+    const write = await putBranding(plain, { ...BRANDING_OFF, reason: REASON }, `"${cur.branding.version}"`);
+    expect(write.status).toBe(403);
+    expect(write.body.code).toBe('trial_read_only');
+    const block = await putTrial(admin, { ...TRIAL_OFF, enabled: true, duration_days: 1, started_at: past, expiry_behaviour: 'block_signin', reason: REASON }, `"${ro.body.trial.version}"`);
+    expect(block.status).toBe(200); // the admin can always reach and change the setting
+    const denied = await read(plain);
+    expect(denied.status).toBe(403);
+    expect(denied.body.code).toBe('trial_expired');
+    expect((await plain.api.call('get', '/settings/client-setup/trial/status')).status).toBe(200);
+    expect((await read(admin)).status).toBe(200);
+    cur = (await read(admin)).body;
+    const off = await putTrial(admin, { ...TRIAL_OFF, reason: REASON }, `"${cur.trial.version}"`);
+    expect(off.status).toBe(200);
+    expect((await read(plain)).status).toBe(200);
   });
 
   it('saves footer entity, custom text, external link, and hidden link with audit; public read excludes hidden links', async () => {

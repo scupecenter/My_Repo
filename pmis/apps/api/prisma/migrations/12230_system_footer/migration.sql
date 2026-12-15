@@ -94,7 +94,15 @@ BEGIN
     IF contact_url <> '' AND contact_url !~ '^https://[^[:space:]]+$' THEN PERFORM public.wfe_err1('/contact_url', 'invalid', 'Use an https contact address.'); END IF;
     IF char_length(jur_en) > 120 OR jur_en ~ '[[:cntrl:]]' THEN PERFORM public.wfe_err1('/jurisdiction_en', 'invalid', 'Use 120 characters at most.'); END IF;
     IF char_length(jur_ar) > 120 OR jur_ar ~ '[[:cntrl:]]' THEN PERFORM public.wfe_err1('/jurisdiction_ar', 'invalid', 'Use 120 characters at most.'); END IF;
-    IF eff <> '' AND eff !~ '^\d{4}-\d{2}-\d{2}$' THEN PERFORM public.wfe_err1('/effective_date', 'invalid', 'Use a date like 2026-12-15.'); END IF;
+    IF eff <> '' THEN
+      BEGIN
+        IF eff !~ '^\d{4}-\d{2}-\d{2}$' OR extract(year FROM eff::date) NOT BETWEEN 2000 AND 2100 THEN
+          PERFORM public.wfe_err1('/effective_date', 'invalid', 'Use a real date like 2026-12-15.');
+        END IF;
+      EXCEPTION WHEN others THEN
+        PERFORM public.wfe_err1('/effective_date', 'invalid', 'Use a real date like 2026-12-15.');
+      END;
+    END IF;
     IF jsonb_typeof(v -> 'show_on_login') <> 'boolean' OR jsonb_typeof(v -> 'show_in_settings') <> 'boolean' OR jsonb_typeof(v -> 'show_in_reports') <> 'boolean'
     THEN PERFORM public.wfe_err1('/show_on_login', 'invalid', 'Choose where the footer shows.'); END IF;
   ELSE
@@ -104,7 +112,12 @@ BEGIN
     contact_url := CASE WHEN contact_url ~ '^https://[^[:space:]]+$' THEN left(contact_url, 500) ELSE '' END;
     jur_en := CASE WHEN jur_en ~ '[[:cntrl:]]' THEN '' ELSE left(jur_en, 120) END;
     jur_ar := CASE WHEN jur_ar ~ '[[:cntrl:]]' THEN '' ELSE left(jur_ar, 120) END;
-    eff := CASE WHEN eff ~ '^\d{4}-\d{2}-\d{2}$' THEN eff ELSE '' END;
+    IF eff ~ '^\d{4}-\d{2}-\d{2}$' THEN
+      BEGIN
+        IF extract(year FROM eff::date) NOT BETWEEN 2000 AND 2100 THEN eff := ''; END IF;
+      EXCEPTION WHEN others THEN eff := '';
+      END;
+    ELSE eff := ''; END IF;
   END IF;
 
   FOREACH k IN ARRAY ARRAY['terms','privacy','security','support','documentation','status','cookies','do_not_share'] LOOP

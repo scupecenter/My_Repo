@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { SYSTEM_FOOTER_LINK_KEYS, useSystemFooterPublic, type SystemFooterLinkKey } from '@/api/clientSetup';
+import { SYSTEM_FOOTER_LINK_KEYS, useSystemFooterPublic, type ClientBrandingPublic, type SystemFooterLinkKey } from '@/api/clientSetup';
+import { brandingOn, type BrandingSurface } from '@/lib/clientBranding';
 import { defaultSystemFooter, footerLinkHref, safeFooterUrl, systemFooterNotice } from '@/lib/systemFooter';
 
 type SystemFooterSurface = 'login' | 'settings' | 'reports';
@@ -13,6 +14,9 @@ type SystemFooterSurface = 'login' | 'settings' | 'reports';
 export function SystemFooter({ surface, compact = false }: { surface: SystemFooterSurface; compact?: boolean }) {
   const { t, i18n } = useTranslation();
   const q = useSystemFooterPublic();
+  // No flash: nothing renders until the real footer settings arrive (a hidden surface or hidden link must
+  // never appear for a moment); only a failed read falls back to the standard footer.
+  if (!q.data && !q.isError) return <footer aria-hidden data-testid="system-footer-loading" className={compact ? 'min-h-4' : 'min-h-10'} />;
   const data = q.data ?? defaultSystemFooter();
   const ar = i18n.language === 'ar';
   const shown = surface === 'login' ? data.show_on_login : surface === 'settings' ? data.show_in_settings : data.show_in_reports;
@@ -43,5 +47,29 @@ export function SystemFooter({ surface, compact = false }: { surface: SystemFoot
         </p>
       )}
     </footer>
+  );
+}
+
+/**
+ * 10860: the client fingerprint line of one surface — short name, footer text, support email and website —
+ * shown only while branding is on and that surface is switched on. The client name itself is the wordmark
+ * (useProductNameText); this line carries the rest of the fingerprint beside the standard footer.
+ */
+export function ClientBrandingLine({ branding, surface, compact = false }: {
+  branding: ClientBrandingPublic | null | undefined; surface: BrandingSurface; compact?: boolean;
+}) {
+  if (!brandingOn(branding, surface)) return null;
+  const b = branding!;
+  const website = b.website && /^https?:\/\/[^\s]+$/.test(b.website) ? b.website : '';
+  const parts = [b.short_name, b.footer_text].map((x) => x?.trim()).filter(Boolean);
+  if (!parts.length && !b.support_email && !website) return null;
+  return (
+    <p className={`flex flex-wrap items-center justify-center gap-x-3 gap-y-1 ${compact ? 'text-xs' : 'text-xs text-faint'}`}
+      data-testid="client-branding-line" data-surface={surface}
+      style={b.accent_color ? { borderTop: '2px solid var(--client-accent, currentColor)', paddingTop: 4 } : undefined}>
+      {parts.map((x, i) => <span key={i} className="font-semibold">{x}</span>)}
+      {b.support_email && <a className="font-semibold text-link hover:underline" href={`mailto:${b.support_email}`}>{b.support_email}</a>}
+      {website && <a className="font-semibold text-link hover:underline" href={website} target="_blank" rel="noopener noreferrer">{website}</a>}
+    </p>
   );
 }

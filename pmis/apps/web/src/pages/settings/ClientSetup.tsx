@@ -110,7 +110,7 @@ export function ClientBrandingSettings() {
         </div>
         <div className="flex items-center gap-2 px-3 py-2 text-sm">
           <span className="rounded px-2 py-0.5 font-semibold" style={{ background: v.accent_color || undefined, color: v.accent_color ? '#fff' : undefined }}>{t('clientSetup.preview_action')}</span>
-          <span className="text-mute">{v.footer_text}</span>
+          <span className="text-mute">{[v.short_name, v.footer_text, v.support_email, v.website].filter(Boolean).join(' · ')}</span>
         </div>
       </div>
       {updated_at && <p className="text-xs text-mute">{t('clientSetup.updated', { when: fmtDateTime(updated_at, i18n.language), who: updated_by?.display_name ?? '' })}</p>}

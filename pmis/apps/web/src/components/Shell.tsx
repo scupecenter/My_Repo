@@ -61,7 +61,8 @@ import { PullToRefresh } from './PullToRefresh';
 import { SIDEBAR_DEFAULT, SIDEBAR_MAX, SIDEBAR_MIN, SidebarBody, SidebarSplitter } from './Sidebar';
 import { useProductNameText } from '@/lib/useProductName';
 import { useClientSetup, useClientTrialStatus } from '@/api/clientSetup';
-import { applyClientBranding } from '@/lib/clientBranding';
+import { applyClientBranding, brandingOn } from '@/lib/clientBranding';
+import { ClientBrandingLine } from './SystemFooter';
 import { useToast } from './Toast';
 
 export { NAV };
@@ -144,7 +145,7 @@ function ShellFrame() {
   // Signed-in read: the public door is gated on show_on_login and must not decide the in-app fingerprint.
   const clientSetup = useClientSetup();
   const clientBranding = clientSetup.data?.branding;
-  useEffect(() => { applyClientBranding(clientBranding); }, [clientBranding]);
+  useEffect(() => { applyClientBranding(clientBranding, 'app'); }, [clientBranding]);
   // 0.15.849 (B-025): the recent-records cap follows the ui.features setting (records.recent_max).
   const recentMax = useUiFeatures().records?.recent_max;
   useEffect(() => { if (recentMax) setRecentRecordsMax(recentMax); }, [recentMax]);
@@ -157,9 +158,12 @@ function ShellFrame() {
     if (ident.data) storePref(LOGO_KEY, ident.data.logo?.enabled ? { version: ident.data.logo.version } : null);
   }, [ident.data]);
   const logo: { version: number } | null = ident.data ? (ident.data.logo?.enabled ? { version: ident.data.logo.version } : null) : loadPref(LOGO_KEY, null);
+  const appBranding = brandingOn(clientBranding, 'app');
   const brandMark = logo
     ? <img src={`${API_BASE}/ui/assets/logo?v=${logo.version}`} alt="" data-testid="sidebar-logo" className="primer-shell-brand-mark h-8 w-8 shrink-0 object-contain" />
-    : <span className="primer-shell-brand-mark grid h-8 w-8 shrink-0 place-items-center bg-accent text-accentInk">G</span>;
+    : <span className="primer-shell-brand-mark grid h-8 w-8 shrink-0 place-items-center bg-accent text-accentInk"
+        style={appBranding && clientBranding?.primary_color ? { background: 'var(--client-primary)', color: '#fff', boxShadow: 'inset 0 -3px 0 var(--client-accent, transparent)' } : undefined}>
+        {appBranding && clientBranding?.short_name ? clientBranding.short_name.slice(0, 2) : 'G'}</span>;
   useEffect(() => { if (userAppearance) applyAppearance(userAppearance); }, [userAppearance]);
 
   // 0242 (proposal item 4): the personal sidebar of the profile. The pins of a browser that had them only locally
@@ -264,7 +268,8 @@ function ShellFrame() {
   const view = siteSub?.get('view') ?? null;
   const groupFirst = current ? sideItems.find((i) => i.group === current.group) : undefined;
   const brand = (
-    <div className="primer-shell-brand flex items-center gap-2 px-4 py-3 font-bold">
+    <div className="primer-shell-brand flex items-center gap-2 px-4 py-3 font-bold"
+      style={appBranding && clientBranding?.accent_color ? { boxShadow: 'inset 0 -3px 0 var(--client-accent)' } : undefined}>
       {brandMark}{!rail && product}
       {!rail && <button className="btn ms-auto hidden min-h-8 min-w-8 md:inline-flex" data-testid="sidebar-pin" aria-pressed={!auto} aria-label={t(auto ? 'nav.pin_menu' : 'nav.autohide_menu')} title={t(auto ? 'nav.pin_menu' : 'nav.autohide_menu')} onClick={togglePin}>{auto ? <PinOff size={16} aria-hidden /> : <Pin size={16} aria-hidden />}</button>}
     </div>
@@ -303,6 +308,7 @@ function ShellFrame() {
         {brand}
         <SidebarBody items={sideItems} compact={rail} unread={unread} alerts={alerts} counts={counts} activeKey={activeKey} side={side} onPinsChange={savePins} />
         {/* the sample-data label only in the pure mock build (P0 of the 2026-11-17 audit: it also showed against the real server) */}
+        {!rail && <div className="border-t border-line px-4 py-3"><ClientBrandingLine branding={clientBranding} surface="app" /></div>}
         {!rail && import.meta.env.VITE_USE_MOCKS === 'true' && !HYBRID && <div className="border-t border-line px-4 py-3 text-xs text-faint">Synthetic data</div>}
         {!rail && <SidebarSplitter width={width} onChange={resize} asideRef={asideRef} />}
       </aside>
@@ -316,6 +322,7 @@ function ShellFrame() {
               <button ref={closeRef} className="btn min-h-11 min-w-11" data-testid="drawer-close" aria-label={t('nav.close_menu')} onClick={() => setDrawer(false)}><X size={16} aria-hidden /></button>
             </div>
             <SidebarBody items={sideItems} compact={false} unread={unread} alerts={alerts} counts={counts} activeKey={activeKey} onNavigate={() => setDrawer(false)} side={side} onPinsChange={savePins} />
+            <div className="border-t border-line px-4 py-3"><ClientBrandingLine branding={clientBranding} surface="app" /></div>
             {!barOn && <AskNavEntry variant="drawer" />}
           </div>
         </div>

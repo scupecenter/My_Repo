@@ -10,10 +10,14 @@ nothing activates by itself.
 Set once at installation: client name, short name, primary and accent colours, footer text, support email, website, and
 the surfaces the client fingerprint shows on (sign-in page, app, reports/print, emails). The logo is the existing
 workspace logo of the identity (migration 0243), uploaded in this section or in Identity & themes; the design themes stay
-`ui.identity` (0130) and the product name stays `ui.product_name` (0920) — one coherent branding surface, no duplicate.
-Display layer only: the internal identifier never changes and is never shown to the client. While branding is on, the
-client name replaces the product name on the switched-on surfaces and the colours ride as CSS variables; the public read
-`GET /ui/public/client-branding` serves the fingerprint to the sign-in page.
+`ui.identity` (0130) and the product name stays `ui.product_name` (0920): the client name is stored separately in
+`client.branding` and is never written into the product name, so a surface switched off (or branding off) shows the
+product name again exactly as it was. Display layer only: the internal identifier never changes and is never shown to
+the client. While branding is on for a surface, the client name replaces the product name there, the colours ride as
+CSS variables consumed by the shell/sign-in brand marks and panel (and the print header in reports), and the short
+name, footer text, support email and website show in the fingerprint line of that surface; while `show_in_emails` is
+on the same fingerprint closes every outbound email (`client_branding_email_footer()` in the one mail worker). The
+public read `GET /ui/public/client-branding` serves the fingerprint to the sign-in page only while it may show there.
 
 ## Trial period (demo/trial)
 
@@ -21,7 +25,11 @@ Settings only, no separate system: enabled, duration in days (1–365), start (e
 demo data choice (none/sample/full, seeded at installation with the demo seed tool and recorded here), banner on/off,
 banner text, banner audience (everyone/admins), warning window, and expiry behaviour (notify only / read only / block
 sign-in). The derived status (disabled, not started, active, expiring, expired) with the end date and days left is read
-from `GET /settings/client-setup/trial/status` and shown as a banner while the trial runs or has expired.
+from `GET /settings/client-setup/trial/status` and shown as a banner while the trial runs or has expired. Expiry is
+enforced, not only stored (`client_trial_enforcement(user)`): `read_only` refuses writes (403 `trial_read_only`,
+except sign-out, the own password change, step-up and presence) and `block_signin` refuses new sessions at the one
+session door and existing sessions (403 `trial_expired`, except sign-out and the trial status read). A System Admin
+is always exempt, so the trial can always be extended or switched off.
 
 ## Doors and guards
 
@@ -55,7 +63,7 @@ information for cross-context behavioural advertising. The texts make no specifi
 responsible entity should review the final text before commercial reliance.
 
 Settings > Client Setup > **System footer** controls the responsible entity (Arabic/English), contact email and https
-address, jurisdiction, effective date, the three surfaces, each link's visibility, an optional external https address,
+address, jurisdiction, effective date (a real calendar date), the three surfaces, each link's visibility, an optional external https address,
 and optional bilingual title/body. Empty title/body uses the standard text; empty address uses the built-in page.
 Unsafe or non-https external addresses are refused in the API and database and ignored on read.
 

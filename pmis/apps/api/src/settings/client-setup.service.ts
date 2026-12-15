@@ -134,7 +134,7 @@ const brandingBody = z.object({
   show_in_emails: z.boolean(),
   footer_text: z.string().trim().max(200),
   support_email: z.union([z.literal(''), z.string().trim().email().max(120)]),
-  website: z.union([z.literal(''), z.string().trim().url().max(200)]),
+  website: z.union([z.literal(''), z.string().trim().url().max(200).refine((v) => /^https?:\/\//.test(v), 'Use a website address starting with http:// or https://.')]),
   reason: z.string().trim().min(3).max(1000),
 }).strict();
 
@@ -170,7 +170,10 @@ const footerBody = z.object({
   contact_url: httpsUrl,
   jurisdiction_en: z.string().trim().max(120),
   jurisdiction_ar: z.string().trim().max(120),
-  effective_date: z.union([z.literal(''), z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/)]),
+  effective_date: z.union([z.literal(''), z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/).refine((v) => {
+    const d = new Date(`${v}T00:00:00Z`);
+    return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v && d.getUTCFullYear() >= 2000 && d.getUTCFullYear() <= 2100;
+  }, 'Use a real date like 2026-12-15.')]),
   show_on_login: z.boolean(),
   show_in_settings: z.boolean(),
   show_in_reports: z.boolean(),

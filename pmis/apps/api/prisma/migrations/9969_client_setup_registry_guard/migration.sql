@@ -17,14 +17,14 @@ SELECT set_config('app.region_ids', '*', true);
 INSERT INTO public.settings_registry
   (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
   ('client.branding', 'client_setup', 'object',
-   '{"enabled": false, "short_name": "", "primary_color": "", "accent_color": "", "show_on_login": true, "show_in_app": true, "show_in_reports": true, "show_in_emails": true, "footer_text": "", "support_email": "", "website": ""}'::jsonb,
+   '{"enabled": false, "client_name": "", "short_name": "", "primary_color": "", "accent_color": "", "show_on_login": true, "show_in_app": true, "show_in_reports": true, "show_in_emails": true, "footer_text": "", "support_email": "", "website": ""}'::jsonb,
    'admin_set_client_branding', '/settings/client-setup/branding',
    'Client branding (white-label) of Settings > Client Setup: client name, colours and the surfaces the client fingerprint shows on. Off by default.',
    'client setup registry guard (9969): key seeded by migration 10860, declared with its seed default', now(), ARRAY['global'],
-   '{"required_keys":["enabled","short_name","primary_color","accent_color","show_on_login","show_in_app","show_in_reports","show_in_emails","footer_text","support_email","website"]}'::jsonb,
+   '{"required_keys":["enabled","client_name","short_name","primary_color","accent_color","show_on_login","show_in_app","show_in_reports","show_in_emails","footer_text","support_email","website"]}'::jsonb,
    '{"control":"json","section":"client-setup/branding","label_en":"Client branding","label_ar":"بصمة العميل","order":100}'::jsonb,
    '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb,
-   '[{"surface":"web","route":"/admin/settings/client-setup/branding","en":"Client branding settings","ar":"إعدادات بصمة العميل"},{"surface":"web","route":"/login","en":"Sign-in client fingerprint","ar":"بصمة العميل في صفحة الدخول"}]'::jsonb),
+   '[{"surface":"web","route":"/admin/settings/client-setup/branding","en":"Client branding settings","ar":"إعدادات بصمة العميل"},{"surface":"web","route":"/login","en":"Sign-in client fingerprint","ar":"بصمة العميل في صفحة الدخول"},{"surface":"web","route":"/","en":"In-app client fingerprint","ar":"بصمة العميل داخل التطبيق"},{"surface":"web","route":"/reports","en":"Reports client fingerprint","ar":"بصمة العميل في التقارير"},{"surface":"email","route":"mail","en":"Email client fingerprint","ar":"بصمة العميل في البريد"}]'::jsonb),
   ('client.trial', 'client_setup', 'object',
    '{"enabled": false, "duration_days": 30, "started_at": null, "demo_data": "none", "demo_seeded_at": null, "show_banner": true, "banner_text": "", "warn_days": 7, "expiry_behaviour": "notify_only", "visible_to": "all"}'::jsonb,
    'admin_set_client_trial', '/settings/client-setup/trial',

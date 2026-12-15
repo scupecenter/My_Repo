@@ -214,13 +214,16 @@ export class AuthService {
     if (ok) {
       const paused = await this.db.client.$transaction(async (tx) => {
         await applyContext(tx, { ...ctx, userId: row.user_id });
-        const b = await tx.$queryRaw<{ b: boolean }[]>`SELECT signin_block_refused() AS b`;
-        return b[0]?.b === true;
+        const b = await tx.$queryRaw<{ b: boolean; t: string }[]>`SELECT signin_block_refused() AS b, client_trial_enforcement(${row.user_id}::uuid) AS t`;
+        return b[0]?.b === true ? 'paused' : b[0]?.t === 'block_signin' ? 'trial' : '';
       });
       if (paused) {
-        await this.syslog.write('warn', 'local_sign_in_paused', { identifier_hmac: masked, ip }, row.user_id, requestId);
-        await this.securityLog.write({ event: 'sign_in_failed', outcome: 'failure', userId: row.user_id, identifier, ctx, detail: { reason: 'sign_in_paused' } });
-        throw problems.forbidden('sign_in_paused', 'Sign-ins are paused for maintenance. A System Admin can still sign in.');
+        const trial = paused === 'trial';
+        await this.syslog.write('warn', trial ? 'local_sign_in_trial_expired' : 'local_sign_in_paused', { identifier_hmac: masked, ip }, row.user_id, requestId);
+        await this.securityLog.write({ event: 'sign_in_failed', outcome: 'failure', userId: row.user_id, identifier, ctx, detail: { reason: trial ? 'trial_expired' : 'sign_in_paused' } });
+        throw trial
+          ? problems.forbidden('trial_expired', 'The trial period has ended. A System Admin can still sign in.')
+          : problems.forbidden('sign_in_paused', 'Sign-ins are paused for maintenance. A System Admin can still sign in.');
       }
     }
 
