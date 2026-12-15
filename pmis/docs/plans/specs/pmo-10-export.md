@@ -1,6 +1,6 @@
 # PMO-10: export (site PDF package + bulk export)
 
-Status: merged on main (#3866, migration 9630; settings screen 9957). The formats and the PDF engine already exist (see below); this item adds the PMO export package and the bulk-export rules on top of them.
+Status: merged on main (#3866, migration 9630; settings registry 9959). The formats and the PDF engine already exist (see below); this item adds the PMO export package and the bulk-export rules on top of them.
 
 ## What it is
 

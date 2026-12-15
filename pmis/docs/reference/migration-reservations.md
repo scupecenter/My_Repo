@@ -279,6 +279,7 @@ historical exceptions so the gate can run on any tree.
 | 9956 | quality_capa_ui_features_guard | #3719 (renumbered from 9951, settings_registry_ai_reader keeper) |
 | 9957 | attendance_field_link | #3030 |
 | 9958 | pmo_value_control_registry_guard | #3915 (renumbered from 9948 on 2026-12-15) |
+| 9959 | settings_registry_pmo_exports | #3866 (renumbered from 9957, attendance_field_link keeper) |
 | 10810 | report_designs | #3962/#4015 |
 | 10900 | engine_unification_g | #2145 |
 | 10946 | launch_scenario_pack | #3873 |
