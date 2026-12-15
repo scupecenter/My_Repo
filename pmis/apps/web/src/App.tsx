@@ -1,5 +1,6 @@
 import { AiDesign48Connect } from '@/pages/AiDesign48Connect';
 import { AiDesign48Foundation } from '@/pages/AiDesign48Foundation';
+import { AiDesign48Ask29 } from '@/pages/AiDesign48Ask29';
 import { DESIGN48_FOUNDATION_ROUTE } from '@/api/aiDesign48Foundation';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, type ReactNode } from 'react';
@@ -190,6 +191,7 @@ function staffRoutes() {
     <Routes>
       <Route element={<Shell />}>
         <Route index element={<Home />} />
+        <Route path="ai/design48/ask29" element={<AiDesign48Ask29 />} />
         {changePasswordRoute}
         <Route path="profile" element={<Profile />} />
         <Route path="whats-new" element={<WhatsNew />} />
