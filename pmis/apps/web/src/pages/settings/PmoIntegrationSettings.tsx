@@ -47,46 +47,38 @@ export function PmoIntegrationSettings() {
       )}
 
       <h3 className="font-semibold">{t('pmoIntegration.connectors')}</h3>
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead><tr className="text-start"><th className="text-start">{t('pmoIntegration.col_connector')}</th><th className="text-start">{t('pmoIntegration.col_source')}</th><th className="text-start">{t('pmoIntegration.col_state')}</th><th className="text-start">{t('pmoIntegration.col_health')}</th><th className="text-start">{t('pmoIntegration.col_error')}</th></tr></thead>
-          <tbody>
-            {connectors.map((c) => (
-              <tr key={c.key} data-testid={`pmo-connector-${c.key}`}>
-                <td className="font-semibold">{c.display_name_en}</td>
-                <td>{c.source_ref ?? (c.source_pr ? `#${c.source_pr}` : '-')}</td>
-                <td>{statusLabel(c.state)}</td>
-                <td>{statusLabel(c.health)}</td>
-                <td>{c.error_code ? `${c.error_code}: ${c.error_message ?? ''}` : '-'}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <div className="overflow-x-auto text-sm" role="table" aria-label={t('pmoIntegration.connectors')}>
+        <div className="grid grid-cols-5 gap-2 font-semibold" role="row"><span>{t('pmoIntegration.col_connector')}</span><span>{t('pmoIntegration.col_source')}</span><span>{t('pmoIntegration.col_state')}</span><span>{t('pmoIntegration.col_health')}</span><span>{t('pmoIntegration.col_error')}</span></div>
+        {connectors.map((c) => (
+          <div key={c.key} data-testid={`pmo-connector-${c.key}`} className="grid grid-cols-5 gap-2" role="row">
+            <span className="font-semibold">{c.display_name_en}</span>
+            <span>{c.source_ref ?? (c.source_pr ? `#${c.source_pr}` : '-')}</span>
+            <span>{statusLabel(c.state)}</span>
+            <span>{statusLabel(c.health)}</span>
+            <span>{c.error_code ? `${c.error_code}: ${c.error_message ?? ''}` : '-'}</span>
+          </div>
+        ))}
       </div>
 
       <h3 className="font-semibold">{t('pmoIntegration.wiring')}</h3>
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead><tr className="text-start"><th className="text-start">{t('pmoIntegration.col_module')}</th><th className="text-start">{t('pmoIntegration.col_pr')}</th><th className="text-start">{t('pmoIntegration.col_status')}</th><th className="text-start">{t('pmoIntegration.col_detail')}</th></tr></thead>
-          <tbody>
-            {wiring.modules.map((m) => (
-              <tr key={m.key} data-testid={`pmo-module-${m.key}`}>
-                <td className="font-semibold">{m.title}</td>
-                <td>#{m.pr}</td>
-                <td>{statusLabel(m.status)}</td>
-                <td>{m.detail}</td>
-              </tr>
-            ))}
-            {wiring.links.map((l) => (
-              <tr key={l.key} data-testid={`pmo-link-${l.key}`}>
-                <td>{l.from} → {l.to}</td>
-                <td>-</td>
-                <td>{statusLabel(l.status)}</td>
-                <td>{l.via}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <div className="overflow-x-auto text-sm" role="table" aria-label={t('pmoIntegration.wiring')}>
+        <div className="grid grid-cols-4 gap-2 font-semibold" role="row"><span>{t('pmoIntegration.col_module')}</span><span>{t('pmoIntegration.col_pr')}</span><span>{t('pmoIntegration.col_status')}</span><span>{t('pmoIntegration.col_detail')}</span></div>
+        {wiring.modules.map((m) => (
+          <div key={m.key} data-testid={`pmo-module-${m.key}`} className="grid grid-cols-4 gap-2" role="row">
+            <span className="font-semibold">{m.title}</span>
+            <span>#{m.pr}</span>
+            <span>{statusLabel(m.status)}</span>
+            <span>{m.detail}</span>
+          </div>
+        ))}
+        {wiring.links.map((l) => (
+          <div key={l.key} data-testid={`pmo-link-${l.key}`} className="grid grid-cols-4 gap-2" role="row">
+            <span>{l.from} → {l.to}</span>
+            <span>-</span>
+            <span>{statusLabel(l.status)}</span>
+            <span>{l.via}</span>
+          </div>
+        ))}
       </div>
       <button className="btn" data-testid="pmo-integration-verify" disabled={verify.isPending} onClick={() => verify.mutate()}>{t('pmoIntegration.verify')}</button>
       {verify.isError && <p role="alert" className="text-xs text-lateInk">{errText(verify.error, t)}</p>}
