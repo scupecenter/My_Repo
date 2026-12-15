@@ -9,10 +9,10 @@ import { ProblemException, problems } from '../common/problem';
 import { oneParam, type Query } from '../common/query';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { limit as opsLimit } from '../ops/ops-limits';
+import { limit as opsLimit } from '../common/ops-limits';
 import { matchRanges } from './search-text';
 
-export const SEARCH_TYPES = ['sites', 'registers', 'documents', 'meetings', 'people', 'contractors', 'tasks', 'warehouse_items', 'snags', 'risks', 'issues', 'invoices', 'linked'] as const;
+export const SEARCH_TYPES = ['sites', 'registers', 'documents', 'meetings', 'people', 'contractors', 'tasks', 'warehouse_items', 'snags', 'risks', 'issues', 'invoices', 'linked', 'knowledge'] as const;
 /** Registers that get their own group (so their hits are not crowded out by the others); the generic `registers` group leaves them out. */
 const OWN_GROUP_REGISTERS = ['risks', 'issues', 'invoices'] as const;
 export type SearchType = (typeof SEARCH_TYPES)[number];
@@ -217,7 +217,7 @@ export class SearchService {
       const reach = regions === null ? Prisma.empty : Prisma.sql`AND (m.is_global OR m.region_id = ANY(${regions}::int[]))`;
       return tx.$queryRaw<Row[]>(Prisma.sql`SELECT m.id::text AS id, m.title, to_char(m.meeting_date, 'YYYY-MM-DD') AS subtitle,
           m.region_id, '/registers/meetings' AS href, (COUNT(*) OVER())::int AS total
-        FROM meetings m WHERE search_meeting_text(m.title) % ${norm} ${reach}
+        FROM (SELECT DISTINCT ON (r.entity_id) r.entity_id AS id, r.site_id, r.region_id, r.is_global, r.id AS register_record_id, r.data ->> 'title' AS title, NULLIF(r.data ->> 'meeting_date', '')::date AS meeting_date, r.data FROM register_records r WHERE r.register_key = 'meetings' AND r.state = 'approved' ORDER BY r.entity_id, r.version_no DESC) m WHERE search_meeting_text(m.title) % ${norm} ${reach}
         ORDER BY similarity(search_meeting_text(m.title), ${norm}) DESC, m.meeting_date DESC LIMIT ${limit}`);
     }
     if (type === 'people') {
@@ -277,6 +277,11 @@ export class SearchService {
           ${only ? Prisma.empty : Prisma.sql`AND r.register_key <> ALL(${[...OWN_GROUP_REGISTERS]}::text[])`}
         ORDER BY title LIMIT ${limit}`);
     }
+    if (type === 'knowledge') {
+      // Knowledge Base pages (2732): what the signed-in user may read is decided in the database (kb_can_read: module on, published, audience; editors also drafts).
+      const rows = await tx.$queryRaw<Row[]>(Prisma.sql`SELECT id, title, subtitle, region_id, href, total FROM kb_search_rows(${pattern}, ${limit}::int)`);
+      return rows.length === 0 ? null : rows;
+    }
     if (type === 'linked') {
       // Link-aware search: records that point (through a Settings > Register links field, D60) at a record whose own text matches. Both ends must be readable
       // by the caller (module right and region), so a hidden record never shows up through its neighbour.
@@ -326,7 +331,7 @@ export class SearchService {
       const reach = regions === null ? Prisma.empty : Prisma.sql`AND (m.is_global OR m.region_id = ANY(${regions}::int[]))`;
       return tx.$queryRaw<Row[]>(Prisma.sql`SELECT m.id::text AS id, m.title, to_char(m.meeting_date, 'YYYY-MM-DD') AS subtitle,
           m.region_id, '/registers/meetings' AS href, (COUNT(*) OVER())::int AS total
-        FROM meetings m WHERE search_meeting_text(m.title) LIKE ${pattern} ${reach}
+        FROM (SELECT DISTINCT ON (r.entity_id) r.entity_id AS id, r.site_id, r.region_id, r.is_global, r.id AS register_record_id, r.data ->> 'title' AS title, NULLIF(r.data ->> 'meeting_date', '')::date AS meeting_date, r.data FROM register_records r WHERE r.register_key = 'meetings' AND r.state = 'approved' ORDER BY r.entity_id, r.version_no DESC) m WHERE search_meeting_text(m.title) LIKE ${pattern} ${reach}
         ORDER BY m.meeting_date DESC LIMIT ${limit}`);
     }
     if (type === 'people') {

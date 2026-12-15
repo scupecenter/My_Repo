@@ -1,4 +1,4 @@
-import { guardXlsx } from '../templates/xlsx-guard';
+import { guardXlsx } from '../imports/xlsx-guard';
 import { colIndex, colLetter, OoxmlError, OoxmlWorkbook, type SheetCell, type SheetData } from './ooxml-reader';
 
 /**

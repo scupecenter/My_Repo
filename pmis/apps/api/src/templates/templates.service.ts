@@ -1,16 +1,18 @@
 import { Injectable } from '@nestjs/common';
+import { DATA_SHEET, TPL_SHEET } from '../common/template-sheets';
 import { Prisma } from '../generated/prisma/client';
 import ExcelJS from 'exceljs';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
 import { ProblemException, problems } from '../common/problem';
 import { boolParam, isCalendarDate, oneParam } from '../common/query';
-import { importMaxRows } from './upload.interceptor';
+import { importMaxRows } from '../imports/upload.interceptor';
 import { uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { SitesService } from '../sites/sites.service';
 import { writeStructureSheet, type StructureField } from './structure-sheet';
-import { limit } from '../ops/ops-limits';
+import { limit } from '../common/ops-limits';
+import { columnToFieldDef, type TemplateDef } from '../template-engine/template-engine';
 
 /** One column of a template (the JSON that tpl_columns() stores with every version). */
 export interface TplColumn {
@@ -85,8 +87,6 @@ export const MASTER_INFO_PREFILLED = new Set(['m:A', 'm:D', 'm:E', 'm:X', 'm:Y',
 export const STREAM_INFO_PREFILLED = new Set(['site_name', 'region', 'scenario']);
 
 export const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-export const DATA_SHEET = 'Data';
-export const TPL_SHEET = '_tpl';
 export const LISTS_SHEET = '_lists';
 /** Rows below the pre-filled ones that are formatted and validated for typing. */
 const BLANK_ROWS = 300;
@@ -223,8 +223,13 @@ export class TemplatesService {
     const cols = (x?: { columns: { code: string; label: string }[] }) => (Array.isArray(x?.columns) ? x!.columns : []);
     const prev = new Map(cols(a).map((c) => [c.code, c.label]));
     const next = new Map(cols(b).map((c) => [c.code, c.label]));
+    // One template/form engine (10900): the current columns also read as the library template definition.
+    const template_def: TemplateDef = {
+      kind: 'library', code: templateId, name_en: t.name, name_ar: t.name_ar ?? '', enabled: t.is_active,
+      fields: cols(b).map((c) => columnToFieldDef({ code: c.code, label_en: c.label })),
+    };
     return {
-      template_id: templateId, from: a?.version ?? null, to, issued_at: b.published_at, reason: b.reason,
+      template_id: templateId, template_def, from: a?.version ?? null, to, issued_at: b.published_at, reason: b.reason,
       added: a ? [...next].filter(([c]) => !prev.has(c)).map(([code, label]) => ({ code, label })) : [],
       removed: a ? [...prev].filter(([c]) => !next.has(c)).map(([code, label]) => ({ code, label })) : [],
       renamed: a ? [...next].filter(([c, l]) => prev.has(c) && prev.get(c) !== l).map(([code, l]) => ({ code, from_label: prev.get(code)!, to_label: l })) : [],

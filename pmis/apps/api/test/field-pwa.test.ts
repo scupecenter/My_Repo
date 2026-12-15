@@ -24,13 +24,13 @@ afterAll(async () => {
 });
 
 const codes = (res: { body: any }): string[] => (res.body.errors ?? []).map((e: { path: string; code: string }) => `${e.path}:${e.code}`).sort();
-const ON = { enabled: true, cache_hours: 12, max_queue: 40, max_photo_mb: 6, sync_seconds: 30, show_distance: true, distance_unit: 'km' };
+const ON = { enabled: true, cache_hours: 12, max_queue: 40, max_photo_mb: 6, sync_seconds: 30, show_distance: true, distance_unit: 'km', conflict_enabled: true, conflict_auto_merge: false, conflict_manual_fields: ['qty'], conflict_attachment_fields: ['photos'], conflict_keep_both: true, conflict_notify_owner: true, conflict_max_retries: 5, conflict_backoff_base_seconds: 30, conflict_backoff_cap_seconds: 1800 };
 
 describe('Field mode setting', () => {
   it('is off by default and readable by everyone signed in', async () => {
     const res = await plain.api.call('get', '/settings/ui-features');
     expect(res.status).toBe(200);
-    expect(res.body.sections.field_pwa).toEqual({ enabled: false, cache_hours: 24, max_queue: 50, max_photo_mb: 8, sync_seconds: 60, show_distance: true, distance_unit: 'km' });
+    expect(res.body.sections.field_pwa).toEqual({ enabled: false, cache_hours: 24, max_queue: 50, max_photo_mb: 8, sync_seconds: 60, show_distance: true, distance_unit: 'km', conflict_enabled: false, conflict_auto_merge: false, conflict_manual_fields: [], conflict_attachment_fields: [], conflict_keep_both: true, conflict_notify_owner: true, conflict_max_retries: 5, conflict_backoff_base_seconds: 30, conflict_backoff_cap_seconds: 1800 });
   });
 
   it('validates: closed keys, integer bounds, boolean switch; saves with an audit row; a plain user cannot save', async () => {
@@ -44,6 +44,9 @@ describe('Field mode setting', () => {
     const rows = await db.query("SELECT after FROM audit_log WHERE action = 'ui_features_update' ORDER BY id DESC LIMIT 1");
     expect(rows.rows[0]?.after?.field_pwa).toEqual(ON);
     expect((await putUiFeatures(plain, { sections: { field_pwa: ON }, reason: 'No' })).status).toBe(403);
+    const badConflict = await putUiFeatures(admin, { sections: { field_pwa: { ...ON, conflict_enabled: 'yes', conflict_max_retries: 99, conflict_manual_fields: 'qty' } }, reason: 'Bad conflict' });
+    expect(badConflict.status).toBe(422);
+    expect(codes(badConflict).every((c) => c.startsWith('/sections/field_pwa/conflict_'))).toBe(true);
     const back = await putUiFeatures(admin, { sections: { field_pwa: { ...ON, enabled: false, cache_hours: 24, max_queue: 50, max_photo_mb: 8, sync_seconds: 60 } }, reason: 'Back to the default' });
     expect(back.status).toBe(200);
   });
