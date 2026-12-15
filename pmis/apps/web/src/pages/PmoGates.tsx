@@ -5,6 +5,7 @@ import {
   type StageGateDecision,
 } from '@/api/stageGates';
 import { errText } from '@/components/FormDialog';
+import { PmoGovernancePanel } from '@/components/PmoGovernancePanel';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
@@ -226,6 +227,7 @@ export function PmoGates() {
           </div>
         </>
       )}
+      <PmoGovernancePanel />
     </section>
   );
 }

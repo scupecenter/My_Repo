@@ -97,7 +97,7 @@ function PmoExportRulesSection() {
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="pmoExportSet-error">{errText(q.error, t)}</p>;
   if (!q.data) return <QueryFallback queries={[q]} testid="pmoExportSet-loading" />;
   const src = q.data as unknown as Record<string, unknown>;
-  const loaded: Values = { default_format: (src.default_format as never) ?? 'pdf', pdf_orientation: (src.pdf_orientation as never) ?? 'portrait', site_row_cap: (src.site_row_cap as never) ?? 1500, bulk_max_sites: (src.bulk_max_sites as never) ?? 50, include_cover: (src.include_cover as never) ?? false, notify_on_done: (src.notify_on_done as never) ?? false };
+  const loaded: Values = { default_format: (src.default_format as never) ?? 'pdf', pdf_orientation: (src.pdf_orientation as never) ?? 'portrait', site_row_cap: (src.site_row_cap as never) ?? 1500, bulk_max_sites: (src.bulk_max_sites as never) ?? 50, include_cover: (src.include_cover as never) ?? true, notify_on_done: (src.notify_on_done as never) ?? false };
   const v = draft ?? loaded;
   const set = (next: Values) => setDraft(next);
   const canEdit = q.data.can_edit !== false;
@@ -117,12 +117,12 @@ function PmoExportRulesSection() {
         <span className="block text-xs font-normal text-mute">{t('pmoExportSet.pdf_orientation_hint')}</span>
       </label>
       <label className="block text-sm font-semibold">{t('pmoExportSet.site_row_cap')}
-        <input type="number" min={100} max={20000} className="input mt-1 w-32 font-normal" disabled={!canEdit}
+        <input type="number" min={100} max={5000} className="input mt-1 w-32 font-normal" disabled={!canEdit}
           data-testid="pmoExportSet-site_row_cap" value={v.site_row_cap} onChange={(e) => set({ ...v, site_row_cap: Number(e.target.value) })} />
         <span className="block text-xs font-normal text-mute">{t('pmoExportSet.site_row_cap_hint')}</span>
       </label>
       <label className="block text-sm font-semibold">{t('pmoExportSet.bulk_max_sites')}
-        <input type="number" min={1} max={500} className="input mt-1 w-32 font-normal" disabled={!canEdit}
+        <input type="number" min={1} max={200} className="input mt-1 w-32 font-normal" disabled={!canEdit}
           data-testid="pmoExportSet-bulk_max_sites" value={v.bulk_max_sites} onChange={(e) => set({ ...v, bulk_max_sites: Number(e.target.value) })} />
         <span className="block text-xs font-normal text-mute">{t('pmoExportSet.bulk_max_sites_hint')}</span>
       </label>

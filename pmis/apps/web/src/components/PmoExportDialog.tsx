@@ -144,6 +144,9 @@ function PmoSitePackageDialog({ open, sites, onClose }: { open: boolean; sites: 
  * (contract 0.15.9643). Neither mode replaces the other.
  */
 export function PmoExportDialog({ open, sites, onClose }: { open: boolean; sites?: { id: string; code: string }[]; onClose: () => void }) {
-  if (sites && sites.length > 0) return <PmoSitePackageDialog open={open} sites={sites} onClose={onClose} />;
+  // Keyed by open state and selection: a new selection or a reopen remounts
+  // the dialog, so no stale job survives and the format falls back to the
+  // settings default until the caller picks again.
+  if (sites && sites.length > 0) return <PmoSitePackageDialog key={`${open ? 'open' : 'closed'}:${sites.map((s) => s.id).join(',')}`} open={open} sites={sites} onClose={onClose} />;
   return <PmoExportOptionsDialog open={open} onClose={onClose} />;
 }

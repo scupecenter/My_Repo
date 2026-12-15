@@ -52,6 +52,7 @@ afterAll(async () => {
   await db.query(`DELETE FROM pmo_allocation_simulation_items WHERE simulation_id IN (SELECT id FROM pmo_allocation_simulations WHERE region_id = ${REGION})`);
   await db.query(`DELETE FROM pmo_allocation_simulations WHERE region_id = ${REGION}`);
   await db.query(`DELETE FROM pmo_qualification_exemptions WHERE skill_code = 'civil'`);
+  await db.query(`DELETE FROM pmo_settlements WHERE allocation_id IN (SELECT id FROM pmo_allocations WHERE site_id = $1)`, [siteId]).catch(() => undefined);
   await db.query(`DELETE FROM pmo_allocations WHERE site_id = $1`, [siteId]);
   await db.query(`DELETE FROM notifications WHERE kind = 'pmo_allocation'`);
   await db.query(`DELETE FROM sites WHERE id = $1`, [siteId]);

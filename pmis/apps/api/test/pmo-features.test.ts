@@ -43,8 +43,14 @@ describe("pmo features (contract 0.15.9690)", () => {
     expect(pf.status, JSON.stringify(pf.body)).toBe(201);
     const portfolioId = pf.body.id as string;
     const mkProject = async (code: string, name: string) => {
-      const r = await admin.api.call("post", "/pmo/projects", { reason: REASON, code, name_en: name, status: "active", portfolio_id: portfolioId });
+      // Activation contract (12085): a project is created as a draft, always;
+      // activation is a separate decision, so the fixture activates through
+      // the same flag the activation door sets.
+      const r = await admin.api.call("post", "/pmo/projects", { reason: REASON, code, name_en: name, status: "draft", portfolio_id: portfolioId });
       expect(r.status, JSON.stringify(r.body)).toBe(201);
+      await db.query(`SELECT set_config('app.project_activation', '1', false)`);
+      await db.query(`UPDATE projects SET status = 'active', is_active = true WHERE id = $1`, [r.body.id]);
+      await db.query(`SELECT set_config('app.project_activation', '', false)`);
       return r.body.id as string;
     };
     const projectA = await mkProject("PRJ-J4-A", "Features project A");

@@ -14,6 +14,7 @@ export type PmoWiringModule = S["PmoWiringModule"];
 export type PmoWiringLink = S["PmoWiringLink"];
 export type PmoErrorStates = S["PmoErrorStates"];
 export type PmoConnectorUpdateInput = S["PmoConnectorUpdateInput"];
+export type PmoWiringCheckList = S["PmoWiringCheckList"];
 
 export const usePmoConnectors = () =>
   useQuery({
@@ -40,6 +41,7 @@ export function useVerifyPmoWiring() {
     onSettled: () => {
       void qc.invalidateQueries({ queryKey: ["pmoWiring"] });
       void qc.invalidateQueries({ queryKey: ["pmoErrorStates"] });
+      void qc.invalidateQueries({ queryKey: ["pmoWiringChecks"] });
     },
   });
 }
@@ -55,3 +57,9 @@ export function useUpdatePmoConnector(key: string) {
     },
   });
 }
+
+export const usePmoWiringChecks = () =>
+  useQuery({
+    queryKey: ["pmoWiringChecks"],
+    queryFn: () => api.get<PmoWiringCheckList>("/pmo-integration/wiring/checks"),
+  });

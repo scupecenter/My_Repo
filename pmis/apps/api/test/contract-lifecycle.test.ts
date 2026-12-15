@@ -1,7 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { beginAs, startApp, superDb } from './helpers';
+import { beginAs, releaseUiFeaturesLock, startApp, superDb, uiFeaturesLock } from './helpers';
 import { Actor, actor, makeSite, plainAdmin } from './wf-helpers';
 import { putUiFeatures } from './ui-features-write';
 
@@ -11,6 +11,7 @@ import { putUiFeatures } from './ui-features-write';
  */
 let app: NestExpressApplication;
 let db: PgClient;
+let uiLock: PgClient;
 let admin: Actor;
 
 const iso = (daysFromNow: number) => {
@@ -24,15 +25,18 @@ let contractorRecordId: string | null = null;
 const LIFECYCLE_SEED = { enabled: true, expiry_warn_days: 30, renewal_warn_days: 45, critical_days: 14, default_currency: 'LYD', amendment_approval_levels: 1, require_reason: true };
 
 beforeAll(async () => {
+  // Serialise with the other suites that write the shared ui.features row (see helpers).
+  uiLock = await uiFeaturesLock();
   app = await startApp();
   db = await superDb();
   admin = await plainAdmin(app, db);
-});
+}, 600_000);   // waiting for the ui.features lock can outlast the 120 s hook timeout
 afterAll(async () => {
   await db.query('DELETE FROM pmo_contracts WHERE contract_ref = ANY($1)', [REFS]);
   if (contractorRecordId) await db.query('DELETE FROM register_records WHERE entity_id = $1', [contractorRecordId]);
   await db.end();
   await app.close();
+  await releaseUiFeaturesLock(uiLock);
 });
 
 describe('contract lifecycle (9636)', () => {

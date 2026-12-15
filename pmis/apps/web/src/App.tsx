@@ -48,6 +48,10 @@ import { ProjectPicker } from '@/pages/ProjectPicker';
 import { PmoBenefits } from '@/pages/PmoBenefits';
 import { PmoBenefitsComplete } from '@/pages/PmoBenefitsComplete';
 import { PmoGates } from '@/pages/PmoGates';
+import { PlcSurfaces15 } from '@/pages/PlcSurfaces15';
+import { PmoPlcAutomation } from '@/pages/PmoPlcAutomation';
+import { PlcCreation22 } from '@/pages/PlcCreation22';
+import { PlcFoundation28 } from '@/pages/PlcFoundation28';
 import { SharedDashboard } from '@/pages/SharedDashboard';
 import { ManualItems } from '@/pages/ManualItems';
 import { ChangePassword } from '@/pages/ChangePassword';
@@ -253,6 +257,10 @@ function staffRoutes() {
         <Route path="pmo/benefits" element={<PmoBenefits />} />
         <Route path="pmo/benefits/complete" element={<PmoBenefitsComplete />} />
         <Route path="pmo/gates" element={<PmoGates />} />
+        <Route path="pmo/plc-surfaces" element={<PlcSurfaces15 />} />
+        <Route path="pmo/plc-automation" element={<PmoPlcAutomation />} />
+        <Route path="pmo/plc-creation" element={<PlcCreation22 />} />
+        <Route path="pmo/plc-foundation" element={<PlcFoundation28 />} />
         <Route path="dashboard/shared/:token" element={<SharedDashboard />} />
         <Route path="dashboard/manual-items" element={<ManualItems />} />
         <Route path="sites" element={<Sites />} />

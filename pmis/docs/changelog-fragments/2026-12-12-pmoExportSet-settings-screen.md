@@ -1,1 +1,1 @@
-- Export settings: complete bilingual settings screen added in its own carrier (Settings > data > pmo-export), off by default, admin chooses/activates/adds data only.
+- Export settings: complete bilingual settings screen added in its own carrier (Settings > data > pmo-export), admin chooses/activates/adds data only; the cover page is on by default, the row cap is per part (100–5000) and bulk is at most 200 sites, matching the server.

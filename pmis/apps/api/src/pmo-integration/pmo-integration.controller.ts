@@ -33,6 +33,11 @@ export class PmoIntegrationController {
     return this.svc.verify(auth);
   }
 
+  @Get('wiring/checks')
+  wiringChecks() {
+    return this.svc.wiringChecks();
+  }
+
   @Get('error-states')
   errorStates() {
     return this.svc.errorStates();

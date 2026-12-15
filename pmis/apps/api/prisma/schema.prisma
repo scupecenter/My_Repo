@@ -993,6 +993,111 @@ model PmoBenefitGoalLink {
   @@map("pmo_benefit_goal_links")
 }
 
+// ISDP-01 (9799): Rollout Plan / One Plan. RLS-closed; reads and writes only through the
+// rollout_* SECURITY DEFINER doors. Lines link the generated task_instance and WBS node.
+model RolloutPlan {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  project_id      String    @db.Uuid
+  code            String
+  name_en         String
+  name_ar         String?
+  version_no      Int
+  status          String    @default("draft") // draft | previewed | approved | applied | rejected | superseded
+  source_kind     String    @default("file") // file | api | manual | ai_draft
+  source_name     String?
+  source_hash     String?
+  document_id     String?   @db.Uuid
+  idempotency_key String    @unique
+  diff            Json      @default("{}") @db.JsonB
+  summary         Json      @default("{}") @db.JsonB
+  ai_rationale    Json?     @db.JsonB
+  created_by      String    @db.Uuid
+  approved_by     String?   @db.Uuid
+  approved_at     DateTime? @db.Timestamptz(6)
+  applied_by      String?   @db.Uuid
+  applied_at      DateTime? @db.Timestamptz(6)
+  row_version     Int       @default(1)
+  created_at      DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at      DateTime  @default(now()) @db.Timestamptz(6)
+  lines           RolloutPlanLine[]
+  events          RolloutPlanEvent[]
+
+  @@unique([project_id, code, version_no])
+  @@index([project_id, status, created_at(sort: Desc)])
+  @@map("rollout_plans")
+}
+
+model RolloutPlanLine {
+  id                          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  plan_id                     String    @db.Uuid
+  line_no                     Int
+  site_id                     String?   @db.Uuid
+  site_code                   String
+  activity_code               String
+  activity_name_en            String?
+  activity_name_ar            String?
+  wbs_code                    String?
+  parent_wbs_code             String?
+  milestone_code              String?
+  plc_stage_code              String?
+  planned_start               DateTime? @db.Date
+  planned_finish              DateTime? @db.Date
+  duration_days               Int       @default(1)
+  effort_days                 Int       @default(0)
+  skill_code                  String?
+  sequence_no                 Int?
+  predecessor_activity_codes  Json      @default("[]") @db.JsonB
+  resource_refs               Json      @default("[]") @db.JsonB
+  material_refs               Json      @default("[]") @db.JsonB
+  quality_refs                Json      @default("[]") @db.JsonB
+  safety_refs                 Json      @default("[]") @db.JsonB
+  contractor_id               String?   @db.Uuid
+  assignee_user_id            String?   @db.Uuid
+  match_status                String    @default("pending")
+  diff_action                 String    @default("pending")
+  errors                      Json      @default("[]") @db.JsonB
+  generated_task_id           String?   @db.Uuid
+  generated_wbs_node_id       String?   @db.Uuid
+  created_at                  DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at                  DateTime  @default(now()) @db.Timestamptz(6)
+  plan                        RolloutPlan @relation(fields: [plan_id], references: [id], onDelete: Cascade)
+
+  @@unique([plan_id, line_no])
+  @@index([plan_id, diff_action])
+  @@index([site_id])
+  @@map("rollout_plan_lines")
+}
+
+model RolloutPlanEvent {
+  id             String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  plan_id        String      @db.Uuid
+  event_kind     String
+  occurrence_key String      @unique
+  payload        Json        @default("{}") @db.JsonB
+  notified_at    DateTime?   @db.Timestamptz(6)
+  created_by     String?     @db.Uuid
+  created_at     DateTime    @default(now()) @db.Timestamptz(6)
+  plan           RolloutPlan @relation(fields: [plan_id], references: [id], onDelete: Cascade)
+
+  @@index([plan_id, created_at])
+  @@map("rollout_plan_events")
+}
+
+model RolloutSettingOverride {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  scope_kind  String // portfolio | project | site_type
+  scope_id    String?  @db.Uuid
+  site_type   String?
+  settings    Json     @default("{}") @db.JsonB
+  reason      String
+  updated_by  String   @db.Uuid
+  row_version Int      @default(1)
+  created_at  DateTime @default(now()) @db.Timestamptz(6)
+  updated_at  DateTime @default(now()) @db.Timestamptz(6)
+
+  @@map("rollout_setting_overrides")
+}
+
 // FT-02 (0.15.4253): a portfolio — a named grouping of sites for leadership roll-up reporting. It holds no progress of
 // its own; the grid is computed from the Project Status engine. priority and owner on a membership are judgements of
 // that portfolio, not attributes of the site.
@@ -4186,4 +4291,168 @@ model PmoPortalGrants {
 
   @@unique([portfolio_id, user_id, role])
   @@map("pmo_portal_grants")
+}
+enum PmoContractState {
+  draft
+  awarded
+  active
+  suspended
+  expired
+  renewal_pending
+  closed
+  terminated
+
+  @@map("pmo_contract_state")
+}
+
+model PmoDemandProject {
+  demand_id  String   @id @db.Uuid
+  project_id String   @unique @db.Uuid
+  created_by String?  @db.Uuid
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+
+  @@map("pmo_demand_projects")
+}
+
+model PmoDemandProjectQueue {
+  demand_id    String    @id @db.Uuid
+  status       String    @default("pending")
+  attempts     Int       @default(0)
+  last_error   String?
+  queued_at    DateTime  @default(now()) @db.Timestamptz(6)
+  processed_at DateTime? @db.Timestamptz(6)
+
+  @@map("pmo_demand_project_queue")
+}
+
+model PmoGateDecisionDelivery {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  decision_id     String   @db.Uuid
+  recipient_id    String   @db.Uuid
+  kind            String
+  dedupe_key      String
+  execution_state String   @default("delivered")
+  note            String?
+  delivered_at    DateTime @default(now()) @db.Timestamptz(6)
+
+  @@unique([decision_id, recipient_id, dedupe_key])
+  @@map("pmo_gate_decision_deliveries")
+}
+
+model PmoGateExecutionQueue {
+  decision_id      String    @id @db.Uuid
+  subject_kind     String
+  subject_id       String    @db.Uuid
+  requested_action String
+  state            String    @default("pending_manual")
+  requested_by     String?   @db.Uuid
+  requested_at     DateTime  @default(now()) @db.Timestamptz(6)
+  executed_by      String?   @db.Uuid
+  executed_at      DateTime? @db.Timestamptz(6)
+  execution_note   String?
+
+  @@map("pmo_gate_execution_queue")
+}
+
+
+
+
+
+
+
+
+model PmoTick {
+  code        String    @id
+  name_en     String
+  name_ar     String
+  enabled     Boolean   @default(false)
+  schedule    String    @default("daily")
+  last_run_at DateTime? @db.Timestamptz(6)
+  last_result Json?
+  created_at  DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at  DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@map("pmo_ticks")
+}
+
+model PmoTickRun {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tick_code  String
+  started_at DateTime  @default(now()) @db.Timestamptz(6)
+  finished_at DateTime? @db.Timestamptz(6)
+  status     String    @default("running")
+  result     Json?
+  error      String?
+  run_by     String?   @db.Uuid
+  created_at DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@map("pmo_tick_runs")
+}
+
+model PmoSettlement {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  allocation_id String    @unique @db.Uuid
+  site_id       String    @db.Uuid
+  status        String    @default("pending")
+  amount        Decimal?  @db.Decimal(19, 2)
+  currency      String    @default("LYD")
+  settled_at    DateTime? @db.Timestamptz(6)
+  settled_by    String?   @db.Uuid
+  void_reason   String?
+  version       Int       @default(1)
+  created_at    DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at    DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@map("pmo_settlements")
+}
+
+model PmoReconciliationRun {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  run_date        DateTime @default(dbgenerated("CURRENT_DATE")) @db.Date
+  entries_total   Int      @default(0)
+  matched_total   Int      @default(0)
+  unmatched_total Int      @default(0)
+  overrun_checked Boolean  @default(false)
+  overrun_reason  String?
+  result          Json     @default("{}")
+  run_by          String?  @db.Uuid
+  created_at      DateTime @default(now()) @db.Timestamptz(6)
+
+  @@map("pmo_reconciliation_runs")
+}
+
+model PmoGateDueDate {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  gate_key     String
+  subject_kind String
+  subject_id   String   @db.Uuid
+  due_date     DateTime @db.Date
+  status       String   @default("open")
+  created_by   String   @db.Uuid
+  created_at   DateTime @default(now()) @db.Timestamptz(6)
+  updated_at   DateTime @default(now()) @db.Timestamptz(6)
+
+  @@unique([gate_key, subject_kind, subject_id])
+  @@map("pmo_gate_due_dates")
+}
+
+model PmoPortfolioReview {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  portfolio_id String?   @db.Uuid
+  cycle_key    String    @unique
+  period_start DateTime  @db.Date
+  period_end   DateTime  @db.Date
+  due_date     DateTime  @db.Date
+  status       String    @default("open")
+  scope        Json      @default("{}")
+  outcome      String?
+  rationale    String?
+  conditions   String?
+  decided_by   String?   @db.Uuid
+  decided_at   DateTime? @db.Timestamptz(6)
+  escalated_at DateTime? @db.Timestamptz(6)
+  created_at   DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at   DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@map("pmo_portfolio_reviews")
 }

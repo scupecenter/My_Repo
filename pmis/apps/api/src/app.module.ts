@@ -240,6 +240,21 @@ import { ForecastWindowController } from './dashboard/forecast-window.controller
 import { ForecastWindowService } from './dashboard/forecast-window.service';
 import { SystemValuesController } from './settings/system-values.controller';
 import { SystemValuesService } from './settings/system-values.service';
+import { PmoPathController } from './pmo-path/pmo-path.controller';
+import { PmoPathSettingsController } from './pmo-path/pmo-path-settings.controller';
+import { PmoPathService } from './pmo-path/pmo-path.service';
+import { PlcFoundation28Controller } from './pmo-path/plc-foundation28/foundation28.controller';
+import { PlcFoundation28Service } from './pmo-path/plc-foundation28/foundation28.service';
+import { PlcSurfaces15Controller } from './pmo-path/plc-surfaces15/surfaces15.controller';
+import { PlcSurfaces15Service } from './pmo-path/plc-surfaces15/surfaces15.service';
+import { PlcCreation22Controller } from './pmo-path/plc-creation22/creation22.controller';
+import { PlcCreation22Service } from './pmo-path/plc-creation22/creation22.service';
+import { Plc32Controller } from './ai-design48/plc32.controller';
+import { Plc32Service } from './ai-design48/plc32.service';
+import { PmoGovernanceController } from './pmo-governance/pmo-governance.controller';
+import { PmoGovernanceService } from './pmo-governance/pmo-governance.service';
+import { RolloutPlanController } from './rollout-plan/rollout-plan.controller';
+import { RolloutPlanService } from './rollout-plan/rollout-plan.service';
 import { PmoBaselineController } from './pmo-baseline/pmo-baseline.controller';
 import { PmoBaselineService } from './pmo-baseline/pmo-baseline.service';
 import { PmoFeaturesController } from './pmo-features/pmo-features.controller';
@@ -612,6 +627,9 @@ GuestAccessController,
       WarrantyDefaultMonthsController, // 0.15.1366 (own line)
       FieldFormsController, // 0.15.1496
       SystemValuesController, // 0.15.2785 (own line)
+      PmoPathController, PmoPathSettingsController, PlcSurfaces15Controller, PlcCreation22Controller, PlcFoundation28Controller, Plc32Controller, // PMO bundle J-2 (own line)
+      PmoGovernanceController, // 0.15.11720 PMO governance wiring (own line)
+      RolloutPlanController, // 0.15.12227 ISDP-01 rollout plan (own line)
       PmoBaselineController, // PMO bundle J-3 (own line)
       PmoFeaturesController, PmoFeaturesSettingsController, Pmo14FeaturesController, // PMO bundle J-4 + pmo14 completion (own line)
       ScopedSettingsController, // 0.15.9152 (own line)
@@ -734,6 +752,9 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       WarrantyDefaultMonthsService, // 0.15.1366 (own line)
       FieldFormsService, // 0.15.1496
       SystemValuesService, // 0.15.2785 (own line)
+      PmoPathService, PlcSurfaces15Service, PlcCreation22Service, PlcFoundation28Service, Plc32Service, // PMO bundle J-2 (own line)
+      PmoGovernanceService, // 0.15.11720 PMO governance wiring (own line)
+      RolloutPlanService, // 0.15.12227 ISDP-01 rollout plan (own line)
       PmoBaselineService, // PMO bundle J-3 (own line)
       PmoFeaturesService, Pmo14FeaturesService, // PMO bundle J-4 + pmo14 completion (own line)
       ScopedSettingsService, // 0.15.9152 (own line)
