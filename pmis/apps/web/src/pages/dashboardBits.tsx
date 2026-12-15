@@ -1,20 +1,15 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
-import { fmtNum, fmtPct, na } from "@/lib/dashFormat";
+import { na, num } from "@/lib/dashFormat";
+
+export { num, pct, signed } from "@/lib/dashFormat";
 
 /**
  * The shared card primitives of the dashboard (extracted from Dashboard.tsx unchanged, 0.15.98), so the follow-up
  * cards (dashboardOps.tsx) use the same design system: card, progress bar, KPI tile and the percentage format.
  */
 
-export const pct = (n: number | null | undefined, digits = 1): string =>
-  n === null || n === undefined ? na() : fmtPct(n, digits);
-/** One number format on the whole dashboard: Western digits with a thousands separator (the digits of the charts and the tables match). */
-export function num(n: number | null | undefined): string {
-  return n === null || n === undefined || !Number.isFinite(n) ? na() : fmtNum(n);
-}
-export const signed = (n: number): string => (n > 0 ? `+${num(n)}` : num(n));
 /** The bar charts show the first CHART_ROWS rows. */
 export const CHART_ROWS = 8;
 /** A thin bar under a count: its share of the row total (a visual cue only; the number stays the source). */

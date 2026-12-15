@@ -17,7 +17,7 @@ import { MailMessage, MailPort } from '../mail/mail.port';
 import { sendQuietly } from '../mail/noop-mail';
 import { UI_BRANDS, UiBrand } from '../settings/ui-identity.service';
 import { profileUiPrefsSchema, ProfileUiPrefs, UiPrefs } from '../settings/ui-prefs';
-import { DepartmentRef, UserRef, UsersRepo } from '../users/users.repo';
+import { DepartmentRef, UserRef, UsersRepo } from './users.repo';
 
 /**
  * Fields a user changes on their own account (owner decision 2026-11-02). Everything else on the account is admin-owned. The phone left this
@@ -295,7 +295,7 @@ export class ProfileService {
     }
     // 0241: a personal appearance while the admin set one design for everyone (the database refuses it too). 0197: a sidebar-only change
     // stays allowed - the sidebar is not an appearance dimension.
-    if (body.ui_prefs != null && Object.keys(body.ui_prefs).some((k) => k !== 'sidebar') && !(await this.identity()).allow_user_choice) {
+    if (body.ui_prefs != null && Object.keys(body.ui_prefs).some((k) => k !== 'sidebar' && k !== 'connect') && !(await this.identity()).allow_user_choice) {
       throw new ProblemException(403, 'field_read_only', {
         detail: 'The administrator set one design for everyone, so you cannot choose your own appearance.',
         errors: [{ path: '/ui_prefs', code: 'appearance_choice_locked', message: 'The administrator does not allow a personal appearance.' }],
