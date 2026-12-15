@@ -1159,6 +1159,13 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.15.5070 (migrations 1701/1821; apps/api: bi): the BI feed settings, dictionary, datasets and OData.
   ['get', '/settings/bi-feed'],
   ['put', '/settings/bi-feed'],
+  // PMO-15 (migration 9614): the connector registry, the wiring checklist and the error states.
+  ['get', '/pmo-integration/connectors'],
+  ['patch', '/pmo-integration/connectors/:key'],
+  ['get', '/pmo-integration/wiring'],
+  ['post', '/pmo-integration/wiring/verify'],
+  ['get', '/pmo-integration/wiring/checks'],
+  ['get', '/pmo-integration/error-states'],
   ['get', '/bi/dictionary'],
   ['get', '/bi/datasets'],
   ['get', '/bi/datasets/:key'],
@@ -1965,6 +1972,13 @@ export const REAL_API_AUTH_USERS = [
   ['delete', '/exports/subscriptions/:id'],
   ['get', '/exports/unattended'],
   ['put', '/exports/unattended'],
+  // PMO-10 (migration 9630; apps/api: pmo-exports): the site PDF package and the bulk export, and their settings.
+  ['get', '/settings/pmo-exports'],
+  ['put', '/settings/pmo-exports'],
+  ['post', '/pmo/exports/site-package'],
+  ['post', '/pmo/exports/bulk'],
+  ['get', '/pmo/exports'],
+  ['get', '/pmo/exports/:id/download'],
   // Contract 0.15.61 (migration 0145; apps/api: settings, calendar): DLP versions, the idle-task alert, the notification policy and its catalogue, and the
   // holidays import (TPL-HOLIDAYS). They answered 501 not_available until the API served them.
   ['get', '/settings/dlp'],

@@ -4,6 +4,144 @@
  */
 
 export interface paths {
+    "/pmo-integration/connectors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The external connector registry
+         * @description 0.15.9614. PMO-15. The registry of the external connectors the PMO depends on (ERP, Dashboard screens, Connect, mobile, OData/BI feed),
+         *     each with its state, health and error state. The effective state is derived from the connector's live database probe on every read:
+         *     a capability absent from this database is pending with `unmerged_dependency` whatever state was stored, a present capability is
+         *     active (ERP is not_configured until an integration link exists), and an admin-set state is respected once the probe is present.
+         *     The web-only dashboard connector has a manual probe: its stored state is set by a settings admin. `updated_at` is never null.
+         *     Needs the global session guard only.
+         */
+        get: operations["listPmoConnectors"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-integration/connectors/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change one connector state (audited)
+         * @description 0.15.9614. PMO-15. Needs admin.settings edit for all regions (role permission plus all-regions membership scope) and a reason of
+         *     3 to 500 characters after trimming (403 `action_forbidden` otherwise, 404 for an unknown connector, 422 for an invalid body).
+         *     The reason minLength/maxLength in the input schema mirror those trimmed bounds. The state, health and
+         *     error code are validated against their allowed sets; an active and healthy connector carries no error, and an error code needs an
+         *     error message. The stored state takes effect once the connector's probe is present in this database. Audit `pmo_connector_update`.
+         */
+        patch: operations["updatePmoConnector"];
+        trace?: never;
+    };
+    "/pmo-integration/wiring": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The wiring status of every PMO module and link
+         * @description 0.15.9614. PMO-15. Every module of PMO-01..PMO-13 with its live probes, every cross-module link of the intake-to-type chain, the
+         *     connectors, and the gap count. A module is verified only when all of its probes exist in this database; a link only when both ends are
+         *     verified and its flow query runs (flow_proven, with the flowing rows as flow_rows; a flow that cannot run leaves the link
+         *     pending, never verified on existence alone). The gap count is unverified modules + unverified links + connectors that carry
+         *     an error, are paused or down, or whose health is not ok. Needs the global session guard only.
+         */
+        get: operations["getPmoWiring"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-integration/wiring/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run the wiring verification and journal it (audited)
+         * @description 0.15.9614. PMO-15. Recomputes the wiring status and writes one journal row per module and link into `pmo_wiring_checks` (24 rows per
+         *     run). Rate-limited to 10 runs per minute per user. Needs the global session guard only.
+         */
+        post: operations["verifyPmoWiring"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-integration/wiring/checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The wiring verification journal, newest first
+         * @description 0.15.9614. PMO-15. The journal rows a verify run wrote (one per module and link), newest first, at most 100 rows, so a
+         *     verification can be read back. Needs the global session guard only.
+         */
+        get: operations["listPmoWiringChecks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-integration/error-states": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The unified error states for the PMO dashboard
+         * @description 0.15.9614. PMO-15. One entry per module, link and connector that is not verified, with a code and a message; a connector that
+         *     is paused or down, or whose health is not ok, is flagged even with no error code recorded (connector_down when down, otherwise
+         *     data_unavailable), and the unconfirmed dashboard (ERP screens) connector carries missing_erp_contract. Dashboard rule: show
+         *     data-unavailable, never zero, for anything this endpoint flags. Needs the global session guard only.
+         */
+        get: operations["getPmoErrorStates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pmo-baseline/evm/settings": {
         parameters: {
             query?: never;
@@ -37934,6 +38072,110 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/pmo-exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The PMO export formats and rules (0.15.9630)
+         * @description 0.15.9630. The setting `pmo_exports`: `default_format` (pdf), `pdf_orientation` (portrait), `site_row_cap` (1500, 100 to 5000), `bulk_max_sites` (50, 1 to 200), `include_cover` (true) and `notify_on_done` (false). Read by every signed-in user; `version` is the ETag. The PMO type gates nothing here.
+         */
+        get: operations["getPmoExportSettings"];
+        /**
+         * Change the PMO export formats and rules (reason, If-Match, audited)
+         * @description 0.15.9630. System Admin, or a delegation of `settings` edit for all regions. One audit row `pmo_export_settings_update` with before and after values and the reason.
+         */
+        put: operations["setPmoExportSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/exports/site-package": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start one site package (pdf, xlsx, docx or png) as a job (0.15.9630)
+         * @description 0.15.9630. One file for one site: its own row, its tasks and its registers, read through the same list paths the screens use, with the export grant per part in the site's region, in-export column switches, hidden custom fields left out and personal columns left empty. Project-wide figures, milestones and the dismantle part stay in the Master export. A part the caller may not export is 403 with `errors[]`; an invisible or unknown site is 404. Export lock, rate limit and Idempotency-Key as the Master export; audited `pmo_export.start`.
+         */
+        post: operations["startPmoSitePackage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/exports/bulk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a bulk export, one package per site in a zip, as a job (0.15.9630)
+         * @description 0.15.9630. At most the settings limit of sites (default 50). A site the caller may not export, or that does not exist or is not visible, is skipped and recorded with its reason in the job and the zip README; the job never fails for one site, and fails when every site is skipped. A finished bulk export mails its owner when `notify_on_done` is on. Export lock, rate limit and Idempotency-Key as the Master export; audited `pmo_export.start`.
+         */
+        post: operations["startPmoBulkExport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's own PMO exports, newest first (0.15.9630)
+         * @description Only the requester's own jobs; an expired file shows `status` = `expired` for one day after it expires.
+         */
+        get: operations["listPmoExports"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/exports/{id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download the requester's own finished PMO export file (0.15.9630)
+         * @description Owner only (anyone else 404), 7-day expiry (410 `export_expired` after it), export lock applies, audited `pmo_export.download` before the first byte.
+         */
+        get: operations["downloadPmoExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -43625,6 +43867,111 @@ export interface components {
                 days: number;
                 open: boolean;
             }[];
+        };
+        /** @enum {string} */
+        PmoConnectorState: "pending" | "active" | "paused" | "down" | "not_configured";
+        /** @enum {string} */
+        PmoConnectorHealth: "ok" | "degraded" | "down" | "unknown";
+        /** @enum {string} */
+        PmoConnectorErrorCode: "unmerged_dependency" | "connector_down" | "missing_erp_contract" | "data_unavailable" | "not_configured";
+        /** @description 0.15.9614 (PMO-15): one external connector the PMO depends on, with its state, health and error state. */
+        PmoConnector: {
+            key: string;
+            kind: string;
+            display_name_en: string;
+            display_name_ar: string;
+            source_pr?: number | null;
+            source_ref?: string | null;
+            state: components["schemas"]["PmoConnectorState"];
+            health: components["schemas"]["PmoConnectorHealth"];
+            error_code?: components["schemas"]["PmoConnectorErrorCode"] | null;
+            error_message?: string | null;
+            /** Format: date-time */
+            error_since?: string | null;
+            /** Format: date-time */
+            last_seen_at?: string | null;
+            sort_order: number;
+            /** Format: date-time */
+            updated_at: string;
+            probe_present: boolean;
+        };
+        /** @description 0.15.9614 (PMO-15): change one connector state; needs a settings admin and a reason. */
+        PmoConnectorUpdateInput: {
+            state: components["schemas"]["PmoConnectorState"];
+            health: components["schemas"]["PmoConnectorHealth"];
+            error_code?: components["schemas"]["PmoConnectorErrorCode"] | null;
+            error_message?: string | null;
+            reason: string;
+        };
+        /** @description 0.15.9614 (PMO-15): one PMO module with its live probe result. */
+        PmoWiringModule: {
+            key: string;
+            title: string;
+            pr: number;
+            migration?: number | null;
+            /** @enum {string} */
+            status: "verified" | "pending" | "missing" | "error";
+            detail: string;
+            evidence: string;
+        };
+        /** @description 0.15.9614 (PMO-15): one cross-module link of the intake-to-type chain. */
+        PmoWiringLink: {
+            key: string;
+            from: string;
+            to: string;
+            via: string;
+            /** @enum {string} */
+            status: "verified" | "pending" | "missing" | "error";
+            detail: string;
+            evidence: string;
+            flow_proven: boolean;
+            flow_rows: number | null;
+        };
+        /** @description 0.15.9614 (PMO-15): the wiring status of every PMO module and link, the connectors, and the gap count. */
+        PmoWiringStatus: {
+            /** Format: date-time */
+            checked_at: string;
+            modules: components["schemas"]["PmoWiringModule"][];
+            links: components["schemas"]["PmoWiringLink"][];
+            connectors: components["schemas"]["PmoConnector"][];
+            gaps: number;
+        };
+        /** @description 0.15.9614 (PMO-15): one error state for the PMO dashboard (module, link or connector). */
+        PmoErrorState: {
+            /** @enum {string} */
+            scope: "module" | "link" | "connector";
+            key: string;
+            title: string;
+            title_ar?: string | null;
+            code: components["schemas"]["PmoConnectorErrorCode"];
+            message?: string | null;
+            pr?: number | null;
+        };
+        /** @description 0.15.9614 (PMO-15): the unified error states. When unavailable is true the dashboard shows data-unavailable, never zero. */
+        PmoErrorStates: {
+            unavailable: boolean;
+            dashboard_rule: string;
+            gaps: number;
+            errors: components["schemas"]["PmoErrorState"][];
+        };
+        /** @description 0.15.9614 (PMO-15): one journal row of a wiring verification run. */
+        PmoWiringCheck: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            checked_at: string;
+            checked_by?: string | null;
+            /** @enum {string} */
+            kind: "module" | "link";
+            item_key: string;
+            /** @enum {string} */
+            status: "verified" | "pending" | "missing" | "error";
+            detail?: string | null;
+            evidence?: string | null;
+        };
+        /** @description 0.15.9614 (PMO-15): the wiring verification journal, newest first. */
+        PmoWiringCheckList: {
+            items: components["schemas"]["PmoWiringCheck"][];
         };
         /** @description 0.15.9648 (PMO-06): one work package of the WBS of a site. planned_finish is derived from planned_start plus duration_days working days on the default work calendar. */
         PmoWbsNode: {
@@ -62270,6 +62617,79 @@ export interface components {
             /** @enum {string} */
             role: "executive" | "funder";
         };
+        /** @enum {string} */
+        PmoExportFormat: "pdf" | "xlsx" | "docx" | "png";
+        PmoExportSettings: {
+            default_format: components["schemas"]["PmoExportFormat"];
+            /** @enum {string} */
+            pdf_orientation: "portrait" | "landscape";
+            site_row_cap: number;
+            bulk_max_sites: number;
+            include_cover: boolean;
+            notify_on_done: boolean;
+            /** Format: date-time */
+            updated_at: string | null;
+            updated_by: components["schemas"]["UserRef"] | null;
+            version: number;
+            can_edit: boolean;
+        };
+        PmoExportSettingsInput: {
+            reason: string;
+            default_format: components["schemas"]["PmoExportFormat"];
+            /** @enum {string} */
+            pdf_orientation: "portrait" | "landscape";
+            site_row_cap: number;
+            bulk_max_sites: number;
+            include_cover: boolean;
+            notify_on_done: boolean;
+        };
+        PmoSitePackageRequest: {
+            /** Format: uuid */
+            site_id: string;
+            format?: components["schemas"]["PmoExportFormat"];
+            parts?: string[];
+        };
+        PmoBulkExportRequest: {
+            site_ids: string[];
+            format?: components["schemas"]["PmoExportFormat"];
+            parts?: string[];
+        };
+        PmoExportJob: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "pmo_export";
+            /** @enum {string} */
+            export_kind: "site_package" | "bulk";
+            format: components["schemas"]["PmoExportFormat"];
+            parts?: string[];
+            /** Format: uuid */
+            site_id?: string;
+            site_code?: string | null;
+            site_ids?: string[];
+            skipped?: {
+                /** Format: uuid */
+                site_id: string;
+                site_code: string | null;
+                reason: string;
+            }[];
+            /** Format: uuid */
+            job_id?: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            finished_at?: string | null;
+            /** Format: date-time */
+            expires_at?: string | null;
+            /** @enum {string} */
+            status: "queued" | "running" | "done" | "failed" | "expired";
+            progress?: number;
+            /** Format: date */
+            as_of?: string;
+            row_count?: number | null;
+            result_file_id?: null;
+            error?: string;
+        };
         /** @description 0.15.9672. Switch a flow or a tick on or off. */
         PmoEnableInput: {
             reason: string;
@@ -65101,6 +65521,142 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    listPmoConnectors: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The connectors, in registry order. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoConnector"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    updatePmoConnector: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoConnectorUpdateInput"];
+            };
+        };
+        responses: {
+            /** @description The updated connector. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoConnector"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoWiring: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The wiring status. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoWiringStatus"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    verifyPmoWiring: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The wiring status that was journaled. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoWiringStatus"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listPmoWiringChecks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The journal rows. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoWiringCheckList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getPmoErrorStates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The error states. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoErrorStates"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
     pmoEvmSettings: {
         parameters: {
             query?: never;
@@ -129607,6 +130163,176 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getPmoExportSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoExportSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setPmoExportSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoExportSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoExportSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    startPmoSitePackage: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoSitePackageRequest"];
+            };
+        };
+        responses: {
+            /** @description Job started (`kind` = `pmo_export`, `export_kind` = `site_package`). */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoExportJob"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    startPmoBulkExport: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoBulkExportRequest"];
+            };
+        };
+        responses: {
+            /** @description Job started (`kind` = `pmo_export`, `export_kind` = `bulk`); `skipped` lists sites left out at the start, with reasons. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoExportJob"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listPmoExports: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description Opaque cursor from `page.next_cursor`. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Exports, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageEnvelope"] & {
+                        items?: components["schemas"]["PmoExportJob"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    downloadPmoExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file (pdf, xlsx, Word document, png, or the bulk zip). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            410: components["responses"]["Gone"];
         };
     };
 }

@@ -772,6 +772,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | pmo_lesson_suggestions | Deleted with the sites part | The auto-suggested lessons. |
 | pmo_portal_grants | Deleted with the sites part | The executive/funder portal grants. |
 | baseline_entries | Baseline dates per site. |
+| pmo_wiring_checks | The PMO wiring verification journal (migration 9614): deleted with the sites part. |
+| pmo_connectors | The PMO connector registry (migration 9614): deleted with the sites part; reseeds itself on the next read or write. |
 | report_alert_pending | The report alert pending clock (migration 0900): when a condition first held, per rule and target; deleted with the sites part. |
 | plan_freezes | Frozen plans (a named copy of the baseline dates). |
 | plan_freeze_rows | The frozen baseline dates per site and milestone. |
