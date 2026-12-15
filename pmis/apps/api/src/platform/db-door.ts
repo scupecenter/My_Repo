@@ -174,8 +174,8 @@ export class DbDoorService extends DoorService {
   }
 
   /** Raw rows in the request transaction, no error mapping (door errors surface as-is). */
-  async queryRows<T>(sql: Prisma.Sql): Promise<T[]> {
-    return this.db.tx.$queryRaw<T[]>(sql);
+  async queryRows<T>(sql: Prisma.Sql): Promise<T> {
+    return this.db.tx.$queryRaw<T>(sql);
   }
 
   /** Raw execute in the request transaction, no error mapping. */

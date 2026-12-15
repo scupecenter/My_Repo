@@ -39837,7 +39837,10 @@ export interface paths {
          * @description Enabled, max sections and the required decisions/exceptions switches. Off by default; while off the board pack is neither offered nor runnable.
          */
         get: operations["getReportBoardPackSettings"];
-        /** Save board pack settings (0.15.11619) */
+        /**
+         * Save board pack settings (0.15.11619)
+         * @description Save board pack settings (0.15.11619). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+         */
         put: operations["putReportBoardPackSettings"];
         post?: never;
         delete?: never;
@@ -39917,9 +39920,15 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** My and shared customized reports (0.15.11720) */
+        /**
+         * My and shared customized reports (0.15.11720)
+         * @description My and shared customized reports (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+         */
         get: operations["listCustomReports"];
-        /** Create a draft or edit a definition, as a new version (0.15.11720) */
+        /**
+         * Create a draft or edit a definition, as a new version (0.15.11720)
+         * @description Create a draft or edit a definition, as a new version (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+         */
         put: operations["saveCustomReport"];
         post?: never;
         delete?: never;
@@ -39957,7 +39966,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Drill down to the records composing a cited total or group (0.15.11720) */
+        /**
+         * Drill down to the records composing a cited total or group (0.15.11720)
+         * @description Drill down to the records composing a cited total or group (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+         */
         post: operations["drillCustomReport"];
         delete?: never;
         options?: never;
@@ -39974,7 +39986,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Export with a citations appendix (0.15.11720) */
+        /**
+         * Export with a citations appendix (0.15.11720)
+         * @description Export with a citations appendix (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+         */
         post: operations["exportCustomReport"];
         delete?: never;
         options?: never;
@@ -39991,7 +40006,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Visible query plan before execution (0.15.11720) */
+        /**
+         * Visible query plan before execution (0.15.11720)
+         * @description Visible query plan before execution (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+         */
         post: operations["planCustomReport"];
         delete?: never;
         options?: never;
@@ -40008,7 +40026,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Preview a customized report with plan, citations and QC (0.15.11720) */
+        /**
+         * Preview a customized report with plan, citations and QC (0.15.11720)
+         * @description Preview a customized report with plan, citations and QC (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+         */
         post: operations["previewCustomReport"];
         delete?: never;
         options?: never;
@@ -40023,9 +40044,15 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Customized Reports settings (0.15.11720) */
+        /**
+         * Customized Reports settings (0.15.11720)
+         * @description Customized Reports settings (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+         */
         get: operations["getReportCustomSettings"];
-        /** Save Customized Reports settings (0.15.11720) */
+        /**
+         * Save Customized Reports settings (0.15.11720)
+         * @description Save Customized Reports settings (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+         */
         put: operations["putReportCustomSettings"];
         post?: never;
         delete?: never;
@@ -40044,7 +40071,10 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Hide a customized report definition (0.15.11720) */
+        /**
+         * Hide a customized report definition (0.15.11720)
+         * @description Hide a customized report definition (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+         */
         delete: operations["removeCustomReport"];
         options?: never;
         head?: never;
@@ -40058,7 +40088,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Diff two definition versions (0.15.11720) */
+        /**
+         * Diff two definition versions (0.15.11720)
+         * @description Diff two definition versions (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+         */
         get: operations["diffCustomReportVersions"];
         put?: never;
         post?: never;
@@ -40077,7 +40110,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Publish a report definition (not a data approval) (0.15.11720) */
+        /**
+         * Publish a report definition (not a data approval) (0.15.11720)
+         * @description Publish a report definition (not a data approval) (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+         */
         post: operations["publishCustomReport"];
         delete?: never;
         options?: never;
@@ -40094,7 +40130,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Roll back to a version as a new version (0.15.11720) */
+        /**
+         * Roll back to a version as a new version (0.15.11720)
+         * @description Roll back to a version as a new version (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+         */
         post: operations["rollbackCustomReport"];
         delete?: never;
         options?: never;
@@ -40110,7 +40149,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Store a schedule definition for the existing schedule carriers (0.15.11720) */
+        /**
+         * Store a schedule definition for the existing schedule carriers (0.15.11720)
+         * @description Store a schedule definition for the existing schedule carriers (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+         */
         put: operations["scheduleCustomReport"];
         post?: never;
         delete?: never;
@@ -40128,7 +40170,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Freeze a snapshot with citations (0.15.11720) */
+        /**
+         * Freeze a snapshot with citations (0.15.11720)
+         * @description Freeze a snapshot with citations (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+         */
         post: operations["snapshotCustomReport"];
         delete?: never;
         options?: never;
@@ -40143,7 +40188,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Definition versions (0.15.11720) */
+        /**
+         * Definition versions (0.15.11720)
+         * @description Definition versions (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+         */
         get: operations["listCustomReportVersions"];
         put?: never;
         post?: never;
@@ -40160,10 +40208,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Data-change proposals (0.15.11720) */
+        /**
+         * Data-change proposals (0.15.11720)
+         * @description Data-change proposals (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+         */
         get: operations["listReportDataChanges"];
         put?: never;
-        /** Propose a data change with diff and QC, no execution (0.15.11720) */
+        /**
+         * Propose a data change with diff and QC, no execution (0.15.11720)
+         * @description Propose a data change with diff and QC, no execution (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+         */
         post: operations["proposeReportDataChange"];
         delete?: never;
         options?: never;
@@ -40180,7 +40234,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Approve and execute, reject, or roll back a data change (0.15.11720) */
+        /**
+         * Approve and execute, reject, or roll back a data change (0.15.11720)
+         * @description Approve and execute, reject, or roll back a data change (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+         */
         post: operations["decideReportDataChange"];
         delete?: never;
         options?: never;
@@ -40368,7 +40425,10 @@ export interface paths {
          * @description Off by default; no template is offered until enabled. Templates assemble from live ready-report runs, never a parallel source.
          */
         get: operations["getReportPmiSettings"];
-        /** Save PMI/PRINCE2 reporting settings (0.15.12111) */
+        /**
+         * Save PMI/PRINCE2 reporting settings (0.15.12111)
+         * @description Save PMI/PRINCE2 reporting settings (0.15.12111). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+         */
         put: operations["putReportPmiSettings"];
         post?: never;
         delete?: never;
@@ -138321,9 +138381,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["ReportAskPresence"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -138674,9 +138732,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["ReportCustomPreview"];
                 };
             };
             401: components["responses"]["Unauthorized"];

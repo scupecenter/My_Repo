@@ -2449,7 +2449,7 @@ paths:
       - {name: surface, in: query, required: false, schema: {type: string, maxLength: 60}}
       - {name: form_factor, in: query, required: false, schema: {type: string, enum: [wide, mobile, connect, field]}}
       responses:
-        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '200': {description: OK., content: {application/json: {schema: {$ref: '#/components/schemas/ReportAskPresence'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
   /reports/board-pack/settings:
     get:
@@ -2464,6 +2464,7 @@ paths:
       tags: [reports]
       operationId: putReportBoardPackSettings
       summary: Save board pack settings (0.15.11619)
+      description: Save board pack settings (0.15.11619). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
       parameters:
       - {name: If-Match, in: header, required: false, schema: {type: string}}
       requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
@@ -2545,6 +2546,7 @@ paths:
       tags: [reports]
       operationId: listCustomReports
       summary: My and shared customized reports (0.15.11720)
+      description: My and shared customized reports (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
       responses:
         '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -2552,6 +2554,7 @@ paths:
       tags: [reports]
       operationId: saveCustomReport
       summary: Create a draft or edit a definition, as a new version (0.15.11720)
+      description: Create a draft or edit a definition, as a new version (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
       requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
       responses:
         '200': {description: Definition., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
@@ -2574,6 +2577,7 @@ paths:
       tags: [reports]
       operationId: drillCustomReport
       summary: Drill down to the records composing a cited total or group (0.15.11720)
+      description: Drill down to the records composing a cited total or group (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
       requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
       responses:
         '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
@@ -2584,6 +2588,7 @@ paths:
       tags: [reports]
       operationId: exportCustomReport
       summary: Export with a citations appendix (0.15.11720)
+      description: Export with a citations appendix (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
       requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
       responses:
         '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
@@ -2594,6 +2599,7 @@ paths:
       tags: [reports]
       operationId: planCustomReport
       summary: Visible query plan before execution (0.15.11720)
+      description: Visible query plan before execution (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
       requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
       responses:
         '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
@@ -2604,9 +2610,10 @@ paths:
       tags: [reports]
       operationId: previewCustomReport
       summary: Preview a customized report with plan, citations and QC (0.15.11720)
+      description: Preview a customized report with plan, citations and QC (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
       requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
       responses:
-        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '200': {description: OK., content: {application/json: {schema: {$ref: '#/components/schemas/ReportCustomPreview'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
   /reports/custom/settings:
@@ -2614,6 +2621,7 @@ paths:
       tags: [reports]
       operationId: getReportCustomSettings
       summary: Customized Reports settings (0.15.11720)
+      description: Customized Reports settings (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
       responses:
         '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -2621,6 +2629,7 @@ paths:
       tags: [reports]
       operationId: putReportCustomSettings
       summary: Save Customized Reports settings (0.15.11720)
+      description: Save Customized Reports settings (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
       parameters:
       - {name: If-Match, in: header, required: false, schema: {type: string}}
       requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
@@ -2633,6 +2642,7 @@ paths:
       tags: [reports]
       operationId: removeCustomReport
       summary: Hide a customized report definition (0.15.11720)
+      description: Hide a customized report definition (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
       parameters:
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       responses:
@@ -2644,6 +2654,7 @@ paths:
       tags: [reports]
       operationId: diffCustomReportVersions
       summary: Diff two definition versions (0.15.11720)
+      description: Diff two definition versions (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
       parameters:
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       - {name: from, in: query, required: false, schema: {type: integer}}
@@ -2656,6 +2667,7 @@ paths:
       tags: [reports]
       operationId: publishCustomReport
       summary: Publish a report definition (not a data approval) (0.15.11720)
+      description: Publish a report definition (not a data approval) (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
       parameters:
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
@@ -2668,6 +2680,7 @@ paths:
       tags: [reports]
       operationId: rollbackCustomReport
       summary: Roll back to a version as a new version (0.15.11720)
+      description: Roll back to a version as a new version (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
       parameters:
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
@@ -2680,6 +2693,7 @@ paths:
       tags: [reports]
       operationId: scheduleCustomReport
       summary: Store a schedule definition for the existing schedule carriers (0.15.11720)
+      description: Store a schedule definition for the existing schedule carriers (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
       parameters:
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
@@ -2692,6 +2706,7 @@ paths:
       tags: [reports]
       operationId: snapshotCustomReport
       summary: Freeze a snapshot with citations (0.15.11720)
+      description: Freeze a snapshot with citations (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
       parameters:
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       responses:
@@ -2703,6 +2718,7 @@ paths:
       tags: [reports]
       operationId: listCustomReportVersions
       summary: Definition versions (0.15.11720)
+      description: Definition versions (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
       parameters:
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       responses:
@@ -2713,6 +2729,7 @@ paths:
       tags: [reports]
       operationId: listReportDataChanges
       summary: Data-change proposals (0.15.11720)
+      description: Data-change proposals (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
       responses:
         '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -2720,6 +2737,7 @@ paths:
       tags: [reports]
       operationId: proposeReportDataChange
       summary: Propose a data change with diff and QC, no execution (0.15.11720)
+      description: Propose a data change with diff and QC, no execution (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
       requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
       responses:
         '200': {description: Proposal., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
@@ -2730,6 +2748,7 @@ paths:
       tags: [reports]
       operationId: decideReportDataChange
       summary: Approve and execute, reject, or roll back a data change (0.15.11720)
+      description: Approve and execute, reject, or roll back a data change (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
       parameters:
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
@@ -2939,6 +2958,7 @@ paths:
       tags: [reports]
       operationId: putReportPmiSettings
       summary: Save PMI/PRINCE2 reporting settings (0.15.12111)
+      description: Save PMI/PRINCE2 reporting settings (0.15.12111). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
       parameters:
       - {name: If-Match, in: header, required: false, schema: {type: string}}
       requestBody:
