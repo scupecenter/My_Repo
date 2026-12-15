@@ -2,7 +2,7 @@ import type { DocumentSlot, PipelineNode, SiteDetail, SiteListItem, SiteTasks, S
 import type { View } from '@/api/types';
 import { db, toSummary, viewer, type MockTask } from './db';
 import { STAGE_CODES } from './matrixData';
-import { NAMES, siteIdOf, siteMeta } from './siteMeta';
+import { NAMES, siteMeta } from './siteMeta';
 
 export { siteIdOf, siteMeta } from './siteMeta';
 
