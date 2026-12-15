@@ -260,7 +260,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON pmo_contracts, pmo_contract_amendments T
 GRANT SELECT, INSERT ON pmo_contract_events TO sham_app;  -- 9636: contract lifecycle history is append-only for the app role
 REVOKE ALL ON construction_delay_recovery, construction_claims, construction_eot_notices, construction_hse_events, construction_final_accounts FROM sham_app, pmis_app;  -- 9927: construction pack only through the construction definer doors (owner pmis_definer)
 REVOKE ALL ON site_esg_assessments, asset_lifecycle FROM sham_app, pmis_app;  -- 10948: site ESG / asset lifecycle only through the site-esg-asset definer doors (owner pmis_definer)
-REVOKE ALL ON initiation_ai_drafts FROM sham_app, pmis_app;  -- 12222: initiation AI drafts only through the initiation_draft_* definer doors (owner pmis_definer)
+REVOKE ALL ON initiation_ai_drafts FROM sham_app, pmis_app;  -- 12223: initiation AI drafts only through the initiation_draft_* definer doors (owner pmis_definer)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON report_source_stats, report_certifications, report_certification_log, report_lineage_snapshots FROM sham_app, pmis_app;  -- 10321: source index governance only through the report_* definer doors; SELECT stays (RLS)
 REVOKE ALL ON report_definition_versions, report_definition_version_log, report_source_quality_history FROM sham_app, pmis_app;  -- 11711: report governance door tables only through the report_version_* / report_quality_* definer doors
 REVOKE ALL ON message_task_proposals FROM sham_app, pmis_app;  -- 2895: the task proposals of a message thread only through the msg_task_* doors (owner pmis_definer)

@@ -1,12 +1,13 @@
 import { CalendarDays, Mail, MessagesSquare, Phone, UserCheck } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { NavLink, useMatch, useParams } from 'react-router-dom';
+import { NavLink, useMatch, useParams, Link } from 'react-router-dom';
 import { useMe } from '@/api/hooks';
 import { useMeetingsFeatures, usePresenceOf, useSetMyPresence } from '@/api/mt';
 import { usePresenceFeatures } from '@/api/msg';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { Messages } from './Messages';
+import { ConnectAdvancedPanel } from '@/components/ConnectAdvancedPanel';
 import { Meetings } from './Meetings';
 
 const PRESENCE_DOT: Record<string, string> = { available: 'bg-ok', busy: 'bg-warn', away: 'bg-mute', dnd: 'bg-late' };
@@ -85,6 +86,7 @@ export function Connect() {
   ] as const;
   return (
     <div data-testid="page-connect" data-connect-surface>
+      <p><Link className="underline" to="/ai/design48/connect">AI meetings, mail, voice and notifications</Link></p>
       <div className="mb-3 flex items-center gap-1 border-b border-line">
         <nav className="flex flex-1 flex-wrap gap-1" aria-label={t('connect.title')} data-testid="connect-tabs">
           {tabs.filter((x) => x.on).map((x) => (
@@ -96,7 +98,7 @@ export function Connect() {
         </nav>
         <span className="pb-1 pe-1"><PresencePicker /></span>
       </div>
-      {onMeetings ? <Meetings /> : <Messages />}
+      {onMeetings ? <Meetings /> : <><Messages /><ConnectAdvancedPanel /></>}
     </div>
   );
 }

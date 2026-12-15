@@ -106,6 +106,25 @@ const more = (register_key: string, name_en: string, name_ar: string, module_key
   fields: [F('title', 'Title', 'العنوان', 'text', 'Details', { required: true, in_list: true }), F('remark', 'Remark', 'ملاحظات', 'text', 'Details')],
 });
 // Contract 0.12.5 (Q12, Q111, migration 0057): Meetings with the structured fields; the old free-text fields are read-only until converted.
+// B14 (F12): the Quality fields the re-inspection copies and links (a subset of the real catalogue, none required here)
+const quality: RegisterDefinition = (() => {
+  const base = more('quality', 'Quality', 'الجودة', 'quality', true, ['qc', 'snag', 'itp', 'ncr']);
+  return {
+    ...base,
+    fields: [
+      ...base.fields,
+      F('record_code', 'Record ID', 'رقم السجل', 'text', 'Record'), F('stage', 'Stage', 'المرحلة', 'text', 'Record'), F('activity', 'Activity', 'النشاط', 'text', 'Record'),
+      F('point_type', 'Point Type', 'نوع النقطة', 'text', 'Record'), F('description', 'Description', 'الوصف', 'text', 'Description and severity'),
+      F('severity', 'Severity', 'الخطورة', 'text', 'Description and severity'), F('result', 'Result', 'النتيجة', 'text', 'Result and closure'),
+      F('linked_record', 'Linked Record ID', 'السجل المرتبط', 'text', 'Root cause'),
+      F('failure_event_key', 'Failure Event Key', 'مفتاح حدث الفشل', 'text', 'Root cause'), F('ncr_status', 'NCR Status', 'حالة عدم المطابقة', 'text', 'Root cause', { in_list: true }),
+      F('root_cause', 'Root Cause', 'السبب الجذري', 'text', 'Root cause'), F('corrective_action', 'Corrective Action', 'الإجراء التصحيحي', 'text', 'Corrective action'),
+      F('preventive_action', 'Preventive Action', 'الإجراء الوقائي', 'text', 'Corrective action'), F('action_owner', 'Action Owner', 'مسؤول الإجراء', 'user', 'Corrective action', { in_list: true }),
+      F('due_date', 'Due Date (SLA)', 'تاريخ الاستحقاق', 'date', 'Corrective action', { in_list: true }), F('evidence_refs', 'Closure Evidence', 'أدلة الإغلاق', 'text', 'Closure'),
+      F('effectiveness_check', 'Effectiveness Check', 'فحص الفعالية', 'text', 'Closure'), F('effectiveness_due_date', 'Effectiveness Due Date', 'تاريخ استحقاق فحص الفعالية', 'date', 'Closure', { in_list: true }),
+    ],
+  };
+})();
 const ACTION_STATUS = { code: 'ActionStatus', status: 'pending' as const, critical: false, allow_other: false };
 export const meetings: RegisterDefinition = {
   register_key: 'meetings', name_en: 'Meetings', name_ar: 'الاجتماعات', module_key: 'meetings', site_scoped: false, multiple_per_site: true, approval_levels: 2,
@@ -402,7 +421,7 @@ export const invoices: RegisterDefinition = {
 export const REGISTER_DEFS: RegisterDefinition[] = [
   procurement, contractors, gecol, hlc, permits,
   more('warehouse', 'Warehouse', 'المخزن', 'warehouse', false, ['te_dn', 'cw_dn', 'te_rn', 'cw_rn', 'pl', 'open', 'adj']),
-  more('quality', 'Quality', 'الجودة', 'quality', true, ['qc', 'snag', 'itp', 'ncr']), more('issues', 'Issue Log', 'سجل المشاكل', 'issues', true), more('risks', 'Risk Register', 'سجل المخاطر', 'risks', false),
+  quality, more('issues', 'Issue Log', 'سجل المشاكل', 'issues', true), more('risks', 'Risk Register', 'سجل المخاطر', 'risks', false),
   more('change_control', 'Change Control', 'ضبط التغيير', 'change_control', true), more('readiness_handover', 'Readiness & Handover', 'الجاهزية والتسليم', 'readiness', true),
   more('as_built', 'As-Built', 'كما نُفّذ', 'as_built', true, ['cw_part', 'te_part']), meetings,
   more('rf_design', 'RF Design', 'تصميم RF', 'rf_design', true), more('acquisition', 'Acquisition', 'الاستحواذ', 'acquisition', true), dismantle, carDispatcher, financialAdvances, incidents, lessonsLearned, acceptanceTests, contractBoq, warrantyDlp, tenders, invoices, deliverables, toolsEquipment, smsConnectors, calendarConnectors, siteDailyReports,

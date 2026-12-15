@@ -12938,6 +12938,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/notification-intelligence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Notification intelligence settings and scored inbox (0.15.11730)
+         * @description The settings (off by default) plus, while enabled, the caller own visible inbox scored, collapsed and explained, with the fatigue state. While off, items answer empty and fatigue null. `can_edit` is true for a System Admin or a delegate of `settings` edit for all regions.
+         */
+        get: operations["getNotificationIntelligence"];
+        /**
+         * Set notification intelligence (reason, step-up, If-Match, audited) (0.15.11730)
+         * @description A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412) are required. Unknown keys and invalid values are 422; saving the values in force is 409 `invalid_transition`. Audited `notification_intelligence_update`.
+         */
+        put: operations["setNotificationIntelligence"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/notifications-module": {
         parameters: {
             query?: never;
@@ -14363,7 +14387,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    };
     "/settings/ai/platform": {
         parameters: {
             query?: never;
@@ -14395,6 +14418,47 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
+    "/ai/ask/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether the independent Ask module is present in this installation (0.15.9940)
+         * @description The one Ask entry gate: answers 200 {available} in both cases, never 503 for absence. While available is false the one Ask entry (header, mobile/Connect/field navigation, contextual bar, command palette, or Ask about this record) is not shown, so a shown entry never fails with the delegation 503. Needs a signed-in caller.
+         */
+        get: operations["getAiAskAvailability"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/ask/connect-thread": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer a queued Connect Ask thread through the one AI engine (0.15.9937)
+         * @description The Connect Ask surface is a consumer of the one Ask answer path: the question is answered exactly as POST /ask (read as the caller, citations verified, audited, ask switch and settings enforced) and the answer is written through the surface answer door (ask_answer_write) with labelled citations. Guarded: while the Connect Ask surface has not merged the answer is 200 written false reason connect_ask_surface_not_merged, and an answer built on no record read is never written (written false reason no_citations, the door refuses citation-less answers by design); the queued question itself is never failed by this bridge. Needs the ai view right and a mode that is not off.
+         */
+        post: operations["postAiAskConnectThread"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     };
     "/settings/identity": {
         parameters: {
@@ -21637,6 +21701,60 @@ export interface paths {
          *     `register_record_unlock` with before and after.
          */
         delete: operations["unlockRegisterRecord"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/registers/quality/records/{record_id}/reinspect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                record_id: components["parameters"]["RegisterRecordId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["reinspectQualityRecord"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/registers/quality/records/{record_id}/ncr": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                record_id: components["parameters"]["RegisterRecordId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["raiseQualityNcr"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/registers/quality/records/{record_id}/capa-close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                record_id: components["parameters"]["RegisterRecordId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["closeQualityCapa"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -31138,6 +31256,93 @@ export interface components {
             applied_at?: string | null;
             version: number;
         };
+        NotificationIntelligenceInput: components["schemas"]["WithReason"] & {
+            /** @description Notification intelligence on or off (off by default). */
+            enabled: boolean;
+            fatigue_cap_per_day: number;
+            collapse_window_minutes: number;
+            urgent_score_floor: number;
+            /** @description Per-kind priority weight; other kinds use the base weight. */
+            kind_weights: {
+                [key: string]: number;
+            };
+            role_weights?: {
+                [key: string]: number;
+            };
+            deadline_window_hours?: number;
+            deadline_boost?: number;
+            fatigue_cap_by_role?: {
+                [key: string]: number;
+            };
+            smart_send_time_enabled?: boolean;
+            quiet_start_hour?: number;
+            quiet_end_hour?: number;
+            send_step_minutes?: number;
+            max_defer_hours?: number;
+            conflict_notify_owner?: boolean;
+            conflict_dedupe_window_hours?: number;
+        };
+        NotificationIntelligenceItem: {
+            /** Format: uuid */
+            id: string;
+            kind: string;
+            title: string;
+            link?: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            read_at?: string | null;
+            priority_score: number;
+            urgent: boolean;
+            /** @description Why this score, in named parts. */
+            explain: string[];
+            /** @description Exact repeats collapsed into this row. */
+            collapsed_count: number;
+            /** Format: date-time */
+            deadline_at?: string | null;
+            recipient_role?: string | null;
+            /** Format: date-time */
+            suggested_send_at?: string | null;
+            send_explain?: string[];
+        };
+        /** @description 0.15.11730. Setting `notifications.intelligence` (migration 11730) with the scored inbox while enabled. */
+        NotificationIntelligenceState: {
+            enabled: boolean;
+            fatigue_cap_per_day: number;
+            collapse_window_minutes: number;
+            urgent_score_floor: number;
+            kind_weights: {
+                [key: string]: number;
+            };
+            role_weights: {
+                [key: string]: number;
+            };
+            deadline_window_hours: number;
+            deadline_boost: number;
+            fatigue_cap_by_role: {
+                [key: string]: number;
+            };
+            smart_send_time_enabled: boolean;
+            quiet_start_hour: number;
+            quiet_end_hour: number;
+            send_step_minutes: number;
+            max_defer_hours: number;
+            conflict_notify_owner: boolean;
+            conflict_dedupe_window_hours: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            can_edit: boolean;
+            items: components["schemas"]["NotificationIntelligenceItem"][];
+            fatigue?: {
+                unread_today: number;
+                cap: number;
+                over_cap: boolean;
+                role?: string | null;
+            } | null;
+        };
         NotificationPrefs: {
             version: number;
             /**
@@ -33250,6 +33455,8 @@ export interface components {
                 nl_search?: boolean;
                 data_quality?: boolean;
                 doc_reading?: boolean;
+                /** @description The free-form ask over the record reader (0.15.9588). */
+                ask?: boolean;
             };
             per_user_daily: number;
             global_daily: number;
@@ -33257,8 +33464,19 @@ export interface components {
             keep_text: boolean;
             /** @description Literal texts never sent to the model. */
             redact: string[];
-            /** @description How long an ai_calls audit row is kept; the daily sweep deletes older rows (0.15.9893). */
+            /** @description How long an ai_calls audit row is kept; the daily sweep deletes older rows (0.15.1662). */
             retention_days: number;
+            ask?: {
+                max_records?: number;
+                max_answer_chars?: number;
+                allow_unanchored?: boolean;
+                scope_kinds?: string[];
+                temperature?: number;
+                system_prompt_extra?: string;
+            };
+            governance?: {
+                [key: string]: unknown;
+            };
         };
         AiSource: {
             entity: string;
@@ -33377,6 +33595,15 @@ export interface components {
             user?: components["schemas"]["UserRef"];
             prompt_text?: string | null;
             response_text?: string | null;
+            trace_id?: string | null;
+            prompt_version?: string | null;
+            agent_version?: string | null;
+            prompt_hash?: string | null;
+            duration_ms?: number | null;
+            user_id?: string;
+            routing_reason?: string | null;
+            language?: string | null;
+            sensitivity?: string | null;
         };
         UserRef: {
             /** Format: uuid */
@@ -39197,6 +39424,7 @@ export interface components {
             field_first: components["schemas"]["UiFieldFirst"];
             pmo_wbs: components["schemas"]["UiPmoWbs"];
             contract_lifecycle: components["schemas"]["UiContractLifecycle"];
+            quality_capa?: components["schemas"]["UiQualityCapa"];
         };
         UiFeaturesPatch: {
             avatars?: components["schemas"]["UiAvatars"];
@@ -39231,6 +39459,7 @@ export interface components {
             field_first?: components["schemas"]["UiFieldFirst"];
             pmo_wbs?: components["schemas"]["UiPmoWbs"];
             contract_lifecycle?: components["schemas"]["UiContractLifecycle"];
+            quality_capa?: components["schemas"]["UiQualityCapa"];
         };
         UiFeaturesSetting: {
             sections: components["schemas"]["UiFeatures"];
@@ -39614,6 +39843,16 @@ export interface components {
                 mobile_entry?: boolean;
                 quick_actions?: boolean;
                 feedback?: boolean;
+                visibility?: {
+                    show?: boolean;
+                    /** @enum {string} */
+                    position?: "header_start" | "header_end";
+                    /** @enum {string} */
+                    size?: "sm" | "md" | "lg";
+                    /** @enum {string} */
+                    shortcut?: "ctrl+shift+k" | "ctrl+." | "ctrl+/" | "alt+a" | "none";
+                    excluded_surfaces?: ("tables" | "forms" | "maps" | "connect" | "field" | "reports" | "settings" | "records" | "centres")[];
+                };
             };
         };
         AskFeaturesState: components["schemas"]["AskFeatures"] & {
@@ -39644,6 +39883,16 @@ export interface components {
                 mobile_entry?: boolean;
                 quick_actions?: boolean;
                 feedback?: boolean;
+                visibility?: {
+                    show?: boolean;
+                    /** @enum {string} */
+                    position?: "header_start" | "header_end";
+                    /** @enum {string} */
+                    size?: "sm" | "md" | "lg";
+                    /** @enum {string} */
+                    shortcut?: "ctrl+shift+k" | "ctrl+." | "ctrl+/" | "alt+a" | "none";
+                    excluded_surfaces?: ("tables" | "forms" | "maps" | "connect" | "field" | "reports" | "settings" | "records" | "centres")[];
+                };
             };
             max_question_chars?: number;
             daily_questions_per_user?: number;
@@ -40983,7 +41232,7 @@ export interface components {
             external_party?: components["schemas"]["ExternalPartyRef"];
             return_count?: number;
             last_return_note?: string | null;
-            allowed_actions?: ("edit" | "submit" | "review" | "approve" | "reject" | "void" | "claim" | "release" | "new_version" | "transfer" | "cancel_snag" | "triage")[];
+            allowed_actions?: ("edit" | "submit" | "review" | "approve" | "reject" | "void" | "claim" | "release" | "new_version" | "transfer" | "cancel_snag" | "triage" | "reinspect" | "raise_ncr" | "close_capa")[];
             /** @description 0.15.240. The intake triage of a record of a triage-enabled register (absent while the record was never queued). */
             triage?: {
                 state: components["schemas"]["TriageState"];
@@ -46523,6 +46772,12 @@ export interface components {
         NotificationChannels: {
             in_app: boolean;
             email: boolean;
+            sms?: boolean;
+            whatsapp?: boolean;
+            telegram?: boolean;
+            web_push?: boolean;
+            webhook?: boolean;
+            chat?: boolean;
         };
         NotificationTypeDef: {
             code: components["schemas"]["NotificationTypeCode"];
@@ -49843,6 +50098,23 @@ export interface components {
         /** @description 0.15.8904 (GAP2-04): fold repeated notices in the bell (Settings > Screens > Interface). */
         /** @description GAP2-07: the contractor watchlist on Contractors Reports (Settings > Screens > Interface). */
         /** @description 0.15.9636 (PMO-12): the contract lifecycle (Settings > Screens > Contract lifecycle). While enabled is off, every contract lifecycle door answers 403 module_forbidden and the page shows the disabled notice. */
+        UiQualityCapa: {
+            enabled?: boolean;
+            ncr_severities?: string[];
+            sla_days?: {
+                [key: string]: number;
+            };
+            critical_blocks_acceptance?: boolean;
+            independent_reviewer?: boolean;
+            effectiveness_days?: number;
+            recheck_required?: boolean;
+            overdue_escalation_days?: number;
+            recurrence_escalation_count?: number;
+            ai_draft_enabled?: boolean;
+            initiation?: {
+                [key: string]: unknown;
+            };
+        };
         UiContractLifecycle: {
             /** @description The contract lifecycle module switch (default true). */
             enabled?: boolean;
@@ -51404,7 +51676,7 @@ export interface components {
         };
         CustomFieldPatch: components["schemas"]["CustomFieldFields"] & components["schemas"]["WithReason"] & Record<string, never>;
         /** @enum {string} */
-        NotificationTypeCode: "task_submitted_review" | "task_submitted_approval" | "task_rejected" | "approval_overdue_reminder" | "approval_overdue_escalation" | "task_idle" | "assignee_absent" | "holder_deactivated" | "sla_near_max" | "sla_exceeded" | "no_holder" | "batch_upload_pending" | "batch_upload_result" | "snag_opened" | "snag_closed" | "pac_blocked_by_snags" | "holiday_tentative_reminder" | "structural_freeze_lifted" | "mfa_exemption_granted" | "mfa_exemption_revoked" | "admin_override_used" | "repeated_failed_sign_in" | "callback_account_mismatch" | "audit_integrity_failure" | "retention_reduced" | "due_date" | "due_date_overdue" | "due_date_escalation";
+        NotificationTypeCode: "task_submitted_review" | "task_submitted_approval" | "task_rejected" | "approval_overdue_reminder" | "approval_overdue_escalation" | "task_idle" | "assignee_absent" | "holder_deactivated" | "sla_near_max" | "sla_exceeded" | "no_holder" | "batch_upload_pending" | "batch_upload_result" | "snag_opened" | "snag_closed" | "pac_blocked_by_snags" | "holiday_tentative_reminder" | "structural_freeze_lifted" | "mfa_exemption_granted" | "mfa_exemption_revoked" | "admin_override_used" | "repeated_failed_sign_in" | "callback_account_mismatch" | "audit_integrity_failure" | "retention_reduced" | "due_date" | "due_date_overdue" | "due_date_escalation" | "expiry_radar" | "daily_digest" | "weekly_digest" | "approval_digest";
         /** @enum {string} */
         NotificationCategory: "approvals" | "tasks" | "sla" | "registers" | "security" | "system";
         /**
@@ -51436,7 +51708,7 @@ export interface components {
         AlertSeverity: "info" | "low" | "medium" | "high" | "critical";
         /** @description Severity per configurable rule (0.12.3, Q168). Defaults: failed_sign_ins medium, failed_sign_ins_ip medium, new_ip low, large_export medium, admin_set_changed high, alert_settings_weakened high, malware_upload high, break_glass_used critical, backup_missing high (0.15.130), backup_late high and job_failed medium (0.15.350). */
         /** @enum {string} */
-        NotificationKind: "task_assigned" | "task_returned" | "task_approved" | "approval_due" | "reassigned" | "absence_alert" | "idle_task_alert" | "no_holder" | "holiday_tentative" | "delegation" | "mfa_exemption" | "template_updated" | "import_batch" | "system" | "mention" | "followed_change" | "task_rejected" | "no_eligible_holder" | "register_assigned" | "register_rejected" | "gate_closed_again" | "sla_negative_duration" | "email_change_requested" | "email_change_decided" | "security_alert" | "snag_raised" | "snag_review" | "snag_rejected" | "snag_closed" | "levels_converted" | "permit_transferred" | "phone_change_requested" | "phone_change_decided" | "security_notice" | "site_region_moved" | "assignment_request" | "data_reset_request" | "triage_decision" | "alert_rule" | "message_received" | "meeting_invite" | "meeting_rsvp" | "message_reaction";
+        NotificationKind: "task_assigned" | "task_returned" | "task_approved" | "approval_due" | "reassigned" | "absence_alert" | "idle_task_alert" | "no_holder" | "holiday_tentative" | "delegation" | "mfa_exemption" | "template_updated" | "import_batch" | "system" | "mention" | "followed_change" | "task_rejected" | "no_eligible_holder" | "register_assigned" | "register_rejected" | "gate_closed_again" | "sla_negative_duration" | "email_change_requested" | "email_change_decided" | "security_alert" | "snag_raised" | "snag_review" | "snag_rejected" | "snag_closed" | "levels_converted" | "permit_transferred" | "phone_change_requested" | "phone_change_decided" | "security_notice" | "site_region_moved" | "assignment_request" | "data_reset_request" | "triage_decision" | "alert_rule" | "message_received" | "meeting_invite" | "meeting_rsvp" | "message_reaction" | "expiry_radar" | "daily_digest" | "weekly_digest" | "approval_digest";
         /**
          * @description 0.4.10 (DD6). How the action was started. Recorded in the audit row; it changes no rule or permission.
          * @enum {string}
@@ -52492,6 +52764,87 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    reinspectQualityRecord: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                record_id: components["parameters"]["RegisterRecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterRecord"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    raiseQualityNcr: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                record_id: components["parameters"]["RegisterRecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterRecord"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    closeQualityCapa: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                record_id: components["parameters"]["RegisterRecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterRecord"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     withdrawVoiceNote: {
         parameters: {
             query?: never;
@@ -75130,6 +75483,62 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
+    getNotificationIntelligence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings and scored inbox. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationIntelligenceState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setNotificationIntelligence: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotificationIntelligenceInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationIntelligenceState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
     getNotificationsModule: {
         parameters: {
             query?: never;
@@ -77568,7 +77977,6 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
-    };
     getAiPlatform: {
         parameters: {
             query?: never;
@@ -77651,6 +78059,67 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
         };
+    };
+    getAiAskAvailability: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Whether the Ask module is present. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        available: boolean;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    postAiAskConnectThread: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    thread_id: string;
+                    question: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Whether the answer was written into the Connect Ask thread; written false carries the reason (no_citations or connect_ask_surface_not_merged) and written true carries the answer message id. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        written: boolean;
+                        /** @enum {string} */
+                        reason?: "no_citations" | "connect_ask_surface_not_merged";
+                        /** Format: uuid */
+                        id?: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     };
     getUiIdentity: {
         parameters: {

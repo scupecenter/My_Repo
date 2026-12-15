@@ -1,3 +1,4 @@
+import { AiDesign48Connect } from '@/pages/AiDesign48Connect';
 import { AiDesign48Foundation } from '@/pages/AiDesign48Foundation';
 import { AiDesign48Ask29 } from '@/pages/AiDesign48Ask29';
 import { DESIGN48_FOUNDATION_ROUTE } from '@/api/aiDesign48Foundation';
@@ -29,6 +30,9 @@ import { PmoAllocation } from '@/pages/PmoAllocation';
 import { PmoDemands } from '@/pages/PmoDemands';
 import { Dashboard } from '@/pages/Dashboard';
 import { Ask } from '@/pages/Ask';
+import { AiGovernance52 } from '@/pages/AiGovernance52';
+import { AiSearch14 } from '@/pages/AiSearch14';
+import { AiPlcDraftAsk } from '@/pages/AiPlcDraftAsk';
 import { Pmo } from '@/pages/Pmo';
 import { PmoDashboard } from '@/pages/PmoDashboard';
 import { PmoProjectSites } from '@/pages/PmoProjectSites';
@@ -185,6 +189,7 @@ function staffRoutes() {
           <Route path="ai" element={<AiPage />} />
         <Route path="ai/plc-external" element={<AiPlcExternal />} />
         <Route path="guide" element={<Guide />} />
+            <Route path="ai/design48/connect" element={<AiDesign48Connect />} />
             <Route path={DESIGN48_FOUNDATION_ROUTE.slice(1)} element={<AiDesign48Foundation />} />
         <Route path="wiki" element={<Wiki />} />
         <Route path="wiki/:id" element={<Wiki />} />
@@ -209,6 +214,9 @@ function staffRoutes() {
         <Route path="status-updates" element={<StatusUpdates />} />
         <Route path="dashboard" element={<Dashboard />} />
         <Route path="ask" element={<Ask />} />
+        <Route path="ai/governance" element={<AiGovernance52 />} />
+        <Route path="ai/search-knowledge" element={<AiSearch14 />} />
+        <Route path="ai/plc-draft-ask" element={<AiPlcDraftAsk />} />
         <Route path="ask/shared/:token" element={<Ask />} />
         <Route path="pmo" element={<Pmo />} />
         <Route path="pmo/foundation" element={<PmoDashboard />} />
