@@ -2101,19 +2101,11 @@ BEGIN
     gate_id := gate.id;
     p_pack := p_pack || jsonb_build_object('gate', public.pmo_stage_gate_decision_json(gate));
   END IF;
-  -- Every committee decision binds a named active quorum policy or the
-  -- stored active default, evaluated live on the quorum engine; neither
-  -- named nor default is refused, with no snapshot fallback. The engine
-  -- state is the sole quorum/majority/veto verdict for the decision.
-  quorum_binding := public.plc22_steering_quorum_policy_eval(committee.id,
-    p_kind, btrim(p_subject_ref), p_decision,
-    nullif(p_pack ->> 'quorumPolicyId', '')::uuid, policy, quorum,
-    coalesce((p_pack ->> 'quorumRound')::int, 1));
-  p_pack := p_pack || jsonb_build_object('quorum_policy', quorum_binding,
-    'quorum_evaluation', quorum_binding -> 'evaluation');
   -- Tolerance exception: matched limit, live forecast owner record, and a
   -- prior escalation record by its actor before commitment. A commitment
-  -- already made is never retro-approved here.
+  -- already made is never retro-approved here. This is checked before the
+  -- quorum-policy evaluation, so a late exception is refused for that
+  -- reason even when no votes were cast for it.
   IF p_kind = 'exception' THEN
     -- The escalation was recorded earlier by its own authorized actor
     -- (for example the Project Manager); the chair/primary Sponsor who
@@ -2155,6 +2147,16 @@ BEGIN
     RAISE EXCEPTION 'initiation: tolerance pack belongs only to an exception decision'
       USING ERRCODE = 'raise_exception';
   END IF;
+  -- Every committee decision binds a named active quorum policy or the
+  -- stored active default, evaluated live on the quorum engine; neither
+  -- named nor default is refused, with no snapshot fallback. The engine
+  -- state is the sole quorum/majority/veto verdict for the decision.
+  quorum_binding := public.plc22_steering_quorum_policy_eval(committee.id,
+    p_kind, btrim(p_subject_ref), p_decision,
+    nullif(p_pack ->> 'quorumPolicyId', '')::uuid, policy, quorum,
+    coalesce((p_pack ->> 'quorumRound')::int, 1));
+  p_pack := p_pack || jsonb_build_object('quorum_policy', quorum_binding,
+    'quorum_evaluation', quorum_binding -> 'evaluation');
   INSERT INTO public.plc22_initiation_decisions
     (package_id, committee_id, kind, subject_ref, meeting_id, gate_decision_id,
      quorum_policy_id, pack, decision, reason, votes, quorum, links, follow_ups, decided_by, idempotency_key)

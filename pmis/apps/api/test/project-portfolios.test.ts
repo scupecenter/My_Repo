@@ -52,7 +52,10 @@ describe('portfolios unify projects (P-03)', () => {
     // activated project is a rollup row, so the fixture's operational projects
     // are activated through the same flag the activation decision sets.
     await db.query(`SELECT set_config('app.project_activation', '1', false)`);
-    await db.query(`UPDATE projects SET status = 'active' WHERE code IN ('PMIS', 'SECOND')`);
+    // is_active is set explicitly: buildFixture leaves session_replication_role
+    // at replica on this connection, so the guard trigger that derives
+    // is_active from status does not fire here.
+    await db.query(`UPDATE projects SET status = 'active', is_active = true WHERE code IN ('PMIS', 'SECOND')`);
     await db.query(`SELECT set_config('app.project_activation', '', false)`);
     // A project's figures reach only its members and System Admins (2640/9183), so the
     // region-restricted viewer is a member of both projects: region scope alone must
