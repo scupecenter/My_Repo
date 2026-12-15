@@ -1,9 +1,10 @@
 openapi: 3.1.0
 info:
   title: Sham PMIS API
-  version: 0.15.10930
+  version: 0.15.12226
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.12226 (2026-12-15): standard system footer (migration 12226, mirror `db/sql/12226_system_footer.sql`). Additive. The footer always reads © {current year} Sham; Sham is fixed and the year is derived, neither is a setting or accepted input. Beside it are Terms, Privacy, Security, Support, Documentation, System status, Cookie preferences, Do not share my personal information, and the system version, shown on sign-in, Settings, and reports/print. Each link opens a complete built-in bilingual page by default; Settings > Client Setup > System footer controls the responsible entity, contact details, jurisdiction, effective date, surfaces, link visibility, external https URLs, and bilingual titles/texts through setting `system.footer`, registered in the central settings registry. `GET /settings/client-setup/footer`, `PUT /settings/client-setup/footer` (`admin_set_system_footer`: System Admin or an all-regions delegate of `settings` edit, reason, step-up, If-Match, audited), and public rate-limited `GET /ui/public/system-footer` (visible links only, no internal status detail).
     - 0.15.10930 (2026-12-12): five governance automations (migration 10930, mirror `db/sql/10930_governance_automations.sql`). Additive, all OFF by default. `GET /settings/automation-flows` gains `governance`; `PUT /settings/automation-flows/governance-settings` saves complete settings with reason/audit; `GET /settings/automation-flows/governance-preview` counts candidates and writes nothing. Daily automation job runs approval escalation/auto-approval, duplicate merge, data-quality repair, quarantine release and permission renewal under thresholds, journal, audit and central notifications.
     - 0.15.10860 (2026-12-12): Client Setup, client branding (white-label) and the trial period (migration 10860, mirror `db/sql/10860_client_setup.sql`). Additive, both off by default; nothing activates by itself. Settings > Client Setup is the one tab for everything client-related at installation (branding and trial sections here; migration/import and the commercial checklist join the same tab). Settings keys `client.branding` and `client.trial`. `GET /settings/client-setup`, `PUT /settings/client-setup/branding` (`admin_set_client_branding`) and `PUT /settings/client-setup/trial` (`admin_set_client_trial`): System Admin or an all-regions delegate of `settings` edit, reason, step-up and If-Match, audited. `GET /settings/client-setup/trial/status` is the light read behind the trial banner; while the trial audience is admins, both trial reads redact it server-side for a caller without the settings read. `GET /ui/public/client-branding` (public, no session, rate limited) serves the client fingerprint for the sign-in page only while branding is on and may show on login, otherwise the minimal `{enabled: false, version}`.
     - 0.15.9658 (2026-12-13): the automation settings keys registered in the central registry (migration 9658, mirror `db/sql/9658_settings_registry_automation_keys.sql`). Additive, no new path. `automation.orchestration` (4297) and `automation.governance` (10930) are declared once with their complete seed defaults (every switch OFF), validation, global scope, Arabic/English editor labels, owner doors, the Automation flows screen and where-used consumers, so the completeness check stays empty after the main-in union with the settings registry (9639-9657). No default changes and admin-set values are untouched; notifications stay central through `notify_emit`.
@@ -9975,6 +9976,65 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/ClientBrandingPublic'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /settings/client-setup/footer:
+    get:
+      tags: [settings]
+      operationId: getSystemFooter
+      summary: Standard system footer settings
+      description: '0.15.12226. Sham and the current year are fixed and derived; they are not settings. Returns every footer link, including hidden links, for Settings.'
+      x-db-path: system_footer_state
+      responses:
+        '200':
+          description: The system footer settings.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SystemFooter'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: setSystemFooter
+      summary: Change the standard system footer (reason, step-up, If-Match, audited)
+      description: '0.15.12226. System Admin or an all-regions delegate of `settings` edit (403 `action_forbidden` otherwise). Identifier and year fields are refused; Sham and the current year cannot be changed.'
+      x-db-path: admin_set_system_footer
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SystemFooterInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SystemFooter'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /ui/public/system-footer:
+    get:
+      tags: [settings]
+      operationId: getPublicSystemFooter
+      summary: Public standard system footer (no session)
+      description: '0.15.12226. Rate limited per address. Fixed Sham identifier, derived current year, system version, and visible links with built-in page content only; no internal status detail.'
+      x-db-path: system_footer_public
+      security: []
+      responses:
+        '200':
+          description: The public system footer.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SystemFooter'}
         '429': {$ref: '#/components/responses/TooManyRequests'}
   /settings/imports/merge:
     get:
@@ -43572,6 +43632,80 @@ components:
         website: {type: string}
         logo: {type: ['object', 'null'], additionalProperties: true}
         version: {type: integer}
+    SystemFooterLink:
+      type: object
+      required: [visible, url, title_en, title_ar, body_en, body_ar]
+      properties:
+        visible: {type: boolean}
+        url: {type: string, maxLength: 500, pattern: '^(https://\S+)?$'}
+        title_en: {type: string, maxLength: 120}
+        title_ar: {type: string, maxLength: 120}
+        body_en: {type: string, maxLength: 20000}
+        body_ar: {type: string, maxLength: 20000}
+    SystemFooterLinkInput:
+      type: object
+      required: [visible, url, title_en, title_ar, body_en, body_ar]
+      additionalProperties: false
+      properties:
+        visible: {type: boolean}
+        url: {type: string, maxLength: 500, pattern: '^(https://\S+)?$'}
+        title_en: {type: string, maxLength: 120}
+        title_ar: {type: string, maxLength: 120}
+        body_en: {type: string, maxLength: 20000}
+        body_ar: {type: string, maxLength: 20000}
+    SystemFooter:
+      type: object
+      required: [identifier, year, system_version, responsible_entity_en, responsible_entity_ar, contact_email, contact_url, jurisdiction_en, jurisdiction_ar, effective_date, show_on_login, show_in_settings, show_in_reports, links, version]
+      properties:
+        identifier: {type: string, enum: [Sham]}
+        year: {type: integer}
+        system_version: {type: string}
+        responsible_entity_en: {type: string, maxLength: 120}
+        responsible_entity_ar: {type: string, maxLength: 120}
+        contact_email: {type: string, maxLength: 120}
+        contact_url: {type: string, maxLength: 500, pattern: '^(https://\S+)?$'}
+        jurisdiction_en: {type: string, maxLength: 120}
+        jurisdiction_ar: {type: string, maxLength: 120}
+        effective_date: {type: string, pattern: '^([0-9]{4}-[0-9]{2}-[0-9]{2})?$'}
+        show_on_login: {type: boolean}
+        show_in_settings: {type: boolean}
+        show_in_reports: {type: boolean}
+        links:
+          type: object
+          additionalProperties: {$ref: '#/components/schemas/SystemFooterLink'}
+        updated_at: {type: ['string', 'null'], format: date-time}
+        updated_by: {type: ['object', 'null'], additionalProperties: true}
+        can_edit: {type: boolean}
+        version: {type: integer}
+    SystemFooterInput:
+      type: object
+      required: [responsible_entity_en, responsible_entity_ar, contact_email, contact_url, jurisdiction_en, jurisdiction_ar, effective_date, show_on_login, show_in_settings, show_in_reports, links, reason]
+      additionalProperties: false
+      properties:
+        responsible_entity_en: {type: string, maxLength: 120}
+        responsible_entity_ar: {type: string, maxLength: 120}
+        contact_email: {type: string, maxLength: 120}
+        contact_url: {type: string, maxLength: 500, pattern: '^(https://\S+)?$'}
+        jurisdiction_en: {type: string, maxLength: 120}
+        jurisdiction_ar: {type: string, maxLength: 120}
+        effective_date: {type: string, pattern: '^([0-9]{4}-[0-9]{2}-[0-9]{2})?$'}
+        show_on_login: {type: boolean}
+        show_in_settings: {type: boolean}
+        show_in_reports: {type: boolean}
+        links:
+          type: object
+          required: [terms, privacy, security, support, documentation, status, cookies, do_not_share]
+          additionalProperties: false
+          properties:
+            terms: {$ref: '#/components/schemas/SystemFooterLinkInput'}
+            privacy: {$ref: '#/components/schemas/SystemFooterLinkInput'}
+            security: {$ref: '#/components/schemas/SystemFooterLinkInput'}
+            support: {$ref: '#/components/schemas/SystemFooterLinkInput'}
+            documentation: {$ref: '#/components/schemas/SystemFooterLinkInput'}
+            status: {$ref: '#/components/schemas/SystemFooterLinkInput'}
+            cookies: {$ref: '#/components/schemas/SystemFooterLinkInput'}
+            do_not_share: {$ref: '#/components/schemas/SystemFooterLinkInput'}
+        reason: {type: string, minLength: 3, maxLength: 1000}
     ImportsMerge:
       type: object
       description: '0.15.935. The setting `imports.merge`.'

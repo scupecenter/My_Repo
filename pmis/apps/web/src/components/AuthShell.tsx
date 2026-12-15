@@ -10,6 +10,7 @@ import { applyLocale, applyTheme, currentLocale, currentTheme } from '@/i18n';
 import { useProductNameText } from '@/lib/useProductName';
 import { useClientBrandingPublic } from '@/api/clientSetup';
 import { applyClientBranding } from '@/lib/clientBranding';
+import { SystemFooter } from './SystemFooter';
 
 /** The language and theme switches of the signed-out pages (same keys and functions as the signed-in shell). */
 export function AuthToolbar() {
@@ -110,7 +111,7 @@ function AuthFooter() {
           ))}
         </nav>
       )}
-      <p data-testid="auth-footer">{t('auth.footer')}</p>
+      <SystemFooter surface="login" />
     </footer>
   );
 }

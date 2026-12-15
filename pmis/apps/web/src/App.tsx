@@ -94,6 +94,7 @@ import { SystemLog } from '@/pages/logs/SystemLog';
 import { SettingsRoutes } from '@/pages/settings/Settings';
 import { FaviconSync } from '@/components/PublicLogo';
 import { ConnectManifestSync } from '@/components/ConnectManifestSync';
+import { SystemFooterPage } from '@/pages/SystemFooterPage';
 
 /** `/settings/...` is not a route of its own: Settings live under /admin/settings (review item 11), so the short address opens the same page instead of the placeholder. */
 export function SettingsAlias() {
@@ -274,6 +275,7 @@ export function App() {
     <ConnectManifestSync />
     <Routes>
       <Route path="/login" element={<Login />} />
+      <Route path="/legal/:key" element={<SystemFooterPage />} />
       <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/reset-password" element={<ResetPassword />} />
       <Route path="/invite/:token" element={<InviteAccept />} />

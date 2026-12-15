@@ -88,7 +88,7 @@ import { PmoExportSettings } from './PmoExportSettings';
 import { PmoReportsSettings } from './PmoReportsSettings';
 import { PmoSettings } from './PmoSettings';
 import { Identity } from './Identity';
-import { ClientBrandingSettings, ClientTrialSettings } from './ClientSetup';
+import { ClientBrandingSettings, ClientFooterSettings, ClientTrialSettings } from './ClientSetup';
 import { SecurityLocks } from './SecurityLocks';
 import { SecurityPages } from './SecurityPages';
 import { EmailInSettingsPage } from './EmailIn';
@@ -159,6 +159,7 @@ import { SettingsRegistryScreen } from './SettingsRegistry';
 import { ExternalServicesSettings } from './ExternalServicesSettings';
 import { SettingsHealth } from './SettingsHealth';
 import { ReportLibrarySettings } from './ReportLibrarySettings';
+import { SystemFooter } from '@/components/SystemFooter';
 
 export interface SettingsSection { key: string; adminOnly?: boolean }
 /** `advanced`: a rarely used tab; Basic mode (the personal settings_mode) hides it behind "Show advanced". The URL and the rights are unchanged, and the search still finds it. */
@@ -168,7 +169,7 @@ export interface SettingsTab { key: string; sections: SettingsSection[]; advance
 export const SETTINGS_TABS: readonly SettingsTab[] = [
   // Client Setup (migration 10860): everything client-related at installation in one place, first and never advanced-hidden.
   // Branding and trial live here; migration/import and the commercial checklist join this same tab as their own sections.
-  { key: 'client-setup', sections: [{ key: 'branding', adminOnly: true }, { key: 'trial', adminOnly: true }] },
+  { key: 'client-setup', sections: [{ key: 'branding', adminOnly: true }, { key: 'trial', adminOnly: true }, { key: 'footer', adminOnly: true }] },
   // Settings merge (owner approved 2026-11-25): Calendar + SLA rules + Weights all feed the SLA clock
   { key: 'sla', sections: [{ key: 'rules' }, { key: 'calendar' }, { key: 'weights' }, { key: 'scope-flags' }] },
   { key: 'workflow', sections: [{ key: 'editor' }, { key: 'columns' }, { key: 'sequence' }, { key: 'freeze' }, { key: 'idle' }, { key: 'board' }, { key: 'coverage', adminOnly: true }, { key: 'simulate', adminOnly: true }, { key: 'levels', adminOnly: true }, { key: 'advanced-ops', adminOnly: true }, { key: 'approval-limits', adminOnly: true }] },
@@ -279,6 +280,7 @@ function Layout() {
         </button>
       </nav>
       <Outlet />
+      <div className="mt-8"><SystemFooter surface="settings" /></div>
     </div>
   );
 }
@@ -380,6 +382,7 @@ export function SettingsRoutes() {
           <Route index element={<Navigate to="branding" replace />} />
           <Route path="branding" element={<ClientBrandingSettings />} />
           <Route path="trial" element={<ClientTrialSettings />} />
+          <Route path="footer" element={<ClientFooterSettings />} />
         </Route>
         <Route path="screens" element={<TabFrame tab="screens" />}>
           <Route index element={<Navigate to="dashboard" replace />} />

@@ -7,7 +7,8 @@ import { G } from './reg-helpers';
 import { actor, plainAdmin, type Actor } from './wf-helpers';
 
 /**
- * Settings, Client Setup (migration 10860, contract 0.15.10860): client branding (white-label) and the trial period,
+ * Settings, Client Setup (migration 10860, contract 0.15.10860; footer migration 12226, contract 0.15.12226):
+ * client branding (white-label), the trial period, and the standard system footer,
  * both admin settings off by default. GET /settings/client-setup, PUT branding/trial (reason, step-up, If-Match, audited),
  * GET trial/status and the public GET /ui/public/client-branding. The suite puts both settings back to off at the end.
  */
@@ -21,6 +22,16 @@ const BRANDING_OFF = {
   enabled: false, client_name: '', short_name: '', primary_color: '', accent_color: '',
   show_on_login: true, show_in_app: true, show_in_reports: true, show_in_emails: true,
   footer_text: '', support_email: '', website: '',
+};
+const FOOTER_LINK = { visible: true, url: '', title_en: '', title_ar: '', body_en: '', body_ar: '' };
+const FOOTER_DEFAULT = {
+  responsible_entity_en: '', responsible_entity_ar: '', contact_email: '', contact_url: '',
+  jurisdiction_en: '', jurisdiction_ar: '', effective_date: '',
+  show_on_login: true, show_in_settings: true, show_in_reports: true,
+  links: {
+    terms: { ...FOOTER_LINK }, privacy: { ...FOOTER_LINK }, security: { ...FOOTER_LINK }, support: { ...FOOTER_LINK },
+    documentation: { ...FOOTER_LINK }, status: { ...FOOTER_LINK }, cookies: { ...FOOTER_LINK }, do_not_share: { ...FOOTER_LINK },
+  },
 };
 const TRIAL_OFF = {
   enabled: false, duration_days: 30, started_at: null, demo_data: 'none', demo_seeded_at: null,
@@ -37,12 +48,15 @@ beforeAll(async () => {
 afterAll(async () => {
   await db.query(`UPDATE settings SET value = $1::jsonb, updated_by = NULL, updated_at = now() WHERE key = 'client.branding'`, [JSON.stringify(BRANDING_OFF)]);
   await db.query(`UPDATE settings SET value = $1::jsonb, updated_by = NULL, updated_at = now() WHERE key = 'client.trial'`, [JSON.stringify(TRIAL_OFF)]);
+  await db.query(`UPDATE settings SET value = system_footer_default(), updated_by = NULL, updated_at = now() WHERE key = 'system.footer'`);
   await db.end();
   await app.close();
 });
 
 const read = (who: Actor) => who.api.call('get', '/settings/client-setup');
 const putBranding = (who: Actor, body: unknown, tag?: string) => who.api.call('put', '/settings/client-setup/branding', body, tag === undefined ? {} : { 'If-Match': tag });
+const readFooter = (who: Actor) => who.api.call('get', '/settings/client-setup/footer');
+const putFooter = (who: Actor, body: unknown, tag?: string) => who.api.call('put', '/settings/client-setup/footer', body, tag === undefined ? {} : { 'If-Match': tag });
 const putTrial = (who: Actor, body: unknown, tag?: string) => who.api.call('put', '/settings/client-setup/trial', body, tag === undefined ? {} : { 'If-Match': tag });
 
 describe('Client Setup (10860)', () => {
@@ -155,5 +169,62 @@ describe('Client Setup (10860)', () => {
     const off = await putTrial(admin, { ...TRIAL_OFF, reason: REASON }, `"${res.body.trial.version}"`);
     expect(off.status).toBe(200);
     expect(off.body.trial.status).toBe('disabled');
+  });
+  it('the standard footer defaults to fixed Sham, current year, eight links, and the system version', async () => {
+    const a = await readFooter(admin);
+    expect(a.status).toBe(200);
+    expect(a.body).toMatchObject({ identifier: 'Sham', year: new Date().getFullYear(), system_version: '0.15.12226', can_edit: true });
+    expect(Object.keys(a.body.links).sort()).toEqual(['cookies', 'do_not_share', 'documentation', 'privacy', 'security', 'status', 'support', 'terms']);
+    const pub = await plain.api.call('get', '/ui/public/system-footer');
+    expect(pub.status).toBe(200);
+    expect(pub.body).toMatchObject({ identifier: 'Sham', year: new Date().getFullYear(), system_version: '0.15.12226' });
+    expect(Object.keys(pub.body.links)).toHaveLength(8);
+    const reg = await q<{ n: number }>(db, `SELECT count(*)::int AS n FROM settings_registry WHERE key = 'system.footer' AND owner_door = 'admin_set_system_footer'`);
+    expect(reg[0]?.n).toBe(1);
+  });
+
+  it('refuses footer writes without admin rights, step-up, If-Match, safe links, or fixed Sham/year', async () => {
+    const cur = (await readFooter(admin)).body;
+    const body = { ...FOOTER_DEFAULT, responsible_entity_en: 'Example Telecom', reason: REASON };
+    expect((await putFooter(plain, body, `"${cur.version}"`)).status).toBe(403);
+    expect((await putFooter(noStep, body, `"${cur.version}"`)).status).toBe(401);
+    expect((await putFooter(admin, body)).status).toBe(428);
+    expect((await putFooter(admin, { ...body, identifier: 'Other' }, `"${cur.version}"`)).status).toBe(422);
+    expect((await putFooter(admin, { ...body, year: 2000 }, `"${cur.version}"`)).status).toBe(422);
+    expect((await putFooter(admin, { ...body, links: { ...FOOTER_DEFAULT.links, privacy: { ...FOOTER_LINK, url: 'http://example.com/privacy' } } }, `"${cur.version}"`)).status).toBe(422);
+  });
+
+  it('saves footer entity, custom text, external link, and hidden link with audit; public read excludes hidden links', async () => {
+    const cur = (await readFooter(admin)).body;
+    const body = {
+      ...FOOTER_DEFAULT,
+      responsible_entity_en: 'Example Telecom', responsible_entity_ar: 'اتصالات مثال',
+      contact_email: 'support@example.com', contact_url: 'https://example.com/support',
+      jurisdiction_en: 'Example jurisdiction', effective_date: '2026-12-15',
+      links: {
+        ...FOOTER_DEFAULT.links,
+        terms: { ...FOOTER_LINK, title_en: 'Terms of use', body_en: 'Custom terms.', body_ar: 'شروط مخصصة.' },
+        privacy: { ...FOOTER_LINK, url: 'https://example.com/privacy' },
+        cookies: { ...FOOTER_LINK, visible: false },
+      },
+      reason: REASON,
+    };
+    const res = await putFooter(admin, body, `"${cur.version}"`);
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ identifier: 'Sham', responsible_entity_en: 'Example Telecom' });
+    expect(res.body.links.terms.body_en).toBe('Custom terms.');
+    const pub = await plain.api.call('get', '/ui/public/system-footer');
+    expect(pub.body.links.cookies).toBeUndefined();
+    expect(pub.body.links.privacy.url).toBe('https://example.com/privacy');
+    const stored = await q<{ v: any }>(db, `SELECT value AS v FROM settings WHERE key = 'system.footer'`);
+    expect(stored[0]?.v.identifier).toBeUndefined();
+    expect(stored[0]?.v.year).toBeUndefined();
+    const audits = await q<{ after: any }>(db, `SELECT after FROM audit_log WHERE action = 'system_footer_update' AND entity_id = 'system.footer' ORDER BY id DESC LIMIT 1`);
+    expect(audits[0]?.after.responsible_entity_en).toBe('Example Telecom');
+    const again = await putFooter(admin, body, `"${res.body.version}"`);
+    expect(again.status).toBe(409);
+    const off = await putFooter(admin, { ...FOOTER_DEFAULT, reason: REASON }, `"${res.body.version}"`);
+    expect(off.status).toBe(200);
+    expect(off.body.responsible_entity_en).toBe('');
   });
 });

@@ -144,6 +144,7 @@ export const WHERE_USED: Readonly<Record<string, WhereUsed>> = {
   'connect/mobile': { en: 'The Connect Mobile app for every employee: distribution (APK/AAB and IPA), sign-in and device rules, offline work, GPS attendance, push notifications, the marketplace cards and the release settings. Off by default; nothing changes for anyone while it is off.', ar: 'تطبيق Connect Mobile لكل موظف: التوزيع (APK/AAB وIPA) وقواعد تسجيل الدخول والأجهزة والعمل دون اتصال وحضور GPS وإشعارات الدفع وبطاقات المتجر وإعدادات الإصدار. متوقف افتراضيًا؛ لا يتغير شيء لأي شخص ما دام متوقفًا.', to: '/admin/settings/connect/mobile' },
   'client-setup/branding': { en: 'The client fingerprint at installation: client name, logo and colours on the sign-in page, in the app, in reports and in emails.', ar: 'بصمة العميل عند التركيب: اسم العميل وشعاره وألوانه في صفحة الدخول وفي التطبيق وفي التقارير وفي الإيميلات.' },
   'client-setup/trial': { en: 'The trial period: duration, demo data, the banner the trial client sees, and what happens at expiry.', ar: 'الفترة التجريبية: المدة والبيانات التجريبية والشريط الذي يراه العميل التجريبي وما يحدث عند الانتهاء.' },
+  'client-setup/footer': { en: 'The standard system footer: fixed Sham notice with the current year, legal and support links, built-in pages, and where it shows.', ar: 'تذييل النظام القياسي: إشعار Sham الثابت مع السنة الحالية وروابط قانونية ودعم وصفحات مدمجة ومواضع الظهور.' },
 };
 
 /** One generated where-used row of GET /settings/engine/where-used (9640). */

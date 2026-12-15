@@ -524,9 +524,31 @@ const clientSetupView = () => ({
   can_edit: isAdmin(),
 });
 
+// 12226: standard system footer. Sham/year are derived, never stored in the mock state.
+const FOOTER_KEYS = ['terms', 'privacy', 'security', 'support', 'documentation', 'status', 'cookies', 'do_not_share'] as const;
+const footerLink = () => ({ visible: true, url: '', title_en: '', title_ar: '', body_en: '', body_ar: '' });
+const systemFooter = {
+  responsible_entity_en: '', responsible_entity_ar: '', contact_email: '', contact_url: '',
+  jurisdiction_en: '', jurisdiction_ar: '', effective_date: '',
+  show_on_login: true, show_in_settings: true, show_in_reports: true,
+  links: Object.fromEntries(FOOTER_KEYS.map((k) => [k, footerLink()])) as Record<string, ReturnType<typeof footerLink>>,
+  version: 1, updated_at: null as string | null,
+  updated_by: null as { id: string; display_name: string; employee_id: string | null } | null,
+};
+const systemFooterView = (publicOnly = false) => ({
+  identifier: 'Sham', year: new Date().getFullYear(), system_version: '0.15.12226',
+  responsible_entity_en: systemFooter.responsible_entity_en, responsible_entity_ar: systemFooter.responsible_entity_ar,
+  contact_email: systemFooter.contact_email, contact_url: systemFooter.contact_url,
+  jurisdiction_en: systemFooter.jurisdiction_en, jurisdiction_ar: systemFooter.jurisdiction_ar, effective_date: systemFooter.effective_date,
+  show_on_login: systemFooter.show_on_login, show_in_settings: systemFooter.show_in_settings, show_in_reports: systemFooter.show_in_reports,
+  links: Object.fromEntries(FOOTER_KEYS.filter((k) => !publicOnly || systemFooter.links[k]!.visible).map((k) => [k, { ...systemFooter.links[k] }])),
+  ...(publicOnly ? {} : { updated_at: systemFooter.updated_at, updated_by: systemFooter.updated_by, can_edit: isAdmin() }),
+  version: systemFooter.version,
+});
+
 /** 0.15.97: the login page settings with the system version (shown to signed-in users only). */
 const CARD_FIELDS = CARD_KEYS;
-const loginPageView = () => ({ ...loginPage(), bg_slots: loginBgSlots(), server_version: '0.15.97', can_edit: isAdmin() });
+const loginPageView = () => ({ ...loginPage(), bg_slots: loginBgSlots(), server_version: '0.15.12226', can_edit: isAdmin() });
 const NL = () => (C().navLayout ??= initCfg().navLayout);
 const navView = () => {
   const c = NL();
@@ -1916,6 +1938,34 @@ export const settingsHandlers = [
     Object.assign(clientTrial, value, { version: clientTrial.version + 1, updated_at: new Date().toISOString() });
     const j = clientSetupView(); return HttpResponse.json(j, tag(j.trial.version));
   }),
+
+  http.get(`${B}/settings/client-setup/footer`, () => { const g = guard(); if (g) return g; const j = systemFooterView(); return HttpResponse.json(j, tag(j.version)); }),
+  http.put(`${B}/settings/client-setup/footer`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<Record<string, unknown>>(request);
+    const errs: { path: string; code: string }[] = [];
+    const known = ['responsible_entity_en','responsible_entity_ar','contact_email','contact_url','jurisdiction_en','jurisdiction_ar','effective_date','show_on_login','show_in_settings','show_in_reports','links','reason'];
+    for (const k of Object.keys(b)) if (!known.includes(k)) errs.push({ path: `/${k}`, code: 'unknown_field' });
+    if (b.contact_email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(b.contact_email))) errs.push({ path: '/contact_email', code: 'invalid' });
+    if (b.contact_url && !/^https:\/\/\S+$/.test(String(b.contact_url))) errs.push({ path: '/contact_url', code: 'invalid' });
+    const links = (b.links ?? {}) as Record<string, Record<string, unknown>>;
+    for (const k of FOOTER_KEYS) {
+      const link = links[k];
+      if (!link || typeof link.visible !== 'boolean') errs.push({ path: `/links/${k}/visible`, code: 'required' });
+      else if (link.url && !/^https:\/\/\S+$/.test(String(link.url))) errs.push({ path: `/links/${k}/url`, code: 'invalid' });
+    }
+    if (String(b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, systemFooter.version); if (p) return p;
+    if (!stepUpValid()) return stepUp();
+    const value = { ...b } as Record<string, unknown>; delete value.reason;
+    const cur = { ...systemFooter } as Record<string, unknown>; delete cur.version; delete cur.updated_at; delete cur.updated_by;
+    if (JSON.stringify(cur) === JSON.stringify(value)) return problem(409, 'invalid_transition', 'These are already the system footer settings.');
+    Object.assign(systemFooter, value, { version: systemFooter.version + 1, updated_at: new Date().toISOString() });
+    const j = systemFooterView(); return HttpResponse.json(j, tag(j.version));
+  }),
+  http.get(`${B}/ui/public/system-footer`, () => { const j = systemFooterView(true); return HttpResponse.json(j, tag(j.version)); }),
   http.get(`${B}/settings/client-setup/trial/status`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ ...clientTrial, ...trialDerived() }); }),
   http.get(`${B}/ui/public/client-branding`, () => {
     if (!clientBranding.enabled || !clientBranding.show_on_login) return HttpResponse.json({ enabled: false, version: clientBranding.version }, tag(clientBranding.version));

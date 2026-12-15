@@ -1,8 +1,8 @@
-# Client Setup — client branding and the trial period (migration 10860, contract 0.15.10860)
+# Client Setup — client branding, the trial period, and the system footer (migrations 10860 and 12226, contracts 0.15.10860 and 0.15.12226)
 
 Settings > **Client Setup** («إعداد العميل») is the one section for everything client-related at installation, first in
-Settings and never hidden behind Advanced. Its sections: **Client branding** and **Trial period** here; migration/import
-and the commercial checklist join this same tab as their own sections. Both topics are admin settings, off by default;
+Settings and never hidden behind Advanced. Its sections: **Client branding**, **Trial period**, and **System footer** here; migration/import
+and the commercial checklist join this same tab as their own sections. Branding and trial are admin settings, off by default;
 nothing activates by itself.
 
 ## Client branding (white-label)
@@ -35,3 +35,32 @@ the minimal `{enabled: false, version}` — signed-in surfaces read the branding
 in the API and again in the database, audited `client_branding_update` / `client_trial_update` with before and after).
 Settings keys `client.branding` and `client.trial`, guarded like the other identity settings. No new table, permission
 key, role or grant change beyond the function EXECUTE grants.
+
+
+## System footer (migration 12226, contract 0.15.12226)
+
+The standard footer always reads **© {current year} Sham**. Sham is the fixed identifier and the year is derived at
+render/read time; neither is stored in settings and neither can be changed through Settings, the API, or the
+`system.footer` value. Beside the notice are real links to **Terms**, **Privacy**, **Security**, **Support**,
+**Documentation**, **System status**, **Cookie preferences**, and **Do not share my personal information**, plus the
+system version. It shows on sign-in/legal pages, in Settings, and in reports/print, subject to its surface settings.
+
+Every link opens a complete built-in Arabic/English page by default. The standard Terms reserve Sham rights and,
+except under a written licence or where law expressly permits otherwise, prohibit copying, redistribution, reverse
+engineering, circumvention, and removal or alteration of copyright/ownership notices. The other standard pages cover
+authorised use, privacy and data processing, security and vulnerability reporting, support, documentation, general
+system status without internal detail, essential cookies and browser choices, and not selling or sharing personal
+information for cross-context behavioural advertising. The texts make no specific legal-compliance claim; the
+responsible entity should review the final text before commercial reliance.
+
+Settings > Client Setup > **System footer** controls the responsible entity (Arabic/English), contact email and https
+address, jurisdiction, effective date, the three surfaces, each link's visibility, an optional external https address,
+and optional bilingual title/body. Empty title/body uses the standard text; empty address uses the built-in page.
+Unsafe or non-https external addresses are refused in the API and database and ignored on read.
+
+Doors: `GET /settings/client-setup/footer` (signed-in settings read, every link), `PUT
+/settings/client-setup/footer` (System Admin or an all-regions delegate of `settings` edit, reason, step-up,
+If-Match, database validation, audit `system_footer_update`), and `GET /ui/public/system-footer` (public, rate
+limited, visible links only). Setting key `system.footer`, guarded and declared once in the central settings
+registry with global scope, owner door `admin_set_system_footer`, the footer screen, and sign-in/settings/reports
+consumers. No new table, permission key, role, or parallel engine.

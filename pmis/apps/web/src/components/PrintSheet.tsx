@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
 import { useDownloadGate } from '@/lib/downloadGate';
 import { useProductNameText } from '@/lib/useProductName';
+import { SystemFooter } from './SystemFooter';
 
 /**
  * The one A4 print layout for every report (Report Center, item 1). On screen it shows the content as is. On paper it shows the product name, the report title, the
@@ -25,7 +26,7 @@ export function PrintSheet({ title, filters, orientation = 'portrait', children,
         <p className="print-meta">{t('print.printed_by', { name: me?.display_name ?? '', when })}</p>
       </header>
       {children}
-      <footer className="print-only print-foot" data-testid={`${testId}-foot`}>{product} | {title}</footer>
+      <footer className="print-only print-foot" data-testid={`${testId}-foot`}><div>{product} | {title}</div><SystemFooter surface="reports" compact /></footer>
     </section>
   );
 }
