@@ -24,7 +24,7 @@ for (const issue of knipIssues) {
 const jscpd = read('jscpd/jscpd-report.json');
 const clones = jscpd.duplicates ?? [];
 const stats = jscpd.statistics?.total ?? {};
-const cloneSide = (side) => clones.filter((c) => c[side]?.name?.includes('apps/api/')).length;
+const formatClones = (format) => jscpd.statistics?.formats?.[format]?.clones ?? 0;
 
 const spectral = read('spectral.json');
 const sev = { 0: 'error', 1: 'warn', 2: 'info', 3: 'hint' };
@@ -52,7 +52,8 @@ const lines = [
   `| jscpd | clones | ${clones.length} |`,
   `| jscpd | duplicated lines | ${stats.duplicatedLines ?? 0} |`,
   `| jscpd | duplicated percentage | ${stats.percentage ?? 0} |`,
-  `| jscpd | clones touching API | ${cloneSide('firstFile')} |`,
+  `| jscpd | TypeScript clones | ${formatClones('typescript')} |`,
+  `| jscpd | TSX clones | ${formatClones('tsx')} |`,
   `| Spectral | errors | ${spectralCount('error')} |`,
   `| Spectral | warnings | ${spectralCount('warn')} |`,
   `| Spectral | info | ${spectralCount('info')} |`,
