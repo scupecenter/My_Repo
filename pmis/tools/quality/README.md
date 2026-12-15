@@ -12,6 +12,7 @@ secret); its measures and issue counts are uploaded as an artifact.
 | jscpd 5.4.3 | Copy-pasted code clones across the API and web source trees | `.jscpd.json` at the repository root |
 | Spectral 6.17.1 | OpenAPI contract and route consistency (`pmis/contracts/openapi.yaml`) | `.spectral.yaml` at the repository root |
 | SonarQube Community | Bugs, vulnerabilities, code smells, complexity and duplication | `sonar-project.properties` at the repository root |
+| Structurizr/C4 | Architecture model validity and drift from the recorded structure inventory | `pmis/docs/architecture/c4/workspace.dsl`, `pmis/tools/quality/structurizr/inventory.json` |
 
 First measurement is advisory: findings are counted in the run summary and the
 full reports are uploaded as the `code-quality-reports` artifact; the job
@@ -25,10 +26,16 @@ Run locally from this folder:
 
 ```bash
 npm ci
-npm run knip; npm run jscpd; npm run spectral; npm run summary
+npm run knip; npm run jscpd; npm run spectral; npm run summary; npm run check:c4
 ```
 
 Spectral is the first ratchet closed: the contract reached 0 errors and
 0 warnings on 2026-12-15 (TOOLS4-FIND-20261215-03), its script runs with
 `--fail-severity warn` and the CI step fails on any new finding. Knip needs the API and web dependencies installed to
 resolve imports, as CI does before running it.
+
+Structurizr/C4 runs in the `structurizr-c4` CI job: the digest-pinned
+Structurizr image validates `pmis/docs/architecture/c4/workspace.dsl` and
+exports Mermaid and JSON as an artifact, then `npm run check:c4` fails on
+any drift from `structurizr/inventory.json` or growth of a ratchet count.
+See `pmis/docs/architecture/c4/README.md` for the update rules.

@@ -1,0 +1,91 @@
+workspace "Telecom PMO over PMIS" "C4 model extracted statically from main fb0b58e99de8136ce3c40e5dda0fbc86186634d6 and the fresh merged+open union (2026-12-15); approved for continuous checking. Known problems C4-20261215-01..22 are tracked in the Master; this model describes the actual structure, not the target." {
+
+    model {
+        admin = person "System Administrator" "Configures settings, permissions, PMO type; activates features"
+        pmoUser = person "PMO / Portfolio User" "Governance, portfolio, benefits, gates, reports"
+        pmisUser = person "PMIS Project / Site User" "Project and telecom site delivery execution"
+        fieldUser = person "Field User (Connect Mobile)" "Site work, attendance, photos; no PMO on mobile"
+
+        entra = softwareSystem "Microsoft Entra ID / M365" "OIDC sign-in and SCIM provisioning (migration 8109_m365_sso_scim)" "External"
+        mailRelay = softwareSystem "SMTP Mail Relay" "Outbound mail (apps/api/src/mail/smtp.ts, outbox-mail.ts)" "External"
+        channels = softwareSystem "Notification Channels" "SMS, WhatsApp, Telegram, web push, webhook, chat (notifications/channel-registry.ts)" "External"
+        erp = softwareSystem "ERP" "integrations/erp.* " "External"
+        github = softwareSystem "GitHub" "integrations/github.* " "External"
+        aiProvider = softwareSystem "AI Provider" "ai/ai.client.ts, ask/*" "External"
+        maps = softwareSystem "Map Tiles" "infra/templates/nginx-tiles.location.tpl, install-map-tiles.sh" "External"
+        weather = softwareSystem "Weather Service" "apps/api/src/weather" "External"
+
+        product = softwareSystem "Telecom PMO over PMIS" "One product: PMO governance over PMIS project/site execution; settings-driven; no mandatory programme layer" {
+            web = container "Web App" "406 pages, 171 API clients, EN/AR RTL; Capacitor shell for Android/iOS" "React, TypeScript, Vite, Capacitor" {
+                webPages = component "Pages" "src/pages (819 files)" "React"
+                webApi = component "API Clients" "src/api (171 files) + generated schema.d.ts from OpenAPI" "TypeScript"
+                webMocks = component "Mocks" "src/mocks (85 files) - dev/test only, must not ship as behaviour" "MSW"
+            }
+            connectMobile = container "Connect Mobile Library" "25 files: offline, sync, push, attendance, marketplace, ai-mobile; no PMO" "TypeScript" {
+                cmSync = component "Offline Sync" "src/sync.ts, offline.ts, offline-store.ts" "TypeScript"
+                cmPush = component "Push" "src/push.ts" "TypeScript"
+                cmMarket = component "Marketplace Client" "src/marketplace.ts - app file from own App Marketplace" "TypeScript"
+            }
+            api = container "API" "233 controllers, 279 services, 113 module folders, 1 app.module.ts (521 imports)" "NestJS, TypeScript" {
+                identity = component "Identity & Access" "auth, users, roles, permissions, matrix, security, delegations (auth 26, security 22 files)" "NestJS"
+                pmo = component "PMO Layer" "pmo, pmo-foundation, pmo-baseline, pmo-allocation, pmo-benefits, pmo-demand, pmo-wbs, pmo-wbs21, pmo14, pmo-reports, portfolios, portfolio-insight, board-pack" "NestJS"
+                pmisExec = component "PMIS Execution" "sites, site-master, workflow (14), registers (30), contractors, warehouse, qc, sla, schedules, templates, master-import (15)" "NestJS"
+                engines = component "Engines" "engines (10) + engines-hub (4) + template-engine; intended: 1 unified engine per concern" "NestJS"
+                settings = component "Settings Engine" "settings (70 files) + scattered settings controllers in pmo-foundation/connect-mobile/messages/dashboard" "NestJS"
+                notifications = component "Central Notifications" "notifications (15): notification-center.service is the 1 writer; channel-registry; escalation; dedupe" "NestJS"
+                reports = component "Report Center" "reports (12) + pmo-reports (6) + bi (11) + dashboard (77) + exports (9) + insights" "NestJS"
+                aiAsk = component "AI / Ask" "ai (25) + ask (9) + connect-ask (3) + ai-design48 (25) + ai-governance52 + ai-qal22" "NestJS"
+                documents = component "Documents & Media" "documents (27), library, media, file-limits" "NestJS"
+                integrations = component "Integrations" "integrations (15): ERP, GitHub, inbound/outbound, channels" "NestJS"
+                jobs = component "Jobs & Automation" "jobs (10): in-process timers, hourly policy tick; no Redis/BullMQ on main" "NestJS"
+                dbAccess = component "DB Access" "db (9): DbService used in 307 files, $queryRaw in 318 files, DbCallService gateway in 4 files" "Prisma, pg"
+                connectApi = component "Connect Mobile API" "connect-mobile (6), push, connect-advanced, connect-ask" "NestJS"
+            }
+            worker = container "Worker" "Same API binary, PROCESS_ROLE=worker, no HTTP port (src/main.ts)" "NestJS"
+            db = container "Database" "PostgreSQL 16, RLS, definer functions, audit; 168 Prisma models, 34 enums; 863 migrations + 863 db/sql mirrors (862 identical)" "PostgreSQL 16" "Database"
+            objectStore = container "Object Storage" "Documents/photos; MinIO template in infra, @aws-sdk/client-s3 in api deps" "S3 / MinIO" "Database"
+            contract = container "OpenAPI Contract" "pmis/contracts/openapi.yaml: 1541 paths, 1953 operations, 4.24 MB" "OpenAPI 3.1"
+            contractsPkg = container "Shared Contracts Package" "pmis/packages/contracts: 3 files, src/index.ts 11 KB" "TypeScript"
+        }
+
+        admin -> web "Configures"
+        pmoUser -> web "Governance and reporting"
+        pmisUser -> web "Project/site execution"
+        fieldUser -> connectMobile "Field work, offline-first"
+        web -> api "HTTPS /api/v1"
+        connectMobile -> api "HTTPS, bearer, sync"
+        web -> contract "Types generated (gen:api -> schema.d.ts)"
+        api -> contract "Must implement; parity not proven by this static pass"
+        api -> db "Prisma/pg, RLS context per transaction"
+        worker -> db "Jobs, digests, escalations"
+        api -> objectStore "Files"
+        worker -> objectStore "Thumbnails, exports"
+        api -> entra "OIDC / SCIM"
+        notifications -> mailRelay "Mail channel"
+        notifications -> channels "SMS/chat/push/webhook channels"
+        integrations -> erp "Sync"
+        integrations -> github "Sync"
+        aiAsk -> aiProvider "Completion/reading"
+        api -> maps "Tiles via proxy"
+        api -> weather "Forecast"
+        pmo -> pmisExec "Governs projects only; portfolio may contain projects; no programme layer"
+        pmo -> engines "Through unified engines (intended)"
+        pmisExec -> engines "Through unified engines (intended)"
+        reports -> dbAccess "Reads (direct SQL today)"
+        notifications -> dbAccess "1 writer (intended and largely actual)"
+        settings -> identity "PMO type changes governance only, never feature set"
+    }
+
+    views {
+        systemContext product "Context" { include * autoLayout lr }
+        container product "Containers" { include * autoLayout lr }
+        component api "ApiComponents" { include * autoLayout lr }
+        component web "WebComponents" { include * autoLayout lr }
+        component connectMobile "ConnectMobileComponents" { include * autoLayout lr }
+        styles {
+            element "External" { background #999999 color #ffffff }
+            element "Database" { shape cylinder }
+            element "Person" { shape person }
+        }
+    }
+}
