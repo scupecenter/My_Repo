@@ -8,8 +8,8 @@ import { UserStateService } from './user-state.service';
 import { ApiTokenAuthService } from './api-token-auth.service';
 import { RateLimiter } from './rate-limiter';
 import { tokenMayCall } from './token-routes';
-import { SecurityLogService } from '../logs/security-log.service';
-import { contextFromRequest } from '../logs/context';
+import { SecurityLogService } from './security-log.service';
+import { contextFromRequest } from '../common/context';
 import { apiPath, guestMayCall } from './guest-routes';
 
 /** The app route the screen reports in X-Sham-Screen (Online now, current screen). Anything else is ignored. */

@@ -290,7 +290,7 @@ export function TaskGrid({ siteId, stages, onOpen, selected, onVisible, views, l
       </div>
       <ActiveChips chips={chips} onClear={clearAll} />
       <div className="card overflow-hidden" data-testid="task-grid" {...displayAttrs(api2.display)}>
-        <div ref={box} role="grid" tabIndex={0} aria-label={t('grid.title')} aria-rowcount={rows.length} aria-multiselectable data-testid="task-grid-body" className="relative overflow-auto outline-none focus-visible:ring-2 focus-visible:ring-accent" style={{ height: viewport }}
+        <div ref={box} role="grid" tabIndex={0} aria-label={t('grid.title')} aria-rowcount={rows.length} aria-multiselectable data-testid="task-grid-body" className="relative overflow-auto outline-hidden focus-visible:ring-2 focus-visible:ring-accent" style={{ height: viewport }}
           onScroll={(e) => { v.onScroll(e); sessionStorage.setItem(`sham.scroll.grid.${siteId}`, String(e.currentTarget.scrollTop)); }} onKeyDown={onKey}>
           <HeaderRow api={api2} label={label} testid="task-grid-head" select={{ checked: allPicked, indeterminate: picked.size > 0, onChange: () => setPicked(allPicked ? new Set() : new Set(allIds)), label: t('table.select_all'), testid: 'grid-select-all' }} />
           <div role="rowgroup" className="relative" style={{ height: v.total, minWidth: W }}>
