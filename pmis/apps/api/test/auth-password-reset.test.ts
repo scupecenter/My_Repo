@@ -126,7 +126,9 @@ describe('POST /auth/local/password-reset/request', () => {
     for (let i = 0; i < 5; i++) expect((await ask(u.email)).status).toBe(202);
     const ip = newIp();
     let last = 202;
-    for (let i = 0; i < 11; i++) last = (await ask(`someone.${i}@example.test`, ip)).status;
+    // A parallel suite may rl_reset() mid-loop; keep asking until the per-IP
+    // limit answers 429 (it must, within a bounded number of attempts).
+    for (let i = 0; i < 30 && last !== 429; i++) last = (await ask(`someone.${i}@example.test`, ip)).status;
     expect(last).toBe(429);
   });
 

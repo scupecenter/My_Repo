@@ -35,6 +35,7 @@ const schemaDts = readFileSync(join(root, "apps", "web", "src", "api", "schema.d
 const prisma = readFileSync(join(root, "apps", "api", "prisma", "schema.prisma"), "utf8");
 const appModule = readFileSync(join(root, "apps", "api", "src", "app.module.ts"), "utf8");
 const settingsTsx = readFileSync(join(root, "apps", "web", "src", "pages", "settings", "Settings.tsx"), "utf8");
+const settingsTabs = readFileSync(join(root, "apps", "web", "src", "pages", "settings", "settingsTabs.ts"), "utf8");
 const whereUsed = readFileSync(join(root, "apps", "web", "src", "pages", "settings", "settingsWhereUsed.ts"), "utf8");
 const realApi = readFileSync(join(root, "apps", "web", "src", "mocks", "realApi.ts"), "utf8");
 const handlers = readFileSync(join(root, "apps", "web", "src", "mocks", "handlers.settings.ts"), "utf8");
@@ -380,7 +381,7 @@ describe("pmo-baseline API surface", () => {
 describe("pmo-baseline web surface", () => {
   it("the settings page is wired: import, section, route, where-used, mocks and routes", () => {
     expect(settingsTsx).toContain("import { PmoBaselineSettings } from './PmoBaselineSettings';");
-    expect(settingsTsx).toContain("{ key: 'pmo-baseline', adminOnly: true }");
+    expect(settingsTabs).toContain("{ key: 'pmo-baseline', adminOnly: true }");
     expect(settingsTsx).toContain('<Route path="pmo-baseline" element={<PmoBaselineSettings />} />');
     expect(whereUsed).toContain("'data/pmo-baseline':");
     for (const [method, route] of ROUTES) {
