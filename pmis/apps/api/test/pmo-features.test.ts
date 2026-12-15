@@ -53,7 +53,7 @@ describe("pmo features (contract 0.15.9690)", () => {
 
     // the settings document starts at version 0 with every behaviour gate OFF
     const settings = await admin.api.call("get", "/settings/pmo-features");
-    expect(settings.status).toBe(200);
+    expect(settings.status, JSON.stringify(settings.body)).toBe(200);
     expect(settings.body.version).toBe(0);
     expect(settings.body.monte_carlo.iterations).toBe(2000);
     expect(settings.body.change_control.enforcement_enabled).toBe(false);
@@ -82,13 +82,13 @@ describe("pmo features (contract 0.15.9690)", () => {
       documents: { controlled_enabled: true },
       portal: { enabled: true },
     }, { "If-Match": '"0"' });
-    expect(saved.status).toBe(200);
+    expect(saved.status, JSON.stringify(saved.body)).toBe(200);
     expect(saved.body.version).toBe(1);
     expect(saved.body.monte_carlo.enabled).toBe(true);
 
     // the dependency record: J-1, typed links and retention present; what-if still absent
     const refs = await admin.api.call("get", "/pmo-features/refs");
-    expect(refs.status).toBe(200);
+    expect(refs.status, JSON.stringify(refs.body)).toBe(200);
     const byKey = Object.fromEntries((refs.body.dependencies as { key: string; present: boolean }[]).map((d) => [d.key, d.present]));
     expect(byKey.j1_projects).toBe(true);
     expect(byKey.dep_links_3722).toBe(true);
@@ -120,10 +120,10 @@ describe("pmo features (contract 0.15.9690)", () => {
     const prog2 = await admin.api.call("post", "/pmo-features/programmes", {
       reason: REASON, portfolio_id: portfolioId, code: "PG-J4-B", name_en: "Second programme",
     });
-    expect(prog2.status).toBe(201);
+    expect(prog2.status, JSON.stringify(prog2.body)).toBe(201);
     expect((await admin.api.call("post", `/pmo-features/programmes/${prog2.body.id}/projects`, { reason: REASON, project_id: projectA })).status).toBe(409);
     const rollup = await admin.api.call("get", `/pmo-features/programmes/${programmeId}/rollup`);
-    expect(rollup.status).toBe(200);
+    expect(rollup.status, JSON.stringify(rollup.body)).toBe(200);
     expect(rollup.body.project_count).toBe(3);
     expect(rollup.body.site_count).toBe(0);
     expect(rollup.body.site_basis).toBe("sites");
@@ -136,7 +136,7 @@ describe("pmo features (contract 0.15.9690)", () => {
     const dep = await admin.api.call("post", "/pmo-features/dependencies", {
       reason: REASON, source_project_id: projectA, target_project_id: projectB, link_type: "FS", lag_days: 5,
     });
-    expect(dep.status).toBe(201);
+    expect(dep.status, JSON.stringify(dep.body)).toBe(201);
     const depId = dep.body.id as string;
     expect((await admin.api.call("post", "/pmo-features/dependencies", {
       reason: REASON, source_project_id: projectA, target_project_id: projectB, link_type: "FS", lag_days: 1,
@@ -145,14 +145,14 @@ describe("pmo features (contract 0.15.9690)", () => {
       reason: REASON, source_project_id: projectB, target_project_id: projectC, link_type: "SS", lag_days: 0,
     });
     const board = await admin.api.call("get", `/pmo-features/dependencies/board?portfolio=${portfolioId}`);
-    expect(board.status).toBe(200);
+    expect(board.status, JSON.stringify(board.body)).toBe(200);
     expect(board.body.total).toBe(2);
     expect(board.body.board_basis).toBe("resolved");
     const prop = await admin.api.call("post", `/pmo-features/dependencies/${depId}/propagate`, { reason: REASON });
-    expect(prop.status).toBe(200);
+    expect(prop.status, JSON.stringify(prop.body)).toBe(200);
     expect(prop.body.impacted).toBe(2);
     const closure = await admin.api.call("get", `/pmo-features/dependencies/${depId}/closure`);
-    expect(closure.status).toBe(200);
+    expect(closure.status, JSON.stringify(closure.body)).toBe(200);
     expect(closure.body.total).toBe(2);
     expect(closure.body.graph.cycle).toBe(null);
     expect(closure.body.graph.critical_path).toEqual([projectA, projectB, projectC]);
@@ -160,14 +160,14 @@ describe("pmo features (contract 0.15.9690)", () => {
     const cyclic = await admin.api.call("post", "/pmo-features/dependencies", {
       reason: REASON, source_project_id: projectC, target_project_id: projectA, link_type: "FS", lag_days: 0,
     });
-    expect(cyclic.status).toBe(422);
+    expect(cyclic.status, JSON.stringify(cyclic.body)).toBe(422);
     expect(JSON.stringify(cyclic.body)).toContain("cycle");
 
     // H-07 change control: board, change, decision, enforcement (kill terminates the project), change log
     const ccb = await admin.api.call("post", "/pmo-features/change-boards", {
       reason: REASON, portfolio_id: portfolioId, code: "CCB-J4", name_en: "Features board",
     });
-    expect(ccb.status).toBe(201);
+    expect(ccb.status, JSON.stringify(ccb.body)).toBe(201);
     const boardId = ccb.body.id as string;
     expect((await admin.api.call("post", `/pmo-features/change-boards/${boardId}/members`, {
       reason: REASON, user_id: a.entry.user.id, role: "chair",
@@ -177,29 +177,29 @@ describe("pmo features (contract 0.15.9690)", () => {
       title: "Hold the late project", kind: "schedule", description: "The project is late; hold it at the gate.",
       impact_jsonb: [{ project_id: projectB, effect: "delay" }],
     });
-    expect(change.status).toBe(201);
+    expect(change.status, JSON.stringify(change.body)).toBe(201);
     expect(change.body.code).toBe("PCC-0001");
     const changeId = change.body.id as string;
     const undecided = await admin.api.call("post", "/pmo-features/changes", {
       reason: REASON, board_id: boardId, portfolio_id: portfolioId, project_id: projectB,
       title: "Undecided change", kind: "scope", description: "No decision yet.",
     });
-    expect(undecided.status).toBe(201);
+    expect(undecided.status, JSON.stringify(undecided.body)).toBe(201);
     expect((await admin.api.call("post", "/pmo-features/changes/enforce", {
       reason: REASON, project_id: projectB, gate_code: "G3", decision: "hold", change_id: undecided.body.id,
     })).status).toBe(422);
     const decided = await admin.api.call("post", `/pmo-features/changes/${changeId}/decide`, { reason: REASON, decision: "kill" });
-    expect(decided.status).toBe(200);
+    expect(decided.status, JSON.stringify(decided.body)).toBe(200);
     expect(decided.body.status).toBe("rejected");
     const enforced = await admin.api.call("post", "/pmo-features/changes/enforce", {
       reason: REASON, project_id: projectA, gate_code: "G3", decision: "kill", change_id: changeId,
     });
-    expect(enforced.status).toBe(200);
+    expect(enforced.status, JSON.stringify(enforced.body)).toBe(200);
     expect(enforced.body.enforced).toBe(true);
     expect(enforced.body.basis).toBe("enforced");
     expect(enforced.body.project_status).toBe("terminated");
     const log = await admin.api.call("get", `/pmo-features/change-log?portfolio=${portfolioId}`);
-    expect(log.status).toBe(200);
+    expect(log.status, JSON.stringify(log.body)).toBe(200);
     expect((log.body.log as { action: string }[]).map((l) => l.action)).toEqual(expect.arrayContaining(["decided", "enforced"]));
 
     // H-04 Monte Carlo: seeded, deterministic, P50 <= P80 <= P95, finish date present
@@ -211,9 +211,9 @@ describe("pmo features (contract 0.15.9690)", () => {
       ],
     };
     const mc1 = await admin.api.call("post", "/pmo-features/monte-carlo/runs", mcBody);
-    expect(mc1.status).toBe(200);
+    expect(mc1.status, JSON.stringify(mc1.body)).toBe(200);
     const mc2 = await admin.api.call("post", "/pmo-features/monte-carlo/runs", mcBody);
-    expect(mc2.status).toBe(200);
+    expect(mc2.status, JSON.stringify(mc2.body)).toBe(200);
     expect(mc2.body.results.p50_finish_days).toBe(mc1.body.results.p50_finish_days);
     expect(mc2.body.results.p80_finish_days).toBe(mc1.body.results.p80_finish_days);
     expect(mc2.body.results.p95_finish_days).toBe(mc1.body.results.p95_finish_days);
@@ -226,7 +226,7 @@ describe("pmo features (contract 0.15.9690)", () => {
       reason: REASON, portfolio_id: portfolioId, name_en: "Tight budget",
       what_if_scenario_id: randomUUID(),
     });
-    expect(scen.status).toBe(201);
+    expect(scen.status, JSON.stringify(scen.body)).toBe(201);
     const scenId = scen.body.id as string;
     expect(scen.body.what_if_basis).toBe("unresolved_until_1933");
     for (const [p, amount, value] of [[projectA, 100, 80], [projectB, 200, 90], [projectC, 300, 70]] as const) {
@@ -237,7 +237,7 @@ describe("pmo features (contract 0.15.9690)", () => {
     const opt = await admin.api.call("post", `/pmo-features/scenarios/${scenId}/optimize`, {
       reason: REASON, method: "efficient_frontier", budget_cap: 300,
     });
-    expect(opt.status).toBe(200);
+    expect(opt.status, JSON.stringify(opt.body)).toBe(200);
     expect(opt.body.chosen_funding).toBeLessThanOrEqual(300);
     expect(opt.body.result_jsonb.frontier.length).toBeGreaterThan(0);
     expect(opt.body.result_jsonb.chosen).toContain(projectA);
@@ -251,13 +251,13 @@ describe("pmo features (contract 0.15.9690)", () => {
     const heat = await admin.api.call("post", "/pmo-features/capacity/heatmap/compute", {
       reason: REASON, portfolio_id: portfolioId, ref_date: monday,
     });
-    expect(heat.status).toBe(200);
+    expect(heat.status, JSON.stringify(heat.body)).toBe(200);
     expect(heat.body.basis).toBe("capacity_plan_0666");
     expect(Array.isArray(heat.body.bucket_jsonb.buckets)).toBe(true);
     const fc = await admin.api.call("post", "/pmo-features/capacity/forecast", {
       reason: REASON, portfolio_id: portfolioId, horizon_weeks: 4,
     });
-    expect(fc.status).toBe(200);
+    expect(fc.status, JSON.stringify(fc.body)).toBe(200);
     expect(["allocations_3868", "no_allocations"]).toContain(fc.body.basis);
     expect(fc.body.forecast_jsonb.weeks).toHaveLength(fc.body.basis === "allocations_3868" ? 4 : 0);
 
@@ -266,26 +266,26 @@ describe("pmo features (contract 0.15.9690)", () => {
       reason: REASON, portfolio_id: portfolioId, project_id: projectA, forecast_kind: "delay",
       horizon_date: "2027-01-31", planned_duration_days: 20, elapsed_days: 10, progress_pct: 50,
     });
-    expect(delay.status).toBe(200);
+    expect(delay.status, JSON.stringify(delay.body)).toBe(200);
     expect(delay.body.predicted_value).toBe(0);
     expect(delay.body.basis).toBe("progress_extrapolation");
     const cost = await admin.api.call("post", "/pmo-features/ai/forecasts/compute", {
       reason: REASON, portfolio_id: portfolioId, project_id: projectA, forecast_kind: "cost", horizon_date: "2027-01-31",
     });
-    expect(cost.status).toBe(200);
+    expect(cost.status, JSON.stringify(cost.body)).toBe(200);
     expect(cost.body.predicted_value).toBe(null);
     expect(cost.body.basis).toBe("unavailable_until_3872");
     const noprogress = await admin.api.call("post", "/pmo-features/ai/forecasts/compute", {
       reason: REASON, portfolio_id: portfolioId, project_id: projectB, forecast_kind: "delay",
       horizon_date: "2027-01-31", planned_duration_days: 20, elapsed_days: 0, progress_pct: 0,
     });
-    expect(noprogress.status).toBe(200);
+    expect(noprogress.status, JSON.stringify(noprogress.body)).toBe(200);
     expect(noprogress.body.basis).toBe("unavailable_no_progress");
     const action = await admin.api.call("post", "/pmo-features/ai/next-actions", {
       reason: REASON, portfolio_id: portfolioId, project_id: projectA, action: "Re-plan the late work",
       priority: "high", rationale: "The delay forecast is positive.",
     });
-    expect(action.status).toBe(201);
+    expect(action.status, JSON.stringify(action.body)).toBe(201);
     expect((await admin.api.call("put", `/pmo-features/ai/next-actions/${action.body.id}`, {
       reason: REASON, portfolio_id: portfolioId, project_id: projectA, action: "Re-plan the late work",
       priority: "high", rationale: "The delay forecast is positive.", status: "done",
@@ -293,7 +293,7 @@ describe("pmo features (contract 0.15.9690)", () => {
     const assist = await admin.api.call("post", "/pmo-features/ai/assistant", {
       reason: REASON, portfolio_id: portfolioId, question: "Which project needs attention first?",
     });
-    expect(assist.status).toBe(200);
+    expect(assist.status, JSON.stringify(assist.body)).toBe(200);
     expect(assist.body.summary).toContain("Which project needs attention first?");
     expect(assist.body.link.basis).toBe("linked");
 
@@ -302,14 +302,14 @@ describe("pmo features (contract 0.15.9690)", () => {
       reason: REASON, portfolio_id: portfolioId, project_id: projectA, name: "Funder One", role: "Funder",
       influence: 5, interest: 5,
     });
-    expect(sh.status).toBe(201);
+    expect(sh.status, JSON.stringify(sh.body)).toBe(201);
     const map = await admin.api.call("get", `/pmo-features/stakeholder-map?portfolio=${portfolioId}`);
-    expect(map.status).toBe(200);
+    expect(map.status, JSON.stringify(map.body)).toBe(200);
     expect(map.body.manage_closely).toBe(1);
     const plan = await admin.api.call("post", "/pmo-features/communication-plans", {
       reason: REASON, portfolio_id: portfolioId, name_en: "Monthly brief",
     });
-    expect(plan.status).toBe(201);
+    expect(plan.status, JSON.stringify(plan.body)).toBe(201);
     expect((await admin.api.call("post", `/pmo-features/communication-plans/${plan.body.id}/items`, {
       reason: REASON, audience: "Funders", channel: "email", cadence: "monthly", report_ref: "pmo-monthly",
     })).status).toBe(200);
@@ -318,16 +318,16 @@ describe("pmo features (contract 0.15.9690)", () => {
     const pkg = await admin.api.call("post", "/pmo-features/audit-packages", {
       reason: REASON, portfolio_id: portfolioId, kind: "audit_log", period_start: "2026-12-11", period_end: "2026-12-11",
     });
-    expect(pkg.status).toBe(200);
+    expect(pkg.status, JSON.stringify(pkg.body)).toBe(200);
     expect(pkg.body.status).toBe("draft");
     const sealed = await admin.api.call("post", `/pmo-features/audit-packages/${pkg.body.id}/seal`, { reason: REASON });
-    expect(sealed.status).toBe(200);
+    expect(sealed.status, JSON.stringify(sealed.body)).toBe(200);
     expect(sealed.body.status).toBe("sealed");
     expect(sealed.body.evidence_jsonb.seal_sha256).toMatch(/^[0-9a-f]{64}$/);
     const ret = await admin.api.call("post", "/pmo-features/audit-packages", {
       reason: REASON, portfolio_id: portfolioId, kind: "retention", period_start: "2026-12-01", period_end: "2026-12-11",
     });
-    expect(ret.status).toBe(200);
+    expect(ret.status, JSON.stringify(ret.body)).toBe(200);
     expect(ret.body.retention_basis).toBe("retention_2928");
     const docType = await db.query(
       "INSERT INTO document_types (code, name_en) VALUES ($1, $2) RETURNING id",
@@ -349,7 +349,7 @@ describe("pmo features (contract 0.15.9690)", () => {
     const doc = await admin.api.call("post", "/pmo-features/controlled-documents", {
       reason: REASON, portfolio_id: portfolioId, document_file_id: fileId, control_status: "draft", gate_code: "G3",
     });
-    expect(doc.status).toBe(200);
+    expect(doc.status, JSON.stringify(doc.body)).toBe(200);
     expect((await admin.api.call("put", `/pmo-features/controlled-documents/${doc.body.id}`, {
       reason: REASON, portfolio_id: portfolioId, document_file_id: fileId, control_status: "controlled", gate_code: "G3",
     }, { "If-Match": '"1"' })).status).toBe(200);
@@ -361,19 +361,19 @@ describe("pmo features (contract 0.15.9690)", () => {
     const item = await admin.api.call("post", "/pmo-features/roadmap/items", {
       reason: REASON, portfolio_id: portfolioId, project_id: projectA, milestone: "Go live", planned_date: "2027-03-01",
     });
-    expect(item.status).toBe(201);
+    expect(item.status, JSON.stringify(item.body)).toBe(201);
     const rscen = await admin.api.call("post", "/pmo-features/roadmap/scenarios", {
       reason: REASON, portfolio_id: portfolioId, name_en: "Slip one month",
     });
-    expect(rscen.status).toBe(201);
+    expect(rscen.status, JSON.stringify(rscen.body)).toBe(201);
     expect((await admin.api.call("post", `/pmo-features/roadmap/scenarios/${rscen.body.id}/moves`, {
       reason: REASON, roadmap_item_id: item.body.id, new_date: "2027-04-01", move_reason: "Vendor slipped.",
     })).status).toBe(200);
     const applied = await admin.api.call("post", `/pmo-features/roadmap/scenarios/${rscen.body.id}/apply`, { reason: REASON });
-    expect(applied.status).toBe(200);
+    expect(applied.status, JSON.stringify(applied.body)).toBe(200);
     expect(applied.body.moved_items).toBe(1);
     const road = await admin.api.call("get", `/pmo-features/roadmap?portfolio=${portfolioId}`);
-    expect(road.status).toBe(200);
+    expect(road.status, JSON.stringify(road.body)).toBe(200);
     expect((road.body.items as { planned_date: string }[])[0]?.planned_date).toBe("2027-04-01");
 
     // H-13 lessons: capture at closure, required check, auto-suggest
@@ -381,9 +381,9 @@ describe("pmo features (contract 0.15.9690)", () => {
       reason: REASON, portfolio_id: portfolioId, project_id: projectA, source_kind: "closure",
       source_ref: projectA, title: "Late vendor", body: "The vendor slipped by a month; order earlier next time.",
     });
-    expect(lesson.status).toBe(201);
+    expect(lesson.status, JSON.stringify(lesson.body)).toBe(201);
     const required = await admin.api.call("get", `/pmo-features/lessons/required?project=${projectA}&kind=closure`);
-    expect(required.status).toBe(200);
+    expect(required.status, JSON.stringify(required.body)).toBe(200);
     expect(required.body.required).toBe(true);
     expect(required.body.missing).toBe(false);
     const requiredOther = await admin.api.call("get", `/pmo-features/lessons/required?project=${projectB}&kind=closure`);
@@ -394,7 +394,7 @@ describe("pmo features (contract 0.15.9690)", () => {
 
     // H-15 benefits rollup: computed read-only over the merged #3864 benefits register
     const roll = await admin.api.call("post", "/pmo-features/benefits/rollup", { reason: REASON, portfolio_id: portfolioId });
-    expect(roll.status).toBe(200);
+    expect(roll.status, JSON.stringify(roll.body)).toBe(200);
     expect(roll.body.basis).toBe("benefit_registers_3864");
     expect(Number(roll.body.realized_total)).toBeGreaterThanOrEqual(0);
     expect(Number(roll.body.target_total)).toBeGreaterThanOrEqual(0);
@@ -415,7 +415,7 @@ describe("pmo features (contract 0.15.9690)", () => {
       reason: REASON, comment_id: commentId, record_type: "programme", record_id: programmeId,
     })).status).toBe(422);
     const linked = await admin.api.call("get", `/pmo-features/comments?record_type=programme&record_id=${programmeId}`);
-    expect(linked.status).toBe(200);
+    expect(linked.status, JSON.stringify(linked.body)).toBe(200);
     expect(linked.body.total).toBe(1);
     expect((linked.body.comments as { mentions: string[] }[])[0]?.mentions).toContain(a.entry.user.id);
 
@@ -424,7 +424,7 @@ describe("pmo features (contract 0.15.9690)", () => {
       reason: REASON, portfolio_id: portfolioId, user_id: a.entry.user.id, role: "executive",
     })).status).toBe(200);
     const portal = await admin.api.call("get", `/pmo-features/portal/view?portfolio=${portfolioId}`);
-    expect(portal.status).toBe(200);
+    expect(portal.status, JSON.stringify(portal.body)).toBe(200);
     expect(portal.body.role).toBe("read_only");
     expect(portal.body.project_count).toBe(3);
     expect(portal.body.latest_benefits_rollup.basis).toBe("benefit_registers_3864");

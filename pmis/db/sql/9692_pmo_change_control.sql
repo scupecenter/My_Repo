@@ -433,6 +433,14 @@ BEGIN
   EXECUTE 'GRANT SELECT, UPDATE ON public.pmo_change_control_boards TO pmis_reset_owner';
   EXECUTE 'GRANT SELECT, DELETE ON public.pmo_change_requests, public.pmo_change_decisions, public.pmo_portfolio_change_log TO pmis_reset_owner';
   EXECUTE 'GRANT SELECT, UPDATE ON public.pmo_ccb_members TO pmis_reset_owner';
+  -- The PCC code sequence is read by the definer save function, so the definer role owns it;
+  -- without this the first change create answers 403 (42501 on nextval).
+  EXECUTE 'ALTER SEQUENCE public.pmo_change_request_seq OWNER TO pmis_definer';
+  EXECUTE 'REVOKE ALL ON SEQUENCE public.pmo_change_request_seq FROM PUBLIC';
+  EXECUTE 'GRANT USAGE, SELECT ON SEQUENCE public.pmo_change_request_seq TO pmis_definer';
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    EXECUTE format('REVOKE ALL ON SEQUENCE public.pmo_change_request_seq FROM %s', CASE WHEN EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN 'sham_app, pmis_app' ELSE 'pmis_app' END);
+  END IF;
 END $$;
 
 DO $$
