@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type DragEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
 import { downloadGenerated, generatedHtml, printHtml, useArchiveRows, useLibraryForms } from '@/api/library';
-import { GenerateDialog } from '@/pages/library/Forms';
+import { GenerateDialog } from '@/components/GenerateDialog';
 import { downloadDocument, openDocument, suggestSlots, taskTarget, useAddSlot, useSlotUpload, useWithdrawFile, type DocumentSlot, type SlotSuggestion, type SlotTarget } from '@/api/documents';
 import type { TaskDetail } from '@/api/types';
 import { taskErrorMessage } from '@/lib/taskErrors';

@@ -1,9 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { Check, Copy, Link2, Share2, Trash2 } from 'lucide-react';
 import { useCreateShareLink, useResolveShareLink, useRevokeShareLink, useShareLinks, type DashboardShareLink } from '@/api/dashboardShares';
-import { Dashboard } from '@/pages/Dashboard';
 import { useToast } from '@/components/Toast';
 
 /** The GET /dashboard parameters a share link may carry (contract 0.15.402). */
@@ -88,7 +87,8 @@ export function ShareDashboardButton({ sp, inMenu = false }: { sp: URLSearchPara
 }
 
 /** /dashboard/shared/:token — opens the envelope, then renders the normal dashboard with the shared query (the opener's own rights and regions apply). */
-export function SharedDashboard() {
+/** The dashboard itself is passed in by the App composition root, so components never import from pages. */
+export function SharedDashboard({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   const { token = '' } = useParams();
   const [, setSp] = useSearchParams();
@@ -117,7 +117,7 @@ export function SharedDashboard() {
       <div className="mx-4 mt-3 rounded-md border border-line bg-hover px-3 py-2 text-sm" role="note" data-testid="shared-banner">
         {t('dashshare.banner', { label: q.data!.label || t('dashshare.untitled'), name: q.data!.created_by ?? '' })}
       </div>
-      <Dashboard />
+      {children}
     </div>
   );
 }
