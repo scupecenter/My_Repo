@@ -5,7 +5,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { problems } from '../common/problem';
 import { oneParam } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
-import { PmoDoorService } from '../platform/pmo-door.service';
+import { AccessService, DbService, PmoDoorService, StepUpService } from '../platform/pmo-door.service';
 import {
   assessBusinessCaseChange, benefitMeasureErrors, benefitRealizationDashboard,
   businessCaseEconomics, charterMandateView, feasibilityErrors, findDuplicateCases,
@@ -284,6 +284,13 @@ type Json = Record<string, unknown>;
  */
 @Injectable()
 export class PmoBusinessCaseService extends PmoDoorService {
+  constructor(
+    db: DbService,
+    access: AccessService,
+    stepUp: StepUpService,
+  ) {
+    super(db, access, stepUp);
+  }
 
   private async one<T>(q: Prisma.Sql): Promise<T> {
     const r = await this.db.tx.$queryRaw<{ j: T }[]>(q);

@@ -4,6 +4,10 @@ import { StepUpService } from '../auth/step-up.service';
 import { parseIfMatch } from '../common/etag';
 import { DbService } from '../db/db.service';
 
+// Re-exported so subclasses declare their Nest constructor (design:paramtypes
+// for db/access/step-up) without duplicating this import header.
+export { AccessService, DbService, StepUpService };
+
 /**
  * Shared door base for PMO services whose writes go through database
  * functions behind the real permission grid: one owner for the injected
