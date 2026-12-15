@@ -110,3 +110,37 @@ describe('EHS / Permit to Work completion (4136)', () => {
     expect(dash.rows[0].d).toHaveProperty('ppe_inspection_due_30d');
   });
 });
+
+describe('EHS / Permit to Work cycle completion (4136)', () => {
+  it('seeds hazards, controls, crew, executor and extension fields', async () => {
+    const f = await db.query(
+      `SELECT code, field_type, section FROM register_fields WHERE register_key = 'permit_to_work'
+        AND code IN ('hazards','controls','crew_members','executor','started_date','suspend_reason',
+                     'extension_reason','extension_approved_by','extension_count') ORDER BY code`,
+    );
+    expect(f.rows.map((r) => r.code)).toEqual([
+      'controls', 'crew_members', 'executor', 'extension_approved_by', 'extension_count',
+      'extension_reason', 'hazards', 'started_date', 'suspend_reason',
+    ]);
+    const by = Object.fromEntries(f.rows.map((r) => [r.code, r]));
+    expect(by.executor.field_type).toBe('user');
+    expect(by.extension_approved_by.field_type).toBe('user');
+    expect(by.hazards.section).toBe('Checks');
+    const s = await db.query(`SELECT value FROM settings WHERE key = 'ehs.ptw'`);
+    expect(s.rows[0].value.require_executor_separation).toBe(true);
+    expect(s.rows[0].value.allow_extension).toBe(true);
+    expect(s.rows[0].value.max_extensions).toBe(2);
+  });
+
+  it('dashboard counts expired-open permits and extensions', async () => {
+    const dash = await db.query(`SELECT ehs_ptw_dashboard() AS d`);
+    expect(dash.rows[0].d).toHaveProperty('ptw_expired_open');
+    expect(dash.rows[0].d).toHaveProperty('ptw_extensions');
+    const draft = await db.query(
+      `SELECT pg_get_functiondef('public.ehs_ptw_guard()'::regprocedure) AS def`,
+    );
+    expect(draft.rows[0].def).toContain('invalid_transition');
+    expect(draft.rows[0].def).toContain('extension_approved_by');
+    expect(draft.rows[0].def).toContain('require_executor_separation');
+  });
+});

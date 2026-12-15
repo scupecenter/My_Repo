@@ -24,7 +24,9 @@ SELECT tpl_sync_all();
 
 -- =====================================================================================================================
 -- EHS / Permit to Work completion (ISDP-06): the missing named Permit to Work, PPE and person certificates.
--- permits_hse (wide, merged) and its toolbox_talk check already exist and are NOT rebuilt; this adds only what was
+-- permits_hse (wide, merged) and its toolbox_talk check already exist and are NOT rebuilt; hazards/controls,
+-- crew and executor, start/suspend/extend/close guards with requester/approver/executor separation complete
+-- the cycle in the same migration. This adds only what was
 -- missing: register permit_to_work (hazardous work: tower climb, electrical, work at height, lifting, confined
 -- space, hot work, excavation), register ehs_certificates (person/team certificates with expiry) and register
 -- ppe_issues (PPE issued to a person, inspection due). Toolbox stays the EHSCheck field plus topic/date/presenter/
@@ -133,6 +135,15 @@ INSERT INTO register_fields (register_key, code, label_en, label_ar, field_type,
   ('permit_to_work', 'closed_by',         'Closed By',          'أغلقه',             'user',      false, false, false, NULL, false, 'Close-out',330, NULL),
   ('permit_to_work', 'closed_date',       'Closed Date',        'تاريخ الإغلاق',     'date',      false, true,  false, NULL, false, 'Close-out',340, NULL),
   ('permit_to_work', 'remark',            'Remark',             'ملاحظات',           'text',      false, false, false, NULL, false, 'Remark',   350, NULL),
+  ('permit_to_work', 'hazards',           'Hazards',            'المخاطر',            'text',      false, false, false, NULL, false, 'Checks',   285, NULL),
+  ('permit_to_work', 'controls',          'Controls',           'الضوابط',            'text',      false, false, false, NULL, false, 'Checks',   286, NULL),
+  ('permit_to_work', 'crew_members',      'Crew Members',       'أعضاء الفريق',       'text',      false, false, false, NULL, false, 'People',   155, NULL),
+  ('permit_to_work', 'executor',          'Executor',           'المنفذ',             'user',      false, false, false, NULL, true,  'People',   145, NULL),
+  ('permit_to_work', 'started_date',      'Started Date',       'تاريخ البدء',        'date',      false, true,  false, NULL, false, 'Validity', 175, NULL),
+  ('permit_to_work', 'suspend_reason',    'Suspend Reason',     'سبب الإيقاف',        'text',      false, false, false, NULL, false, 'Close-out',335, NULL),
+  ('permit_to_work', 'extension_reason',  'Extension Reason',   'سبب التمديد',        'text',      false, false, false, NULL, false, 'Validity', 176, NULL),
+  ('permit_to_work', 'extension_approved_by','Extension Approved By','معتمد التمديد', 'user',      false, false, false, NULL, false, 'Validity', 177, NULL),
+  ('permit_to_work', 'extension_count',   'Extension Count',    'عدد مرات التمديد',   'number',    false, false, true,  NULL, true,  'Validity', 178, NULL),
   ('ehs_certificates', 'holder_name',     'Holder Name',        'اسم الحامل',        'text',      true,  false, false, NULL, true,  'Certificate', 10, NULL),
   ('ehs_certificates', 'holder_user',     'Holder (user)',      'الحامل',            'user',      false, false, false, NULL, false, 'Certificate', 20, NULL),
   ('ehs_certificates', 'certificate_type','Certificate Type',   'نوع الشهادة',       'list_code', true,  false, false, NULL, true,  'Certificate', 30, 'CertificateType'),
@@ -201,7 +212,7 @@ ON CONFLICT (register_key, field_code) DO NOTHING;
 
 -- The PTW settings (one key; the admin edits the values, the guards read them on every write).
 INSERT INTO settings (key, value, description, updated_at)
-VALUES ('ehs.ptw', '{"require_separation": true, "max_validity_days": 7, "require_toolbox": true, "require_certificates": true, "require_ppe": true, "expiry_lead_days": [30, 14, 7]}'::jsonb,
+VALUES ('ehs.ptw', '{"require_separation": true, "require_executor_separation": true, "max_validity_days": 7, "require_toolbox": true, "require_certificates": true, "require_ppe": true, "allow_extension": true, "max_extensions": 2, "expiry_lead_days": [30, 14, 7]}'::jsonb,
         'Permit to Work (4136): requester/approver separation, longest validity in days, and which checks must be Done before approval.', now())
 ON CONFLICT (key) DO NOTHING;
 
@@ -275,6 +286,8 @@ CREATE OR REPLACE FUNCTION ehs_ptw_guard() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE cfg jsonb := public.ehs_ptw_settings(); d jsonb := NEW.data; errs jsonb := '[]'::jsonb;
   approving boolean := NEW.state IN ('in_review', 'in_approval', 'approved') OR coalesce(d ->> 'status', '') IN ('Approved', 'Active');
+  old_status text := CASE WHEN TG_OP = 'UPDATE' THEN coalesce(OLD.data ->> 'status', 'Requested') END;
+  new_status text := coalesce(d ->> 'status', 'Requested');
   cert_expiry date;
 BEGIN
   IF public.app_is_seeding() OR public.app_actor() IS NULL THEN RETURN NEW; END IF;
@@ -283,10 +296,88 @@ BEGIN
      AND (d ->> 'approver' = nullif(d ->> 'requested_by', '') OR d ->> 'approver' = NEW.created_by::text) THEN
     errs := errs || public.reg_err_item('/data/approver', 'separation_of_duties', 'The approver may not be the requester or the person who created the permit.');
   END IF;
+  IF coalesce((cfg ->> 'require_executor_separation')::boolean, true)
+     AND nullif(d ->> 'approver', '') IS NOT NULL
+     AND (d ->> 'approver' = nullif(d ->> 'executor', '') OR d ->> 'approver' = nullif(d ->> 'supervisor', '')) THEN
+    errs := errs || public.reg_err_item('/data/approver', 'separation_of_duties', 'The approver may not be the executor or the work supervisor.');
+  END IF;
+  -- The cycle: requested -> approved/rejected -> active -> suspended/closed/
+  -- expired, suspended -> active/closed. Terminal states never reopen.
+  IF TG_OP = 'UPDATE' AND old_status IS DISTINCT FROM new_status AND NOT (
+       (old_status = 'Requested' AND new_status IN ('Approved', 'Rejected', 'Closed'))
+    OR (old_status = 'Approved' AND new_status IN ('Active', 'Suspended', 'Closed', 'Expired'))
+    OR (old_status = 'Active' AND new_status IN ('Suspended', 'Closed', 'Expired'))
+    OR (old_status = 'Suspended' AND new_status IN ('Active', 'Closed', 'Expired'))) THEN
+    errs := errs || public.reg_err_item('/data/status', 'invalid_transition',
+      'A Permit to Work moves Requested -> Approved -> Active -> Suspended/Closed/Expired; a terminal permit never reopens.');
+  END IF;
+  IF new_status = 'Active' THEN
+    IF coalesce(d ->> 'stop_work', '') = 'true' THEN
+      errs := errs || public.reg_err_item('/data/stop_work', 'stop_work', 'Stop work is on: the permit may not be Active.');
+    END IF;
+    IF nullif(d ->> 'valid_from', '') IS NOT NULL AND current_date < (d ->> 'valid_from')::date THEN
+      errs := errs || public.reg_err_item('/data/valid_from', 'not_yet_valid', 'The permit is not valid yet.');
+    END IF;
+    IF nullif(d ->> 'valid_to', '') IS NOT NULL AND current_date > (d ->> 'valid_to')::date THEN
+      errs := errs || public.reg_err_item('/data/valid_to', 'expired', 'The permit has expired; extend it with approval or close it.');
+    END IF;
+    IF nullif(d ->> 'started_date', '') IS NULL THEN
+      NEW.data := jsonb_set(NEW.data, '{started_date}', to_jsonb(current_date::text), true);
+      d := NEW.data;
+    END IF;
+  END IF;
+  IF new_status = 'Suspended' AND coalesce(btrim(d ->> 'suspend_reason'), '') = ''
+     AND coalesce(d ->> 'stop_work', '') <> 'true' THEN
+    errs := errs || public.reg_err_item('/data/suspend_reason', 'required', 'Suspending a Permit to Work needs its reason (or stop work).');
+  END IF;
+  IF new_status = 'Closed' AND old_status IS DISTINCT FROM 'Closed' THEN
+    IF nullif(d ->> 'closed_by', '') IS NULL THEN
+      errs := errs || public.reg_err_item('/data/closed_by', 'required', 'Closing a Permit to Work names who closed it.');
+    END IF;
+    IF coalesce((cfg ->> 'require_executor_separation')::boolean, true)
+       AND nullif(d ->> 'closed_by', '') IS NOT NULL AND d ->> 'closed_by' = nullif(d ->> 'approver', '') THEN
+      errs := errs || public.reg_err_item('/data/closed_by', 'separation_of_duties', 'The approver does not close the permit; the executor or supervisor closes it.');
+    END IF;
+    IF coalesce(d ->> 'area_restored', '') <> 'true' AND coalesce(btrim(d ->> 'remark'), '') = '' THEN
+      errs := errs || public.reg_err_item('/data/area_restored', 'required', 'Close-out confirms the area is restored, or explains it in the remark.');
+    END IF;
+    IF nullif(d ->> 'closed_date', '') IS NULL THEN
+      NEW.data := jsonb_set(NEW.data, '{closed_date}', to_jsonb(current_date::text), true);
+      d := NEW.data;
+    END IF;
+  END IF;
+  -- Extension: moving Valid To later needs a reason and an approver who is
+  -- neither requester nor executor, within the extension count setting.
+  IF TG_OP = 'UPDATE' AND nullif(OLD.data ->> 'valid_to', '') IS NOT NULL
+     AND nullif(d ->> 'valid_to', '') IS NOT NULL
+     AND (d ->> 'valid_to')::date > (OLD.data ->> 'valid_to')::date THEN
+    IF NOT coalesce((cfg ->> 'allow_extension')::boolean, true) THEN
+      errs := errs || public.reg_err_item('/data/valid_to', 'extension_disabled', 'Extension is off in the ehs.ptw setting.');
+    END IF;
+    IF coalesce(btrim(d ->> 'extension_reason'), '') = '' THEN
+      errs := errs || public.reg_err_item('/data/extension_reason', 'required', 'Extending a Permit to Work needs its reason.');
+    END IF;
+    IF nullif(d ->> 'extension_approved_by', '') IS NULL
+       OR d ->> 'extension_approved_by' = nullif(d ->> 'requested_by', '')
+       OR d ->> 'extension_approved_by' = nullif(d ->> 'executor', '') THEN
+      errs := errs || public.reg_err_item('/data/extension_approved_by', 'separation_of_duties',
+        'An extension is approved by somebody other than the requester and the executor.');
+    END IF;
+    IF coalesce((OLD.data ->> 'extension_count')::int, 0) >= coalesce((cfg ->> 'max_extensions')::int, 2) THEN
+      errs := errs || public.reg_err_item('/data/valid_to', 'extension_limit', 'The permit reached the ehs.ptw max_extensions setting.');
+    END IF;
+    IF (d ->> 'valid_to')::date - (OLD.data ->> 'valid_to')::date > coalesce((cfg ->> 'max_validity_days')::int, 7) THEN
+      errs := errs || public.reg_err_item('/data/valid_to', 'validity_too_long', 'One extension may not add more than the ehs.ptw max_validity_days setting.');
+    END IF;
+    NEW.data := jsonb_set(NEW.data, '{extension_count}',
+      to_jsonb(coalesce((OLD.data ->> 'extension_count')::int, 0) + 1), true);
+    d := NEW.data;
+  END IF;
   IF nullif(d ->> 'valid_from', '') IS NOT NULL AND nullif(d ->> 'valid_to', '') IS NOT NULL THEN
     IF (d ->> 'valid_to')::date < (d ->> 'valid_from')::date THEN
       errs := errs || public.reg_err_item('/data/valid_to', 'invalid_window', 'Valid To is before Valid From.');
-    ELSIF (d ->> 'valid_to')::date - (d ->> 'valid_from')::date + 1 > coalesce((cfg ->> 'max_validity_days')::int, 7) THEN
+    ELSIF (d ->> 'valid_to')::date - (d ->> 'valid_from')::date + 1
+          > coalesce((cfg ->> 'max_validity_days')::int, 7) * (1 + coalesce((d ->> 'extension_count')::int, 0)) THEN
       errs := errs || public.reg_err_item('/data/valid_to', 'validity_too_long', 'A Permit to Work may not run longer than the ehs.ptw max_validity_days setting.');
     END IF;
   END IF;
@@ -347,7 +438,7 @@ BEGIN
       label || ' (' || coalesce(NEW.data ->> 'work_type', '') || ') was submitted for approval.', NEW.id);
   END IF;
   IF TG_OP = 'UPDATE' AND coalesce(OLD.data ->> 'status', '') IS DISTINCT FROM coalesce(NEW.data ->> 'status', '')
-     AND coalesce(NEW.data ->> 'status', '') IN ('Approved', 'Rejected', 'Suspended', 'Closed') THEN
+     AND coalesce(NEW.data ->> 'status', '') IN ('Approved', 'Rejected', 'Active', 'Suspended', 'Closed', 'Expired') THEN
     IF requester IS NOT NULL AND requester <> actor THEN
       PERFORM public.reg_notify(requester, 'ptw_status_changed', 'Your Permit to Work is ' || (NEW.data ->> 'status'),
         label || ' is now ' || (NEW.data ->> 'status') || '.', NEW.id);
@@ -355,6 +446,17 @@ BEGIN
     IF supervisor IS NOT NULL AND supervisor <> actor AND supervisor IS DISTINCT FROM requester THEN
       PERFORM public.reg_notify(supervisor, 'ptw_status_changed', 'A Permit to Work is ' || (NEW.data ->> 'status'),
         label || ' is now ' || (NEW.data ->> 'status') || '.', NEW.id);
+    END IF;
+  END IF;
+  IF TG_OP = 'UPDATE' AND coalesce((NEW.data ->> 'extension_count')::int, 0)
+       > coalesce((OLD.data ->> 'extension_count')::int, 0) THEN
+    IF requester IS NOT NULL AND requester <> actor THEN
+      PERFORM public.reg_notify(requester, 'ptw_extended', 'Your Permit to Work was extended',
+        label || ' now runs to ' || coalesce(NEW.data ->> 'valid_to', '') || '.', NEW.id);
+    END IF;
+    IF supervisor IS NOT NULL AND supervisor <> actor AND supervisor IS DISTINCT FROM requester THEN
+      PERFORM public.reg_notify(supervisor, 'ptw_extended', 'A Permit to Work was extended',
+        label || ' now runs to ' || coalesce(NEW.data ->> 'valid_to', '') || '.', NEW.id);
     END IF;
   END IF;
   IF TG_OP = 'UPDATE' AND coalesce(OLD.data ->> 'stop_work', '') IS DISTINCT FROM 'true'
@@ -387,6 +489,11 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
     'ptw_stop_work', (SELECT count(*)::int FROM public.register_records
                        WHERE register_key = 'permit_to_work' AND data ->> 'stop_work' = 'true'
                          AND coalesce(data ->> 'status', '') <> 'Closed'),
+    'ptw_expired_open', (SELECT count(*)::int FROM public.register_records
+                           WHERE register_key = 'permit_to_work' AND coalesce(data ->> 'status', '') IN ('Approved', 'Active', 'Suspended')
+                             AND nullif(data ->> 'valid_to', '')::date < current_date),
+    'ptw_extensions', (SELECT coalesce(sum(coalesce((data ->> 'extension_count')::int, 0)), 0)::int
+                         FROM public.register_records WHERE register_key = 'permit_to_work'),
     'ptw_expiring_7d', (SELECT count(*)::int FROM public.register_records
                          WHERE register_key = 'permit_to_work' AND coalesce(data ->> 'status', '') IN ('Approved', 'Active')
                            AND nullif(data ->> 'valid_to', '')::date BETWEEN current_date AND current_date + 7),
@@ -407,6 +514,8 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
            'ptw_no', r.data ->> 'ptw_no', 'work_type', r.data ->> 'work_type',
            'hazard_level', r.data ->> 'hazard_level', 'status', r.data ->> 'status',
            'valid_from', r.data ->> 'valid_from', 'valid_to', r.data ->> 'valid_to',
+           'hazards', r.data ->> 'hazards', 'controls', r.data ->> 'controls',
+           'executor', r.data ->> 'executor', 'extension_count', r.data ->> 'extension_count',
            'checks', jsonb_build_object('jsa_tra', r.data ->> 'jsa_tra', 'toolbox_talk', r.data ->> 'toolbox_talk',
                      'ppe_verified', r.data ->> 'ppe_verified', 'certificates_verified', r.data ->> 'certificates_verified',
                      'rescue_plan', r.data ->> 'rescue_plan', 'loto', r.data ->> 'loto'),

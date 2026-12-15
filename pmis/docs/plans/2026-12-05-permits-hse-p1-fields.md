@@ -14,16 +14,24 @@ Already fixed: the PTW checks (`jsa_tra`, `toolbox_talk`, `work_at_height`, `lif
 
 - **Registers** `permit_to_work` (tower climb, electrical, work at height, lifting, confined space, hot work,
   excavation; relations to site permit, task, work order, team, certificate, PPE issue; toolbox topic/date/
-  presenter/attendees), `ehs_certificates` (holder, type, expiry, document, team) and `ppe_issues` (type, serial,
-  issued to, inspection due, condition, team). Site-scoped, two levels, Matrix L1 site engineers / L2 team leads,
-  templates, nav, data-reset parts, export parts.
+  presenter/attendees; hazards and controls; crew members and a named executor), `ehs_certificates` (holder,
+  type, expiry, document, team) and `ppe_issues` (type, serial, issued to, inspection due, condition, team).
+  Site-scoped, two levels, Matrix L1 site engineers / L2 team leads, templates, nav, data-reset parts,
+  export parts.
 - **Settings**: lists PTWWorkType, PTWHazardLevel, PTWStatus, CertificateType, PPEType, PPECondition and the
-  `ehs.ptw` setting (separation on, max validity 7 days, toolbox/PPE/certificates required).
-- **Guards in the database**: approver is never the requester or creator; validity window sane and capped;
-  JSA/TRA, toolbox and PPE Done before approval; tower/electrical/height also certificates, rescue plan or LOTO;
-  a linked certificate must cover the whole window.
-- **Automation/notices**: central `reg_notify` on submit (approver), approval/rejection/suspension/close and
-  stop-work (requester + supervisor); expiry radar for certificates, PPE inspection and the permit.
+  `ehs.ptw` setting (requester/approver and executor separation on, max validity 7 days, toolbox/PPE/
+  certificates required, extension allowed up to 2 times).
+- **Guards in the database**: approver is never the requester, creator, executor or supervisor; validity
+  window sane and capped; JSA/TRA, toolbox and PPE Done before approval; tower/electrical/height also
+  certificates, rescue plan or LOTO; a linked certificate must cover the whole window. The cycle is
+  Requested -> Approved/Rejected -> Active -> Suspended/Closed/Expired (Suspended -> Active/Closed), a
+  terminal permit never reopens, Active needs stop-work off and a live window (started date is stamped),
+  suspension needs its reason, close-out names a closer other than the approver and confirms the area is
+  restored, and an extension needs a reason and an approver other than requester/executor within the
+  count and length settings (the extension count is stamped by the guard).
+- **Automation/notices**: central `reg_notify` on submit (approver), approval/rejection/activation/
+  suspension/close/expiry, extension and stop-work (requester + supervisor); expiry radar for certificates,
+  PPE inspection and the permit.
 - **Dashboard/report/AI draft**: `ehs_ptw_dashboard()` live counts and `ehs_ptw_ai_draft(record)` read-only draft
   summary (never approves). Generic register screens, offline entry, reports and Ask read the registers as-is.
 - **Security**: no new table (register framework RLS/grants stand); new functions SECURITY DEFINER, PUBLIC revoked,
