@@ -253,24 +253,21 @@ BEGIN
   END LOOP;
   EXECUTE def;
 END $$;
+-- The delete order lives in the ord array of data_reset_core (0152). Patched on the
+-- stored function text (3822/9571 pattern): only the overload carrying the table
+-- list has the register_record_locks marker, so the wrapper is skipped; inserting
+-- before it keeps the 'register_record_locks', 'register_records' pair intact.
 DO $$
-DECLARE r record; def text; found boolean := false; t text;
+DECLARE r record; def text; marker text := '''register_record_locks'','; found boolean := false;
 BEGIN
   FOR r IN SELECT oid FROM pg_proc WHERE proname = 'data_reset_core' AND pronamespace = 'public'::regnamespace LOOP
     def := pg_get_functiondef(r.oid);
-    -- Only the seven-argument core carries the delete-order array; the
-    -- five-argument wrapper has no ord and must be skipped, not patched.
-    CONTINUE WHEN position('ord text[]' IN def) = 0;
-    FOREACH t IN ARRAY ARRAY['pmo_connectors', 'pmo_wiring_checks'] LOOP
-      IF position('''' || t || '''' IN def) = 0 THEN
-        IF position('''stored_object_meta''];' IN def) = 0 THEN
-          RAISE EXCEPTION 'data_reset_core: delete-order anchor not found';
-        END IF;
-        def := replace(def, '''stored_object_meta''];', '''stored_object_meta'', ''' || t || '''];');
-      END IF;
-    END LOOP;
-    EXECUTE def;
-    found := true;
+    IF position('''pmo_connectors''' IN def) > 0 AND position('''pmo_wiring_checks''' IN def) > 0 THEN
+      found := true;
+    ELSIF position(marker IN def) > 0 THEN
+      EXECUTE replace(def, marker, '''pmo_wiring_checks'', ''pmo_connectors'', ''register_record_locks'',');
+      found := true;
+    END IF;
   END LOOP;
-  IF NOT found THEN RAISE EXCEPTION 'data_reset_core: delete-order anchor not found'; END IF;
+  IF NOT found THEN RAISE EXCEPTION 'data_reset_core: the register_record_locks delete-order anchor was not found'; END IF;
 END $$;
