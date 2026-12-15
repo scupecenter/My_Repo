@@ -4,16 +4,20 @@ import type { Client as Pg } from 'pg';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PasswordResetService } from '../src/auth/password-reset.service';
-import { API, Api, makeAdmin, makeUser, startApp, superDb } from './helpers';
+import { API, Api, makeAdmin, makeUser, startApp, superDbFor } from './helpers';
 import { RESET_MIN_MS } from '../src/auth/password-reset.service';
 
 let app: NestExpressApplication;
 let db: Pg;
 let ipSeq = 100;
 
+// Own database (TEST_DATABASE_URL_PWRST, see global-setup): this suite asserts the exact
+// per-IP limits, and on the shared database a parallel suite's rl_reset() deletes every
+// rate_limit_events row mid-loop, so the count never reaches the limit (the confirm 429
+// red on #2610). Same isolation as rate-limiter-db.
 beforeAll(async () => {
-  app = await startApp();
-  db = await superDb();
+  app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_PWRST as string });
+  db = await superDbFor('PWRST');
 });
 afterAll(async () => {
   await app.close();
@@ -125,11 +129,8 @@ describe('POST /auth/local/password-reset/request', () => {
     const u = await makeUser(db, { assigned: true });
     for (let i = 0; i < 5; i++) expect((await ask(u.email)).status).toBe(202);
     const ip = newIp();
-    let last = 202;
-    // A parallel suite may rl_reset() mid-loop; keep asking until the per-IP
-    // limit answers 429 (it must, within a bounded number of attempts).
-    for (let i = 0; i < 30 && last !== 429; i++) last = (await ask(`someone.${i}@example.test`, ip)).status;
-    expect(last).toBe(429);
+    for (let i = 0; i < 10; i++) expect((await ask(`someone.${i}@example.test`, ip)).status).toBe(202);
+    expect((await ask('someone.10@example.test', ip)).status).toBe(429);
   });
 
   it('rejects a malformed body', async () => {
@@ -217,9 +218,8 @@ describe('POST /auth/local/password-reset/confirm', () => {
 
   it('answers 429 over 20 attempts per IP and hour', async () => {
     const ip = newIp();
-    let last = 0;
-    for (let i = 0; i < 21; i++) last = (await confirm(randomBytes(32).toString('base64url'), NEW, ip)).status;
-    expect(last).toBe(429);
+    for (let i = 0; i < 20; i++) expect((await confirm(randomBytes(32).toString('base64url'), NEW, ip)).status).toBe(422);
+    expect((await confirm(randomBytes(32).toString('base64url'), NEW, ip)).status).toBe(429);
   });
 });
 

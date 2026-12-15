@@ -440,6 +440,14 @@ async function setupInner(): Promise<() => Promise<void>> {
   process.env.TEST_SUPER_URL_AUDRET = audretDb.superUrl;
   process.env.TEST_DATABASE_URL_RL = rlDb.appUrl;
   process.env.TEST_SUPER_URL_RL = rlDb.superUrl;
+  // The password-reset database: the suite asserts the exact per-IP limits (10 requests and 20
+  // confirms per hour); on the shared database a parallel suite's rl_reset() deletes every
+  // rate_limit_events row mid-loop, so the count never reaches the limit (the confirm 429 red
+  // on #2610, 2026-12-15). It shares no database.
+  const pwrst = `${dbName}_pwrst`;
+  const pwrstDb = await buildDatabase(adminUrl, pwrst, appPassword);
+  process.env.TEST_DATABASE_URL_PWRST = pwrstDb.appUrl;
+  process.env.TEST_SUPER_URL_PWRST = pwrstDb.superUrl;
   // The AI databases (migrations 1661/1843): the foundation and features suites each rewrite ai.config (and the features
   // suite the masking list) and delete ai_calls; on the shared database they switch each other's features off mid-test,
   // and the session-context suite rotates the context key under their beginAs calls. Each shares no database.
@@ -527,6 +535,7 @@ async function setupInner(): Promise<() => Promise<void>> {
     await a.query(`DROP DATABASE IF EXISTS ${mcs} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${templateName} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${rl} WITH (FORCE)`);
+    await a.query(`DROP DATABASE IF EXISTS ${pwrst} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${ai} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${aif} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${audret} WITH (FORCE)`);
