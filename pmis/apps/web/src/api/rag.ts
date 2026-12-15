@@ -6,7 +6,7 @@
  */
 export type RagTone = "green" | "amber" | "red" | "none";
 /** Higher is better (green at or above the green edge) or lower is better (green at or below it) — the SQL engine's vocabulary. */
-export type RagDirection = "higher" | "lower";
+type RagDirection = "higher" | "lower";
 
 export interface RagThreshold {
   enabled: boolean;
