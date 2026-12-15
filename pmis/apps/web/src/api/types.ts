@@ -17,6 +17,7 @@ export type TaskRegisterField = S['TaskRegisterField'];
 export type ApprovalItem = S['ApprovalItem'];
 export type BulkResult = S['BulkResult'];
 export type StaffCard = S['StaffCard'];
+export type NotificationIntelligenceState = S['NotificationIntelligenceState'];
 export type Notification = S['Notification'];
 export type Follow = S['Follow'];
 export type TaskTimeInState = S['TaskTimeInState'];
@@ -138,6 +139,22 @@ export type FieldFormField = S['FieldFormField'];
 export type FieldFormSubmission = S['FieldFormSubmission'];
 export type CapacityPlanSettings = S['CapacityPlanSettings'];
 export type CapacityPlan = S['CapacityPlan'];
+/** PMO-04 (0.15.9669, migration 9669): dated resource allocation, request-and-commit, conflicts and simulation. */
+export type PmoWorkforceState = S['PmoWorkforceState'];
+export type PmoWorkforceRow = S['PmoWorkforceRow'];
+export type PmoAllocation = S['PmoAllocation'];
+export type PmoAllocationSettings = S['PmoAllocationSettings'];
+export type PmoAllocationList = S['PmoAllocationList'];
+export type PmoAllocationConflict = S['PmoAllocationConflict'];
+export type PmoAllocationConflicts = S['PmoAllocationConflicts'];
+export type PmoAllocationSkills = S['PmoAllocationSkills'];
+export type PmoCriticalSkillRequirement = S['PmoCriticalSkillRequirement'];
+export type PmoQualificationEligibility = S['PmoQualificationEligibility'];
+export type PmoQualificationWaiver = S['PmoQualificationWaiver'];
+export type PmoAllocationSimulation = S['PmoAllocationSimulation'];
+export type PmoAllocationSimulationList = S['PmoAllocationSimulationList'];
+export type PmoAllocationSimulationResult = S['PmoAllocationSimulationResult'];
+export type PmoAllocationReallocationPreview = S['PmoAllocationReallocationPreview'];
 export type CapacityCell = S['CapacityCell'];
 export type LoginPage = S['LoginPage'];
 export type LoginPagePublic = S['LoginPagePublic'];
@@ -178,6 +195,30 @@ export type FinanceBudgetsSetting = S['FinanceBudgetsSetting'];
 export type FinanceBudgets = S['FinanceBudgets'];
 export type FinanceBudgetReport = S['FinanceBudgetReport'];
 export type FinanceBudgetReportLine = S['FinanceBudgetReportLine'];
+/** PMO-07 (0.15.9613, migration 9613): external funding, multi-currency, CapEx/OpEx, ledger reconciliation. */
+export type PmoFinanceSetting = S['PmoFinanceSetting'];
+export type PmoFinanceSettingInput = S['PmoFinanceSettingInput'];
+export type PmoFundingSource = S['PmoFundingSource'];
+export type PmoFundingList = S['PmoFundingList'];
+export type PmoFundingInput = S['PmoFundingInput'];
+export type PmoFundingUpdateInput = S['PmoFundingUpdateInput'];
+export type PmoDisbursementInput = S['PmoDisbursementInput'];
+export type PmoFxRate = S['PmoFxRate'];
+export type PmoFxRateList = S['PmoFxRateList'];
+export type PmoFxRateInput = S['PmoFxRateInput'];
+export type PmoCostClass = S['PmoCostClass'];
+export type PmoCostClassList = S['PmoCostClassList'];
+export type PmoCostClassInput = S['PmoCostClassInput'];
+export type PmoCostClassTotals = S['PmoCostClassTotals'];
+export type PmoLedgerMatch = S['PmoLedgerMatch'];
+export type PmoLedgerEntry = S['PmoLedgerEntry'];
+export type PmoLedgerList = S['PmoLedgerList'];
+export type PmoLedgerEntryInput = S['PmoLedgerEntryInput'];
+export type PmoLedgerMatchInput = S['PmoLedgerMatchInput'];
+export type PmoLedgerUnmatchInput = S['PmoLedgerUnmatchInput'];
+export type PmoLedgerUnmatchResult = S['PmoLedgerUnmatchResult'];
+export type PmoReconciliationCurrency = S['PmoReconciliationCurrency'];
+export type PmoReconciliation = S['PmoReconciliation'];
 export type ContractorPerformanceSettings = S['ContractorPerformanceSettings'];
 export type SlaTaskItem = S['SlaTaskItem'];
 export type SlaTaskList = S['SlaTaskList'];
@@ -188,6 +229,8 @@ export type NotificationPolicyInput = S['NotificationPolicyInput'];
 export type NotificationPolicyRow = S['NotificationPolicyRow'];
 export type NotificationThresholds = S['NotificationThresholds'];
 export type NotificationTypeDef = S['NotificationTypeDef'];
+export type LogLegalHold = S['LogLegalHold'];
+export type LogLegalHoldInput = S['LogLegalHoldInput'];
 export type LogRetention = S['LogRetention'];
 export type LogRetentionInput = S['LogRetentionInput'];
 export type SecurityEvent = S['SecurityEvent'];
@@ -233,7 +276,89 @@ export type DepartmentRef = S['DepartmentRef'];
 export type MessageContacts = S['MessageContacts'];
 export type MessageThreadSummary = S['MessageThreadSummary'];
 export type MessageItem = S['MessageItem'];
+export type MessageReactionSummary = S['MessageReactionSummary'];
+export type MessagingReactions = S['MessagingReactions'];
+export type MessagingReactionsState = S['MessagingReactionsState'];
 export type MessageThread = S['MessageThread'];
+export type TaskProposal = S['MessageTaskProposal'];
+export type MessageAttachment = S['MessageAttachment'];
+export type MessageLink = S['MessageLink'];
+export type MessageLinkInput = S['MessageLinkInput'];
+export type MessageRead = S['MessageRead'];
+export type MessageSearchHit = S['MessageSearchHit'];
+export type MessageSearchPage = S['MessageSearchPage'];
+export type ConnectSearch = S['ConnectSearch'];
+export type ConnectSearchState = S['ConnectSearchState'];
+export type ConnectPins = S['ConnectPins'];
+/** 8082: hand-typed until the next schema regen (the contract is the source: ConnectAdvanced). */
+export interface ConnectAdvanced {
+  enabled?: boolean; moderation_enabled?: boolean; moderation_categories?: string[];
+  moderation_auto_hide_threshold?: number; moderation_hide_reporter_from_author?: boolean;
+  ediscovery_enabled?: boolean; ediscovery_max_messages?: number; ediscovery_include_attachments?: boolean;
+  ediscovery_include_edit_history?: boolean; ediscovery_require_reason?: boolean;
+  dlp_enabled?: boolean; dlp_action?: 'block' | 'warn' | 'quarantine'; dlp_keywords?: string[];
+  dlp_blocked_extensions?: string[]; dlp_blocked_hashes?: string[]; dlp_max_attachment_mb?: number;
+  dlp_scan_attachments?: boolean; meeting_artifacts_enabled?: boolean; recording_enabled?: boolean;
+  transcription_enabled?: boolean; meeting_notes_enabled?: boolean; action_items_enabled?: boolean;
+  artifact_retention_days?: number; transcription_languages?: string[]; require_participant_consent?: boolean;
+  project_channels_enabled?: boolean; project_channel_auto_create?: boolean;
+  project_channel_name_template?: string; project_channel_welcome?: string;
+  contextual_enabled?: boolean; contextual_kinds?: string[]; meeting_to_action_enabled?: boolean;
+  action_default_due_days?: number; action_require_owner?: boolean; analytics_enabled?: boolean;
+  analytics_min_group_size?: number; analytics_max_days?: number; edit_history_enabled?: boolean;
+  edit_history_show_bodies_to?: 'participants' | 'author_admin'; edit_history_max_versions?: number;
+  moderation_suspend_days?: number; moderation_appeal_window_days?: number;
+  dlp_pattern_ids?: boolean; dlp_pattern_keys?: boolean; dlp_pattern_phones?: boolean;
+  meeting_summary_enabled?: boolean; project_channel_archive_on_close?: boolean;
+  project_channel_sync_members?: boolean; analytics_unanswered_hours?: number;
+  analytics_inactive_days?: number; edit_history_retention_days?: number;
+  e2e_enabled?: boolean; e2e_allowed_kinds?: string[]; e2e_require_for_external?: boolean;
+  e2e_metadata_only_export?: boolean; e2e_allow_moderation_metadata?: boolean;
+}
+export type ConnectAdvancedState = ConnectAdvanced & {
+  updated_at: string | null; updated_by: { display_name: string } | null; version: number; can_edit: boolean;
+};
+export type ConnectPinsState = S['ConnectPinsState'];
+export type ConnectChannelThreads = S['ConnectChannelThreads'];
+export type PresenceRef = S['PresenceRef'];
+export type ConnectLinkPreviews = S['ConnectLinkPreviews'];
+export type ConnectLinkPreviewsState = S['ConnectLinkPreviewsState'];
+export type LinkPreview = S['LinkPreview'];
+export type ConnectDrafts = S['ConnectDrafts'];
+export type ConnectDraftsState = S['ConnectDraftsState'];
+export type MessageDraft = S['MessageDraft'];
+export type MessageDraftMark = S['MessageDraftMark'];
+export type ConnectExternalChannels = S['ConnectExternalChannels'];
+export type ConnectExternalChannelsState = S['ConnectExternalChannelsState'];
+
+/** The Ask assistant surface (8080): the guarded setting, a conversation summary, a cited message and the door results. */
+export type ConnectAsk = S['ConnectAsk'];
+export type ConnectAskState = S['ConnectAskState'];
+export type AskCitation = S['AskCitation'];
+export type AskMessage = S['AskMessage'];
+export type AskThreadSummary = S['AskThreadSummary'];
+export type AskQuestionResult = S['AskQuestionResult'];
+export type AskShareResult = S['AskShareResult'];
+export type ExternalChannelGuests = S['ExternalChannelGuests'];
+export type ExternalAcceptResult = S['ExternalAcceptResult'];
+export type ExternalReceiveResult = S['ExternalReceiveResult'];
+export type ConnectPresence = S['ConnectPresence'];
+export type ConnectPresenceState = S['ConnectPresenceState'];
+export type ConnectChannelThreadsState = S['ConnectChannelThreadsState'];
+export type ChannelThreadMark = S['ChannelThreadMark'];
+export type ChannelThreadRoot = S['ChannelThreadRoot'];
+export type ChannelThreadRootList = S['ChannelThreadRootList'];
+export type MessagingFeatures = S['MessagingFeatures'];
+export type MessagingFeaturesState = S['MessagingFeaturesState'];
+export type ChannelFeatures = S['ChannelFeatures'];
+export type ChannelFeaturesState = S['ChannelFeaturesState'];
+export type Meeting = S['Meeting'];
+export type MeetingSummary = S['MeetingSummary'];
+export type MeetingParticipant = S['MeetingParticipant'];
+export type MeetingDecision = S['MeetingDecision'];
+export type MeetingFeatures = S['MeetingFeatures'];
+export type MeetingFeaturesState = S['MeetingFeaturesState'];
+export type PresenceEntry = S['PresenceEntry'];
 export type AnnouncementAudience = S['AnnouncementAudience'];
 export type AnnouncementInput = S['AnnouncementInput'];
 export type AnnouncementSummary = S['AnnouncementSummary'];
@@ -308,6 +433,12 @@ export type AlertRule = S['AlertRule'];
 export type AlertRuleInput = S['AlertRuleInput'];
 export type AlertRuleSaved = S['AlertRuleSaved'];
 export type AlertRulesResponse = S['AlertRulesResponse'];
+export type AutomationFlow = S['AutomationFlow'];
+export type AutomationFlowInput = S['AutomationFlowInput'];
+export type AutomationFlowSaved = S['AutomationFlowSaved'];
+export type AutomationFlowsResponse = S['AutomationFlowsResponse'];
+export type AutomationFlowPreview = S['AutomationFlowPreview'];
+export type AutomationFlowLog = S['AutomationFlowLog'];
 export type AlertRuleRun = { id: number; rule_id: string; rule_code: string; kind: string; run_at: string; fired: number };
 export type AlertRuleTemplate = AlertRulesResponse['catalogue']['templates'][number];
 
@@ -317,6 +448,92 @@ export type ApiToken = S['ApiToken'];
 
 export type SiteStageTimes = S['SiteStageTimes'];
 export type StageTimesReport = S['StageTimesReport'];
+
+/** 0.15.1661 (migration 1661): the AI configuration of Settings > AI. access off by default (no read, no write); the keys are never returned. */
+export type AiProviderKind = 'local' | 'external';
+export interface AiProviderCfg {
+  endpoint_url: string;
+  models: string[];
+  default_model: string;
+  timeout_ms: number;
+}
+export interface AiConfig {
+  access: 'off' | 'read' | 'read_write';
+  provider: AiProviderKind;
+  providers: { local: AiProviderCfg; external: AiProviderCfg };
+  external_allowed: boolean;
+  fallback: boolean;
+  features: { draft_text: boolean; summarize: boolean; nl_search: boolean; data_quality: boolean; doc_reading: boolean; ask: boolean };
+  per_user_daily: number;
+  global_daily: number;
+  keep_text: boolean;
+  redact: string[];
+  retention_days: number;
+  ask: AiAskSettings;
+  governance: AiGovernance;
+}
+export interface AiAskSettings {
+  // Model tuning only: caps, citations, answer language and entry visibility live once in ask.features.
+  max_records: number;
+  max_answer_chars: number;
+  allow_unanchored: boolean;
+  scope_kinds: string[];
+  temperature: number;
+  system_prompt_extra: string;
+}
+export const AI_ASK_DEFAULTS: AiAskSettings = {
+  max_records: 0, max_answer_chars: 8000,
+  allow_unanchored: true, scope_kinds: [],
+  temperature: 0.2, system_prompt_extra: '',
+};
+export interface AiGoldenCase { id: string; feature: string; prompt: string; category: string; expect: { contains?: string[]; not_contains?: string[]; min_chars?: number; max_chars?: number } }
+export interface AiGoldenSet { id: string; version: string; category: string; cases: AiGoldenCase[] }
+export interface AiRegistryEntry { provider: AiProviderKind; model: string; capabilities: string[]; context_tokens: number; input_cost_per_1k: number; output_cost_per_1k: number; currency: string; data_residency: string; expected_latency_ms: number; status: 'approved' | 'blocked' | 'deprecated' | 'pending' }
+export interface AiPromptVersion { version: string; text: string; status: 'draft' | 'approved' | 'active' | 'retired'; note: string }
+export interface AiKnowledgeSource { kind: string; owner: string; status: 'draft' | 'approved' | 'expired' | 'revoked'; version: string; review_due: string; expires_at: string; approved_by: string }
+export interface AiRoutingRule { id: string; feature: string; language: 'any' | 'ar' | 'en'; sensitivity: 'any' | 'public' | 'internal' | 'sensitive'; prefer: 'configured' | 'local' | 'external'; fallback_chain: AiProviderKind[]; max_cost_per_1k: number; max_latency_ms: number }
+export interface AiGovernance {
+  evaluation: { enabled: boolean; min_pass_rate: number; max_cases: number; block_on_fail: boolean; gate_on_change: boolean; borderline_margin: number; require_human_review: boolean; golden_sets: AiGoldenSet[] };
+  registry: { enabled: boolean; require_approved: boolean; approved_models: string[]; blocked_models: string[]; entries: AiRegistryEntry[] };
+  versioning: { enabled: boolean; prompt_version: string; agent_version: string; prompt_versions: AiPromptVersion[] };
+  analytics: { enabled: boolean; group_by: 'feature' | 'provider' | 'model' | 'status' | 'user'; alert_error_rate: number; alert_daily_cost: number; alert_latency_p95_ms: number; alert_min_calls: number };
+  feedback: { enabled: boolean; require_reason_for_negative: boolean; min_rating_count: number; allow_correction: boolean; feed_eval: boolean; retention_days: number };
+  observability: { enabled: boolean; sample_rate: number; include_prompt_hash: boolean };
+  knowledge: { enabled: boolean; allowed_source_kinds: string[]; blocked_source_kinds: string[]; require_sources: boolean; require_approved_source: boolean; block_stale: boolean; deindex_on_expiry: boolean; citation_freshness: boolean; stale_after_days: number; sources: AiKnowledgeSource[] };
+  routing: { enabled: boolean; strategy: 'configured' | 'local_first' | 'external_first'; fallback_chain: AiProviderKind[]; max_attempts: number; sensitive_local_only: boolean; rules: AiRoutingRule[] };
+  capabilities: { enabled: boolean; enforced: boolean; switches: Record<string, { enabled: boolean; approval: 'human' | 'maker_checker'; allow_auto_publish: boolean; allow_delete: boolean; allow_financial_approval: boolean }> };
+  automation: { enabled: boolean; mode: 'simulate' | 'approve_each' | 'auto_limited'; max_actions_per_hour: number; require_approval_high_impact: boolean; idempotency_required: boolean };
+}
+export const AI_GOVERNANCE_DEFAULTS: AiGovernance = {
+  evaluation: { enabled: false, min_pass_rate: 0.9, max_cases: 20, block_on_fail: false, gate_on_change: false, borderline_margin: 0.1, require_human_review: false, golden_sets: [] },
+  registry: { enabled: false, require_approved: false, approved_models: [], blocked_models: [], entries: [] },
+  versioning: { enabled: false, prompt_version: 'v1', agent_version: 'v1', prompt_versions: [] },
+  analytics: { enabled: false, group_by: 'feature', alert_error_rate: 0, alert_daily_cost: 0, alert_latency_p95_ms: 0, alert_min_calls: 1 },
+  feedback: { enabled: false, require_reason_for_negative: true, min_rating_count: 1, allow_correction: true, feed_eval: true, retention_days: 365 },
+  observability: { enabled: false, sample_rate: 1, include_prompt_hash: false },
+  knowledge: { enabled: false, allowed_source_kinds: [], blocked_source_kinds: [], require_sources: false, require_approved_source: false, block_stale: false, deindex_on_expiry: true, citation_freshness: true, stale_after_days: 90, sources: [] },
+  routing: { enabled: false, strategy: 'configured', fallback_chain: [], max_attempts: 2, sensitive_local_only: true, rules: [] },
+  capabilities: { enabled: false, enforced: false, switches: { qc: { enabled: false, approval: 'human' as const, allow_auto_publish: false, allow_delete: false, allow_financial_approval: false }, automation: { enabled: false, approval: 'human' as const, allow_auto_publish: false, allow_delete: false, allow_financial_approval: false }, operations_manager: { enabled: false, approval: 'human' as const, allow_auto_publish: false, allow_delete: false, allow_financial_approval: false }, contracts: { enabled: false, approval: 'human' as const, allow_auto_publish: false, allow_delete: false, allow_financial_approval: false }, meetings: { enabled: false, approval: 'human' as const, allow_auto_publish: false, allow_delete: false, allow_financial_approval: false }, images: { enabled: false, approval: 'human' as const, allow_auto_publish: false, allow_delete: false, allow_financial_approval: false }, scheduling: { enabled: false, approval: 'human' as const, allow_auto_publish: false, allow_delete: false, allow_financial_approval: false }, finance: { enabled: false, approval: 'human' as const, allow_auto_publish: false, allow_delete: false, allow_financial_approval: false }, training: { enabled: false, approval: 'human' as const, allow_auto_publish: false, allow_delete: false, allow_financial_approval: false }, monitoring: { enabled: false, approval: 'human' as const, allow_auto_publish: false, allow_delete: false, allow_financial_approval: false }, writing: { enabled: false, approval: 'human' as const, allow_auto_publish: false, allow_delete: false, allow_financial_approval: false } } },
+  automation: { enabled: false, mode: 'simulate', max_actions_per_hour: 20, require_approval_high_impact: true, idempotency_required: true },
+};
+export interface AiState extends AiConfig {
+  enabled: boolean;
+  updated_at: string | null;
+  updated_by: { id: string; display_name: string; employee_id: string | null } | null;
+  version: number;
+  can_edit: boolean;
+  has_key: { local: boolean; external: boolean };
+  usage: { today: number; mine_today: number };
+}
+export interface AiCallRow {
+  id: string; feature: string; provider: AiProviderKind; model: string; status: string; error_code: string | null;
+  request_bytes: number; response_bytes: number; created_at: string; finished_at: string | null;
+  user: { id: string; display_name: string; employee_id: string | null } | null;
+  prompt_text: string | null; response_text: string | null;
+  duration_ms?: number | null; user_id?: string; trace_id?: string | null;
+  prompt_version?: string | null; agent_version?: string | null; routing_reason?: string | null;
+  language?: string | null; sensitivity?: string | null;
+}
 export type EmailInSettings = S['EmailInSettings'];
 export type EmailInDrafts = S['EmailInDrafts'];
 export type EmailInDraft = EmailInDrafts['items'][number];
@@ -324,3 +541,28 @@ export type WarehouseLots = S['WarehouseLots'];
 export type LotLevel = S['LotLevel'];
 export type StockMovementLot = S['StockMovementLot'];
 export type SiteCompare = S['SiteCompare'];
+
+/** Dynamic reprioritization (migration 11621): stored settings + decision register. */
+interface PmoReprioritizationDecisionRow {
+  id: string; proposer_id: string;
+  approver: { id: string; display_name: string; employee_id: string | null } | null;
+  status: 'approved_pending_apply' | 'rejected';
+  approved_ids: string[]; rejected_ids: string[];
+  proposals: PmoReprioritizationProposal[]; reason: string; created_at: string;
+}
+export interface PmoReprioritizationProposal {
+  id: string; from_rank: number; to_rank: number;
+  current_score: number; proposed_score: number; score_delta: number;
+  drivers: string[]; requires_approval: true; applied: false;
+}
+export interface PmoReprioritizationState {
+  enabled: boolean; funding_weight: number; risk_weight: number; strategy_weight: number;
+  min_change_score: number; max_rank_move: number;
+  updated_at: string | null;
+  updated_by: { id: string; display_name: string; employee_id: string | null } | null;
+  version: number; can_edit: boolean; decisions: PmoReprioritizationDecisionRow[];
+}
+export interface PmoReprioritizationItemInput {
+  id: string; current_rank: number; current_score: number;
+  funding_delta_pct: number; risk_delta: number; strategy_delta: number;
+}

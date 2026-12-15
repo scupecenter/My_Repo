@@ -1,10 +1,11 @@
 import { randomInt } from 'node:crypto';
+import ExcelJS from 'exceljs';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { Api, delegate, startApp, superDb } from './helpers';
+import { Api, delegate, loggedIn, startApp, superDb } from './helpers';
 import { G } from './reg-helpers';
 import { Actor, actor, groupWith, newRole, plainAdmin } from './wf-helpers';
 
@@ -321,5 +322,162 @@ describe('PATCH /staff-registry/{employee_id}', () => {
   it('never hard-deletes a row, not even as the superuser', async () => {
     const row = await freeRow(db);
     await expect(db.query('DELETE FROM staff_registry WHERE employee_id = $1', [row.id])).rejects.toThrow(/never deleted/);
+  });
+});
+
+describe('deactivate, reactivate, bulk and TPL-STAFF import (9103)', () => {
+  const setStatus = (who: Actor, id: string, action: string, tag?: string) =>
+    who.api.call('post', `/staff-registry/${id}/${action}`, { reason: REASON }, tag === undefined ? {} : { 'If-Match': tag });
+
+  it('deactivates and reactivates with If-Match, step-up and audit; idempotent repeat keeps the version', async () => {
+    const row = await freeRow(db);
+    expect((await setStatus(plain, row.id, 'deactivate', '"1"')).status).toBe(403);
+    expect((await setStatus(regDelegate, row.id, 'deactivate', '"1"')).status).toBe(403);
+    expect((await setStatus(noStep, row.id, 'deactivate', '"1"')).status).toBe(401);
+    expect((await setStatus(admin, row.id, 'deactivate')).status).toBe(428);
+    expect((await setStatus(admin, row.id, 'deactivate', '"7"')).status).toBe(412);
+    expect((await setStatus(admin, '0001', 'deactivate', '"1"')).status).toBe(404);
+    const off = await setStatus(admin, row.id, 'deactivate', '"1"');
+    expect(off.status).toBe(200);
+    expect(off.body).toMatchObject({ employee_id: row.id, status: 'inactive', version: 2 });
+    expect(etag(off)).toBe('"2"');
+    const again = await setStatus(admin, row.id, 'deactivate', '"2"');
+    expect(again.status).toBe(200);
+    expect(again.body.version).toBe(2);
+    const on = await setStatus(allDelegate, row.id, 'reactivate', '"2"');
+    expect(on.status).toBe(200);
+    expect(on.body).toMatchObject({ status: 'active', version: 3 });
+    const a = await db.query(`SELECT action, before, after, reason FROM audit_log WHERE entity_type = 'staff_registry' AND entity_id = $1 AND action LIKE 'staff_registry.%activated' ORDER BY id`, [row.id]);
+    expect(a.rows.map((x: { action: string }) => x.action)).toEqual(['staff_registry.deactivated', 'staff_registry.reactivated']);
+    expect(a.rows[0].before.status).toBe('active');
+    expect(a.rows[0].after.status).toBe('inactive');
+    expect(a.rows[0].reason).toBe(REASON);
+  });
+
+  it('deactivation disables the linked account and ends its sessions; reactivation does not resurrect it', async () => {
+    const row = await freeRow(db);
+    await db.query('UPDATE users SET employee_id = $1 WHERE id = $2', [row.id, plain.user.id]);
+    try {
+      const off = await setStatus(admin, row.id, 'deactivate', '"1"');
+      expect(off.status).toBe(200);
+      const u = await db.query('SELECT status::text AS status FROM users WHERE id = $1', [plain.user.id]);
+      expect(u.rows[0].status).toBe('disabled');
+      expect((await card(plain, row.id)).status).toBe(401);
+      const on = await setStatus(admin, row.id, 'reactivate', '"2"');
+      expect(on.status).toBe(200);
+      const u2 = await db.query('SELECT status::text AS status FROM users WHERE id = $1', [plain.user.id]);
+      expect(u2.rows[0].status).toBe('disabled');
+    } finally {
+      await db.query(`UPDATE users SET employee_id = $1, status = 'active' WHERE id = $2`, [plain.user.employeeId, plain.user.id]);
+      // The deactivation ended the sessions of this shared actor (a revoked session cannot be revived), so sign it in again for the tests after this one.
+      plain.api = await loggedIn(app, plain.user);
+    }
+  });
+
+  it('bulk-deactivates with done/skipped/failed listed and one summary audit row', async () => {
+    const a = await freeRow(db);
+    const b = await freeRow(db, { status: 'inactive' });
+    expect((await plain.api.call('post', '/staff-registry/bulk-deactivate', { employee_ids: [a.id], reason: REASON })).status).toBe(403);
+    const r = await admin.api.call('post', '/staff-registry/bulk-deactivate', { employee_ids: [a.id, b.id, '0001', a.id], reason: REASON });
+    expect(r.status).toBe(200);
+    expect(r.body.summary).toEqual({ requested: 3, done: 1, skipped: 1, failed: 1 });
+    expect(r.body.done[0]).toMatchObject({ employee_id: a.id, already_inactive: false });
+    expect(r.body.skipped[0]).toMatchObject({ employee_id: b.id, code: 'invalid_transition' });
+    expect(r.body.failed[0]).toMatchObject({ employee_id: '0001', code: 'not_found' });
+    const s = await db.query(`SELECT status, version FROM staff_registry WHERE employee_id = $1`, [a.id]);
+    expect(s.rows[0]).toEqual({ status: 'inactive', version: 2 });
+    const audit = await db.query(`SELECT count(*)::int AS n FROM audit_log WHERE action = 'staff_registry.bulk_deactivated' AND entity_id = $1`, [r.body.bulk_action_id]);
+    expect(audit.rows[0].n).toBe(1);
+    expect((await admin.api.call('post', '/staff-registry/bulk-deactivate', { employee_ids: [], reason: REASON })).status).toBe(422);
+  });
+
+  it('imports TPL-STAFF by preview then apply: valid rows only, absent rows untouched, bad template rejected', async () => {
+    const existing = await freeRow(db);
+    const fresh = await freeRow(db, { status: 'inactive' });
+    await db.query('UPDATE staff_registry SET status = $1 WHERE employee_id = $2', ['inactive', fresh.id]);
+    // A brand-new ID the file creates, plus a changed existing row, an unchanged row and two error rows.
+    let newId = '';
+    for (;;) {
+      newId = String(randomInt(9500, 10000));
+      const hit = await db.query('SELECT 1 FROM staff_registry WHERE employee_id = $1 UNION SELECT 1 FROM users WHERE employee_id = $1', [newId]);
+      if (!hit.rowCount) break;
+    }
+    const cur = await db.query('SELECT * FROM staff_registry WHERE employee_id = $1', [existing.id]);
+    const e = cur.rows[0];
+    const headers = ['employee_id', 'name_en', 'name_ar', 'email', 'phone', 'position', 'team', 'main_role', 'region', 'status', 'notes'];
+    const build = async (tpl: boolean) => {
+      const wb = new ExcelJS.Workbook();
+      const data = wb.addWorksheet('Data');
+      data.addRow(headers);
+      data.addRow([newId, 'Imported Person', 'شخص مستورد', `imported.${newId}@example.com`, '+218 91 234 5600', 'Site Engineer', 'cw', '', 'Tripoli', 'active', '']);
+      data.addRow([existing.id, 'Renamed By Import', e.name_ar, e.email, e.phone, e.position, e.team, e.main_role ?? '', e.region, 'active', e.notes ?? '']);
+      data.addRow([newId, 'Duplicate Person', 'شخص مكرر', `dup.${newId}@example.com`, '+218 91 234 5601', 'Site Engineer', 'cw', '', 'Tripoli', 'active', '']);
+      data.addRow(['12x4', 'Bad Person', 'شخص خاطئ', 'bad@example.com', '123', 'Site Engineer', 'cw', '', 'Nowhere', 'active', '']);
+      const f = (await db.query('SELECT * FROM staff_registry WHERE employee_id = $1', [fresh.id])).rows[0];
+      data.addRow([fresh.id, f.name_en, f.name_ar, f.email, f.phone, f.position, f.team, f.main_role ?? '', f.region, 'inactive', f.notes ?? '']);
+      const other = await freeRow(db);
+      const o = (await db.query('SELECT * FROM staff_registry WHERE employee_id = $1', [other.id])).rows[0];
+      data.addRow([other.id, o.name_en, o.name_ar, o.email, o.phone, o.position, o.team, o.main_role ?? '', o.region, 'inactive', o.notes ?? '']);
+      if (tpl) { const t = wb.addWorksheet('_tpl'); t.addRows([['template_id', 'TPL-STAFF'], ['version', '1']]); t.state = 'veryHidden'; }
+      return Buffer.from(await wb.xlsx.writeBuffer());
+    };
+    const upload = (who: Actor, buf: Buffer, mode: string) => who.api.raw('post', '/staff-registry/import')
+      .set('X-CSRF-Token', who.api.csrf ?? '').field('mode', mode).field('reason', REASON)
+      .attach('file', buf, { filename: 'TPL-STAFF.xlsx', contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    expect((await upload(plain, await build(true), 'preview')).status).toBe(403);
+    const bad = await upload(admin, await build(false), 'preview');
+    expect(bad.status).toBe(422);
+    expect(bad.body.code).toBe('template_rejected');
+    const preview = await upload(admin, await build(true), 'preview');
+    expect(preview.status).toBe(200);
+    expect(preview.body).toMatchObject({ applied: false, batch_id: null, summary: { new: 1, changed: 1, unchanged: 1, error: 3 } });
+    expect((await db.query('SELECT 1 FROM staff_registry WHERE employee_id = $1', [newId])).rowCount).toBe(0);
+    const applied = await upload(admin, await build(true), 'apply');
+    expect(applied.status).toBe(200);
+    expect(applied.body.applied).toBe(true);
+    expect(applied.body.batch_id).toBeTruthy();
+    expect((await card(admin, newId)).body).toMatchObject({ name_en: 'Imported Person', status: 'active' });
+    expect((await card(admin, existing.id)).body).toMatchObject({ name_en: 'Renamed By Import', version: 2 });
+    const audit = await db.query(`SELECT after FROM audit_log WHERE action = 'staff_registry.imported' AND entity_id = $1`, [applied.body.batch_id]);
+    expect(audit.rows).toHaveLength(1);
+    expect(audit.rows[0].after).toMatchObject({ new: 1, changed: 1, unchanged: 1, error: 3 });
+    // The issued template downloads for administrators only.
+    expect((await plain.api.call('get', '/staff-registry/import/template')).status).toBe(403);
+    const tpl = await admin.api.raw('get', '/staff-registry/import/template').buffer(true).parse((res, cb) => {
+      const chunks: Buffer[] = []; res.on('data', (c: Buffer) => chunks.push(c)); res.on('end', () => cb(null, Buffer.concat(chunks)));
+    });
+    expect(tpl.status).toBe(200);
+    expect(String(tpl.headers['content-disposition'])).toContain('TPL-STAFF.xlsx');
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(tpl.body as unknown as ExcelJS.Buffer);
+    const data = wb.getWorksheet('Data')!;
+    expect(data.getRow(1).getCell(1).value).toBe('employee_id');
+    expect(data.getCell(2, 1).protection?.locked).toBe(false);
+    expect(wb.getWorksheet('_tpl')?.state).toBe('veryHidden');
+  });
+
+  it('lists, searches and creates through the admin doors; plain users and missing step-up refused', async () => {
+    const row = await freeRow(db);
+    expect((await plain.api.call('get', '/staff-registry')).status).toBe(403);
+    const list = await admin.api.call('get', `/staff-registry?q=${row.id}&status=active`);
+    expect(list.status).toBe(200);
+    expect(list.body.items.map((x: { employee_id: string }) => x.employee_id)).toContain(row.id);
+    expect(list.body.page.total).toBeGreaterThanOrEqual(1);
+    const wild = await admin.api.call('get', '/staff-registry?q=%25');
+    expect(wild.status).toBe(200);
+    expect(wild.body.items).toHaveLength(0);
+    let newId = '';
+    for (;;) {
+      newId = String(randomInt(9500, 10000));
+      const hit = await db.query('SELECT 1 FROM staff_registry WHERE employee_id = $1 UNION SELECT 1 FROM users WHERE employee_id = $1', [newId]);
+      if (!hit.rowCount) break;
+    }
+    const body = { employee_id: newId, name_en: 'Created Person', name_ar: 'شخص منشأ', email: `created.${newId}@example.com`, phone: '+218 91 234 5610', position: 'Site Engineer', team: 'cw', region: 'Tripoli', main_role: 'CW', notes: 'n', hidden_fields: ['phone'], reason: REASON };
+    expect((await plain.api.call('post', '/staff-registry', body)).status).toBe(403);
+    expect((await noStep.api.call('post', '/staff-registry', body)).status).toBe(401);
+    const made = await admin.api.call('post', '/staff-registry', body);
+    expect(made.status).toBe(201);
+    expect(made.body).toMatchObject({ employee_id: newId, status: 'active', version: 1, main_role: 'CW', notes: 'n', hidden_fields: ['phone'] });
+    expect((await admin.api.call('post', '/staff-registry', body)).status).toBe(409);
   });
 });
