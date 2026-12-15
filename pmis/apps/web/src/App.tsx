@@ -62,7 +62,7 @@ const PmoRegionSites = lazy(() => import('@/pages/PmoRegionSites').then((m) => (
 const Portfolio = lazy(() => import('@/pages/Portfolio').then((m) => ({ default: m.Portfolio })));
 const ProjectPicker = lazy(() => import('@/pages/ProjectPicker').then((m) => ({ default: m.ProjectPicker })));
 const PmoGates = lazy(() => import('@/pages/PmoGates').then((m) => ({ default: m.PmoGates })));
-const SharedDashboard = lazy(() => import('@/components/DashboardShare').then((m) => ({ default: m.SharedDashboard })));
+const SharedDashboard = lazy(() => import('@/pages/SharedDashboard').then((m) => ({ default: m.SharedDashboard })));
 const ManualItems = lazy(() => import('@/pages/ManualItems').then((m) => ({ default: m.ManualItems })));
 const PublicIntake = lazy(() => import('@/pages/PublicIntake').then((m) => ({ default: m.PublicIntake })));
 const MatrixPage = lazy(() => import('@/pages/Matrix').then((m) => ({ default: m.MatrixPage })));
