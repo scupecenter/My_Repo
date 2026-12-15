@@ -491,6 +491,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | pmo_metric_inputs | KEEP | PMO metric inputs (9645): dictionary configuration, kept with pmo_metric_definitions. |
 | pmo_metric_values | DELETE | PMO computed metric values (9645): snapshots, removed with the sites part. |
 | pmo_benefit_goal_links | DELETE | PMO benefit-to-goal links (9646): operational records. |
+| pmo_business_cases | DELETE | PMO business cases and PIR records (11624): operational records. |
+| pmo_ai_drafts | DELETE | AI drafts for business cases, plans and documents (11624): operational records. |
 | pmo_workforce_plan | DELETE | PMO workforce plan rows by skill and period (11621): operational records. |
 | pmo_reprioritization_decision | DELETE | PMO dynamic reprioritization decisions (11621): operational records. |
 | pmo_stage_gate_definitions | KEEP | PMO stage gate definitions (9795): governance configuration. |

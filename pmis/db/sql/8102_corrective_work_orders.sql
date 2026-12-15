@@ -172,7 +172,7 @@ ON CONFLICT (template_id) DO NOTHING;
 SELECT tpl_sync_all();
 
 INSERT INTO nav_item_catalogue (key, default_group, ord, added_in)
-VALUES ('corrective_work_orders', 'registers', 42, '8102')
+VALUES ('corrective_work_orders', 'registers', 44, '8102')
 ON CONFLICT (key) DO NOTHING;
 
 -- Declared links (enforce = false until the orphan check, like the older links); skipped if the target is not installed.
@@ -191,7 +191,7 @@ ON CONFLICT (register_key, field_code) DO NOTHING;
 
 DO $$
 DECLARE def text;
-  add text := E'\n    (''corrective_work_orders'', ''registers'', ''project'', 298, ''Field Work Orders'', ''أوامر العمل الميدانية'', ''{sites}''::text[]),';
+  add text := E'\n    (''corrective_work_orders'', ''registers'', ''project'', 300, ''Field Work Orders'', ''أوامر العمل الميدانية'', ''{sites}''::text[]),';
 BEGIN
   def := pg_get_functiondef('public.data_reset_parts()'::regprocedure);
   IF position('''corrective_work_orders''' IN def) = 0 THEN

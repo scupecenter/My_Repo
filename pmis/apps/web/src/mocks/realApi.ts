@@ -305,6 +305,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/registers/:key/records/:id/versions'],
   ['post', '/registers/:key/records/:id/versions'],
   ['post', '/registers/:key/records/:id/triage'],
+  ['get', '/registers/corrective_work_orders/summary'], // 8102 field work orders summary
+  ['post', '/registers/corrective_work_orders/records/:id/ai-draft'], // 8102 AI draft (off by default)
   // Contract 0.7.0: approved-template entry for the registers (apps/api: templates; migration 0037). The Site Register stream templates and TPL-MASTER (migration 0051, contract 0.11.3) use the same paths: no endpoint was added.
   ['get', '/templates'],
   ['get', '/templates/:id/changes'],
@@ -2143,6 +2145,29 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/pmo-demands/:x/withdraw'],
   ['post', '/pmo-funding-scenarios'],
   ['put', '/settings/pmo-demand'],
+  // Business case/economics/leakage/PIR (migration 11624).
+  ['get', '/settings/pmo-business-case'],
+  ['put', '/settings/pmo-business-case'],
+  ['get', '/pmo-business-cases'],
+  ['post', '/pmo-business-cases'],
+  ['get', '/pmo-business-cases/leakage-register'],
+  ['get', '/pmo-business-cases/:x'],
+  ['put', '/pmo-business-cases/:x'],
+  ['post', '/pmo-business-cases/:x/decide'],
+  ['get', '/pmo-business-cases/ai-drafts'],
+  ['post', '/pmo-business-cases/ai-drafts'],
+  ['post', '/pmo-business-cases/ai-drafts/:x/decide'],
+  ['get', '/pmo-business-cases/benefit-dashboard'],
+  ['get', '/pmo/pmo14/surface'],
+  ['get', '/pmo/pmo14/settings'],
+  ['put', '/pmo/pmo14/settings'],
+  ['post', '/pmo/pmo14/settings/rollback'],
+  ['get', '/pmo/pmo14/settings/export'],
+  ['get', '/pmo/pmo14/records'],
+  ['post', '/pmo/pmo14/records'],
+  ['post', '/pmo/pmo14/records/:x/transition'],
+  ['post', '/pmo/pmo14/tick'],
+  ['post', '/pmo/pmo14/run'],
   // PMO-03 (migration 9795): stage gates, decision rights and maturity.
   ['get', '/pmo/stage-gates/decision-rights'],
   ['get', '/pmo/stage-gates/decisions'],

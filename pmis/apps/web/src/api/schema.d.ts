@@ -51248,17 +51248,18 @@ export interface components {
         };
         SystemValuesInput: {
             values: {
-                [key: string]: number | boolean | (number | string)[];
+                [key: string]: number | boolean | string | (number | string)[];
             };
         };
         SystemValueItem: {
             key: string;
             /** @enum {string} */
-            kind: "int" | "int_list" | "bool" | "text_list";
+            kind: "int" | "int_list" | "bool" | "text_list" | "enum";
             min?: number;
             max?: number;
             min_items?: number;
             max_items?: number;
+            values?: string[];
             default: unknown;
             value: unknown;
             is_set: boolean;
@@ -56757,6 +56758,285 @@ export interface components {
             label_en: string;
             label_ar?: string | null;
             weight: number;
+        };
+        /** @description 0.15.11624. Stored guarded `pmo.business_case`, off by default. */
+        PmoBusinessCaseSettings: {
+            enabled: boolean;
+            pir_due_days_after_go_live: number;
+            leakage_warn_pct: number;
+            require_options: boolean;
+            require_do_nothing_option: boolean;
+            discount_rate_pct: number;
+            hurdle_rate_pct: number;
+            cost_of_delay_months: number;
+            require_economics_clear_hurdle: boolean;
+            require_sustainability?: boolean;
+            require_ethics_review?: boolean;
+            require_feasibility?: boolean;
+            require_funding?: boolean;
+            change_materiality_pct?: number;
+            require_charter_mandate?: boolean;
+            require_assumptions?: boolean;
+            sensitivity_pct?: number;
+            benefit_review_cadence_months?: number;
+            require_code_of_conduct?: boolean; require_declarations?: boolean;
+            require_supplier_criteria?: boolean; require_esg_classification?: boolean;
+            declaration_cadence_months?: number; declaration_overdue_grace_days?: number;
+            declaration_min_rate_pct?: number; supplier_min_coverage_pct?: number;
+            conflict_escalation_days?: number; esg_review_cadence_months?: number;
+            code_of_conduct_version?: string; ethics_notify_channels?: string[];
+            require_esg_categories?: string[]; conflict_escalation_severities?: string[];
+            labels?: { en?: string; ar?: string };
+            updated_at?: string | null;
+            updated_by?: string | null;
+            version: number;
+            can_edit: boolean;
+        };
+        PmoBusinessCaseSettingsInput: {
+            enabled: boolean;
+            pir_due_days_after_go_live: number;
+            leakage_warn_pct: number;
+            require_options: boolean;
+            require_do_nothing_option: boolean;
+            discount_rate_pct: number;
+            hurdle_rate_pct: number;
+            cost_of_delay_months: number;
+            require_economics_clear_hurdle: boolean;
+            require_sustainability?: boolean;
+            require_ethics_review?: boolean;
+            require_feasibility?: boolean;
+            require_funding?: boolean;
+            change_materiality_pct?: number;
+            require_charter_mandate?: boolean;
+            require_assumptions?: boolean;
+            sensitivity_pct?: number;
+            benefit_review_cadence_months?: number;
+            require_code_of_conduct?: boolean; require_declarations?: boolean;
+            require_supplier_criteria?: boolean; require_esg_classification?: boolean;
+            declaration_cadence_months?: number; declaration_overdue_grace_days?: number;
+            declaration_min_rate_pct?: number; supplier_min_coverage_pct?: number;
+            conflict_escalation_days?: number; esg_review_cadence_months?: number;
+            code_of_conduct_version?: string; ethics_notify_channels?: string[];
+            require_esg_categories?: string[]; conflict_escalation_severities?: string[];
+            reason: components["schemas"]["Reason"];
+        };
+        PmoInitiation: {
+            problem_statement?: string;
+            opportunity?: string;
+            assumptions?: { key: string; text: string; source: string; owner_role: string }[];
+            sponsors?: { user_id: string; lead: boolean; deputy_id?: string | null }[];
+            charter?: {
+                purpose: string; scope_in: string; scope_out?: string; governance?: string;
+                mandate: string; executive_id: string | null; senior_user_id: string | null;
+                senior_supplier_id: string | null; pm_id: string | null;
+                board_quorum?: number | null;
+                tolerances: { cost_pct: number; time_pct: number; benefit_pct: number; risk_pct: number };
+                financial: { budget_cap: number; contingency_pct: number; approval_limit: number; currency: string };
+                delegation?: { delegate_id: string; scope: string; expires_at?: string | null } | null;
+                signed_by_sponsor?: boolean; signed_at?: string | null;
+            } | null;
+        };
+        PmoSustainabilityMetric: {
+            key: string;
+            value: number | null;
+            unit: string;
+            source: string;
+            decision: string;
+            baseline?: number | null;
+            target?: number | null;
+            owner_id?: string | null;
+            target_date?: string | null;
+            review_date?: string | null;
+            evidence_ref?: string | null;
+            status?: "planned" | "on_track" | "at_risk" | "achieved" | "missed";
+            category?: "environmental" | "social" | "governance" | "supplier";
+            threshold?: number | null;
+            direction?: "at_most" | "at_least";
+            supplier_criterion?: string;
+            lifecycle_stage?: "initiation" | "design" | "build" | "operate" | "decommission";
+            impact_direction?: "positive" | "negative" | "neutral";
+            measurement_method?: string; factor_ref?: string | null; period?: string | null;
+        };
+        PmoEthicsReview: {
+            status: "not_started" | "in_review" | "cleared" | "blocked";
+            reviewer_id: string | null;
+            conflicts_declared: boolean;
+            decision: string;
+            declaration_due_date?: string | null;
+            code_of_conduct_ack?: boolean;
+            code_of_conduct?: { version: string; effective_date?: string | null; owner_id?: string | null; document_ref?: string | null } | null;
+            declarations?: { person_id: string; role: string; code_version: string; declared_at?: string | null; due_date: string; next_due_date?: string | null; conflict_status: "none" | "declared"; evidence_ref?: string | null }[];
+            conflicts?: { id: string; person_id: string; related_party_type: "supplier" | "user" | "organisation"; related_party_id?: string | null; related_party_ref?: string | null; description: string; declared: boolean; discovered_via?: string | null; severity: "low" | "medium" | "high" | "critical"; owner_id?: string | null; status: "open" | "escalated" | "mitigated" | "closed"; escalated_to_id?: string | null; escalated_at?: string | null; due_date?: string | null; decision?: string | null }[];
+            supplier_criteria?: { key: string; label: string; category: "environmental" | "social" | "governance" | "supplier"; weight: number; threshold?: number | null; unit?: string | null; method: string; required?: boolean }[];
+            supplier_assessments?: { supplier_id: string; criterion_key: string; score?: number | null; verdict: "pass" | "conditional" | "fail" | "not_assessed"; assessed_by?: string | null; assessed_at?: string | null; evidence_ref?: string | null; valid_until?: string | null }[];
+            escalation_owner_id?: string | null;
+        };
+        PmoSustainabilityVerdict: {
+            errors: string[];
+            metrics: number;
+            sourced_metrics: number;
+            ethics_status: string;
+            approvable: boolean;
+            breaches?: string[];
+            supplier_criteria?: number;
+            declaration_overdue?: boolean;
+            escalation_to?: string | null;
+            by_category?: Record<string, number>;
+            ethics_register?: { code_version: string | null; declarations_total: number; declarations_complete: number; declaration_rate: number | null; declarations_overdue: number; declarations_overdue_refs: string[]; conflicts_total: number; conflicts_undeclared: number; conflicts_undeclared_refs: string[]; conflicts_escalated: number; conflicts_open: number; supplier_criteria_defined: number; supplier_total: number; supplier_assessed: number; supplier_coverage: number | null; supplier_failed: number; escalation_required: boolean; escalation_owner_id: string | null; notify_channels: string[]; auditable: boolean };
+        };
+        PmoBusinessCaseOption: {
+            key: string;
+            is_do_nothing: boolean;
+            cost: number;
+            benefit: number;
+            cash_flows?: { year_offset: number; cost: number; benefit: number }[];
+        };
+        PmoBusinessCaseBenefitLine: {
+            key: string;
+            planned: number;
+            realised: number;
+            cause: "delay" | "scope_cut" | "adoption" | "measurement" | "other" | null;
+        };
+        PmoBusinessCaseInput: {
+            project_id?: string | null;
+            portfolio_code?: string | null;
+            title_en: string;
+            title_ar?: string | null;
+            options: components["schemas"]["PmoBusinessCaseOption"][];
+            recommended_key?: string | null;
+            risks: string[];
+            rationale: string;
+            benefit_lines?: components["schemas"]["PmoBusinessCaseBenefitLine"][];
+            sustainability_metrics?: components["schemas"]["PmoSustainabilityMetric"][];
+            ethics_review?: components["schemas"]["PmoEthicsReview"] | null;
+            initiation?: components["schemas"]["PmoInitiation"] | null;
+            go_live_date?: string | null;
+            reason: components["schemas"]["Reason"];
+        };
+        PmoBusinessCaseDecideInput: {
+            action: "submit" | "approve" | "reject" | "pir_close";
+            go_live_date?: string | null;
+            pir_closed_at?: string | null;
+            pir_lessons?: string | null;
+            pir_verdict?: "realised" | "partially_realised" | "not_realised" | null;
+            reason: components["schemas"]["Reason"];
+        };
+        PmoOptionEconomics: {
+            key: string;
+            total_cost: number;
+            total_benefit: number;
+            net: number;
+            benefit_cost_ratio: number | null;
+            roi_pct: number | null;
+            npv: number;
+            irr_pct: number | null;
+            payback_years: number | null;
+            discounted_payback_years: number | null;
+            cost_of_delay: number;
+            clears_hurdle: boolean;
+        };
+        /** @description 0.15.11624. One unified business case with server-judged economics, leakage and PIR. */
+        PmoBusinessCase: {
+            id: string;
+            project_id?: string | null;
+            portfolio_code?: string | null;
+            title_en: string;
+            title_ar?: string | null;
+            options: components["schemas"]["PmoBusinessCaseOption"][];
+            recommended_key?: string | null;
+            risks: string[];
+            rationale: string;
+            benefit_lines: components["schemas"]["PmoBusinessCaseBenefitLine"][];
+            sustainability_metrics?: components["schemas"]["PmoSustainabilityMetric"][];
+            ethics_review?: components["schemas"]["PmoEthicsReview"] | null;
+            sustainability?: components["schemas"]["PmoSustainabilityVerdict"];
+            initiation?: components["schemas"]["PmoInitiation"] | null;
+            initiation_errors?: string[];
+            charter_mandate?: Record<string, unknown> | null;
+            sensitivity?: { pct: number; base_npv: number; downside_npv: number; upside_npv: number; break_even_benefit_scale: number | null } | null;
+            tolerance_financial?: { verdict: string; cost_deviation_pct: number | null; benefit_deviation_pct: number | null; escalate_to: string | null; reasons: string[] };
+            gate_review?: { verdict: string; reasons: string[]; escalate_to: string | null };
+            benefit_review_cadence_months?: number;
+            ai_draft?: { draft_only: boolean; can_approve: boolean; can_submit: boolean; can_send: boolean; can_activate: boolean; review_roles: string[]; approve_roles: string[] };
+            status: "draft" | "submitted" | "approved" | "rejected";
+            go_live_date?: string | null;
+            pir_closed_at?: string | null;
+            pir_lessons?: string | null;
+            pir_verdict?: "realised" | "partially_realised" | "not_realised" | null;
+            created_by?: string | null;
+            created_at?: string;
+            updated_by?: string | null;
+            updated_at?: string;
+            approved_by?: string | null;
+            approved_at?: string | null;
+            version: number;
+            errors?: string[];
+            settings?: components["schemas"]["PmoBusinessCaseSettings"];
+            economics?: {
+                options: components["schemas"]["PmoOptionEconomics"][];
+                best_key: string | null;
+                recommended_is_best: boolean;
+            };
+            leakage?: {
+                total_planned: number;
+                total_realised: number;
+                leakage: number;
+                leakage_pct: number | null;
+                warning: boolean;
+                by_cause: { cause: string; amount: number }[];
+            };
+            benefit_dashboard?: {
+                items: {
+                    key: string;
+                    measure: string | null;
+                    unit: string | null;
+                    baseline_value: number | null;
+                    baseline_date: string | null;
+                    expected: number;
+                    target_date: string | null;
+                    realised: number;
+                    deviation: number;
+                    deviation_pct: number | null;
+                    status: "on_or_above_target" | "below_target";
+                    owner_id: string | null;
+                    source: string | null;
+                    cause: "delay" | "scope_cut" | "adoption" | "measurement" | "other" | null;
+                }[];
+                totals: {
+                    expected: number;
+                    realised: number;
+                    deviation: number;
+                    deviation_pct: number | null;
+                    below_target: number;
+                };
+            };
+            feasibility?: { errors: string[]; benefit_measure_errors: string[] };
+            assumptions?: { key: string; text: string }[];
+            funding?: { source: string; amount: number; currency: string; secured: boolean } | null;
+            pir?: {
+                status: "not_due" | "due" | "overdue" | "closed";
+                due_date: string | null;
+                errors: string[];
+            };
+        };
+        PmoBusinessCaseList: {
+            enabled: boolean;
+            settings: components["schemas"]["PmoBusinessCaseSettings"];
+            items: components["schemas"]["PmoBusinessCase"][];
+            dashboard?: Record<string, unknown>;
+        };
+        PmoBenefitsLeakageRegister: {
+            enabled: boolean;
+            leakage_warn_pct: number;
+            portfolios: {
+                portfolio_code: string;
+                benefits: number;
+                total_planned: number;
+                total_realised: number;
+                leakage: number;
+                leakage_pct: number | null;
+                warning: boolean;
+            }[];
         };
         /** @description 0.15.9612 (PMO-02). `pmo_type` is read live from the `pmo.type` setting (PMO-13) whenever that row exists. */
         PmoDemandSettings: {
