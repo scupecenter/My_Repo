@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
  *  (aria-current="page", never a link); earlier items link or report to the caller.
  *  Order follows the reading direction, so Arabic RTL mirrors with no second rule. */
 interface BreadcrumbItem { label: ReactNode; href?: string; onClick?: () => void }
-export interface BreadcrumbProps { label: string; items: BreadcrumbItem[]; className?: string }
+interface BreadcrumbProps { label: string; items: BreadcrumbItem[]; className?: string }
 
 export function Breadcrumb({ label, items, className = '' }: BreadcrumbProps) {
   return (

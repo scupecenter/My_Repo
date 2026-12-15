@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
  *  info tokens only, so status meaning and every brand keep working unchanged. A danger
  *  banner is an alert; the others are a status. Dismissing only reports to the caller. */
 type BannerTone = 'info' | 'success' | 'warning' | 'danger';
-export interface BannerProps {
+interface BannerProps {
   tone?: BannerTone;
   title?: ReactNode;
   children?: ReactNode;

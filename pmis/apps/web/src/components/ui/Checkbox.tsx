@@ -4,7 +4,7 @@ import { ChoiceField, type ChoiceFieldProps } from './ChoiceField';
 /** Adapted Primer foundation: the one checkbox for selecting rows and approvals (on/off
  *  options keep using Switch). Native checkbox semantics; `indeterminate` is the mixed state
  *  of a select-all header. The label and description sit at the inline end, so RTL mirrors. */
-export interface CheckboxProps extends ChoiceFieldProps {
+interface CheckboxProps extends ChoiceFieldProps {
   indeterminate?: boolean;
 }
 

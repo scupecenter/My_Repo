@@ -19,7 +19,7 @@ interface ActionListItem {
   current?: boolean;
 }
 interface ActionListGroup { id: string; heading?: ReactNode; items: ActionListItem[] }
-export interface ActionListProps {
+interface ActionListProps {
   label: string;
   items?: ActionListItem[];
   groups?: ActionListGroup[];

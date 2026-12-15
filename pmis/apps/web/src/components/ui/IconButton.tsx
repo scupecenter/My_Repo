@@ -3,7 +3,7 @@ import type { ButtonPriority, ButtonSize } from './Button';
 
 /** Adapted Primer foundation: an icon-only button. `aria-label` is required by the type, so an
  *  unnamed icon button cannot be written; pair it with Tooltip where the action is not obvious. */
-export interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'aria-label' | 'children'> {
+interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'aria-label' | 'children'> {
   'aria-label': string;
   icon: ReactNode;
   priority?: ButtonPriority;

@@ -5,7 +5,7 @@ import { ChoiceGroup, type ChoiceItem } from './ChoiceGroup';
  *  keeps owning what each tab shows. Arrow keys follow the reading direction (RTL aware),
  *  Home/End jump to the ends, and only the selected tab is in the tab order. */
 type TabItem = ChoiceItem;
-export interface TabsProps {
+interface TabsProps {
   label: string;
   items: TabItem[];
   value?: string;

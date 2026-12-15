@@ -5,7 +5,7 @@ import { ChoiceGroup, type ChoiceItem } from './ChoiceGroup';
  *  (RTL aware), Home/End jump to the ends, and only the selected segment is in the tab order.
  *  The caller owns what each segment shows; nothing is stored here. */
 type SegmentItem = ChoiceItem;
-export interface SegmentedControlProps {
+interface SegmentedControlProps {
   label: string;
   items: SegmentItem[];
   value?: string;

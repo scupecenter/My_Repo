@@ -10,7 +10,7 @@ import { useTranslation } from 'react-i18next';
  */
 export type ChooserOption = { id: string; label: string; hint?: string; lead?: ReactNode; badge?: ReactNode; disabled?: boolean; search?: string; group?: string };
 
-export interface ChooserProps {
+interface ChooserProps {
   testid: string;
   label: string;
   placeholder: string;

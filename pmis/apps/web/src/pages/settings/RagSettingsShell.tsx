@@ -10,12 +10,12 @@ import { UnsavedGuard } from "@/lib/unsavedGuard";
  * direction check; the draft rows, the green/amber inputs and the
  * guarded save (UnsavedGuard + reason dialog + audit toast) live here.
  */
-export interface RagRow {
+interface RagRow {
   enabled: boolean;
   green: string;
   amber: string;
 }
-export type RagDraft = Record<string, RagRow>;
+type RagDraft = Record<string, RagRow>;
 export interface RagItem {
   code: string;
   enabled: boolean;

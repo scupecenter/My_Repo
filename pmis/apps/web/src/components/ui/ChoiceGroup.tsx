@@ -9,7 +9,7 @@ import { Badge } from './Badge';
  * classes and test ids; the caller owns what each item shows.
  */
 export interface ChoiceItem { id: string; label: ReactNode; badge?: ReactNode; disabled?: boolean }
-export interface ChoiceGroupProps {
+interface ChoiceGroupProps {
   label: string;
   items: ChoiceItem[];
   value?: string;

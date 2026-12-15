@@ -7,7 +7,7 @@ import { Button } from './Button';
  *  Presentation only: it does not replace FormDialog or any existing dialog, and saving,
  *  permissions and validation stay with the caller. Escape and the close button ask the
  *  caller to close through onClose; focus starts on the panel. */
-export interface DialogProps {
+interface DialogProps {
   open: boolean;
   title: ReactNode;
   onClose: () => void;

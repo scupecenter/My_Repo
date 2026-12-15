@@ -17,7 +17,7 @@
  */
 // Settings: ui.features section field_pwa, conflict_* keys (migration 9949, Settings > Screens > Field mode).
 
-export interface OfflineConflictRecoverySettings {
+interface OfflineConflictRecoverySettings {
   /** Master switch. Default off: every conflict is manual review, as before. */
   enabled: boolean;
   /** Auto-merge fields only one side changed. Off keeps every conflict manual. */
@@ -78,7 +78,7 @@ function resolveOfflineConflictRecoverySettings(
   };
 }
 
-export type FieldValues = Record<string, unknown>;
+type FieldValues = Record<string, unknown>;
 
 interface ConflictField {
   field: string;
@@ -87,7 +87,7 @@ interface ConflictField {
   server: unknown;
 }
 
-export interface OfflineRecoveryPlan {
+interface OfflineRecoveryPlan {
   decision: 'auto_merged' | 'manual_review' | 'already_in_sync';
   /** The merged values to rebase onto the current server version; null on manual review. */
   merged: FieldValues | null;
@@ -187,7 +187,7 @@ export function offlineRetryDelaySeconds(
 }
 
 export type ConflictChoice = 'mine' | 'theirs' | 'merge';
-export interface ConflictInboxItem {
+interface ConflictInboxItem {
   id: string;
   recordId: string;
   /** Server version the inbox resolution must rebase onto. */
@@ -199,7 +199,7 @@ export interface ConflictInboxItem {
   recovered: FieldValues;
   keepBothVersions: boolean;
 }
-export interface ConflictResolution {
+interface ConflictResolution {
   decision: 'resolved' | 'manual_review';
   /** Values to send as a fresh edit on the server version; null while unresolved. */
   merged: FieldValues | null;

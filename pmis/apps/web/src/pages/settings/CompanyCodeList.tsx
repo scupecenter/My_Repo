@@ -5,7 +5,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 
-export interface CompanyCodeDraft { code: string; label_en: string; label_ar: string }
+interface CompanyCodeDraft { code: string; label_en: string; label_ar: string }
 
 /** The add-a-code row of the company document-type and onboarding-item lists (jscpd wave 3); testids keep the caller's prefix. */
 export function CompanyNewRow({ prefix, can, n, setN, addable, onAdd }: {

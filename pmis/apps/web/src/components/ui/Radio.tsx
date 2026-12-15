@@ -8,7 +8,7 @@ function Radio(props: ChoiceFieldProps) {
 }
 
 interface RadioOption { value: string; label: ReactNode; description?: ReactNode; disabled?: boolean }
-export interface RadioGroupProps {
+interface RadioGroupProps {
   legend: ReactNode;
   name: string;
   options: RadioOption[];

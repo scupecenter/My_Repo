@@ -8,7 +8,7 @@ import { useFloatingPanel } from './useFloatingPanel';
  *  opens from the inline start (or end) and mirrors in RTL. Escape and an outside press
  *  close it; arrows move between items. Choosing an item only calls the caller's handler. */
 interface MenuItem { id: string; label: ReactNode; hint?: ReactNode; disabled?: boolean; danger?: boolean; onSelect: () => void }
-export interface MenuProps {
+interface MenuProps {
   label: ReactNode;
   items: MenuItem[];
   align?: 'start' | 'end';
