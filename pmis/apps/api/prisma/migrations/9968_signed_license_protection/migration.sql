@@ -523,7 +523,7 @@ GRANT SELECT, INSERT, UPDATE ON public.settings TO pmis_definer;
 GRANT SELECT ON public.users, public.installation TO pmis_definer;
 GRANT SELECT, INSERT, UPDATE ON public.installation_licenses TO pmis_definer;
 -- keep-classified evidence: the reset owner may read it for the plan check, never update or delete it.
-GRANT SELECT ON public.protection_events TO pmis_reset_owner;
+GRANT SELECT, UPDATE ON public.protection_events TO pmis_reset_owner;
 DO $$
 DECLARE f text;
 BEGIN

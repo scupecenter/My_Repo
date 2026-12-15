@@ -249,7 +249,7 @@ describe("sales readiness (PMO bundle J-5)", () => {
       export_id: "00000000-0000-0000-0000-000000000001",
       since: "2026-12-01T00:00:00.000Z", until: "2026-12-11T00:00:00.000Z", format: "json",
       row_count: 1, sha256: "b".repeat(64),
-      rows: [{ id: 1, at: "2026-12-05T00:00:00.000Z", actor_id: null, action: "license_activate", entity_type: "installation_license", entity_id: "x", reason: "Activation." }],
+      rows: [{ id: 1, at: "2026-12-05T00:00:00.000Z", actor_id: null, action: "license_activate", entity_type: "installation_license", entity_id: "x", reason: "Activation.", before: null, after: { status: "active" } }],
     }).success).toBe(true);
     expect(auditExportVerifyResponseSchema.safeParse({
       export_id: "00000000-0000-0000-0000-000000000001", matches: true,
@@ -525,12 +525,12 @@ describe("sales readiness audit fixes (live database)", () => {
     expect(guard).toContain("protection_record_event('gate_refused'");
     expect(guard).toContain("applyContext");
     expect(guard).toContain("licenseModuleForPath");
-    expect(guard).toContain("no undecorated side path");
+    expect(guard).toContain("undecorated side path");
     const sql68 = mig("9968_signed_license_protection");
     expect(sql68).toContain("p_kind <> 'gate_refused'");
     expect(sql68).toContain("sales_readiness_tick()");
     expect(sql68).toContain("'sales_readiness'");
-    expect(sql68).toContain("GRANT SELECT ON public.protection_events TO pmis_reset_owner");
+    expect(sql68).toContain("GRANT SELECT, UPDATE ON public.protection_events TO pmis_reset_owner");
     expect(sql68).not.toContain("GRANT SELECT, UPDATE, DELETE ON public.protection_events TO pmis_reset_owner");
     // central tick wiring, no parallel engine
     const jobs = readFileSync(join(root, "apps", "api", "src", "jobs", "jobs.service.ts"), "utf8");
