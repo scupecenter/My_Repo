@@ -305,13 +305,17 @@ describe("the lock mode of a version (0491: strict by default, stored on the ver
 });
 
 describe("milestone weight, display only (10030)", () => {
-  it("is refused outside a draft, in a bad range and without a group; it saves in a draft, the items list and the version JSON show it, and the change is audited", async () => {
-    const r = await admin.api.call("post", BASE, {
-      parent_version: 1,
-      reason: REASON,
-    });
+  // One draft at a time: reuse the draft the earlier describes left open (the lock-mode test does the same).
+  const draftVersion = async (): Promise<number> => {
+    const list = await admin.api.call("get", BASE);
+    const existing = (list.body.items as { version: number; status: string }[]).find((x) => x.status === "draft")?.version;
+    if (existing) return existing;
+    const r = await admin.api.call("post", BASE, { parent_version: 1, reason: REASON });
     expect(r.status).toBe(201);
-    const draft = r.body.version as number;
+    return r.body.version as number;
+  };
+  it("is refused outside a draft, in a bad range and without a group; it saves in a draft, the items list and the version JSON show it, and the change is audited", async () => {
+    const draft = await draftVersion();
     const v1 = await admin.api.call("get", `${BASE}/1`);
     const ms = (v1.body.milestones as { code: string }[])[0]!.code;
     const body = {
@@ -357,12 +361,7 @@ describe("milestone weight, display only (10030)", () => {
   });
 
   it("does not enter the publish gate: the weight totals ignore it and the draft publishes once the task groups total 100", async () => {
-    const r = await admin.api.call("post", BASE, {
-      parent_version: 1,
-      reason: REASON,
-    });
-    expect(r.status).toBe(201);
-    const draft = r.body.version as number;
+    const draft = await draftVersion();
     const v1 = await admin.api.call("get", `${BASE}/1`);
     const ms = (v1.body.milestones as { code: string }[])[0]!.code;
     let t = await read(draft);
