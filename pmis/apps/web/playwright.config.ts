@@ -5,9 +5,11 @@ const executablePath = process.env.PW_CHROMIUM_PATH ?? '/opt/pw-browsers/chromiu
 
 export default defineConfig({
   testDir: 'e2e',
-  timeout: 30_000,
-  // Lazy route chunks (N-020) transform on first navigation in the dev server; the 5s default expect timeout is shorter than a cold chunk load under parallel workers.
-  expect: { timeout: 15_000 },
+  // Lazy route chunks (N-020) transform on first navigation in the dev server; a cold Settings/Inbox chunk
+  // under parallel workers outlasts a 15s expect budget (12 e2e first-touch timeouts on 2026-12-15), so the
+  // expect budget covers a cold chunk load and the test budget covers login plus that first navigation.
+  timeout: 60_000,
+  expect: { timeout: 30_000 },
   fullyParallel: false,
   reporter: [['list']],
   use: { baseURL: 'http://localhost:5174', viewport: { width: 1440, height: 900 }, launchOptions: { executablePath } },

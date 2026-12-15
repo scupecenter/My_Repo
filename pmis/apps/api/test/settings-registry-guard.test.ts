@@ -33,6 +33,11 @@ const BOOL_TRUE_EXEMPT = new Set([
   "reports.library.suggest_tags", "reports.library.show_counts",
   // Engine sub-switches whose catalogue default is true (9930/9932); their master switches default false.
   "search_engine.fuzzy_enabled", "contract_engine.strict_unknown_fields",
+  // Baseline guard sub-switches whose catalogue default is true (9686, decision q-3): they tighten
+  // approval/EVM/actuals, they do not switch a feature on; the EVM/tolerance/governance/uncertainty
+  // master switches in the same carrier default false.
+  "pmo_baseline.require_cut_off", "pmo_baseline.require_cost_match",
+  "pmo_baseline.require_approved_weeks", "pmo_baseline.include_unbillable",
 ]);
 
 interface Row { kind: string; def: string; screen: string | null }
