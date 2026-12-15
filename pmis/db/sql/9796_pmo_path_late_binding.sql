@@ -70,7 +70,9 @@ BEGIN
   def := pg_get_functiondef('public.data_reset_core(boolean,text,jsonb,uuid,uuid,text[],uuid[])'::regprocedure);
   FOREACH t IN ARRAY ARRAY['pmo_gate_decision_deliveries', 'pmo_gate_execution_queue',
                            'pmo_demand_project_queue', 'pmo_demand_projects',
-                           'pmo_settlements', 'pmo_gate_due_dates', 'pmo_portfolio_reviews'] LOOP
+                           'pmo_settlements', 'pmo_gate_due_dates', 'pmo_portfolio_reviews',
+                           'pmo_reprioritization_proposals', 'pmo_readiness_assessments',
+                           'pmo_business_cases'] LOOP
     IF to_regclass('public.' || t) IS NOT NULL AND position('''' || t || '''' IN def) = 0 THEN
       add := add || '''' || t || ''', ';
     END IF;
@@ -147,6 +149,23 @@ DO $$ BEGIN
     END IF;
   END IF;
 END $$;
+
+-- Settings registry declaration for pmo.governance (11720): lexical migration
+-- order applies 11720 before settings_registry (9639) exists, so the key is
+-- declared here, once the registry exists, with its complete seed default.
+-- Completeness stays empty; an admin sees the key in one place.
+INSERT INTO public.settings_registry
+  (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
+  ('pmo.governance', 'pmo', 'object',
+   '{"enabled":false,"discount_rate_pct":10,"cost_of_delay_per_week_pct":1,"readiness_require_all":true,"workforce":{"horizon_periods":6,"target_utilisation_pct":85,"overload_pct":100,"contractor_share_cap_pct":40,"succession_cover_min":1},"reprioritization":{"require_human_approval":true,"min_score_delta":5},"business_case":{"leakage_warn_pct":20,"pir_due_days":180}}'::jsonb,
+   'admin_save_pmo_governance_settings', '/settings/pmo-governance',
+   'PMO governance and value wiring (migration 11720): discount and cost-of-delay rates, readiness, workforce, reprioritization and business-case thresholds. Off by default.',
+   'pmo path late binding (9796): key seeded by 11720, declared with its complete seed default', now(), ARRAY['global'],
+   '{"required_keys":["enabled","discount_rate_pct","cost_of_delay_per_week_pct","readiness_require_all","workforce","reprioritization","business_case"]}'::jsonb,
+   '{"control":"json","section":"data/pmo-governance","label_en":"PMO governance settings","label_ar":"إعدادات حوكمة مكتب إدارة المشاريع","order":104}'::jsonb,
+   '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb,
+   '[{"surface":"web","route":"/pmo","en":"PMO governance panel","ar":"لوحة حوكمة مكتب إدارة المشاريع"}]'::jsonb)
+ON CONFLICT (key) DO NOTHING;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('pmo_path_late_binding_applied', 'workflow', NULL,
