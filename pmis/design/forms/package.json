@@ -1,7 +1,7 @@
 {
-  "name": "pmis-cw-forms",
+  "name": "sham-cw-forms",
   "private": true,
-  "description": "Auto-fill templates and sample renderer for the PMIS CW forms",
+  "description": "Auto-fill templates and sample renderer for the Sham PMIS CW forms",
   "scripts": {
     "build:templates": "python3 -I build/make_templates.py",
     "render": "for f in DN RN PAC FAC; do node render.js templates/PMIS_CW_$f.tpl.html samples/$f.sample.json out/PMIS_CW_$f.pdf --png --verify || exit 1; done"

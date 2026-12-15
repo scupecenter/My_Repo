@@ -201,10 +201,10 @@ describe('who switches the locks', () => {
     expect([403, 404]).toContain(both.status);
     expect(await locksOf(site.id)).toBe(false);
 
-    // the superuser of the test is the migration role; the API role (pmis_app) has no right on the column
-    const app_ = await q<{ ok: boolean }>(db, `SELECT has_column_privilege('pmis_app', 'sites', 'workflow_locks', 'UPDATE') AS ok`);
+    // the superuser of the test is the migration role; the API role (sham_app) has no right on the column
+    const app_ = await q<{ ok: boolean }>(db, `SELECT has_column_privilege('sham_app', 'sites', 'workflow_locks', 'UPDATE') AS ok`);
     expect(app_[0]!.ok).toBe(false);
-    const flag = await q<{ ok: boolean }>(db, `SELECT has_column_privilege('pmis_app', 'task_instances', 'lock_bypassed', 'UPDATE') AS ok`);
+    const flag = await q<{ ok: boolean }>(db, `SELECT has_column_privilege('sham_app', 'task_instances', 'lock_bypassed', 'UPDATE') AS ok`);
     expect(flag[0]!.ok).toBe(false);
   });
 
@@ -255,7 +255,7 @@ describe('the historical load: no locks, missing data as warnings, every site wi
   const uploadMaster = (api: Api, buf: Buffer): request.Test => {
     const r = api.raw('post', '/master-import/runs');
     if (api.csrf) r.set('X-CSRF-Token', api.csrf);
-    return r.attach('file', buf, { filename: 'GSDN_Site_Master.xlsx', contentType: 'application/octet-stream' });
+    return r.attach('file', buf, { filename: 'PMIS_Site_Master.xlsx', contentType: 'application/octet-stream' });
   };
   const openWaiver = async (a: Actor) => {
     const r = await a.api.call('put', '/settings/historical-waiver', { open: true, cutoff_date: '2026-06-30', reason: 'Open for the historical load' });

@@ -1,4 +1,5 @@
 import { Plus, Trash2 } from "lucide-react";
+import { SlaE2eBounds } from "./SlaE2eBounds";
 import { SlaTasksPanel } from "./SlaTasksPanel";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -28,6 +29,8 @@ import { SlaBulkAdmin } from "./SlaRuleAdmin";
 import { QueryFallback } from "@/components/States";
 import { DateInput } from '@/components/DateInput';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { Switch } from '@/components/ui';
+import { LoadingSkeleton } from '@/components/States';
 
 const SCENARIOS: DeliveryScenario[] = [
   "new_build",
@@ -80,7 +83,7 @@ function PreviewDialog({ id, onClose }: { id: string; onClose: () => void }) {
       </label>
       <FieldErr errs={errs} path="/effective_date" />
       {prev.isPending && (
-        <p className="text-sm text-mute">{t("common.loading")}</p>
+        <LoadingSkeleton rows={3} />
       )}
       {p && (
         <div data-testid="sla-preview-result" className="space-y-2 text-sm">
@@ -177,15 +180,7 @@ function PublishDialog({
       </label>
       <span className="text-xs text-mute">{t("slaSet.tz_note")}</span>
       <FieldErr errs={errs} path="/effective_date" />
-      <label className="flex items-center gap-2 text-sm font-semibold">
-        <input
-          type="checkbox"
-          data-testid="sla-publish-apply"
-          checked={apply}
-          onChange={(e) => setApply(e.target.checked)}
-        />
-        {t("slaSet.apply")}
-      </label>
+      <Switch label={t("slaSet.apply")} data-testid="sla-publish-apply" checked={apply} onChange={(e) => setApply(e.target.checked)} />
       <p
         className="rounded-md bg-waitBg p-2 text-xs text-waitInk"
         data-testid="sla-publish-warning"
@@ -294,7 +289,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
           <>
             <button
               className="btn"
-              data-testid="sla-save"
+              data-testid="sla-save" data-sui-save=""
               disabled={!dirty || localBad || save.isPending}
               onClick={() => setDlg("save")}
             >
@@ -457,17 +452,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                     </select>
                   </td>
                   <td className="p-2">
-                    <label className="flex items-center gap-1 text-xs">
-                      <input
-                        type="checkbox"
-                        data-testid={`sla-pending-${r.task_code}`}
-                        aria-label={`${r.task_code} ${t("sla.pending_confirmation")}`}
-                        disabled={!draft}
-                        checked={!!r.pending_confirmation}
-                        onChange={(e) => upd(r, { pending_confirmation: e.target.checked })}
-                      />
-                      {r.pending_confirmation && <span className="chip bg-waitBg text-waitInk" data-testid={`sla-pending-badge-${r.task_code}`}>{t("sla.pending_confirmation")}</span>}
-                    </label>
+                    <Switch label={<>{r.pending_confirmation && <span className="chip bg-waitBg text-waitInk" data-testid={`sla-pending-badge-${r.task_code}`}>{t("sla.pending_confirmation")}</span>}</>} data-testid={`sla-pending-${r.task_code}`} disabled={!draft} checked={!!r.pending_confirmation} onChange={(e) => upd(r, { pending_confirmation: e.target.checked })} />
                   </td>
                 </tr>,
                 (draft || (r.overrides ?? []).length > 0) && (
@@ -690,6 +675,7 @@ export function SlaRules() {
   return (
     <div className="space-y-4" data-testid="page-sla">
       <SlaTasksPanel />
+      <SlaE2eBounds />
       <SlaBulkAdmin />
       <section className="card space-y-2 p-4">
         <div className="flex flex-wrap items-center gap-2">

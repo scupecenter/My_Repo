@@ -85,6 +85,8 @@ export interface SessionBody {
   two_factor: { enabled: boolean; recovery_codes_remaining: number; enforced: boolean };
   stepup_valid_until: Date | null;
   expires_at: Date;
+  /** 8078: the account is an external-channel guest (no assignment; it sees exactly its channel). */
+  external_guest: boolean;
 }
 
 /** Phones are typed in many ways; the database looks up the E.164 form only. */
@@ -131,6 +133,7 @@ export class AuthService {
       two_factor: { enabled: tf.required && tf.enrolled, recovery_codes_remaining: tf.recovery_remaining, enforced: tf.required ? await this.twoFactor.enforced(auth.user.id) : false },
       stepup_valid_until: await this.stepUp.validUntil(auth),
       expires_at: new Date(Math.min(auth.session.expiresAt.getTime(), idleEnd)),
+      external_guest: auth.state.externalGuest,
     };
   }
 
@@ -578,7 +581,7 @@ export class AuthService {
       employee_id_hmac: this.hmac.mask(employee_id), auth_method: auth.session.authMethod, reason: auth.session.authMethod === 'm365' ? 'registry_unavailable' : 'not_m365',
     }, auth.user.id);
     throw new ProblemException(409, 'invalid_transition', {
-      detail: 'The employee-ID link is part of the first Microsoft 365 sign-in, which is not available yet. An administrator sets the employee ID of a local account in Users & Roles.',
+      detail: 'The employee-ID link is part of the first company sign-in, which is not available yet. An administrator sets the employee ID of a local account in Users & Roles.',
       commit: true, // the System Log row of the refusal stays
     });
   }
