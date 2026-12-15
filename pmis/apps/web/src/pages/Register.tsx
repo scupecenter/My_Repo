@@ -26,7 +26,7 @@ import { RegisterRiskMatrix } from "@/components/RegisterRiskMatrix";
 import { InitiationDraftsPanel } from "@/components/InitiationDraftsPanel";
 import { useRagThresholds } from "@/api/ragThresholds";
 import { ragContext } from "@/lib/rag";
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Link,
@@ -1669,23 +1669,34 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   );
 }
 
-/** The register of `key` in the URL (`/registers/:key`), or of `registerKey` when another page embeds it (the Companies list). */
-export function RegisterPage({ registerKey }: { registerKey?: string } = {}) {
+
+/** The register definition for a key, or the exact gate screen (soon / loading / error / away) both register pages show. */
+function useRegisterDef(key: string): { def: RegisterDefinition } | { gate: ReactNode } {
   const { t } = useTranslation();
-  const params = useParams();
-  const key = registerKey ?? params.key ?? "";
   const defs = useRegisterDefs();
-  if (!isLive(key) && !isCustomKey(key)) return <RegisterSoon name={key} />;
-  if (defs.isLoading) return <LoadingSkeleton rows={3} />;
+  if (!isLive(key) && !isCustomKey(key)) return { gate: <RegisterSoon name={key} /> };
+  if (defs.isLoading) return { gate: <LoadingSkeleton rows={3} /> };
   const def = defs.data?.find((d) => d.register_key === key);
   if (!def)
-    return defs.isError ? (
-      <p role="alert" className="text-lateInk">
-        {t("errors.generic")}
-      </p>
-    ) : (
-      <Navigate to="/my-work" replace />
-    );
+    return {
+      gate: defs.isError ? (
+        <p role="alert" className="text-lateInk">
+          {t("errors.generic")}
+        </p>
+      ) : (
+        <Navigate to="/my-work" replace />
+      ),
+    };
+  return { def };
+}
+
+/** The register of `key` in the URL (`/registers/:key`), or of `registerKey` when another page embeds it (the Companies list). */
+export function RegisterPage({ registerKey }: { registerKey?: string } = {}) {
+  const params = useParams();
+  const key = registerKey ?? params.key ?? "";
+  const found = useRegisterDef(key);
+  if (!("def" in found)) return found.gate;
+  const def = found.def;
   return (<>
     <RegisterList key={key} def={def} />
     {key === "quality" ? (
@@ -1705,20 +1716,10 @@ export function RegisterPage({ registerKey }: { registerKey?: string } = {}) {
  * context (no dialog is drawn).
  */
 export function RegisterRecordPage() {
-  const { t } = useTranslation();
   const { key = "", id = "" } = useParams();
-  const defs = useRegisterDefs();
-  if (!isLive(key) && !isCustomKey(key)) return <RegisterSoon name={key} />;
-  if (defs.isLoading) return <LoadingSkeleton rows={3} />;
-  const def = defs.data?.find((d) => d.register_key === key);
-  if (!def)
-    return defs.isError ? (
-      <p role="alert" className="text-lateInk">
-        {t("errors.generic")}
-      </p>
-    ) : (
-      <Navigate to="/my-work" replace />
-    );
+  const found = useRegisterDef(key);
+  if (!("def" in found)) return found.gate;
+  const def = found.def;
   return <RegisterRecordView key={`${key}:${id}`} def={def} id={id} />;
 }
 

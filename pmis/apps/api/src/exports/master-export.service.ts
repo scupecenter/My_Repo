@@ -9,7 +9,7 @@ import { AccessService } from '../access/access.service';
 import { RateLimiter } from '../auth/rate-limiter';
 import type { AuthContext } from '../auth/auth.types';
 import { SyslogService } from '../auth/syslog.service';
-import { decodeCursor, encodeCursor, parseLimit } from '../common/cursor';
+import { exportCursorClause, exportPage, exportPageQuery } from './export-page';
 import { IdempotencyService } from '../db/idempotency.service';
 import { limit } from '../common/ops-limits';
 import { ProblemException, problems } from '../common/problem';
@@ -404,17 +404,14 @@ export class MasterExportService {
 
   /** GET /exports/master: the caller's own exports, newest first (only the requester sees a job; the table's RLS lets admins read, this list does not). */
   async list(auth: AuthContext, q: Record<string, unknown>): Promise<{ items: unknown[]; page: { limit: number; next_cursor: string | null } }> {
-    const limit = parseLimit(typeof q.limit === 'string' ? q.limit : undefined);
-    const cursor = decodeCursor(typeof q.cursor === 'string' ? q.cursor : undefined, 2);
+    const { limit, cursor } = exportPageQuery(q);
     const rows = await this.db.tx.$queryRaw<JobRow[]>(Prisma.sql`
       SELECT * FROM document_export_jobs
       WHERE requested_by = ${auth.user.id}::uuid AND scope ->> 'kind' = 'master_export' AND purged_at IS NULL
         AND (expires_at IS NULL OR expires_at > now() - interval '1 day')
-        ${cursor ? Prisma.sql`AND (created_at, id) < (${cursor[0] as string}::timestamptz, ${cursor[1] as string}::uuid)` : Prisma.empty}
+        ${exportCursorClause(cursor)}
       ORDER BY created_at DESC, id DESC LIMIT ${limit + 1}`);
-    const page = rows.slice(0, limit);
-    const last = page[page.length - 1];
-    return { items: page.map((j) => this.toDto(j)), page: { limit, next_cursor: rows.length > limit && last ? encodeCursor([last.created_at.toISOString(), last.id]) : null } };
+    return exportPage(rows, limit, (j) => this.toDto(j));
   }
 
   /** The file name: the full Master, one part, or several parts. */

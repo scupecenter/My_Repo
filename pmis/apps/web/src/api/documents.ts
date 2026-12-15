@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError, downloadFile, viewFile } from './client';
 import type { Job, Page, TaskDetail } from './types';
 import type { components } from './schema';
-import { trackRealJob } from './hybrid';
+import { pollZipJob } from './jobDownload';
 
 type S = components['schemas'];
 export type DocumentSlot = S['DocumentSlot'];
@@ -100,15 +100,7 @@ export const useDocuments = (f: DocFilters) =>
 /** Bulk zip: starts the job, polls it, then downloads the file (audited). Resolves with the downloaded name. */
 export async function zipDownload(scope: ZipExportRequest, onStart?: (id: string) => void, wait = 500): Promise<string> {
   const job = await api.post<Job>('/exports/zip', { idempotencyKey: crypto.randomUUID(), body: scope });
-  trackRealJob(job.id);
-  onStart?.(job.id);
-  for (let i = 0; i < 600; i++) {
-    const j = await api.get<Job>(`/jobs/${job.id}`);
-    if (j.status === 'failed') throw new ApiError(500, j.error ?? ({ type: 'about:blank', title: 'Export failed', status: 500, code: 'unknown' } as never));
-    if (j.status === 'done') return downloadFile(`/exports/zip/${job.id}/download`);
-    await new Promise((r) => setTimeout(r, wait));
-  }
-  throw new Error('export timeout');
+  return pollZipJob(job, onStart, wait);
 }
 
 // ------------------------------------------------------------------------------------------------------------- the Document Library (admin)

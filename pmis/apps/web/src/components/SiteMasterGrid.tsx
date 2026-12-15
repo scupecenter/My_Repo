@@ -820,37 +820,27 @@ export function SiteMasterGrid({
                       }}
                     >
                       {isEditing && target ? (
-                        target.field ? (
-                          <DateInput
-                            autoFocus
-                            picker={false}
-                            aria-label={col.header}
-                            data-testid={`${testid}-input-${row.site_code}-${ord}`}
-                            className="h-6 w-full bg-transparent text-xs outline-none"
-                            value={editing.draft}
-                            onChange={(e) => setEditing({ ...editing, draft: e.target.value })}
-                            onBlur={commit}
-                            onKeyDown={(e) => {
+                        (() => {
+                          const editProps = {
+                            autoFocus: true,
+                            "aria-label": col.header,
+                            "data-testid": `${testid}-input-${row.site_code}-${ord}`,
+                            className: "h-6 w-full bg-transparent text-xs outline-none",
+                            value: editing.draft,
+                            onChange: (e: { target: { value: string } }) =>
+                              setEditing({ ...editing, draft: e.target.value }),
+                            onBlur: commit,
+                            onKeyDown: (e: { key: string }) => {
                               if (e.key === "Enter") commit();
                               if (e.key === "Escape") setEditing(null);
-                            }}
-                          />
-                        ) : (
-                          <input
-                            autoFocus
-                            type="text"
-                            aria-label={col.header}
-                            data-testid={`${testid}-input-${row.site_code}-${ord}`}
-                            className="h-6 w-full bg-transparent text-xs outline-none"
-                            value={editing.draft}
-                            onChange={(e) => setEditing({ ...editing, draft: e.target.value })}
-                            onBlur={commit}
-                            onKeyDown={(e) => {
-                              if (e.key === "Enter") commit();
-                              if (e.key === "Escape") setEditing(null);
-                            }}
-                          />
-                        )
+                            },
+                          };
+                          return target.field ? (
+                            <DateInput picker={false} {...editProps} />
+                          ) : (
+                            <input type="text" {...editProps} />
+                          );
+                        })()
                       ) : (
                         <>
                           {renderCell(ord, value(ord, index, row))}
