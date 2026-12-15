@@ -3,4 +3,3 @@
  * module only re-exports it under the channels name.
  */
 export { useOutboundChannels } from './outbound';
-export type { OutboundChannels as OutboundChannelsOverview } from './outbound';
