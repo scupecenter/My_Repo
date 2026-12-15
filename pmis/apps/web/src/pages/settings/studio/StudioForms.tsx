@@ -16,16 +16,10 @@ import { masterCol, nextMilestone } from './studioModel';
 import { ClosingToggle, RepeatableToggle } from './StudioClosing';
 import type { Ctx } from './studioCtx';
 import { TaskColumnsCard } from './StudioColumns';
+import { StudioCard } from './StudioCard';
 
-/** A calm card: white, 12px radius, 1px border, 16 to 18px padding. */
-export function StudioCard({ title, children, testid, aside }: { title: string; children: ReactNode; testid: string; aside?: ReactNode }) {
-  return (
-    <section className="card space-y-3 rounded-xl p-4 sm:p-[18px]" data-testid={testid} aria-label={title}>
-      <div className="flex items-center justify-between gap-2"><h3 className="text-sm font-bold">{title}</h3>{aside}</div>
-      {children}
-    </section>
-  );
-}
+export { StudioCard };
+
 const lbl = 'block text-sm font-semibold';
 const field = 'input mt-1 min-h-11 font-normal';
 
