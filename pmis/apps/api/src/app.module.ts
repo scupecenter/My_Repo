@@ -20,7 +20,7 @@ import { AiGovernance52Service } from './ai-governance52/governance52.service';
 import { AiSearch14Service } from './ai-design48/search14.service';
 import { AiPlcAsk11Service } from './ai-design48/plcask11.service';
 import { AiService } from './ai/ai.service';
-import { AiAskService } from './ai/ai-ask.service';
+import { AiFeaturesService } from './ai/ai-features.service';
 import { MaskedFieldsController } from './common/masked-fields.controller';
 import { MaskedFieldsService } from './common/masked-fields.service';
 import { DashboardFlowService } from './dashboard/dashboard-flow.service';
