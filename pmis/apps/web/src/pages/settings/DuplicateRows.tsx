@@ -44,7 +44,7 @@ export function DuplicateRowsCard() {
           <option value="first">{t('dupRows.first')}</option>
           <option value="last">{t('dupRows.last')}</option>
         </select>
-        <Tip text={t('dupRows.hint')}><span className="ms-2 inline-flex align-middle text-mute" tabIndex={0} role="img" aria-label={t('dupRows.hint')}><Info size={14} aria-hidden /></span></Tip>
+        <Tip text={t('dupRows.hint')}><button type="button" className="ms-2 inline-flex align-middle text-mute" aria-label={t('dupRows.hint')}><Info size={14} aria-hidden /></button></Tip>
       </div>
       <details data-testid="duprows-registers">
         <summary className="cursor-pointer text-sm font-semibold">{t('dupRows.per_register', { count: Object.keys(over).length })}</summary>

@@ -184,7 +184,7 @@ export function PasswordField({ id, label, value, onChange, testid, autoComplete
     <div>
       <label className="block text-sm font-semibold" htmlFor={id}>{label}</label>
       <div className="relative mt-1">
-        <input id={id} data-testid={testid} type={shown ? 'text' : 'password'} className="input w-full pe-11" dir="ltr" autoComplete={autoComplete} autoFocus={autoFocus}
+        <input id={id} data-testid={testid} type={shown ? 'text' : 'password'} className="input w-full pe-11" dir="ltr" autoComplete={autoComplete} ref={(el) => { if (autoFocus) el?.focus(); }}
           value={value} onChange={(e) => onChange(e.target.value)} onKeyDown={watch} onKeyUp={watch} onBlur={() => setCaps(false)} aria-describedby={caps ? `${id}-caps` : describedBy} />
         <button type="button" className="absolute inset-y-0 end-0 grid w-10 place-items-center text-mute hover:text-ink" data-testid={`${testid}-toggle`} aria-pressed={shown}
           aria-label={shown ? t('auth.hide_password') : t('auth.show_password')} onClick={() => setShown((s) => !s)}>

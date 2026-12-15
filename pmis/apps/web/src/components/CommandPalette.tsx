@@ -239,7 +239,7 @@ export function CommandPalette({ open, onOpenChange, items }: { open: boolean; o
           <Dialog.Title className="sr-only">{t('palette.title')}</Dialog.Title>
           <Dialog.Description className="sr-only">{t('palette.placeholder')}</Dialog.Description>
           <div className="flex items-center gap-2">
-          <input autoFocus role="combobox" aria-expanded={flat.length > 0} aria-controls={listId} aria-autocomplete="list"
+          <input ref={(el) => { el?.focus(); }} role="combobox" aria-expanded={flat.length > 0} aria-controls={listId} aria-autocomplete="list"
             aria-label={t('palette.placeholder')} aria-activedescendant={flat[cur] ? `${listId}-${cur}` : undefined}
             className="input min-w-0 flex-1" data-testid="palette-input" placeholder={t('palette.placeholder')} value={q}
             onChange={(e) => { setQ(e.target.value); setActive(0); }} onKeyDown={onKey} onPaste={onPaste} />

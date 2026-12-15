@@ -268,7 +268,7 @@ export function RegisterBatch() {
             <table className="w-full min-w-[820px] text-sm" data-testid="batch-table">
               <thead className="bg-card2 text-mute"><tr>{decidingOpen && <th className="w-8 p-2"><input type="checkbox" data-testid="batch-select-all" aria-label={t('batchReview.select_all')} checked={allPicked} disabled={!pickable.length} onChange={() => setPicked(allPicked ? new Set() : new Set(pickable.map((r) => r.id)))} /></th>}{['row', 'key', 'result', 'changes', 'reason', 'decision', ''].map((c) => <th key={c} className="p-2 text-start">{c ? t(`batch.col_${c}`) : ''}</th>)}</tr></thead>
               <tbody>
-                {virtual && v.start > 0 && <tr aria-hidden style={{ height: v.start * ROW_H }} />}
+                {virtual && v.start > 0 && <tr role="presentation" style={{ height: v.start * ROW_H }} />}
                 {visible.map((r) => {
                   const canDecide = sent && (b.status === 'in_approval' || b.status === 'partially_approved') && (r.action === 'create' || r.action === 'update');
                   return (
@@ -303,7 +303,7 @@ export function RegisterBatch() {
                     </tr>
                   );
                 })}
-                {virtual && v.end < shown.length && <tr aria-hidden style={{ height: (shown.length - v.end) * ROW_H }} />}
+                {virtual && v.end < shown.length && <tr role="presentation" style={{ height: (shown.length - v.end) * ROW_H }} />}
               </tbody>
             </table>
             {!rows.isSuccess && !rows.isError && <BatchSkeleton />}

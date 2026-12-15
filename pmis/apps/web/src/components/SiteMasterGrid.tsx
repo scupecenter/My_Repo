@@ -374,6 +374,7 @@ export function SiteMasterGrid({
     return (
       <div
         role="menu"
+        tabIndex={-1}
         data-testid={`${testid}-menu-panel-${letter}`}
         className="absolute end-0 top-full z-[5] mt-0.5 w-56 rounded border border-line bg-card p-2 text-start text-xs font-normal pop"
         onMouseDown={(e) => e.stopPropagation()}

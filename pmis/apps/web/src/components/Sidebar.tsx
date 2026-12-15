@@ -59,7 +59,7 @@ function SubmenuFlyout({ enabled, onNavigate, children, panel, testid = 'nav-fly
     setPos(rtl ? { top: r.top, right: window.innerWidth - r.left } : { top: r.top, left: r.right });
   };
   return (
-    <div ref={ref} onMouseEnter={show} onMouseLeave={() => setPos(null)} onFocus={show}
+    <div ref={ref} role="presentation" onMouseEnter={show} onMouseLeave={() => setPos(null)} onFocus={show}
       onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setPos(null); }}
       onKeyDown={(e) => { if (e.key === 'Escape') setPos(null); }}>
       {children}

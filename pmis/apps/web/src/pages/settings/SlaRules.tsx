@@ -321,7 +321,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
           {t("slaSet.save_first")}
         </p>
       )}
-      <div className="overflow-x-auto" tabIndex={0}>
+      <div className="overflow-x-auto" role="region" tabIndex={0} aria-label={t("slaSet.title")}>
         <table className="w-full text-sm">
           <thead className="text-mute">
             <tr>

@@ -34,7 +34,7 @@ function PasswordStep({ onDone, onCancel, withCode = false }: { onDone: () => vo
   return (
     <form onSubmit={(e) => void submit(e)} className="mt-3 space-y-3" data-testid="stepup-password-form">
       <label className="block text-sm font-semibold" htmlFor="stepup-password">{t('stepUp.password')}</label>
-      <input id="stepup-password" data-testid="stepup-password" type="password" className="input" dir="ltr" autoComplete="current-password" autoFocus value={pw} onChange={(e) => setPw(e.target.value)} aria-invalid={!!err} />
+      <input id="stepup-password" data-testid="stepup-password" type="password" className="input" dir="ltr" autoComplete="current-password" ref={(el) => { el?.focus(); }} value={pw} onChange={(e) => setPw(e.target.value)} aria-invalid={!!err} />
       {withCode && (recovery
         ? <div>
             <label className="block text-sm font-semibold" htmlFor="stepup-recovery">{t('twoFactor.recovery_label')}</label>

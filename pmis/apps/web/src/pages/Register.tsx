@@ -1406,7 +1406,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                   return (
                     <div
                       key={r.id}
-                      role="listitem"
+                      role="button"
                       tabIndex={0}
                       aria-current={on || cur ? 'true' : undefined}
                       onKeyDown={(e) => {
@@ -1460,7 +1460,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                           >
                             {c.id === "rowno" ? <span data-testid="reg-row-no"><RowNo n={i + 1} /></span> : histOn && c.id.startsWith("f:") ? (
                               <span className="group flex min-w-0 items-center gap-1"><span className="min-w-0 flex-1">{cell(c.id, r)}</span>
-                                <span className="opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}><FieldHistory entityType="register_record" entityId={r.entity_id} field={c.id.slice(2)} label={label(c.id)} /></span></span>
+                                <span className="opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100" role="presentation" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}><FieldHistory entityType="register_record" entityId={r.entity_id} field={c.id.slice(2)} label={label(c.id)} /></span></span>
                             ) : cell(c.id, r)}
                           </div>
                         );

@@ -81,7 +81,7 @@ export function SecurityLog() {
             {admin && <th className="p-2 text-start" data-testid="seclog-ip-col">IP</th>}<th className="p-2 text-start">{t('logs.c_device')}</th><th className="p-2 text-start">{t('logs.c_session')}</th><th className="p-2 text-start">{t('seclog.request')}</th>
           </tr></thead>
           <tbody data-testid="seclog-list">
-            {vr.padTop > 0 && <tr aria-hidden="true" style={{ height: vr.padTop }}><td colSpan={10} className="p-0" /></tr>}
+            {vr.padTop > 0 && <tr role="presentation" style={{ height: vr.padTop }}><td colSpan={10} className="p-0" /></tr>}
             {items.slice(vr.start, vr.end).map((e) => (
               <tr key={e.id} style={vr.on ? { height: vr.rowH } : undefined} className="border-b border-line" data-testid={`seclog-row-${e.id}`}>
                 <td className="mono p-2 text-xs">{e.id}</td><td className="mono p-2 text-xs" dir="ltr">{new Date(e.at).toISOString().replace('T', ' ').slice(0, 19)}</td>
@@ -93,7 +93,7 @@ export function SecurityLog() {
                 <td className="mono p-2 text-xs" dir="ltr">{e.session_id ? e.session_id.slice(0, 8) : '—'}</td>
                 <td className="mono p-2 text-xs" dir="ltr">{e.request_id}</td>
               </tr>))}
-            {vr.padBottom > 0 && <tr aria-hidden="true" style={{ height: vr.padBottom }}><td colSpan={10} className="p-0" /></tr>}
+            {vr.padBottom > 0 && <tr role="presentation" style={{ height: vr.padBottom }}><td colSpan={10} className="p-0" /></tr>}
             {q.isSuccess && !items.length && <tr><td colSpan={10} className="p-6 text-center text-mute" data-testid="seclog-empty">{t('seclog.empty')}</td></tr>}
           </tbody>
         </table>
