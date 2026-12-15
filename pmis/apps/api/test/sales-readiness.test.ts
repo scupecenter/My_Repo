@@ -429,9 +429,11 @@ describe("sales readiness (PMO bundle J-5)", () => {
     expect(update).toContain('git merge-base --is-ancestor "$PACKAGE_COMMIT" "origin/$BRANCH"');
     expect(update).not.toContain("reset --hard");
     // The global guard asks the non-raising gate check (9968) and answers
-    // 403 itself; undecorated routes pass untouched.
+    // 403 itself; every PMO/Connect feature route is judged through the one
+    // central route map, so no undecorated side path exists.
     expect(guard).toContain("license_gate_check('module'");
     expect(guard).toContain("license_module_not_licensed");
+    expect(guard).toContain("licenseModuleForPath(");
     expect(appModule).toContain("APP_GUARD, useClass: LicenseModuleGuard");
     // The placeholder public key stays a placeholder: no real key material.
     const pub = readFileSync(join(root, "tools", "install", "trusted-update-key.pub"), "utf8");
@@ -528,5 +530,64 @@ describe("sales readiness audit fixes (live database)", () => {
     const handlers = readFileSync(
       join(root, "apps", "web", "src", "mocks", "handlers.settings.ts"), "utf8");
     expect(handlers).toContain("/sales-readiness/entitlements/module/:module");
+  });
+
+  it("license and support-case writers return the explicit contract projection, never the whole row", () => {
+    // 9966/9968 add columns to installation_licenses and 9966 to support_cases; a whole-row
+    // return would leak them into the strict response schemas and fail parsing after the
+    // write (422 and rollback). The writers project exactly the contract fields.
+    const lic = mig("9961_license_activation");
+    expect(lic).not.toContain("row_to_json(r)");
+    for (const f of ["'key_fingerprint', r.key_fingerprint", "'issued_to', r.issued_to",
+      "'revoke_reason', r.revoke_reason"]) {
+      expect(lic).toContain(f);
+    }
+    const cases = mig("9965_support_sla");
+    expect(cases).not.toContain("row_to_json(r)");
+    expect(cases).not.toContain("row_to_json(cur)");
+    for (const f of ["'response_due_at', r.response_due_at", "'breached', r.breached",
+      "'response_due_at', cur.response_due_at", "'breached', cur.breached"]) {
+      expect(cases).toContain(f);
+    }
+    // The projected shapes are exactly what the strict schemas accept.
+    expect(licenseResponseSchema.safeParse({
+      id: "00000000-0000-0000-0000-000000000001", key_fingerprint: "a".repeat(64),
+      issued_to: "Acme", issued_at: "2026-12-11T00:00:00.000Z", expires_at: null,
+      status: "active", activated_at: "2026-12-11T00:00:00.000Z", activated_by: null,
+      revoked_at: null, revoke_reason: null,
+    }).success).toBe(true);
+    expect(licenseResponseSchema.safeParse({
+      id: "00000000-0000-0000-0000-000000000001", key_fingerprint: "a".repeat(64),
+      issued_to: "Acme", issued_at: "2026-12-11T00:00:00.000Z", expires_at: null,
+      status: "active", activated_at: "2026-12-11T00:00:00.000Z", activated_by: null,
+      revoked_at: null, revoke_reason: null, seat_limit: 10, signed_payload: {},
+    }).success).toBe(false);
+    expect(supportCaseSchema.safeParse({
+      id: "00000000-0000-0000-0000-000000000002", title: "Help", severity: "high",
+      status: "open", description: null, response_due_at: "2026-12-12T00:00:00.000Z",
+      resolution_due_at: "2026-12-13T00:00:00.000Z", opened_at: "2026-12-11T00:00:00.000Z",
+      opened_by: null, resolved_at: null, breached: false,
+    }).success).toBe(true);
+    expect(supportCaseSchema.safeParse({
+      id: "00000000-0000-0000-0000-000000000002", title: "Help", severity: "high",
+      status: "open", description: null, response_due_at: "2026-12-12T00:00:00.000Z",
+      resolution_due_at: "2026-12-13T00:00:00.000Z", opened_at: "2026-12-11T00:00:00.000Z",
+      opened_by: null, resolved_at: null, breached: false, vendor_ticket_ref: "V-1",
+    }).success).toBe(false);
+  });
+
+  it("the three sales settings saves require a fresh step-up, as the registry declares", () => {
+    const sql = mig("9968_signed_license_protection");
+    expect(sql.match(/"step_up":true/g)).toHaveLength(3);
+    for (const fn of ["saveEntitlementsSettings", "saveUpdateTrustSettings", "saveProtectionSettings"]) {
+      expect(ctl).toContain(`this.svc.${fn}(auth, body)`);
+      const body = svc.slice(svc.indexOf(`async ${fn}(`));
+      expect(body.slice(0, body.indexOf("return this.call"))).toContain("await this.stepUp.require(auth);");
+    }
+    // Revoke and restore keep theirs: five step-up doors in the service.
+    expect(svc.match(/await this\.stepUp\.require\(auth\);/g)).toHaveLength(5);
+    expect(openapi).toContain("Save entitlement settings (audited, step-up)");
+    expect(openapi).toContain("Save signed-update trust settings (audited, step-up)");
+    expect(openapi).toContain("Save signed-license protection settings (audited, step-up)");
   });
 });

@@ -165,6 +165,7 @@ import { PmoFinanceSettings } from './PmoFinanceSettings';
 import { StartChecklist } from './StartChecklist';
 import { FinanceHubSettings } from './FinanceHubSettings';
 import { ContractLifecycleSettings } from './ContractLifecycleSettings';
+import { PmoIntegrationSettings } from './PmoIntegrationSettings';
 import { InterfaceSettings } from './InterfaceSettings';
 import { ExpiryRadar } from './ExpiryRadar';
 import { AlertsOverview } from './AlertsOverview';
@@ -482,6 +483,7 @@ export function SettingsRoutes() {
           <Route path="marketplace-approvals" element={<MarketplaceApprovals />} />
           <Route path="rag" element={<RagThresholds />} />
           <Route path="finance-hub" element={<><FinanceHubSettings /><FinanceBudgets /><PmoFinanceSettings /></>} />
+          <Route path="pmo-integration" element={<PmoIntegrationSettings />} />
           <Route path="wbs" element={<PmoWbsSettings />} />
           <Route path="contract-lifecycle" element={<ContractLifecycleSettings />} />
           <Route path="pmo-benefits" element={<PmoBenefitsSettings />} />

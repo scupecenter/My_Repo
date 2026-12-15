@@ -22,6 +22,8 @@
 --   4. license_revoke(p_reason): the guarded writer (admin.settings edit, reason, audited
 --      license_revoke; the API additionally requires a fresh step-up). The key fingerprint stays
 --      recorded as revoked; the key itself was never stored, so there is nothing to delete.
+--      Both writers return the explicit license projection of the API contract (never the whole
+--      row), so columns added later (9966 entitlements, 9968 signed payload) cannot leak into it.
 --   5. Setting sales.license.expiry_reminder_days (int 0 to 365, default 30): how many days before
 --      expiry the license line warns. Edited in Settings > Data > System values, group `sales`.
 --
@@ -91,7 +93,11 @@ BEGIN
   PERFORM public.log_audit_write('license_activate', 'installation_license', r.id::text, NULL,
     jsonb_build_object('issued_to', r.issued_to, 'expires_at', r.expires_at,
       'fingerprint_prefix', left(r.key_fingerprint, 8)), btrim(p_reason));
-  RETURN row_to_json(r)::jsonb;
+  RETURN jsonb_build_object(
+    'id', r.id, 'key_fingerprint', r.key_fingerprint, 'issued_to', r.issued_to,
+    'issued_at', r.issued_at, 'expires_at', r.expires_at, 'status', r.status,
+    'activated_at', r.activated_at, 'activated_by', r.activated_by,
+    'revoked_at', r.revoked_at, 'revoke_reason', r.revoke_reason);
 END $$;
 
 -- Guarded writer: revoke the active license (admin.settings edit, reason, audited license_revoke).
@@ -111,7 +117,11 @@ BEGIN
   END IF;
   PERFORM public.log_audit_write('license_revoke', 'installation_license', r.id::text, NULL,
     jsonb_build_object('fingerprint_prefix', left(r.key_fingerprint, 8)), btrim(p_reason));
-  RETURN row_to_json(r)::jsonb;
+  RETURN jsonb_build_object(
+    'id', r.id, 'key_fingerprint', r.key_fingerprint, 'issued_to', r.issued_to,
+    'issued_at', r.issued_at, 'expires_at', r.expires_at, 'status', r.status,
+    'activated_at', r.activated_at, 'activated_by', r.activated_by,
+    'revoked_at', r.revoked_at, 'revoke_reason', r.revoke_reason);
 END $$;
 
 -- The sales settings group: the license expiry reminder (int 0 to 365, default 30). Same idempotent

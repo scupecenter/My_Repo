@@ -369,10 +369,11 @@ export class SalesReadinessService {
     await this.access.requireAdmin("admin.settings", "view");
     return this.call(Prisma.sql`SELECT sales_entitlements_settings_state() AS j`);
   }
-  async saveEntitlementsSettings(raw: unknown) {
+  async saveEntitlementsSettings(auth: AuthContext, raw: unknown) {
     await this.access.requireAdmin("admin.settings", "edit");
     const b = parse(z.object({ settings: z.record(z.string(), z.unknown()),
       reason: z.string().trim().min(3).max(1000), version: z.number().int().optional() }).strict(), raw ?? {});
+    await this.stepUp.require(auth);
     return this.call(Prisma.sql`SELECT admin_set_sales_entitlements_settings(${JSON.stringify(b.settings)}::jsonb, ${b.reason}::text, ${b.version ?? null}::int) AS j`);
   }
   async entitlements() {
@@ -421,9 +422,10 @@ export class SalesReadinessService {
     const j = await this.call(Prisma.sql`SELECT sales_update_trust_settings_state() AS j`);
     return parse(salesUpdateTrustSettingsStateSchema, j);
   }
-  async saveUpdateTrustSettings(raw: unknown) {
+  async saveUpdateTrustSettings(auth: AuthContext, raw: unknown) {
     await this.access.requireAdmin("admin.settings", "edit");
     const b = parse(saveSalesUpdateTrustSettingsSchema, raw ?? {});
+    await this.stepUp.require(auth);
     const j = await this.call(Prisma.sql`SELECT admin_set_sales_update_trust_settings(${JSON.stringify(b.settings)}::jsonb, ${b.reason}::text, ${b.version ?? null}::int) AS j`);
     return parse(salesUpdateTrustSettingsStateSchema, j);
   }
@@ -434,9 +436,10 @@ export class SalesReadinessService {
     const j = await this.call(Prisma.sql`SELECT sales_protection_settings_state() AS j`);
     return parse(salesProtectionSettingsStateSchema, j);
   }
-  async saveProtectionSettings(raw: unknown) {
+  async saveProtectionSettings(auth: AuthContext, raw: unknown) {
     await this.access.requireAdmin("admin.settings", "edit");
     const b = parse(saveSalesProtectionSettingsSchema, raw ?? {});
+    await this.stepUp.require(auth);
     const j = await this.call(Prisma.sql`SELECT admin_set_sales_protection_settings(${JSON.stringify(b.settings)}::jsonb, ${b.reason}::text, ${b.version ?? null}::int) AS j`);
     return parse(salesProtectionSettingsStateSchema, j);
   }

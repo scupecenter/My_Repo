@@ -17,3 +17,37 @@ export function inGrace(expiresAt: string | null, graceDays: number, now: Date =
   const exp = new Date(expiresAt).getTime();
   return exp < now.getTime() && exp + graceDays * 86400000 >= now.getTime();
 }
+
+/**
+ * The licensed feature modules and the route prefixes that belong to them (9968). The global
+ * LicenseModuleGuard judges every request through this one central map, so a feature route is
+ * gated whether or not its controller remembered a decorator — there is no side path. Core,
+ * settings, admin and sales-readiness routes are deliberately absent: existing data, the
+ * settings screens and the license import door keep working under any license, and only new
+ * use of a licensed feature module is refused. `pmo-integration` is the settings wiring screen
+ * backend, so it stays with the settings surfaces. An explicit @LicenseModule decorator on a
+ * handler still wins over the map.
+ */
+const LICENSED_ROUTE_MODULES: ReadonlyArray<readonly [string, string]> = [
+  ["pmo", "pmo"],
+  ["pmo-baseline", "pmo"],
+  ["pmo-business-cases", "pmo"],
+  ["pmo-demands", "pmo"],
+  ["pmo-features", "pmo"],
+  ["pmo-finance", "pmo"],
+  ["pmo-funding-scenarios", "pmo"],
+  ["pmo-reports", "pmo"],
+  ["pmo-wbs", "pmo"],
+  ["connect", "connect"],
+  ["connect-mobile", "connect"],
+];
+
+export function licenseModuleForPath(path: string): string | null {
+  const segments = path.split("?")[0].split("/").filter(Boolean);
+  const first = segments[0] === "api" ? segments[1] : segments[0];
+  if (!first) return null;
+  for (const [prefix, module] of LICENSED_ROUTE_MODULES) {
+    if (first === prefix) return module;
+  }
+  return null;
+}

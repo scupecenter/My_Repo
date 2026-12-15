@@ -193,7 +193,11 @@ BEGIN
   VALUES (r.id, 'open', 'Case opened.', public.app_actor());
   PERFORM public.log_audit_write('support_case_open', 'support_case', r.id::text, NULL,
     jsonb_build_object('title', r.title, 'severity', r.severity, 'plan', v_plan), btrim(p_reason));
-  RETURN row_to_json(r)::jsonb;
+  RETURN jsonb_build_object(
+    'id', r.id, 'title', r.title, 'severity', r.severity, 'status', r.status,
+    'description', r.description, 'response_due_at', r.response_due_at,
+    'resolution_due_at', r.resolution_due_at, 'opened_at', r.opened_at,
+    'opened_by', r.opened_by, 'resolved_at', r.resolved_at, 'breached', r.breached);
 END $$;
 
 -- Guarded writer: move a case (admin.settings edit, reason, audited support_case_status). Only the
@@ -230,7 +234,11 @@ BEGIN
   VALUES (p_case_id, p_status, nullif(btrim(coalesce(p_note, '')), ''), public.app_actor());
   PERFORM public.log_audit_write('support_case_status', 'support_case', p_case_id::text, NULL,
     jsonb_build_object('status', p_status, 'breached', cur.breached), btrim(p_reason));
-  RETURN row_to_json(cur)::jsonb;
+  RETURN jsonb_build_object(
+    'id', cur.id, 'title', cur.title, 'severity', cur.severity, 'status', cur.status,
+    'description', cur.description, 'response_due_at', cur.response_due_at,
+    'resolution_due_at', cur.resolution_due_at, 'opened_at', cur.opened_at,
+    'opened_by', cur.opened_by, 'resolved_at', cur.resolved_at, 'breached', cur.breached);
 END $$;
 
 -- The bundle lands at 0.15.9965: the installation row seeded by 9960 at 0.15.9611 moves here, because

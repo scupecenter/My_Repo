@@ -146,7 +146,7 @@ export class SalesReadinessController {
   entitlementsSettings() { return this.svc.entitlementsSettings(); }
 
   @Put("entitlements/settings")
-  saveEntitlementsSettings(@Body() body: unknown) { return this.svc.saveEntitlementsSettings(body); }
+  saveEntitlementsSettings(@Auth() auth: AuthContext, @Body() body: unknown) { return this.svc.saveEntitlementsSettings(auth, body); }
 
   @Get("entitlements")
   entitlements() { return this.svc.entitlements(); }
@@ -163,7 +163,7 @@ export class SalesReadinessController {
   updateTrustSettings() { return this.svc.updateTrustSettings(); }
 
   @Put("update-trust/settings")
-  saveUpdateTrustSettings(@Body() body: unknown) { return this.svc.saveUpdateTrustSettings(body); }
+  saveUpdateTrustSettings(@Auth() auth: AuthContext, @Body() body: unknown) { return this.svc.saveUpdateTrustSettings(auth, body); }
 
   // --- Signed-license protection + protection screen (9968) ---
   @Get("protection")
@@ -173,7 +173,7 @@ export class SalesReadinessController {
   protectionSettings() { return this.svc.protectionSettings(); }
 
   @Put("protection/settings")
-  saveProtectionSettings(@Body() body: unknown) { return this.svc.saveProtectionSettings(body); }
+  saveProtectionSettings(@Auth() auth: AuthContext, @Body() body: unknown) { return this.svc.saveProtectionSettings(auth, body); }
 
   @Post("license/import-signed")
   @HttpCode(200)
