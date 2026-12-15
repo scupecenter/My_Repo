@@ -66,6 +66,30 @@ export const PMO_LINKS: LinkDef[] = [
 
 export type WiringStatus = 'verified' | 'pending' | 'missing' | 'error';
 
+export type ConnectorRow = {
+  key: string; display_name_en: string; display_name_ar: string; state: string; health: string;
+  error_code: string | null; error_message: string | null;
+  [k: string]: unknown;
+};
+
+/**
+ * A connector is a gap when it carries an error, is paused or down, or its
+ * health is anything but ok — even with no error_code recorded. Pausing an
+ * active connector without an error must still surface in gaps/error-states.
+ */
+export const connectorIsGap = (c: { state: string; health: string; error_code: string | null }): boolean =>
+  Boolean(c.error_code) || c.state === 'paused' || c.state === 'down' || c.health !== 'ok';
+
+/**
+ * The dashboard (ERP screens) connector is manual: while it is unconfirmed its
+ * error is the missing ERP contract, not an unmerged dependency. Normalised
+ * here so every surface (connectors, wiring, error-states) agrees.
+ */
+export const normalizeConnector = <T extends ConnectorRow>(c: T): T =>
+  c.key === 'dashboard' && c.state === 'pending' && c.error_code === 'unmerged_dependency'
+    ? { ...c, error_code: 'missing_erp_contract' }
+    : c;
+
 @Injectable()
 export class PmoIntegrationService {
   constructor(private readonly db: DbService, private readonly limiter: RateLimiter, private readonly access: AccessService) {}
@@ -77,7 +101,16 @@ export class PmoIntegrationService {
   }
 
   async connectors(): Promise<unknown> {
-    return this.call(Prisma.sql`SELECT pmo_connectors_json() AS j`);
+    const rows = (await this.call(Prisma.sql`SELECT pmo_connectors_json() AS j`)) as ConnectorRow[];
+    return (rows ?? []).map(normalizeConnector);
+  }
+
+  /** The verification journal, newest first: a verify run can be read back. */
+  async wiringChecks(): Promise<unknown> {
+    const rows = await this.db.tx.$queryRaw<Record<string, unknown>[]>(
+      Prisma.sql`SELECT id::text AS id, checked_at, checked_by, kind, item_key, status, detail, evidence
+                 FROM public.pmo_wiring_checks ORDER BY checked_at DESC, kind, item_key LIMIT 100`);
+    return { items: rows };
   }
 
   /**
@@ -104,11 +137,12 @@ export class PmoIntegrationService {
     if (b.error_code && (typeof b.error_message !== 'string' || b.error_message.trim() === '')) {
       errors.push({ path: '/error_message', code: 'required', message: 'An error message is required with an error code.' });
     }
-    if (typeof b.reason !== 'string' || b.reason.trim().length < 3 || b.reason.length > 500) {
+    if (typeof b.reason !== 'string' || b.reason.trim().length < 3 || b.reason.trim().length > 500) {
       errors.push({ path: '/reason', code: 'required', message: 'A reason of 3 to 500 characters is required.' });
     }
     if (errors.length > 0) throw problems.validation(errors);
-    return this.call(Prisma.sql`SELECT pmo_connector_update_state(${key}::text, ${b.state as string}::text, ${b.health as string}::text, ${(b.error_code ?? null) as string | null}::text, ${(b.error_message ?? null) as string | null}::text, ${(b.reason as string).trim()}::text) AS j`);
+    const updated = (await this.call(Prisma.sql`SELECT pmo_connector_update_state(${key}::text, ${b.state as string}::text, ${b.health as string}::text, ${(b.error_code ?? null) as string | null}::text, ${(b.error_message ?? null) as string | null}::text, ${(b.reason as string).trim()}::text) AS j`)) as ConnectorRow;
+    return updated ? normalizeConnector(updated) : updated;
   }
 
   async wiring(): Promise<unknown> {
@@ -116,7 +150,7 @@ export class PmoIntegrationService {
   }
 
   async errorStates(): Promise<unknown> {
-    const status = await this.buildStatus() as { modules: { key: string; title: string; pr: number; status: WiringStatus; detail: string }[]; links: { key: string; status: WiringStatus; detail: string }[]; connectors: { key: string; display_name_en: string; state: string; health: string; error_code: string | null; error_message: string | null }[]; gaps: number };
+    const status = await this.buildStatus() as { modules: { key: string; title: string; pr: number; status: WiringStatus; detail: string }[]; links: { key: string; status: WiringStatus; detail: string }[]; connectors: ConnectorRow[]; gaps: number };
     const moduleErrors = status.modules
       .filter((m) => m.status !== 'verified')
       .map((m) => ({ scope: 'module', key: m.key, title: m.title, code: m.status === 'pending' ? 'unmerged_dependency' : 'data_unavailable', message: m.detail, pr: m.pr }));
@@ -124,8 +158,13 @@ export class PmoIntegrationService {
       .filter((l) => l.status !== 'verified')
       .map((l) => ({ scope: 'link', key: l.key, title: l.key, code: l.status === 'pending' ? 'unmerged_dependency' : 'data_unavailable', message: l.detail, pr: null }));
     const connectorErrors = status.connectors
-      .filter((c) => c.error_code)
-      .map((c) => ({ scope: 'connector', key: c.key, title: c.display_name_en, code: c.error_code, message: c.error_message, pr: null }));
+      .filter(connectorIsGap)
+      .map((c) => ({
+        scope: 'connector', key: c.key, title: c.display_name_en, title_ar: c.display_name_ar,
+        code: c.error_code ?? (c.state === 'down' || c.health === 'down' ? 'connector_down' : 'data_unavailable'),
+        message: c.error_message ?? `Connector is ${c.state} with health ${c.health}.`,
+        pr: null,
+      }));
     const errors = [...moduleErrors, ...linkErrors, ...connectorErrors];
     return {
       unavailable: errors.length > 0,
@@ -158,7 +197,7 @@ export class PmoIntegrationService {
     const fns = [...new Set(PMO_MODULES.flatMap((m) => m.probes.filter((p) => p.fn).map((p) => p.fn as string)))];
     const tablePresent = await this.probeTables(tables);
     const fnPresent = await this.probeFunctions(fns);
-    const connectors = (await this.call(Prisma.sql`SELECT pmo_connectors_json() AS j`)) as { key: string; state: string; health: string; error_code: string | null; error_message: string | null }[];
+    const connectors = (((await this.call(Prisma.sql`SELECT pmo_connectors_json() AS j`)) as ConnectorRow[]) ?? []).map(normalizeConnector);
     const modules = PMO_MODULES.map((m) => {
       const missing = m.probes.filter((p) => (p.table ? !tablePresent[p.table] : !fnPresent[p.fn as string]));
       const present = m.probes.length - missing.length;
@@ -205,7 +244,7 @@ export class PmoIntegrationService {
       }
     }
     const gaps = modules.filter((m) => m.status !== 'verified').length + links.filter((l) => l.status !== 'verified').length
-      + connectors.filter((c) => c.error_code).length;
+      + connectors.filter(connectorIsGap).length;
     return { checked_at: new Date().toISOString(), modules, links, connectors, gaps };
   }
 

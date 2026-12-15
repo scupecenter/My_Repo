@@ -1,9 +1,9 @@
 # PMO-15 — Integration wiring (PMO-15, migration 9614, contract 0.15.9614)
 
-The last PMO item: wire everything together and prove there are zero gaps. This PR builds the
-connector registry, the cross-module wiring map with live verification, and the unified error-state
-surface. It builds no PMO module itself — it verifies the thirteen sibling PRs and records the
-external connectors they depend on.
+The last PMO item: wire everything together and prove there are zero gaps. Merged on main
+(#3875, migration 9614): the connector registry, the cross-module wiring map with live
+verification, and the unified error-state surface. It builds no PMO module itself — it verifies
+the thirteen sibling modules and records the external connectors they depend on.
 
 ## 1. External connectors inventory
 
@@ -63,18 +63,22 @@ against the live trees of the thirteen sibling PRs (their file lists and migrati
 | PMO type setting | #3865 | 9629 | `pmo_type_get()`, `pmo_types_all()` (settings key `pmo.type`) |
 | ERP verification fixes | #3862 | 9793 | `integration_links`, `integration_links_json()` |
 
-A link is `verified` only when both of its ends are verified; `pending` while an end is
-unmerged; `missing` when an end is only partly present (a merged PR must have all of its
-probes — partial presence is an error, not a pass). `GET /pmo-integration/wiring` returns the
-whole map with evidence (the missing probe names). `POST /pmo-integration/wiring/verify`
+A link is `verified` only when both of its ends are verified **and its flow query runs**
+(`flow_proven`, with the flowing rows as `flow_rows`; a flow that cannot run leaves the link
+`pending` with the failure as evidence, never verified on existence alone); `pending` while an
+end is unmerged; `missing` when an end is only partly present (a merged module must have all of
+its probes — partial presence is an error, not a pass). `GET /pmo-integration/wiring` returns
+the whole map with evidence (the missing probe names). `POST /pmo-integration/wiring/verify`
 (rate-limited 10/min/user) writes one journal row per module and link into `pmo_wiring_checks`,
-so every verification can be read back.
+and `GET /pmo-integration/wiring/checks` reads the journal back (newest first, at most 100 rows).
 
 The gap count is computed live on every read: unverified modules + unverified links +
-connectors carrying an error. As each sibling capability lands in the database its probes
-verify and the gaps close one by one with no code change; when every module and link is
-verified and every connector is active (or explicitly configured), `gaps` is 0 and
-`error-states` returns `unavailable: false`.
+connectors that carry an error, are `paused` or `down`, or whose health is not `ok` (pausing an
+active connector with no error code still surfaces). As each sibling capability lands in the
+database its probes verify and the gaps close one by one with no code change; `gaps` is 0 — and
+`error-states` returns `unavailable: false` — only when every module and link is verified and
+every connector is `active` with health `ok` and no error. An explicitly recorded error is
+still a gap.
 
 ## 3. Error states
 
@@ -82,9 +86,10 @@ verified and every connector is active (or explicitly configured), `gaps` is 0 a
 module, per link and per connector that is not verified, with a code and a message. Codes:
 
 - `unmerged_dependency` — the capability is not present in this database yet (its probe is absent).
-- `missing_erp_contract` — the ERP contract the module needs is not present (Dashboard inbound
-  binding; the ERP screens PR #3784).
-- `connector_down` — a live connector stopped answering (set by an admin with a reason).
+- `missing_erp_contract` — the dashboard (ERP screens) connector is not confirmed present yet:
+  while its manual state is `pending`, its error is this code (not `unmerged_dependency`).
+- `connector_down` — a live connector stopped answering (set by an admin with a reason), or a
+  connector is `down` / health `down` with no error code recorded.
 - `data_unavailable` — a module is partly present, or data cannot be read.
 - `not_configured` — the connector was never configured.
 
@@ -96,32 +101,24 @@ must never render as an empty portfolio, a zero budget or a green health score.
 
 - [ ] Every PMO module in §2 has its probes in the database (endpoint: `GET /pmo-integration/wiring`).
 - [ ] Every link in the chain is verified (same endpoint; `gaps` is 0).
-- [ ] Every connector in §1 is `active` + `ok`, or carries an explicit error state with a reason.
+- [ ] Every connector in §1 is `active` + `ok` with no error (a paused/down/unhealthy or
+      error-carrying connector is a gap, however explicit its error state).
 - [ ] `GET /pmo-integration/error-states` returns `unavailable: false` when all of the above hold.
-- [ ] A verify run is journaled (`pmo_wiring_checks`, 24 rows per run) and readable back.
+- [ ] A verify run is journaled (`pmo_wiring_checks`, 24 rows per run) and readable back through
+      `GET /pmo-integration/wiring/checks`.
 - [ ] The PMO dashboard renders data-unavailable (not zero) for every item the endpoint flags.
 
-## 5. Merge-time renumbering (migration collisions — resolved 2026-12-12)
+## 5. Migration number
 
-Verified from the live file lists of all thirteen siblings (2026-12-11); the renumbers landed in the sibling PRs on 2026-12-12:
+9614 landed with #3875 and is kept. The wiring endpoint does not depend on the number — it
+probes object names. The module table in §2 carries the sibling migration numbers as merged.
 
-- **9612 stays with PMO-02 #3863.** PMO-04 #3868 is 9647, PMO-10 #3866 is 9630, PMO-11 #3864 is 9628, PMO-12 #3867 is 9636, PMO-13 #3865 is 9629.
-- **9613 stays with PMO-07 #3872.** PMO-06 #3873 is 9648.
-- **9794 stays with PMO-05 #3869.** PMO-09 #3874 is 9649.
-- **9614 (this PR) is free** on main (highest migration on main is 9611) and in every sibling
-  tree checked, so this PR keeps 9614. Contract 0.15.9614 likewise.
-- The wiring endpoint does not depend on the numbers — it probes object names, so a renumber
-  changes nothing here. The module table in §3 carries the renumbered values.
+## 6. What this item does not do
 
-## 6. What this PR does not do
-
-- It does not merge, close or edit any other PR (the renumbering plan above is a plan, not an edit).
 - It does not rebuild any module: the Report Center, the quorum/approval engines, the what-if
   engine, the capacity plan, the baseline writer and the ERP backend are consumed, not duplicated.
 - It does not gate anything on the PMO type: the type is a setting owned by PMO-13, read live
   where a module needs it; the wiring status is the same in every type.
-- Tests and SQL are not run here (API-only build, no database, no installed dependencies); CI on
-  this PR runs them (`pmo-integration.test.ts`, `PmoIntegrationSettings.test.tsx`).
 
 ## Files
 
@@ -129,11 +126,15 @@ Verified from the live file lists of all thirteen siblings (2026-12-11); the ren
   with live probes, reseeded on read/write after a data reset), `pmo_wiring_checks`,
   `pmo_connectors_json()`, `pmo_connector_update_state()` (guarded, audited).
 - API `pmo-integration/*`: `GET /pmo-integration/connectors`, `PATCH /pmo-integration/connectors/:key`,
-  `GET /pmo-integration/wiring`, `POST /pmo-integration/wiring/verify`, `GET /pmo-integration/error-states`.
+  `GET /pmo-integration/wiring`, `POST /pmo-integration/wiring/verify`,
+  `GET /pmo-integration/wiring/checks`, `GET /pmo-integration/error-states`.
+- Grants (`db/sql/app_grants.sql`): `pmo_connectors` is narrowed to read-only for the app role
+  (state only through the definer writer); `pmo_wiring_checks` is append-only (INSERT + SELECT).
 - Web: `api/pmoIntegration.ts`, `pages/settings/PmoIntegrationSettings.tsx` (+ test), route
   Settings > Screens > PMO integration, i18n `pmoIntegration.*` (en + ar), mock handlers.
-- Contract 0.15.9614: `contracts/openapi.yaml` (5 paths, 7 schemas), `api/schema.d.ts` (hand-updated,
-  `gen:api` must confirm in CI), Prisma models `PmoConnector`, `PmoWiringCheck`.
+- Contract 0.15.9614: `contracts/openapi.yaml` (6 paths, 9 schemas), generated `api/schema.d.ts`,
+  Prisma models `PmoConnector`, `PmoWiringCheck`. The reason `minLength`/`maxLength` mirror the
+  trimmed 3–500 bounds the writer enforces.
 - Docs: this spec, changelog fragment, relations-map entry, data-reset entry, HANDOVER line.
 
 

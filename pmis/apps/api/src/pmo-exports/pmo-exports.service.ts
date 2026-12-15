@@ -545,6 +545,9 @@ export class PmoExportsService {
     for (const st of res.stages ?? []) {
       for (const t of st.tasks ?? []) {
         if (regs !== null && !regs.includes(Number(t.region_id))) continue;
+        // Cancelled (or voided) tasks are not exportable: they are neither
+        // written nor counted in the section total.
+        if (t.state === 'cancelled' || t.state === 'voided') continue;
         total++;
         if (rows.length >= rowCap) continue;
         const sla = (t.sla ?? {}) as Record<string, unknown>;
@@ -570,11 +573,14 @@ export class PmoExportsService {
     let cursor: string | null = null;
     for (;;) {
       const page = (await this.registers.listRecords(auth, part.key, { site_id: site.id, limit: LIST_PAGE, ...(cursor ? { cursor } : {}) })) as unknown as ListPage;
-      if (total === 0) total = page.counts?.filtered ?? 0;
       for (const it of page.items) {
+        // The total counts only what is actually exportable for this caller:
+        // voided records and records outside the export regions are neither
+        // written nor counted (counts.filtered includes both).
         if (it.state === 'voided') continue;
         const region = it.region_id === null || it.region_id === undefined ? null : Number(it.region_id);
         if (regs !== null && region !== null && !regs.includes(region)) continue;
+        total++;
         if (rows.length >= rowCap) continue;
         const data = (it.data ?? {}) as Record<string, unknown>;
         const cust = (it.custom ?? {}) as Record<string, unknown>;
@@ -604,7 +610,8 @@ export class PmoExportsService {
         rows.push(row);
       }
       cursor = page.page.next_cursor;
-      if (!cursor || rows.length >= rowCap) break;
+      // Keep paging past the row cap so the total stays the exportable count.
+      if (!cursor) break;
     }
     return { key: part.key, label_en: part.label_en, label_ar: part.label_ar, columns, rows, total, capped: rows.length === rowCap && total > rowCap };
   }

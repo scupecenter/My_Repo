@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { usePmoConnectors, usePmoErrorStates, usePmoWiring, useUpdatePmoConnector, useVerifyPmoWiring, type PmoConnectorHealth, type PmoConnectorState } from '@/api/pmoIntegration';
+import { usePmoConnectors, usePmoErrorStates, usePmoWiring, usePmoWiringChecks, useUpdatePmoConnector, useVerifyPmoWiring, type PmoConnectorHealth, type PmoConnectorState } from '@/api/pmoIntegration';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -19,13 +19,15 @@ const STATES: PmoConnectorState[] = ['pending', 'active', 'paused', 'down', 'not
 const HEALTHS: PmoConnectorHealth[] = ['ok', 'degraded', 'down', 'unknown'];
 
 export function PmoIntegrationSettings() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const ar = i18n.language.startsWith('ar');
   const toast = useToast();
-  const connectorsQ = usePmoConnectors(), wiringQ = usePmoWiring(), errorsQ = usePmoErrorStates();
+  const connectorsQ = usePmoConnectors(), wiringQ = usePmoWiring(), errorsQ = usePmoErrorStates(), checksQ = usePmoWiringChecks();
   const verify = useVerifyPmoWiring();
   const [key, setKey] = useState('erp');
-  const [state, setState] = useState<PmoConnectorState>('pending');
-  const [health, setHealth] = useState<PmoConnectorHealth>('unknown');
+  // The form mirrors the chosen connector until the admin edits it: state and
+  // health sync from the loaded row, so the screen is never dirty on open.
+  const [draft, setDraft] = useState<{ key: string; state: PmoConnectorState; health: PmoConnectorHealth } | null>(null);
   const [open, setOpen] = useState(false);
   const save = useUpdatePmoConnector(key);
   if (!connectorsQ.data || !wiringQ.data || !errorsQ.data) {
@@ -35,6 +37,11 @@ export function PmoIntegrationSettings() {
   const wiring = wiringQ.data;
   const errors = errorsQ.data;
   const chosen = connectors.find((c) => c.key === key) ?? connectors[0];
+  const state: PmoConnectorState = draft?.key === chosen?.key ? draft.state : (chosen?.state ?? 'pending');
+  const health: PmoConnectorHealth = draft?.key === chosen?.key ? draft.health : (chosen?.health ?? 'unknown');
+  const setState = (next: PmoConnectorState) => chosen && setDraft({ key: chosen.key, state: next, health });
+  const setHealth = (next: PmoConnectorHealth) => chosen && setDraft({ key: chosen.key, state, health: next });
+  const nameOf = (c: { display_name_en: string; display_name_ar: string }) => (ar ? c.display_name_ar : c.display_name_en);
   const errs = fieldErrors(save.error);
   const statusLabel = (s: string) => t(`pmoIntegration.status_${s}`, { defaultValue: s });
   return (
@@ -51,7 +58,7 @@ export function PmoIntegrationSettings() {
         <div className="grid grid-cols-5 gap-2 font-semibold" role="row"><span>{t('pmoIntegration.col_connector')}</span><span>{t('pmoIntegration.col_source')}</span><span>{t('pmoIntegration.col_state')}</span><span>{t('pmoIntegration.col_health')}</span><span>{t('pmoIntegration.col_error')}</span></div>
         {connectors.map((c) => (
           <div key={c.key} data-testid={`pmo-connector-${c.key}`} className="grid grid-cols-5 gap-2" role="row">
-            <span className="font-semibold">{c.display_name_en}</span>
+            <span className="font-semibold">{nameOf(c)}</span>
             <span>{c.source_ref ?? (c.source_pr ? `#${c.source_pr}` : '-')}</span>
             <span>{statusLabel(c.state)}</span>
             <span>{statusLabel(c.health)}</span>
@@ -83,11 +90,22 @@ export function PmoIntegrationSettings() {
       <button className="btn" data-testid="pmo-integration-verify" disabled={verify.isPending} onClick={() => verify.mutate()}>{t('pmoIntegration.verify')}</button>
       {verify.isError && <p role="alert" className="text-xs text-lateInk">{errText(verify.error, t)}</p>}
 
+      <h3 className="font-semibold">{t('pmoIntegration.checks')}</h3>
+      {checksQ.data && checksQ.data.items.length > 0 ? (
+        <ul className="space-y-1 text-sm" data-testid="pmo-integration-checks">
+          {checksQ.data.items.slice(0, 24).map((r) => (
+            <li key={r.id}>{r.checked_at} · {r.kind} {r.item_key} · {statusLabel(r.status)}</li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-sm text-mute" data-testid="pmo-integration-checks-empty">{t('pmoIntegration.checks_empty')}</p>
+      )}
+
       <h3 className="font-semibold">{t('pmoIntegration.change_state')}</h3>
       <div className="flex flex-wrap items-end gap-2">
         <label className="text-sm">{t('pmoIntegration.col_connector')}
-          <select className="input ms-2" data-testid="pmo-integration-pick" value={key} onChange={(e) => { setKey(e.target.value); const c = connectors.find((x) => x.key === e.target.value); if (c) { setState(c.state); setHealth(c.health); } }}>
-            {connectors.map((c) => <option key={c.key} value={c.key}>{c.display_name_en}</option>)}
+          <select className="input ms-2" data-testid="pmo-integration-pick" value={key} onChange={(e) => { setKey(e.target.value); setDraft(null); }}>
+            {connectors.map((c) => <option key={c.key} value={c.key}>{nameOf(c)}</option>)}
           </select>
         </label>
         <label className="text-sm">{t('pmoIntegration.col_state')}

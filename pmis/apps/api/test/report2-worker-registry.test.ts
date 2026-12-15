@@ -14,6 +14,7 @@ const mirror = readFileSync(join(root, 'db', 'sql', '8040_worker_registry_comple
 const seed1097 = readFileSync(join(root, 'db', 'sql', '1097_notify_pipeline.sql'), 'utf8');
 const seed1662 = readFileSync(join(root, 'db', 'sql', '1662_ai_retention.sql'), 'utf8');
 const seed4297 = readFileSync(join(root, 'db', 'sql', '4297_automation_flows.sql'), 'utf8');
+const seed9673 = readFileSync(join(root, 'db', 'sql', '9673_pmo_scheduled_ticks.sql'), 'utf8');
 const seed9734 = readFileSync(join(root, 'db', 'sql', '9734_ai_ask_memory.sql'), 'utf8');
 const seed9968 = readFileSync(join(root, 'db', 'sql', '9968_signed_license_protection.sql'), 'utf8');
 
@@ -65,8 +66,8 @@ describe('job registry completeness (Report2 A2, 8040)', () => {
   it('the migration and its db/sql mirror are byte-identical', () => {
     expect(mirror).toBe(migration);
   });
-  it('1097 seeds plus 8040 seeds plus the 1662 ai_retention seed plus the 4297 automation_flows seed plus the 9649 pmo_report_schedules seed plus the 9734 ai_ask_memory seed plus the 9968 sales_readiness seed are exactly the canonical code list (9968 seeded OFF by design: wiring complete, activation is the admin decision)', () => {
-    const all = [...seeded(seed1097), ...seeded(migration), ...seeded(seed1662), ...seeded(seed4297), ...seeded(migration9649), ...seeded(seed9734), ...seeded(seed9968)];
+  it('1097 seeds plus 8040 seeds plus the 1662 ai_retention seed plus the 4297 automation_flows seed plus the 9673 pmo_ticks seed plus the 9649 pmo_report_schedules seed plus the 9734 ai_ask_memory seed plus the 9968 sales_readiness seed are exactly the canonical code list (9968 seeded OFF by design: wiring complete, activation is the admin decision)', () => {
+    const all = [...seeded(seed1097), ...seeded(migration), ...seeded(seed1662), ...seeded(seed4297), ...seeded(seed9673), ...seeded(migration9649), ...seeded(seed9734), ...seeded(seed9968)];
     expect(seeded(seed9968)).toEqual(['sales_readiness']);
     expect(seed9968).toMatch(/'hourly', false\)/);
     expect(new Set(all).size).toBe(all.length);

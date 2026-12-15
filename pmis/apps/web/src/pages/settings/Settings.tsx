@@ -116,6 +116,8 @@ import { ScopedSettings } from './ScopedSettings';
 import { PmoType } from './PmoType';
 import { MeetingCarrySettings } from './MeetingCarrySettings';
 import { SystemValues } from './SystemValues';
+import { PmoPathSettings } from './PmoPathSettings';
+import { RolloutPlanSettings } from './RolloutPlanSettings';
 import { PmoBaselineSettings } from './PmoBaselineSettings';
 import { EnginesSettings } from './EnginesSettings';
 import { SalesReadinessSettings } from './SalesReadinessSettings';
@@ -604,6 +606,8 @@ export function SettingsRoutes() {
           <Route path="engines" element={<EnginesSettings />} />
           <Route path="registry" element={<SettingsRegistryScreen />} />
           <Route path="sales" element={<SalesReadinessSettings />} />
+          <Route path="pmo-path" element={<PmoPathSettings />} />
+          <Route path="rollout-plan" element={<RolloutPlanSettings />} />
           <Route path="features" element={<PmoFeaturesSettings />} />
           <Route path="changes" element={<ConfigChanges />} />
                   <Route path="pmo-export" element={<PmoExportSettings />} />

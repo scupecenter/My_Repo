@@ -66,7 +66,8 @@ describe('pmo integration wiring', () => {
     for (const m of wiring.modules) expect(['pending', 'verified', 'missing']).toContain(m.status);
     for (const l of wiring.links) expect(['pending', 'verified', 'missing']).toContain(l.status);
     const nonVerified = wiring.modules.filter((m) => m.status !== 'verified').length
-      + wiring.links.filter((l) => l.status !== 'verified').length + connectors.filter((c) => c.error_code).length;
+      + wiring.links.filter((l) => l.status !== 'verified').length
+      + connectors.filter((c) => c.error_code || c.state === 'paused' || c.state === 'down' || c.health !== 'ok').length;
     expect(wiring.gaps).toBe(nonVerified);
 
     const errors = (await reader.api.call('get', '/pmo-integration/error-states')).body as {
@@ -147,5 +148,77 @@ describe('pmo integration wiring', () => {
       expect(link?.flow_proven).toBe(false);
     }
   });
-});
 
+  it('audits pmo_connector_update, refuses a region-scoped settings manager, and a paused connector without an error is a gap', async () => {
+    const admin = await plainAdmin(app, db);
+    const regionManager = await actor(app, db, { level: 'admin', grants: G('admin.settings', 'view', 'edit'), regions: [1], modules: null });
+    expect((await regionManager.api.call('patch', '/pmo-integration/connectors/connect', { state: 'paused', health: 'ok', error_code: null, error_message: null, reason: 'region manager attempt' })).status).toBe(403);
+
+    const before = (await db.query(`SELECT count(*)::int AS n FROM audit_log WHERE action = 'pmo_connector_update' AND entity_id = 'connect'`)).rows[0].n as number;
+    const paused = await admin.api.call('patch', '/pmo-integration/connectors/connect', { state: 'paused', health: 'ok', error_code: null, error_message: null, reason: 'pause without an error for the gap test' });
+    expect(paused.status).toBe(200);
+    expect(paused.body).toMatchObject({ key: 'connect', state: 'paused', health: 'ok', error_code: null });
+    const audit = await db.query(`SELECT count(*)::int AS n FROM audit_log WHERE action = 'pmo_connector_update' AND entity_id = 'connect' AND reason = 'pause without an error for the gap test'`);
+    expect(audit.rows[0].n).toBe(1);
+    expect((await db.query(`SELECT count(*)::int AS n FROM audit_log WHERE action = 'pmo_connector_update' AND entity_id = 'connect'`)).rows[0].n).toBe(before + 1);
+
+    const errors = (await admin.api.call('get', '/pmo-integration/error-states')).body as { errors: { scope: string; key: string; code: string }[]; gaps: number };
+    expect(errors.errors.find((e) => e.scope === 'connector' && e.key === 'connect')?.code).toBe('data_unavailable');
+    const wiring = (await admin.api.call('get', '/pmo-integration/wiring')).body as { gaps: number };
+    expect(wiring.gaps).toBe(errors.gaps);
+
+    const restored = await admin.api.call('patch', '/pmo-integration/connectors/connect', { state: 'active', health: 'ok', error_code: null, error_message: null, reason: 'restore after the gap test' });
+    expect(restored.status).toBe(200);
+    const after = (await admin.api.call('get', '/pmo-integration/error-states')).body as { errors: { scope: string; key: string }[] };
+    expect(after.errors.find((e) => e.scope === 'connector' && e.key === 'connect')).toBeUndefined();
+  });
+
+  it('dashboard is manual: an admin confirms it, and unconfirmed it carries missing_erp_contract', async () => {
+    const admin = await plainAdmin(app, db);
+    const confirmed = await admin.api.call('patch', '/pmo-integration/connectors/dashboard', { state: 'active', health: 'ok', error_code: null, error_message: null, reason: 'ERP screens confirmed present' });
+    expect(confirmed.status).toBe(200);
+    expect(confirmed.body).toMatchObject({ key: 'dashboard', state: 'active', health: 'ok', error_code: null });
+    const back = await admin.api.call('patch', '/pmo-integration/connectors/dashboard', { state: 'pending', health: 'unknown', error_code: 'missing_erp_contract', error_message: 'The ERP screens are not confirmed present yet.', reason: 'back to unconfirmed for the test' });
+    expect(back.status).toBe(200);
+    expect(back.body).toMatchObject({ key: 'dashboard', state: 'pending', error_code: 'missing_erp_contract' });
+    const errors = (await admin.api.call('get', '/pmo-integration/error-states')).body as { errors: { scope: string; key: string; code: string; title_ar: string | null }[] };
+    const entry = errors.errors.find((e) => e.scope === 'connector' && e.key === 'dashboard');
+    expect(entry?.code).toBe('missing_erp_contract');
+    expect(entry?.title_ar).toBeTruthy();
+  });
+
+  it('ERP follows the configured link: not_configured with none, active with one', async () => {
+    const admin = await plainAdmin(app, db);
+    await db.query(`UPDATE pmo_connectors SET updated_by = NULL WHERE key = 'erp'`);
+    const code = `pmo15_${Date.now().toString(36)}`;
+    const readErp = async () => ((await admin.api.call('get', '/pmo-integration/connectors')).body as { key: string; state: string; health: string; error_code: string | null }[]).find((c) => c.key === 'erp');
+    try {
+      await db.query(`INSERT INTO integration_links (code, label) VALUES ($1, 'PMO-15 test link')`, [code]);
+      expect(await readErp()).toMatchObject({ state: 'active', health: 'ok', error_code: null });
+    } finally {
+      await db.query(`DELETE FROM integration_links WHERE code = $1`, [code]);
+    }
+    const remaining = (await db.query(`SELECT count(*)::int AS n FROM integration_links`)).rows[0].n as number;
+    if (remaining === 0) expect(await readErp()).toMatchObject({ state: 'not_configured', error_code: 'not_configured' });
+  });
+
+  it('data reset covers both tables and the registry reseeds; the journal reads back', async () => {
+    const admin = await plainAdmin(app, db);
+    const plan = (await db.query(`SELECT pg_get_functiondef('public.data_reset_plan()'::regprocedure) AS def`)).rows[0].def as string;
+    expect(plan).toContain('pmo_connectors');
+    expect(plan).toContain('pmo_wiring_checks');
+    await db.query('BEGIN');
+    try {
+      await db.query(`DELETE FROM pmo_wiring_checks`);
+      await db.query(`DELETE FROM pmo_connectors`);
+      const reseeded = (await db.query(`SELECT jsonb_array_length(pmo_connectors_json()) AS n`)).rows[0].n as number;
+      expect(reseeded).toBe(5);
+    } finally {
+      await db.query('ROLLBACK');
+    }
+    await admin.api.call('post', '/pmo-integration/wiring/verify', {});
+    const checks = (await admin.api.call('get', '/pmo-integration/wiring/checks')).body as { items: { kind: string; item_key: string; status: string }[] };
+    expect(checks.items.length).toBeGreaterThanOrEqual(24);
+    expect(checks.items.some((r) => r.kind === 'module' && r.item_key === 'entry')).toBe(true);
+  });
+});

@@ -21,6 +21,11 @@ describe('PMO integration (Settings > Screens)', () => {
     expect(screen.getByTestId('pmo-connector-mobile')).toHaveTextContent('Active');
     expect(screen.getByTestId('pmo-connector-odata_bi')).toHaveTextContent('Pending');
     expect(screen.getByTestId('pmo-connector-odata_bi')).toHaveTextContent('unmerged_dependency');
+    // The change form syncs from the chosen connector after load (ERP is
+    // not_configured/unknown), so it is not dirty on open.
+    expect(screen.getByTestId('pmo-integration-pick')).toHaveValue('erp');
+    expect(screen.getByTestId('pmo-integration-state')).toHaveValue('not_configured');
+    expect(screen.getByTestId('pmo-integration-health')).toHaveValue('unknown');
     await screen.findByTestId('pmo-module-entry');
     expect(screen.getByTestId('pmo-module-entry')).toHaveTextContent('Verified');
     expect(screen.getByTestId('pmo-module-gates')).toHaveTextContent('Pending');
@@ -42,6 +47,9 @@ describe('PMO integration (Settings > Screens)', () => {
     // A capability absent from the database stays pending even when an admin stores
     // active: the stored state takes effect only once the capability is present.
     await u.selectOptions(screen.getByTestId('pmo-integration-pick'), 'odata_bi');
+    // Picking another connector resyncs the form from its loaded row.
+    expect(screen.getByTestId('pmo-integration-state')).toHaveValue('pending');
+    expect(screen.getByTestId('pmo-integration-health')).toHaveValue('unknown');
     await u.selectOptions(screen.getByTestId('pmo-integration-state'), 'active');
     await u.selectOptions(screen.getByTestId('pmo-integration-health'), 'ok');
     await u.click(screen.getByTestId('pmo-integration-save'));

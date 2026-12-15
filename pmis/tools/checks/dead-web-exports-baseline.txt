@@ -272,7 +272,6 @@ apps/web/src/api/x.ts:InboxPage
 apps/web/src/api/x.ts:InsightFilter
 apps/web/src/api/x.ts:TeamCalendarItem
 apps/web/src/components/AssignTemplates.tsx:AssignBundle
-apps/web/src/components/AssignmentPanels.tsx:Member
 apps/web/src/components/AuthShell.tsx:AuthToolbar
 apps/web/src/components/BatchReview.tsx:isDuplicate
 apps/web/src/components/BatchReview.tsx:isOverridden

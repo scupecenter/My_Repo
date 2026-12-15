@@ -53,6 +53,8 @@ REVOKE ALL ON document_task_snapshots FROM sham_app, pmis_app;  -- 0038: interna
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON audit_log, system_log FROM sham_app, pmis_app;  -- 0045: no log is written by sham_app; audit rows of the API go through log_audit_write, the System Log through log_system_write
 REVOKE ALL ON audit_field_changes, audit_log_chain, security_log, security_log_chain, log_chain_heads, job_runs, deployments, security_alerts, security_alert_state FROM sham_app, pmis_app;  -- 0045: read only through log_*_read / sec_*_read (B4 scope, view_security_log); written only by the triggers, sec_log_write, job_run_*, sec_alert_* and log_deployment
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON pmo_report_runs FROM sham_app, pmis_app;  -- 9649: written only through pmo_report_run_*; read only through pmo_report_runs_json / pmo_report_run_get
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON pmo_connectors FROM sham_app, pmis_app;  -- 9614: connector state only through pmo_connector_update_state / pmo_connectors_seed (definer, audited); the API reads through pmo_connectors_json
+REVOKE UPDATE, DELETE, TRUNCATE ON pmo_wiring_checks FROM sham_app, pmis_app;  -- 9614: append-only verification journal; the API inserts a verify run and reads it back, never rewrites it
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON team_scope_match_meta, team_scope_match_scopes, team_scope_match FROM sham_app, pmis_app;  -- 0043: the team / scope match of Procurement (Q97) only through admin_save_team_scope_match (admin.settings edit, reason, If-Match, audited)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON snags, snag_photos, snag_types FROM sham_app, pmis_app;  -- 0047: QC snags, their photos and the snag types only through qc_raise_snag, qc_save_snag, qc_attach_photo, qc_withdraw_photo, qc_transition_snag and admin_save_snag_type (audited)
 REVOKE ALL ON document_record_snapshots FROM sham_app, pmis_app;  -- 0047: internal bookkeeping of the slot snapshot of a register record (record slots only through doc_attach_file, doc_withdraw_file, doc_add_record_slot, doc_record_reject)
@@ -242,7 +244,7 @@ REVOKE ALL ON pmo_wbs_nodes, pmo_wbs_dependencies, pmo_schedule_runs, pmo_struct
 REVOKE ALL ON launch_waves, launch_wave_sites, material_readiness, plan_scenarios FROM sham_app, pmis_app;  -- 10946: launch/scenario pack only through the launch_scenario_* definer doors (owner pmis_definer)
 
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON search_corpora, search_index_entries, score_profiles, score_factors, score_history, contract_schemas, contract_schema_versions, label_catalogue, label_drafts, attachment_profiles, attachments, attachment_downloads FROM sham_app, pmis_app;  -- 9930-9934, 10970: engine package H tables only through the engine definer doors; SELECT stays (RLS)
-REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON projects, project_members FROM sham_app, pmis_app;  -- 2640 / 7226 / 9183: projects and their membership are written only by the seed path and the migration role; reads are row-scoped to the member
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON projects, project_members FROM sham_app, pmis_app;  -- 2640 / 7226 / 9183 / 12083: projects and their membership are written only by the seed path, the migration role and the plc22_initiation_decide definer door (pmis_definer SELECT+INSERT on project_members, granted in 12083); reads are row-scoped to the member
 REVOKE ALL ON pmo_portfolios, pmo_portfolio_projects, pmo_portfolio_members, pmo_strategies, pmo_strategy_goals, pmo_rebalance_runs, pmo_rebalance_items, pmo_terminations, pmo_termination_steps, pmo_metric_definitions, pmo_metric_values, pmo_metric_inputs, pmo_benefit_goal_links FROM sham_app, pmis_app;  -- 9643-9646: the PMO foundation tables only through the pmo_* definer functions (owner pmis_definer)
 DO $$ BEGIN
   -- 9643: the portfolio-site view is a view, so the blanket grant on all tables would reach it on every deploy; it is read only through the pmo_* definer functions.
@@ -262,11 +264,30 @@ GRANT SELECT, INSERT, UPDATE ON ai_governance_reviews TO pmis_definer;
 GRANT SELECT, UPDATE ON ai_governance_reviews TO pmis_reset_owner;
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON ai_governance_reviews FROM sham_app, pmis_app;  -- 9661: one row per monthly governance review, written only through governance_review_mark (owner pmis_definer); the app roles read the reviews through the ai_write_* doors
 REVOKE ALL ON pmo_stage_gate_definitions, pmo_stage_gate_decisions, pmo_maturity_levels, pmo_maturity_assessments, pmo_gate_assurance, pmo_decision_register FROM sham_app, pmis_app;  -- 9795: PMO stage gates only through the stage-gate definer doors (owner pmis_definer)
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON pmo_demand_projects, pmo_demand_project_queue, pmo_gate_decision_deliveries, pmo_gate_execution_queue, pmo_ticks, pmo_tick_runs, pmo_settlements, pmo_reconciliation_runs, pmo_gate_due_dates FROM sham_app, pmis_app;  -- 9670-9677: PMO path tables are written only through the pmo_* / admin_save_pmo_path_settings definer functions (owner pmis_definer)
 REVOKE ALL ON pmo_contracts, pmo_contract_amendments, pmo_contract_events FROM sham_app, pmis_app;  -- 9636: reset the blanket grant; the contract service then gets back exactly its direct access under RLS
 GRANT SELECT, INSERT, UPDATE, DELETE ON pmo_contracts, pmo_contract_amendments TO sham_app;  -- 9636: contract service direct access (RLS policies pmo_contracts_app / pmo_contract_amendments_app)
 GRANT SELECT, INSERT ON pmo_contract_events TO sham_app;  -- 9636: contract lifecycle history is append-only for the app role
 REVOKE ALL ON construction_delay_recovery, construction_claims, construction_eot_notices, construction_hse_events, construction_final_accounts FROM sham_app, pmis_app;  -- 9927: construction pack only through the construction definer doors (owner pmis_definer)
 REVOKE ALL ON site_esg_assessments, asset_lifecycle FROM sham_app, pmis_app;  -- 10948: site ESG / asset lifecycle only through the site-esg-asset definer doors (owner pmis_definer)
+
+DO $$
+DECLARE t text;
+BEGIN
+  -- 12082/12083: PLC creation and initiation tables only through the
+  -- plc22_* definer doors (owner pmis_definer); no direct app access.
+  FOREACH t IN ARRAY ARRAY['plc22_settings','plc22_settings_history','plc22_records',
+    'plc22_events','plc22_outbox','plc22_initiation_packages',
+    'plc22_initiation_assignments','plc22_steering_committees',
+    'plc22_steering_members','plc22_steering_meetings','plc22_steering_attendance',
+    'plc22_steering_votes','plc22_initiation_decisions','plc22_initiation_ai_drafts']
+  LOOP
+    IF to_regclass('public.' || t) IS NOT NULL THEN
+      EXECUTE format('REVOKE ALL ON public.%I FROM sham_app, pmis_app', t);
+    END IF;
+  END LOOP;
+END $$;
+REVOKE ALL ON initiation_ai_drafts FROM sham_app, pmis_app;  -- 12222: initiation AI drafts only through the initiation_draft_* definer doors (owner pmis_definer)
 REVOKE ALL ON pmo_delegation_limits, pmo_tolerances, pmo_investment_appraisals, pmo_status_reports FROM sham_app, pmis_app;  -- 9690-9699/9922: PMO features only through the pmo_* definer doors (owner pmis_definer)
 REVOKE ALL ON initiation_ai_drafts FROM sham_app, pmis_app;  -- 12223: initiation AI drafts only through the initiation_draft_* definer doors (owner pmis_definer)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON report_source_stats, report_certifications, report_certification_log, report_lineage_snapshots FROM sham_app, pmis_app;  -- 10321: source index governance only through the report_* definer doors; SELECT stays (RLS)
@@ -277,3 +298,4 @@ REVOKE ALL ON message_task_proposals FROM sham_app, pmis_app;  -- 2895: the task
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON installation, installer_runs, installation_licenses, installation_setup_steps, installation_backups, installation_restores, installation_audit_exports, installation_audit_seals, support_sla_policies, support_cases, support_case_events FROM sham_app, pmis_app;  -- 9960-9965: sales-readiness tables only through the installer_*/license_*/setup_*/backup_*/audit_log_*/support_* definer doors; SELECT stays under RLS
 REVOKE ALL ON vendor_support_contracts, diagnostics_packages, offline_packages FROM sham_app, pmis_app;  -- 9966/9967: vendor support, diagnostics and signed offline packages only through the sales_entitlements_* definer doors
 REVOKE ALL ON protection_events FROM sham_app, pmis_app;  -- 9968: the protection rejection/tamper log only through protection_record_event / protection_status_json
+REVOKE ALL ON rollout_plans, rollout_plan_lines, rollout_plan_events, rollout_setting_overrides FROM sham_app, pmis_app; -- 9799: ISDP-01 rollout plan only through the rollout_* definer doors (owner pmis_definer)

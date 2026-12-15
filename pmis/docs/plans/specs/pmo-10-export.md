@@ -1,6 +1,6 @@
 # PMO-10: export (site PDF package + bulk export)
 
-Status: built as a PR on main (PMO tab row 25). Phase 3, partial: the formats and the PDF engine already exist (see below); this item adds the PMO export package and the bulk-export rules on top of them.
+Status: merged on main (#3866, migration 9630; settings registry 9959). The formats and the PDF engine already exist (see below); this item adds the PMO export package and the bulk-export rules on top of them.
 
 ## What it is
 
@@ -23,7 +23,7 @@ Status: built as a PR on main (PMO tab row 25). Phase 3, partial: the formats an
 | docx | HTML Word document | One Word document per site: the same HTML as the PDF, saved as a `.doc` file. |
 | png | PDF engine (`renderPng`) | One picture per site: the cover of the package as the engine renders it. Height 600 to 8000 px (cover plus one line per row). |
 
-Rules: per-part row cap from settings (default 1500 rows per part; a cut section says so in the file, it never silently drops rows); bulk at most the settings limit of sites (default 50); a site the caller may not export, or that does not exist, is skipped and recorded — the job never fails for one site; when every site is skipped the job fails; the PDF and PNG formats need the PDF engine on the server (503 otherwise); every start is rate-limited (one export limit per minute, as the Master export) and idempotent (Idempotency-Key); the export lock applies to the starts and the download; start, completion and every download are audited; a finished file downloads for 7 days, owner only.
+Rules: per-part row cap from settings (default 1500 rows per part; a cut section says so in the file, it never silently drops rows); bulk at most the settings limit of sites (default 50); a site the caller may not export, or that does not exist, is skipped and recorded — the job never fails for one site; when no site is exportable the start is refused with 403 `action_forbidden` (a requested part without the export grant is also 403; an unknown site is 404, and downloading a job that is not done is 409 `invalid_transition`, an expired one 410); the PDF and PNG formats need the PDF engine on the server (503 otherwise); every start is rate-limited (one export limit per minute, as the Master export) and idempotent (Idempotency-Key); the export lock applies to the starts and the download; start, completion and every download are audited; a finished file downloads for 7 days, owner only.
 
 ## Routes
 
@@ -31,7 +31,7 @@ Rules: per-part row cap from settings (default 1500 rows per part; a cut section
 - `POST /pmo/exports/site-package` (202): `{ site_id, format?, parts? }`.
 - `POST /pmo/exports/bulk` (202): `{ site_ids, format?, parts? }`.
 - `GET /pmo/exports` (the caller's jobs, newest first), `GET /pmo/exports/:id/download` (owner only).
-- Web: `PmoExportDialog` (opened from the PMO dashboard with the selected sites), `pmoExports.ts` hooks, `pmoExports` strings in EN/AR.
+- Web: `PmoExportDialog` (opened from the PMO dashboard with the sites selected there — one site for a site package, several for bulk, none for the export-options mode), `pmoExports.ts` hooks, `pmoExports` strings in EN/AR.
 
 ## Settings (migration 9630, setting `pmo_exports`)
 
@@ -52,7 +52,7 @@ Rules: per-part row cap from settings (default 1500 rows per part; a cut section
 
 ## Data contract (shared with PMO-09)
 
-`PmoSitePackageData`: the site (id, code, region), `as_of`, `generated_at`, `generated_by`, and `sections[]` — one per part, each with `key`, `label_en`, `label_ar`, `columns[]` (`code`, `label_en`, `label_ar`), `rows[]`, `total` (rows available before the cap) and `capped`. PMO-09 produces report data in this shape; PMO-10 renders it in the four formats.
+`PmoSitePackageData`: the site (id, code, region), `as_of`, `generated_at`, `generated_by`, and `sections[]` — one per part, each with `key`, `label_en`, `label_ar`, `columns[]` (`code`, `label_en`, `label_ar`), `rows[]`, `total` (rows actually exportable for the caller before the cap: voided/cancelled records and records outside the export regions are neither written nor counted) and `capped`. PMO-09 produces report data in this shape; PMO-10 renders it in the four formats.
 
 ## Tests
 
@@ -60,8 +60,6 @@ Rules: per-part row cap from settings (default 1500 rows per part; a cut section
 - `pmis/apps/web/src/components/PmoExportDialog.test.tsx`: all four formats offered (pdf first), a site package starts in the chosen format and the download appears when the job is done.
 - API tests need PostgreSQL and first run in CI; the PDF/PNG render needs the PDF engine on the server (the xlsx path is covered without it).
 
-## Open points (owed at merge time, not in this PR)
+## Open points
 
-- `pmis/contracts/openapi.yaml` and the generated `pmis/apps/web/src/api/schema.d.ts` gain the seven routes (the contract text is this spec); the web client uses local types until the schema is regenerated.
-- Migration number renumbered 9630 -> 9630 on 2026-12-11, verified free live against main (highest 9611) and open PRs; 9630 is kept by PMO-02 (#3863, first in merge order).
-- `renderPng` in this PR is the same method the report formats use: when that PR merges first, the two copies converge and only one stays.
+- None. The seven routes are in `pmis/contracts/openapi.yaml` with the generated `pmis/apps/web/src/api/schema.d.ts`; migration 9630 landed with #3866.
