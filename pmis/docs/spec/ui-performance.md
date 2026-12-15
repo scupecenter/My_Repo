@@ -21,7 +21,7 @@ updates, no streaming.
 unsafe input to a complete safe object (debounce 0-2000 ms, skeleton rows/cards and fixed heights bounded,
 image formats AVIF then WebP, widths sorted and bounded, a default `sizes`, lazy non-critical images on).
 The stored completion (PERF-20261213-08/09/10) keeps those settings hierarchically in the one existing
-settings store under `perf.ui` (global -> tenant -> project -> role -> user, migration 12083, no new table):
+settings store under `perf.ui` (global -> tenant -> project -> role -> user, migration 12232, no new table):
 `GET /perf/settings` serves the caller's effective settings to any signed-in person and the client applies
 them at boot; shared-layer edits need edit on `admin.settings`, the user layer is server-derived, and every
 save is versioned, history-kept, audited, rollback-able and exportable. The surface is `/perf/settings`

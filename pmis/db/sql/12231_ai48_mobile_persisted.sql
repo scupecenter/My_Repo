@@ -1,4 +1,4 @@
--- 12046_ai48_mobile_persisted: persisted completion for MOB-02 MOB-04 MOB-09 MOB-10 MOB-11 MOB-16 MOB-18 SURF-09.
+-- 12231_ai48_mobile_persisted (above main 12226; ai48_item_module is the union of main 12089 and the mobile items): persisted completion for MOB-02 MOB-04 MOB-09 MOB-10 MOB-11 MOB-16 MOB-18 SURF-09.
 -- ai48 persisted core: hierarchical stored settings, scoped records, event log,
 -- notification outbox with DLQ, background trigger tick. Idempotent: the same
 -- core is carried by each ai-design48 carrier under its own migration number;
@@ -116,7 +116,14 @@ LANGUAGE sql IMMUTABLE AS $$ SELECT CASE
   WHEN p_item = 'AI-07.01' THEN 'meetings'
   WHEN p_item IN ('AI-07.04','AI-07.05') THEN 'mail.self'
   WHEN p_item IN ('MOB-13','MOB-11') THEN 'messages'
-  WHEN p_item IN ('SEC-06','MOB-16','SURF-09') THEN 'admin.settings'
+  WHEN p_item IN ('SEC-06','MOB-16','SURF-09','PLATREV-26') THEN 'admin.settings'
+  WHEN p_item = 'APPROVED-12' THEN 'quality'
+  WHEN p_item IN ('APPROVED-04','APPROVED-16','PLC-072','PLC-073') THEN 'risks'
+  WHEN p_item IN ('APPROVED-08','APPROVED-25') THEN 'audit'
+  WHEN p_item IN ('APPROVED-18','APPROVED-34','APPROVED-35') THEN 'sites'
+  WHEN p_item = 'APPROVED-33' THEN 'rf_design'
+  WHEN p_item IN ('AI-06.01','AI-06.04','AI-06.05') THEN 'library'
+  WHEN p_item = 'AI-08.01' THEN 'quality'
   ELSE 'ai' END $$;
 
 CREATE OR REPLACE FUNCTION public.ai48_require(p_item text, p_action text) RETURNS uuid

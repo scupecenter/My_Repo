@@ -280,6 +280,15 @@ historical exceptions so the gate can run on any tree.
 | 9957 | attendance_field_link | #3030 |
 | 9958 | pmo_value_control_registry_guard | #3915 (renumbered from 9948 on 2026-12-15) |
 | 9959 | settings_registry_pmo_exports | #3866 (renumbered from 9957, attendance_field_link keeper) |
+| 9960 | installer_upgrade_rollback | #3912 |
+| 9961 | license_activation | #3912 |
+| 9962 | setup_wizard | #3912 |
+| 9963 | backup_restore | #3912 |
+| 9964 | audit_export | #3912 |
+| 9965 | support_sla | #3912 |
+| 9966 | license_entitlements_support | #3912 |
+| 9967 | signed_update_trust | #3912 |
+| 9968 | signed_license_protection | #3912 |
 | 10810 | report_designs | #3962/#4015 |
 | 10900 | engine_unification_g | #2145 |
 | 10946 | launch_scenario_pack | #3873 |
@@ -302,7 +311,6 @@ historical exceptions so the gate can run on any tree.
 | 12043 | ai48_domain_persisted | removed from #3915: duplicate ai48 core, sole owner is 12081 in #3916 (also seeds ai48.domain) |
 | 12044 | ai48_report_qal_persisted | #3800 (renamed from ai48_report-qal_persisted: registry names are [a-z0-9_]) |
 | 12045 | ai48_connect_persisted | #3889 |
-| 12046 | ai48_mobile_persisted | #2610 |
 | 12047 | ai48_ask29_persisted | #2014 |
 | 12048 | ai48_report22_persisted | #4015 |
 | 12060 | ai_governance52_persisted | #3799/#3800 |
@@ -315,7 +323,6 @@ historical exceptions so the gate can run on any tree.
 | 12079 | pmo14_persisted | #3864 |
 | 12086 | notification_intelligence_conflict | #3889 |
 | 12087 | ai_draft_sessions | #3873 (renumbered from 12074, ai48_plcask11_persisted keeper) |
-| 12088 | perf_ui_persisted | #2610 |
 | 12089 | engines_hub_persisted | #1941 (renumbered from 12085, plc_activation_relations_rollup keeper) |
 | 12111 | pmi_reporting | #4015 |
 | 12112 | pmi_communications | #3889 |
@@ -326,4 +333,6 @@ historical exceptions so the gate can run on any tree.
 | 12224 | initiation_communications_persisted | #3889 |
 | 12225 | notification_transport_settings | #3889 |
 | 12226 | pmo_competing_decision_rights | #3916 |
+| 12231 | ai48_mobile_persisted | #2610 (renumbered from 12046 above main 12226; 12227 contract of 9799 and 12230 in #4024 skipped) |
+| 12232 | perf_ui_persisted | #2610 (renumbered from 12088) |
 | 9799 | rollout_one_plan | #3916 |

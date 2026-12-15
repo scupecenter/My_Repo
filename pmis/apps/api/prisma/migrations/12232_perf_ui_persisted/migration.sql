@@ -1,8 +1,8 @@
--- 12088_perf_ui_persisted: persisted completion for PERF-20261213-08/09/10.
+-- 12232_perf_ui_persisted (above main 12226): persisted completion for PERF-20261213-08/09/10.
 -- Stored hierarchical settings (global -> tenant -> project -> role -> user)
 -- for duplicate-request prevention + stale-search cancellation + debounce,
 -- fixed-dimension skeletons, and modern images with lazy load + fallback.
--- Reuses the one existing settings store (ai48_settings, migration 12046 on
+-- Reuses the one existing settings store (ai48_settings, migration 12231 on
 -- this carrier) under the key 'perf.ui'; no new table and no parallel engine.
 -- Scope is always server-derived: app_actor(), role assignments. The user
 -- layer id is forced to the actor; shared layers need edit on admin.settings
