@@ -14,7 +14,7 @@ import { DbService } from '../db/db.service';
 import { openWorkbook } from '../imports/import-runner';
 import { normalizeSpreadsheetPrefixes } from '../imports/xlsx-guard';
 import { readStructureSheet, StructureSheetError, STRUCTURE_SHEET, writeDifferences } from '../templates/structure-sheet';
-import { TPL_SHEET } from '../templates/templates.service';
+import { TPL_SHEET } from '../common/template-sheets';
 import type { UploadedFile } from '../imports/upload.interceptor';
 
 type Json = Record<string, unknown>;
