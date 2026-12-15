@@ -43,7 +43,7 @@ const LICENSED_ROUTE_MODULES: ReadonlyArray<readonly [string, string]> = [
 ];
 
 export function licenseModuleForPath(path: string): string | null {
-  const segments = path.split("?")[0].split("/").filter(Boolean);
+  const segments = (path.split("?")[0] ?? "").split("/").filter(Boolean);
   const first = segments[0] === "api" ? segments[1] : segments[0];
   if (!first) return null;
   for (const [prefix, module] of LICENSED_ROUTE_MODULES) {

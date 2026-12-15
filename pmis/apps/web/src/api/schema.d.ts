@@ -61709,6 +61709,7 @@ export interface components {
             status: "open" | "in_progress" | "waiting" | "resolved" | "closed";
             note?: string;
             reason: string;
+        };
         /** @enum {string} */
         PmoExportFormat: "pdf" | "xlsx" | "docx" | "png";
         PmoExportSettings: {
