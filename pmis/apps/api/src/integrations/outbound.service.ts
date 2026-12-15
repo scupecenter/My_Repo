@@ -16,7 +16,7 @@ import { APP_CONFIG, AppConfig } from "../config/config";
 import { DbService } from "../db/db.service";
 import { applyContext, jobContext } from "../logs/context";
 import { JobRunsService } from "../logs/job-runs.service";
-import { gated } from "../jobs/job-gate";
+import { gated } from "../common/job-gate";
 import { AdapterRegistry, createAdapters, CUSTOM_KEY, registerAdaptersIntoCenter } from "./channels";
 import { classify, recipientOk, renderMessage, type MessengerChannelKey } from "../notifications/channel-registry";
 import { buildCustomRequest, validateCustomChannel, type CustomChannelDefinition } from "../notifications/custom-channel";

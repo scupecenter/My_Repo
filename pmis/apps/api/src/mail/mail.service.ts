@@ -11,7 +11,7 @@ import { APP_CONFIG, AppConfig, MailConfig } from '../config/config';
 import { DbService } from '../db/db.service';
 import { applyContext, jobContext } from '../logs/context';
 import { JobRunsService } from '../logs/job-runs.service';
-import { gated } from '../jobs/job-gate';
+import { gated } from '../common/job-gate';
 import { SmtpError, smtpSend } from './smtp';
 import { getTransport, saveTransport } from '../common/transport-settings';
 

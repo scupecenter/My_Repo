@@ -12,7 +12,7 @@ import { parse, uuidSchema } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService, Tx } from '../db/db.service';
 import { nextRunAt } from '../jobs/jobs.service';
-import { gated } from '../jobs/job-gate';
+import { gated } from '../common/job-gate';
 import { jobHour, onJobHoursChange } from '../schedules/job-hours';
 import { applyContext, jobContext } from './context';
 

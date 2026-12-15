@@ -14,7 +14,7 @@ import { applyContext, type RequestContext } from '../logs/context';
 import { makeQuarantine, quarantineFiles, thumbKeysFor } from './data-reset-files';
 import { MaintenanceService } from './maintenance.service';
 import { JobRunsService } from '../logs/job-runs.service';
-import { gated } from '../jobs/job-gate';
+import { gated } from '../common/job-gate';
 
 type Json = Record<string, unknown>;
 

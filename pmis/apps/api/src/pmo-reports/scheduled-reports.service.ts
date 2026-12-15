@@ -10,7 +10,7 @@ import { DbService } from '../db/db.service';
 import { applyContext, jobContext } from '../logs/context';
 import { JobRunsService } from '../logs/job-runs.service';
 import { AccessService } from '../access/access.service';
-import { gated } from '../jobs/job-gate';
+import { gated } from '../common/job-gate';
 
 const itemSchema = z.object({
   id: z.string().uuid().optional(),

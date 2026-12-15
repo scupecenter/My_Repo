@@ -4,7 +4,7 @@ import { hostname } from 'node:os';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService, Tx } from '../db/db.service';
 import { applyContext, jobContext } from './context';
-import { gated, type JobRegistryCode } from '../jobs/job-gate';
+import { gated, type JobRegistryCode } from '../common/job-gate';
 
 /** Fallback defaults only: the health settings (9373) govern cadences and are re-read before every cycle. */
 export const ALERT_EVERY_MS = 5 * 60_000;

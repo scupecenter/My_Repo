@@ -5,7 +5,7 @@ import { DbService } from '../db/db.service';
 import { DocumentsService } from '../documents/documents.service';
 import { applyContext, jobContext } from '../logs/context';
 import { JobRunsService } from '../logs/job-runs.service';
-import { gated } from '../jobs/job-gate';
+import { gated } from '../common/job-gate';
 
 /** The limit of one chunk transaction (a chunk normally takes a few seconds). */
 export const IMPORT_CHUNK_TIMEOUT_MS = 120_000;

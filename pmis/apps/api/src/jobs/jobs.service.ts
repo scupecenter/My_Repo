@@ -8,7 +8,7 @@ import { JobRunsService } from '../logs/job-runs.service';
 import { DashboardExtrasService } from '../dashboard/dashboard-extras.service';
 import { AutomationFlowsService } from '../settings/automation-flows.service';
 import { jobHour, onJobHoursChange } from '../schedules/job-hours';
-import { jobEnabled } from './job-gate';
+import { jobEnabled } from '../common/job-gate';
 
 export const JOB_HOUR = 2;
 export const JOB_TIME_ZONE = 'Africa/Tripoli';

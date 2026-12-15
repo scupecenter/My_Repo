@@ -11,7 +11,7 @@ import { DbService } from '../db/db.service';
 import { applyContext, jobContext } from '../logs/context';
 import { MasterExportService } from './master-export.service';
 import { JobRunsService } from '../logs/job-runs.service';
-import { gated } from '../jobs/job-gate';
+import { gated } from '../common/job-gate';
 import {
   CALENDAR_DEFAULTS, buildCalendar, calendarSettingsSchema, nextDue, subscriptionSchema,
   type CalendarItem, type CalendarSettings,

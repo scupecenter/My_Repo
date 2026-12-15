@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { loadConfig } from '../src/config/config';
 import type { DbService } from '../src/db/db.service';
-import { gated, JOB_REGISTRY_CODES, jobEnabled } from '../src/jobs/job-gate';
+import { gated, JOB_REGISTRY_CODES, jobEnabled } from '../src/common/job-gate';
 
 /** Report2 A1/A2 (migration 8040): process role defaults, the complete registry list and the shared gate. Pure checks, no database. */
 const root = join(__dirname, '..', '..', '..');
