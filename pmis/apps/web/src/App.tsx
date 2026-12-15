@@ -174,7 +174,7 @@ function staffRoutes() {
         <Route path="reports/contractors" element={<Navigate to="/companies?tab=ranking" replace />} />
         <Route path="status-updates" element={<StatusUpdates />} />
         <Route path="dashboard" element={<Dashboard />} />
-        <Route path="dashboard/shared/:token" element={<SharedDashboard><Dashboard /></SharedDashboard>} />
+        <Route path="dashboard/shared/:token" element={<SharedDashboard />} />
         <Route path="dashboard/manual-items" element={<ManualItems />} />
         <Route path="sites" element={<Sites />} />
         <Route path="sites/new" element={<NewSite />} />

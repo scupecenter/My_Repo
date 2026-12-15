@@ -12,6 +12,7 @@ vi.mock('@/api/dashboardShares', () => ({
   useShareLinks: () => ({ data: [], isLoading: false }),
 }));
 vi.mock('@/components/Toast', () => ({ useToast: () => vi.fn() }));
+vi.mock('@/pages/Dashboard', () => ({ Dashboard: () => <div data-testid="dashboard-stub" /> }));
 
 import { shareParamsOf, ShareDashboardButton, SharedDashboard } from './DashboardShare';
 
@@ -44,7 +45,7 @@ describe('ShareDashboardButton', () => {
 describe('SharedDashboard', () => {
   const route = (token: string) => (
     <MemoryRouter initialEntries={[`/dashboard/shared/${token}`]}>
-      <Routes><Route path="/dashboard/shared/:token" element={<SharedDashboard><div data-testid="dashboard-stub" /></SharedDashboard>} /></Routes>
+      <Routes><Route path="/dashboard/shared/:token" element={<SharedDashboard />} /></Routes>
     </MemoryRouter>
   );
   beforeEach(() => { resolveMock.mockReset(); });
