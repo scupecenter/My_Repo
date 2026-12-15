@@ -16,12 +16,16 @@ export const useSetAiKey = () => {
     mutationFn: (body) => api.put('/settings/ai/key', { body }), onSettled: () => { void qc.invalidateQueries({ queryKey: ['ai-config'] }); },
   });
 };
+export interface AiTestResult { ok: true; provider: 'local' | 'external'; style: string; model: string; ms: number }
+export const useTestAiConnection = () => useMutation<AiTestResult, ApiError, { provider: 'local' | 'external' }>({
+  mutationFn: (body) => api.post('/settings/ai/test', { body }),
+});
 export const useAiCalls = (enabled: boolean) => useQuery({
   queryKey: ['ai-calls'], enabled, queryFn: () => api.get<{ items: AiCallRow[] }>('/settings/ai/calls'),
 });
 
 /** The citations spec: one record an answer used. */
-export interface AiSource { entity: string; id: string; display: string }
+export interface AiSource { entity: string; id: string; display: string; href?: string }
 /** A feature answer: the call id (the audit row), the draft text and its sources. */
 export interface AiAnswer { id: string; text: string; sources: AiSource[] }
 
@@ -138,6 +142,14 @@ export const useAiRecordOpen = () => useMutation<AiRecordOpenResult, ApiError, {
 export const useAiRecordAggregate = () => useMutation<AiRecordAggregate, ApiError, { kind: AiRecordKind; q?: string }>({
   mutationFn: (body) => api.post('/ai/records/aggregate', { body }),
 });
+/** GET /ai/ask/availability: the independent Ask module is present in this installation. While it is
+ * absent the one Ask entry is not shown at all, so a shown entry never fails with the delegation
+ * 503. Questions themselves go through the one Ask panel and POST /ask (context/history/threads);
+ * there is no parallel POST /ai/ask answer door. */
+export const useAiAskAvailability = () => useQuery({
+  queryKey: ['ai-ask-availability'], staleTime: 30_000,
+  queryFn: () => api.get<{ available: boolean }>('/ai/ask/availability'),
+});
 
 /** AI platform settings (ai.reader.platform, off by default): hierarchy, kill switch, classification,
  * citations, evaluation drift/incidents, orchestrator/tool registry/semantic layer, SEC controls. */
@@ -153,3 +165,13 @@ export const useSetAiPlatform = () => {
 export const useAiPlatformSimulate = () => useMutation<Record<string, unknown>, ApiError, Record<string, unknown>>({
   mutationFn: (body) => api.post('/settings/ai/platform/simulate', { body }),
 });
+
+/** Contract 0.15.9589: save an AI answer as a report (owner only; needs the AI mode read_write), list, delete, export (Markdown or CSV). */
+export interface AiSavedAnswer { id: string; title: string; question: string; answer: string; sources: { entity: string; id: string; display: string }[]; ai_call_id: string | null; created_at: string }
+export const useAiSaveAnswer = () => {
+  const qc = useQueryClient();
+  return useMutation<AiSavedAnswer, ApiError, { title: string; question: string; answer: string; sources: { entity: string; id: string; display: string }[]; ai_call_id?: string | null }>({
+    mutationFn: (body) => api.post('/ai/answers', { body }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['ai-answers'] }); },
+  });
+};

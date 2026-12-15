@@ -429,12 +429,16 @@ export class ContractLifecycleService {
        ORDER BY v.days_to_expiry ASC NULLS LAST, v.contract_ref`);
     const classify = (d: number | null, warn: number) =>
       d === null ? 'ok' : d < 0 ? 'expired' : d <= s.critical_days ? 'critical' : d <= warn ? 'warning' : 'ok';
+    const today = new Date().toISOString().slice(0, 10);
     const items = rows.map((r) => ({
       ...r,
       level: classify(r.days_to_expiry, s.expiry_warn_days),
       renewal_level: classify(r.days_to_renewal, s.renewal_warn_days),
+      // Construction-pack and site-ESG rules, the same math the DB doors apply.
+      overdue: isOverdue(r.end_date, ['closed', 'terminated', 'expired'].includes(r.state), today),
+      expiring_soon: warrantyExpiring(r.end_date, today, s.expiry_warn_days),
     })).filter((r) => level === 'all' || r.level !== 'ok' || r.renewal_level !== 'ok');
-    return { items, settings: { expiry_warn_days: s.expiry_warn_days, renewal_warn_days: s.renewal_warn_days, critical_days: s.critical_days } };
+    return { items, settings: { expiry_warn_days: s.expiry_warn_days, renewal_warn_days: s.renewal_warn_days, critical_days: s.critical_days }, site_esg_labels: SITE_ESG_ASSET_LABELS };
   }
 
   async get(auth: AuthContext, id: string): Promise<Record<string, unknown>> {

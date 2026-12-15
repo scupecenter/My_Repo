@@ -5,7 +5,7 @@ import { usePollMs } from './uiFeatures';
 import { useEffect, useRef } from 'react';
 import type {
   AnnouncementDetail, AnnouncementInput, AnnouncementResponse, AnnouncementSummary, ChannelFeatures, ChannelFeaturesState, Department, DepartmentInput, MessageAttachment, MessageContacts, MessageItem, MessageLinkInput, ChannelThreadRootList, ConnectChannelThreads, ConnectChannelThreadsState, ConnectPins, ConnectPinsState, ConnectAdvanced, ConnectAdvancedState, ConnectSearch, ConnectSearchState, ConnectDrafts, ConnectDraftsState, ConnectExternalChannels, ConnectExternalChannelsState, ExternalChannelGuests, ExternalAcceptResult, ConnectLinkPreviews, ConnectLinkPreviewsState, ConnectPresence, ConnectPresenceState, PresenceRef, MessageSearchPage, MessageThread, MessageThreadSummary,
-  MessagingFeatures, MessagingFeaturesState, MessagingReactions, MessagingReactionsState, Page, PendingAnnouncement, UserDetail, UserRef,
+  MessagingFeatures, MessagingFeaturesState, MessagingReactions, MessagingReactionsState, Page, PendingAnnouncement, TaskProposal, UserDetail, UserRef,
 } from './types';
 
 const LIVE = { 'X-Sham-Live': '1' };
@@ -612,3 +612,101 @@ export function useSetConnectAdvancedSettings() {
     onSettled: () => { void qc.invalidateQueries({ queryKey: ['connect-advanced-settings'] }); },
   });
 }
+
+// ------------------------------------------------------------------ MSG-1 GAP-3 (2895): propose a task from a message
+export const useTaskProposals = (threadId: string, enabled = true) =>
+  useQuery({ queryKey: ['task-proposals', threadId], enabled, queryFn: () => api.get<TaskProposal[]>(`/messages/threads/${threadId}/task-proposals`) });
+
+export const useProposeTask = (threadId: string) => {
+  const qc = useQueryClient();
+  return useMutation<TaskProposal, ApiError, { id: string; title?: string }>({
+    mutationFn: (b) => api.post<TaskProposal>(`/messages/actions/${b.id}/task-proposals`, { body: { title: b.title } }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['task-proposals', threadId] }); },
+  });
+};
+
+export const useWithdrawTaskProposal = (threadId: string) => {
+  const qc = useQueryClient();
+  return useMutation<void, ApiError, string>({
+    mutationFn: (id) => api.post<void>(`/messages/task-proposals/${id}/withdraw`),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['task-proposals', threadId] }); },
+  });
+};
+
+export const useLinkTaskProposal = (threadId: string) => {
+  const qc = useQueryClient();
+  return useMutation<void, ApiError, { id: string; task_id: string }>({
+    mutationFn: (b) => api.post<void>(`/messages/task-proposals/${b.id}/link-task`, { body: { task_id: b.task_id } }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['task-proposals', threadId] }); },
+  });
+};
+
+/**
+ * Connect advanced operational doors (PLATREV-20261213-12/13/15/16/18/19):
+ * moderation queue + appeals + repeat offenders (12), eDiscovery search/export
+ * + DLP scan (13), project/site channel ensure + lifecycle (15), contextual
+ * threads (16), channel analytics (18), message edit history (19). Every door
+ * refuses server-side while its sub-switch (or the master) is off; the client
+ * only carries shapes, no permission decision lives here.
+ */
+export type ConnectAdvancedResult = Record<string, unknown>;
+const advPost = (path: string) => (body: Record<string, unknown>) =>
+  api.post<ConnectAdvancedResult>(path, { body });
+
+export const useConnectAdvancedFeatures = (enabled = true) =>
+  useQuery({ queryKey: ['connect-advanced-features'], enabled, staleTime: 30_000,
+    queryFn: () => api.get<ConnectAdvancedResult>('/connect/advanced/features') });
+
+export function useConnectModeration() {
+  const qc = useQueryClient();
+  const invalidate = () => { void qc.invalidateQueries({ queryKey: ['connect-advanced-reports'] }); };
+  return {
+    reports: (status = 'open') => api.get<ConnectAdvancedResult>('/connect/advanced/reports', { query: { status } }),
+    repeatOffenders: () => api.get<ConnectAdvancedResult>('/connect/advanced/moderation/repeat-offenders'),
+    reportMessage: (id: string, category: string, details?: string) =>
+      advPost(`/connect/advanced/messages/${id}/report`)({ category, details }).then((r) => { invalidate(); return r; }),
+    reportThread: (id: string, category: string, details?: string) =>
+      advPost(`/connect/advanced/threads/${id}/report`)({ category, details }).then((r) => { invalidate(); return r; }),
+    resolve: (id: string, action: 'hide' | 'restore' | 'dismiss' | 'warn' | 'remove' | 'suspend', note?: string) =>
+      advPost(`/connect/advanced/reports/${id}/resolve`)({ action, note }).then((r) => { invalidate(); return r; }),
+    appeal: (id: string, reason: string) =>
+      advPost(`/connect/advanced/reports/${id}/appeal`)({ reason }).then((r) => { invalidate(); return r; }),
+    appealDecide: (id: string, decision: 'upheld' | 'overturned', note?: string) =>
+      advPost(`/connect/advanced/reports/${id}/appeal-decide`)({ decision, note }).then((r) => { invalidate(); return r; }),
+  };
+}
+
+export const connectEdiscovery = {
+  search: (scope: Record<string, unknown>, reason?: string) =>
+    advPost('/connect/advanced/ediscovery/search')({ scope, reason }),
+  export: (scope: Record<string, unknown>, reason?: string) =>
+    advPost('/connect/advanced/ediscovery/export')({ scope, reason }),
+  dlpScan: (messageId: string) => advPost(`/connect/advanced/messages/${messageId}/dlp-scan`)({}),
+};
+
+export const connectProjectChannels = {
+  ensure: (siteId: string, memberIds?: string[]) =>
+    advPost('/connect/advanced/project-channels/ensure')({ site_id: siteId, member_ids: memberIds }),
+  lifecycle: (siteId: string, action: 'sync_members' | 'rename' | 'archive' | 'reopen', extra?: { member_ids?: string[]; name?: string }) =>
+    advPost('/connect/advanced/project-channels/lifecycle')({ site_id: siteId, action, ...extra }),
+};
+
+export const connectContext = {
+  open: (body: Record<string, unknown>) => advPost('/connect/advanced/context/open')(body),
+  threads: (q: Record<string, string | undefined> = {}) =>
+    api.get<ConnectAdvancedResult>('/connect/advanced/context/threads', { query: q }),
+  attach: (threadId: string, body: Record<string, unknown>) =>
+    advPost(`/connect/advanced/threads/${threadId}/context`)(body),
+  list: (threadId: string) => api.get<ConnectAdvancedResult>(`/connect/advanced/threads/${threadId}/context`),
+};
+
+export const connectAnalytics = {
+  overview: (days?: number) => api.get<ConnectAdvancedResult>('/connect/advanced/analytics/overview', { query: { days } }),
+  thread: (threadId: string, days?: number) =>
+    api.get<ConnectAdvancedResult>(`/connect/advanced/threads/${threadId}/analytics`, { query: { days } }),
+};
+
+export const connectEditHistory = {
+  of: (messageId: string) => api.get<ConnectAdvancedResult>(`/connect/advanced/messages/${messageId}/edit-history`),
+  sweep: () => advPost('/connect/advanced/messages/edit-history/sweep')({}),
+};

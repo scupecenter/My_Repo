@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { useMe } from "@/api/hooks";
 import { WHERE_USED } from "./settingsWhereUsed";
-import { SETTINGS_TABS } from "./Settings";
+import { SETTINGS_TABS } from "./settingsTabs";
 
 export interface SettingsHit { tab: string; section: string | null; to: string; haystack: string }
 

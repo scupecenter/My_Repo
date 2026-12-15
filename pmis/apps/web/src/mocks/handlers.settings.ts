@@ -124,6 +124,8 @@ const pmfRecon = () => {
 };
 let fbud: { budgets: { currency: string; lines: { scope: 'site' | 'party'; ref: string; planned: number; note?: string }[] }; version: number } = { budgets: { currency: 'LYD', lines: [] }, version: 1 };
 let perf = { thresholds: structuredClone(PERF_DEFAULT), version: 1 };
+const notificationIntelligence = { enabled: false, fatigue_cap_per_day: 50, collapse_window_minutes: 60, urgent_score_floor: 80, kind_weights: { security_alert: 90, approval_due: 70, task_rejected: 60, no_holder: 65, sla_negative_duration: 75 } as Record<string, number>, role_weights: { admin: 5, member: 0 } as Record<string, number>, deadline_window_hours: 72, deadline_boost: 20, fatigue_cap_by_role: {} as Record<string, number>, smart_send_time_enabled: false, quiet_start_hour: 22, quiet_end_hour: 7, send_step_minutes: 30, max_defer_hours: 12, conflict_notify_owner: false, conflict_dedupe_window_hours: 24, version: 1, updated_at: null as string | null };
+let PC = { enabled: false, version: 1, updated_at: null as string | null, updated_by: null as { id: string; display_name: string; employee_id: string | null } | null };
 let scoreCfg = { weights: { schedule: 25, quality: 25, snags: 10, delays: 10, cost_of_delay: 10, completed_work: 10, compliance: 5, responsiveness: 5 } as Record<string, number>, adjust_bound: 10 as number, delay_ceiling: 30, grace_days: 7, cost_ceiling_pct: 10, version: 1 };
 let scoreAdj: { points: number; reason: string } | null = null;
 // K8 custom factors and K7 frozen months (migrations 1180, 1181)
@@ -144,6 +146,7 @@ const scoreOf = () => {
 };
 /** The files and exports limits (contract 0.15.2771): the setting files.limits; the defaults are the former code values. */
 const FL_RANGES = { company_file_max_mb: { default: 25, min: 1, max: 200 }, media_export_max_items: { default: 1000, min: 10, max: 5000 }, presence_minutes: { default: 5, min: 1, max: 60 }, finance_scan_max_rows: { default: 200, min: 50, max: 5000 } };
+let enginesState = { import: { enabled: true, paste_max_rows: 5000, inbox_enabled: true }, export: { enabled: true, notify_on_done: true, retention_days: 7 }, templates: { enabled: true, render_preview: true, sanitize_html: true }, version: 0, can_edit: true };
 let flState = { company_file_max_mb: 25, media_export_max_items: 1000, presence_minutes: 5, finance_scan_max_rows: 200, version: 0, updated_at: null as string | null, updated_by: null };
 let cmPushKeys = { apns_configured: false, fcm_configured: false, apns_env_configured: false, fcm_env_configured: false, updated_at: null as string | null, can_edit: true }; // 9732 push keys, write-only
 let cmState = { ...structuredClone(CONNECT_MOBILE_SEED), kill_switch: false, offline_enabled: true, offline_conflict_rule: { rule: 'manual_review', autoResolve: false, keepBothVersions: true, notifyOnConflict: true }, bearer_write_enabled: false, max_devices_per_user: 3, push_enabled: true, push_bundle_id: 'app.sham.connect', push_apns_enabled: false, push_fcm_enabled: false, push_apns_sandbox: false, push_apns_team_id: '', push_apns_key_id: '', push_fcm_project_id: '', version: 0, updated_at: null as string | null, updated_by: null as { id: string; display_name: string; employee_id: string | null } | null }; // 9732 Connect Mobile full contract
@@ -828,7 +831,7 @@ const wxDays = (i: number) => Array.from({ length: wxState.days }, (_, k) => {
 let csState = { version: 0, source: 'snapshots', updated_at: null as string | null, updated_by: null as null };
 const csView = () => ({ ...csState });
 /** N-140 Ask (migration 3210, contract 0.15.3210): off by default; the door needs If-Match and a reason, like the API. */
-let askState = { version: 0, enabled: false, tier: 'deterministic' as 'deterministic' | 'local_model', audit_all: true, confirm_query: true, max_question_chars: 2000, daily_questions_per_user: 100, require_citations: true, answer_language: 'auto' as 'auto' | 'ar' | 'en', extensions: { multi_step: { enabled: false, max_steps: 5, pause_after_steps: 0, require_confirm_before_write: true }, compare: { enabled: false, max_items: 4, allow_export: true, delta_threshold_pct: 0 }, report_from_chat: { enabled: false, formats: ['markdown'] as ('markdown' | 'text')[] }, convert: { enabled: false, targets: ['task', 'issue', 'decision'] as ('task' | 'issue' | 'decision')[], duplicate_check: true, default_due_days: 7 }, glossary: { enabled: false, version: 1, custom_terms: [] as { term: string; ar: string; en: string; synonyms?: string[] }[] }, save_share: { enabled: false, allow_share: false, allow_external_share: false, retention_days: 90, share_expiry_days: 30, max_shares_per_chat: 20 }, research: { enabled: false, max_subquestions: 5, require_sources: true, allow_external: false, max_sources: 20 }, writing: { enabled: false, modes: ['draft', 'rewrite', 'summarize', 'translate'] as ('draft' | 'rewrite' | 'summarize' | 'translate')[], max_chars: 20000 }, voice: { enabled: false, input: true, output: true } }, experience: { header: true, command_palette: true, contextual: true, connect: true, reports: true, records: true, tables: true, centres: true, mobile_entry: true, quick_actions: true, feedback: true }, updated_at: null as string | null };
+let askState = { version: 0, enabled: false, tier: 'deterministic' as 'deterministic' | 'local_model', audit_all: true, confirm_query: true, max_question_chars: 2000, daily_questions_per_user: 100, require_citations: true, answer_language: 'auto' as 'auto' | 'ar' | 'en', extensions: { multi_step: { enabled: false, max_steps: 5, pause_after_steps: 0, require_confirm_before_write: true }, compare: { enabled: false, max_items: 4, allow_export: true, delta_threshold_pct: 0 }, report_from_chat: { enabled: false, formats: ['markdown'] as ('markdown' | 'text')[] }, convert: { enabled: false, targets: ['task', 'issue', 'decision'] as ('task' | 'issue' | 'decision')[], duplicate_check: true, default_due_days: 7 }, glossary: { enabled: false, version: 1, custom_terms: [] as { term: string; ar: string; en: string; synonyms?: string[] }[] }, save_share: { enabled: false, allow_share: false, allow_external_share: false, retention_days: 90, share_expiry_days: 30, max_shares_per_chat: 20 }, research: { enabled: false, max_subquestions: 5, require_sources: true, allow_external: false, max_sources: 20 }, writing: { enabled: false, modes: ['draft', 'rewrite', 'summarize', 'translate'] as ('draft' | 'rewrite' | 'summarize' | 'translate')[], max_chars: 20000 }, voice: { enabled: false, input: true, output: true } }, experience: { header: true, command_palette: true, contextual: true, connect: true, reports: true, records: true, tables: true, centres: true, mobile_entry: true, quick_actions: true, feedback: true, visibility: { show: true, position: 'header_end' as const, size: 'md' as const, shortcut: 'ctrl+shift+k' as const, excluded_surfaces: [] as string[] } }, updated_at: null as string | null };
 const askPublic = () => ({ enabled: askState.enabled, tier: askState.tier, confirm_query: askState.confirm_query, max_question_chars: askState.max_question_chars, daily_questions_per_user: askState.daily_questions_per_user, require_citations: askState.require_citations, answer_language: askState.answer_language, extensions: askState.extensions, experience: askState.experience });
 const askView = () => ({ ...askPublic(), audit_all: askState.audit_all, updated_at: askState.updated_at, updated_by: null, version: askState.version, can_edit: isAdmin() });
 let fmState = { version: 0, method: 'mean', updated_at: null as string | null, updated_by: null as null };
@@ -1015,6 +1018,63 @@ const mpaRelView = (r: MpaRel) => { const why = mpaCompat(r); return { ...r, com
 const mpaMe = () => uid(viewer()?.employee_id ?? '9999');
 const mpaExpire = () => { const now = Date.now(); for (const r of mpaReqs) if (r.status === 'open' && Date.parse(r.expires_at) < now) { r.status = 'expired'; r.decided_at = new Date().toISOString(); r.row_version += 1; } };
 
+/** PMO bundle J-3 (contracts 0.15.9680-0.15.9686): the baseline and measurement mock state. */
+interface PmoBaselineEntry { site_id: string; milestone_code: string; baseline_date: string | null }
+interface PmoBaselineCostRow { site_id: string; currency: string; planned_cost: number }
+interface PmoBaselineVersionRow { id: string; version: number; label: string; status: 'draft' | 'approved' | 'superseded'; cut_off_date: string | null; approved_at: string | null; approved_by: string | null; project_id: string | null; entries: PmoBaselineEntry[]; costs: PmoBaselineCostRow[] }
+interface PmoFinancialPeriodRow { id: string; code: string; label: string; start_date: string; end_date: string; currency: string; status: 'open' | 'closed'; created_at: string }
+interface PmoScenarioRefRow { id: string; source_kind: 'funding' | 'capacity' | 'schedule' | 'simulation' | 'monte_carlo' | 'portfolio' | 'roadmap'; source_id: string; created_at: string }
+interface PmoScenarioRow { id: string; code: string; kind: 'funding' | 'capacity' | 'schedule' | 'combined' | 'monte_carlo'; label: string; status: 'draft' | 'active' | 'archived'; refs: PmoScenarioRefRow[]; created_at: string }
+interface PmoPersonRateRow { person_id: string; hourly_rate: number; currency: string; updated_at: string }
+interface PmoCostMatchRow { version_id: string; site_id: string; currency: string; planned_cost: number; actual_invoices: number; actual_labour: number | null; labour_hours: number; labour_cost_complete: boolean; actual_cost: number | null; variance: number | null; period_id: string | null }
+const PB = () => (C() as ReturnType<typeof C> & { pmoBaseline?: {
+  versions: PmoBaselineVersionRow[]; periods: PmoFinancialPeriodRow[]; scenarios: PmoScenarioRow[]; rates: PmoPersonRateRow[]; matches: PmoCostMatchRow[];
+} }).pmoBaseline ??= {
+  versions: [
+    { id: '11111111-1111-4111-8111-111111111111', version: 1, label: 'Baseline Q1 2026', status: 'approved', cut_off_date: '2026-03-01', approved_at: '2026-03-01T09:00:00.000Z', approved_by: 'pm', project_id: null, entries: [{ site_id: '22222222-2222-4222-8222-222222222222', milestone_code: 'MS1', baseline_date: '2026-01-10' }, { site_id: '22222222-2222-4222-8222-222222222222', milestone_code: 'MS2', baseline_date: '2026-02-01' }], costs: [{ site_id: '22222222-2222-4222-8222-222222222222', currency: 'LYD', planned_cost: 100000 }] },
+    { id: '33333333-3333-4333-8333-333333333333', version: 2, label: 'Baseline Q2 2026', status: 'draft', cut_off_date: null, approved_at: null, approved_by: null, project_id: null, entries: [{ site_id: '22222222-2222-4222-8222-222222222222', milestone_code: 'MS1', baseline_date: '2026-01-10' }, { site_id: '22222222-2222-4222-8222-222222222222', milestone_code: 'MS2', baseline_date: '2026-02-01' }], costs: [] },
+  ],
+  periods: [
+    { id: '44444444-4444-4444-8444-444444444444', code: '2026Q1', label: 'Q1 2026', start_date: '2026-01-01', end_date: '2026-03-31', currency: 'LYD', status: 'open', created_at: '2026-01-01T00:00:00.000Z' },
+  ],
+  scenarios: [
+    { id: '55555555-5555-4555-8555-555555555555', code: 'q1-combined', kind: 'combined', label: 'Q1 combined scenario', status: 'active', refs: [{ id: '66666666-6666-4666-8666-666666666666', source_kind: 'funding', source_id: 'fund-1', created_at: '2026-01-05T00:00:00.000Z' }, { id: '77777777-7777-4777-8777-777777777777', source_kind: 'simulation', source_id: 'sim-1', created_at: '2026-01-05T00:00:00.000Z' }], created_at: '2026-01-05T00:00:00.000Z' },
+  ],
+  rates: [
+    { person_id: '88888888-8888-4888-8888-888888888888', hourly_rate: 50, currency: 'LYD', updated_at: '2026-01-05T00:00:00.000Z' },
+  ],
+  matches: [
+    { version_id: '11111111-1111-4111-8111-111111111111', site_id: '22222222-2222-4222-8222-222222222222', currency: 'LYD', planned_cost: 100000, actual_invoices: 40000, actual_labour: null, labour_hours: 0, labour_cost_complete: true, actual_cost: 40000, variance: -60000, period_id: '44444444-4444-4444-8444-444444444444' },
+  ],
+};
+const pbCounters = () => {
+  const s = PB();
+  return {
+    versions: { total: s.versions.length, draft: s.versions.filter((v) => v.status === 'draft').length, approved: s.versions.filter((v) => v.status === 'approved').length, superseded: s.versions.filter((v) => v.status === 'superseded').length },
+    sites_with_approved_baseline: new Set(s.versions.filter((v) => v.status === 'approved').flatMap((v) => v.entries.map((e) => e.site_id))).size,
+    cost_matches: s.matches.length,
+    periods: { total: s.periods.length, open: s.periods.filter((p) => p.status === 'open').length, closed: s.periods.filter((p) => p.status === 'closed').length },
+    scenarios: { total: s.scenarios.length, draft: s.scenarios.filter((x) => x.status === 'draft').length, active: s.scenarios.filter((x) => x.status === 'active').length, archived: s.scenarios.filter((x) => x.status === 'archived').length },
+    scenario_refs: s.scenarios.reduce((n, x) => n + x.refs.length, 0),
+    person_rates: s.rates.length,
+  };
+};
+const pbStatus = () => ({
+  counters: pbCounters(),
+  pmo_baseline_settings: {
+    version: 1,
+    items: [
+      { key: 'pmo_baseline.require_cut_off', value: true, type: 'bool', description: 'A cut-off date is required before approval.' },
+      { key: 'pmo_baseline.require_cost_match', value: true, type: 'bool', description: 'Earned value is not valid until an approved baseline and a matching exist.' },
+      { key: 'pmo_baseline.default_hourly_rate', value: 0, type: 'int', description: 'Default hourly rate in the person currency; 0 means unset.' },
+      { key: 'pmo_baseline.require_approved_weeks', value: true, type: 'bool', description: 'Only approved timesheet weeks feed labour actuals.' },
+      { key: 'pmo_baseline.include_unbillable', value: true, type: 'bool', description: 'Unbillable time counts toward labour actuals.' },
+    ],
+  },
+  can_write: true,
+});
+
+const savedAiAnswers: { id: string; title: string; question: string; answer: string; sources: { entity: string; id: string; display: string }[]; ai_call_id: string | null; created_at: string }[] = [];
 /**
  * PMO bundle J-4 (contracts 0.15.9690-0.15.9699): the PMO-features mock state.
  * The settings document, the live dependency record, and the programmes.
@@ -2179,9 +2239,9 @@ export const settingsHandlers = [
   http.put(`${B}/settings/ai`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     const b = await body<Record<string, unknown> & { reason?: string; features?: Record<string, unknown>; providers?: Record<string, Record<string, unknown>> }>(request);
-    const known = ['access', 'provider', 'providers', 'external_allowed', 'fallback', 'features', 'per_user_daily', 'global_daily', 'keep_text', 'redact', 'retention_days', 'reason'];
+    const known = ['access', 'provider', 'providers', 'external_allowed', 'fallback', 'features', 'per_user_daily', 'global_daily', 'keep_text', 'redact', 'retention_days', 'ask', 'governance', 'reason'];
     const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !known.includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
-    const FEATS = ['draft_text', 'summarize', 'nl_search', 'data_quality', 'doc_reading'];
+    const FEATS = ['draft_text', 'summarize', 'nl_search', 'data_quality', 'doc_reading', 'ask'];
     const provBad = (kind: string, p: Record<string, unknown> | undefined) => !p || typeof p !== 'object' || Object.keys(p).some((k) => !['endpoint_url', 'models', 'default_model', 'timeout_ms'].includes(k))
       || typeof p.endpoint_url !== 'string' || String(p.endpoint_url).length > 200
       || (String(p.endpoint_url) !== '' && !/^https?:\/\/\S+$/.test(String(p.endpoint_url)))
@@ -2205,8 +2265,8 @@ export const settingsHandlers = [
     const p = ver(request, aiConfig().version); if (p) return p;
     if (!stepUpValid()) return stepUp();
     const cur = aiConfig();
-    const next = { access: b.access, provider: b.provider, providers: b.providers, external_allowed: b.external_allowed, fallback: b.fallback, features: b.features, per_user_daily: b.per_user_daily, global_daily: b.global_daily, keep_text: b.keep_text, redact: b.redact, retention_days: b.retention_days };
-    if (JSON.stringify(next) === JSON.stringify({ access: cur.access, provider: cur.provider, providers: cur.providers, external_allowed: cur.external_allowed, fallback: cur.fallback, features: cur.features, per_user_daily: cur.per_user_daily, global_daily: cur.global_daily, keep_text: cur.keep_text, redact: cur.redact, retention_days: cur.retention_days })) return problem(409, 'invalid_transition', 'This is already the AI configuration.');
+    const next = { access: b.access, provider: b.provider, providers: b.providers, external_allowed: b.external_allowed, fallback: b.fallback, features: b.features, per_user_daily: b.per_user_daily, global_daily: b.global_daily, keep_text: b.keep_text, redact: b.redact, retention_days: b.retention_days, ask: b.ask ?? cur.ask, governance: b.governance ?? cur.governance };
+    if (JSON.stringify(next) === JSON.stringify({ access: cur.access, provider: cur.provider, providers: cur.providers, external_allowed: cur.external_allowed, fallback: cur.fallback, features: cur.features, per_user_daily: cur.per_user_daily, global_daily: cur.global_daily, keep_text: cur.keep_text, redact: cur.redact, retention_days: cur.retention_days, ask: cur.ask })) return problem(409, 'invalid_transition', 'This is already the AI configuration.');
     const v = viewer()!;
     Object.assign(cur, next, { version: cur.version + 1, updated_at: new Date().toISOString(), updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id ?? null } });
     save();
@@ -2413,6 +2473,28 @@ export const settingsHandlers = [
     const rec = { id: `a1000000-0000-4000-8000-${String(aiCalls().length + 1).padStart(12, '0')}`, feature: 'summarize', provider: c.provider, model: c.providers[c.provider].default_model || 'mock-model', status: 'ok', error_code: null, request_bytes: 80, response_bytes: text.length, created_at: now, finished_at: now, user: null, prompt_text: null, response_text: c.keep_text ? text : null };
     aiCalls().push(rec);
     return HttpResponse.json({ id: rec.id, text, sources: [{ entity: 'site', id: m.id, display: `${m.code} ${m.name}` }] });
+  }),
+  // ------------------------------------------------------------------ 0.15.9589: saved AI answers (owner only; the AI mode must be read_write)
+  http.post(`${B}/ai/answers`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (aiConfig().access !== 'read_write') return problem(403, 'action_forbidden', 'AI write access is off.');
+    const b = (await request.json()) as { title?: string; question?: string; answer?: string; sources?: { entity: string; id: string; display: string }[]; ai_call_id?: string | null };
+    if (!b.title?.trim() || !b.question?.trim() || !b.answer?.trim()) return problem(422, 'validation_failed', 'The request is not valid.');
+    const row = { id: `b2000000-0000-4000-8000-${String(savedAiAnswers.length + 1).padStart(12, '0')}`, title: b.title.trim(), question: b.question.trim(), answer: b.answer, sources: b.sources ?? [], ai_call_id: b.ai_call_id ?? null, created_at: new Date().toISOString() };
+    savedAiAnswers.unshift(row);
+    return HttpResponse.json(row);
+  }),
+  http.get(`${B}/ai/answers`, () => {
+    const g = guard(); if (g) return g;
+    if (aiConfig().access !== 'read_write') return problem(403, 'action_forbidden', 'AI write access is off.');
+    return HttpResponse.json({ total: savedAiAnswers.length, items: savedAiAnswers });
+  }),
+  http.delete(`${B}/ai/answers/:id`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const i = savedAiAnswers.findIndex((x) => x.id === params.id);
+    if (i < 0) return problem(404, 'not_found', 'The resource does not exist or is not visible to you.');
+    savedAiAnswers.splice(i, 1);
+    return new HttpResponse(null, { status: 204 });
   }),
   // ------------------------------------------------------------------ 0.15.595: resource capacity planning (settings and the weekly plan). The mock plan puts 2 tasks per effort entry in week 2 of region 1.
   http.get(`${B}/settings/capacity-plan`, () => { const g = guard(); if (g) return g; const j = { ...capacityPlan(), can_edit: isAdmin() }; return HttpResponse.json(j, tag(j.version)); }),
@@ -3182,6 +3264,24 @@ export const settingsHandlers = [
     if (errs.length) return fields(...errs);
     flState = { ...flState, company_file_max_mb: b.company_file_max_mb as number, media_export_max_items: b.media_export_max_items as number, presence_minutes: b.presence_minutes as number, finance_scan_max_rows: b.finance_scan_max_rows as number, version: flState.version + 1, updated_at: new Date().toISOString() };
     return HttpResponse.json({ ...flState, ranges: FL_RANGES, environment: flEnv }, tag(flState.version));
+  }),
+  // ------------------------------------------------------------------ unified engines settings (contract 0.15.10900)
+  http.get(`${B}/engines/settings`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(enginesState, tag(enginesState.version)); }),
+  http.put(`${B}/engines/settings`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, enginesState.version); if (p) return p;
+    const b = (await request.json()) as { import?: Record<string, unknown>; export?: Record<string, unknown>; templates?: Record<string, unknown>; reason?: string };
+    const errs: { path: string; code: string }[] = [];
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    const bool = (path: string, v: unknown) => { if (typeof v !== 'boolean') errs.push({ path, code: 'invalid' }); };
+    const int = (path: string, v: unknown, min: number, max: number) => { if (!Number.isInteger(v) || (v as number) < min || (v as number) > max) errs.push({ path, code: 'invalid' }); };
+    bool('/import/enabled', b.import?.enabled); bool('/import/inbox_enabled', b.import?.inbox_enabled); int('/import/paste_max_rows', b.import?.paste_max_rows, 1, 50000);
+    bool('/export/enabled', b.export?.enabled); bool('/export/notify_on_done', b.export?.notify_on_done); int('/export/retention_days', b.export?.retention_days, 1, 90);
+    bool('/templates/enabled', b.templates?.enabled); bool('/templates/render_preview', b.templates?.render_preview); bool('/templates/sanitize_html', b.templates?.sanitize_html);
+    if (errs.length) return fields(...errs);
+    enginesState = { import: b.import as typeof enginesState.import, export: b.export as typeof enginesState.export, templates: b.templates as typeof enginesState.templates, version: enginesState.version + 1, can_edit: true };
+    return HttpResponse.json(enginesState, tag(enginesState.version));
   }),
   // ------------------------------------------------------------------ settings lists and inheritance (contract 0.15.9152, P-18)
   http.get(`${B}/settings/scoped`, ({ request }) => {
@@ -3979,6 +4079,11 @@ export const settingsHandlers = [
           else if (k === 'equipment_interval_months') { if (!Number.isInteger(o[k]) || (o[k] as number) < 1 || (o[k] as number) > 120) errs.push({ path: `${path}/${k}`, code: 'out_of_range' }); }
           else if (typeof o[k] !== 'boolean') errs.push({ path: `${path}/${k}`, code: 'invalid' });
         }
+      } else if (name === 'comment_engine') {
+        for (const k of Object.keys(o)) {
+          if (k !== 'enabled') errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+          else if (typeof o[k] !== 'boolean') errs.push({ path: `${path}/${k}`, code: 'invalid' });
+        }
       } else if (name === 'field_registers') {
         for (const k of Object.keys(o)) if (k !== 'keys') errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
         const ks = o.keys;
@@ -4060,6 +4165,26 @@ export const settingsHandlers = [
         const rng: Record<string, [number, number]> = { expiry_warn_days: [1, 365], renewal_warn_days: [1, 365], critical_days: [0, 90], amendment_approval_levels: [1, 3] };
         for (const [key, [lo, hi]] of Object.entries(rng)) if (o[key] !== undefined && (!Number.isInteger(o[key]) || (o[key] as number) < lo || (o[key] as number) > hi)) errs.push({ path: `${path}/${key}`, code: 'out_of_range' });
         if (o.default_currency !== undefined && (typeof o.default_currency !== 'string' || !/^[A-Z]{3}$/.test(o.default_currency))) errs.push({ path: `${path}/default_currency`, code: 'invalid' });
+      } else if (name === 'quality_capa') {
+        // 0.15.11990: quality failure -> NCR -> CAPA settings (ui.features section quality_capa, seed in uiFeatures.ts).
+        const keys = ['enabled', 'ncr_severities', 'sla_days', 'critical_blocks_acceptance', 'independent_reviewer', 'effectiveness_days', 'recheck_required', 'overdue_escalation_days', 'recurrence_escalation_count', 'ai_draft_enabled', 'initiation'];
+        for (const key of Object.keys(o)) if (!keys.includes(key)) errs.push({ path: `${path}/${key}`, code: 'unknown_key' });
+        for (const key of ['enabled', 'critical_blocks_acceptance', 'independent_reviewer', 'recheck_required', 'ai_draft_enabled']) if (o[key] !== undefined && typeof o[key] !== 'boolean') errs.push({ path: `${path}/${key}`, code: 'invalid' });
+        if (o.ncr_severities !== undefined && (!Array.isArray(o.ncr_severities) || o.ncr_severities.some((x) => typeof x !== 'string' || !x.trim()))) errs.push({ path: `${path}/ncr_severities`, code: 'invalid' });
+        const sla = o.sla_days as Record<string, unknown> | undefined;
+        if (sla !== undefined && (typeof sla !== 'object' || sla === null || Array.isArray(sla) || Object.values(sla).some((v) => !Number.isInteger(v) || (v as number) < 0 || (v as number) > 3650))) errs.push({ path: `${path}/sla_days`, code: 'invalid' });
+        const rng: Record<string, [number, number]> = { effectiveness_days: [0, 3650], overdue_escalation_days: [0, 3650], recurrence_escalation_count: [1, 100] };
+        for (const [key, [lo, hi]] of Object.entries(rng)) if (o[key] !== undefined && (!Number.isInteger(o[key]) || (o[key] as number) < lo || (o[key] as number) > hi)) errs.push({ path: `${path}/${key}`, code: 'out_of_range' });
+        const ini = o.initiation as Record<string, unknown> | undefined;
+        if (ini !== undefined) {
+          if (typeof ini !== 'object' || ini === null || Array.isArray(ini)) errs.push({ path: `${path}/initiation`, code: 'invalid' });
+          else {
+            const ikeys = ['enabled', 'plan_required', 'min_acceptance_criteria', 'min_qc_checkpoints', 'require_measurable_criteria', 'require_independent_effectiveness_reviewer', 'ai_draft_enabled', 'notify_on_blocked'];
+            for (const key of Object.keys(ini)) if (!ikeys.includes(key)) errs.push({ path: `${path}/initiation/${key}`, code: 'unknown_key' });
+            for (const key of ['enabled', 'plan_required', 'require_measurable_criteria', 'require_independent_effectiveness_reviewer', 'ai_draft_enabled', 'notify_on_blocked']) if (ini[key] !== undefined && typeof ini[key] !== 'boolean') errs.push({ path: `${path}/initiation/${key}`, code: 'invalid' });
+            for (const key of ['min_acceptance_criteria', 'min_qc_checkpoints']) if (ini[key] !== undefined && (!Number.isInteger(ini[key]) || (ini[key] as number) < 0 || (ini[key] as number) > 100)) errs.push({ path: `${path}/initiation/${key}`, code: 'out_of_range' });
+          }
+        }
       } else errs.push({ path, code: 'unknown_key' });
     }
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
@@ -4635,6 +4760,11 @@ export const settingsHandlers = [
 
 
   // ------------------------------------------------------------------ notification policy
+  // sealed dormant SMTP/VAPID store (migration 12225): OFF by default, secret write-only, never activates
+  http.get(`${B}/admin/mail/transport`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ channel: 'smtp', enabled: false, config: {}, has_secret: false, version: 1, updated_at: null, effective_enabled: false, activation_gate: 'server_environment' }); }),
+  http.put(`${B}/admin/mail/transport`, async ({ request }) => { const g = needAdmin(); if (g) return g; const b = await request.json() as Record<string, unknown>; return HttpResponse.json({ channel: 'smtp', enabled: b.enabled === true, config: b.config ?? {}, has_secret: typeof b.secret === 'string', version: 2, updated_at: null, effective_enabled: false, activation_gate: 'server_environment' }); }),
+  http.get(`${B}/admin/web-push/transport`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ channel: 'vapid', enabled: false, config: {}, has_secret: false, version: 1, updated_at: null, effective_enabled: false, activation_gate: 'server_environment' }); }),
+  http.put(`${B}/admin/web-push/transport`, async ({ request }) => { const g = needAdmin(); if (g) return g; const b = await request.json() as Record<string, unknown>; return HttpResponse.json({ channel: 'vapid', enabled: b.enabled === true, config: b.config ?? {}, has_secret: typeof b.secret === 'string', version: 2, updated_at: null, effective_enabled: false, activation_gate: 'server_environment' }); }),
   http.get(`${B}/settings/notification-policy/catalogue`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ items: CATALOGUE }); }),
   http.get(`${B}/settings/notification-policy`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(C().policy, tag(C().policy.version)); }),
   http.put(`${B}/settings/notification-policy`, async ({ request }) => {
@@ -4654,8 +4784,34 @@ export const settingsHandlers = [
     return HttpResponse.json(C().policy, tag(C().policy.version));
   }),
 
+  // Migration 0543: partial credit for in-progress tasks, off by default (M9: the GET handler was missing).
+  http.get(`${B}/settings/partial-credit`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(PC, tag(PC.version)); }),
+  http.put(`${B}/settings/partial-credit`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const p = ver(request, PC.version); if (p) return p;
+    const b = await body<{ enabled?: unknown; reason?: string }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    if (typeof b.enabled !== 'boolean') return fields({ path: '/enabled', code: 'required' });
+    PC = { enabled: b.enabled, version: PC.version + 1, updated_at: new Date().toISOString(), updated_by: me() };
+    save();
+    return HttpResponse.json(PC, tag(PC.version));
+  }),
+
   // ENG-24 (0.15.3030): the unified notifications switch, off by default (in memory, reset with the module).
-  http.get(`${B}/settings/notifications-module`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(C().notificationsModule, tag(C().notificationsModule.version)); }),
+    http.get(`${B}/settings/notification-intelligence`, () => { const g = guard(); if (g) return g; const j = { ...notificationIntelligence, can_edit: isAdmin(), items: [], fatigue: null }; return HttpResponse.json(j, tag(j.version)); }),
+  http.put(`${B}/settings/notification-intelligence`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ enabled?: boolean; fatigue_cap_per_day?: number; collapse_window_minutes?: number; urgent_score_floor?: number; kind_weights?: Record<string, number>; reason?: string }>(request);
+    if (typeof b.enabled !== 'boolean' || !Number.isInteger(b.fatigue_cap_per_day) || (b.reason ?? '').trim().length < 3) return fields({ path: '/enabled', code: 'invalid' });
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, notificationIntelligence.version); if (p) return p;
+    if (!stepUpValid()) return stepUp();
+    Object.assign(notificationIntelligence, { enabled: b.enabled, fatigue_cap_per_day: b.fatigue_cap_per_day, collapse_window_minutes: b.collapse_window_minutes, urgent_score_floor: b.urgent_score_floor, kind_weights: b.kind_weights ?? {}, version: notificationIntelligence.version + 1, updated_at: new Date().toISOString() });
+    save();
+    const j = { ...notificationIntelligence, can_edit: isAdmin(), items: [], fatigue: null };
+    return HttpResponse.json(j, tag(j.version));
+  }),
+http.get(`${B}/settings/notifications-module`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(C().notificationsModule, tag(C().notificationsModule.version)); }),
   http.put(`${B}/settings/notifications-module`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     const cur = C().notificationsModule, p = ver(request, cur.version); if (p) return p;
@@ -4682,7 +4838,7 @@ export const settingsHandlers = [
     if (!int(b.audit_log_days, 365, 3650)) errs.push({ path: '/audit_log_days', code: 'below_minimum' });
     if (String(b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     if (errs.length) return fields(...errs);
-    const reduced = (b.system_log_days as number) < cur.system_log_days || (b.security_log_days as number) < cur.security_log_days || (b.audit_log_days as number) < cur.audit_log_days;
+    const reduced = (b.system_log_days as number) < cur.system_log_days || (b.security_log_days as number) < cur.security_log_days || (b.audit_log_days as number) < (cur.audit_log_days ?? 365);
     if (reduced && !stepUpValid()) return stepUp();
     C().retention = { ...cur, system_log_days: b.system_log_days as number, security_log_days: b.security_log_days as number, audit_log_days: b.audit_log_days as number, version: cur.version + 1, updated_by: me() };
     if (reduced) db().notifications.unshift({ id: crypto.randomUUID(), kind: 'system', title: 'Mandatory alert: log retention was reduced', created_at: new Date().toISOString(), read_at: null, link: '/admin/settings/retention' } as never);
@@ -4879,6 +5035,185 @@ export const settingsHandlers = [
     C().sessions = C().sessions.filter((x) => !rows.includes(x)); save();
     return HttpResponse.json({ user: ref(rows[0]?.emp ?? '1001'), revoked_count: rows.length });
   }),
+  // ------------------------------------------------------------------ pmo baseline (PMO bundle J-3, contracts 0.15.9680-0.15.9686)
+  http.get(`${B}/pmo-baseline/status`, () => { const g = guard(); if (g) return g; return HttpResponse.json(pbStatus()); }),
+  http.get(`${B}/pmo-baseline/versions`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ versions: [...PB().versions].reverse() }); }),
+  http.get(`${B}/pmo-baseline/versions/:id`, ({ params }) => { const g = guard(); if (g) return g; const v = PB().versions.find((x) => x.id === params.id); if (!v) return problem(404, 'not_found', 'Baseline version not found'); return HttpResponse.json(v); }),
+  http.post(`${B}/pmo-baseline/versions/draft`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ label?: string; reason?: string; cut_off_date?: string | null; project_id?: string | null; seed?: string }>(request);
+    if ((b.label ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A label of at least 3 characters is required');
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required');
+    const s = PB();
+    const approved = [...s.versions].reverse().find((v) => v.status === 'approved');
+    const v: PmoBaselineVersionRow = { id: crypto.randomUUID(), version: Math.max(...s.versions.map((x) => x.version)) + 1, label: b.label ?? '', status: 'draft', cut_off_date: b.cut_off_date ?? null, approved_at: null, approved_by: null, project_id: b.project_id ?? null, entries: b.seed === 'proposal' ? [] : (approved?.entries.map((e) => ({ ...e })) ?? []), costs: [] };
+    s.versions.push(v);
+    return HttpResponse.json(v, { status: 201 });
+  }),
+  http.post(`${B}/pmo-baseline/versions/:id/entries`, async ({ request, params }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ site_id?: string; milestone_code?: string; baseline_date?: string | null; reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required');
+    const s = PB();
+    const v = s.versions.find((x) => x.id === params.id);
+    if (!v) return problem(404, 'not_found', 'Baseline version not found');
+    if (v.status !== 'draft') return problem(422, 'validation_failed', 'Only a draft version can be edited');
+    const code = b.milestone_code ?? 'MS1';
+    if (b.baseline_date) {
+      const prev = v.entries.filter((e) => e.site_id === b.site_id && e.baseline_date !== null && e.milestone_code < code).sort((x, y) => y.milestone_code.localeCompare(x.milestone_code))[0];
+      if (prev && prev.baseline_date !== null && b.baseline_date < prev.baseline_date) return problem(422, 'validation_failed', 'A milestone date must not be earlier than the previous milestone date.');
+    }
+    v.entries = v.entries.filter((e) => !(e.site_id === b.site_id && e.milestone_code === code));
+    v.entries.push({ site_id: b.site_id ?? '', milestone_code: code, baseline_date: b.baseline_date ?? null });
+    return HttpResponse.json(v);
+  }),
+  http.post(`${B}/pmo-baseline/versions/:id/approve`, async ({ request, params }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ reason?: string; cut_off_date?: string | null }>(request);
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required');
+    const s = PB();
+    const v = s.versions.find((x) => x.id === params.id);
+    if (!v) return problem(404, 'not_found', 'Baseline version not found');
+    if (v.status !== 'draft') return problem(422, 'validation_failed', 'Only a draft version can be approved');
+    const cut = b.cut_off_date ?? v.cut_off_date;
+    if (!cut) return problem(422, 'validation_failed', 'A cut-off date is required before approval.');
+    if (v.entries.length === 0) return problem(422, 'validation_failed', 'A baseline version with no entries cannot be approved.');
+    for (const o of s.versions) if (o.status === 'approved') o.status = 'superseded';
+    v.status = 'approved'; v.cut_off_date = cut; v.approved_at = new Date().toISOString(); v.approved_by = 'pm';
+    return HttpResponse.json(v);
+  }),
+  http.post(`${B}/pmo-baseline/versions/:id/costs`, async ({ request, params }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ site_id?: string; currency?: string; planned_cost?: number; reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required');
+    const s = PB();
+    const v = s.versions.find((x) => x.id === params.id);
+    if (!v) return problem(404, 'not_found', 'Baseline version not found');
+    if (v.status !== 'draft') return problem(422, 'validation_failed', 'Only a draft version can be edited');
+    v.costs = v.costs.filter((c) => !(c.site_id === b.site_id && c.currency === b.currency));
+    v.costs.push({ site_id: b.site_id ?? '', currency: b.currency ?? 'LYD', planned_cost: b.planned_cost ?? 0 });
+    return HttpResponse.json(v);
+  }),
+  http.post(`${B}/pmo-baseline/versions/:id/match-costs`, async ({ request, params }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required');
+    const s = PB();
+    const v = s.versions.find((x) => x.id === params.id);
+    if (!v) return problem(404, 'not_found', 'Baseline version not found');
+    if (v.status !== 'approved') return problem(422, 'validation_failed', 'Only an approved version can be matched');
+    if (!v.cut_off_date) return problem(422, 'validation_failed', 'The version has no cut-off date, so there is no data date to match against.');
+    let matched = 0;
+    for (const c of v.costs) {
+      const period = s.periods.find((p) => p.currency === c.currency && p.start_date <= v.cut_off_date! && v.cut_off_date! <= p.end_date && p.status === 'open');
+      const existing = s.matches.find((m) => m.version_id === v.id && m.site_id === c.site_id && m.currency === c.currency);
+      const row: PmoCostMatchRow = existing ?? { version_id: v.id, site_id: c.site_id, currency: c.currency, planned_cost: c.planned_cost, actual_invoices: 0, actual_labour: null, labour_hours: 0, labour_cost_complete: true, actual_cost: 0, variance: 0, period_id: null };
+      row.planned_cost = c.planned_cost; row.period_id = period?.id ?? null; row.actual_cost = row.actual_invoices + (row.actual_labour ?? 0); row.variance = row.actual_cost - row.planned_cost;
+      if (!existing) s.matches.push(row);
+      matched += 1;
+    }
+    return HttpResponse.json({ version_id: v.id, cut_off_date: v.cut_off_date, matched });
+  }),
+  http.get(`${B}/pmo-baseline/evm/:site_id`, ({ params }) => { const g = guard(); if (g) return g; return HttpResponse.json({ site_id: String(params.site_id), status: 'valid', reasons: [], warnings: [], baseline_version_id: '11111111-1111-4111-8111-111111111111', cut_off_date: '2026-03-01', period_id: '44444444-4444-4444-8444-444444444444', currency: 'LYD', planned: 100000, earned: 50000, actual: 40000, cpi: 1.25, spi: 1, eac: 80000, vac: 20000, progress_pct: 50, as_of: '2026-03-01', currencies: [{ currency: 'LYD', planned: 100000, earned: 50000, actual: 40000, cpi: 1.25, spi: 1, eac: 80000, vac: 20000 }] }); }),
+  http.get(`${B}/pmo-baseline/evm/:site_id/availability`, ({ params }) => { const g = guard(); if (g) return g; return HttpResponse.json({ site_id: String(params.site_id), available: true, reasons: [], warnings: [] }); }),
+  http.get(`${B}/pmo-baseline/progress/:site_id`, ({ params }) => { const g = guard(); if (g) return g; return HttpResponse.json({ site_id: String(params.site_id), total: 2, done: 1, progress_pct: 50, as_of: '2026-03-01' }); }),
+  http.get(`${B}/pmo-baseline/actuals/:site_id`, ({ params }) => { const g = guard(); if (g) return g; return HttpResponse.json({ site_id: String(params.site_id), completion_pct: 50, tasks_total: 2, tasks_done: 1, hours_total: 2, hours_without_rate: 0, labour_by_currency: [{ currency: 'LYD', hours: 2, cost: 100 }], default_rate_hours: 0, default_rate_cost: null, cost_available: true, weeks_approved: 1, weeks_submitted_not_approved: 0, tasks: [], as_of: '2026-03-01' }); }),
+  http.get(`${B}/pmo-baseline/periods`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ periods: [...PB().periods] }); }),
+  http.get(`${B}/pmo-baseline/periods/match`, ({ request }) => { const g = guard(); if (g) return g; const u = new URL(request.url); const date = u.searchParams.get('date') ?? ''; const currency = u.searchParams.get('currency') ?? ''; const p = PB().periods.find((x) => x.currency === currency && x.start_date <= date && date <= x.end_date); return HttpResponse.json({ period: p ?? null }); }),
+  http.post(`${B}/pmo-baseline/periods`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ code?: string; label?: string; start_date?: string; end_date?: string; currency?: string; reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required');
+    if (!/^[A-Z0-9][A-Z0-9_-]{0,39}$/.test(b.code ?? '')) return problem(422, 'validation_failed', 'The period code must start with a letter or digit and use only capitals, digits, dash and underscore');
+    const s = PB();
+    if (s.periods.some((p) => p.code === b.code)) return problem(422, 'validation_failed', 'The period code is already in use');
+    if (s.periods.some((p) => p.currency === b.currency && (b.start_date ?? '') <= p.end_date && (b.end_date ?? '') >= p.start_date)) return problem(422, 'validation_failed', 'The period overlaps an existing period for the same currency');
+    const row: PmoFinancialPeriodRow = { id: crypto.randomUUID(), code: b.code ?? '', label: b.label ?? '', start_date: b.start_date ?? '', end_date: b.end_date ?? '', currency: b.currency ?? 'LYD', status: 'open', created_at: new Date().toISOString() };
+    s.periods.push(row);
+    return HttpResponse.json(row, { status: 201 });
+  }),
+  http.post(`${B}/pmo-baseline/periods/:id/close`, async ({ request, params }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required');
+    const s = PB();
+    const p = s.periods.find((x) => x.id === params.id);
+    if (!p) return problem(404, 'not_found', 'Financial period not found');
+    if (p.status !== 'open') return problem(422, 'validation_failed', 'Only an open period can be closed');
+    p.status = 'closed';
+    return HttpResponse.json(p);
+  }),
+  http.post(`${B}/pmo-baseline/person-rates`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ person_id?: string; hourly_rate?: number; currency?: string; reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required');
+    const s = PB();
+    const row: PmoPersonRateRow = { person_id: b.person_id ?? '', hourly_rate: b.hourly_rate ?? 0, currency: b.currency ?? 'LYD', updated_at: new Date().toISOString() };
+    s.rates = s.rates.filter((r) => r.person_id !== row.person_id);
+    s.rates.push(row);
+    return HttpResponse.json(row);
+  }),
+  http.get(`${B}/pmo-baseline/scenarios`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ scenarios: [...PB().scenarios] }); }),
+  http.get(`${B}/pmo-baseline/scenarios/:id`, ({ params }) => { const g = guard(); if (g) return g; const x = PB().scenarios.find((s) => s.id === params.id); if (!x) return problem(404, 'not_found', 'Scenario not found'); return HttpResponse.json(x); }),
+  http.post(`${B}/pmo-baseline/scenarios`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ code?: string; kind?: string; label?: string; reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required');
+    if (!/^[a-z0-9][a-z0-9_-]{0,39}$/.test(b.code ?? '')) return problem(422, 'validation_failed', 'The scenario code must start with a lowercase letter or digit and use only lowercase, digits, dash and underscore');
+    const s = PB();
+    if (s.scenarios.some((x) => x.code === b.code)) return problem(422, 'validation_failed', 'The scenario code is already in use');
+    const row: PmoScenarioRow = { id: crypto.randomUUID(), code: b.code ?? '', kind: (b.kind ?? 'combined') as PmoScenarioRow['kind'], label: b.label ?? '', status: 'draft', refs: [], created_at: new Date().toISOString() };
+    s.scenarios.push(row);
+    return HttpResponse.json(row, { status: 201 });
+  }),
+  http.post(`${B}/pmo-baseline/scenarios/:id/links`, async ({ request, params }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ source_kind?: string; source_id?: string; reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required');
+    const s = PB();
+    const x = s.scenarios.find((v) => v.id === params.id);
+    if (!x) return problem(404, 'not_found', 'Scenario not found');
+    if (x.status === 'archived') return problem(422, 'validation_failed', 'An archived scenario cannot be linked');
+    if (x.refs.some((r) => r.source_kind === b.source_kind && r.source_id === b.source_id)) return problem(422, 'validation_failed', 'The scenario already links this source');
+    x.refs.push({ id: crypto.randomUUID(), source_kind: (b.source_kind ?? 'funding') as PmoScenarioRefRow['source_kind'], source_id: b.source_id ?? '', created_at: new Date().toISOString() });
+    return HttpResponse.json(x);
+  }),
+  http.post(`${B}/pmo-baseline/scenarios/:id/status`, async ({ request, params }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ status?: string; reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required');
+    const s = PB();
+    const x = s.scenarios.find((v) => v.id === params.id);
+    if (!x) return problem(404, 'not_found', 'Scenario not found');
+    const next = b.status ?? x.status;
+    if (next === 'archived' && x.status !== 'active') return problem(422, 'validation_failed', 'Only an active scenario can be archived');
+    if (next === 'active' && x.status !== 'draft') return problem(422, 'validation_failed', 'Only a draft scenario can be activated');
+    x.status = next as PmoScenarioRow['status'];
+    return HttpResponse.json(x);
+  }),
+  http.get(`${B}/pmo-baseline/evm/settings`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ settings: { enabled: false, currency: 'USD', variance_threshold_pct: 10, variance_threshold_amount: 0, require_variance_narrative: true, eac_method: 'cpi_spi', forecast_methods: ['cpi', 'cpi_spi', 'budget_rate', 'bottom_up'] }, version: 1, updated_at: null }); }),
+  http.post(`${B}/pmo-baseline/evm/settings`, async ({ request }) => { const g = needAdmin(); if (g) return g; const b = await body<{ settings?: object; reason?: string; version?: number }>(request); if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required'); return HttpResponse.json({ settings: b.settings, version: (b.version ?? 1) + 1, updated_at: new Date().toISOString() }); }),
+  http.post(`${B}/pmo-baseline/evm-records/:kind`, async ({ params, request }) => { const g = needAdmin(); if (g) return g; const b = await body<{ reason?: string }>(request); if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required'); return HttpResponse.json({ kind: String(params.kind), saved: true }); }),
+  http.get(`${B}/pmo-baseline/plc-budget/budgets`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: [] }); }),
+  http.post(`${B}/pmo-baseline/plc-budget/assess`, async () => { const g = guard(); if (g) return g; return HttpResponse.json({ writes: false }); }),
+  http.post(`${B}/pmo-baseline/procurement-match/assess`, async () => { const g = guard(); if (g) return g; return HttpResponse.json({ writes: false }); }),
+  http.post(`${B}/pmo-baseline/plc-budget/budgets`, async () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ id: crypto.randomUUID() }, { status: 201 }); }),
+  http.post(`${B}/pmo-baseline/plc-budget/budgets/:id/drawdown`, async ({ params }) => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ id: params.id }); }),
+  http.post(`${B}/pmo-baseline/plc-governance/layer`, async () => { const g = guard(); if (g) return g; return HttpResponse.json({ layer: null }); }),
+  http.get(`${B}/pmo-baseline/counters`, () => { const g = guard(); if (g) return g; return HttpResponse.json(pbCounters()); }),
+  http.post(`${B}/pmo-baseline/rollup`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const b = await body<{ project_ids?: string[] | null }>(request);
+    const s = PB();
+    const ids = b.project_ids ?? null;
+    const projects = (ids ?? [null]).map((pid) => {
+      const versions = s.versions.filter((v) => v.project_id === pid);
+      const sites = [...new Set(versions.flatMap((v) => v.entries.map((e) => e.site_id)))];
+      return { project_id: pid, versions: versions.length, sites: sites.length, sites_with_approved_baseline: sites.length, evm_valid: 0, evm_unavailable: 0, planned_cost: 0, actual_cost: 0 };
+    });
+    return HttpResponse.json({ projects, j1_pending: true, totals: { projects: projects.length, sites: projects.reduce((n, p) => n + p.sites, 0), evm_valid: 0, evm_unavailable: 0 } });
+  }),
+
   // ------------------------------------------------------------------ N-140 Ask (migration 3210, contract 0.15.3210): the guarded ask.features, off by default
   http.get(`${B}/ask/features`, () => { const g = guard(); if (g) return g; return HttpResponse.json(askPublic()); }),
   http.post(`${B}/ask`, async ({ request }) => {

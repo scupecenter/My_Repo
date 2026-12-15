@@ -11,6 +11,8 @@ import {
   GOVERNANCE_DEFAULTS, definitionDiff, governanceSettingsSchema, qualitySummary,
   versionCreateSchema, versionDecisionSchema, type GovernanceSettings,
 } from './report-governance.rules';
+import { CONTRACT_FIELD_AI_DEFAULTS } from './contract-field-ai.rules';
+import { faceRecognitionAllowed, REPORT_AI_EVIDENCE_SETTINGS } from './report-ai-evidence.rules';
 
 /**
  * C1-14 (migration 10321): source index governance — freshness, quality,
@@ -156,11 +158,13 @@ export class ReportSourceGovernanceService {
   }
 
   /** GET /reports/source-index/governance/settings (11711): versioning, approval and quality-monitor settings. */
-  async governanceSettings(): Promise<GovernanceSettings & { version: number; can_edit: boolean }> {
+  async governanceSettings(): Promise<GovernanceSettings & { version: number; can_edit: boolean; contract_field_ai: typeof CONTRACT_FIELD_AI_DEFAULTS; report_ai_evidence: typeof REPORT_AI_EVIDENCE_SETTINGS; face_recognition_allowed: false }> {
+    const extra = { contract_field_ai: CONTRACT_FIELD_AI_DEFAULTS, report_ai_evidence: REPORT_AI_EVIDENCE_SETTINGS, face_recognition_allowed: faceRecognitionAllowed() };
     try {
-      return (await this.db.tx.$queryRaw<{ j: GovernanceSettings & { version: number; can_edit: boolean } }[]>(
+      const r = (await this.db.tx.$queryRaw<{ j: GovernanceSettings & { version: number; can_edit: boolean } }[]>(
         Prisma.sql`SELECT reports_governance_state() AS j`))[0]!.j;
-    } catch { return { ...GOVERNANCE_DEFAULTS, version: 0, can_edit: false }; }
+      return { ...r, ...extra };
+    } catch { return { ...GOVERNANCE_DEFAULTS, version: 0, can_edit: false, ...extra }; }
   }
 
   async saveGovernanceSettings(ifMatch: string | undefined, raw: unknown) {

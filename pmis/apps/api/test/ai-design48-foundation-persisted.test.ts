@@ -56,13 +56,17 @@ describe('ai48 foundation persisted core', () => {
     expect(again.id).toBe(rec.id);
     await beginAs(db, stranger.id);
     await db.query('SAVEPOINT stranger_get');
+    await db.query('SAVEPOINT ai48_reject');
     await expect(db.query('SELECT ai48_record_get($1) AS j', [rec.id])).rejects.toThrow(/required|not your record/);
+    await db.query('ROLLBACK TO SAVEPOINT ai48_reject');
     await db.query('ROLLBACK TO SAVEPOINT stranger_get');
     await db.query('SAVEPOINT stranger_save');
+    await db.query('SAVEPOINT ai48_reject');
     await expect(db.query(
       'SELECT ai48_record_save($1,$2,NULL,$3,$4::jsonb,$5::jsonb,NULL,NULL,$6,NULL,NULL) AS j',
       ['AI-04.04', 'acceptance', 'forged', '{}', '[]', 'open'],
     )).rejects.toThrow(/required/);
+    await db.query('ROLLBACK TO SAVEPOINT ai48_reject');
     await db.query('ROLLBACK TO SAVEPOINT stranger_save');
     await db.query('ROLLBACK');
   });
@@ -74,7 +78,12 @@ describe('ai48 foundation persisted core', () => {
       "SELECT ai48_record_save($1,$2,NULL,$3,$4::jsonb,'[]'::jsonb,NULL,NULL,'open',NULL, now() - interval '1 hour') AS j",
       ['AI-04.04', 'acceptance-overdue', 'overdue item', '{}'],
     )).rows[0].j;
-    const tick = (await db.query('SELECT ai48_trigger_tick() AS j')).rows[0].j;
+    // the tick takes an advisory xact lock; a parallel suite tick may hold it, so retry briefly
+    let tick = (await db.query('SELECT ai48_trigger_tick() AS j')).rows[0].j;
+    for (let i = 0; i < 40 && tick.locked; i++) {
+      await new Promise((r) => setTimeout(r, 250));
+      tick = (await db.query('SELECT ai48_trigger_tick() AS j')).rows[0].j;
+    }
     expect(tick.escalated).toBeGreaterThanOrEqual(1);
     const notes = await db.query(
       "SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND module_key = 'ai' AND title LIKE 'Overdue AI item%'",

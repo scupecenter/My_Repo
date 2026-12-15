@@ -39,6 +39,7 @@ export const AI48_ITEM_MODULE: Record<string, string> = {
   'APPROVED-25': 'audit', 'APPROVED-33': 'rf_design', 'APPROVED-34': 'sites', 'APPROVED-35': 'sites',
   'AI-06.01': 'library', 'AI-06.04': 'library', 'AI-06.05': 'library', 'AI-08.01': 'quality',
   'PLC-072': 'risks', 'PLC-073': 'risks',
+  'APPROVED-12': 'quality', 'PLATREV-26': 'admin.settings',
   'PLC-029': 'deliverables', 'PLC-030': 'deliverables', 'PLC-031': 'task_definitions',
   'PLC-032': 'task_definitions', 'PLC-033': 'task_definitions', 'PLC-034': 'baseline',
   'PLC-035': 'baseline', 'PLC-036': 'baseline', 'PLC-037': 'change_control',
