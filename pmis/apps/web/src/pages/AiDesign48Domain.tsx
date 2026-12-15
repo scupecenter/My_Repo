@@ -1,8 +1,8 @@
-import { ai48Client } from '@/api/ai48';
+import { design48DomainClient } from '@/api/aiDesign48Domain';
 import { Ai48Surface } from '@/components/Ai48Surface';
 
 
-const client = ai48Client('domain');
+const client = design48DomainClient;
 
 /** Contracts, field, maps, scheduling, risks, procurement: persisted surface in its place (settings, records, operations). */
 export function AiDesign48Domain() {

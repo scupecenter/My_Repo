@@ -27,6 +27,57 @@ import {
   planInitiationApply,
   CHANGE_AUTOMATION_DEFAULTS,
 } from "./initiation-stakeholder-configuration-rules";
+import {
+  delegationDecision,
+  irr,
+  npv,
+  paybackPeriods,
+  redNarrativeErrors,
+  withinTolerance,
+} from "./pmo-governance.rules";
+import {
+  SETTINGS_DEFAULT_REVIEW,
+  auditSettingsDefaults,
+  settingsDefaultErrors,
+} from "./settings-defaults.rules";
+import {
+  VALUE_CONTROL_SETTINGS,
+  benefitsLeakage,
+  costOfDelay,
+  earlyWarning,
+  healthIndex,
+  infraReadinessGate,
+  reprioritizationProposals,
+  roiPct,
+  towerExceptionState,
+  towerOwnerGaps,
+  valueScore,
+} from "./pmo-value-control.rules";
+import {
+  PMO_AI_SECTOR_SETTINGS,
+  budgetVariance,
+  clauseContradictions,
+  clauseExtractionErrors,
+  compareBids,
+  compareClauseVersions,
+  contractorScorecard,
+  criticalPathDays,
+  obligationAlertsDue,
+  procurementAnomalies,
+  resourceConflicts,
+  riskEarlyWarning,
+  rootCauseHypotheses,
+  scheduleConstraintBreaches,
+  threeWayMatch,
+  whatIfDelay,
+} from "./pmo-ai-sector.rules";
+import {
+  AI_SCHEDULING_DEFAULTS,
+  checkSchedule,
+  followUpDraft,
+  resourceConflicts as schedulingResourceConflicts,
+  validateRiskLink,
+} from "./ai-scheduling-resources.rules";
 import { Ai48Store } from "../ai-design48/persisted";
 import {
   aiAssistLinkSchema,
@@ -1790,6 +1841,363 @@ export class PmoFeaturesService {
           ${String(q.dimension ?? 'cost')}::text,
           ${q.variance_pct === undefined ? null : Number(q.variance_pct)}::numeric,
           ${q.variance_days === undefined ? null : Number(q.variance_days)}::int) AS j`);
+  }
+
+  // --- Pure-rules assess doors (compute-only; nothing is written) ---
+  // Each door below wires one pure rules module of this carrier into its
+  // owning service, behind the same dashboard gate as the settings read.
+  // The body supplies figures only; it cannot widen settings, approve,
+  // pay or award anything.
+
+  /** POST /pmo-features/governance/assess: NPV/IRR/payback, delegation,
+   * tolerance and red-narrative rules over caller-supplied figures. */
+  async assessGovernanceRules(auth: AuthContext, raw: unknown) {
+    const num = z.number().finite();
+    const b = parse(z.object({
+      finance: z.object({
+        cash_flows: z.array(z.object({ period: num, amount: num }).strict()).max(1000),
+        discount_rate_pct: num,
+      }).strict().optional(),
+      delegation: z.object({
+        limit: z.object({
+          limit_amount: num,
+          requires_second_approval_above: num.nullable(),
+        }).strict().nullable(),
+        amount: num,
+      }).strict().optional(),
+      tolerance: z.object({
+        variance_pct: num.nullable(), tolerance_pct: num.nullable(),
+        variance_days: num.nullable(), tolerance_days: num.nullable(),
+      }).strict().optional(),
+      red_narrative: z.object({
+        rag: z.record(z.string(), z.string().nullable()),
+        narrative: z.string().max(20000),
+        recovery_plan: z.string().max(20000),
+        decision_needed: z.string().max(20000),
+        min_chars: z.number().int().min(0).max(10000),
+      }).strict().optional(),
+    }).strict(), raw);
+    await this.settings(auth);
+    return {
+      ...(b.finance ? {
+        finance: {
+          npv: npv(b.finance.cash_flows, b.finance.discount_rate_pct),
+          irr_pct: irr(b.finance.cash_flows),
+          payback_periods: paybackPeriods(b.finance.cash_flows),
+        },
+      } : {}),
+      ...(b.delegation ? { delegation: delegationDecision(b.delegation.limit, b.delegation.amount) } : {}),
+      ...(b.tolerance ? {
+        within_tolerance: withinTolerance(
+          b.tolerance.variance_pct, b.tolerance.tolerance_pct,
+          b.tolerance.variance_days, b.tolerance.tolerance_days),
+      } : {}),
+      ...(b.red_narrative ? {
+        red_narrative_errors: redNarrativeErrors(
+          b.red_narrative.rag, b.red_narrative.narrative,
+          b.red_narrative.recovery_plan, b.red_narrative.decision_needed,
+          b.red_narrative.min_chars),
+      } : {}),
+    };
+  }
+
+  /** POST /pmo-features/settings-defaults/assess: audit section switches
+   * against the reviewed defaults classification. */
+  async assessSettingsDefaults(auth: AuthContext, raw: unknown) {
+    const b = parse(z.object({
+      sections: z.record(z.string(), z.boolean()),
+      admin_activated: z.array(z.string().min(1).max(120)).max(1000).optional(),
+    }).strict(), raw);
+    await this.settings(auth);
+    const adminActivated = b.admin_activated ?? [];
+    return {
+      review: SETTINGS_DEFAULT_REVIEW,
+      audit: auditSettingsDefaults(b.sections, adminActivated),
+      errors: settingsDefaultErrors(b.sections, adminActivated),
+    };
+  }
+
+  /** POST /pmo-features/value-control/assess: value economics, early
+   * warning, health index, control tower, infra readiness and
+   * reprioritization proposals (human approval always required). */
+  async assessValueControl(auth: AuthContext, raw: unknown) {
+    const num = z.number().finite();
+    const b = parse(z.object({
+      value: z.object({
+        total_benefit: num, total_cost: num,
+        weekly_benefit: num, delay_weeks: num,
+        fixed_penalty: num.optional(),
+        planned_benefit: num, realised_benefit: num,
+      }).strict().optional(),
+      early_warning: z.object({
+        spi: num.nullable(), forecastSlipDays: num.nullable(),
+        costOverrunPct: num.nullable(), dqScore: num.nullable(),
+        openCriticalRisks: z.number().int().min(0),
+      }).strict().optional(),
+      health: z.array(z.object({
+        key: z.enum(["schedule", "cost", "scope", "risk", "quality"]),
+        score: num.min(0).max(100).nullable(), weight: num.min(0),
+      }).strict()).max(100).optional(),
+      tower: z.object({
+        now: z.string().min(1).max(64),
+        exceptions: z.array(z.object({
+          id: z.string().min(1).max(200),
+          owner_id: z.string().max(200).nullable(),
+          raised_at: z.string().min(1).max(64),
+          acknowledged_at: z.string().max(64).nullable(),
+          resolved_at: z.string().max(64).nullable(),
+          escalation_level: z.number().int().min(0),
+        }).strict()).max(1000),
+      }).strict().optional(),
+      infra_readiness: z.object({
+        grid_power_ready: z.boolean().nullable(),
+        optical_fiber_ready: z.boolean().nullable(),
+        hoto_complete: z.boolean().nullable(),
+        waiver: z.object({
+          approved_by: z.string().max(200), reason: z.string().max(2000),
+        }).strict().nullable(),
+      }).strict().optional(),
+      reprioritization: z.array(z.object({
+        id: z.string().min(1).max(200),
+        current_rank: z.number().int().min(1),
+        value_score: num, previous_value_score: num,
+      }).strict()).max(1000).optional(),
+    }).strict(), raw);
+    await this.settings(auth);
+    const tower = b.tower;
+    const roi = b.value ? roiPct(b.value.total_benefit, b.value.total_cost) : null;
+    return {
+      settings: VALUE_CONTROL_SETTINGS,
+      ...(b.value ? {
+        value: {
+          roi_pct: roi,
+          cost_of_delay: costOfDelay({
+            weeklyBenefit: b.value.weekly_benefit,
+            delayWeeks: b.value.delay_weeks,
+            fixedPenalty: b.value.fixed_penalty,
+          }),
+          benefits_leakage: benefitsLeakage(b.value.planned_benefit, b.value.realised_benefit),
+          value_score: valueScore({
+            roiPct: roi,
+            weeklyCostOfDelay: b.value.weekly_benefit,
+            weeklyBenefit: b.value.weekly_benefit,
+          }),
+        },
+      } : {}),
+      ...(b.early_warning ? { early_warning: earlyWarning(b.early_warning) } : {}),
+      ...(b.health ? { health_index: healthIndex(b.health) } : {}),
+      ...(tower ? {
+        tower: {
+          states: tower.exceptions.map((e) => ({ id: e.id, ...towerExceptionState(e, tower.now) })),
+          owner_gaps: towerOwnerGaps(tower.exceptions),
+        },
+      } : {}),
+      ...(b.infra_readiness ? { infra_readiness: infraReadinessGate(b.infra_readiness) } : {}),
+      ...(b.reprioritization ? { reprioritization_proposals: reprioritizationProposals(b.reprioritization) } : {}),
+    };
+  }
+
+  /** POST /pmo-features/ai-sector/assess: AI-06 contracts, AI-09
+   * scheduling/resources/risk and AI-10 finance rules. Proposals only;
+   * no approval, payment or award is ever automatic. */
+  async assessAiSector(auth: AuthContext, raw: unknown) {
+    const num = z.number().finite();
+    const clause = z.object({
+      key: z.string().max(200),
+      kind: z.enum(["party", "value", "date", "obligation", "penalty", "renewal", "termination"]),
+      value: z.string().max(5000),
+      amount: num.nullable().optional(),
+      date: z.string().max(64).nullable().optional(),
+      confidence: num,
+      citation: z.object({
+        document_id: z.string().max(200),
+        page: z.number().int(),
+        paragraph: z.string().max(2000),
+      }).strict().nullable(),
+      status: z.enum(["proposed", "approved", "rejected"]),
+    }).strict();
+    const sectorTask = z.object({
+      id: z.string().min(1).max(200),
+      start_day: num, duration_days: num,
+      resource_id: z.string().max(200).nullable().optional(),
+      required_skill: z.string().max(200).nullable().optional(),
+    }).strict();
+    const dependency = z.object({
+      from: z.string().min(1).max(200), to: z.string().min(1).max(200),
+      lag_days: num.optional(),
+    }).strict();
+    const doc = z.object({
+      id: z.string().min(1).max(200), amount: num, quantity: num,
+    }).strict().nullable();
+    const b = parse(z.object({
+      clauses: z.object({
+        items: z.array(clause).max(1000),
+        now: z.string().min(1).max(64).optional(),
+        within_days: z.number().int().min(0).max(3650).optional(),
+      }).strict().optional(),
+      clause_versions: z.object({
+        before: z.array(clause).max(1000), after: z.array(clause).max(1000),
+      }).strict().optional(),
+      schedule: z.object({
+        tasks: z.array(sectorTask).max(1000),
+        dependencies: z.array(dependency).max(5000),
+        blackout_days: z.array(num).max(10000).optional(),
+        what_if: z.object({
+          task_id: z.string().min(1).max(200), extra_days: num,
+        }).strict().optional(),
+      }).strict().optional(),
+      resources: z.object({
+        tasks: z.array(sectorTask).max(1000),
+        pools: z.array(z.object({
+          id: z.string().min(1).max(200),
+          capacity: z.number().int().min(0),
+          skills: z.array(z.string().max(200)).max(1000),
+        }).strict()).max(1000),
+      }).strict().optional(),
+      risk_signals: z.array(z.object({
+        code: z.string().min(1).max(200),
+        record_id: z.string().max(200), weight: num,
+      }).strict()).max(1000).optional(),
+      root_causes: z.array(z.object({
+        code: z.string().min(1).max(200),
+        evidence_record_ids: z.array(z.string().max(200)).max(1000),
+      }).strict()).max(1000).optional(),
+      budget: z.object({ budget: num, actual: num }).strict().optional(),
+      three_way: z.object({
+        order: doc, receipt: doc, invoice: doc, tolerance_pct: num.optional(),
+      }).strict().optional(),
+      procurement: z.object({
+        invoices: z.array(z.object({
+          id: z.string().min(1).max(200),
+          supplier_id: z.string().min(1).max(200),
+          number: z.string().max(200), amount: num,
+          date: z.string().min(1).max(64),
+        }).strict()).max(5000),
+        approval_threshold: num.optional(),
+      }).strict().optional(),
+      bids: z.object({
+        items: z.array(z.object({
+          bidder_id: z.string().min(1).max(200),
+          price: num, quality_score: num, delivery_days: num,
+        }).strict()).max(1000),
+        weights: z.object({ price: num, quality: num, delivery: num }).strict().optional(),
+      }).strict().optional(),
+      contractor_scorecard: z.object({
+        contractor_id: z.string().min(1).max(200),
+        metric_definition_version: z.string().min(1).max(200),
+        qc_pass: num, qc_total: num, on_time: num, milestones: num,
+        documents_complete: num, documents_required: num,
+        record_ids: z.array(z.string().max(200)).max(1000),
+      }).strict().optional(),
+    }).strict(), raw);
+    await this.settings(auth);
+    return {
+      settings: PMO_AI_SECTOR_SETTINGS,
+      ...(b.clauses ? {
+        clauses: {
+          extraction_errors: b.clauses.items.map((c) => ({ key: c.key, errors: clauseExtractionErrors(c) })),
+          contradictions: clauseContradictions(b.clauses.items),
+          ...(b.clauses.now ? {
+            obligation_alerts: obligationAlertsDue(b.clauses.items, b.clauses.now, b.clauses.within_days),
+          } : {}),
+        },
+      } : {}),
+      ...(b.clause_versions ? {
+        clause_versions: compareClauseVersions(b.clause_versions.before, b.clause_versions.after),
+      } : {}),
+      ...(b.schedule ? {
+        schedule: {
+          breaches: scheduleConstraintBreaches(
+            b.schedule.tasks, b.schedule.dependencies, b.schedule.blackout_days ?? []),
+          critical_path_days: criticalPathDays(b.schedule.tasks, b.schedule.dependencies),
+          ...(b.schedule.what_if ? {
+            what_if: whatIfDelay(
+              b.schedule.tasks, b.schedule.dependencies,
+              b.schedule.what_if.task_id, b.schedule.what_if.extra_days),
+          } : {}),
+        },
+      } : {}),
+      ...(b.resources ? { resource_conflicts: resourceConflicts(b.resources.tasks, b.resources.pools) } : {}),
+      ...(b.risk_signals ? { risk_early_warning: riskEarlyWarning(b.risk_signals) } : {}),
+      ...(b.root_causes ? { root_cause_hypotheses: rootCauseHypotheses(b.root_causes) } : {}),
+      ...(b.budget ? { budget_variance: budgetVariance(b.budget.budget, b.budget.actual) } : {}),
+      ...(b.three_way ? {
+        three_way_match: threeWayMatch(
+          b.three_way.order, b.three_way.receipt, b.three_way.invoice, b.three_way.tolerance_pct),
+      } : {}),
+      ...(b.procurement ? {
+        procurement_anomalies: procurementAnomalies(b.procurement.invoices, {
+          price_outlier_pct: PMO_AI_SECTOR_SETTINGS.finance.price_outlier_pct,
+          split_order_window_days: PMO_AI_SECTOR_SETTINGS.finance.split_order_window_days,
+          approval_threshold: b.procurement.approval_threshold ?? Number.POSITIVE_INFINITY,
+        }),
+      } : {}),
+      ...(b.bids ? { bid_ranking: compareBids(b.bids.items, b.bids.weights) } : {}),
+      ...(b.contractor_scorecard ? { contractor_scorecard: contractorScorecard(b.contractor_scorecard) } : {}),
+    };
+  }
+
+  /** POST /pmo-features/ai-scheduling/assess: AI-09.01 constraint-checked
+   * schedule proposals, AI-09.03 resource conflicts and AI-09.05 risk
+   * linkage. A proposal never edits an approved plan. */
+  async assessAiScheduling(auth: AuthContext, raw: unknown) {
+    const num = z.number().finite();
+    const b = parse(z.object({
+      schedule: z.object({
+        tasks: z.array(z.object({
+          key: z.string().min(1).max(200),
+          start: z.string().min(1).max(64), end: z.string().min(1).max(64),
+          depends_on: z.array(z.string().max(200)).max(1000),
+          resource: z.string().min(1).max(200), units: num,
+          site: z.string().max(200).optional(),
+        }).strict()).max(1000),
+        constraints: z.object({
+          resource_capacity: z.record(z.string(), num),
+          non_working_days: z.array(z.string().max(64)).max(10000),
+          site_windows: z.record(z.string(), z.object({
+            from: z.string().min(1).max(64), to: z.string().min(1).max(64),
+          }).strict()).optional(),
+        }).strict(),
+      }).strict().optional(),
+      resources: z.object({
+        bookings: z.array(z.object({
+          resource: z.string().min(1).max(200),
+          task: z.string().min(1).max(200),
+          start: z.string().min(1).max(64), end: z.string().min(1).max(64),
+          units: num, skill_required: z.string().max(200).optional(),
+        }).strict()).max(5000),
+        profiles: z.array(z.object({
+          resource: z.string().min(1).max(200), capacity: num,
+          skills: z.array(z.string().max(200)).max(1000),
+        }).strict()).max(1000),
+      }).strict().optional(),
+      risk_link: z.object({
+        risk_key: z.string().min(1).max(200),
+        linked: z.array(z.object({
+          kind: z.enum(["task", "contract", "site"]),
+          id: z.string().min(1).max(200),
+        }).strict()).max(1000),
+        signals: z.array(z.string().max(500)).max(1000),
+        owner: z.string().max(200).optional(),
+        due: z.string().max(64).optional(),
+      }).strict().optional(),
+    }).strict(), raw);
+    await this.settings(auth);
+    return {
+      defaults: AI_SCHEDULING_DEFAULTS,
+      ...(b.schedule ? { schedule: checkSchedule(b.schedule.tasks, b.schedule.constraints) } : {}),
+      ...(b.resources ? {
+        resource_conflicts: schedulingResourceConflicts(b.resources.bookings, b.resources.profiles),
+      } : {}),
+      ...(b.risk_link ? {
+        risk_link: {
+          errors: validateRiskLink(b.risk_link),
+          ...(b.risk_link.owner && b.risk_link.due
+            ? { follow_up_draft: followUpDraft(b.risk_link, b.risk_link.owner, b.risk_link.due) }
+            : {}),
+        },
+      } : {}),
+    };
   }
 
 }

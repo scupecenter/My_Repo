@@ -560,6 +560,34 @@ export class PmoFeaturesController {
   @Get("governance")
   async governance() { return this.svc.governance(); }
 
+  // Compute-only assess doors for the pure PMO rules modules (governance,
+  // settings defaults, value control, AI sector, AI scheduling): nothing is
+  // written and no approval, payment or award is ever automatic.
+  @Post("governance/assess")
+  async assessGovernanceRules(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.assessGovernanceRules(auth, body);
+  }
+
+  @Post("settings-defaults/assess")
+  async assessSettingsDefaults(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.assessSettingsDefaults(auth, body);
+  }
+
+  @Post("value-control/assess")
+  async assessValueControl(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.assessValueControl(auth, body);
+  }
+
+  @Post("ai-sector/assess")
+  async assessAiSector(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.assessAiSector(auth, body);
+  }
+
+  @Post("ai-scheduling/assess")
+  async assessAiScheduling(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.assessAiScheduling(auth, body);
+  }
+
   @Post("governance/:kind")
   async saveGovernance(@Auth() auth: AuthContext, @Param("kind") kind: string, @Body() body: unknown) {
     return this.svc.saveGovernance(auth, kind, body);
