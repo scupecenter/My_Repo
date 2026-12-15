@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Sham PMIS API
-  version: 0.15.12223
+  version: 0.15.12224
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
     - 0.15.12113 (2026-12-14, migration 12113, mirror `db/sql/12113_pmi_uncertainty.sql`): PMI uncertainty simulation as a dry consumer of baseline/scenario identity and tolerance settings — three-point PERT, seeded Monte Carlo (triangular/beta-PERT, correlation groups), sensitivity ranking, contingency at confidence, probability within target; drivers reference owning task/stage/change/risk records, no parallel schedule store, baseline never changed. Off by default (`pmo.pmi_uncertainty`). New `GET/POST /pmo-baseline/pmi-uncertainty/settings`, `POST /pmo-baseline/pmi-uncertainty/simulate`. No new permission key.
@@ -13,12 +13,16 @@ info:
     - 0.15.9588 (2026-12-09): the free-form ask feature (BUILD-AI-01 lane D; migration 9588, mirror `db/sql/9588_ai_ask_feature.sql`; specs `docs/spec/ai-record-reader.md` and `docs/spec/ai-answer-citations.md`). The `ask` feature switch joins `ai.config` (default off like every feature) and `ai_calls` may name it; the question itself runs through the one Ask panel and `POST /ask` (anchored records, visible context, history, Connect threads) consuming the AI record reader through the one AiInterface — the "Ask about this record" button on every record page opens that panel with the record as its context. Every record is read as the caller through the reader (row security, masked fields omitted, hidden records never revealed), at most the record cap (`ai.reader.max_records`), and citations name only records actually read. The migration only widens the feature lists of 1661 (ai_cfg default, admin_set_ai_config, ai_call_begin, the ai_calls check) to include `ask`; no table, grant or permission change.
     - 0.15.9587 (2026-12-09): the AI multi-record path (BUILD-AI-01 lane C; migration 9587, mirror `db/sql/9587_ai_reader_settings.sql`; spec `docs/spec/ai-record-reader.md`). New `POST /ai/records/list`, `POST /ai/records/open` and `POST /ai/records/aggregate` over the same reader as `GET /ai/records/{kind}/{id}` (caller row security, masked fields omitted, hidden records never revealed). One call touches at most the record cap kept in Settings (`ai.reader.max_records`, seeded 20); there is no default cap in code, the cap is read on every call, and a System Admin changes it through `admin_set_ai_reader` (reason, If-Match, audit `ai_reader_update`) without a deploy. Over-cap `open` answers 422 naming the cap; `list` is paginated (offset cursor) with the page at most the cap. Additive; no table or permission change. AI platform layer (AI-01/AI-02/AI-12/SYS/SEC, same migration): ai.reader.platform settings (hierarchy, multi-level emergency stop, classification/no-training/residency, citations, orchestrator/tool registry/semantic layer, drift/incidents, SEC controls; all off by default) behind GET/PUT /settings/ai/platform and POST /settings/ai/platform/simulate; list/open/aggregate also return citation and query_plan for every number.
     - 0.15.9949 (2026-12-14): offline conflict inbox completion (migration 9949, mirror `db/sql/9949_offline_conflict_inbox.sql`). Additive, off by default: `UiFieldPwa` gains optional `conflict_enabled`, `conflict_auto_merge`, `conflict_manual_fields`, `conflict_attachment_fields`, `conflict_keep_both`, `conflict_notify_owner`, `conflict_max_retries`, `conflict_backoff_base_seconds`, `conflict_backoff_cap_seconds` (Settings > Screens > Field mode). While `conflict_enabled` is off the Field queue offers no conflict resolution and nothing is overwritten; while on, per-field keep-mine/keep-server/merge rebases onto the current server version with the resolution audit and owner-notify flag in the queued edit. No new path, permission, role or grant.
+    - 0.15.12112 (2026-12-14, migration 12112, mirror `db/sql/12112_pmi_communications.sql`): PMI/PRINCE2 communications & stakeholder engagement over the one centralized notifications unit and merged Connect/Ask — quadrant cadence (portfolio-insight thresholds), acknowledgement, fatigue cap, SLA escalation, PLC dedupe so checkpoint/exception events never message twice; exception requires a decision reference. Off by default (`notifications.pmi_communications`). New `GET/PUT /settings/pmi-communications`, `POST /notifications/pmi-communications/plan|dispatch`. No new permission key, no parallel sender or stakeholder store.
     - 0.15.11990 (2026-12-14, migration 11990, mirror `db/sql/11990_quality_ncr_capa.sql`): quality failure, NCR and CAPA effectiveness wired into the existing Quality register (record types qc/itp/snag/ncr; no parallel register or engine, PLC-022/078/132). Re-inspection of a failed approved QC/ITP record (`POST /registers/quality/records/{record_id}/reinspect`, 201, one open follow-up per failure event, 409 while pending or after a passed re-inspection) and bulk submit/approve/return through the per-record doors. New `POST /registers/quality/records/{record_id}/ncr` (201): the ONE non-conformance of a failed inspection (`<code>-NCR`, `linked_record` = failed code, `failure_event_key` idempotency key, severity/SLA due date/contractor carried; a repeat call answers the existing NCR). Root cause, corrective/preventive action, owner, evidence and effectiveness live on the NCR record (new Quality fields). New `POST /registers/quality/records/{record_id}/capa-close`: closure needs named evidence, a passed approved retest, an effectiveness check whose due date arrived and a reviewer independent of owner and raiser; a notification or an Ask answer never closes an NCR. A critical open NCR blocks acceptance/readiness approval for its site (409). Settings `ui.features.quality_capa` (`UiQualityCapa`: enabled, ncr_severities, sla_days, critical_blocks_acceptance, independent_reviewer, effectiveness_days, recheck_required). `RegisterRecord.allowed_actions` gains `reinspect`, `raise_ncr`, `close_capa`. Register transitions keep notifying holders; the same records read in reports, AI record reading and mobile through the register doors.
     - 0.15.9942 (2026-12-14): the Data quality trends settings key registered in the central registry (migration 9942, mirror `db/sql/9942_data_quality_trends_registry.sql`). Additive, no new path. `data_quality.trends` (seeded by migration 10521, which replays before 9639 creates `settings_registry`, so the declaration lives here after 9640) is declared once with its exact seed default (freshness off, 30 days, thresholds empty, warn at 80%, weekly summary, notify off, 365-day snapshot retention), global scope, owner door `admin_set_data_quality_trends`, its Data quality screen, Arabic/English editor labels, audit policy and where-used consumers, so the completeness check stays empty. No default changes; admin-set values are untouched. No permission, role or grant change.
     - 0.15.10948 (2026-12-13): Site ESG and asset lifecycle (migration 10948, mirror `db/sql/10948_site_esg_asset_pack.sql`), on the contract lifecycle carrier. Additive, off by default (`site.esg_asset`): site ESG assessments with CO2e and score, and asset lifecycle with warranty and maintenance due flags. New paths `GET`/`PUT /site-esg-asset/settings` (the pack settings; save needs `contract_lifecycle` edit plus `admin.settings` edit in SQL, a reason, and is audited), `GET /site-esg-asset` (settings plus assessments and assets; 404 `not_found` while the pack is off), `GET /site-esg-asset/esg` (the ESG picture, optional `period`), `GET /site-esg-asset/assets` (the warranty/maintenance picture) and `POST /site-esg-asset/{kind}` (kind `site_esg_assessment` or `asset_lifecycle`; one bilingual record by code, reason, audited, admins notified centrally when `notify_admins` is on). Reads need the `contract_lifecycle` view grant (403 `module_forbidden` without it) and every record is filtered in SQL to the caller regions and project memberships through its site; an unresolvable site reference is visible only to a System Admin. Settings are edited in Settings > Screens > Contract lifecycle > Site ESG and asset lifecycle, and the records are shown and added on the contract lifecycle page.
     - 0.15.9927 (2026-12-12): Construction pack (migration 9927, mirror `db/sql/9927_construction_pack.sql`), on the contract lifecycle carrier. Additive, off by default (`construction.pack`): delay recovery, claims, extension-of-time notices with deadlines, HSE safety with LTIFR, and final account with handover checklist. New paths `GET`/`PUT /construction/settings` (the pack settings; save needs `admin.settings` edit, a reason, and is audited), `GET /construction` (settings plus delay recovery, claims, EOT notices, HSE events and final accounts; 404 `not_found` while the pack is off), `GET /construction/deadlines` (overdue notices, responses, recovery and HSE actions, final accounts due, LTIFR against target) and `POST /construction/{kind}` (kind `delay_recovery`, `claim`, `eot_notice`, `hse_event` or `final_account`; one bilingual record by code, reason, audited, admins notified centrally when `notify_admins` is on). Settings are edited in Settings > Screens > Contract lifecycle > Construction pack. Reads need the `contract_lifecycle` view grant (403 `module_forbidden` without it) and every record is filtered in SQL to the caller regions and project memberships; a record whose contract/project/site reference does not resolve into that scope is visible only to a System Admin.
     - 0.15.9636 (2026-12-11, PMO-12): the contract lifecycle (migration 9636, mirror `db/sql/9636_pmo_contract_lifecycle.sql`). Additive. `ui.features` gains the section `contract_lifecycle` (`UiContractLifecycle`: enabled, expiry and renewal warning days, the critical window, the default currency, the amendment approval levels, reason required; Settings > Screens > Contract lifecycle — while `enabled` is off every contract lifecycle door answers 403 `module_forbidden`) (PMO type owned solely by #3865; no copy here). A stored value without a section takes the seed.
     - 0.15.9586 (2026-12-14): the AI record reader, `GET /ai/records/{kind}/{id}` (`getAiRecord`, spec `docs/spec/ai-record-reader.md`). Additive, read only, no migration: one read path for the five record kinds an AI feature may quote (register-record, task, document, company, warehouse-item), answering `AiRecordView` (kind, id, display, fields of code/value). The door needs a mode that is not off, the `ai` view right and the kind's `ai_read.<scope>` scope through `ai_can_read(scope)` (migration 9592: registers, tasks, documents, companies, warehouse); a missing right or scope is 403. The read runs in the request transaction as the caller, so row security decides the row and a hidden or missing record answers the same 404; field codes in `privacy.masked_fields` (scope ai or both) are omitted, never placeholdered. No model call and no `ai_calls` row: the audit row comes with the feature call that uses the reader.
+    - 0.15.12086 (2026-12-14, migration 12086, mirror `db/sql/12086_notification_intelligence_conflict.sql`): notification intelligence residual completion plus offline conflict owner notify. Priority score also weighs recipient role (`role_weights`) and the linked task deadline (`deadline_window_hours`/`deadline_boost`, due/SLA/planned date), the fatigue cap can be overridden per role (`fatigue_cap_by_role`), and a smart send-time suggestion (`smart_send_time_enabled`, quiet hours, step, max deferral) names a suggested send time outside quiet hours for non-urgent items without suppressing anything. New `POST /notifications/conflict-resolution`: explicit per-field mine/theirs/merge choices, attachments keep both versions, a moved server version is 422 with nothing overwritten, the resolution is audited (`offline_conflict_resolved`) and the record owner is notified through the one centralized notifications unit when `conflict_notify_owner` is on (dedupe window setting). All switches off by default; a pre-12086 settings body stays valid. No new permission key.
+    - 0.15.11730 (2026-12-14, migration 11730, mirror `db/sql/11730_notification_intelligence.sql`): notification intelligence over the one centralized notifications unit: priority score by kind weight, unread state and age with every part named (explain-why), collapse of exact repeats inside a window, and a per-user fatigue cap signal; urgent and escalation kinds always bypass collapse and the cap. It never sends, suppresses or rewrites a notification. Off by default (`notifications.intelligence`); new `GET`/`PUT /settings/notification-intelligence` (settings edit, reason, step-up, If-Match, audited `notification_intelligence_update`) answering the settings plus, while enabled, the caller's own scored inbox and fatigue state. No new permission key.
+    - 0.15.9587 (2026-12-09): the AI multi-record path (BUILD-AI-01 lane C; migration 9587, mirror `db/sql/9587_ai_reader_settings.sql`; spec `docs/spec/ai-record-reader.md`). New `POST /ai/records/list`, `POST /ai/records/open` and `POST /ai/records/aggregate` over the same reader as `GET /ai/records/{kind}/{id}` (caller row security, masked fields omitted, hidden records never revealed). One call touches at most the record cap kept in Settings (`ai.reader.max_records`, seeded 20); there is no default cap in code, the cap is read on every call, and a System Admin changes it through `admin_set_ai_reader` (reason, If-Match, audit `ai_reader_update`) without a deploy. Over-cap `open` answers 422 naming the cap; `list` is paginated (offset cursor) with the page at most the cap. Additive; no table or permission change. AI platform layer (AI-01/AI-02/AI-12/SYS/SEC, same migration): ai.reader.platform settings (hierarchy, multi-level emergency stop, classification/no-training/residency, citations, orchestrator/tool registry/semantic layer, drift/incidents, SEC controls; all off by default) behind GET/PUT /settings/ai/platform and POST /settings/ai/platform/simulate; list/open/aggregate also return citation and query_plan for every number.
     - 0.15.9940 (2026-12-14): the data quality settings keys (`data_quality.trends` from migration 10521, `data_quality.anomaly` from migration 10522) registered in the central registry (migration 9940, mirror `db/sql/9940_data_quality_registry_guard.sql`), so the completeness check stays empty. Additive, both switches stay off by default, no route or shape change.
     - 0.15.9939 (2026-12-14): Ask complete (migration 9939, mirror `db/sql/9939_ask_complete.sql`; Master 8447-8653, carrier #1986). Additive. One Ask experience clearly present on every suitable surface (header button and anchored panel, command palette Ctrl/Cmd+K, Ctrl/Cmd+Shift+K direct, contextual bar on Connect/reports/records/tables/centres, one mobile entry with bottom sheet), governed by the single ask.features settings set including per-surface experience visibility (all on by default once Ask is on). POST /ask accepts a visible context envelope (surface/screen/entity/selection/filters/period/locale), multi-turn history and state, and returns one answer bundle: narrative, table, chart, query/operation plan, preview, quick actions, follow-ups, context, state, and clarification options when the question is ambiguous (nothing executes before clarification). Writing (draft/rewrite/summarize/translate, always a human-reviewed draft) and voice (editable transcript in, read-aloud out) are extensions off by default; answer feedback is audited. The one integration point stays AskService.answerQuestion/answerConnectThread behind the one AiInterface; no parallel answer path and no second Ask settings set. Ask itself stays off by default.
     - 0.15.9648 (2026-12-11): PMO-06, the hierarchical WBS with what-if and resource-levelled scheduling (migration 9648, mirror `db/sql/9648_pmo_wbs_scheduling.sql`; spec `docs/specs/pmo-06-wbs-scheduling.md`). Additive. The interface features setting gains the section `pmo_wbs` (`enabled`, default false; `levelling_enabled`, default true; `near_days`, default 5; `max_moves`, default 20; `horizon_weeks`, default 12); while it is off every `/pmo-wbs/*` route answers 404. `GET /pmo-wbs/{site_id}/wbs`, `POST`/`PUT`/`DELETE /pmo-wbs/{site_id}/wbs/nodes`, `POST`/`DELETE /pmo-wbs/{site_id}/wbs/dependencies` keep the tree of work packages per site (levels, durations in working days on the default work calendar, effort, skill, optional milestone link) and its FS/SS/FF/SF dependencies with lag; `GET /pmo-wbs/{site_id}/cpm` runs the critical-path pass against the approved baseline version in force (the writer of #3179/#2958). `POST /pmo-wbs/{site_id}/simulate` applies the same three adjustment kinds as the what-if engine (`supply_delay`, `shift`, `extra_crew`) at WBS granularity, or the adjustments of a saved what-if scenario, and re-runs the path; the run itself is stored as a journal row and the plan is never written. `POST /pmo-wbs/{site_id}/level` previews the weekly demand per skill against the capacity plan (0666) with suggested moves only; nothing is applied. Reads need `view` on the dashboard module (caller's regions); saving and hiding need the existing `overrides.reassign` grant. Audit `pmo_wbs_node_create`, `pmo_wbs_node_update`, `pmo_wbs_node_hide`, `pmo_wbs_dependency_create`, `pmo_wbs_dependency_update`, `pmo_wbs_dependency_hide`. No new permission key. The PMO type is a setting owned by PMO-13; nothing here gates on it.
@@ -104,6 +108,8 @@ info:
     - 0.15.3991 (2026-12-12): the eleven legacy register projection tables are retired (migration 3991, mirror `db/sql/3991_retire_legacy_register_projections.sql`). No path or schema change: every reader reads the approved register records directly, and the migration stops if a legacy row has no register copy.
     - 0.15.9613 (2026-12-11): PMO finance — external funding, multi-currency, CapEx/OpEx, ledger reconciliation (migration 9613, mirror `db/sql/9613_pmo07_finance.sql`; spec `docs/spec/pmo-07-finance.md`). Additive. A funding source (funder from `external_parties`, site, contract register entity id as `contract_ref`, currency, committed amount; sources close, never removed) with disbursements, converted totals in the base currency and a missing-rate signal; daily FX rates with conversion by the latest rate on or before a date, else the reciprocal, else NULL; CapEx or OpEx per budget line, carried on `GET /finance-hub/budget` as `cost_class` per line plus `cost_class_totals`; ledger entries matched to current, uncancelled invoices of the Invoices register within the tolerance, with a per-currency reconciliation. New setting `pmo.finance` (base currency, match tolerance, whether a match is required; the PMO type is the PMO-13 setting `pmo.type`, only reported here) with `GET`/`PUT /settings/pmo-finance` (System Admin, reason, If-Match, audited `pmo_finance_update`). New paths `GET`/`POST /pmo-finance/funding`, `PUT /pmo-finance/funding/{id}`, `POST /pmo-finance/funding/{id}/disbursements`, `GET`/`POST /pmo-finance/fx-rates`, `GET`/`POST /pmo-finance/cost-classes`, `GET /pmo-finance/ledger`, `POST /pmo-finance/ledger/entries`, `POST /pmo-finance/ledger/entries/{entryId}/matches`, `POST /pmo-finance/ledger/matches/{matchId}/unmatch` and `GET /pmo-finance/ledger/reconciliation`. The ledger and the reconciliation follow the caller's Invoices regions (`available` is false when the caller reads none). No grant, role or permission change beyond the new tables.
     - 0.15.9610 (2026-12-09): FORCE ROW LEVEL SECURITY on the AI-stack audit and write tables (migration 9610, mirror `db/sql/9610_ai_stack_force_rls.sql`): `audit_log_archive` (1844), `ai_write_keys` and `ai_write_requests` (2020) had ENABLE only. No route, schema or permission change.
+    - 0.15.9623 (2026-12-11): the notification policy matrix gains the six channels sms, whatsapp, telegram, web_push, webhook and chat (migration 9623, mirror `db/sql/9623_notification_matrix_all_channels.sql`). All six are off by default; in_app and email keep working as before. No path changes; `NotificationChannels` gains the six optional booleans. No table, role, grant or permission change.
+    - 0.15.12225 (2026-12-13): the sealed dormant SMTP/VAPID transport store (migration 12225, mirror `db/sql/12225_notification_transport_settings.sql`) and the catalogue rows expiry_radar, daily_digest, weekly_digest and approval_digest, every extra channel off by default. OFF by default; the secret is write-only and effective_enabled stays false while the server-environment activation gate stands. No SMTP, VAPID or JOBS activation.
     - 0.15.9669 (2026-12-11): dated resource allocation by hours or by percentages, with skills, request-and-commit and simulation (migration 9669, mirror `db/sql/9669_pmo_allocation.sql`; spec `docs/specs/pmo-04-allocation.md`). Additive. New setting `pmo.allocation` (the PMO type is a setting: supportive, controlling, directive or strategic, default controlling; it gates no feature; default mode hours or percentages, default weekly hours 40, over-allocation threshold 100%, request TTL 7 days, simulation horizon 8 weeks, decision notifications off by default) with `GET`/`PUT /settings/pmo-allocation` (System Admin, reason, step-up, If-Match, audited `pmo_allocation_update`). New tables `pmo_allocations` (site, region, person, skill, mode, hours or percentage, dated span, status requested, committed, released or cancelled, version, requester and decider), `pmo_allocation_simulations` and `pmo_allocation_simulation_items`, all with row-level security and no policy (only SECURITY DEFINER doors), part of the data reset. New paths `GET`/`POST /pmo/allocations` (request capacity; the skill must be in the capacity plan; the response carries the weeks the request would push over capacity), `GET /pmo/allocations/{id}`, `POST /pmo/allocations/{id}/commit` (the requester cannot commit an own request; refused 422 `conflict_over_allocated` while any week is over capacity), `/release`, `/cancel` and `/resolve` (move, reduce or reassign; a committed allocation must come out with no over-allocated week left), `GET /pmo/allocations/export` (CSV of the list), `GET /pmo/allocations/conflicts` (over-allocated weeks), `GET /pmo/allocations/skills/{person_id}/{skill}` (in the capacity plan, held competencies, best level) and `POST /pmo/allocations/simulate` (a simulation never writes anything and is never applied before approval; at most 20 proposals), plus the saved scenarios `GET`/`POST /pmo/allocation-simulations`, `GET`/`PUT /pmo/allocation-simulations/{id}` and `DELETE /pmo/allocation-simulations/{id}` (hiding never deletes). Decisions are audited (`pmo_allocation_applied`). Reads need `sites` view; a request needs `sites` edit; commit, resolve, release, cancel and saving a simulation need `overrides.reassign` administer. No grant, role or permission change beyond the new tables.
     - 0.15.9612 (2026-12-13): server-side API performance measurement (migration 9612, mirror `db/sql/9612_api_perf_measurement.sql`). Additive. Per request: total time, database time inside calls through the request transaction client, query count per route template, safe labels only (method, route template, status class, timings, counts, query fingerprint; never ids, query strings, bodies or argument values). Setting `observability.api_perf` with sampling, retention, flush/buffer/refresh cadences, query budget (count and database time, warn or enforce in-flight; total time alert-only), N+1 threshold, aggregated alerts with channels, regression thresholds and excluded routes. New `GET`/`PUT /settings/api-perf` (settings view/edit, reason, audited; the GET answers per-route p50/p95/p99 with split database time and the aggregated alerts) and `POST /settings/api-perf/alerts/{id}/ack`. New tables `api_perf_samples` and `api_perf_alerts` (FORCE RLS, definer doors only, KEEP in the data reset). No permission key or role change.
     - 0.15.9364 (2026-12-08): Report2 client error receiver and settings coverage, one carrier, ordered fixes: (1) migration 9113 the receiver store and alert doors, (2) migration 9126 the daily quota per signed-in user, (3) migration 9337 the log text of a client error, (4) migration 9364 `client_error_purge()` runs only as the signed background job named `client_error_purge` (mirror `db/sql/9364_client_error_purge_job_only.sql`, identical; plan `docs/plans/2026-12-06-portfolio-merge-order.md`). Contract-visible change: new `GET /settings/coverage` (`getSettingsCoverage`, admin only). Additive, no table or key removed.
@@ -116,6 +122,7 @@ info:
     - 0.15.9682 (2026-12-11): PMO bundle J-3, financial periods (migration 9682, mirror `db/sql/9682_financial_periods.sql`; spec `docs/specs/pmo-bundle-j3-baseline-measurement.md`). A new financial-period object and period matching, separate from ERP permissions (`GET /pmo-baseline/periods`, `GET /pmo-baseline/periods/match`, `POST /pmo-baseline/periods`, `POST /pmo-baseline/periods/{id}/close`; `pmo_financial_period_save`, `pmo_financial_period_close`, `pmo_financial_period_match`; periods overlap per currency only; close freezes, never deletes; reason, audited).
     - 0.15.9681 (2026-12-11): PMO bundle J-3, cost matching and the earned-value gate (migration 9681, mirror `db/sql/9681_baseline_cost_match_evm.sql`; spec `docs/specs/pmo-bundle-j3-baseline-measurement.md`). Planned costs matched to actuals by scope, period and currency (`POST /pmo-baseline/versions/{id}/costs`, `POST /pmo-baseline/versions/{id}/match-costs`, `GET /pmo-baseline/evm/{site_id}`; `baseline_cost_save`, `pmo_baseline_cost_match`, `pmo_labour_actual`, `pmo_evm_status`; EVM is not declared valid until an approved baseline and a matching exist; invoices follow the register rule of 0.15.594/0.15.673 and labour follows approved timesheet weeks; reason, audited).
     - 0.15.9680 (2026-12-11): PMO bundle J-3, the chosen baseline writer with a cut-off date (migration 9680, mirror `db/sql/9680_baseline_writer_cutoff.sql`; spec `docs/specs/pmo-bundle-j3-baseline-measurement.md`). The fuller writer of #2958 (per-entry save with the milestone-order rule, draft seeded from the latest approved version or from the proposal, region-filtered reads, variance capture through PR #950) with a cut-off date on `baseline_versions` (`GET /pmo-baseline/versions`, `GET /pmo-baseline/versions/{id}`, `POST /pmo-baseline/versions/draft`, `POST /pmo-baseline/versions/{id}/entries`, `POST /pmo-baseline/versions/{id}/approve`; `baseline_create_draft`, `baseline_entry_save`, `baseline_version_approve`; approval requires a cut-off date while `pmo_baseline.require_cut_off` is on and supersedes the previous approved version; reason, audited). Project-scoped drafts wait for the project object of bundle J-1.
+    - 0.15.11711 (2026-12-13): report governance (migration 11711, mirror `db/sql/11711_report_governance.sql`). Additive. Definition versioning with an approval workflow (`GET/POST /reports/source-index/versions/{reportKey}`, submit/approve/reject, diff, rollback into a new draft; an approval supersedes the previous approved version), approval publishes the version (`published_at`), certification binds to the exact published version and hash and is flagged stale when a newer version is published, certification can require an approved version when the admin enables it, a quality monitor over source quality history (`GET /reports/source-index/quality-monitor`: trend, changes, flapping, critical-since and stale-measurement alerts), and the full governance settings (`GET/PUT /reports/source-index/governance/settings`, System Admin, reason, If-Match, audit). Certification, lineage and current quality status (10321) are not rebuilt.    - 0.15.9611 (2026-12-09): no hard cap on the number of sites (migration 9611, mirror `db/sql/9611_no_site_caps.sql`). No path or schema changes; only limits go. A selection of sites for a workflow-version migration, the sites of a wiki page, the sites of a forecast request, a `multi_site` field value and the sites of a workflow lock or unlock are accepted at any count, and the Master sheet is staged at any row count. The errors `too_many_rows` (selection), `invalid_length` (`/site_ids` of a wiki page) and `template_rejected` (more than 5000 rows) for those counts no longer occur. An empty lock selection still answers 422 `required`.
     - 0.15.9886 (2026-12-12): R3, the due-date escalation settings screen contract sync (migration 9886, mirror `db/sql/9886_due_date_escalation.sql`). Additive; documents what the server already answers: `GET`/`PUT /settings/due-date-escalation` (System Admin or a delegate of admin.settings; reason and If-Match on the write; ETag carries the version) edit the setting `due_dates.escalation` {enabled (default false), overdue_days, escalate_after_days, quiet_start, quiet_end, channels {in_app, email, push}}; external channels stay off, in-app only is written and the notification preferences decide further delivery. No table, grant or permission change.
     - 0.15.2731 (2026-12-14): knowledge governance for AI sources (platform review point 4; migration 2731 expanded, mirror `db/sql/2731_kb_setting.sql`). Additive, off by default. Stored guarded setting `knowledge_base.governance` with `GET`/`PUT /settings/knowledge-governance` (reason, If-Match, audited); per-article lifecycle on the article row (owner, approval bound to the exact published version, review and expiry dates, conflicts, revocation) with `PUT /knowledge-base/articles/{id}/governance`; `POST /knowledge-base/governance/evaluate` (stored settings only, never from the request), `GET /knowledge-base/governance/citable` (the indexing and citation gate, citation carries slug, exact version and freshness) and `GET /knowledge-base/governance/deindex` (editors; every source an indexer must drop). A content edit stales the approval. No new table.
     - 0.15.2730 (2026-12-02): N-135 Knowledge Base, SOP wiki (migrations 2730, 2731, 2732, mirrors `db/sql/2730_kb_core.sql`, `2731_kb_setting.sql`, `2732_kb_nav_search.sql`). Additive. `GET` and `POST /knowledge-base/articles`, `GET` and `PUT /knowledge-base/articles/{id}`, `POST /knowledge-base/articles/{id}/status`, `GET /knowledge-base/articles/{id}/revisions`, `POST /knowledge-base/articles/{id}/files`, `DELETE /knowledge-base/articles/{id}/files/{file_id}`, and `GET` and `PUT /settings/knowledge-base` (the switch, default off). Every signed-in user reads a published page of their audience while the module is on; the writers are the System Admin and an all-regions delegate of `document_types` edit (the Library > Forms right), always with a reason, If-Match on a change, audited with before and after. An attachment is a link to a Document Library file, downloaded through the existing `GET /files/{id}/download`. `SearchType` gains `knowledge`. New tables, keys and functions are listed in the pull request body. Decisions by Instinct as tech lead.
@@ -4335,6 +4342,39 @@ paths:
               schema: {$ref: '#/components/schemas/AdminWebPush'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /admin/web-push/transport:
+    get:
+      tags: [notifications]
+      operationId: getWebPushTransportSetting
+      summary: the stored VAPID settings (sealed dormant store, migration 12225)
+      description: 0.15.12225. OFF by default; the secret is write-only (has_secret only) and effective_enabled stays false while the server-environment activation gate stands. Saving never activates SMTP, VAPID or JOBS.
+      responses:
+        '200':
+          description: The stored row.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NotificationTransportSetting'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [notifications]
+      operationId: saveWebPushTransportSetting
+      summary: Save the stored VAPID settings (admin.settings, reason, audited)
+      description: 0.15.9636. The secret is sealed write-only; clear_secret removes it. The stored choice is dormant until the activation gate is lifted.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/NotificationTransportSettingInput'}
+      responses:
+        '200':
+          description: The stored row.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NotificationTransportSetting'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /admin/document-search-index:
     get:
       tags: [documents]
@@ -15461,6 +15501,39 @@ paths:
               schema: { $ref: '#/components/schemas/MailStatus' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /admin/mail/transport:
+    get:
+      tags: [notifications]
+      operationId: getMailTransportSetting
+      summary: the stored SMTP settings (sealed dormant store, migration 12225)
+      description: 0.15.12225. OFF by default; the secret is write-only (has_secret only) and effective_enabled stays false while the server-environment activation gate stands. Saving never activates SMTP, VAPID or JOBS.
+      responses:
+        '200':
+          description: The stored row.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NotificationTransportSetting'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [notifications]
+      operationId: saveMailTransportSetting
+      summary: Save the stored SMTP settings (admin.settings, reason, audited)
+      description: 0.15.9636. The secret is sealed write-only; clear_secret removes it. The stored choice is dormant until the activation gate is lifted.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/NotificationTransportSettingInput'}
+      responses:
+        '200':
+          description: The stored row.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NotificationTransportSetting'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /admin/mail/test:
     post:
       tags: [system]
@@ -20415,6 +20488,163 @@ paths:
               schema: {$ref: '#/components/schemas/GecolHlcCounts'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/pmi-communications:
+    get:
+      tags: [notifications]
+      operationId: getPmiCommunicationsSettings
+      summary: PMI/PRINCE2 communications settings (0.15.12112)
+      description: Quadrant cadence, acknowledgement, fatigue cap, escalation SLA, Connect/Ask/mobile switches. Off by default.
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [notifications]
+      operationId: putPmiCommunicationsSettings
+      summary: Save PMI/PRINCE2 communications settings (0.15.12112)
+      parameters:
+      - {name: If-Match, in: header, required: false, schema: {type: string}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Settings., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /notifications/initiation-communications/assess:
+    post:
+      tags: [notifications]
+      operationId: assessInitiationCommunications
+      summary: Assess the initiation Communications/Stakeholder plan, dry (INIT-04)
+      description: Stakeholders by reference with owners and quadrants, project role audiences, channels inside the stored settings, declared initiation events, PMO/Dashboard projection and one-event/one-trigger/one-message/one-audit/idempotency triggers. Nothing is sent; an AI draft is never official or sent before authorised human approval. Needs dashboard view scope.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: 'Readiness verdict with problems, warnings, dashboard row and triggers.', content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /notifications/initiation-communications/ai-drafts:
+    post:
+      tags: [notifications]
+      operationId: createInitiationCommunicationsDraft
+      summary: Save a governed initiation communications AI draft (INIT-AI, 12224)
+      description: 'Builds the draft under the caller own permission and scope and the stored initiation settings, then persists it in the one initiation draft store. Idempotent on the draft key. A draft is never official; AI never approves, submits, sends, commits or activates.'
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: The saved draft with its lifecycle status., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    get:
+      tags: [notifications]
+      operationId: listInitiationCommunicationsDrafts
+      summary: List saved initiation communications AI drafts (12224)
+      parameters:
+      - {name: initiation_card_ref, in: query, required: false, schema: {type: string}}
+      - {name: status, in: query, required: false, schema: {type: string, enum: [draft, in_review, approved, rejected, undone]}}
+      responses:
+        '200': {description: 'Drafts visible to the caller (own, or review/approve scope).', content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /notifications/initiation-communications/ai-drafts/{id}:
+    get:
+      tags: [notifications]
+      operationId: getInitiationCommunicationsDraft
+      summary: One saved initiation communications AI draft (12224)
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: The draft., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /notifications/initiation-communications/ai-drafts/{id}/transition:
+    post:
+      tags: [notifications]
+      operationId: transitionInitiationCommunicationsDraft
+      summary: Review, approve, reject or undo an initiation communications AI draft (12224)
+      description: 'Human decision door with current-permission re-check in SQL: submit_review needs edit, approve/reject/undo need approve; the approver differs from the proposer; a stale base version refuses approval; undo returns the revert patch. Every move is audited and the proposer is notified in-app on a decision.'
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action: {type: string, enum: [submit_review, approve, reject, undo]}
+                current_version: {type: integer, minimum: 0}
+                reason: {type: string, maxLength: 1000}
+      responses:
+        '200': {description: 'The draft after the transition, with triggers.', content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /notifications/pmi-communications/plan:
+    post:
+      tags: [notifications]
+      operationId: planPmiCommunications
+      summary: Plan a PMI/PRINCE2 communication event, dry (0.15.12112)
+      description: One message per recipient+root event+channel+template; duplicates, not-due cadence, fatigue deferral and SLA wait are named. Nothing is sent.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Plan., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /notifications/pmi-communications/dispatch:
+    post:
+      tags: [notifications]
+      operationId: dispatchPmiCommunications
+      summary: Dispatch a PMI/PRINCE2 communication event (0.15.12112)
+      description: Sends planned in-app messages through the one centralized notifications unit; exception events require a decision reference.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Plan plus written count., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/notification-intelligence:
+    get:
+      tags: [settings]
+      operationId: getNotificationIntelligence
+      summary: Notification intelligence settings and scored inbox (0.15.11730)
+      description: 'The settings (off by default) plus, while enabled, the caller own visible inbox scored, collapsed and explained, with the fatigue state. While off, items answer empty and fatigue null. `can_edit` is true for a System Admin or a delegate of `settings` edit for all regions.'
+      x-db-path: notification_intelligence_state
+      responses:
+        '200':
+          description: The settings and scored inbox.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NotificationIntelligenceState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: setNotificationIntelligence
+      summary: Set notification intelligence (reason, step-up, If-Match, audited) (0.15.11730)
+      description: 'A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412) are required. Unknown keys and invalid values are 422; saving the values in force is 409 `invalid_transition`. Audited `notification_intelligence_update`.'
+      x-step-up: true
+      x-db-path: admin_set_notification_intelligence
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/NotificationIntelligenceInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NotificationIntelligenceState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /settings/notifications-module:
     get:
       tags: [settings]
@@ -38844,6 +39074,55 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /notifications/conflict-resolution:
+    post:
+      tags: [notifications]
+      operationId: resolveOfflineConflict
+      summary: Audit an offline conflict resolution and notify the record owner (0.15.12086)
+      description: 'Explicit per-field mine/theirs/merge choices; attachment fields keep both versions; a server version moved past the base version is 422 and nothing is overwritten. The resolution is audited (`offline_conflict_resolved`) and, when notification intelligence and `conflict_notify_owner` are on, the record owner is notified through the one centralized notifications unit with the stored dedupe window.'
+      x-db-path: conflict_resolution_notify
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [record_ref, owner_user_id, server_version, base_version, fields]
+              properties:
+                record_ref: { type: string, maxLength: 200 }
+                owner_user_id: { type: string, format: uuid }
+                server_version: { type: integer, minimum: 0 }
+                base_version: { type: integer, minimum: 0 }
+                fields:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: object
+                    required: [field, choice]
+                    properties:
+                      field: { type: string, maxLength: 120 }
+                      choice: { type: string, enum: [mine, theirs, merge] }
+                      attachment: { type: boolean }
+                recovered_fields: { type: array, items: { type: string } }
+                keep_both: { type: boolean }
+                link: { type: [string, 'null'], maxLength: 500 }
+      responses:
+        '200':
+          description: Audited, with the owner-notify outcome and the named explain parts.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [audited, notified, record_ref, explain, dedupe_key]
+                properties:
+                  audited: { type: boolean }
+                  notified: { type: boolean }
+                  notification_id: { type: [string, 'null'], format: uuid }
+                  record_ref: { type: string }
+                  explain: { type: array, items: { type: string } }
+                  dedupe_key: { type: string }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /notifications/read-all:
     post:
       tags: [notifications]
@@ -46271,6 +46550,82 @@ components:
         decide_note: {type: [string, 'null']}
         applied_at: {type: [string, 'null'], format: date-time}
         version: {type: integer}
+    NotificationIntelligenceInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [enabled, fatigue_cap_per_day, collapse_window_minutes, urgent_score_floor, kind_weights]
+          properties:
+            enabled: { type: boolean, description: 'Notification intelligence on or off (off by default).' }
+            fatigue_cap_per_day: { type: integer, minimum: 1, maximum: 10000 }
+            collapse_window_minutes: { type: integer, minimum: 1, maximum: 10080 }
+            urgent_score_floor: { type: integer, minimum: 0, maximum: 100 }
+            kind_weights: { type: object, additionalProperties: { type: integer, minimum: 0, maximum: 100 }, description: 'Per-kind priority weight; other kinds use the base weight.' }
+            role_weights: { type: object, additionalProperties: { type: integer, minimum: -100, maximum: 100 }, description: 'Extra score by recipient role (0.15.12086).' }
+            deadline_window_hours: { type: integer, minimum: 1, maximum: 8760 }
+            deadline_boost: { type: integer, minimum: 0, maximum: 100 }
+            fatigue_cap_by_role: { type: object, additionalProperties: { type: integer, minimum: 1, maximum: 10000 } }
+            smart_send_time_enabled: { type: boolean }
+            quiet_start_hour: { type: integer, minimum: 0, maximum: 23 }
+            quiet_end_hour: { type: integer, minimum: 0, maximum: 23 }
+            send_step_minutes: { type: integer, minimum: 1, maximum: 1440 }
+            max_defer_hours: { type: integer, minimum: 0, maximum: 168 }
+            conflict_notify_owner: { type: boolean }
+            conflict_dedupe_window_hours: { type: integer, minimum: 1, maximum: 720 }
+    NotificationIntelligenceItem:
+      type: object
+      required: [id, kind, title, created_at, priority_score, urgent, explain, collapsed_count]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string }
+        title: { type: string }
+        link: { type: [string, 'null'] }
+        created_at: { type: string, format: date-time }
+        read_at: { type: [string, 'null'], format: date-time }
+        priority_score: { type: integer, minimum: 0, maximum: 100 }
+        urgent: { type: boolean }
+        explain: { type: array, items: { type: string }, description: 'Why this score, in named parts.' }
+        collapsed_count: { type: integer, minimum: 0, description: 'Exact repeats collapsed into this row.' }
+        deadline_at: { type: [string, 'null'], format: date-time }
+        recipient_role: { type: [string, 'null'] }
+        suggested_send_at: { type: [string, 'null'], format: date-time, description: 'Smart send-time suggestion outside quiet hours; null sends now (0.15.12086).' }
+        send_explain: { type: array, items: { type: string } }
+    NotificationIntelligenceState:
+      type: object
+      description: '0.15.11730. Setting `notifications.intelligence` (migration 11730) with the scored inbox while enabled.'
+      required: [enabled, fatigue_cap_per_day, collapse_window_minutes, urgent_score_floor, kind_weights, version, can_edit, items]
+      properties:
+        enabled: { type: boolean }
+        fatigue_cap_per_day: { type: integer, minimum: 1, maximum: 10000 }
+        collapse_window_minutes: { type: integer, minimum: 1, maximum: 10080 }
+        urgent_score_floor: { type: integer, minimum: 0, maximum: 100 }
+        kind_weights: { type: object, additionalProperties: { type: integer, minimum: 0, maximum: 100 } }
+        role_weights: { type: object, additionalProperties: { type: integer, minimum: -100, maximum: 100 } }
+        deadline_window_hours: { type: integer, minimum: 1, maximum: 8760 }
+        deadline_boost: { type: integer, minimum: 0, maximum: 100 }
+        fatigue_cap_by_role: { type: object, additionalProperties: { type: integer, minimum: 1, maximum: 10000 } }
+        smart_send_time_enabled: { type: boolean }
+        quiet_start_hour: { type: integer, minimum: 0, maximum: 23 }
+        quiet_end_hour: { type: integer, minimum: 0, maximum: 23 }
+        send_step_minutes: { type: integer, minimum: 1, maximum: 1440 }
+        max_defer_hours: { type: integer, minimum: 0, maximum: 168 }
+        conflict_notify_owner: { type: boolean }
+        conflict_dedupe_window_hours: { type: integer, minimum: 1, maximum: 720 }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        version: { type: integer, description: The ETag value. }
+        can_edit: { type: boolean }
+        items: { type: array, items: { $ref: '#/components/schemas/NotificationIntelligenceItem' } }
+        fatigue:
+          oneOf:
+            - type: object
+              required: [unread_today, cap, over_cap]
+              properties:
+                unread_today: { type: integer }
+                cap: { type: integer }
+                over_cap: { type: boolean }
+                role: { type: [string, 'null'] }
+            - { type: 'null' }
     NotificationPrefs:
       type: object
       required: [version, types, dnd, snooze_until, quiet_now, org]
@@ -47846,6 +48201,7 @@ components:
         - thumbnail_unsupported
         - thumbnails_unavailable
         - ask_model_unavailable
+        - service_unavailable
         - mail_off
     PageEnvelope:
       type: object
@@ -64474,7 +64830,7 @@ components:
     # ---------------------------------------------------------- 0.2.5: notification policy, security log, sessions, retention
     NotificationTypeCode:
       type: string
-      enum: [task_submitted_review, task_submitted_approval, task_rejected, approval_overdue_reminder, approval_overdue_escalation, task_idle, assignee_absent, holder_deactivated, sla_near_max, sla_exceeded, no_holder, batch_upload_pending, batch_upload_result, snag_opened, snag_closed, pac_blocked_by_snags, holiday_tentative_reminder, structural_freeze_lifted, mfa_exemption_granted, mfa_exemption_revoked, admin_override_used, repeated_failed_sign_in, callback_account_mismatch, audit_integrity_failure, retention_reduced, due_date, due_date_overdue, due_date_escalation]
+      enum: [task_submitted_review, task_submitted_approval, task_rejected, approval_overdue_reminder, approval_overdue_escalation, task_idle, assignee_absent, holder_deactivated, sla_near_max, sla_exceeded, no_holder, batch_upload_pending, batch_upload_result, snag_opened, snag_closed, pac_blocked_by_snags, holiday_tentative_reminder, structural_freeze_lifted, mfa_exemption_granted, mfa_exemption_revoked, admin_override_used, repeated_failed_sign_in, callback_account_mismatch, audit_integrity_failure, retention_reduced, due_date, due_date_overdue, due_date_escalation, expiry_radar, daily_digest, weekly_digest, approval_digest]
     NotificationCategory:
       type: string
       enum: [approvals, tasks, sla, registers, security, system]
@@ -64489,6 +64845,12 @@ components:
       properties:
         in_app: { type: boolean }
         email: { type: boolean }
+        sms: { type: boolean, description: 'Off by default; sends only when the SMS channel is on and has a key (migration 4038).' }
+        whatsapp: { type: boolean, description: 'Off by default; sends only when the WhatsApp channel is on and has a key (migration 4038).' }
+        telegram: { type: boolean, description: 'Off by default; sends only when the Telegram channel is on and has a key (migration 4038).' }
+        web_push: { type: boolean, description: 'Off by default; sends only when VAPID is configured.' }
+        webhook: { type: boolean, description: 'Off by default; sends only when the outbound master switch is on and a webhook destination listens to the kind.' }
+        chat: { type: boolean, description: 'Off by default; a Slack or Teams incoming-webhook destination only.' }
     NotificationTypeDef:
       type: object
       required: [code, category, label_en, label_ar, kind, default_recipients, eligible_roles, system_admins_only, mandatory, default_channels]
@@ -64706,6 +65068,28 @@ components:
         anchor_ref: { type: [string, 'null'], description: 'Line of the anchor file this run appended (`anchor-<log>.jsonl#<line>:<sha256 prefix>`).' }
         error: { type: [string, 'null'] }
         job_run_id: { type: [string, 'null'], format: uuid }
+    NotificationTransportSetting:
+      type: object
+      required: [channel, enabled, config, has_secret, version, effective_enabled, activation_gate]
+      properties:
+        channel: { type: string, enum: [smtp, vapid] }
+        enabled: { type: boolean }
+        config: { type: object, additionalProperties: true }
+        has_secret: { type: boolean }
+        version: { type: integer }
+        updated_at: { type: [string, 'null'], format: date-time }
+        effective_enabled: { type: boolean }
+        activation_gate: { type: string }
+    NotificationTransportSettingInput:
+      type: object
+      required: [enabled, config, reason]
+      properties:
+        enabled: { type: boolean }
+        config: { type: object, additionalProperties: true }
+        secret: { type: string, writeOnly: true }
+        clear_secret: { type: boolean }
+        reason: { type: string }
+        version: { type: integer }
     MailStatus:
       type: object
       required: [enabled, state, settings, verified_at, counts, last_sent_at, last_error]
@@ -65008,7 +65392,7 @@ components:
     # ---------------------------------------------------------- notifications and logs
     NotificationKind:
       type: string
-      enum: [task_assigned, task_returned, task_approved, approval_due, reassigned, absence_alert, idle_task_alert, no_holder, holiday_tentative, delegation, mfa_exemption, template_updated, import_batch, system, mention, followed_change, task_rejected, no_eligible_holder, register_assigned, register_rejected, gate_closed_again, sla_negative_duration, email_change_requested, email_change_decided, security_alert, snag_raised, snag_review, snag_rejected, snag_closed, levels_converted, permit_transferred, phone_change_requested, phone_change_decided, security_notice, site_region_moved, assignment_request, data_reset_request, triage_decision, alert_rule, message_received, meeting_invite, meeting_rsvp, message_reaction]
+      enum: [task_assigned, task_returned, task_approved, approval_due, reassigned, absence_alert, idle_task_alert, no_holder, holiday_tentative, delegation, mfa_exemption, template_updated, import_batch, system, mention, followed_change, task_rejected, no_eligible_holder, register_assigned, register_rejected, gate_closed_again, sla_negative_duration, email_change_requested, email_change_decided, security_alert, snag_raised, snag_review, snag_rejected, snag_closed, levels_converted, permit_transferred, phone_change_requested, phone_change_decided, security_notice, site_region_moved, assignment_request, data_reset_request, triage_decision, alert_rule, message_received, meeting_invite, meeting_rsvp, message_reaction, expiry_radar, daily_digest, weekly_digest, approval_digest]
     Notification:
       type: object
       required: [id, kind, title, created_at, read_at]
