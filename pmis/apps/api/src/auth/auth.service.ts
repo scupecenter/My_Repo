@@ -17,8 +17,8 @@ import { limit, loginLimits } from '../ops/ops-limits';
 import { CodeInput, TwoFactorService, TWO_FACTOR_PARAMS } from './two-factor.service';
 import { SecurityLogService } from '../logs/security-log.service';
 import { applyContext, RequestContext, UA_MAX } from '../logs/context';
-import { deviceCodeBody, NewDeviceService, newDeviceMailText } from '../security/new-device.service';
-import { PasskeyService, passkeySignInBody } from '../security/passkeys.service';
+import { deviceCodeBody, NewDeviceService, newDeviceMailText } from './new-device.service';
+import { PasskeyService, passkeySignInBody } from './passkeys.service';
 
 /** The context of a sign-in request that has no session yet. */
 const signInCtx = (ip: string | null, userAgent: string | undefined, requestId: string, sessionId?: string): RequestContext => ({

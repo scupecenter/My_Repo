@@ -1,0 +1,263 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { Prisma } from '../generated/prisma/client';
+import { createHash } from 'node:crypto';
+import { z } from 'zod';
+import { RateLimiter } from './rate-limiter';
+import type { AuthContext } from './auth.types';
+import { StepUpService } from './step-up.service';
+import { TwoFactorService } from './two-factor.service';
+import { parseIfMatch } from '../common/etag';
+import { ProblemException, problems } from '../common/problem';
+import { parse } from '../common/zod';
+import { APP_CONFIG, AppConfig } from '../config/config';
+import { AccessService } from '../access/access.service';
+import { DbService } from '../db/db.service';
+import {
+  authenticationOptions, finishAuthentication, finishRegistration, publicKeyFromText, publicKeyToText, registrationOptions, type RpConfig,
+} from './webauthn';
+
+const SETTING_PER_MINUTE = 10;
+const ENROL_PER_MINUTE = 10;
+const reason = z.string().trim().min(3).max(900);
+const assertion = z.record(z.string(), z.unknown()).refine((o) => typeof o.id === 'string' && typeof o.response === 'object' && o.response !== null, { message: 'not a WebAuthn response' });
+const putBody = z.object({ enabled: z.boolean(), reason, base_url: z.string().max(253).nullable().optional() }).strict();
+const verifyBody = z.object({ label: z.string().trim().min(1).max(80), response: assertion }).strict();
+export const passkeySignInBody = z.object({ response: assertion }).strict();
+const revokeBody = z.object({ reason }).strict();
+
+export interface PasskeySettingDto { enabled: boolean; ready: boolean; not_ready_reason: 'disabled' | 'base_url_missing' | 'base_url_not_https' | null; not_ready_detail_en: string | null; not_ready_detail_ar: string | null; updated_at: string | null; updated_by: unknown; version: number; can_edit: boolean;
+  /** The address stored in the setting (security.passkeys), or null when none is stored. */ base_url: string | null;
+  /** The address the relying party actually uses: the stored setting first, APP_BASE_URL second, or null. */ effective_base_url: string | null;
+  /** Where the effective address comes from: the stored setting, the server env, or neither. */ base_url_source: 'setting' | 'env' | null;
+  /** The server env address (APP_BASE_URL), or null when the server sets none: what clearing the stored address falls back to. */ env_base_url: string | null }
+export interface PasskeyItem { id: string; label: string; created_at: string; last_used_at: string | null; device_type: string; backed_up: boolean }
+
+const sha = (s: string): string => createHash('sha256').update(s).digest('hex');
+/** The challenge the browser signed sits in clientDataJSON; the stored hash is how the single-use challenge is found again. */
+function challengeOf(response: Record<string, unknown>): string | null {
+  try {
+    const r = response.response as Record<string, unknown>;
+    const cd = JSON.parse(Buffer.from(String(r.clientDataJSON), 'base64url').toString('utf8')) as { challenge?: unknown };
+    return typeof cd.challenge === 'string' && /^[A-Za-z0-9_-]{16,200}$/.test(cd.challenge) ? cd.challenge : null;
+  } catch { return null; }
+}
+
+/** The longest base URL the setting accepts (253 characters, the same limit as the database door). */
+const BASE_URL_MAX = 253;
+
+/**
+ * Normalises a base URL an admin typed, or null when it is absent or blank (blank clears the stored address back to the server env).
+ * Refused with a plain 400 when it is not a usable address: https, or http for localhost only; no user, password, query or fragment.
+ * Mirrors passkey_base_url_valid() of migration 9634: the same text must pass in both places.
+ */
+export function parsePasskeyBaseUrl(value: unknown): string | null {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== 'string') throw new ProblemException(400, 'validation_failed', { detail: 'Enter the public address of the workspace starting with https://.' });
+  const t = value.trim();
+  if (t === '') return null;
+  if (t.length > BASE_URL_MAX) throw new ProblemException(400, 'validation_failed', { detail: 'Enter the public address of the workspace starting with https://.' });
+  let u: URL;
+  try { u = new URL(t); } catch { throw new ProblemException(400, 'validation_failed', { detail: 'Enter the public address of the workspace starting with https://.' }); }
+  const local = u.hostname === 'localhost' || u.hostname === '127.0.0.1';
+  if (u.protocol !== 'https:' && !(local && u.protocol === 'http:')) throw new ProblemException(400, 'validation_failed', { detail: 'Enter the public address of the workspace starting with https:// (http only for localhost).' });
+  if (u.username !== '' || u.password !== '' || u.search !== '' || u.hash !== '') throw new ProblemException(400, 'validation_failed', { detail: 'Enter the public address of the workspace starting with https://.' });
+  if (u.port !== '' && (Number(u.port) < 1 || Number(u.port) > 65535)) throw new ProblemException(400, 'validation_failed', { detail: 'Enter the public address of the workspace starting with https://.' });
+  const path = u.pathname === '/' ? '' : u.pathname.replace(/\/+$/, '');
+  const out = `${u.origin}${path}`;
+  if (out.length > BASE_URL_MAX) throw new ProblemException(400, 'validation_failed', { detail: 'Enter the public address of the workspace starting with https://.' });
+  return out;
+}
+
+/** The relying party for one base URL, or null when there is none or it is not usable (not https, other than localhost). */
+export function passkeyRpConfig(baseUrl: string | null | undefined): RpConfig | null {
+  if (!baseUrl) return null;
+  try {
+    const u = new URL(baseUrl);
+    const local = u.hostname === 'localhost' || u.hostname === '127.0.0.1';
+    if (u.protocol !== 'https:' && !(local && u.protocol === 'http:')) return null;
+    return { rpId: u.hostname, rpName: 'GSDN Workspace', origins: [u.origin] };
+  } catch { return null; }
+}
+
+/** The stored setting first, the server env (APP_BASE_URL) second, or null when neither is set. */
+export function resolvePasskeyBaseUrl(stored: string | null | undefined, envBaseUrl: string | undefined): string | null {
+  return stored ?? envBaseUrl ?? null;
+}
+
+/** Adds the effective address, where it comes from, and readiness to a passkey_state() row. */
+function withEffectiveBaseUrl(
+  row: Omit<PasskeySettingDto, 'ready' | 'not_ready_reason' | 'not_ready_detail_en' | 'not_ready_detail_ar' | 'effective_base_url' | 'base_url_source' | 'env_base_url'>, envBaseUrl: string | undefined,
+): PasskeySettingDto {
+  const stored = row.base_url ?? null;
+  const effective = resolvePasskeyBaseUrl(stored, envBaseUrl);
+  const ready = passkeyRpConfig(effective) !== null;
+  const not_ready_reason = ready ? (row.enabled ? null : 'disabled' as const)
+    : !effective ? 'base_url_missing' as const : 'base_url_not_https' as const;
+  const details = {
+    disabled: ['Passkeys are turned off. A System Admin can turn them on in Settings > Security > Passkeys.', 'مفاتيح المرور متوقفة. يستطيع مسؤول النظام تفعيلها من الإعدادات > الأمان > مفاتيح المرور.'],
+    base_url_missing: ['Passkeys need the public address of the workspace. Enter the base URL (https) in Settings > Security > Passkeys.', 'مفاتيح المرور تحتاج عنوان مساحة العمل العام. أدخل العنوان الأساسي (https) من الإعدادات > الأمان > مفاتيح المرور.'],
+    base_url_not_https: ['The workspace address must be https (http is allowed for localhost only) before passkeys can be used.', 'يجب أن يكون عنوان مساحة العمل https (يُسمح http للمضيف المحلي فقط) قبل استخدام مفاتيح المرور.'],
+  } as const;
+  return { ...row, env_base_url: envBaseUrl ?? null, effective_base_url: effective, base_url_source: stored ? 'setting' : effective ? 'env' : null, ready,
+    not_ready_reason, not_ready_detail_en: not_ready_reason ? details[not_ready_reason][0] : null,
+    not_ready_detail_ar: not_ready_reason ? details[not_ready_reason][1] : null };
+}
+
+/**
+ * Passkeys (migration 0294, contract 0.15.194): an optional alternative to the authenticator-app code at the second step. Off until a System Admin turns it on, never
+ * forced, never the only way in. The WebAuthn checks run through src/security/webauthn.ts; the single-use challenge and the sign counter are enforced in the database.
+ */
+@Injectable()
+export class PasskeyService {
+  constructor(
+    private readonly db: DbService,
+    private readonly stepUp: StepUpService,
+    private readonly access: AccessService,
+    private readonly limiter: RateLimiter,
+    private readonly twoFactor: TwoFactorService,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
+  ) {}
+
+  /**
+   * The relying party comes from the public address of the workspace: the address stored in the setting first (migration 9634, passkey_base_url()),
+   * APP_BASE_URL from the server environment second. Not set, or not https (other than localhost): the feature cannot be used. The mail links keep
+   * reading APP_BASE_URL from the environment only; this setting feeds the passkey relying party alone.
+   */
+  async rp(): Promise<RpConfig | null> {
+    const rows = await this.db.tx.$queryRaw<{ base_url: string | null }[]>(Prisma.sql`SELECT passkey_base_url() AS base_url`);
+    return passkeyRpConfig(resolvePasskeyBaseUrl(rows[0]?.base_url ?? null, this.config.appBaseUrl));
+  }
+
+  private async need(): Promise<RpConfig> {
+    const rp = await this.rp();
+    if (!rp) throw new ProblemException(409, 'invalid_transition', { detail: 'Passkeys need the public address of the workspace. Enter the base URL (https) in Settings > Security > Passkeys, or set APP_BASE_URL on the server.' });
+    return rp;
+  }
+
+  // ------------------------------------------------------------------ admin side
+  /** GET /settings/passkeys (a security settings page: admins and allowed roles only, N-050) */
+  async getSetting(): Promise<PasskeySettingDto> {
+    await this.access.requireSecuritySettingsView();
+    const rows = await this.db.tx.$queryRaw<{ r: Omit<PasskeySettingDto, 'ready' | 'not_ready_reason' | 'not_ready_detail_en' | 'not_ready_detail_ar' | 'effective_base_url' | 'base_url_source' | 'env_base_url'> }[]>(Prisma.sql`SELECT passkey_state() AS r`);
+    return withEffectiveBaseUrl(rows[0]!.r, this.config.appBaseUrl);
+  }
+
+  async setSetting(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<PasskeySettingDto> {
+    const b = parse(putBody, raw);
+    const etag = parseIfMatch(ifMatch);
+    const wait = await this.limiter.hit(`passkey-setting:${auth.user.id}`, SETTING_PER_MINUTE);
+    if (wait) throw problems.rateLimited(wait);
+    await this.stepUp.require(auth);
+    // Omitted = keep the stored address; null (or blank) = clear it back to the server env. An unusable address is refused here, before anything is stored.
+    const nextBase = b.base_url === undefined ? undefined : parsePasskeyBaseUrl(b.base_url);
+    const cur = await this.db.tx.$queryRaw<{ r: { base_url: string | null } }[]>(Prisma.sql`SELECT passkey_state() AS r`);
+    const toStore = nextBase === undefined ? (cur[0]!.r.base_url ?? null) : nextBase;
+    if (b.enabled && !passkeyRpConfig(resolvePasskeyBaseUrl(toStore, this.config.appBaseUrl))) {
+      throw new ProblemException(409, 'invalid_transition', { detail: 'Passkeys need the public address of the workspace. Enter the base URL (https) in Settings > Security > Passkeys, or set APP_BASE_URL on the server.' });
+    }
+    const rows = await this.db.tx.$queryRaw<{ r: Omit<PasskeySettingDto, 'ready' | 'not_ready_reason' | 'not_ready_detail_en' | 'not_ready_detail_ar' | 'effective_base_url' | 'base_url_source' | 'env_base_url'> }[]>(
+      Prisma.sql`SELECT admin_set_passkeys(${b.enabled}::boolean, ${b.reason}::text, ${etag}::int, ${toStore}::text) AS r`);
+    return withEffectiveBaseUrl(rows[0]!.r, this.config.appBaseUrl);
+  }
+
+  /** POST /users/{id}/passkeys/revoke: every passkey of one account (lost device). The authenticator code keeps working. */
+  async adminRevoke(auth: AuthContext, userId: string, raw: unknown): Promise<{ revoked: number }> {
+    const b = parse(revokeBody, raw);
+    const wait = await this.limiter.hit(`passkey-admin-revoke:${auth.user.id}`, ENROL_PER_MINUTE);
+    if (wait) throw problems.rateLimited(wait);
+    await this.stepUp.require(auth);
+    const rows = await this.db.tx.$queryRaw<{ n: number }[]>(Prisma.sql`SELECT admin_passkey_revoke(${userId}::uuid, ${b.reason}::text) AS n`);
+    return { revoked: rows[0]!.n };
+  }
+
+  // ------------------------------------------------------------------ the account holder
+  async mine(auth: AuthContext): Promise<{ enabled: boolean; ready: boolean; can_add: boolean; not_ready_reason: string | null; items: PasskeyItem[] }> {
+    const st = await this.db.tx.$queryRaw<{ r: { enabled: boolean } }[]>(Prisma.sql`SELECT passkey_state() AS r`);
+    const items = await this.db.tx.$queryRaw<{ r: PasskeyItem[] }[]>(Prisma.sql`SELECT passkey_list(${auth.user.id}::uuid) AS r`);
+    const tf = await this.twoFactor.state(auth.user.id);
+    const ready = (await this.rp()) !== null;
+    const canAdd = tf.required && tf.enrolled;
+    return { enabled: st[0]!.r.enabled, ready, can_add: canAdd, items: items[0]!.r,
+      not_ready_reason: !st[0]!.r.enabled ? 'disabled' : !ready ? 'base_url_missing_or_not_https' : !canAdd ? 'two_factor_required_first' : null };
+  }
+
+  private async needEnabled(): Promise<void> {
+    const st = await this.db.tx.$queryRaw<{ r: { enabled: boolean } }[]>(Prisma.sql`SELECT passkey_state() AS r`);
+    if (st[0]!.r.enabled !== true) throw new ProblemException(409, 'invalid_transition', { detail: 'Passkeys are not turned on.' });
+  }
+
+  private async needTwoFactor(userId: string): Promise<void> {
+    const tf = await this.twoFactor.state(userId);
+    if (!(tf.required && tf.enrolled)) {
+      throw new ProblemException(409, 'invalid_transition', { detail: 'A passkey is added next to the authenticator code. Turn on two-step verification first.' });
+    }
+  }
+
+  async registerOptions(auth: AuthContext): Promise<Record<string, unknown>> {
+    const rp = await this.need();
+    const wait = await this.limiter.hit(`passkey-enrol:${auth.user.id}`, ENROL_PER_MINUTE);
+    if (wait) throw problems.rateLimited(wait);
+    await this.stepUp.require(auth);
+    await this.needEnabled();
+    await this.needTwoFactor(auth.user.id);
+    const creds = await this.db.tx.$queryRaw<{ credential_id: string }[]>(Prisma.sql`SELECT credential_id FROM auth_passkey_creds(${auth.user.id}::uuid)`);
+    const o = await registrationOptions(rp, { id: auth.user.id, name: auth.user.email, displayName: auth.user.displayName }, creds.map((c) => c.credential_id));
+    await this.db.tx.$queryRaw(Prisma.sql`SELECT auth_passkey_challenge_create(${auth.user.id}::uuid, ${sha(o.challenge)}::text, 'register') AS until`);
+    return o as unknown as Record<string, unknown>;
+  }
+
+  async registerVerify(auth: AuthContext, raw: unknown): Promise<PasskeyItem> {
+    const rp = await this.need();
+    const b = parse(verifyBody, raw);
+    const wait = await this.limiter.hit(`passkey-enrol:${auth.user.id}`, ENROL_PER_MINUTE);
+    if (wait) throw problems.rateLimited(wait);
+    await this.stepUp.require(auth);
+    await this.needEnabled();
+    await this.needTwoFactor(auth.user.id);
+    const ch = challengeOf(b.response);
+    const taken = ch ? await this.db.tx.$queryRaw<{ ok: boolean }[]>(Prisma.sql`SELECT auth_passkey_challenge_take(${auth.user.id}::uuid, ${sha(ch)}::text, 'register') AS ok`) : [];
+    if (!ch || taken[0]?.ok !== true) throw new ProblemException(400, 'validation_failed', { detail: 'This passkey request expired. Start again.' });
+    const np = await finishRegistration(rp, b.response, ch);
+    if (!np) throw new ProblemException(400, 'validation_failed', { detail: 'The passkey could not be verified.' });
+    const rows = await this.db.tx.$queryRaw<{ r: PasskeyItem }[]>(Prisma.sql`SELECT passkey_add(${np.credentialId}::text, ${publicKeyToText(np.publicKey)}::text,
+      ${np.signCount}::bigint, ${np.transports}::text[], ${np.deviceType}::text, ${np.backedUp}::boolean, ${b.label}::text) AS r`);
+    return rows[0]!.r;
+  }
+
+  async removeMine(auth: AuthContext, id: string): Promise<void> {
+    const wait = await this.limiter.hit(`passkey-enrol:${auth.user.id}`, ENROL_PER_MINUTE);
+    if (wait) throw problems.rateLimited(wait);
+    await this.stepUp.require(auth);
+    const rows = await this.db.tx.$queryRaw<{ r: boolean }[]>(Prisma.sql`SELECT passkey_revoke(${id}::uuid) AS r`);
+    if (!rows[0]!.r) throw problems.notFound();
+  }
+
+  // ------------------------------------------------------------------ sign-in (inside a transaction whose signed context names the user)
+  /** Options for the second step, or null when the account has no active passkey (or the feature is off): the page then shows only the code. */
+  async signInOptions(userId: string): Promise<Record<string, unknown> | null> {
+    const rp = await this.rp();
+    if (!rp) return null;
+    const creds = await this.db.tx.$queryRaw<{ credential_id: string }[]>(Prisma.sql`SELECT credential_id FROM auth_passkey_creds(${userId}::uuid)`);
+    if (creds.length === 0) return null;
+    const o = await authenticationOptions(rp, creds.map((c) => c.credential_id));
+    await this.db.tx.$queryRaw(Prisma.sql`SELECT auth_passkey_challenge_create(${userId}::uuid, ${sha(o.challenge)}::text, 'authenticate') AS until`);
+    return o as unknown as Record<string, unknown>;
+  }
+
+  /** ok, or a reason: bad (does not verify or unknown key or expired challenge) | clone (the counter did not move forward). */
+  async signInVerify(userId: string, response: Record<string, unknown>): Promise<'ok' | 'bad' | 'clone'> {
+    const rp = await this.rp();
+    const ch = challengeOf(response);
+    if (!rp || !ch) return 'bad';
+    const taken = await this.db.tx.$queryRaw<{ ok: boolean }[]>(Prisma.sql`SELECT auth_passkey_challenge_take(${userId}::uuid, ${sha(ch)}::text, 'authenticate') AS ok`);
+    if (taken[0]?.ok !== true) return 'bad';
+    const creds = await this.db.tx.$queryRaw<{ credential_id: string; public_key: string; sign_count: bigint; transports: string[] }[]>(
+      Prisma.sql`SELECT credential_id, public_key, sign_count, transports FROM auth_passkey_creds(${userId}::uuid)`);
+    const c = creds.find((x) => x.credential_id === response.id);
+    if (!c) return 'bad';
+    const v = await finishAuthentication(rp, response, ch, { credentialId: c.credential_id, publicKey: publicKeyFromText(c.public_key), signCount: Number(c.sign_count), transports: c.transports });
+    if (!v) return 'bad';
+    const used = await this.db.tx.$queryRaw<{ r: string }[]>(Prisma.sql`SELECT auth_passkey_used(${userId}::uuid, ${c.credential_id}::text, ${v.newCounter}::bigint) AS r`);
+    return used[0]!.r === 'ok' ? 'ok' : used[0]!.r === 'clone' ? 'clone' : 'bad';
+  }
+}
