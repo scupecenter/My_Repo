@@ -22,3 +22,23 @@ as artifacts. Findings are classified before any fix: a true finding is
 fixed in its owning carrier or recorded as a numbered item; a false finding
 is fixed in the tool configuration (entry points, ignores) with the reason
 written next to it. Baselines only shrink.
+
+## jscpd exclusions and wave 1 (TOOLS4-FIND-20261215-02)
+
+- `**/mocks/**` is ignored: the web mock handlers are test doubles that
+  deliberately mirror API responses and each other (14 of the 262 clones
+  measured 2026-12-15); unifying them with product code would couple the
+  test doubles to the implementation they stand in for. Generated code,
+  `dist`, `node_modules`, tests/specs and the generated
+  `pmis/apps/web/src/api/schema.d.ts` were already ignored for the same
+  reason. Every other clone is a true finding: one shared owner, no
+  exclusion.
+- Wave 1 unified the largest true family first: the seven persisted
+  ai-design48 surface services now extend one
+  `Design48SurfaceService` base (`surface.service.ts`) and keep only
+  their constants and dispatch; the inbound receiver's duplicated
+  authentication (JSON and file receivers) is one `authenticate` owner
+  with the original check order and reject reasons; the login-page
+  signed-in and public DTOs share one `LoginPageRenderFields` owner.
+  Remaining clones stay numbered in the Master item and are unified
+  family by family in their owning carriers; the baseline only shrinks.

@@ -62,10 +62,8 @@ export type SupportLink = z.infer<typeof supportLink>;
 export interface LoginBgSlot { slot: number; version: number; mime: string; enabled: boolean }
 const BG_MAX_BYTES = 262144;
 
-export interface LoginPageDto {
-  announcement_en: string;
-  announcement_ar: string;
-  announcement_kind: 'info' | 'maintenance';
+/** Fields both the signed-in state and the public door render; one owner (jscpd TOOLS4-FIND-20261215-02). */
+export interface LoginPageRenderFields {
   animation: boolean;
   default_locale: 'en' | 'ar' | null;
   support_links: SupportLink[];
@@ -93,6 +91,12 @@ export interface LoginPageDto {
   frozen: boolean;
   frozen_until: string | null;
   frozen_contact_url: string;
+}
+
+export interface LoginPageDto extends LoginPageRenderFields {
+  announcement_en: string;
+  announcement_ar: string;
+  announcement_kind: 'info' | 'maintenance';
   bg_slots: LoginBgSlot[];
   server_version: string;
   updated_at: string | null;
@@ -102,35 +106,8 @@ export interface LoginPageDto {
 }
 
 /** The public door (0197): ONLY what the signed-out pages render. No version, no audit data, nothing about users. */
-export interface LoginPagePublicDto {
+export interface LoginPagePublicDto extends LoginPageRenderFields {
   announcement: { en: string; ar: string; kind: 'info' | 'maintenance' } | null;
-  animation: boolean;
-  default_locale: 'en' | 'ar' | null;
-  support_links: SupportLink[];
-  show_remember: boolean;
-  show_language_switch: boolean;
-  show_theme_switch: boolean;
-  show_help: boolean;
-  welcome_title_en: string;
-  welcome_title_ar: string;
-  welcome_subtitle_en: string;
-  welcome_subtitle_ar: string;
-  layout: 'single' | 'split';
-  panel_side: 'start' | 'end';
-  panel_title_en: string;
-  panel_title_ar: string;
-  panel_text_en: string;
-  panel_text_ar: string;
-  panel_bullets_en: string[];
-  panel_bullets_ar: string[];
-  bg_mode: 'graphic' | 'images';
-  bg_transition: 'fade' | 'slide' | 'zoom';
-  bg_interval_s: number;
-  overlay_color: 'default' | 'teal' | 'blue' | 'violet' | 'green' | 'orange' | 'red' | 'amber';
-  overlay_opacity: number;
-  frozen: boolean;
-  frozen_until: string | null;
-  frozen_contact_url: string;
   bg_images: Omit<LoginBgSlot, 'enabled'>[];
 }
 
