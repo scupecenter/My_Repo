@@ -769,6 +769,10 @@ info:
     - **0.2.5**: `DelegationInput` and `Delegation` gain `target_kind` (user, role, group), `target_id`, `region_codes`, `module_codes`, `allow_redelegate` (`to_user_id` becomes optional, `Delegation.to_user` is null for role and group targets); `ExportPart.columns` and `ExportColumnCode` define the stable column codes of `ExportView.columns`; `POST /tasks/{task_id}/act-on-behalf` (B12b choice 3); `GET/PUT /settings/notification-policy` and `GET /settings/notification-policy/catalogue`; `GET /security-log`, `POST /security-log/exports`; `GET /audit-log/integrity`, `GET /security-log/integrity`; `GET /sessions/active`, `POST /sessions/{session_id}/revoke`, `POST /users/{user_id}/sessions/revoke`; `GET/PUT /settings/log-retention`; required `confirm_text` on freeze lift and workflow publish with error code `confirmation_mismatch`; grants `manage_users` and `view_security_log`; `last_admin` 409 documented on every operation that can remove the last System Admin; user soft delete and restore (B14): `POST /users/{user_id}/delete`, `POST /users/{user_id}/restore`, `GET /users/deleted`, `holder_account_status` on tasks, alert cause `holder_deactivated`.
     - **0.2.6**: `GET/POST /settings/sla-rule-sets`, `GET/PATCH /settings/sla-rule-sets/{set_id}`, `POST .../preview`, `POST .../publish` (SLA, draft then publish, `apply_to_open_tasks`); `POST /settings/weight-sets`, `GET/PUT /settings/weight-sets/{set_id}`, `POST .../preview`, `POST .../publish` (weights, 100% per level, error `weights_must_total_100`); `weight_set_id` on `GET /project-status`; `SitesExportColumnCode` and `TasksExportColumnCode` inside `ExportColumnCode`; `reason` required on the holidays import. Both write sets need `settings.edit` or a delegation of it, publish needs step-up, and both stay allowed during the structural freeze (B9, light changes).
     - Small additive changes to 0.1 shapes: `User.mfa_exempt`, `TaskSummary.holder_absent` and `idle_working_days`, `Matrix` stage `kind` and `register_key`, `Problem.reason`, new error codes `freeze_active`, `insufficient_stock`, `role_in_use`, new job kinds, `updateRole` also answers 409 and 422.
+    - 0.15.10962 (2026-12-13): settings registry engines keys (migration 10962, mirror `db/sql/10962_settings_registry_engines_keys.sql`). No path or schema change: `engines` (10900) and `engines.import_learning` (10960) are declared in the central settings registry with their seed defaults, owner doors, screens and consumers, so the completeness check stays empty.
+    - 0.15.10961 (2026-12-13): import column mappings data-reset classification (migration 10961, mirror `db/sql/10961_import_column_mappings_data_reset.sql`). No path or schema change: `import_column_mappings` (10960) is KEEP in `data_reset_plan()` and in `docs/ops/data-reset.md`, as header-to-field configuration with no site or record data; `engines.import_learning` stays off by default.
+    - 0.15.10960 (2026-12-12): import column-mapping learning (migration 10960). Additive, off by default. `POST /engines/import/column-mapping/learn` and `/suggest` learn and suggest header mappings per profile.
+    - 0.15.10900 (2026-12-12): engine unification G (migration 10900, mirror `db/sql/10900_engine_unification_g.sql`): one import runner with profiles and a staging contract (paste and inbox alignment included), one export door with a kind registry (`POST /exports`, `GET /exports`, `GET /exports/kinds`, `GET /exports/{id}/download`; the disable_export lock on start and download; print/PDF kinds render through PdfService in their handler), and one template/form engine (registry, placeholder grammar, renderer, sanitizer, field-definition model) with registry reads, a render preview and the guarded `engines` settings (`GET/PUT /engines/settings`, reason, If-Match, audit). Additive: every per-feature import, export and form route keeps its own rights, audit and behaviour; carrier kinds register in the registry instead of building their own service.
   license:
     name: Proprietary, Sham internal use
     url: https://pmis.sham.internal/license
@@ -44757,6 +44761,371 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /engines/import/column-mapping/learn:
+    post:
+      tags:
+      - settings
+      operationId: learnImportColumnMapping
+      summary: Learn confirmed import column mappings
+      description: '0.15.10960 (migration 10960): additive, off by default in Settings; bilingual labels; central-notification intent only when the admin enables it.
+
+        '
+      x-db-path: import_mapping_learn
+      requestBody:
+        required: !!bool 'true'
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: !!bool 'true'
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: !!bool 'true'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /engines/import/column-mapping/suggest:
+    post:
+      tags:
+      - settings
+      operationId: suggestImportColumnMapping
+      summary: Suggest learned import column mappings
+      description: '0.15.10960 (migration 10960): additive, off by default in Settings; bilingual labels; central-notification intent only when the admin enables it.
+
+        '
+      x-db-path: import_mapping_suggest
+      requestBody:
+        required: !!bool 'true'
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: !!bool 'true'
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: !!bool 'true'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /engines/import/paste-preview:
+    post:
+      operationId: previewPastedImport
+      summary: Preview pasted TSV/CSV as staged import rows through the one import runner (10900). Stores nothing.
+      requestBody:
+        required: !!bool 'true'
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - text
+              - fields
+              properties:
+                text:
+                  type: string
+                  maxLength: 2000000
+                fields:
+                  type: array
+                  items:
+                    type: string
+                  minItems: 1
+                  maxItems: 100
+                delimiter:
+                  type: string
+                  enum:
+                  - "\t"
+                  - ','
+                  - ;
+                header:
+                  type: boolean
+      responses:
+        '200':
+          description: Staged rows, unknown columns and errors.
+        '403':
+          description: The import engine is switched off in the engines settings.
+  /engines/import/profiles:
+    get:
+      operationId: listImportProfiles
+      summary: The import profile registry (10900) — key, source kind, EN/AR label, module, staged, undo and status (migrated, carrier, remaining).
+      responses:
+        '200':
+          description: The registry.
+        '401':
+          description: A signed-in user is required.
+  /engines/settings:
+    get:
+      operationId: getEnginesSettings
+      summary: The unified engines settings (10900) with version and can_edit.
+      responses:
+        '200':
+          description: The settings.
+        '401':
+          description: A signed-in user is required.
+    put:
+      operationId: putEnginesSettings
+      summary: Change the unified engines settings (10900). System Admin, reason, step-up and If-Match; audited.
+      parameters:
+      - name: If-Match
+        in: header
+        required: !!bool 'true'
+        schema:
+          type: string
+      requestBody:
+        required: !!bool 'true'
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnginesSettingsUpdate'
+      responses:
+        '200':
+          description: The settings.
+        '412':
+          description: Stale version.
+        '428':
+          description: If-Match is required.
+  /engines/templates/kinds:
+    get:
+      operationId: listTemplateKinds
+      summary: The template/form kind registry (10900) — library, field forms, intake, record templates, custom fields, registers and mail, with allowed placeholders.
+      responses:
+        '200':
+          description: The registry.
+        '401':
+          description: A signed-in user is required.
+  /engines/templates/render:
+    post:
+      operationId: renderTemplatePreview
+      summary: Render a template body with the caller's data through the one renderer and sanitizer (10900). Stores nothing.
+      requestBody:
+        required: !!bool 'true'
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TemplateRenderRequest'
+      responses:
+        '200':
+          description: The rendered text or sanitized HTML.
+        '403':
+          description: The render preview is switched off in the engines settings.
+        '422':
+          description: A placeholder the kind does not allow.
+  /exports:
+    post:
+      operationId: startExport
+      summary: Start an export of a registered kind through the one export door (10900). Async kinds answer 202 with the job, sync kinds 200 with the file. The disable_export lock applies.
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: !!bool 'false'
+        schema:
+          type: string
+      requestBody:
+        required: !!bool 'true'
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExportStartRequest'
+      responses:
+        '200':
+          description: The file of a sync kind.
+        '202':
+          description: The job of an async kind.
+        '403':
+          description: Export is locked (disable_export) or the door is switched off in the engines settings.
+        '422':
+          description: Unknown kind or format, or the kind handler refused the params.
+    get:
+      operationId: listExports
+      summary: The caller's own export jobs across every async kind (10900), newest first, cursor paging, optional kind filter.
+      parameters:
+      - name: kind
+        in: query
+        required: !!bool 'false'
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: !!bool 'false'
+        schema:
+          type: integer
+      - name: cursor
+        in: query
+        required: !!bool 'false'
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Own jobs only.
+        '401':
+          description: A signed-in user is required.
+  /exports/kinds:
+    get:
+      operationId: listExportKinds
+      summary: The export kind registry (10900) — key, mode, EN/AR label, formats, module, job kind, notify, download rule, retention and status.
+      responses:
+        '200':
+          description: The registry.
+        '401':
+          description: A signed-in user is required.
+  /exports/{id}/download:
+    get:
+      operationId: downloadExport
+      summary: Download a finished export job of any async kind through the one route (10900). The kind handler enforces its owner rule and audit; the disable_export lock applies.
+      parameters:
+      - name: id
+        in: path
+        required: !!bool 'true'
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: The file.
+        '403':
+          description: Export is locked (disable_export).
+        '404':
+          description: No such export for the caller.
+  /pmo-reports/metrics/telecom/compute:
+    post:
+      tags:
+      - pmo
+      operationId: computeTelecomMetrics
+      summary: Compute the twelve telecom metric keys
+      requestBody:
+        required: !!bool 'true'
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: !!bool 'true'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: !!bool 'true'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /reports/board-packs:
+    get:
+      tags:
+      - pmo
+      operationId: listBoardPacks
+      summary: Governance board packs and schedule
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: !!bool 'true'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      tags:
+      - pmo
+      operationId: renderBoardPack
+      summary: Render a governance board pack
+      requestBody:
+        required: !!bool 'true'
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: !!bool 'true'
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: !!bool 'true'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /settings/board-pack:
+    get:
+      tags:
+      - pmo
+      operationId: getBoardPackSettings
+      summary: Board pack settings (11722)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: !!bool 'true'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    put:
+      tags:
+      - pmo
+      operationId: setBoardPackSettings
+      summary: Save board pack settings
+      requestBody:
+        required: !!bool 'true'
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: !!bool 'true'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: !!bool 'true'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
   /pmo/wbs21/surface:
     get:
       operationId: pmoWbs21Surface
@@ -68907,3 +69276,101 @@ components:
         requested_by: { type: [object, 'null'], additionalProperties: true }
         mine: { type: boolean }
         second_approved: { type: boolean }
+    EnginesSettingsUpdate:
+      type: object
+      required:
+      - reason
+      - import
+      - export
+      - templates
+      properties:
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 1000
+        import:
+          type: object
+          required:
+          - enabled
+          - paste_max_rows
+          - inbox_enabled
+          properties:
+            enabled:
+              type: boolean
+            paste_max_rows:
+              type: integer
+              minimum: 1
+              maximum: 50000
+            inbox_enabled:
+              type: boolean
+        export:
+          type: object
+          required:
+          - enabled
+          - notify_on_done
+          - retention_days
+          properties:
+            enabled:
+              type: boolean
+            notify_on_done:
+              type: boolean
+            retention_days:
+              type: integer
+              minimum: 1
+              maximum: 90
+        templates:
+          type: object
+          required:
+          - enabled
+          - render_preview
+          - sanitize_html
+          properties:
+            enabled:
+              type: boolean
+            render_preview:
+              type: boolean
+            sanitize_html:
+              type: boolean
+    ExportStartRequest:
+      type: object
+      required:
+      - kind
+      properties:
+        kind:
+          type: string
+          description: A registered export kind key, for example master, zip, pmo_site_package.
+        format:
+          type: string
+          description: One of the kind formats when the kind has a choice.
+        params:
+          type: object
+          description: The kind's own body or query, validated by the kind handler exactly as its own route does.
+          additionalProperties: !!bool 'true'
+    TemplateRenderRequest:
+      type: object
+      required:
+      - kind
+      - body
+      properties:
+        kind:
+          type: string
+          enum:
+          - library
+          - field_form
+          - intake
+          - record_template
+          - custom_field
+          - register
+          - mail
+        body:
+          type: string
+          maxLength: 100000
+        data:
+          type: object
+          additionalProperties: !!bool 'true'
+        mode:
+          type: string
+          enum:
+          - text
+          - html
+          default: text
