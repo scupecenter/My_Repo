@@ -124,6 +124,7 @@ const PATTERNS: [RegExp, string][] = [
   [/^Updated: (.+)$/, 'p_meeting_updated'],
   [/^Cancelled: (.+)$/, 'p_meeting_cancelled'],
   [/^Ethics escalation: (.+)$/, 'p_ethics_escalation'],
+  [/^Initiation AI draft (.+)$/, 'p_initiation_ai_draft'],
 ];
 
 export function notificationTitle(title: string, lang: string, t: TFunction): string {

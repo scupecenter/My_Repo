@@ -1,20 +1,48 @@
-import { screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { api } from '@/api/client';
 import { renderApp, signIn } from '@/test/utils';
-import { AskButton, AskContextBar, askSurfaceFor } from './AskPanel';
+import { AskButton, AskContextBar, AskNavEntry, askSurfaceFor } from './AskPanel';
 import { CommandPalette } from './CommandPalette';
+import { Shell } from './Shell';
+import { Ask } from '@/pages/Ask';
 
 /**
- * Ask visibility acceptance (9939, QAL; Master 8447-8653, carrier #1986):
- * Ask is clearly present, understandable and quickly reachable on every
- * suitable surface without covering work — header button + anchored panel,
- * one mobile entry + bottom sheet, contextual bar on Connect/reports/
- * records/tables/centres, command-palette Ask action. Off = no entry;
- * hiding one surface hides only that surface.
+ * Ask visibility acceptance (9939 + 9940, QAL; Master 8447-8653): ONE Ask
+ * entry, panel and shortcut, clearly present on every suitable surface
+ * without covering work — fixed header entry + contextual panel on wide
+ * screens (never a floating button), one restricted navigation entry +
+ * bottom sheet on mobile/Connect/field, contextual bar on Connect/reports/
+ * records/tables/centres, command-palette Ask action.
+ * ask.features.experience.visibility (show/position/size/shortcut/excluded
+ * surfaces) governs all of them. Off or hidden = no entry anywhere; hiding
+ * one surface hides only that surface.
  */
+const EXP = {
+  header: true, command_palette: true, contextual: true, connect: true, reports: true,
+  records: true, tables: true, centres: true, mobile_entry: true, quick_actions: true, feedback: true,
+  visibility: { show: true, position: 'header_end', size: 'md', shortcut: 'ctrl+shift+k', excluded_surfaces: [] as string[] },
+};
+/** The full shell at /ask: side-menu entry, command palette and the page itself in one render. */
+const renderShellAsk = () => renderApp(
+  <Routes><Route element={<Shell />}><Route path="/ask" element={<Ask />} /></Route></Routes>,
+  { route: '/ask' },
+);
+/** No Ask anywhere in the shell: no side-menu entry, no header entry, no palette Ask, no page experience. */
+const expectNoAskInShell = async () => {
+  const u = userEvent.setup();
+  await screen.findByTestId('nav-my_work'); // the shell and its menu have loaded
+  expect(await screen.findByTestId('page-ask-off')).toBeInTheDocument();
+  await waitFor(() => expect(screen.queryByTestId('nav-ask')).toBeNull());
+  expect(screen.queryByTestId('topbar-ask')).toBeNull();
+  expect(screen.queryByTestId('ask-input')).toBeNull();
+  await u.click(await screen.findByTestId('topbar-search'));
+  await u.type(await screen.findByTestId('palette-input'), 'ask');
+  await waitFor(() => expect(screen.queryByTestId('palette-ask')).toBeNull());
+};
+
 const setAsk = async (body: Record<string, unknown>) => {
   const cur = await api.get<{ version: number }>('/settings/ask-features');
   await api.put('/settings/ask-features', { version: cur.version, body: { reason: 'Visibility test', ...body } });
@@ -29,37 +57,75 @@ describe('Ask visibility on every surface (9939)', () => {
     expect(askSurfaceFor('/sites')).toBe('tables');
     expect(askSurfaceFor('/registers')).toBe('tables');
     expect(askSurfaceFor('/pmo')).toBe('centres');
+    expect(askSurfaceFor('/field/today')).toBe('field');
+    expect(askSurfaceFor('/admin/settings/ai')).toBe('settings');
+    expect(askSurfaceFor('/sites/new')).toBe('forms');
+    expect(askSurfaceFor('/map')).toBe('maps');
   });
 
-  it('off by default: no header entry, no mobile entry, no contextual bar', async () => {
+  it('off by default: no header entry, no navigation entry, no contextual bar, no floating entry', async () => {
     await signIn('pm');
-    await setAsk({ enabled: false });
-    renderApp(<><AskButton /><AskContextBar /></>, { route: '/reports' });
+    await setAsk({ enabled: false, experience: EXP });
+    renderApp(<><AskButton slot="header_start" /><AskButton slot="header_end" /><AskNavEntry variant="tabbar" /><AskContextBar /></>, { route: '/reports' });
     await waitFor(() => expect(screen.queryByTestId('topbar-ask')).toBeNull());
+    expect(screen.queryByTestId('ask-tabbar-entry')).toBeNull();
     expect(screen.queryByTestId('ask-fab')).toBeNull();
     expect(screen.queryByTestId('ask-contextual')).toBeNull();
   }, 30_000);
 
-  it('on: labelled header + one mobile entry, panel opens with aria-expanded and closes with Escape', async () => {
+  it('on: exactly one labelled header entry (configured position) + one navigation entry, no floating entry; panel opens and closes with Escape', async () => {
     await signIn('pm');
-    await setAsk({ enabled: true });
+    await setAsk({ enabled: true, experience: EXP });
     const u = userEvent.setup();
-    renderApp(<AskButton />, { route: '/dashboard' });
+    renderApp(<><AskButton slot="header_start" /><AskButton slot="header_end" /><AskNavEntry variant="tabbar" /></>, { route: '/dashboard' });
     const header = await screen.findByTestId('topbar-ask');
+    expect(screen.getAllByTestId('topbar-ask')).toHaveLength(1);
+    expect(header).toHaveAttribute('data-position', 'header_end');
     expect(header).toHaveAccessibleName(/ask|اسأل/i);
     expect(header).toHaveAttribute('aria-expanded', 'false');
-    expect(await screen.findByTestId('ask-fab')).toHaveAccessibleName(/ask|اسأل/i);
+    expect(await screen.findByTestId('ask-tabbar-entry')).toHaveAccessibleName(/ask|اسأل/i);
+    expect(screen.queryByTestId('ask-fab')).toBeNull(); // never a floating button
     await u.click(header);
     expect(await screen.findByTestId('ask-panel')).toHaveAttribute('role', 'dialog');
+    expect(screen.getAllByTestId('ask-panel')).toHaveLength(1); // one panel only
     expect(header).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.queryByTestId('ask-fab')).toBeNull(); // never two entries over the open sheet
     await u.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByTestId('ask-panel')).toBeNull());
   }, 30_000);
 
+  it('visibility show=false hides the header, navigation and contextual entries and the shortcut', async () => {
+    await signIn('pm');
+    await setAsk({ enabled: true, experience: { ...EXP, visibility: { ...EXP.visibility, show: false } } });
+    renderApp(<><AskButton slot="header_start" /><AskButton slot="header_end" /><AskNavEntry variant="tabbar" /><AskContextBar /></>, { route: '/reports' });
+    await waitFor(() => expect(screen.queryByTestId('topbar-ask')).toBeNull());
+    expect(screen.queryByTestId('ask-tabbar-entry')).toBeNull();
+    expect(screen.queryByTestId('ask-contextual')).toBeNull();
+    fireEvent.keyDown(window, { key: 'K', code: 'KeyK', ctrlKey: true, shiftKey: true });
+    expect(screen.queryByTestId('ask-panel')).toBeNull();
+    await setAsk({ enabled: true, experience: EXP });
+  }, 30_000);
+
+  it('an excluded surface hides the one entry there; position, size and shortcut come from visibility', async () => {
+    await signIn('pm');
+    await setAsk({ enabled: true, experience: { ...EXP, visibility: { show: true, position: 'header_start', size: 'lg', shortcut: 'ctrl+.', excluded_surfaces: ['reports'] } } });
+    const { unmount } = renderApp(<><AskButton slot="header_start" /><AskButton slot="header_end" /><AskContextBar /></>, { route: '/reports' });
+    await waitFor(() => expect(screen.queryByTestId('topbar-ask')).toBeNull());
+    expect(screen.queryByTestId('ask-contextual')).toBeNull();
+    unmount();
+    renderApp(<><AskButton slot="header_start" /><AskButton slot="header_end" /></>, { route: '/sites' });
+    const header = await screen.findByTestId('topbar-ask');
+    expect(screen.getAllByTestId('topbar-ask')).toHaveLength(1);
+    expect(header).toHaveAttribute('data-position', 'header_start');
+    fireEvent.keyDown(window, { key: 'K', code: 'KeyK', ctrlKey: true, shiftKey: true });
+    expect(screen.queryByTestId('ask-panel')).toBeNull(); // the old shortcut no longer opens it
+    fireEvent.keyDown(window, { key: '.', ctrlKey: true });
+    expect(await screen.findByTestId('ask-panel')).toHaveAttribute('data-size', 'lg');
+    await setAsk({ enabled: true, experience: EXP });
+  }, 30_000);
+
   it('contextual bar is present in flow on a reports screen and opens Ask with context', async () => {
     await signIn('pm');
-    await setAsk({ enabled: true });
+    await setAsk({ enabled: true, experience: EXP });
     const u = userEvent.setup();
     renderApp(
       <Routes><Route path="/reports" element={<><AskButton /><AskContextBar /><p>Report work</p></>} /></Routes>,
@@ -75,11 +141,11 @@ describe('Ask visibility on every surface (9939)', () => {
 
   it('hiding the reports surface hides only that surface', async () => {
     await signIn('pm');
-    await setAsk({ enabled: true, experience: { header: true, command_palette: true, contextual: true, connect: true, reports: false, records: true, tables: true, centres: true, mobile_entry: true, quick_actions: true, feedback: true } });
+    await setAsk({ enabled: true, experience: { ...EXP, reports: false } });
     renderApp(<><AskButton /><AskContextBar /></>, { route: '/reports' });
     expect(await screen.findByTestId('topbar-ask')).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByTestId('ask-contextual')).toBeNull());
-    await setAsk({ enabled: true, experience: { header: true, command_palette: true, contextual: true, connect: true, reports: true, records: true, tables: true, centres: true, mobile_entry: true, quick_actions: true, feedback: true } });
+    await setAsk({ enabled: true, experience: EXP });
   }, 30_000);
 
   it('command palette offers a clear Ask action for the typed question', async () => {
@@ -103,5 +169,40 @@ describe('Ask visibility on every surface (9939)', () => {
     expect(await screen.findByTestId('ask-clarification')).toBeInTheDocument();
     expect(screen.getByTestId('ask-clarify-sites')).toBeInTheDocument();
     await setAsk({ enabled: false });
+  }, 30_000);
+
+  it('on: the side-menu Ask entry and the /ask page experience are present (no feature lost)', async () => {
+    await signIn('pm');
+    await setAsk({ enabled: true, experience: EXP });
+    renderShellAsk();
+    expect(await screen.findByTestId('nav-ask')).toBeInTheDocument();
+    expect(await screen.findByTestId('ask-input')).toBeInTheDocument();
+    await setAsk({ enabled: false, experience: EXP });
+  }, 30_000);
+
+  it('visibility show=false hides the side-menu entry, the palette Ask and the /ask page', async () => {
+    await signIn('pm');
+    await setAsk({ enabled: true, experience: { ...EXP, visibility: { ...EXP.visibility, show: false } } });
+    renderShellAsk();
+    await expectNoAskInShell();
+    await setAsk({ enabled: false, experience: EXP });
+  }, 30_000);
+
+  it('an excluded surface (centres, the /ask surface) hides the side-menu entry, the palette Ask and the /ask page', async () => {
+    await signIn('pm');
+    await setAsk({ enabled: true, experience: { ...EXP, visibility: { ...EXP.visibility, excluded_surfaces: ['centres'] } } });
+    renderShellAsk();
+    await expectNoAskInShell();
+    await setAsk({ enabled: false, experience: EXP });
+  }, 30_000);
+
+  it('without the ai view permission/membership scope there is no side-menu entry, palette Ask or /ask page', async () => {
+    await signIn('pm');
+    await setAsk({ enabled: true, experience: EXP });
+    await signIn('engineer'); // no `ai` view grant and no Ask membership scope
+    renderShellAsk();
+    await expectNoAskInShell();
+    await signIn('pm');
+    await setAsk({ enabled: false, experience: EXP });
   }, 30_000);
 });
