@@ -13,7 +13,10 @@ same carrier; the installer scripts and integrity manifest files are not touched
 - **Offline verification.** `POST /sales-readiness/license/import-signed` verifies the signature in
   the API against the vendor public key — the signed-update key infrastructure (9967):
   `SHAM_VENDOR_PUBLIC_KEY_PEM` / `SHAM_VENDOR_PUBLIC_KEY_PATH`, else the embedded
-  `tools/install/trusted-update-key.pub`. The private key stays offline with the vendor
+  `tools/install/trusted-update-key.pub`. Those two environment variables exist for the
+  isolated retest below only (a throwaway test key on a test machine); they are not an
+  install or update path and never substitute the signed-update trust root, which is the
+  shipped `trusted-update-key.pub` alone with no environment override. The private key stays offline with the vendor
   (`tools/vendor/sign-license.mjs` signs on the vendor machine only). While the release placeholder
   key is installed, imports are refused with a clear message; existing use keeps working.
 - **Forged/unsigned rejected.** Unsigned, forged, malformed or wrong-key documents are refused
@@ -58,7 +61,7 @@ rejection/tamper log (`protection_events`, latest 100). Fully bilingual (Arabic/
 ## Isolated-retest steps
 
 1. Generate a throwaway Ed25519 key pair on the test machine; put the public key in
-   `SHAM_VENDOR_PUBLIC_KEY_PEM` (or replace the placeholder file in the isolated copy only).
+   `SHAM_VENDOR_PUBLIC_KEY_PEM` (isolated retest only; or replace the placeholder file in the isolated copy only).
 2. Sign a license: `node tools/vendor/sign-license.mjs --private-key <test key> --license-id
    TEST-1 --issued-to "Isolated test" --seats 2 --modules pmo --expires <tomorrow> --grace-days 0`.
 3. Import it in Settings > Data > Sales readiness > Protection; expect status active, seats and

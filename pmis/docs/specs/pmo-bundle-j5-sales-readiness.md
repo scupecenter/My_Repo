@@ -30,7 +30,7 @@ backup/restore journal, the sealed audit export and the support SLA. It builds n
 | | |
 |---|---|
 | Spec | `installation` (the singleton row: installed version, when recorded) and `installer_runs` (the journal of upgrade/rollback runs: kind, from/to version, status, pre-update backup reference, reason, who recorded it). `installer_status()` reads the version, the run count and the last run; `installer_record_run()` is the guarded writer (admin.settings edit for all regions, reason, audited `installer_run_record`). A successful upgrade moves the installed version forward; a successful rollback moves it back; a failed run moves nothing. |
-| Links | Installer → numbered migrations → customer settings → rollback path. The installer itself is not rebuilt: `install-ubuntu.sh` installs, `tools/install/update.sh` upgrades in place (git pull --ff-only, then the installer applies the new numbered migrations, rebuilds and restarts), `tools/install/rollback.sh` rolls back (code only, or code and database from the pre-update dump of `pre-update-backup.sh`, KEEP 3), and `migration-checksums.sh` records and verifies the SHA-256 of every applied migration. |
+| Links | Installer → numbered migrations → customer settings → rollback path. The installer itself is not rebuilt: `install-ubuntu.sh` installs, `tools/install/update.sh` upgrades in place only from a vendor-signed package (verified fail-closed against the shipped trusted key, fast-forward to the signed commit only, then the installer applies the new numbered migrations, rebuilds and restarts; no plain-pull path and no environment opt-out), `tools/install/rollback.sh` rolls back (code only, or code and database from the pre-update dump of `pre-update-backup.sh`, KEEP 3), and `migration-checksums.sh` records and verifies the SHA-256 of every applied migration. |
 | Upgraded feature | Numbered migrations + a change log with no upgrade/rollback procedure for the customer — upgraded to a recorded, visible upgrade path. |
 | Acceptance | Install + upgrade + rollback documented (`docs/ops/install-upgrade-rollback.md`, customer guide 10) and visible on the page. The API never runs an upgrade or a rollback itself. |
 
@@ -137,10 +137,10 @@ save with `is_default: true`.
 
 ## 6. Migration numbers (merge-time plan)
 
-9960–9965 are free on main (highest migration on main is 9611) and absent from the open-PR titles
+9960–9968 are free on main (highest migration on main is 9611) and absent from the open-PR titles
 checked 2026-12-11 (newest 800, plus the 96xx/97xx scan of the following pages). The parallel
-bundles J-1..J-4 were told to use numbers ≥9640; 9960–9965 sit above the live claims 9640/9641
-(#3903, #3909) and 9650 (#3807). If a parallel bundle claims a number in 9960–9965 first, this
+bundles J-1..J-4 were told to use numbers ≥9640; 9960–9968 sit above the live claims 9640/9641
+(#3903, #3909) and 9650 (#3807). If a parallel bundle claims a number in 9960–9968 first, this
 bundle renumbers before merge — only one PR per number can keep it. The bundle lands at 0.15.9968
 (each of migrations 9965–9968 moves the installation row to its contract version).
 

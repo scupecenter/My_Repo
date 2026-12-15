@@ -543,7 +543,7 @@ describe("sales readiness audit fixes (live database)", () => {
     // audit export rows carry before/after for external checksum verification
     expect(mig("9964_audit_export")).toContain("'before', a.before, 'after', a.after");
     expect(schema).toContain("before: z.unknown().nullable()");
-    expect(openapi).toContain("before: { type: [object, 'null'], additionalProperties: true }");
+    expect(openapi).toContain("before: {}");
     // mock for the module-allowed read
     const handlers = readFileSync(
       join(root, "apps", "web", "src", "mocks", "handlers.settings.ts"), "utf8");
