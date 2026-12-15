@@ -15,7 +15,7 @@ type LinkDef = { key: string; from: string; to: string; via: string; flow: Prism
  * the wiring map, verified against the live trees of the thirteen sibling PRs read on 2026-12-11
  * (files lists + migration SQL of #3870, #3863, #3871, #3868, #3869, #3873, #3872, #3862, #3874,
  * #3866, #3864, #3867, #3865). A module is verified only when every one of its probes exists in
- * this database (to_regclass / to_regproc); a link is verified only when both of its ends are
+ * this database (to_regclass / to_regprocedure); a link is verified only when both of its ends are
  * verified AND its flow query runs (flow_proven): the flow counts the rows flowing between the ends
  * (flow_rows), so a reconciliation run distinguishes 'path proven, 0 rows flowing' from 'N rows
  * flowing'. The flow queries run as the API role, so flow_rows counts the rows that role can see
@@ -184,10 +184,12 @@ export class PmoIntegrationService {
   }
 
   private async probeFunctions(sigs: string[]): Promise<Record<string, boolean>> {
+    // Probes carry the full signature (name()); to_regproc takes a bare name and would
+    // never match a signature, so the signature-aware to_regprocedure is required here.
     if (sigs.length === 0) return {};
     const values = sigs.map((s) => Prisma.sql`(${s})`);
     const rows = await this.db.tx.$queryRaw<{ probe: string; present: boolean }[]>(
-      Prisma.sql`SELECT v.probe AS probe, (to_regproc('public.' || v.probe) IS NOT NULL) AS present FROM (VALUES ${Prisma.join(values)}) AS v(probe)`);
+      Prisma.sql`SELECT v.probe AS probe, (to_regprocedure('public.' || v.probe) IS NOT NULL) AS present FROM (VALUES ${Prisma.join(values)}) AS v(probe)`);
     return Object.fromEntries(rows.map((r) => [r.probe, r.present]));
   }
 
