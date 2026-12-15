@@ -1,3 +1,4 @@
+import { hideAlerts } from './optimistic';
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { api, ApiError, downloadFile, type RequestOptions } from './client';
 import type { NotificationsModule, NotificationIntelligenceState, LoginPageInput, CapacityPlan, CapacityPlanSettings, OpsLimits, TrainingMode, PasskeyItem, PasskeySetting, MyPasskeys, AlertRuleInput, AlertRuleSaved, AlertRulesResponse, AutomationFlowSaved, IssueStoppedRowList, IssueTaskMapItem, IssueTaskMapList, ActiveSession, ActOnBehalfRequest, DownloadLocks, UiAsset, UiPublicIdentity, Calendar, CalendarConfirmation, MailNotificationKinds, ImportsSettings, ContractorPerformanceReport, ContractorPerformanceThresholds, DashboardFinanceReaders, ContractorPerformanceSettings, NavLayoutSetting, UiIdentity, UiBrand, LoginPage, SecurityLocks, SupportAccessSetting, GuestAccessSetting, Guest, Delegation, LoginPagePublic, NavLayoutT, ContractorRules, ContractorRulesInput, GecolHlcCounts, ContractorsCompletenessReport, TeamScopeMismatchReport, DeletedUser, PurgedUser, DlpSettings, DlpVersion, DlpVersionInput, Holiday, HolidayChangeResult, HolidayInput, HolidayPatch, HolidaySummary, IdleTaskAlertSetting, Job, LogIntegrity, LogLegalHold, LogLegalHoldInput, LogRetention, LogRetentionInput, NewDeviceCodeSetting, DashboardTargetPolicy, AlertRuleRun, ApiToken, ApiTokenSetting, WarehouseLots, CalendarEngine, PmoAllocationSimulationList, PmoAllocationConflicts, PmoAllocationList, PmoAllocationSettings, PmoWorkforceState, PmoReprioritizationState,
@@ -712,12 +713,7 @@ export function useActOnBehalf() {
   const qc = useQueryClient();
   return useMutation<TransitionResultT, ApiError, { taskId: string; version: number; body: ActOnBehalfRequest }, Snap>({
     mutationFn: ({ taskId, version, body }) => api.post(`/tasks/${taskId}/act-on-behalf`, { version, body }),
-    onMutate: async ({ taskId }) => {
-      await qc.cancelQueries({ queryKey: ['alerts'] });
-      const snaps = qc.getQueriesData<ReassignmentAlert[]>({ queryKey: ['alerts'] });
-      snaps.forEach(([k, d]) => d && qc.setQueryData(k, d.filter((a) => a.task.id !== taskId)));
-      return { rollback: () => snaps.forEach(([k, d]) => qc.setQueryData(k, d)) };
-    },
+    onMutate: async ({ taskId }) => hideAlerts<ReassignmentAlert>(qc, (a) => a.task.id !== taskId),
     onError: (_e, _v, c) => c?.rollback(),
     onSettled: () => refresh(qc, 'alerts', 'my-work', 'approvals', 'site-tasks', 'task'),
   });

@@ -1,3 +1,4 @@
+import { hideAlerts } from './optimistic';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { api, ApiError, downloadFile } from './client';
 import type {
@@ -239,10 +240,7 @@ export function useReassign() {
     mutationFn: ({ req }) => api.post('/tasks/reassign', { idempotencyKey: crypto.randomUUID(), body: req }),
     onMutate: async ({ hide, req }) => {
       if (req.dry_run) return { rollback: () => {} };
-      await qc.cancelQueries({ queryKey: ['alerts'] });
-      const snaps = qc.getQueriesData<ReassignmentAlert[]>({ queryKey: ['alerts'] });
-      snaps.forEach(([k, d]) => d && qc.setQueryData(k, d.filter((a) => !hide(a))));
-      return { rollback: () => snaps.forEach(([k, d]) => qc.setQueryData(k, d)) };
+      return hideAlerts<ReassignmentAlert>(qc, hide);
     },
     onError: (_e, _v, c) => c?.rollback(),
     onSettled: () => refresh(qc, 'alerts', 'my-work', 'approvals', 'site-tasks', 'task'),

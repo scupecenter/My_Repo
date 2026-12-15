@@ -49,21 +49,38 @@ export function useCreateRecord(key: string) {
   });
 }
 
-export function useUpdateRecord(key: string) {
+/** The shared optimistic record patch: detail cache set, lists patched, both rolled back on refusal. */
+async function optimisticRecord(
+  qc: QueryClient, key: string, record: RegisterRecord, next: RegisterRecord,
+): Promise<{ rollback: () => void; before?: RegisterRecord }> {
+  await qc.cancelQueries({ queryKey: ['register-record', key, record.id] });
+  const before = qc.getQueryData<RegisterRecord>(['register-record', key, record.id]);
+  qc.setQueryData(['register-record', key, record.id], next);
+  return { before, rollback: patchLists(qc, key, (items) => items.map((x) => (x.id === record.id ? next : x))) };
+}
+
+/** The one optimistic record mutation: patch at once, server answer into the detail cache, rollback and settle. */
+function useRecordMutation<V extends { record: RegisterRecord }>(
+  key: string,
+  mutationFn: (v: V) => Promise<RegisterRecord>,
+  nextOf: (v: V) => RegisterRecord,
+) {
   const qc = useQueryClient();
-  return useMutation<RegisterRecord, ApiError, { record: RegisterRecord; patch: RegisterRecordPatch }, { rollback: () => void; before?: RegisterRecord }>({
-    mutationFn: ({ record, patch }) => api.patch(`/registers/${key}/records/${record.id}`, { version: record.version, body: patch }),
-    onMutate: async ({ record, patch }) => {
-      await qc.cancelQueries({ queryKey: ['register-record', key, record.id] });
-      const before = qc.getQueryData<RegisterRecord>(['register-record', key, record.id]);
-      const next = { ...record, data: { ...record.data, ...(patch.data ?? {}) } };
-      qc.setQueryData(['register-record', key, record.id], next);
-      return { before, rollback: patchLists(qc, key, (items) => items.map((x) => (x.id === record.id ? next : x))) };
-    },
+  return useMutation<RegisterRecord, ApiError, V, { rollback: () => void; before?: RegisterRecord }>({
+    mutationFn,
+    onMutate: async (v) => optimisticRecord(qc, key, v.record, nextOf(v)),
     onSuccess: (r) => qc.setQueryData(['register-record', key, r.id], r),
     onError: (_e, v, ctx) => { ctx?.rollback(); qc.setQueryData(['register-record', key, v.record.id], ctx?.before); },
     onSettled: (_d, _e, v) => settle(qc, key, v.record.id),
   });
+}
+
+export function useUpdateRecord(key: string) {
+  return useRecordMutation<{ record: RegisterRecord; patch: RegisterRecordPatch }>(
+    key,
+    ({ record, patch }) => api.patch(`/registers/${key}/records/${record.id}`, { version: record.version, body: patch }),
+    ({ record, patch }) => ({ ...record, data: { ...record.data, ...(patch.data ?? {}) } }),
+  );
 }
 
 /** The state the record is expected to reach, so the chip and buttons change before the server answers. */
@@ -78,21 +95,12 @@ function expected(r: RegisterRecord, op: RecordOp): RegisterRecordState {
 
 /** Submit, review, approve, reject (note) and void (reason): optimistic, If-Match = record version, rolled back on failure. */
 export function useRecordOp(key: string) {
-  const qc = useQueryClient();
-  return useMutation<RegisterRecord, ApiError, { record: RegisterRecord; op: RecordOp; note?: string }, { rollback: () => void; before?: RegisterRecord }>({
-    mutationFn: ({ record, op, note }) =>
+  return useRecordMutation<{ record: RegisterRecord; op: RecordOp; note?: string }>(
+    key,
+    ({ record, op, note }) =>
       api.post(`/registers/${key}/records/${record.id}/${op}`, { version: record.version, ...(op === 'reject' ? { body: { note } } : op === 'void' ? { body: { reason: note } } : {}) }),
-    onMutate: async ({ record, op }) => {
-      await qc.cancelQueries({ queryKey: ['register-record', key, record.id] });
-      const before = qc.getQueryData<RegisterRecord>(['register-record', key, record.id]);
-      const next = { ...record, state: expected(record, op), allowed_actions: [] };
-      qc.setQueryData(['register-record', key, record.id], next);
-      return { before, rollback: patchLists(qc, key, (items) => items.map((x) => (x.id === record.id ? next : x))) };
-    },
-    onSuccess: (r) => qc.setQueryData(['register-record', key, r.id], r),
-    onError: (_e, v, ctx) => { ctx?.rollback(); qc.setQueryData(['register-record', key, v.record.id], ctx?.before); },
-    onSettled: (_d, _e, v) => settle(qc, key, v.record.id),
-  });
+    ({ record, op }) => ({ ...record, state: expected(record, op), allowed_actions: [] }),
+  );
 }
 
 /** 0.15.240: one intake-triage decision (accept / reject / merge as a duplicate / defer) on a record of a triage-enabled register. If-Match = record version; reject and merge need a note (and a step-up), merge also the surviving record. */
