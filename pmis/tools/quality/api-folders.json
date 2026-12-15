@@ -1,5 +1,5 @@
 {
-  "description": "Every top-level folder under pmis/apps/api/src, described for the C4 model. A new folder must be added here (and to the C4 workspace.dsl) in the same pull request; check-architecture-docs.mjs fails otherwise. Measured 2026-12-15 on the quality-tools carrier: 114 folders (main 113 + platform).",
+  "description": "Every top-level folder under pmis/apps/api/src, described for the C4 model. A new folder must be added here (and to the C4 workspace.dsl) in the same pull request; check-architecture-docs.mjs fails otherwise. Measured 2026-12-15 on the quality-tools carrier merged with main b7fd4f9a275c: 120 folders.",
   "folders": [
     "acceptance",
     "access",
@@ -78,7 +78,12 @@
     "pmo-baseline",
     "pmo-benefits",
     "pmo-demand",
+    "pmo-exports",
+    "pmo-features",
     "pmo-foundation",
+    "pmo-governance",
+    "pmo-integration",
+    "pmo-path",
     "pmo-reports",
     "pmo-wbs",
     "pmo-wbs21",
@@ -95,6 +100,7 @@
     "relations",
     "reports",
     "roles",
+    "rollout-plan",
     "scenario",
     "schedules",
     "search",

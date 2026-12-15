@@ -17,7 +17,7 @@ const addDays = (iso: string, days: number): string => {
 };
 export const nextMaintenance = (lastIso: string | null, intervalDays: number | null): string | null =>
   lastIso && intervalDays ? addDays(lastIso, intervalDays) : null;
-const daysLeft = (endIso: string | null, todayIso: string): number | null =>
+export const daysLeft = (endIso: string | null, todayIso: string): number | null =>
   endIso ? Math.round((Date.parse(endIso + 'T00:00:00Z') - Date.parse(todayIso + 'T00:00:00Z')) / 86400000) : null;
 export const warrantyExpiring = (endIso: string | null, todayIso: string, alertDays = 60): boolean => {
   const left = daysLeft(endIso, todayIso);

@@ -55,6 +55,8 @@ const AI48_ITEM_MODULE: Record<string, string> = {
   'AI-13.06': 'templates', 'AI-13.09': 'approvals', 'AI-13.10': 'messages', 'PLATREV-08': 'my_work',
 };
 
+export const ai48Module = (item: string): string => AI48_ITEM_MODULE[item] ?? 'ai';
+
 /**
  * One persisted-store owner (jscpd wave 2): ai48 and perf57 keep their own
  * database doors, item modules and grant fallbacks, named here as config;

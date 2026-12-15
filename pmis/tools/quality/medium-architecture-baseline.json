@@ -19,7 +19,8 @@
     "board-pack": "Board pack renderer behind the Report Center facade",
     "insights": "Insight data source behind the Report Center facade",
     "portfolio-insight": "Portfolio insight data source behind the Report Center facade",
-    "dashboard": "Dashboard live readings; not a report store"
+    "dashboard": "Dashboard live readings; not a report store",
+    "pmo-exports": "PMO export renderer behind the Report Center facade"
   },
   "notificationFolders": {
     "notifications": "The one central notification unit and channel registry",
@@ -42,7 +43,10 @@
     "pmis/apps/api/src/messages/messaging-settings.controller.ts",
     "pmis/apps/api/src/platform/feature-settings.service.ts",
     "pmis/apps/api/src/platform/settings-door.service.ts",
+    "pmis/apps/api/src/pmo-features/pmo-features-settings.controller.ts",
+    "pmis/apps/api/src/pmo-features/settings-defaults.rules.ts",
     "pmis/apps/api/src/pmo-foundation/pmo-settings.controller.ts",
+    "pmis/apps/api/src/pmo-path/pmo-path-settings.controller.ts",
     "pmis/apps/api/src/registers/rows-settings.service.ts"
   ],
   "fetchInPagesFiles": [

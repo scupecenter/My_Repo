@@ -2,8 +2,6 @@ apps/web/src/api/admin.ts:EffectiveAccess
 apps/web/src/api/adminEdit.ts:AdminOverride
 apps/web/src/api/advancedOps.ts:QuorumPolicyInput
 apps/web/src/api/ai.ts:AiTestResult
-apps/web/src/api/ai48.ts:Ai48Field
-apps/web/src/api/ai48.ts:Ai48Op
 apps/web/src/api/auth.ts:LoginResult
 apps/web/src/api/calendarFeed.ts:CalendarFeedLink
 apps/web/src/api/calendarFeed.ts:MyCalendarFeed
@@ -63,7 +61,8 @@ apps/web/src/api/p4c.ts:SaveWarning
 apps/web/src/api/p4c.ts:SiteLinkedRegister
 apps/web/src/api/p4c.ts:SiteRelations
 apps/web/src/api/partialCredit.ts:PartialCredit
-apps/web/src/api/pmoFeatures.ts:usePmoProgramme
+apps/web/src/api/pmoFeatures.ts:PmoGovernanceSettings
+apps/web/src/api/pmoFeatures.ts:PmoGovernanceSettingsState
 apps/web/src/api/push.ts:PushAdminStatus
 apps/web/src/api/qc.ts:SnagOp
 apps/web/src/api/registers.ts:BatchFilters

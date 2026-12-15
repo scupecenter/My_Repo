@@ -1,6 +1,6 @@
 {
-  "baselineNote": "Structural counts and ratchet baselines measured 2026-12-15 on this carrier tree (first measurement); ratchets only shrink after this recording, never raise.",
-  "totalFiles": 7530,
+  "baselineNote": "Structural counts and ratchet baselines re-measured 2026-12-15 on this carrier merged with main b7fd4f9a275c (the merge brought the pmo-exports, pmo-features, pmo-governance, pmo-integration, pmo-path and rollout-plan modules from main); ratchets only shrink after this recording, never raise.",
+  "totalFiles": 7834,
   "apiModules": [
     "acceptance",
     "access",
@@ -79,7 +79,12 @@
     "pmo-baseline",
     "pmo-benefits",
     "pmo-demand",
+    "pmo-exports",
+    "pmo-features",
     "pmo-foundation",
+    "pmo-governance",
+    "pmo-integration",
+    "pmo-path",
     "pmo-reports",
     "pmo-wbs",
     "pmo-wbs21",
@@ -96,6 +101,7 @@
     "relations",
     "reports",
     "roles",
+    "rollout-plan",
     "scenario",
     "schedules",
     "search",
@@ -117,18 +123,18 @@
     "wiki",
     "workflow"
   ],
-  "apiModuleCount": 114,
-  "apiControllers": 235,
-  "apiServices": 291,
-  "webPageFiles": 826,
-  "webApiClientFiles": 174,
+  "apiModuleCount": 120,
+  "apiControllers": 249,
+  "apiServices": 304,
+  "webPageFiles": 842,
+  "webApiClientFiles": 185,
   "connectMobileFiles": 25,
-  "docsFiles": 1702,
-  "prismaMigrations": 863,
-  "dbSqlFiles": 863,
+  "docsFiles": 1773,
+  "prismaMigrations": 899,
+  "dbSqlFiles": 899,
   "duplicateMigrationNumberGroups": 3,
-  "openapiPaths": 1541,
-  "openapiOperations": 1953,
+  "openapiPaths": 1743,
+  "openapiOperations": 2199,
   "settingsControllersOutsideSettings": [
     "pmis/apps/api/src/bi/bi-settings.controller.ts",
     "pmis/apps/api/src/connect-mobile/connect-mobile-settings.controller.ts",
@@ -136,12 +142,14 @@
     "pmis/apps/api/src/meetings/meetings-settings.controller.ts",
     "pmis/apps/api/src/messages/channels-settings.controller.ts",
     "pmis/apps/api/src/messages/messaging-settings.controller.ts",
-    "pmis/apps/api/src/pmo-foundation/pmo-settings.controller.ts"
+    "pmis/apps/api/src/pmo-features/pmo-features-settings.controller.ts",
+    "pmis/apps/api/src/pmo-foundation/pmo-settings.controller.ts",
+    "pmis/apps/api/src/pmo-path/pmo-path-settings.controller.ts"
   ],
   "ratchet": {
     "rawQueryFiles": 318,
     "rawExecuteFiles": 98,
-    "dbServiceFiles": 317,
-    "fetchInPageFiles": 56
+    "dbServiceFiles": 334,
+    "fetchInPageFiles": 57
   }
 }
