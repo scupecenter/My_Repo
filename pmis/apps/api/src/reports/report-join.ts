@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import type { ReportRun } from './reports.service';
 
 /**
  * Join between two sources (Report Center). The run reads the left source and the right source each through its own register list service, under the
@@ -24,8 +23,20 @@ export type JoinSpec = z.infer<typeof joinSchema>;
 const norm = (v: unknown): string => (v === null || v === undefined ? '' : String(v)).trim().toLowerCase();
 const num = (v: unknown): number | null => (v === null || v === undefined || v === '' ? null : Number.isFinite(Number(v)) ? Number(v) : null);
 
+/** The run shape the join reads (structural, so this module never imports the service that calls it). */
+export interface JoinRun {
+  title_en: string; title_ar: string;
+  params: { group_by: string };
+  columns: { code: string; label_en: string; label_ar: string; kind: 'text' | 'number' | 'date' }[];
+  rows: Record<string, unknown>[]; truncated: boolean;
+  groups: { key: string; label: string; count: number; sums: Record<string, number> }[];
+  totals: { count: number; sums: Record<string, number> };
+  chart: { type: 'bar'; series: { label: string; value: number }[] };
+  warnings?: string[];
+}
+
 /** The joined run, or null when a key column is missing on its side (the caller answers 422). `limit` is the row limit of the settings. */
-export function joinRuns(left: ReportRun, right: ReportRun, spec: JoinSpec, limit: number): ReportRun | null {
+export function joinRuns<T extends JoinRun>(left: T, right: T, spec: JoinSpec, limit: number): T | null {
   const pairs = [{ left: spec.left, right: spec.right }, ...(spec.keys ?? [])];
   if (pairs.some((p) => !left.columns.some((c) => c.code === p.left) || !right.columns.some((c) => c.code === p.right))) return null;
   const keyOf = (row: Record<string, unknown>, side: 'left' | 'right'): string => pairs.map((p) => norm(row[p[side]])).join('\u0001');
@@ -75,5 +86,5 @@ export function joinRuns(left: ReportRun, right: ReportRun, spec: JoinSpec, limi
     columns, rows, truncated, groups: list, totals, chart: { type: 'bar', series: list.map((g) => ({ label: g.label, value: g.count })) },
     // ISO-DEEP-E-PROB-04: warn instead of silently multiplying rows on duplicated right keys.
     ...(duplicatedKeys > 0 ? { warnings: [`join_row_multiplication:${duplicatedKeys}`] } : {}),
-  };
+  } as T;
 }
