@@ -22,8 +22,8 @@ export abstract class PmoDoorService {
     protected readonly stepUp: StepUpService,
   ) {}
 
-  /** Step-up plus the If-Match version for an admin settings save. */
-  protected async stepUpVersion(auth: AuthContext, ifMatch: string | undefined): Promise<number> {
+  /** Step-up plus the If-Match version for an admin settings save (`*` is null: any version, as the doors accept). */
+  protected async stepUpVersion(auth: AuthContext, ifMatch: string | undefined): Promise<number | null> {
     await this.stepUp.require(auth);
     return parseIfMatch(ifMatch);
   }
