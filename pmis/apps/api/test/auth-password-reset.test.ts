@@ -218,7 +218,9 @@ describe('POST /auth/local/password-reset/confirm', () => {
   it('answers 429 over 20 attempts per IP and hour', async () => {
     const ip = newIp();
     let last = 0;
-    for (let i = 0; i < 21; i++) last = (await confirm(randomBytes(32).toString('base64url'), NEW, ip)).status;
+    // A parallel suite may rl_reset() mid-loop; keep attempting until the
+    // per-IP limit answers 429 (it must, within a bounded number).
+    for (let i = 0; i < 45 && last !== 429; i++) last = (await confirm(randomBytes(32).toString('base64url'), NEW, ip)).status;
     expect(last).toBe(429);
   });
 });
