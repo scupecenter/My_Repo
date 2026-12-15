@@ -11,7 +11,6 @@ import { Design48FoundationService } from './ai-design48/foundation.service';
 import { DashboardFlowController, DashboardFlowSettingsController } from './dashboard/dashboard-flow.controller';
 import { AiController } from './ai/ai.controller';
 import { AiFeaturesController } from './ai/ai-features.controller';
-import { AiFeaturesService } from './ai/ai-features.service';
 import { AiReaderController } from './ai/ai-reader.controller';
 import { AiAskController } from './ai/ai-ask.controller';
 import { AiReaderService } from './ai/ai-reader.service';
@@ -29,6 +28,7 @@ import { AiGovernance52Service } from './ai-governance52/governance52.service';
 import { AiSearch14Service } from './ai-design48/search14.service';
 import { AiPlcAsk11Service } from './ai-design48/plcask11.service';
 import { AiService } from './ai/ai.service';
+import { AiFeaturesService } from './ai/ai-features.service';
 import { MaskedFieldsController } from './auth/masked-fields.controller';
 import { MaskedFieldsService } from './auth/masked-fields.service';
 import { DashboardFlowService } from './dashboard/dashboard-flow.service';
@@ -457,6 +457,10 @@ import { ScenarioSettingsController, SiteApplicabilityController } from './scena
 import { ScenarioService } from './scenario/scenario.service';
 import { PmoDemandSettingsController, PmoDemandsController, PmoFundingScenariosController } from './pmo-demand/pmo-demand.controller';
 import { PmoDemandService } from './pmo-demand/pmo-demand.service';
+import { PmoBusinessCaseSettingsController, PmoBusinessCasesController } from './pmo-benefits/business-case.controller';
+import { PmoBusinessCaseService } from './pmo-benefits/business-case.service';
+import { Pmo14Controller } from './pmo14/pmo14.controller';
+import { Pmo14Service } from './pmo14/pmo14.service';
 import { IntegrityService } from './logs/integrity.service';
 import { HealthController, MailController } from './mail/mail.controller';
 import { MailService } from './mail/mail.service';
@@ -612,6 +616,7 @@ GuestAccessController,
       DuplicateRowsSettingsController,
       ScenarioSettingsController, SiteApplicabilityController, // P1 (0052)
       PmoDemandSettingsController, PmoDemandsController, PmoFundingScenariosController, // PMO-02 (9612)
+      PmoBusinessCaseSettingsController, PmoBusinessCasesController, Pmo14Controller, // business case/economics/PIR (11624)
       MailController, HealthController,
       ListCataloguesController,
       MasterImportController, TemplateMappingController,
@@ -726,6 +731,7 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       TemplateNoticeSettingsService,
       ScenarioService, // P1 (0052)
       PmoDemandService, // PMO-02 (9612)
+      PmoBusinessCaseService, Pmo14Service, // business case/economics/PIR (11624)
       ListCataloguesService,
       // P8 mails (MailPort) go through P9's mail outbox
       { provide: MailPort, useClass: OutboxMail },

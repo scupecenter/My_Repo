@@ -47,6 +47,11 @@ const AI48_ITEM_MODULE: Record<string, string> = {
   'APPROVED38-26': 'readiness', 'APPROVED38-27': 'warehouse', 'APPROVED38-28': 'change_control',
   'APPROVED38-29': 'meetings', 'APPROVED38-30': 'reports', 'APPROVED38-31': 'reports',
   'APPROVED38-32': 'contractors', 'AI-09.02': 'risks', 'AI-09.04': 'risks',
+  'APPROVED38-01': 'dashboard', 'APPROVED38-02': 'benefits_realization',
+  'APPROVED38-09': 'invoices', 'APPROVED38-13': 'dashboard', 'APPROVED38-14': 'reports',
+  'APPROVED38-17': 'issues', 'APPROVED38-19': 'reports', 'APPROVED38-20': 'approvals',
+  'APPROVED38-22': 'benefits_realization', 'APPROVED38-36': 'lessons_learned',
+  'AI-10.01': 'invoices', 'AI-10.03': 'contractors', 'AI-10.04': 'audit', 'AI-10.05': 'approvals',
   'AI-13.06': 'templates', 'AI-13.09': 'approvals', 'AI-13.10': 'messages', 'PLATREV-08': 'my_work',
 };
 

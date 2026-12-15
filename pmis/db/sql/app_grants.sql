@@ -213,6 +213,7 @@ REVOKE ALL ON report_folders, report_tags, report_folder_assignments, report_tag
 REVOKE ALL ON report_templates, report_template_versions, report_template_uses, report_template_defaults FROM sham_app, pmis_app;  -- 10261: report definition templates only through the report_template_* definer doors
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON bi_tombstones FROM sham_app, pmis_app;  -- 1842: the BI feed tombstones are written only through bi_tombstone_record (job bi_feed, owner pmis_definer); the app role only reads them
 REVOKE ALL ON ai_provider, ai_calls FROM sham_app, pmis_app;  -- 1661: the AI foundation tables are reached only through its SECURITY DEFINER functions (admin_set_ai_config / admin_set_ai_key / ai_call_begin / ai_call_finish, owner pmis_definer)
+REVOKE ALL ON ai_ask_sessions, ai_ask_turns FROM sham_app, pmis_app;  -- 9734: ask sessions only through the ai_ask_session_* / ai_ask_turn_append / ai_ask_memory_tick definer doors (owner pmis_definer); RLS forced with a definer-only policy, so the app role holds nothing on the tables
 REVOKE ALL ON ai_saved_answers FROM sham_app, pmis_app;  -- 9589: saved AI answers only through ai_answer_save / ai_answer_list / ai_answer_get / ai_answer_delete
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON media_annotations, annotation_rounds FROM sham_app, pmis_app;  -- 4266: pins and approval rounds are written only through media_annotation_add / _decide / _resolve / _link_task (owner pmis_definer); reads stay row-scoped
 REVOKE ALL ON legal_holds FROM sham_app, pmis_app;  -- 1370: legal holds only through legal_hold_place, legal_hold_release and legal_holds_list (owner pmis_definer)
@@ -249,6 +250,8 @@ DO $$ BEGIN
   -- 9343/9643: project_portfolios / project_portfolio_projects are adapter views over pmo_portfolios; written only through the definer doors.
   EXECUTE 'REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.project_portfolios, public.project_portfolio_projects FROM sham_app, pmis_app';
 END $$;
+REVOKE ALL ON pmo_business_cases FROM sham_app, pmis_app;  -- 11624: business case register only through the pmo_business_case_* / admin_set_pmo_business_case_settings definer doors (owner pmis_definer)
+REVOKE ALL ON pmo_ai_drafts FROM sham_app, pmis_app;  -- 11624: AI drafts only through the pmo_ai_draft_* definer doors (owner pmis_definer)
 REVOKE ALL ON pmo_allocations, pmo_allocation_simulations, pmo_allocation_simulation_items, pmo_workforce_plan FROM sham_app, pmis_app;  -- 9669: PMO allocation only through the pmo_alloc_* definer doors (owner pmis_definer)
 REVOKE ALL ON pmo_funding_sources, pmo_funding_disbursements, pmo_fx_rates, pmo_budget_cost_class, pmo_ledger_entries, pmo_ledger_matches FROM sham_app, pmis_app;  -- 9613: PMO finance only through the pmo_finance_* definer doors (owner pmis_definer)
 REVOKE ALL ON pmo_demands, pmo_demand_scores, pmo_funding_scenarios FROM sham_app, pmis_app;  -- 9612: PMO demand intake, scoring and funding scenarios only through the pmo_demand_* / pmo_funding_* definer doors (owner pmis_definer)

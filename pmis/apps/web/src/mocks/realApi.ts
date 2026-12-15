@@ -1050,10 +1050,20 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/ai/data-quality'],
   ['post', '/ai/doc-reading'],
   ['post', '/ai/summarize'],
+  // Contract 0.15.9586/0.15.9587 (apps/api: ai reader): the AI record reader and its multi-record paths.
+  // Contract 0.15.9588 (apps/api: ai ask): the free-form ask over the reader.
+  ['post', '/ai/ask'],
+  // Contract 0.15.9734 (migration 9734; apps/api: ai ask memory): the ask sessions (owner-only, 24-hour expiry).
+  ['post', '/ai/ask/convert'],
+  ['post', '/ai/ask/sessions'],
+  ['get', '/ai/ask/sessions'],
+  ['get', '/ai/ask/sessions/:session_id'],
+  ['patch', '/ai/ask/sessions/:session_id'], ['delete', '/ai/ask/sessions/:session_id'],
   ['get', '/ai/records/:kind/:id'], // 0.15.9586: the AI record reader (ai right + ai_read scope 9592, caller RLS)
   ['post', '/ai/records/list'], ['post', '/ai/records/open'], ['post', '/ai/records/aggregate'], // 0.15.9587: the multi-record path over the reader (ai right + ai_read scope 9592, capped per call)
   ['get', '/ai/ask/availability'], // Ask visibility gate: no entry while the Ask module is absent
   ['post', '/ai/ask/connect-thread'],
+  ['get', '/ai/training/modules'], ['post', '/ai/training/grade'],
   ['post', '/ai/feedback'],
   ['post', '/settings/ai/test'],
   ['get', '/settings/ai/analytics'],
@@ -2133,6 +2143,29 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/pmo-demands/:x/withdraw'],
   ['post', '/pmo-funding-scenarios'],
   ['put', '/settings/pmo-demand'],
+  // Business case/economics/leakage/PIR (migration 11624).
+  ['get', '/settings/pmo-business-case'],
+  ['put', '/settings/pmo-business-case'],
+  ['get', '/pmo-business-cases'],
+  ['post', '/pmo-business-cases'],
+  ['get', '/pmo-business-cases/leakage-register'],
+  ['get', '/pmo-business-cases/:x'],
+  ['put', '/pmo-business-cases/:x'],
+  ['post', '/pmo-business-cases/:x/decide'],
+  ['get', '/pmo-business-cases/ai-drafts'],
+  ['post', '/pmo-business-cases/ai-drafts'],
+  ['post', '/pmo-business-cases/ai-drafts/:x/decide'],
+  ['get', '/pmo-business-cases/benefit-dashboard'],
+  ['get', '/pmo/pmo14/surface'],
+  ['get', '/pmo/pmo14/settings'],
+  ['put', '/pmo/pmo14/settings'],
+  ['post', '/pmo/pmo14/settings/rollback'],
+  ['get', '/pmo/pmo14/settings/export'],
+  ['get', '/pmo/pmo14/records'],
+  ['post', '/pmo/pmo14/records'],
+  ['post', '/pmo/pmo14/records/:x/transition'],
+  ['post', '/pmo/pmo14/tick'],
+  ['post', '/pmo/pmo14/run'],
   // PMO-03 (migration 9795): stage gates, decision rights and maturity.
   ['get', '/pmo/stage-gates/decision-rights'],
   ['get', '/pmo/stage-gates/decisions'],

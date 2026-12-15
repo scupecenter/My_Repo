@@ -65,8 +65,11 @@ export const MODULES: ModuleDef[] = [
   { key: 'warranty_dlp', name_en: 'Warranty / DLP Tracker', actions: OPERATIONAL },
   { key: 'site_daily_reports', name_en: 'Site Daily Report', actions: OPERATIONAL },
   { key: 'tenders', name_en: 'Bids & Tenders', actions: OPERATIONAL },
+  // PMO-11 (9628): Benefits Realization Management (BRM).
+  { key: 'benefits_realization', name_en: 'Benefits Realization', actions: OPERATIONAL },
+  { key: 'benefit_reviews', name_en: 'Benefit Realization Reviews', actions: OPERATIONAL },
   { key: 'absence', name_en: 'Absence', actions: ['view', 'create', 'edit', 'delete'] },
-  { key: 'ai', name_en: 'AI assistant', screens: [{ key: 'ai.governance', name_en: 'AI governance, quality, monitoring and security' }, { key: 'ai.automation', name_en: 'AI automation' }, { key: 'ai.ops', name_en: 'AI operations manager' }, { key: 'ai.mobile', name_en: 'Connect Mobile AI' }, { key: 'ai.reports', name_en: 'AI reports' }, { key: 'ai.wbs', name_en: 'WBS, workflow and launch planning' }], actions: ['view', 'create', 'edit', 'delete', 'approve', 'export', 'view_audit', 'administer'] },
+  { key: 'ai', name_en: 'AI assistant', screens: [{ key: 'ai.pmo', name_en: 'PMO portfolio, benefits, finance and governance' }, { key: 'ai.governance', name_en: 'AI governance, quality, monitoring and security' }, { key: 'ai.automation', name_en: 'AI automation' }, { key: 'ai.ops', name_en: 'AI operations manager' }, { key: 'ai.mobile', name_en: 'Connect Mobile AI' }, { key: 'ai.reports', name_en: 'AI reports' }, { key: 'ai.wbs', name_en: 'WBS, workflow and launch planning' }], actions: ['view', 'create', 'edit', 'delete', 'approve', 'export', 'view_audit', 'administer'] },
   { key: 'messages', name_en: 'Messages', actions: ['view', 'create'] },
   { key: 'channels', name_en: 'Channels', actions: ['administer'] },
   { key: 'announcements', name_en: 'Announcements', actions: ['view', 'create'] },
