@@ -20,6 +20,8 @@ on:
       - 'pmis/apps/web/e2e/**'
       - 'pmis/contracts/openapi.yaml'
       - 'pmis/tools/quality/**'
+      - 'pmis/docs/adr/**'
+      - 'pmis/tools/checks/**'
       - '.jscpd.json'
       - '.spectral.yaml'
       - 'sonar-project.properties'
@@ -33,6 +35,8 @@ on:
       - 'pmis/apps/web/e2e/**'
       - 'pmis/contracts/openapi.yaml'
       - 'pmis/tools/quality/**'
+      - 'pmis/docs/adr/**'
+      - 'pmis/tools/checks/**'
       - '.jscpd.json'
       - '.spectral.yaml'
       - 'sonar-project.properties'
@@ -67,6 +71,11 @@ jobs:
             pmis/tools/quality/package-lock.json
             pmis/apps/api/package-lock.json
             pmis/apps/web/package-lock.json
+
+      # Zero-baseline gate (C4-20261215-21/22): ADR index complete, every
+      # api folder described in api-folders.json, 0 identical ts/tsx files.
+      - name: Architecture docs gate (ADR index, api folders, duplicates)
+        run: node pmis/tools/quality/check-architecture-docs.mjs
 
       - name: Install quality tools and app dependencies
         run: |
