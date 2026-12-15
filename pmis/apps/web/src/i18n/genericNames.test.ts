@@ -17,11 +17,14 @@ const ALLOW = new Set([
   // Connect Mobile (9732): provider labels for the external channels; the external systems keep their own names, these are not our product naming.
   'cmset.f.connect.whatsappEnabled',
   'cmset.f.connect.telegramEnabled',
-  // N-063 channels (4038/9651/9652): provider labels and functional how-to for the external
-  // messenger channels; the external systems keep their own names, not our product naming.
+  // Notification matrix (9623): channel labels for the external systems; they keep their own names.
   'np.ch_whatsapp',
   'np.ch_telegram',
   'np.ch_chat',
+  'np.matrix_channels_note',
+  'np.matrix_chat_note',
+  // N-063 channels (4038/9651/9652): provider labels and functional how-to for the external
+  // messenger channels; the external systems keep their own names, not our product naming.
   'outbound.whatsapp_template_note',
   'npp.note',
   'sms.provider_twilio',
