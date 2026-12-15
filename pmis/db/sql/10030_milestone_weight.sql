@@ -72,7 +72,7 @@ DECLARE def text; anchor text := '  INSERT INTO public.stage_definitions (id, wo
     SELECT m.new, nid, s.code, s.seq, s.name_en, s.name_ar, s.milestone_name, s.master_export_column, s.counts_in_project_status, s.approval_levels, s.is_active, s.custom, s.counts_in_weight, s.weight_value, s.weight_group';
     hits int;
 BEGIN
-  def := public.pg_get_functiondef('public.admin_create_workflow_draft(uuid,integer,date,text)'::regprocedure);
+  def := public.pg_get_functiondef('public.admin_create_workflow_draft(uuid,text)'::regprocedure);
   IF def IS NULL THEN RAISE EXCEPTION 'admin_create_workflow_draft not found'; END IF;
   hits := (length(def) - length(replace(def, anchor, ''))) / length(anchor);
   IF hits <> 1 THEN RAISE EXCEPTION 'admin_create_workflow_draft: expected one stage INSERT to patch, found %', hits; END IF;
