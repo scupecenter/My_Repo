@@ -43,8 +43,13 @@ const LICENSED_ROUTE_MODULES: ReadonlyArray<readonly [string, string]> = [
 ];
 
 export function licenseModuleForPath(path: string): string | null {
-  const segments = (path.split("?")[0] ?? "").split("/").filter(Boolean);
-  const first = segments[0] === "api" ? segments[1] : segments[0];
+  const segments = path.split("?")[0].split("/").filter(Boolean);
+  // The guard sees the real request path, which carries the global api/v1
+  // prefix (app.factory.ts API_PREFIX): strip api and v1 together, or the
+  // first segment would read "v1" and no feature route would ever match.
+  const rest = segments[0] === "api" && segments[1] === "v1" ? segments.slice(2)
+    : segments[0] === "api" ? segments.slice(1) : segments;
+  const first = rest[0];
   if (!first) return null;
   for (const [prefix, module] of LICENSED_ROUTE_MODULES) {
     if (first === prefix) return module;

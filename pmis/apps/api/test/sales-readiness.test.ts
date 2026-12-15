@@ -327,6 +327,21 @@ describe("sales readiness (PMO bundle J-5)", () => {
     }
   });
 
+  it("license entitlements (9966) state projects every column it orders by", () => {
+    const sql = mig("9966_license_entitlements_support");
+    expect(sql).toBe(mirror("9966_license_entitlements_support"));
+    const state = sql.slice(
+      sql.indexOf("CREATE OR REPLACE FUNCTION public.license_entitlements_json()"),
+      sql.indexOf("-- Is a module licensed?"));
+    // The offline_packages aggregate orders by p.created_at, so the subquery
+    // projection must carry created_at or the whole entitlements read fails
+    // at call time (plpgsql does not validate the column at creation).
+    const offline = state.slice(state.indexOf("'offline_packages'"));
+    expect(offline).toContain("jsonb_agg(to_jsonb(p) ORDER BY p.created_at DESC)");
+    expect(offline).toMatch(/SELECT id, package_ref,[\s\S]*\bcreated_at\b[\s\S]*FROM public\.offline_packages/);
+    expect(svc).toContain("license_entitlements_json()");
+  });
+
   it("signed-update trust (9967) guards verified/applied packages and refuses downgrades by default", () => {
     const sql = mig("9967_signed_update_trust");
     expect(sql).toBe(mirror("9967_signed_update_trust"));

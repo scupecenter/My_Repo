@@ -176,7 +176,7 @@ BEGIN
           FROM public.diagnostics_packages ORDER BY created_at DESC LIMIT 50) d), '[]'::jsonb),
     'offline_packages', coalesce((SELECT jsonb_agg(to_jsonb(p) ORDER BY p.created_at DESC) FROM (
         SELECT id, package_ref, kind, from_version, to_version, manifest_fingerprint, signature_fingerprint,
-               signing_key_fingerprint, compatibility, status, verified_at, applied_at, version
+               signing_key_fingerprint, compatibility, status, verified_at, applied_at, created_at, version
           FROM public.offline_packages WHERE removed_at IS NULL) p), '[]'::jsonb));
 END $$;
 

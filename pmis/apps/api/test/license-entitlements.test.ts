@@ -21,10 +21,18 @@ describe('license entitlements (9966)', () => {
     expect(licenseModuleForPath('/connect/threads')).toBe('connect');
     expect(licenseModuleForPath('/connect-mobile/devices')).toBe('connect');
     expect(licenseModuleForPath('/api/pmo/exports?x=1')).toBe('pmo');
+    // The real request path carries the global api/v1 prefix (app.factory.ts):
+    // the guard must judge the feature segment after it, never "v1" itself.
+    expect(licenseModuleForPath('/api/v1/pmo/exports')).toBe('pmo');
+    expect(licenseModuleForPath('/api/v1/pmo-reports/x?y=1')).toBe('pmo');
+    expect(licenseModuleForPath('/api/v1/connect/threads')).toBe('connect');
+    expect(licenseModuleForPath('/api/v1/connect-mobile/devices')).toBe('connect');
     // Core, settings, admin and the license door itself stay open under any license.
     for (const p of ['/settings/pmo-exports', '/settings/pmo-integration', '/pmo-integration/wiring',
       '/sales-readiness/license/import-signed', '/sales-readiness/protection/settings',
-      '/admin/users', '/projects', '/me', '/health', '/']) {
+      '/admin/users', '/projects', '/me', '/health', '/',
+      '/api/v1/settings/pmo-integration', '/api/v1/pmo-integration/wiring',
+      '/api/v1/sales-readiness/license/import-signed', '/api/v1/projects', '/api/v1', '/api/v1/']) {
       expect(licenseModuleForPath(p)).toBeNull();
     }
   });
