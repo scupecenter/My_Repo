@@ -1,5 +1,5 @@
 import type { Ai48Ctx, Ai48Field, Ai48Op, Ai48Store } from './persisted';
-import { type Body, str, opt, csv, bool, num, lines, numbersIn } from './dispatch-helpers';
+import { type Body, str, opt, csv, bool, num, lines, numbersIn, dispatchHead } from './dispatch-helpers';
 
 /**
  * Search14 persisted operations: AI-02.01..08 (Ask, search, knowledge,
@@ -40,12 +40,7 @@ const settingNum = (settings: Record<string, unknown>, key: string, fallback: nu
 export async function runSearch14(
   store: Ai48Store, ctx: Ai48Ctx, op: string, body: Body, settings: Record<string, unknown>,
 ): Promise<unknown> {
-  const spec = SEARCH14_OPS.find((o) => o.op === op);
-  if (!spec) throw new Error(`unknown operation ${op}`);
-  store.require(ctx, spec.item, spec.write ? 'edit' : 'view');
-  const save = (kind: string, title: string, payload: Record<string, unknown>, status = 'awaiting-approval',
-    links: Array<Record<string, unknown>> = [], dueAt: string | null = null) =>
-    store.saveRecord({ item: spec.item, kind, title, payload, status, links, dueAt });
+  const { spec, save } = dispatchHead(SEARCH14_OPS, op, store as never, ctx as never);
 
   switch (op) {
     case 'ask-natural': {

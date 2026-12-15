@@ -1,3 +1,4 @@
+import { intersectRegions } from './region-scope';
 import { Injectable } from "@nestjs/common";
 import { Prisma } from "../generated/prisma/client";
 import { AccessService } from "../access/access.service";
@@ -147,20 +148,20 @@ export class DashboardOpsService {
     const finRegions = await this.access.regions("financial_advances", "view");
     const finReader = await this.financeReader();
     const financeOk = finReader && (finRegions === null || finRegions.length > 0);
-    const finScope = intersect(dash, finRegions);
-    const changeScope = intersect(dash, changeRegions);
-    const meetingScope = intersect(dash, meetingRegions);
+    const finScope = intersectRegions(dash, finRegions);
+    const changeScope = intersectRegions(dash, changeRegions);
+    const meetingScope = intersectRegions(dash, meetingRegions);
     const changesOk = changeRegions === null || changeRegions.length > 0;
     const meetingsOk = meetingRegions === null || meetingRegions.length > 0;
-    const procScope = intersect(dash, procRegions);
-    const whScope = intersect(dash, whRegions);
-    const permitScope = intersect(dash, permitRegions);
-    const gecolScope = intersect(dash, gecolRegions);
-    const hlcScope = intersect(dash, hlcRegions);
-    const qualityScope = intersect(dash, qualityRegions);
-    const approvalsScope = intersect(
+    const procScope = intersectRegions(dash, procRegions);
+    const whScope = intersectRegions(dash, whRegions);
+    const permitScope = intersectRegions(dash, permitRegions);
+    const gecolScope = intersectRegions(dash, gecolRegions);
+    const hlcScope = intersectRegions(dash, hlcRegions);
+    const qualityScope = intersectRegions(dash, qualityRegions);
+    const approvalsScope = intersectRegions(
       dash,
-      intersect(approvalsRegions, sitesRegions),
+      intersectRegions(approvalsRegions, sitesRegions),
     );
     const procOk = procRegions === null || procRegions.length > 0;
     const whOk = whRegions === null || whRegions.length > 0;
@@ -200,10 +201,10 @@ export class DashboardOpsService {
       ? await this.approvalsSection(approvalsScope, p.region_id ?? null, phaseFilter)
       : null;
     const asOf = asOfSql(p.ref_date);
-    const invoices = invoicesOk ? await this.invoicesSection(intersect(dash, invoiceRegions), p.region_id ?? null, asOf) : null;
+    const invoices = invoicesOk ? await this.invoicesSection(intersectRegions(dash, invoiceRegions), p.region_id ?? null, asOf) : null;
     const warehouseWait = whOk ? await this.warehousePendingSection(whScope, p.region_id ?? null, asOf) : null;
     const stale = risksOk || issuesOk
-      ? await this.staleSection(risksOk ? intersect(dash, riskRegions) : [], issuesOk ? intersect(dash, issueRegions) : [], p.region_id ?? null, risksOk, issuesOk, asOf)
+      ? await this.staleSection(risksOk ? intersectRegions(dash, riskRegions) : [], issuesOk ? intersectRegions(dash, issueRegions) : [], p.region_id ?? null, risksOk, issuesOk, asOf)
       : null;
     const changes = changesOk
       ? await this.changesSection(changeScope, p.region_id ?? null, phaseFilter, asOf)
@@ -1011,7 +1012,7 @@ function phaseSiteSql(phase: string[] | null, siteIdCol: string): Prisma.Sql {
 }
 
 /** The intersection of two region scopes (null = every region), as in dashboard-extras.service.ts. */
-function intersect(a: number[] | null, b: number[] | null): number[] | null {
+function intersectRegions(a: number[] | null, b: number[] | null): number[] | null {
   if (a === null) return b;
   if (b === null) return a;
   return a.filter((r) => b.includes(r)).sort((x, y) => x - y);

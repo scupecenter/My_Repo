@@ -1,3 +1,4 @@
+import { cursorPage } from '../sites/list-page';
 import { Injectable } from "@nestjs/common";
 import { Prisma } from "../generated/prisma/client";
 import { z } from "zod";
@@ -347,8 +348,7 @@ export class WarehouseConfigService {
     page: { limit: number; next_cursor: string | null };
   }> {
     const regs = await this.access.requireRegions("warehouse", "view");
-    const limit = parseLimit(oneParam(q, "limit"));
-    const cursor = decodeCursor(oneParam(q, "cursor"), 1);
+    const { limit, cursor } = cursorPage(q);
     const status = oneParam(q, "need_status");
     if (status !== undefined && !NEED_STATUSES.includes(status))
       throw problems.validation([

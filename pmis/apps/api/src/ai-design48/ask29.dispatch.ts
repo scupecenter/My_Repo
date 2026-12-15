@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Ai48Ctx, Ai48Field, Ai48Op, Ai48Store } from './persisted';
-import { type Body, str, opt, csv, bool, num, numbersIn } from './dispatch-helpers';
+import { type Body, str, opt, csv, bool, num, numbersIn, dispatchHead } from './dispatch-helpers';
 
 /**
  * Ask29 persisted operations: PLATREV-08, AI-11.02, AI-13.01/02/03/06/07/08/09/10,
@@ -61,12 +61,7 @@ const ERRORS: Record<string, { ar: string; en: string; next: string }> = {
 export async function runAsk29(
   store: Ai48Store, ctx: Ai48Ctx, op: string, body: Body, settings: Record<string, unknown>,
 ): Promise<unknown> {
-  const spec = ASK29_OPS.find((o) => o.op === op);
-  if (!spec) throw new Error(`unknown operation ${op}`);
-  store.require(ctx, spec.item, spec.write ? 'edit' : 'view');
-  const save = (kind: string, title: string, payload: Record<string, unknown>, status = 'awaiting-approval',
-    links: Array<Record<string, unknown>> = [], dueAt: string | null = null) =>
-    store.saveRecord({ item: spec.item, kind, title, payload, status, links, dueAt });
+  const { spec, save } = dispatchHead(ASK29_OPS, op, store as never, ctx as never);
 
   switch (op) {
     case 'convert-answer': {

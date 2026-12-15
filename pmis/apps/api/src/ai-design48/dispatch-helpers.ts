@@ -25,3 +25,25 @@ export const num = (b: Body, k: string): number => {
 export const hash = (s: string): string => createHash('sha256').update(s).digest('hex');
 export const lines = (s: string): string[] => s.split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
 export const numbersIn = (text: string): string[] => text.match(/\d+(?:[.,]\d+)?%?/g) ?? [];
+
+/** The dispatch head: find the operation, require its permission, and bind the record saver to its item. */
+export function dispatchHead<S extends { item: string; write: boolean }>(
+  ops: S[],
+  op: string,
+  store: {
+    require: (ctx: never, item: string, mode: 'edit' | 'view') => void;
+    saveRecord: (r: { item: string; kind: string; title: string; payload: Record<string, unknown>; status: string; links: Array<Record<string, unknown>>; dueAt: string | null }) => unknown;
+  },
+  ctx: never,
+): {
+  spec: S;
+  save: (kind: string, title: string, payload: Record<string, unknown>, status?: string, links?: Array<Record<string, unknown>>, dueAt?: string | null) => unknown;
+} {
+  const spec = ops.find((o) => (o as { op?: string }).op === op);
+  if (!spec) throw new Error(`unknown operation ${op}`);
+  store.require(ctx, spec.item, spec.write ? 'edit' : 'view');
+  const save = (kind: string, title: string, payload: Record<string, unknown>, status = 'awaiting-approval',
+    links: Array<Record<string, unknown>> = [], dueAt: string | null = null) =>
+    store.saveRecord({ item: spec.item, kind, title, payload, status, links, dueAt });
+  return { spec, save };
+}

@@ -1,5 +1,5 @@
 import type { Ai48Ctx, Ai48Field, Ai48Op, Ai48Store } from './persisted';
-import { type Body, str, opt, csv, bool, num, lines } from './dispatch-helpers';
+import { type Body, str, opt, csv, bool, num, lines, dispatchHead } from './dispatch-helpers';
 
 /**
  * PLC draft-Ask operations (PLC-106..116): Ask presence and settings during
@@ -39,12 +39,7 @@ const settingNum = (settings: Record<string, unknown>, key: string, fallback: nu
 export async function runPlcAsk11(
   store: Ai48Store, ctx: Ai48Ctx, op: string, body: Body, settings: Record<string, unknown>,
 ): Promise<unknown> {
-  const spec = PLCASK11_OPS.find((o) => o.op === op);
-  if (!spec) throw new Error(`unknown operation ${op}`);
-  store.require(ctx, spec.item, spec.write ? 'edit' : 'view');
-  const save = (kind: string, title: string, payload: Record<string, unknown>, status = 'awaiting-approval',
-    links: Array<Record<string, unknown>> = [], dueAt: string | null = null) =>
-    store.saveRecord({ item: spec.item, kind, title, payload, status, links, dueAt });
+  const { spec, save } = dispatchHead(PLCASK11_OPS, op, store as never, ctx as never);
 
   switch (op) {
     case 'ask-presence': {

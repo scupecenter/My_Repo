@@ -1,3 +1,4 @@
+import { regionVisibility } from '../common/region-visibility';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { AccessService } from '../access/access.service';
@@ -23,10 +24,8 @@ const NUM = (col: string) => Prisma.sql`CASE WHEN r.data ->> ${col} ~ '^-?[0-9]+
 export class MaterialsFlowService {
   constructor(private readonly db: DbService, private readonly access: AccessService) {}
 
-  private async vis(key: string, alias: string): Promise<Prisma.Sql | null> {
-    const regs = await this.access.regions(key, 'view');
-    if (regs !== null && regs.length === 0) return null;
-    return regs === null ? Prisma.sql`true` : Prisma.sql`(${Prisma.raw(alias)}.is_global OR ${Prisma.raw(alias)}.region_id = ANY(${regs}::int[]))`;
+  private vis(key: string, alias: string): Promise<Prisma.Sql | null> {
+    return regionVisibility(this.access, key, alias);
   }
 
   async flow(): Promise<MaterialFlow | null> {

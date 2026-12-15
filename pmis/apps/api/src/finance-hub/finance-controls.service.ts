@@ -1,3 +1,4 @@
+import { regionVisibility } from '../common/region-visibility';
 import { fileLimit } from '../file-limits/file-limits';
 import { problems } from '../common/problem';
 import { Injectable } from '@nestjs/common';
@@ -54,10 +55,8 @@ export class FinanceControlsService {
     if (row) throw problems.validation([{ path: '/data/invoice_state', code: 'payment_blocked', message: `The 3-way match flags this order (${row.flags.join(', ')}). Fix the quantities or amounts, or ask an admin to switch the payment block off.` }]);
   }
 
-  private async vis(key: string, alias: string): Promise<Prisma.Sql | null> {
-    const regs = await this.access.regions(key, 'view');
-    if (regs !== null && regs.length === 0) return null;
-    return regs === null ? Prisma.sql`true` : Prisma.sql`(${Prisma.raw(alias)}.is_global OR ${Prisma.raw(alias)}.region_id = ANY(${regs}::int[]))`;
+  private vis(key: string, alias: string): Promise<Prisma.Sql | null> {
+    return regionVisibility(this.access, key, alias);
   }
 
   private async match(tol: number, only: string | null): Promise<FinanceControls['match']> {

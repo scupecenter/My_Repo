@@ -1,4 +1,5 @@
 import { historyPage, historyPageQuery } from './history-page';
+import { transitionNoteSchema } from './note-schema';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
@@ -40,13 +41,7 @@ const dateSchema = z
   .refine((v) => !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) && new Date(`${v}T00:00:00Z`).toISOString().startsWith(v), 'not a calendar date');
 const noteSchema = z.object({ note: z.string().max(2000).optional(), via: viaSchema.optional() }).strict();
 const startSchema = z.object({ actual_start: dateSchema.optional(), via: viaSchema.optional() }).strict();
-const rejectSchema = z
-  .object({
-    note: z.string().max(2000).optional(),
-    via: viaSchema.optional(),
-    rejected_slots: z.array(z.object({ slot_id: z.guid(), reason: z.string().trim().min(1).max(500) }).strict()).max(100).optional(),
-  })
-  .strict();
+const rejectSchema = transitionNoteSchema;
 const patchSchema = z
   .object({
     actual_start: dateSchema.nullable().optional(),

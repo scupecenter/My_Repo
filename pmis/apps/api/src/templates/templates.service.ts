@@ -266,12 +266,7 @@ export class TemplatesService {
       site = [task[0].site_id];
       prefill = true;
     }
-    for (const s of site) if (!uuidSchema.safeParse(s).success) throw problems.validation([{ path: '/site_ids', code: 'invalid', message: 'site_ids are uuids.' }]);
-    let region: number | null = null;
-    if (regionParam !== undefined) {
-      if (!/^[0-9]{1,2}$/.test(regionParam)) throw problems.validation([{ path: '/region_id', code: 'invalid', message: 'region_id is a number.' }]);
-      region = Number(regionParam);
-    }
+    const region = this.regionOf(site, regionParam);
 
     // the columns as issued (stored with the version); the lists are read again so a new permit type or list value shows at once
     const fresh = await this.db.tx.$queryRaw<{ cols: TplColumn[]; sum: string }[]>(Prisma.sql`SELECT tpl_columns(${t.register_key}) AS cols, tpl_header_checksum(tpl_columns(${t.register_key})) AS sum`);
@@ -295,6 +290,14 @@ export class TemplatesService {
         ${JSON.stringify({ version: t.current_version, prefill, rows: rows.length, task_id: taskId ?? null, site_ids: site, region_id: region, register_key: t.register_key })}::jsonb, NULL)`);
     const name = `${t.template_id}_v${t.current_version}${prefill ? '_prefilled' : ''}_${issuedAt.toISOString().slice(0, 10)}.xlsx`;
     return { buffer, fileName: name };
+  }
+
+  /** The site ids checked as uuids, and the region_id query param as a number (null when absent). */
+  private regionOf(siteIds: string[], regionParam: string | undefined): number | null {
+    for (const s of siteIds) if (!uuidSchema.safeParse(s).success) throw problems.validation([{ path: '/site_ids', code: 'invalid', message: 'site_ids are uuids.' }]);
+    if (regionParam === undefined) return null;
+    if (!/^[0-9]{1,2}$/.test(regionParam)) throw problems.validation([{ path: '/region_id', code: 'invalid', message: 'region_id is a number.' }]);
+    return Number(regionParam);
   }
 
   /** The download_documents grant every template download needs, after its own gate. */
@@ -544,12 +547,7 @@ export class TemplatesService {
       sites = [task[0].site_id];
       prefill = true;
     }
-    for (const s of sites) if (!uuidSchema.safeParse(s).success) throw problems.validation([{ path: '/site_ids', code: 'invalid', message: 'site_ids are uuids.' }]);
-    let region: number | null = null;
-    if (regionParam !== undefined) {
-      if (!/^[0-9]{1,2}$/.test(regionParam)) throw problems.validation([{ path: '/region_id', code: 'invalid', message: 'region_id is a number.' }]);
-      region = Number(regionParam);
-    }
+    const region = this.regionOf(sites, regionParam);
 
     const parts: BookPart[] = [];
     const sheets: { sheet: string; rows: number }[] = [];

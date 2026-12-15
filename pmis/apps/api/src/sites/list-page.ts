@@ -10,3 +10,8 @@ export function offsetPage(q: Record<string, unknown>): { limit: number; offset:
   if (!Number.isInteger(offset) || offset < 0) throw problems.badRequest('The cursor is not valid.');
   return { limit, offset };
 }
+
+/** The one cursor list head: limit and the raw cursor, as the warehouse lists parsed them. */
+export function cursorPage(q: Record<string, unknown>): { limit: number; cursor: unknown[] | null } {
+  return { limit: parseLimit(oneParam(q, 'limit')), cursor: decodeCursor(oneParam(q, 'cursor'), 1) };
+}

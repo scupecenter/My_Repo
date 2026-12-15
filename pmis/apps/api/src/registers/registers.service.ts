@@ -1,4 +1,5 @@
 import { historyPage, historyPageQuery } from '../workflow/history-page';
+import { transitionNoteSchema } from '../workflow/note-schema';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
@@ -73,14 +74,7 @@ const patchSchema = z
   })
   .strict()
   .refine((v) => Object.keys(v).length > 0, 'send at least one field');
-const noteSchema = z
-  .object({
-    note: z.string().max(2000).optional(),
-    via: viaSchema.optional(),
-    // Q131: a rejection may name document slots of the record, as for a task (RejectRequest.rejected_slots)
-    rejected_slots: z.array(z.object({ slot_id: z.guid(), reason: z.string().trim().min(1).max(500) }).strict()).max(100).optional(),
-  })
-  .strict();
+const noteSchema = transitionNoteSchema;
 const transferSchema = z.object({ note: z.string().trim().max(2000).optional() }).strict();
 const convertSchema = z
   .object({

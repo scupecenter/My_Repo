@@ -369,16 +369,22 @@ export class AuthService {
     return { userId: p.userId };
   }
 
+  /** The two-factor gate: per-IP then per-user rate limit around the pending sign-in, in that order. */
+  private async twoFactorGate(pendingToken: string | undefined, ip: string | null): Promise<string> {
+  const ipWait = await this.limiter.hit(`2fa:ip:${ip ?? 'unknown'}`, loginLimits().perIp);
+  if (ipWait) throw problems.rateLimited(ipWait);
+  const { userId } = await this.pendingOf(pendingToken, 'two_factor');
+  const userWait = await this.limiter.hit(`2fa:user:${userId}`, loginLimits().perIp);
+  if (userWait) throw problems.rateLimited(userWait);
+    return userId;
+  }
+
   /** POST /auth/local/2fa: the code (or one recovery code) after the password. Creates the session; the pending sign-in is single use. */
   async twoFactorSignIn(pendingToken: string | undefined, rawBody: unknown, ip: string | null, userAgent: string | undefined, requestId: string): Promise<{ token: string; body: SessionBody }> {
     const body = parse(twoFactorSchema, rawBody);
     const input = codeInput(body);
     if (!input) throw problems.validation([{ path: '/code', code: 'required' }]);
-    const ipWait = await this.limiter.hit(`2fa:ip:${ip ?? 'unknown'}`, loginLimits().perIp);
-    if (ipWait) throw problems.rateLimited(ipWait);
-    const { userId } = await this.pendingOf(pendingToken, 'two_factor');
-    const userWait = await this.limiter.hit(`2fa:user:${userId}`, loginLimits().perIp);
-    if (userWait) throw problems.rateLimited(userWait);
+    const userId = await this.twoFactorGate(pendingToken, ip);
 
     const out = await this.asUser(userId, async () => {
       const r = await this.twoFactor.check(userId, input);
@@ -405,11 +411,7 @@ export class AuthService {
 
   /** POST /auth/local/2fa/passkey/options: the passkey challenge for the pending two-factor sign-in (empty when the account has none or the feature is off). */
   async passkeySignInOptions(pendingToken: string | undefined, ip: string | null, requestId: string): Promise<{ available: boolean; options: Record<string, unknown> | null }> {
-    const ipWait = await this.limiter.hit(`2fa:ip:${ip ?? 'unknown'}`, loginLimits().perIp);
-    if (ipWait) throw problems.rateLimited(ipWait);
-    const { userId } = await this.pendingOf(pendingToken, 'two_factor');
-    const userWait = await this.limiter.hit(`2fa:user:${userId}`, loginLimits().perIp);
-    if (userWait) throw problems.rateLimited(userWait);
+    const userId = await this.twoFactorGate(pendingToken, ip);
     const options = await this.asUser(userId, () => this.passkeys.signInOptions(userId), signInCtx(ip, undefined, requestId));
     return { available: options !== null, options };
   }
@@ -417,11 +419,7 @@ export class AuthService {
   /** POST /auth/local/2fa/passkey: a passkey instead of the code. Same pending sign-in, same single use, same session as the code path. */
   async passkeySignIn(pendingToken: string | undefined, rawBody: unknown, ip: string | null, userAgent: string | undefined, requestId: string): Promise<{ token: string; body: SessionBody }> {
     const body = parse(passkeySignInBody, rawBody);
-    const ipWait = await this.limiter.hit(`2fa:ip:${ip ?? 'unknown'}`, loginLimits().perIp);
-    if (ipWait) throw problems.rateLimited(ipWait);
-    const { userId } = await this.pendingOf(pendingToken, 'two_factor');
-    const userWait = await this.limiter.hit(`2fa:user:${userId}`, loginLimits().perIp);
-    if (userWait) throw problems.rateLimited(userWait);
+    const userId = await this.twoFactorGate(pendingToken, ip);
     const out = await this.asUser(userId, async () => {
       const r = await this.passkeys.signInVerify(userId, body.response);
       if (r !== 'ok') {
