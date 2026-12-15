@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { distanceM, readMediaGeo, type GeoCfg } from '../src/media/geo';
+import { distanceM, readMediaGeo, type GeoCfg } from '../src/common/geo';
 import { exif, jpeg } from './geo-fixtures';
 
 const cfg: GeoCfg = { panorama: true, panorama_min_ratio: 2, panorama_min_width_px: 3000, drone_makes: ['DJI', 'Autel'] };

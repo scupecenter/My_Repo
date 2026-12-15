@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { RateLimiter } from '../src/auth/rate-limiter';
 import { StorageService } from '../src/documents/storage.service';
 import { applyLimits, resetLimits } from '../src/ops/ops-limits';
-import { loadSharp, makeThumb } from '../src/media/thumbs';
+import { loadSharp, makeThumb } from '../src/common/thumbs';
 import { superDb, startApp } from './helpers';
 import { G } from './reg-helpers';
 import { Actor, actor, makeSite, plainAdmin } from './wf-helpers';

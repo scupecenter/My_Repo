@@ -1,5 +1,5 @@
 import { GeoService } from '../media/geo.service';
-import { readMediaGeo } from '../media/geo';
+import { readMediaGeo } from '../common/geo';
 import { Inject, Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { createHash } from 'node:crypto';
@@ -15,7 +15,7 @@ import { ProblemException, problems } from '../common/problem';
 import { TS_TEXT, boolParam, oneParam } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { exifWallToInstant, readExifDate } from '../documents/exif';
+import { exifWallToInstant, readExifDate } from '../common/exif';
 import { sniff } from '../documents/sniff';
 import { StorageService, newObjectKey } from '../documents/storage.service';
 import { MatrixAssigneeDto, TaskViewService, accountStatus } from '../workflow/task-view.service';
