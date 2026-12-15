@@ -48,7 +48,7 @@ function UploadPolicy() {
       <p className="text-sm text-mute">{t('importsSettings.policy_note')}</p>
       <fieldset className="space-y-2" disabled={!cur.can_edit}>
         {cur.policies.map((p) => (
-          <label key={p} className="flex items-start gap-2 text-sm">
+          <label key={p} aria-label={t(`importsSettings.policy_${p}`)} className="flex items-start gap-2 text-sm">
             <input type="radio" name="upload-policy" className="mt-1" data-testid={`upload-policy-${p}`} checked={pick === p} onChange={() => setDraft(p)} />
             <span><span className="font-semibold">{t(`importsSettings.policy_${p}`)}</span><br /><span className="text-mute">{t(`importsSettings.policy_${p}_hint`)}</span></span>
           </label>

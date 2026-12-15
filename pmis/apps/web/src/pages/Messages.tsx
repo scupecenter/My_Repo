@@ -614,7 +614,7 @@ function NewChannelDialog({ onClose }: { onClose: () => void }) {
       <label className="block text-sm font-semibold">{t('messages.body')}<textarea className="input mt-1 min-h-28 font-normal" data-testid="new-channel-body" maxLength={BODY_MAX} value={body} onChange={(e) => setBody(e.target.value)} /></label>
       {open && <ComposerExtras extras={extras} setExtras={setExtras} testid="new-channel" features={features.data} />}
       {extFx.data?.enabled === true && (
-        <label className="flex items-start gap-2 text-sm">
+        <label aria-label={t('ext.create')} className="flex items-start gap-2 text-sm">
           <input type="checkbox" className="mt-1" data-testid="new-channel-external" checked={external} onChange={(e) => setExternal(e.target.checked)} />
           <span><span className="font-semibold">{t('ext.create')}</span><span className="block text-xs text-mute">{t('ext.create_note')}</span></span>
         </label>)}

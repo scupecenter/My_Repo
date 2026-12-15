@@ -33,7 +33,7 @@ export function ConnectPresenceSettings() {
         <h2 className="flex items-center gap-2 font-bold"><CircleDot size={16} aria-hidden />{t('pres.title')}</h2>
         <p className="text-sm text-mute">{t('pres.note')}</p>
       </div>
-      <label className="flex items-start gap-2 text-sm">
+      <label aria-label={t('pres.enabled')} className="flex items-start gap-2 text-sm">
         <input type="checkbox" className="mt-1" data-testid="pres-enabled" disabled={ro} checked={!!v.enabled} onChange={(e) => patch({ enabled: e.target.checked })} />
         <span><span className="font-semibold">{t('pres.enabled')}</span><span className="block text-xs text-mute">{t('pres.enabled_note')}</span></span>
       </label>
@@ -53,7 +53,7 @@ export function ConnectPresenceSettings() {
             <option value="organization">{t('pres.vis_organization')}</option>
             <option value="nobody">{t('pres.vis_nobody')}</option>
           </select></label>
-        <label className="flex items-start gap-2 text-sm">
+        <label aria-label={t('pres.show_last_seen')} className="flex items-start gap-2 text-sm">
           <input type="checkbox" className="mt-1" data-testid="pres-show-last-seen" checked={!!v.show_last_seen} onChange={(e) => patch({ show_last_seen: e.target.checked })} />
           <span><span className="font-semibold">{t('pres.show_last_seen')}</span><span className="block text-xs text-mute">{t('pres.show_last_seen_note')}</span></span>
         </label>

@@ -58,7 +58,7 @@ export function CategoryPicker({ catalogue, chosen, setChosen }: { catalogue: Da
         if (codes.length === 0) return null;
         const on = codes.every((x) => chosen.includes(x));
         return (
-          <label key={c.id} className="flex items-start gap-2 text-sm" data-testid={`dr-cat-row-${c.id}`}>
+          <label key={c.id} aria-label={t(`dr.cat_${c.id}`)} className="flex items-start gap-2 text-sm" data-testid={`dr-cat-row-${c.id}`}>
             <input type="checkbox" className="mt-1" data-testid={`dr-cat-${c.id}`} checked={on} onChange={(e) => toggleMany(codes, e.target.checked)} />
             <span><span className="font-semibold">{t(`dr.cat_${c.id}`)}</span><span className="block text-xs text-mute">{t(`dr.cat_${c.id}_hint`)}</span></span>
           </label>

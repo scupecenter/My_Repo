@@ -44,7 +44,7 @@ export function SlaE2eBounds() {
         })} />
       <h2 className="font-bold">{t('slaE2e.title')}</h2>
       <p className="text-sm text-mute">{t('slaE2e.note')}</p>
-      <div className="overflow-x-auto" tabIndex={0} aria-label={t('slaE2e.title')}>
+      <div className="overflow-x-auto" role="region" tabIndex={0} aria-label={t('slaE2e.title')}>
         <table className="w-full text-sm">
           <thead className="text-mute"><tr>{['code', 'applies', 'from_to', 'min', 'max'].map((k) => <th key={k} className="p-2 text-start">{t(`slaE2e.${k}`)}</th>)}</tr></thead>
           <tbody>

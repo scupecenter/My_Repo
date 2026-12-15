@@ -42,7 +42,7 @@ export function BiFeed() {
       </div>
 
       <div className="space-y-3" data-testid="bi-setting">
-        <label className="flex items-start gap-2 text-sm">
+        <label aria-label={t('bifeed.enable')} className="flex items-start gap-2 text-sm">
           <input type="checkbox" className="mt-1" data-testid="bi-enabled" checked={v.enabled} onChange={(e) => setDraft({ ...v, enabled: e.target.checked })} />
           <span><span className="font-semibold">{t('bifeed.enable')}</span><span className="block text-xs text-mute">{t('bifeed.enable_note')}</span></span>
         </label>

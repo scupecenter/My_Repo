@@ -44,7 +44,7 @@ export function ViewLogSettingsPage() {
       <fieldset className="space-y-2">
         <legend className="text-sm font-semibold">{t('viewlog.types')}</legend>
         {TYPE_KEYS.map((k) => (
-          <label key={k} className="flex items-start gap-2 text-sm">
+          <label key={k} aria-label={t(`viewlog.type_${k}`)} className="flex items-start gap-2 text-sm">
             <input type="checkbox" className="mt-1" data-testid={`viewlog-type-${k}`} checked={v.includes(k)} onChange={() => toggle(k)} />
             <span><span className="font-semibold">{t(`viewlog.type_${k}`)}</span><span className="block text-xs text-mute">{t(`viewlog.type_${k}_note`)}</span></span>
           </label>
