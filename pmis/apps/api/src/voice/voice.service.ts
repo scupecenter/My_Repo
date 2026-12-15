@@ -8,6 +8,7 @@ import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { StorageService, newObjectKey } from '../documents/storage.service';
 import { sniffAudio } from './voice-sniff';
+import { APPROVED_VOICES, generatedSpeechLabel } from './approved-voices';
 
 type Json = Record<string, unknown>;
 
@@ -53,8 +54,11 @@ export class VoiceService {
     }
   }
 
-  config(): Promise<Json> {
-    return this.run<Json>(Prisma.sql`SELECT voice_config_get() AS r`);
+  async config(): Promise<Json> {
+    const r = await this.run<Json>(Prisma.sql`SELECT voice_config_get() AS r`);
+    // AI-14.06: reading aloud uses only the approved system-voice catalogue;
+    // cloning a real person's voice is never offered here.
+    return { ...r, approved_voices: APPROVED_VOICES, generated_speech: generatedSpeechLabel({ labelGeneratedSpeech: true }) };
   }
 
   saveConfig(version: number | null, raw: unknown): Promise<Json> {

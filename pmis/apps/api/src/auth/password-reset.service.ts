@@ -7,7 +7,7 @@ import { ProblemException, problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { applyContext, RequestContext, UA_MAX } from '../common/context';
-import { MailService } from '../mail/mail.service';
+import { UserMailPort } from '../common/user-mail.port';
 import { LogHmacService } from './log-hmac.service';
 import { PasswordService } from './password.service';
 import { passwordPolicyErrors } from './password.policy';
@@ -39,6 +39,8 @@ const normalise = (s: string): string => {
 
 @Injectable()
 export class PasswordResetService {
+  private readonly pending = new Set<Promise<void>>();
+
   constructor(
     private readonly db: DbService,
     private readonly limiter: RateLimiter,
@@ -46,7 +48,7 @@ export class PasswordResetService {
     private readonly passwords: PasswordService,
     private readonly syslog: SyslogService,
     private readonly states: UserStateService,
-    private readonly mail: MailService,
+    private readonly mail: UserMailPort,
   ) {}
 
   /**
@@ -70,39 +72,52 @@ export class PasswordResetService {
     // The token is made for every request, matched or not, so the work does not tell the two apart.
     const token = randomBytes(32).toString('base64url');
     const ctx = ctxOf(ip, userAgent, requestId);
-    let queued = false;
-    if (!quiet) {
-      queued = await this.db.client.$transaction(async (tx) => {
-        await applyContext(tx, ctx);
-        return this.db.runIn(tx, async () => {
-          const rows = await this.db.tx.$queryRaw<{ user_id: string; email: string }[]>(Prisma.sql`
-            SELECT user_id::text AS user_id, email FROM auth_pwreset_request(${identifier}::text, ${sha256Hex(token)}::text, ${ip && isIP(ip) ? ip : null}::inet)`);
-          const row = rows[0];
-          if (!row) return false;
-          await this.db.tx.$executeRaw`SAVEPOINT sham_reset_mail`;
-          try {
-            await this.mail.sendToUser(row.user_id, {
-              kind: 'identity.password_reset',
-              subject: 'Sham PMIS: reset your password',
-              text: `Someone asked to reset the password of your Sham PMIS account.\n\nOpen this link to choose a new password. It works once and expires in ${RESET_MINUTES} minutes:\n\n{{app_url}}/reset-password#token=${token}\n\n`
-                + 'If you did not ask for this, ignore this message: your password has not changed. The link does not sign you in.',
-              sensitive: true,
-            });
-            await this.db.tx.$executeRaw`RELEASE SAVEPOINT sham_reset_mail`;
-            return true;
-          } catch {
-            await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT sham_reset_mail`;
-            return false;
-          }
-        });
-      });
+    if (quiet) {
+      await this.passwords.dummyVerify(token);
+      await this.syslog.write('info', 'password_reset_requested', { identifier_hmac: masked, ip, dropped: true, queued: false }, undefined, requestId);
+      await this.enforceMinTiming(started);
+      return;
     }
-    // No row (or a request dropped quietly) still pays for a dummy argon2 verify, the same trick the sign-in box uses, so the unknown path costs
-    // what the known path costs.
+    // L-3: the lookup and the mail queue run after the answer has gone, so the time of the answer is the same whether or not the account exists.
+    const job: Promise<void> = this.deliver(identifier, token, ctx, masked, ip, requestId).catch(() => undefined).finally(() => this.pending.delete(job));
+    this.pending.add(job);
+    await this.enforceMinTiming(started);
+  }
+
+  /** Waits for the background work of the requests made so far (used by tests and at shutdown). */
+  async idle(): Promise<void> {
+    while (this.pending.size > 0) await Promise.allSettled([...this.pending]);
+  }
+
+  private async deliver(identifier: string, token: string, ctx: ReturnType<typeof ctxOf>, masked: string, ip: string | null, requestId: string): Promise<void> {
+    const queued = await this.db.client.$transaction(async (tx) => {
+      await applyContext(tx, ctx);
+      return this.db.runIn(tx, async () => {
+        const rows = await this.db.tx.$queryRaw<{ user_id: string; email: string }[]>(Prisma.sql`
+          SELECT user_id::text AS user_id, email FROM auth_pwreset_request(${identifier}::text, ${sha256Hex(token)}::text, ${ip && isIP(ip) ? ip : null}::inet)`);
+        const row = rows[0];
+        if (!row) return false;
+        await this.db.tx.$executeRaw`SAVEPOINT sham_reset_mail`;
+        try {
+          await this.mail.sendToUser(row.user_id, {
+            kind: 'identity.password_reset',
+            subject: 'Sham PMIS: reset your password',
+            text: `Someone asked to reset the password of your Sham PMIS account.\n\nOpen this link to choose a new password. It works once and expires in ${RESET_MINUTES} minutes:\n\n{{app_url}}/reset-password#token=${token}\n\n`
+              + 'If you did not ask for this, ignore this message: your password has not changed. The link does not sign you in.',
+            sensitive: true,
+          });
+          await this.db.tx.$executeRaw`RELEASE SAVEPOINT sham_reset_mail`;
+          return true;
+        } catch {
+          await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT sham_reset_mail`;
+          return false;
+        }
+      });
+    });
+    // No row still pays for a dummy argon2 verify, the same trick the sign-in box uses.
     if (!queued) await this.passwords.dummyVerify(token);
     // The log never holds the token or the email: only the keyed hash of what was typed and whether the request was dropped.
-    await this.syslog.write('info', 'password_reset_requested', { identifier_hmac: masked, ip, dropped: quiet, queued }, undefined, requestId);
-    await this.enforceMinTiming(started);
+    await this.syslog.write('info', 'password_reset_requested', { identifier_hmac: masked, ip, dropped: false, queued }, undefined, requestId);
   }
 
   /** The answer never comes back faster than RESET_MIN_MS, whatever the identifier matched. */

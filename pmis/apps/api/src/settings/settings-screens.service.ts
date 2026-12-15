@@ -7,6 +7,7 @@ import { parseIfMatch } from '../common/etag';
 import { FieldError, ProblemException, problems } from '../common/problem';
 import { AccessService } from '../access/access.service';
 import { DbService } from '../db/db.service';
+import { DUE_DATE_ESCALATION_DEFAULT, DUE_DATE_LABELS } from '../jobs/due-date-escalation';
 
 /** A body of a settings save: an object; the reason is sent to the database apart from the closed rest. */
 function split(raw: unknown): { reason: string | null; rest: Record<string, unknown> } {
@@ -201,8 +202,9 @@ export class SettingsScreensService {
 
   // ------------------------------------------------------------------ due date escalation (migration 9886)
   /** GET /settings/due-date-escalation (view on admin.settings) */
-  dueDateEscalation(): Promise<{ version: number }> {
-    return this.one(Prisma.sql`SELECT due_date_escalation_json() AS j`);
+  async dueDateEscalation(): Promise<{ version: number } & Record<string, unknown>> {
+    const r = await this.one<{ version: number } & Record<string, unknown>>(Prisma.sql`SELECT due_date_escalation_json() AS j`);
+    return { ...r, labels: DUE_DATE_LABELS, defaults: DUE_DATE_ESCALATION_DEFAULT };
   }
 
   /** PUT /settings/due-date-escalation (If-Match) */

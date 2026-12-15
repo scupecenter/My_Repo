@@ -18,7 +18,7 @@ import { FilterCatalogService } from '../views/filter-catalog.service';
 import { setVia, viaSchema } from '../db/via';
 import { resolveMentions } from '../db/mentions';
 import { commentRowById, commentSchema, commentPostSql, listCommentRows } from '../comments/comment-engine';
-import { evidenceDot } from '../site-master/site-master.service';
+import { evidenceDot } from '../site-master/evidence-dot';
 import { normaliseNumber } from './duplicate-numbers';
 import { blockingNcrs, capaClosureErrorsFor, capaDueDate, failureEventKey, qualityCapaSettings, reinspectionGate, severityOpensNcr, type QualityCapaSettings } from './quality-capa.rules';
 import {
