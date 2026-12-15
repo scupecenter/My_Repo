@@ -422,8 +422,10 @@ BEGIN
   FOR o IN SELECT * FROM public.plc22_outbox WHERE status = 'pending' ORDER BY created_at
            LIMIT greatest(1, least(coalesce(p_limit, 50), 200)) FOR UPDATE SKIP LOCKED LOOP
     BEGIN
-      INSERT INTO public.notifications (user_id, channel, kind, title, body, link, module_key)
-      VALUES (o.recipient_id, 'in_app', o.kind, o.title, o.body, o.link, 'deliverables');
+      -- One notification channel (ARCHPLAN-06/AUTO-01): the central notify_emit door, never a
+      -- raw INSERT. The outbox row claim above (SKIP LOCKED + status in this transaction) is
+      -- the dedupe: one notification per recipient + root outbox event + channel + template kind.
+      PERFORM public.notify_emit(ARRAY[o.recipient_id], o.kind, o.title, o.body, o.link, NULL, NULL, 'deliverables', 'none', NULL);
       UPDATE public.plc22_outbox SET status = 'sent', sent_at = now(), attempts = attempts + 1 WHERE id = o.id;
       sent := sent + 1;
     EXCEPTION WHEN OTHERS THEN
