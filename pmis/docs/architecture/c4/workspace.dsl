@@ -21,7 +21,7 @@ workspace "Telecom PMO over PMIS" "C4 model extracted statically from main 27513
                 webApi = component "API Clients" "src/api (191 files) + generated schema.d.ts from OpenAPI" "TypeScript"
                 webMocks = component "Mocks" "src/mocks (85 files) - dev/test only, must not ship as behaviour" "MSW"
             }
-            connectMobile = container "Connect Mobile Library" "25 files: offline, sync, push, attendance, marketplace, ai-mobile; no PMO" "TypeScript" {
+            connectMobile = container "Connect Mobile Library" "26 files: offline, sync, push, attendance, marketplace, ai-mobile; no PMO" "TypeScript" {
                 cmSync = component "Offline Sync" "src/sync.ts, offline.ts, offline-store.ts" "TypeScript"
                 cmPush = component "Push" "src/push.ts" "TypeScript"
                 cmMarket = component "Marketplace Client" "src/marketplace.ts - app file from own App Marketplace" "TypeScript"
