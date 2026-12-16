@@ -118,19 +118,6 @@ BEGIN
   END LOOP;
 END $$;
 
--- Registry registration for imports.excel_security, so the settings registry completeness check
--- stays empty and an admin sees the key in one place with its owner door and screen.
-SELECT set_config('app.region_ids', '*', true);
-
-INSERT INTO public.settings_registry
-  (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
-  ('imports.excel_security', 'imports', 'object',
-   '{"enabled": true, "require_signed_template": false, "allow_legacy_unsigned": true, "accept_compatible_versions": true, "compatible_version_lag": 5, "max_file_bytes": 5242880, "max_uncompressed_bytes": 41943040, "max_entries": 500, "max_sheets": 128, "max_rows_per_sheet": 100000, "max_columns_per_sheet": 512, "max_cell_chars": 32767, "max_cells_total": 2000000, "worker_enabled": true, "worker_timeout_ms": 15000, "worker_cpu_ms": 10000, "worker_memory_mb": 256, "worker_rss_mb": 512, "worker_max_concurrent": 2, "worker_queue_max": 32, "worker_queue_timeout_ms": 15000, "virus_scan_required": true, "scan_failure": "fail_closed", "rate_limit_per_minute": 10, "retention_days": 30, "audit_rejections": true, "audit_acceptances": true}'::jsonb,
-   'admin_set_excel_security', '/settings/data/imports',
-   'Excel security: signed template identity, xlsx allowlist/XXE/limits, isolated worker, virus scan, rate limit, retention and audit (migration 10910).',
-   'excel security settings (10910): key seeded by this migration, declared with its seed default', now(), ARRAY['global'],
-   '{"required_keys":["enabled","require_signed_template","allow_legacy_unsigned","accept_compatible_versions","max_file_bytes","max_uncompressed_bytes","worker_enabled","virus_scan_required","rate_limit_per_minute","retention_days","audit_rejections","audit_acceptances"]}'::jsonb,
-   '{"control":"json","section":"data/imports","label_en":"Excel security","label_ar":"أمان ملفات Excel","order":120}'::jsonb,
-   '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb,
-   '[{"surface":"web","route":"/admin/settings/data/imports","en":"Imports settings screen","ar":"شاشة إعدادات الاستيراد"}]'::jsonb)
-ON CONFLICT (key) DO NOTHING;
+-- The settings-registry declaration of imports.excel_security lives in
+-- 9970_client_setup_excel_registry_guard: migration folders run in name order, so this 1xxxx file
+-- replays before settings_registry (9639) exists on a fresh install (the 9943/9969 pattern).

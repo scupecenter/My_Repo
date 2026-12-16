@@ -1052,62 +1052,7 @@ BEGIN
   END IF;
 END $$;
 
--- Registry, job and data-reset registration for the two settings and three tables above, so the
--- settings registry completeness check stays empty, the overdue pass is a registered job an admin
--- can switch off, and a project data reset has a decision for every new table.
-SELECT set_config('app.region_ids', '*', true);
-
-INSERT INTO public.settings_registry
-  (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
-  ('client.migration_import', 'client', 'object',
-   '{"enabled": false, "allowed_entities": ["sites", "users", "companies", "document_types"], "max_rows": 5000, "max_file_mb": 10, "duplicate_policy": "skip", "allow_update_existing": false, "require_reason": true, "allow_undo": true, "default_region_code": null, "notify_on_complete": false}'::jsonb,
-   'admin_set_client_setup_migration', '/settings/client-setup',
-   'Client Setup migration/import of starting data (migration 10870), off by default.',
-   'client setup onboarding (10870): key seeded by this migration, declared with its seed default', now(), ARRAY['global'],
-   '{"required_keys":["enabled","allowed_entities","max_rows","max_file_mb","duplicate_policy","allow_update_existing","require_reason","allow_undo","default_region_code","notify_on_complete"]}'::jsonb,
-   '{"control":"json","section":"client-setup","label_en":"Client migration/import","label_ar":"ترحيل واستيراد بيانات العميل","order":100}'::jsonb,
-   '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb,
-   '[{"surface":"web","route":"/admin/settings/client-setup","en":"Client Setup screen","ar":"شاشة إعداد العميل"}]'::jsonb),
-  ('client.commercial_checklist', 'client', 'object',
-   '{"enabled": false, "require_owner": false, "require_evidence": false, "notify_overdue": false, "overdue_grace_days": 0, "allow_custom_steps": true}'::jsonb,
-   'admin_set_client_setup_checklist', '/settings/client-setup',
-   'Client Setup commercial checklist from sale to operation (migration 10870), off by default.',
-   'client setup onboarding (10870): key seeded by this migration, declared with its seed default', now(), ARRAY['global'],
-   '{"required_keys":["enabled","require_owner","require_evidence","notify_overdue","overdue_grace_days","allow_custom_steps"]}'::jsonb,
-   '{"control":"json","section":"client-setup","label_en":"Commercial checklist","label_ar":"قائمة الإعداد التجاري","order":110}'::jsonb,
-   '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb,
-   '[{"surface":"web","route":"/admin/settings/client-setup","en":"Client Setup screen","ar":"شاشة إعداد العميل"}]'::jsonb)
-ON CONFLICT (key) DO NOTHING;
-
-INSERT INTO public.job_registry (code, label_en, label_ar, cadence) VALUES
-  ('client_setup_overdue', 'Client setup checklist overdue notices', 'تنبيهات تأخر خطوات إعداد العميل', 'daily')
-ON CONFLICT (code) DO NOTHING;
-
--- Data reset (0152 pattern, patched in place): the staged import runs and rows are import data and
--- go with the imports part; the commercial checklist is client configuration and is kept.
-DO $$
-DECLARE def text;
-BEGIN
-  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('''client_import_runs''' IN def) = 0 THEN
-    IF position('(''document_export_jobs'', ''delete'', ''imports'', ''ARRAY[''''imports'''']''),' IN def) = 0
-      THEN RAISE EXCEPTION 'data_reset_plan: the document_export_jobs row was not found'; END IF;
-    def := replace(def, '(''document_export_jobs'', ''delete'', ''imports'', ''ARRAY[''''imports'''']''),',
-      '(''document_export_jobs'', ''delete'', ''imports'', ''ARRAY[''''imports'''']''), (''client_import_rows'', ''delete'', ''imports'', ''ARRAY[''''imports'''']''), (''client_import_runs'', ''delete'', ''imports'', ''ARRAY[''''imports'''']''),');
-    EXECUTE def;
-  END IF;
-  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('''commercial_checklist_items''' IN def) = 0 THEN
-    IF position('''region_aliases''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: region_aliases anchor was not found'; END IF;
-    def := replace(def, '''region_aliases''', '''region_aliases'', ''commercial_checklist_items''');
-    EXECUTE def;
-  END IF;
-END $$;
-
-DO $$
-BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
-    GRANT SELECT, DELETE ON public.client_import_runs, public.client_import_rows TO pmis_reset_owner;
-    GRANT SELECT, UPDATE ON public.commercial_checklist_items TO pmis_reset_owner;
-  END IF;
-END $$;
+-- The settings-registry declaration of the two keys, the client_setup_overdue job seed and the
+-- data-reset classification of the three tables live in 9970_client_setup_excel_registry_guard:
+-- migration folders run in name order, so this 1xxxx file replays before settings_registry (9639)
+-- and job_registry (1097) exist on a fresh install (the 9943/9969 pattern).

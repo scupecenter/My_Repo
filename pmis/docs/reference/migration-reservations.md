@@ -293,6 +293,7 @@ historical exceptions so the gate can run on any tree.
 | 9967 | signed_update_trust | #3912 |
 | 9968 | signed_license_protection | #3912 |
 | 9969 | client_setup_registry_guard | #4024 (renumbered from 9960, installer_upgrade_rollback keeper) |
+| 9970 | client_setup_excel_registry_guard | #4025 (registry declarations for the 10870/10910 keys, client_setup_overdue job seed and data-reset classification; 10870/10910 replay before 9639/1097 in lexical order) |
 | 10810 | report_designs | #3962/#4015 |
 | 10900 | engine_unification_g | #2145 |
 | 10910 | excel_security_settings | #4025 |
