@@ -28,7 +28,7 @@ export function InlineCell({ value, display, kind = 'text', options, min, max, d
   const [err, setErr] = useState<string | null>(null);
   const ref = useRef<HTMLInputElement & HTMLSelectElement>(null);
   const cur = value === null || value === undefined ? '' : String(value);
-  useEffect(() => { if (edit) ref.current?.focus(); }, [edit]);
+  useEffect(() => { if (edit && !busy) ref.current?.focus(); }, [edit, busy]);
 
   const start = () => { if (disabled || busy) return; setV(cur); setErr(null); setEdit(true); };
   const cancel = () => { setEdit(false); setErr(null); };
