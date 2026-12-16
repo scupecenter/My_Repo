@@ -1,6 +1,6 @@
 # FT2-16: Knowledge base
 
-Status: built in this PR (migration 8603, contract 0.15.8603). Source: Claude report 2, item FT2-16.
+Status: built in this PR (migration 8603, contract 0.15.8603). Source: agent report 2, item FT2-16.
 
 ## What it does
 The lessons of the Lessons Learned register read as a library, so a team can find what past work taught before it starts similar work.
