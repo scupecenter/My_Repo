@@ -1,5 +1,24 @@
 # Committee policy mapping report (COMMITTEE-POLICY-MAPPING-REPORT)
 
+> **HISTORICAL RECORD — RECOMMENDATIONS EXPIRED (marked 2026-12-16).**
+> This file is a 2026-12-05 snapshot only. Its verdicts, gaps and
+> follow-up recommendations are superseded and must not be acted on.
+> Corrections verified against GitHub on 2026-12-16:
+> - #1480 (approval limits, migration 1420) **merged on 2026-12-12**; the
+>   statements below that approval limits are "not on main yet", are carried
+>   by open PRs, or remain "the one unbuilt" policy are expired. No claim
+>   about feature completeness is made here.
+> - The evidence file cited below as
+>   `docs/spec/claude-md-decisions-preserved.md` is **not present on
+>   `main`** (`pmis/docs/spec/claude-md-decisions-preserved.md` returns
+>   404 on `main`); citations to it are historical and unverifiable on
+>   `main` and must not be relied on as current evidence.
+> - #421 was closed without merging (2026-12-09) and #1943 merged
+>   (2026-12-07); see `containment-review-2026-12-05.md` beside this file.
+>   The migration count of 487 cited there is likewise stale: `main`'s
+>   `pmis/apps/api/prisma/migrations/` directory held 935 entries at this
+>   check (934 migration directories plus `migration_lock.toml`).
+
 Checked 2026-12-05 against `main` (`fe0e4b9b36`). This report maps every
 "committee-like" decision policy in the system to the mechanism that actually
 carries it, so no policy is left implied or duplicated.
@@ -24,7 +43,7 @@ not new code.
 | Same person on both sides (self-approval) | Allowed only when explicitly granted both levels; step-up, flagged in KPIs and audit, shown in advance on the matrix screen (B5) | `claude-md-decisions-preserved.md:50` |
 | Conflict-of-interest exception | QC snags: raiser/finder/fixer can never approve closure or decide evidence (403 `self_approval_forbidden`, migration 0056, D230b) | `claude-md-decisions-preserved.md:50` |
 | Substitute member (absence) | Delegations with scope and expiry | `apps/api/src/delegations/` |
-| Amount-based authority (who may approve how much) | Not on main yet; specified as guarded setting `approvals.limits` (register/role/level/currency/max_amount, 409 `approval_limit_exceeded`); carriers #1480 (migration 1420) and #979 (migration 3820) were open at spec time | `docs/plans/specs/final-s5-approval-limits.md` |
+| Amount-based authority (who may approve how much) | **[Expired 2026-12-16]** Was specified as guarded setting `approvals.limits` (register/role/level/currency/max_amount, 409 `approval_limit_exceeded`) and not on main at the 2026-12-05 snapshot; carrier #1480 (migration 1420) has since merged (2026-12-12). #979 (migration 3820) was also open at spec time; its current state is not asserted here | `docs/plans/specs/final-s5-approval-limits.md` |
 | Four-eyes for destructive admin acts | Data reset requires System Admin without delegation, step-up, reason, typed phrase, four eyes, expiry, backup precondition | `apps/api/src/settings/data-reset.service.ts:49` |
 | Identity-change decisions | Email/phone change = pending request decided by System Admin or all-regions `users.edit` delegate, never own, audited, reason required | `claude-md-decisions-preserved.md:48` |
 | Expense approval | Finance L2 approves; a custodian never approves their own expenses (Q512) | `docs/spec/open-questions.md:492` |
@@ -33,15 +52,17 @@ not new code.
 
 ## Gaps / follow-ups (owned elsewhere, not duplicated here)
 
-1. **Approval limits** remain the one unbuilt committee-style policy; it is
-   already specified and carried by open PRs (see table). No new row needed.
+1. **[Expired 2026-12-16]** Approval limits were described at the
+   2026-12-05 snapshot as the one unbuilt committee-style policy carried
+   by open PRs; #1480 has since merged (2026-12-12), so that description
+   and its "no new row needed" recommendation no longer apply.
 2. **No multi-signer (n-of-m) quorum** exists by design: the two-level rule is
    a fixed owner decision. If a true committee vote is ever wanted, it needs a
    new owner decision superseding 2026-11-01 — it must not be added silently.
 
 ## Verdict
 
-COMMITTEE-POLICY-MAPPING-REPORT is complete as a mapping: every committee
-policy is either carried on `main` (table above), carried by an open PR
-(approval limits), or explicitly excluded by a fixed owner decision
-(n-of-m quorum). No code change belongs in this item.
+**[Historical verdict, expired 2026-12-16]** At the 2026-12-05 snapshot
+this report was recorded as complete as a mapping, with approval limits
+carried by an open PR. That verdict is superseded (see banner above) and
+must not be used as a current completeness claim.

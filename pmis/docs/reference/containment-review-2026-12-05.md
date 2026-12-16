@@ -1,5 +1,25 @@
 # Containment / review report — 2026-12-05
 
+> **HISTORICAL RECORD — RECOMMENDATIONS EXPIRED (marked 2026-12-16).**
+> This file is a 2026-12-05 snapshot only. Every keep / close / merge /
+> merge-order recommendation and verdict below is superseded and must not
+> be acted on. Corrections verified against GitHub on 2026-12-16:
+> - #421 was **closed without merging on 2026-12-09**; the "keep #421 /
+>   merge through the normal gates / close REVIEW-LEFT-23D when #421
+>   merges" verdict below is expired.
+> - #1943 **merged on 2026-12-07**; the "merge #1943 first" MIG-37
+>   alignment instruction below is expired. No claim about #2030's
+>   current state is made here.
+> - #1480 (approval limits) **merged on 2026-12-12**; see
+>   `committee-policy-mapping.md` beside this file.
+> - The "487 migration dirs on main" count below is stale: `main`'s
+>   `pmis/apps/api/prisma/migrations/` directory held **935 entries** at
+>   this check (934 migration directories plus `migration_lock.toml`).
+>   That count will change again; do not use either number as current.
+> - The evidence file cited in `committee-policy-mapping.md` as
+>   `docs/spec/claude-md-decisions-preserved.md` is **not present on
+>   `main`** (404); citations to it are historical only.
+
 Items: F5-23-DUP-CLAIM-GROUPS, F5-88-CONTRACT-COLLISIONS, MIG-37-COLLISIONS,
 R-2, REVIEW-LEFT-23D. Committee mapping is in
 `committee-policy-mapping.md` beside this file.
@@ -64,9 +84,15 @@ collision cluster**, and it is a stack, not a conflict:
   #1605 (1570), #1635 (1591), #1675 (1622), #1800 (1779),
   #1807 (1661, 1662, 1701, 1821, 1841–1845), #2068 (4280–4282),
   #2081 (4284), #2939 (8011 link-trigger seeds), #3093 (4264).
-- None of these numbers exists on main yet (487 migration dirs on main).
-- Verdict: contained. The only action is merge order (#1943 before #2030)
-  plus the #2030 rebase-drop above, executed by whoever merges them.
+- **[Stale count, corrected 2026-12-16]** At the 2026-12-05 snapshot
+  none of these numbers existed on main yet (487 migration dirs on main
+  then). That count is expired: `main`'s migrations directory held 935
+  entries at the 2026-12-16 check (934 migration directories plus
+  `migration_lock.toml`).
+- **[Expired verdict]** At the snapshot this was recorded as contained,
+  with merge order (#1943 before #2030) plus the #2030 rebase-drop as the
+  only action. #1943 merged on 2026-12-07, so that instruction is
+  superseded and must not be acted on.
 
 ## R-2 — full-system research: close after documenting
 
@@ -78,10 +104,11 @@ below. Master state at check: 4,304 rows, 583 done,
 3,693 in progress. No new build item arises from R-2 itself; remaining work
 lives in its own rows. **Close R-2 as documented.**
 
-## REVIEW-LEFT-23D — gallery piece (#421): keep, work continues
+## REVIEW-LEFT-23D — gallery piece (#421): [expired — #421 closed without merging 2026-12-09]
 
-- #421 (per-user thumbnail rate limit, Settings > Documents > Media,
-  migration 5120) is open and ready; 21 files, +751/−18, including API,
+- **[Expired]** #421 (per-user thumbnail rate limit, Settings >
+  Documents > Media, migration 5120) was open and ready at the
+  2026-12-05 snapshot; it was closed without merging on 2026-12-09. 21 files, +751/−18, including API,
   web settings UI, EN/AR strings, tests (`media-gallery.test.ts`,
   `Media.test.tsx`) and `docs/spec/media-gallery.md` updates.
 - The gallery itself is on main (`docs/spec/media-gallery.md`: Library >
@@ -91,5 +118,7 @@ lives in its own rows. **Close R-2 as documented.**
   duplicating it. #2140, also cited by the row, is a separate do-not-merge
   item (legacy register projection retirement) and is not part of the
   gallery decision.
-- Verdict: **keep #421**, merge through the normal gates; close
-  REVIEW-LEFT-23D when #421 merges. No decision is pending.
+- **[Expired verdict]** The snapshot verdict was to keep #421 and close
+  REVIEW-LEFT-23D when it merged. #421 closed without merging on
+  2026-12-09, so that verdict is superseded; no current recommendation
+  is made here.
