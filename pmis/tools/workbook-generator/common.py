@@ -1,4 +1,4 @@
-"""Shared helpers for the GSDN workbook builder: colours, styles, tables, names."""
+"""Shared helpers for the PMIS workbook builder: colours, styles, tables, names."""
 import re
 import colorsys
 from copy import copy
