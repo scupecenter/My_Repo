@@ -11,7 +11,7 @@ SELECT set_config('app.region_ids', '*', true);
 
 -- The audit rows may name every union feature (ask, ask_memory, semantic_index, the four report features).
 ALTER TABLE ai_calls DROP CONSTRAINT IF EXISTS ai_calls_feature_check;
-ALTER TABLE ai_calls ADD CONSTRAINT ai_calls_feature_check CHECK (feature IN ('draft_text', 'summarize', 'nl_search', 'data_quality', 'doc_reading', 'ask', 'ask_memory', 'semantic_index', 'report_summary', 'report_anomaly', 'report_variance', 'report_nl_query'));
+ALTER TABLE ai_calls ADD CONSTRAINT ai_calls_feature_check CHECK (feature IN ('draft_text', 'summarize', 'nl_search', 'data_quality', 'doc_reading', 'ask', 'ask_memory', 'semantic_index', 'visual_inspection', 'report_summary', 'report_anomaly', 'report_variance', 'report_nl_query'));
 
 CREATE OR REPLACE FUNCTION ai_cfg() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
