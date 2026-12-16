@@ -15,7 +15,7 @@
 // when a NEW circular chain, a NEW real orphan, or a broken internal import
 // appears above the baseline, so the map also guards against regression.
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -103,12 +103,31 @@ for (const t of targets) {
 
   // Madge: circular chains and orphan modules, one JSON report each
   // (combined flags return only one of the two lists).
+  // Madge resolves tsconfig paths through filing-cabinet, which only
+  // honours `paths` when `baseUrl` is also present. TypeScript 7 removed
+  // baseUrl (paths now resolve relative to the tsconfig), so hand Madge a
+  // temporary copy of the app tsconfig with baseUrl restored; the app
+  // tsconfig itself stays valid for TypeScript 7. The copy sits beside the
+  // original so relative paths keep their meaning, and is removed after.
+  let madgeTsConfig = t.tsConfig;
+  try {
+    const appTsConfig = JSON.parse(readFileSync(t.tsConfig, 'utf8'));
+    if (appTsConfig.compilerOptions?.paths && !appTsConfig.compilerOptions?.baseUrl) {
+      madgeTsConfig = path.join(path.dirname(t.tsConfig), 'tsconfig.depgraph-tmp.json');
+      writeFileSync(madgeTsConfig, JSON.stringify({
+        ...appTsConfig,
+        compilerOptions: { ...appTsConfig.compilerOptions, baseUrl: '.' },
+      }));
+    }
+  } catch {
+    madgeTsConfig = t.tsConfig;
+  }
   const madgeList = (flag) => {
     try {
       return JSON.parse(run(bin('madge'), [
         flag, '--json',
         '--extensions', 'ts,tsx,js,jsx,mjs,cjs',
-        '--ts-config', t.tsConfig, relSrc,
+        '--ts-config', madgeTsConfig, relSrc,
       ]));
     } catch (err) {
       // Madge exits non-zero when it finds circular dependencies; the JSON
@@ -117,7 +136,12 @@ for (const t of targets) {
       throw err;
     }
   };
-  const madgeReport = { circular: madgeList('--circular'), orphans: madgeList('--orphans') };
+  let madgeReport;
+  try {
+    madgeReport = { circular: madgeList('--circular'), orphans: madgeList('--orphans') };
+  } finally {
+    if (madgeTsConfig !== t.tsConfig) rmSync(madgeTsConfig, { force: true });
+  }
   writeFileSync(path.join(outDir, `madge-${t.key}.json`), JSON.stringify(madgeReport, null, 2));
   const realOrphans = (madgeReport.orphans ?? []).filter((f) => !isEntryOrTest(f));
   totals.circularChains += madgeReport.circular?.length ?? 0;

@@ -2,17 +2,21 @@
  * Thumbnail maker of the Media gallery (owner decision GAL-1). `sharp` is loaded on first use, so a server where it cannot load still runs: the
  * gallery then shows type icons instead of thumbnails and says so in Settings (thumbnails_unavailable).
  */
+import type sharp from 'sharp';
+
 export type ThumbFormat = 'webp' | 'jpeg';
 
 /** Source formats the maker reads. Anything else (HEIC, PDF, ...) gets an icon card, never a failed request. */
 const THUMB_SOURCE_MIMES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/tiff', 'image/avif'] as const;
 export const isThumbSource = (mime: string): boolean => (THUMB_SOURCE_MIMES as readonly string[]).includes(mime.toLowerCase());
 
-type SharpFn = (typeof import('sharp'))['default'];
+type SharpFn = typeof sharp;
 let sharpMod: Promise<SharpFn | null> | null = null;
 
 export function loadSharp(): Promise<SharpFn | null> {
-  sharpMod ??= import('sharp').then((m) => m.default).catch(() => null);
+  sharpMod ??= import('sharp')
+    .then((m) => (m as { default?: SharpFn }).default ?? (m as unknown as SharpFn))
+    .catch(() => null);
   return sharpMod;
 }
 
