@@ -4,7 +4,7 @@
  * density, Display, Export and the # column). The guard test (tableStandard.test.tsx) renders every `done` screen and fails when one renders
  * without the toolbar or the count. Screens without site data (audit, system and security logs, Users & Roles, Settings tables) are out of scope.
  */
-export type ScreenState = 'done' | 'not_applicable';
+type ScreenState = 'done' | 'not_applicable';
 export interface SiteDataScreen {
   id: string;
   /** the route, as a user opens it */
@@ -29,9 +29,13 @@ export const REGISTER_SCREENS: { key: string; name: string; site: boolean; why?:
   { key: 'invoices', name: 'Invoices', site: true },
   { key: 'deliverables', name: 'Deliverables', site: true },
   { key: 'tools_equipment', name: 'Tools & Equipment', site: true },
+  { key: 'sms_connectors', name: 'SMS Connectors', site: false, why: 'connector configs are project-wide' },
+  { key: 'calendar_connectors', name: 'Calendar Connectors', site: false, why: 'connector configs are project-wide' },
   { key: 'contract_boq', name: 'Contract Quantities (BOQ)', site: false, why: 'contract quantities belong to a package and a contractor, not to one site' },
   { key: 'warranty_dlp', name: 'Warranty / DLP Tracker', site: true },
+  { key: 'site_daily_reports', name: 'Site Daily Report', site: true },
   { key: 'tenders', name: 'Bids & Tenders', site: false, why: 'it belongs to the project, not to one site' },
+  { key: 'corrective_work_orders', name: 'Field Work Orders', site: true },
   { key: 'acceptance_tests', name: 'Acceptance Tests & Commissioning', site: true },
   { key: 'incidents', name: 'Incidents & Security', site: true },
   { key: 'warehouse', name: 'Warehouse', site: false, why: 'stock movements are not site records' },

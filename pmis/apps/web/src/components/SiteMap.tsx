@@ -34,7 +34,7 @@ const LIST_LIMIT = 300;
 const OPEN_STATES = new Set(['open', 'entry', 'in_review', 'in_approval']);
 
 /** True when the person asked the system for less motion: the lights then do not pulse (a steady halo instead). */
-export function useReducedMotion(): boolean {
+function useReducedMotion(): boolean {
   const q = '(prefers-reduced-motion: reduce)';
   const get = () => currentMotion() === 'reduced' || (typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(q).matches);
   const [v, setV] = useState(get);

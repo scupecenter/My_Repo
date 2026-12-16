@@ -60,7 +60,7 @@ export function TileMap({ marks, cfg, height, label, resetKey, tip, onOpen, lege
   };
 
   return (
-    <div ref={box} className="relative select-none overflow-hidden bg-lockBg" style={{ height, touchAction: 'none' }} data-testid={testid} role="application" aria-label={label} tabIndex={0}
+    <div ref={box} className="relative select-none overflow-hidden bg-lockBg" style={{ height, touchAction: 'none' }} data-testid={testid} role="region" aria-label={label} tabIndex={0}
       onKeyDown={key}
       onPointerDown={(e) => { drag.current = { x: e.clientX, y: e.clientY, moved: false }; (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId); }}
       onPointerMove={(e) => {
