@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { login, stepUp } from './helpers';
+import { login, saveSettingsBar, stepUp } from './helpers';
 
 // Offline field forms: an admin defines a form kind in Settings, a field user fills it on the Field screen, draws the signature and the form is queued, then sent. EN, AR, and a 390px phone.
 for (const c of [{ locale: 'en', w: 1280 }, { locale: 'ar', w: 1280 }, { locale: 'en', w: 390 }] as const) {
@@ -12,9 +12,7 @@ for (const c of [{ locale: 'en', w: 1280 }, { locale: 'ar', w: 1280 }, { locale:
     const on = page.getByTestId('fps-enabled');
     await on.waitFor();
     if (!(await on.isChecked())) await on.check({ force: true });
-    await page.getByTestId('fps-save').click();
-    await page.getByTestId('fps-dialog-reason').fill('Field forms pilot');
-    await page.getByTestId('fps-dialog-submit').click();
+    await saveSettingsBar(page, 'Field forms pilot');
     await expect(page.getByTestId('toast').first()).toBeVisible();
     // a form kind with a required field and a signature
     await page.evaluate(() => { history.pushState({}, '', '/admin/settings/screens/field-forms'); dispatchEvent(new PopStateEvent('popstate')); });
