@@ -20,12 +20,17 @@ import { streamExcelWorkbookWriter } from '../src/excel/excel-gateway';
  * Item 9 (Ahmed 2026-12-16, Master 8740-8749): every template, import, export and report surface
  * passes through the Excel gateway alone, with its settings, permission, storage and audit relations
  * declared once in the surface registry, and the gateway is backed by the one internal engine. This
- * test is the guard against a parallel path: it scans the whole source tree and fails if any file
- * imports the previous spreadsheet library, resolves it by name, or constructs a workbook outside
- * the gateway and the engine.
+ * test is the guard against a parallel path: it scans the whole source tree and the test tree and
+ * fails if any file imports the previous spreadsheet library or resolves it by name; in the source
+ * tree it also fails on constructing a workbook outside the gateway and the engine. The tests speak
+ * to the internal engine through ./workbook.ts, whose load/writeBuffer face is the model itself.
  */
 
 const SRC = join(__dirname, '..', 'src');
+const TEST = __dirname;
+// The previous library's name, built dynamically so this guard does not itself carry it.
+const OLD_LIB = 'excel' + 'js';
+const OLD_NS = 'Excel' + 'JS';
 const GATEWAY = join('excel', 'excel-gateway.ts');
 const ENGINE = join('excel', 'excel-engine.ts');
 
@@ -68,14 +73,22 @@ describe('excel surface registry (item 9)', () => {
     await expect(loadExcelWorkbook('templates', Buffer.alloc(0))).rejects.toThrow(/cannot read/);
   });
 
-  it('no source file reaches the old library, and there is one engine only', () => {
+  it('no source or test file reaches the old library, and there is one engine only', () => {
     const offenders: string[] = [];
+    const oldImport = new RegExp(`from\\s+['"]${OLD_LIB}['"]|require\\(\\s*['"]${OLD_LIB}['"]\\s*\\)|resolve\\(\\s*['"]${OLD_LIB}['"]\\s*\\)|import\\(\\s*['"]${OLD_LIB}['"]\\s*\\)`);
+    const oldApi = new RegExp(`new\\s+${OLD_NS}\\.Workbook|\\.xlsx\\.load\\(|\\.xlsx\\.writeBuffer\\(|stream\\.xlsx\\.WorkbookWriter`);
+    for (const rel of sourceFiles(TEST)) {
+      const text = readFileSync(join(TEST, rel), 'utf8');
+      if (oldImport.test(text) || new RegExp(OLD_NS).test(text)) {
+        offenders.push(`test/${rel}: direct old-library import/resolve`);
+      }
+    }
     for (const rel of sourceFiles(SRC)) {
       const text = readFileSync(join(SRC, rel), 'utf8');
-      if (/from\s+['"]exceljs['"]|require\(\s*['"]exceljs['"]\s*\)|resolve\(\s*['"]exceljs['"]\s*\)/.test(text)) {
-        offenders.push(`${rel}: direct exceljs import/resolve`);
+      if (oldImport.test(text)) {
+        offenders.push(`${rel}: direct old-library import/resolve`);
       }
-      if (/new\s+ExcelJS\.Workbook|\.xlsx\.load\(|\.xlsx\.writeBuffer\(|stream\.xlsx\.WorkbookWriter/.test(text)) {
+      if (oldApi.test(text)) {
         offenders.push(`${rel}: workbook touched through the old library`);
       }
       // Complete isolation (item 6): the only parse of an uploaded workbook runs in the isolated

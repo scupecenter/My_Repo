@@ -1,7 +1,7 @@
 import { applyExcelSecuritySettings, resetExcelSecuritySettings } from '../src/imports/excel-security';
 import { createHash } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import ExcelJS from 'exceljs';
+import * as Xlsx from './workbook';
 import { Client as PgClient } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { q } from './calc-helpers';
@@ -187,7 +187,7 @@ describe('catalogue and download', () => {
 describe('upload: rejections are logged and make no batch', () => {
   it('rejects a file without a _tpl sheet, with the reason in the System Log, and creates no batch', async () => {
     const t = await tplTeam(app, db, 'gecol', 'gecol', R);
-    const wb = new ExcelJS.Workbook();
+    const wb = new Xlsx.Workbook();
     wb.addWorksheet('Data').addRow(['Site ID', 'GECOL PR No.']);
     const before = await q<{ n: string }>(db, 'SELECT count(*)::text AS n FROM import_batches WHERE uploaded_by = $1', [t.entry.user.id]);
     const res = await uploadFile(t.entry.api, Buffer.from((await wb.xlsx.writeBuffer()) as ArrayBuffer), 'plain.xlsx');
@@ -278,7 +278,7 @@ describe('upload: rejections are logged and make no batch', () => {
     // a formula is a cell error of its row; the rest of the file goes on
     const site = await makeSite(db, R, { prefix: 'TPL' });
     await db.query(`UPDATE sites SET scope_gecol_power = 'yes' WHERE id = $1`, [site.id]);
-    const f = await fillTemplate(dl.buffer, [{ [H.site]: site.code, [H.pr]: { formula: '1+1', result: 2 } as unknown as ExcelJS.CellValue, [H.req]: day('2026-01-05') }]);
+    const f = await fillTemplate(dl.buffer, [{ [H.site]: site.code, [H.pr]: { formula: '1+1', result: 2 } as unknown as Xlsx.CellValue, [H.req]: day('2026-01-05') }]);
     const res = await uploadFile(t.entry.api, f);
     expect(res.status).toBe(202);
     const rows = await rowsOf(t.entry.api, res.body.id);
@@ -745,7 +745,7 @@ describe('the database', () => {
   });
 });
 
-/** Adds one part to an xlsx package (to build a file that carries a VBA project). The central directory is rebuilt by exceljs-free zip code: a stored entry. */
+/** Adds one part to an xlsx package (to build a file that carries a VBA project). The central directory is rebuilt by internal zip code: a stored entry. */
 async function addZipEntry(zip: Buffer, name: string, data: Buffer): Promise<Buffer> {
   const eocd = zip.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
   const count = zip.readUInt16LE(eocd + 10);

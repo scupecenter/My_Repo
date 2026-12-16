@@ -1,4 +1,4 @@
-import ExcelJS from 'exceljs';
+import * as Xlsx from './workbook';
 import { describe, expect, it } from 'vitest';
 import { detectTables, headerKey, readFreeLayout } from '../src/master-import/free-layout';
 import { colLetter, type SheetCell, type SheetData } from '../src/master-import/ooxml-reader';
@@ -83,7 +83,7 @@ describe('detectTables', () => {
 
 describe('readFreeLayout', () => {
   it('reads every sheet of a real workbook and refuses a file that is not an xlsx', async () => {
-    const wb = new ExcelJS.Workbook();
+    const wb = new Xlsx.Workbook();
     const a = wb.addWorksheet('Plan');
     a.addRow(['Weekly plan']);
     a.addRow([]);

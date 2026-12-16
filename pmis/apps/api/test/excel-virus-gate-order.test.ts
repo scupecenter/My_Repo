@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import ExcelJS from 'exceljs';
+import * as Xlsx from './workbook';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ProblemException } from '../src/common/problem';
 import { resetExcelSecuritySettings } from '../src/imports/excel-security';
@@ -86,7 +86,7 @@ describe('virus scan before the Excel parser (item 3)', () => {
   });
 
   it('a clean workbook is scanned, extracted in the isolated reader and opened', async () => {
-    const wb = new ExcelJS.Workbook();
+    const wb = new Xlsx.Workbook();
     wb.addWorksheet('Data').addRow(['Site ID', 'Name']);
     const buffer = Buffer.from(await wb.xlsx.writeBuffer());
     const audited: string[] = [];

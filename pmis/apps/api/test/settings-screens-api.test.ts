@@ -1,5 +1,5 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import ExcelJS from 'exceljs';
+import * as Xlsx from './workbook';
 import { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { dbDate, q } from './calc-helpers';
@@ -478,9 +478,9 @@ describe('holidays import from the approved template', () => {
     expect(res.status).toBe(200);
     return res.body as Buffer;
   };
-  const fill = async (tpl: Buffer, rows: string[][], tamper?: (wb: ExcelJS.Workbook) => void): Promise<Buffer> => {
-    const wb = new ExcelJS.Workbook();
-    await wb.xlsx.load(tpl as unknown as ExcelJS.Buffer);
+  const fill = async (tpl: Buffer, rows: string[][], tamper?: (wb: Xlsx.Workbook) => void): Promise<Buffer> => {
+    const wb = new Xlsx.Workbook();
+    await wb.xlsx.load(tpl as unknown as Xlsx.Buffer);
     const data = wb.getWorksheet('Data')!;
     rows.forEach((r, i) => r.forEach((v, j) => { data.getRow(i + 2).getCell(j + 1).value = v; }));
     tamper?.(wb);

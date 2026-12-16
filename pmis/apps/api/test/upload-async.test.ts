@@ -1,5 +1,5 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import ExcelJS from 'exceljs';
+import * as Xlsx from './workbook';
 import { randomBytes } from 'node:crypto';
 import { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -235,7 +235,7 @@ interface MasterCol { letter: string; group_top: string | null; group_mid: strin
 
 async function legacyFile(sites: string[]): Promise<Buffer> {
   const cols = await q<MasterCol>(db, 'SELECT letter, group_top, group_mid, name FROM master_columns WHERE is_active ORDER BY ord');
-  const wb = new ExcelJS.Workbook();
+  const wb = new Xlsx.Workbook();
   const ws = wb.addWorksheet('Master');
   for (const c of cols) {
     ws.getCell(`${c.letter}1`).value = c.group_top ?? null;

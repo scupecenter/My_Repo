@@ -1,4 +1,4 @@
-import ExcelJS from 'exceljs';
+import * as Xlsx from './workbook';
 import { strToU8, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { readExcelWorkbook, sheetValues } from '../src/excel/excel-engine';
@@ -11,7 +11,7 @@ import { TemplatesService, type TemplateRow, type TplColumn } from '../src/templ
 
 /**
  * The full template cycle on the internal engine (Master 8740-8749, item 10): generate, download,
- * fill as a spreadsheet program would (exceljs is only the filling witness), upload through the one
+ * fill as a spreadsheet program would (the test helper in ./workbook.ts, on the internal engine, does the filling), upload through the one
  * runner opening, and read back with identity, lists, locking and Arabic intact. The PMO site
  * package surface and the guard's inert-declaration handling are proven here too.
  */
@@ -42,8 +42,8 @@ describe('excel cycle: generate, fill, upload, identity', () => {
     expect(data.protected).toBe(true);
     expect(sheetValues(data)[0]).toContain('المنطقة');
 
-    const wb = new ExcelJS.Workbook();
-    await wb.xlsx.load(buf as unknown as ExcelJS.Buffer);
+    const wb = new Xlsx.Workbook();
+    await wb.xlsx.load(buf as unknown as Xlsx.Buffer);
     const ws = wb.getWorksheet('Data')!;
     ws.getCell('A3').value = 'XX002';
     ws.getCell('B3').value = 'بنغازي';
@@ -99,7 +99,7 @@ describe('excel cycle: generate, fill, upload, identity', () => {
   });
 
   it('guard accepts inert vml/theme declarations and still refuses a real vml part', async () => {
-    const wb = new ExcelJS.Workbook();
+    const wb = new Xlsx.Workbook();
     wb.addWorksheet('Data').getCell('A1').value = 'x';
     const buf = Buffer.from(await wb.xlsx.writeBuffer());
     expect(guardXlsx('x.xlsx', buf).ok).toBe(true);

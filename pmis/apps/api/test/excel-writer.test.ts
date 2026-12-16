@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import ExcelJS from 'exceljs';
+import * as Xlsx from './workbook';
 import { strFromU8, unzipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import {
@@ -14,9 +14,9 @@ import {
  * Golden tests for the workbook writer (item 2 of the internal Excel engine): a very-hidden identity,
  * structure and sheet protection with locked cells, drop-down lists from settings, number and Arabic date
  * formats, right-to-left Arabic sheets, merges, auto-filter, print setup, rich text and hyperlinks.
- * The engine is the only writer; fflate only compresses. exceljs, still in the product until every
- * caller moves, is used here only as an independent witness that the golden file opens with the same
- * values and features. The same golden file was also opened in LibreOffice and openpyxl when written.
+ * The engine is the only writer; fflate only compresses. The test helper in ./workbook.ts, the engine's
+ * own model, opens the golden file with the same values and features. The same golden file was also
+ * opened in LibreOffice and openpyxl when written.
  */
 
 const STAMP = new Date(Date.UTC(2026, 11, 16, 8, 0, 0));
@@ -145,13 +145,13 @@ describe('excel writer golden workbook', () => {
     expect(part(buf, 'xl/styles.xml')).toContain('readingOrder="2"');
   });
 
-  it('the library still in the product opens the golden file with the same values and features', async () => {
-    const wb = new ExcelJS.Workbook();
-    await wb.xlsx.load(writeExcelWorkbook(goldenBook()) as unknown as ExcelJS.Buffer);
+  it('the engine model opens the golden file with the same values and features', async () => {
+    const wb = new Xlsx.Workbook();
+    await wb.xlsx.load(writeExcelWorkbook(goldenBook()) as unknown as Xlsx.Buffer);
     expect(wb.worksheets.map((w) => [w.name, w.state])).toEqual([
       ['بيانات', 'visible'], ['تعليمات', 'visible'], ['_lists', 'veryHidden'], ['_identity', 'veryHidden'],
     ]);
-    const ws = wb.getWorksheet('بيانات') as ExcelJS.Worksheet;
+    const ws = wb.getWorksheet('بيانات') as Xlsx.Worksheet;
     expect(ws.getCell('A2').value).toBe('XX001');
     expect(ws.getCell('B2').value).toBe('طرابلس');
     expect(ws.getCell('C2').value).toEqual(new Date(Date.UTC(2026, 11, 16)));

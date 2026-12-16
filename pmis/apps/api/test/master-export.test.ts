@@ -1,5 +1,5 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import ExcelJS from 'exceljs';
+import * as Xlsx from './workbook';
 import { randomBytes } from 'node:crypto';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -54,25 +54,25 @@ async function finished(api: Api, id: string): Promise<Record<string, any>> {
   throw new Error('the export did not finish');
 }
 
-const fetchBook = async (api: Api, id: string): Promise<{ status: number; book?: ExcelJS.Workbook; headers: Record<string, string> }> => {
+const fetchBook = async (api: Api, id: string): Promise<{ status: number; book?: Xlsx.Workbook; headers: Record<string, string> }> => {
   const res = await api.call('get', `/exports/master/${id}/download`).buffer(true).parse((r, cb) => {
     const chunks: Buffer[] = [];
     r.on('data', (c: Buffer) => chunks.push(c));
     r.on('end', () => cb(null, Buffer.concat(chunks)));
   });
   if (res.status !== 200) return { status: res.status, headers: res.headers as Record<string, string> };
-  const book = new ExcelJS.Workbook();
-  await book.xlsx.load(res.body as unknown as ExcelJS.Buffer);
+  const book = new Xlsx.Workbook();
+  await book.xlsx.load(res.body as unknown as Xlsx.Buffer);
   return { status: 200, book, headers: res.headers as Record<string, string> };
 };
 
-const text = (v: ExcelJS.CellValue): string | null => {
+const text = (v: Xlsx.CellValue): string | null => {
   if (v === null || v === undefined || v === '') return null;
   if (v instanceof Date) return v.toISOString().slice(0, 10);
   return String(v);
 };
-const rowValues = (ws: ExcelJS.Worksheet, n: number, count: number): (string | null)[] => Array.from({ length: count }, (_, i) => text(ws.getRow(n).getCell(i + 1).value));
-const siteRows = (ws: ExcelJS.Worksheet, first: number): Map<string, number> => {
+const rowValues = (ws: Xlsx.Worksheet, n: number, count: number): (string | null)[] => Array.from({ length: count }, (_, i) => text(ws.getRow(n).getCell(i + 1).value));
+const siteRows = (ws: Xlsx.Worksheet, first: number): Map<string, number> => {
   const out = new Map<string, number>();
   ws.eachRow((row, n) => { if (n >= first) { const v = text(row.getCell(2).value); if (v) out.set(v, n); } });
   return out;
@@ -278,7 +278,7 @@ describe('the five registers with no Master columns (contract 0.15.310)', () => 
     expect(e.status).toBe('done');
     const book = (await fetchBook(admin.api, start.body.id)).book!;
     for (const k of FIVE) expect(book.getWorksheet(SHEETS[k]!), k).toBeDefined();
-    const flat = (ws: ExcelJS.Worksheet): string => { const out: string[] = []; ws.eachRow((row) => out.push(JSON.stringify(row.values))); return out.join('\n'); };
+    const flat = (ws: Xlsx.Worksheet): string => { const out: string[] = []; ws.eachRow((row) => out.push(JSON.stringify(row.values))); return out.join('\n'); };
     expect(flat(book.getWorksheet('Invoices')!)).toContain(`INV-${TAG}`);
     expect(flat(book.getWorksheet('Incidents')!)).toContain(`Cable theft ${TAG}`);
 

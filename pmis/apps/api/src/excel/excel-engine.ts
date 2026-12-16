@@ -2191,6 +2191,13 @@ function toModelStyle(s: ExcelStyle | undefined): ExcelModelStyle | undefined {
   return out;
 }
 
+/** The kind of value a model cell holds, numbered as the surfaces have always read it. */
+export const ExcelCellValueType = {
+  Null: 0, Merge: 1, Number: 2, String: 3, Date: 4, Hyperlink: 5,
+  Formula: 6, SharedString: 7, RichText: 8, Boolean: 9, Error: 10,
+} as const;
+export type ExcelCellValueType = (typeof ExcelCellValueType)[keyof typeof ExcelCellValueType];
+
 export class ExcelCellModel {
   value: ExcelModelCellValue = null;
   font?: ExcelModelFont;
@@ -2202,6 +2209,24 @@ export class ExcelCellModel {
   dataValidation?: ExcelModelDataValidation;
   constructor(readonly row: number, readonly col: number) {}
   get address(): string { return cellRef(this.row, this.col); }
+  /** The kind of the held value; a formula-looking string is String, never Formula. */
+  get type(): ExcelCellValueType {
+    const v = this.value;
+    if (v === null || v === undefined) return ExcelCellValueType.Null;
+    if (typeof v === 'string') return ExcelCellValueType.String;
+    if (typeof v === 'number') return ExcelCellValueType.Number;
+    if (typeof v === 'boolean') return ExcelCellValueType.Boolean;
+    if (v instanceof Date) return ExcelCellValueType.Date;
+    if ('formula' in v || 'sharedFormula' in v) return ExcelCellValueType.Formula;
+    if ('error' in v) return ExcelCellValueType.Error;
+    if ('richText' in v) return ExcelCellValueType.RichText;
+    return ExcelCellValueType.Hyperlink;
+  }
+  /** The formula text of a formula cell, undefined for a value cell. */
+  get formula(): string | undefined {
+    const v = this.value;
+    return v !== null && typeof v === 'object' && !(v instanceof Date) && 'formula' in v ? v.formula : undefined;
+  }
   /** The cell as plain text: rich text joined, a hyperlink's text, a formula's cached result. */
   get text(): string {
     const v = this.value;
@@ -2279,8 +2304,9 @@ export class ExcelRowModel {
     for (const cell of this.cells.values()) if (cell.value !== null && cell.value !== undefined) n++;
     return n;
   }
+  /** The row's values indexed by column number: index 0 is always undefined, index 1 is column A. */
   get values(): ExcelModelCellValue[] {
-    const out: ExcelModelCellValue[] = [];
+    const out: ExcelModelCellValue[] = [undefined];
     for (let c = 1; c <= this.cellCount; c++) out.push(this.cells.get(c)?.value ?? null);
     return out;
   }
@@ -2460,6 +2486,14 @@ export class ExcelWorksheetModel {
     if (!this.merges.includes(range)) this.merges.push(range);
   }
   get mergedRanges(): string[] { return [...this.merges]; }
+  /** The sheet's structural model as the surfaces read it: the merged ranges. */
+  get model(): { merges: string[] } { return { merges: this.mergedRanges }; }
+  /** Every row's values indexed by row number, each row indexed by column number (index 0 undefined). */
+  getSheetValues(): ExcelModelCellValue[][] {
+    const out: ExcelModelCellValue[][] = [];
+    for (let n = 1; n <= this.rowCount; n++) out[n] = this.rows.get(n)?.values ?? [undefined];
+    return out;
+  }
   setMergedRanges(ranges: string[]): void { this.merges = [...ranges]; }
   async protect(password: string, options: ExcelModelProtectOptions = {}): Promise<void> {
     this.protection = { password, options: { ...options } };
@@ -2593,6 +2627,19 @@ export class ExcelWorksheetModel {
       const v = convert(range, validation);
       if (v) out.push(v);
     }
+    // A reopened sheet carries each range validation on the sheet list and on the cells it covers;
+    // a per-cell group already covered by an identical range validation is not written twice.
+    const covered = (col: number, from: number, to: number, v: ExcelValidation): boolean => {
+      const { range: _range, ...rest } = v;
+      return out.some((o) => {
+        const { range: oRange, ...oRest } = o;
+        if (JSON.stringify(oRest) !== JSON.stringify(rest)) return false;
+        try {
+          const r = parseRange(oRange.split(' ')[0] as string);
+          return col >= r.from.col && col <= r.to.col && from >= r.from.row && to <= r.to.row;
+        } catch { return false; }
+      });
+    };
     // Per-cell validations: group identical ones in a column over consecutive rows.
     const perCell = new Map<string, { col: number; from: number; to: number; validation: ExcelModelDataValidation }>();
     const flush = (key: string): void => {
@@ -2600,7 +2647,7 @@ export class ExcelWorksheetModel {
       if (!g) return;
       const range = g.from === g.to ? cellRef(g.from, g.col) : `${cellRef(g.from, g.col)}:${cellRef(g.to, g.col)}`;
       const v = convert(range, g.validation);
-      if (v) out.push(v);
+      if (v && !covered(g.col, g.from, g.to, v)) out.push(v);
       perCell.delete(key);
     };
     for (let n = 1; n <= this.rowCount; n++) {
@@ -2677,6 +2724,23 @@ export class ExcelWorkbookModel {
   static fromBuffer(buf: Buffer, options: ExcelReadOptions = {}): ExcelWorkbookModel {
     return ExcelWorkbookModel.fromRead(readExcelWorkbook(buf, { ...options, reportFormulas: options.reportFormulas ?? true }));
   }
+  /** Loads a workbook into this instance, replacing its sheets and properties (the test helper's load). */
+  loadFromBuffer(buf: Buffer, options: ExcelReadOptions = {}): this {
+    const loaded = ExcelWorkbookModel.fromBuffer(buf, options);
+    this.creator = loaded.creator;
+    this.lastModifiedBy = loaded.lastModifiedBy;
+    this.title = loaded.title;
+    this.subject = loaded.subject;
+    this.keywords = loaded.keywords;
+    this.category = loaded.category;
+    this.description = loaded.description;
+    this.company = loaded.company;
+    this.created = loaded.created;
+    this.modified = loaded.modified;
+    this.views = loaded.views;
+    this.sheets = loaded.sheets;
+    return this;
+  }
   /** Builds the model from an already-extracted workbook (the isolated reader's output): no parsing here. */
   static fromRead(read: ExcelReadWorkbook): ExcelWorkbookModel {
     const wb = new ExcelWorkbookModel();
@@ -2716,21 +2780,6 @@ export class ExcelWorkbookModel {
         if (col.hidden) column.hidden = true;
         if (col.style) column.style = toModelStyle(col.style);
       });
-      for (const v of sheet.validations) {
-        if (!v.range) continue;
-        ws.dataValidations.add(v.range, {
-          type: v.type as ExcelModelDataValidation['type'],
-          allowBlank: v.allowBlank,
-          operator: v.operator as ExcelModelDataValidation['operator'],
-          formulae: [v.formula1, v.formula2].filter((f): f is string => f !== undefined),
-          showErrorMessage: v.showErrorMessage,
-          errorStyle: v.errorStyle as ExcelModelDataValidation['errorStyle'],
-          errorTitle: v.errorTitle,
-          error: v.error,
-          promptTitle: v.promptTitle,
-          prompt: v.prompt,
-        });
-      }
       for (const [rowNo, cells] of sheet.rows) {
         const row = ws.getRow(rowNo);
         const height = sheet.rowHeights?.get(rowNo);
@@ -2754,6 +2803,35 @@ export class ExcelWorkbookModel {
           if (readCell.numFmt) cell.numFmt = readCell.numFmt;
           if (readCell.locked !== undefined) cell.protection = { ...(cell.protection ?? {}), locked: readCell.locked };
         }
+      }
+      for (const v of sheet.validations) {
+        if (!v.range) continue;
+        const validation: ExcelModelDataValidation = {
+          type: v.type as ExcelModelDataValidation['type'],
+          allowBlank: v.allowBlank,
+          operator: v.operator as ExcelModelDataValidation['operator'],
+          formulae: [v.formula1, v.formula2].filter((f): f is string => f !== undefined),
+          showErrorMessage: v.showErrorMessage,
+          errorStyle: v.errorStyle as ExcelModelDataValidation['errorStyle'],
+          errorTitle: v.errorTitle,
+          error: v.error,
+          promptTitle: v.promptTitle,
+          prompt: v.prompt,
+        };
+        ws.dataValidations.add(v.range, validation);
+        // The cells the range covers carry the validation too, so a reopened template cell reads
+        // its own drop-down; only cells that already exist are annotated, never new rows or cells.
+        try {
+          const { from, to } = parseRange(v.range.split(' ')[0] as string);
+          for (let n = from.row; n <= Math.min(to.row, ws.rowCount); n++) {
+            const row = ws.peekRow(n);
+            if (!row) continue;
+            for (let c = from.col; c <= to.col; c++) {
+              const cell = row.peekCell(c);
+              if (cell && !cell.dataValidation) cell.dataValidation = validation;
+            }
+          }
+        } catch { /* a range the model cannot parse stays on the sheet list only */ }
       }
       // Row heights and styled-but-empty rows survive a reopen too.
       sheet.rowHeights?.forEach((height, rowNo) => { ws.getRow(rowNo).height = height; });

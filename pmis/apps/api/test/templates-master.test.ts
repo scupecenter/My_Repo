@@ -1,5 +1,5 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import ExcelJS from 'exceljs';
+import * as Xlsx from './workbook';
 import { createHash } from 'node:crypto';
 import { Client as PgClient } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -28,12 +28,12 @@ afterAll(async () => {
 });
 
 const sha = (s: string): string => createHash('sha256').update(s).digest('hex');
-const kvOf = (wb: ExcelJS.Workbook): Map<string, ExcelJS.CellValue> => {
-  const m = new Map<string, ExcelJS.CellValue>();
+const kvOf = (wb: Xlsx.Workbook): Map<string, Xlsx.CellValue> => {
+  const m = new Map<string, Xlsx.CellValue>();
   wb.getWorksheet('_tpl')!.eachRow((r) => m.set(String(r.getCell(1).value), r.getCell(2).value));
   return m;
 };
-const headersOf = (ws: ExcelJS.Worksheet): string[] => {
+const headersOf = (ws: Xlsx.Worksheet): string[] => {
   const out: string[] = [];
   for (let c = 1; c <= ws.getRow(1).cellCount; c++) out.push(String(ws.getRow(1).getCell(c).value));
   return out;
@@ -144,7 +144,7 @@ describe('download', () => {
     expect(kvOf(wb).get('prefilled')).toBe('yes');
     const ws = wb.getWorksheet('Master')!;
     const h = headersOf(ws);
-    const cell = (header: string): ExcelJS.CellValue => ws.getRow(2).getCell(h.indexOf(header) + 1).value;
+    const cell = (header: string): Xlsx.CellValue => ws.getRow(2).getCell(h.indexOf(header) + 1).value;
     expect(cell('Site ID')).toBe(m.siteCode);
     expect(String(cell('#'))).toBe('1');
     expect(cell('Identification / Site Name')).toBe(`Site ${m.siteCode}`);
@@ -267,7 +267,7 @@ describe('upload: split into one batch per part', () => {
     expect(none.status).toBe(422);
     expect(none.body).toMatchObject({ code: 'validation_failed' });
     // a formula in a typed cell is a cell error of its row
-    const formula = await fillTemplate(dl.buffer, [{ [M.site]: m.siteCode, [M.b4Act]: { formula: '1+1', result: 2 } as unknown as ExcelJS.CellValue }], { sheet: 'Master' });
+    const formula = await fillTemplate(dl.buffer, [{ [M.site]: m.siteCode, [M.b4Act]: { formula: '1+1', result: 2 } as unknown as Xlsx.CellValue }], { sheet: 'Master' });
     const fr = await uploadFile(m.as.entry.api, formula);
     expect(fr.status).toBe(202);
     const rows = await rowsOf(m.as.entry.api, fr.body.parts[0].id);

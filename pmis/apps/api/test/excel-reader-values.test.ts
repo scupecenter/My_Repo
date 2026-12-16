@@ -1,4 +1,4 @@
-import ExcelJS from 'exceljs';
+import * as Xlsx from './workbook';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import {
@@ -11,9 +11,9 @@ import {
 
 /**
  * Item 3 (Ahmed 2026-12-16, Master 8740-8749, decision 333): the values-only reader.
- * Old templates are the workbooks the previous library (exceljs 4.4) issued for every template kind —
- * register, master, staff, daily plan and structure — filled and returned; they must read back with the
- * same identity and values. Anything crafted — formulas, macros, external links, unknown parts or
+ * Filled templates of every template kind — register, master, staff, daily plan and structure — are
+ * built here with the internal engine's model (./workbook.ts) in the shape the surfaces issue them;
+ * they must read back with the same identity and values. Anything crafted — formulas, macros, external links, unknown parts or
  * elements, entities, duplicates, bogus types — is refused, never evaluated and never silently dropped.
  */
 
@@ -48,9 +48,9 @@ function expectRefused(buf: Buffer, code?: ExcelErrorCode, options?: Parameters<
   throw new Error('the workbook was read but must be refused');
 }
 
-/** A filled template of one kind, issued by the previous library exactly as the old surfaces issued it. */
-async function oldTemplate(kind: string): Promise<Buffer> {
-  const wb = new ExcelJS.Workbook();
+/** A filled template of one kind, built with the internal engine model in the shape the surfaces issue it. */
+async function filledTemplate(kind: string): Promise<Buffer> {
+  const wb = new Xlsx.Workbook();
   wb.creator = 'Scope Center';
   const data = wb.addWorksheet(kind, {
     views: [{ rightToLeft: true, state: 'frozen', xSplit: 1, ySplit: 2 }],
@@ -88,11 +88,11 @@ async function oldTemplate(kind: string): Promise<Buffer> {
   return Buffer.from(await wb.xlsx.writeBuffer());
 }
 
-describe('values-only reader: old templates from the previous library', () => {
+describe('values-only reader: filled templates of every kind', () => {
   it.each(['Register', 'Master', 'Staff', 'DailyPlan', 'Structure'])(
     'reads a filled %s template with its identity, lists, protection and values intact',
     async (kind) => {
-      const back = readExcelWorkbook(await oldTemplate(kind));
+      const back = readExcelWorkbook(await filledTemplate(kind));
       expect(back.sheetNames).toEqual([kind, 'lists', '_tpl']);
       expect(back.identity).toEqual({
         template_id: `tpl-${kind}`, version: '3', header_checksum: 'a1b2c3', [`part:${kind}`]: 'd4e5f6',
@@ -121,7 +121,7 @@ describe('values-only reader: old templates from the previous library', () => {
   );
 
   it('reads a template saved again by a spreadsheet program: inert parts and compatibility extensions', async () => {
-    const filled = await oldTemplate('Register');
+    const filled = await filledTemplate('Register');
     const saved = mutate(filled, (files) => {
       files['xl/calcChain.xml'] = strToU8('<?xml version="1.0"?><calcChain xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"/>');
       const sheet = strFromU8(files['xl/worksheets/sheet1.xml'] as Uint8Array);

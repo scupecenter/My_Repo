@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import ExcelJS from 'exceljs';
+import * as Xlsx from './workbook';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import {
@@ -13,8 +13,9 @@ import { OoxmlWorkbook, masterHeaders } from '../src/master-import/ooxml-reader'
 
 /**
  * The one spreadsheet engine: writer and values-only reader with no external spreadsheet library (fflate is
- * compression only). exceljs, which the product still carries until every caller moves, is used here only as an
- * independent witness: it must read what the engine writes, and the engine must read what it writes.
+ * compression only). The test helper in ./workbook.ts is the engine's own model with the load/writeBuffer
+ * face the tests use; it cross-checks the declarative face: the model must read what the writer writes,
+ * and the reader must read what the model writes.
  */
 
 const STAMP = new Date(Date.UTC(2026, 11, 16, 8, 0, 0));
@@ -183,14 +184,14 @@ describe('excel engine writer: identity, protection, lists, Arabic, print', () =
   });
 });
 
-describe('excel engine cross-check with the library still in the product', () => {
-  it('the library reads what the engine writes, with the same values and features', async () => {
-    const wb = new ExcelJS.Workbook();
-    await wb.xlsx.load(writeExcelWorkbook(templateBook()) as unknown as ExcelJS.Buffer);
+describe('excel engine cross-check: declarative face against the model face', () => {
+  it('the model reads what the declarative writer writes, with the same values and features', async () => {
+    const wb = new Xlsx.Workbook();
+    await wb.xlsx.load(writeExcelWorkbook(templateBook()) as unknown as Xlsx.Buffer);
     expect(wb.worksheets.map((w) => [w.name, w.state])).toEqual([
       ['Data', 'visible'], ['Instructions', 'visible'], ['_lists', 'veryHidden'], ['_identity', 'veryHidden'],
     ]);
-    const ws = wb.getWorksheet('Data') as ExcelJS.Worksheet;
+    const ws = wb.getWorksheet('Data') as Xlsx.Worksheet;
     expect(ws.getCell('A2').value).toBe('XX001');
     expect(ws.getCell('B2').value).toBe('Tripoli');
     expect(ws.getCell('C2').value).toEqual(new Date(Date.UTC(2026, 11, 16)));
@@ -202,8 +203,8 @@ describe('excel engine cross-check with the library still in the product', () =>
     expect(ws.getCell('B2').dataValidation?.formulae).toEqual(["'_lists'!$A$1:$A$3"]);
   });
 
-  it('the engine reads what the library writes: values, dates, rich text, hidden identity, protection', async () => {
-    const wb = new ExcelJS.Workbook();
+  it('the reader reads what the model writes: values, dates, rich text, hidden identity, protection', async () => {
+    const wb = new Xlsx.Workbook();
     const data = wb.addWorksheet('Data');
     data.getCell('A1').value = 'Site ID';
     data.getCell('A2').value = 'XX9';
@@ -229,7 +230,7 @@ describe('excel engine cross-check with the library still in the product', () =>
 
 describe('excel engine reader: values only, unknown refused', () => {
   it('refuses a formula cell and never evaluates it', async () => {
-    const wb = new ExcelJS.Workbook();
+    const wb = new Xlsx.Workbook();
     wb.addWorksheet('Data').getCell('A1').value = { formula: 'SUM(B1:B2)', result: 3 };
     const buf = Buffer.from(await wb.xlsx.writeBuffer());
     expect(() => readExcelWorkbook(buf)).toThrow(/formula/);

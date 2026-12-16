@@ -1,5 +1,5 @@
 import { deflateRawSync } from 'node:zlib';
-import ExcelJS from 'exceljs';
+import * as Xlsx from './workbook';
 import { describe, expect, it } from 'vitest';
 import { guardXlsx } from '../src/imports/xlsx-guard';
 import { EXCEL_SECURITY_DEFAULTS, normalizeExcelSecurity } from '../src/imports/excel-security';
@@ -220,9 +220,9 @@ describe('xlsx guard hardening: encodings, quoting, relationships and local head
   });
 });
 
-describe('a real ExcelJS-issued workbook', () => {
-  it('passes the allowlist (directory entries included)', async () => {
-    const wb = new ExcelJS.Workbook();
+describe('a real workbook from the internal engine', () => {
+  it('passes the allowlist', async () => {
+    const wb = new Xlsx.Workbook();
     const ws = wb.addWorksheet('Data');
     ws.getCell('A1').value = 'Site ID';
     ws.getCell('A2').value = 'XX001';
@@ -293,7 +293,7 @@ import { ExcelWorkerError, extractWorkbookInWorker, probeWorkbookInWorker } from
 
 describe('isolated worker probe (item 6)', () => {
   it('parses a real workbook in the worker and returns its sheet inventory', async () => {
-    const wb = new ExcelJS.Workbook();
+    const wb = new Xlsx.Workbook();
     wb.addWorksheet('Data').getCell('B2').value = 'x';
     wb.addWorksheet('_tpl').getCell('A1').value = 'template_id';
     const probe = await probeWorkbookInWorker(Buffer.from(await wb.xlsx.writeBuffer()));
@@ -306,7 +306,7 @@ describe('isolated worker probe (item 6)', () => {
   }, 30000);
 
   it('the timeout terminates the worker and refuses the file', async () => {
-    const wb = new ExcelJS.Workbook();
+    const wb = new Xlsx.Workbook();
     const ws = wb.addWorksheet('Data');
     for (let r = 1; r <= 2000; r++) ws.getCell(r, 1).value = `row-${r}`;
     const buf = Buffer.from(await wb.xlsx.writeBuffer());
@@ -315,14 +315,14 @@ describe('isolated worker probe (item 6)', () => {
   }, 30000);
 
   it('sheet inventory beyond the settings limits is refused', async () => {
-    const wb = new ExcelJS.Workbook();
+    const wb = new Xlsx.Workbook();
     wb.addWorksheet('A'); wb.addWorksheet('B'); wb.addWorksheet('C');
     const buf = Buffer.from(await wb.xlsx.writeBuffer());
     await expect(probeWorkbookInWorker(buf, { ...EXCEL_SECURITY_DEFAULTS, max_sheets: 2 }))
       .rejects.toMatchObject({ code: 'limits' });
   }, 30000);
   const bigBuffer = async (): Promise<Buffer> => {
-    const wb = new ExcelJS.Workbook();
+    const wb = new Xlsx.Workbook();
     const ws = wb.addWorksheet('Data');
     for (let r = 1; r <= 2000; r++) ws.getCell(r, 1).value = `row-${r}`;
     return Buffer.from(await wb.xlsx.writeBuffer());
@@ -347,7 +347,7 @@ describe('isolated worker probe (item 6)', () => {
   }, 30000);
 
   it('the heap cap kills an exhausting workbook in the reader alone', async () => {
-    const wb = new ExcelJS.Workbook();
+    const wb = new Xlsx.Workbook();
     const ws = wb.addWorksheet('Data');
     for (let r = 1; r <= 20000; r++) ws.getCell(r, 1).value = `${'x'.repeat(200)}${r}`;
     const buf = Buffer.from(await wb.xlsx.writeBuffer());
@@ -356,7 +356,7 @@ describe('isolated worker probe (item 6)', () => {
   }, 60000);
 
   it('cell-count and cell-length limits are enforced inside the reader', async () => {
-    const wb = new ExcelJS.Workbook();
+    const wb = new Xlsx.Workbook();
     const ws = wb.addWorksheet('Data');
     ws.getCell('A1').value = 'abcd'; ws.getCell('A2').value = 'x'; ws.getCell('A3').value = 'y';
     const buf = Buffer.from(await wb.xlsx.writeBuffer());
@@ -377,7 +377,7 @@ describe('isolated worker probe (item 6)', () => {
   }, 30000);
 
   it('extracts the full workbook in the reader: values, dates, formulas, rich text and links survive', async () => {
-    const wb = new ExcelJS.Workbook();
+    const wb = new Xlsx.Workbook();
     const ws = wb.addWorksheet('Data');
     ws.getCell('A1').value = 'المنطقة';
     ws.getCell('B1').value = 42;
@@ -408,7 +408,7 @@ describe('isolated worker probe (item 6)', () => {
   }, 30000);
 
   it('extraction limits refuse in the reader: cells, output size and a macro name', async () => {
-    const wb = new ExcelJS.Workbook();
+    const wb = new Xlsx.Workbook();
     const ws = wb.addWorksheet('Data');
     for (let r = 1; r <= 50; r++) ws.getCell(r, 1).value = 'x'.repeat(100);
     const buf = Buffer.from(await wb.xlsx.writeBuffer());
@@ -422,7 +422,7 @@ describe('isolated worker probe (item 6)', () => {
   }, 30000);
 
   it('isolation is a floor: extraction still runs in the reader when the settings switch is off', async () => {
-    const wb = new ExcelJS.Workbook();
+    const wb = new Xlsx.Workbook();
     wb.addWorksheet('Data').getCell('A1').value = 'x';
     const buf = Buffer.from(await wb.xlsx.writeBuffer());
     const cfg = { ...EXCEL_SECURITY_DEFAULTS, enabled: false, worker_enabled: false, worker_timeout_ms: 1 };

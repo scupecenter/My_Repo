@@ -1,4 +1,4 @@
-import ExcelJS from 'exceljs';
+import * as Xlsx from './workbook';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { readExcelWorkbook, writeExcelWorkbook } from '../src/excel/excel-engine';
@@ -13,12 +13,12 @@ import { readStructureSheet, STRUCTURE_HEADERS } from '../src/templates/structur
  * EXCEL-ROOT-20261216-03 (Master decision 335): every reading surface parses through the one internal
  * values-only reader. The gateway door (import runner profiles, template/staff/structure imports),
  * the weekly-pack base reopen, the client-setup migration parse and the structure sheet reader are
- * proven here on workbooks the previous library issued; attacked files are refused whole, and an
+ * proven here on workbooks built with the internal engine model (./workbook.ts); attacked files are refused whole, and an
  * uploaded formula cell is flagged for the importer's per-cell row error, never evaluated.
  */
 
-async function oldUpload(): Promise<Buffer> {
-  const wb = new ExcelJS.Workbook();
+async function issuedUpload(): Promise<Buffer> {
+  const wb = new Xlsx.Workbook();
   const data = wb.addWorksheet('Data');
   data.addRow(['Site ID', 'المنطقة', 'Date', 'Amount', 'Note']);
   data.addRow(['XX001', 'سبها', new Date(Date.UTC(2026, 11, 16)), 42.5, 'ok']);
@@ -41,8 +41,8 @@ function mutate(buf: Buffer, fn: (files: Record<string, Uint8Array>) => void): B
 }
 
 describe('reader migration: gateway door (import surfaces)', () => {
-  it('reads an old-library upload with values, dates, rich text, hyperlink and identity sheet', async () => {
-    const wb = await loadExcelWorkbook('import-runner', await oldUpload());
+  it('reads an issued upload with values, dates, rich text, hyperlink and identity sheet', async () => {
+    const wb = await loadExcelWorkbook('import-runner', await issuedUpload());
     expect(wb.worksheets.map((w) => w.name)).toEqual(['Data', '_tpl']);
     const data = wb.getWorksheet('Data');
     expect(data?.rowCount).toBe(2);
@@ -63,11 +63,11 @@ describe('reader migration: gateway door (import surfaces)', () => {
   });
 
   it('flags an uploaded formula cell for the per-cell row error and never evaluates it', async () => {
-    const wb = new ExcelJS.Workbook();
+    const wb = new Xlsx.Workbook();
     const data = wb.addWorksheet('Data');
     data.addRow(['Site ID', 'Amount']);
     data.addRow(['XX001', { formula: '1+1', result: 2 }]);
-    data.addRow(['XX002', { error: '#N/A' } as ExcelJS.CellValue]);
+    data.addRow(['XX002', { error: '#N/A' } as Xlsx.CellValue]);
     const buffer = Buffer.from(await wb.xlsx.writeBuffer());
     const back = await loadExcelWorkbook('templates-import', buffer);
     const cell = back.getWorksheet('Data')?.getCell('B2');
@@ -79,7 +79,7 @@ describe('reader migration: gateway door (import surfaces)', () => {
   });
 
   it('refuses attacked uploads whole: macro part, unknown part, external link', async () => {
-    const clean = await oldUpload();
+    const clean = await issuedUpload();
     const macro = mutate(clean, (files) => {
       files['xl/vbaProject.bin'] = strToU8('MZ');
     });
@@ -98,7 +98,7 @@ describe('reader migration: gateway door (import surfaces)', () => {
   });
 
   it('enforces the Excel security settings bounds on the parsed model', async () => {
-    const buffer = await oldUpload();
+    const buffer = await issuedUpload();
     const settings = { ...EXCEL_SECURITY_DEFAULTS, max_rows_per_sheet: 1 };
     await expect(loadExcelWorkbook('import-runner', buffer, { settings })).rejects.toThrow(/beyond the (row\/column )?limit/);
     const cellSettings = { ...EXCEL_SECURITY_DEFAULTS, max_cell_chars: 2 };
@@ -138,7 +138,7 @@ describe('reader migration: weekly-pack base reopen', () => {
   });
 
   it('refuses a formula in a generated workbook at load instead of flagging it', async () => {
-    const wb = new ExcelJS.Workbook();
+    const wb = new Xlsx.Workbook();
     wb.addWorksheet('Data').addRow([{ formula: '1+1', result: 2 }]);
     const buffer = Buffer.from(await wb.xlsx.writeBuffer());
     await expect(loadExcelWorkbook('weekly-pack', buffer, { uploaded: false })).rejects.toThrow(/formula/);
@@ -165,7 +165,7 @@ describe('reader migration: client-setup parse and structure sheet', () => {
     expect(parsed.headers).toEqual(['code', 'name', 'opened']);
     expect(parsed.rows).toEqual([{ row_no: 2, values: { code: 'XX001', name: 'سبها', opened: '2026-01-05' } }]);
 
-    const wb = new ExcelJS.Workbook();
+    const wb = new Xlsx.Workbook();
     const ws = wb.addWorksheet('Sites');
     ws.addRow(['code', 'amount']);
     ws.addRow(['XX001', { formula: '1+1', result: 2 }]);
@@ -175,11 +175,11 @@ describe('reader migration: client-setup parse and structure sheet', () => {
   });
 
   it('reads the Structure sheet through the reader, formula cells blank', async () => {
-    const wb = new ExcelJS.Workbook();
+    const wb = new Xlsx.Workbook();
     const ws = wb.addWorksheet('Structure');
     ws.addRow([...STRUCTURE_HEADERS]);
     const row: unknown[] = ['site_code', 'Site code', 'رمز الموقع', 'text', '', 'Yes', 1, '', 'Yes', 'No', 'Yes', 'Yes', 'Yes', '', 'code; id'];
-    ws.addRow(row as ExcelJS.CellValue[]);
+    ws.addRow(row as Xlsx.CellValue[]);
     ws.getCell('B2').value = { formula: '"x"', result: 'x' };
     const buffer = Buffer.from(await wb.xlsx.writeBuffer());
     const back = await loadExcelWorkbook('import-runner', buffer);

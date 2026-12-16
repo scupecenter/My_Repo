@@ -1,5 +1,5 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import ExcelJS from 'exceljs';
+import * as Xlsx from './workbook';
 import { createHash, randomBytes } from 'node:crypto';
 import { Client as PgClient } from 'pg';
 import request from 'supertest';
@@ -42,7 +42,7 @@ const day = (iso: string): Date => new Date(`${iso}T00:00:00.000Z`);
 
 /** A Master workbook as the owner keeps it: three header rows, a SUBTOTAL row, data rows from row 5, the Setting sheet with Project Staff. No _tpl. */
 async function masterFile(rows: Record<string, Cell>[], o: { staff?: [string, string, string][]; dropHeader?: string; rename?: Record<string, string>; sheets?: string[]; noMaster?: boolean; tpl?: boolean } = {}): Promise<Buffer> {
-  const wb = new ExcelJS.Workbook();
+  const wb = new Xlsx.Workbook();
   wb.addWorksheet('Guide').getCell('A1').value = 'Guide';
   if (!o.noMaster) {
     const ws = wb.addWorksheet('Master');
@@ -56,7 +56,7 @@ async function masterFile(rows: Record<string, Cell>[], o: { staff?: [string, st
     rows.forEach((r, i) => {
       for (const [L, v] of Object.entries(r)) {
         const cell = ws.getCell(`${L}${5 + i}`);
-        cell.value = v as ExcelJS.CellValue;
+        cell.value = v as Xlsx.CellValue;
         if (v instanceof Date || (typeof v === 'object' && (v as { result?: unknown }).result instanceof Date)) cell.numFmt = 'yyyy-mm-dd';
       }
     });
