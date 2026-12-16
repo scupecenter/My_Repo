@@ -9,13 +9,13 @@ import { LayoutPanel, type ViewOption } from '@/components/LayoutPanel';
 import { MediaGeoMap, type GeoPoint, type GeoSite } from '@/components/MediaGeoMap';
 import { fmtDistance, MediaViewer } from '@/components/MediaViewer';
 import { PageHeader } from '@/components/PageHeader';
+import { ResponsiveImage } from '@/components/ResponsiveImage';
 import { SavedViews } from '@/components/SavedViews';
 import { EmptyState, QueryFallback } from '@/components/States';
 import { SearchBox, TableToolbar } from '@/components/TableStandard';
 import { Tip } from '@/components/Tip';
 import { useToast } from '@/components/Toast';
 import { useRememberedView } from '@/lib/viewPreference';
-import { mobileImageLoading } from '@/lib/mobilePerf';
 import { LibraryTabs } from './LibraryTabs';
 import { MediaCompare } from './MediaCompare';
 
@@ -77,7 +77,7 @@ function Card({ it, ar, pick, onOpen }: { it: MediaItem; ar: boolean; pick: Pick
       <div className="relative">
         <span className="absolute start-2 top-2 z-10 rounded bg-card p-1"><PickBox it={it} pick={pick} /></span>
         <button type="button" className="flex aspect-[4/3] w-full items-center justify-center bg-card2" aria-label={t('media.view')} data-testid="media-thumb-open" onClick={() => onOpen(it)}>
-          {th.data ? <img src={th.data} alt={typeName} {...mobileImageLoading(false)} width={320} height={240} className="h-full w-full object-cover" data-testid="media-thumb" />
+          {th.data ? <ResponsiveImage src={th.data} alt={typeName} width={320} height={240} className="h-full w-full object-cover" testid="media-thumb" />
             : it.mime_type.startsWith('image/') ? <FileImage size={36} className="text-mute" aria-hidden /> : <FileText size={36} className="text-mute" aria-hidden />}
         </button>
       </div>
@@ -102,7 +102,7 @@ function Row({ it, ar, pick, onOpen }: { it: MediaItem; ar: boolean; pick: Pick;
     <li className={`card flex items-center gap-3 p-2 text-sm ${it.state === 'current' ? '' : 'opacity-70'}`} data-testid={`media-row-${it.id}`} data-kind={it.kind} data-state={it.state}>
       <PickBox it={it} pick={pick} />
       <span className="flex h-12 w-16 shrink-0 items-center justify-center overflow-hidden rounded bg-card2">
-        {th.data ? <img src={th.data} alt={typeName} {...mobileImageLoading(false)} width={64} height={48} className="h-full w-full object-cover" /> : <FileImage size={22} className="text-mute" aria-hidden />}
+        {th.data ? <ResponsiveImage src={th.data} alt={typeName} width={64} height={48} className="h-full w-full object-cover" /> : <FileImage size={22} className="text-mute" aria-hidden />}
       </span>
       <span className="min-w-0 flex-1 truncate font-semibold" title={typeName}>{typeName}</span>
       <span className="mono w-28 truncate text-mute">{site?.code ?? ''}</span>

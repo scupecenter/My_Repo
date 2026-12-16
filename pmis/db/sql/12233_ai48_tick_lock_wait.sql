@@ -1,4 +1,4 @@
--- 12231_ai48_tick_lock_wait: the ai48 background trigger tick waits for a
+-- 12233_ai48_tick_lock_wait: the ai48 background trigger tick waits for a
 -- concurrent tick instead of silently skipping its escalation pass.
 -- pg_try_advisory_xact_lock returned escalated=0/locked=true whenever another
 -- transaction held the tick lock, so overdue work in the losing transaction

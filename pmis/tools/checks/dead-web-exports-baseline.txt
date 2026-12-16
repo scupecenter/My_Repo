@@ -242,3 +242,4 @@ apps/web/src/pages/settings/studio/studioModel.ts:UndoPlan
 apps/web/src/pages/settings/wf/model.ts:DateRef
 apps/web/src/pages/settings/wf/model.ts:DropAction
 apps/web/src/pages/settings/widgetLibrary.ts:WidgetKind
+apps/web/src/pages/AiPlcExternal.tsx:AiPlcExternal
