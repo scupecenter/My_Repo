@@ -24,6 +24,9 @@
 | [file-limits.md](file-limits.md) | حدود الملفات والتصدير | Files and exports limits |
 | [schedules.md](schedules.md) | الجداول الزمنية | Schedules |
 | [stage-times.md](stage-times.md) | الوقت في المرحلة | Time in stage |
+| [10-installation-and-setup.md](10-installation-and-setup.md) | التركيب والإعداد | Installation and setup (on-prem) |
+| [11-backup-restore-and-audit.md](11-backup-restore-and-audit.md) | النسخ الاحتياطي والاستعادة والتدقيق | Backup, restore and audit |
+| [12-support-sla-and-training.md](12-support-sla-and-training.md) | الدعم وSLA والتدريب | Support, SLA and training |
 
 ## وثائق مخططة لاحقاً | Planned later
 
