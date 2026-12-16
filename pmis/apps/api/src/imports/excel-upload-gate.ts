@@ -1,3 +1,4 @@
+import { ProblemException } from '../common/problem';
 import { ClamdScanner, ScannerUnavailable, type Scanner } from '../documents/clamav';
 import { excelSecuritySettings, type ExcelSecuritySettings } from './excel-security';
 
@@ -25,6 +26,8 @@ export class ExcelGateError extends Error {
     public readonly code: 'malware' | 'malware_scan_unavailable' | 'rate_limited',
     message: string,
     public readonly retryAfterSeconds?: number,
+    /** The clamd signature name when code is malware (audit only; never the file content). */
+    public readonly signature?: string,
   ) {
     super(message);
     this.name = 'ExcelGateError';
@@ -81,11 +84,13 @@ export function excelScannerFromEnv(env: NodeJS.ProcessEnv = process.env): Scann
  * clamd scanner from the environment is used, exactly as document storage builds it.
  */
 export async function runExcelUploadGate(
-  input: { userId: string; source: string; buffer: Buffer },
+  input: { userId: string; source: string; buffer: Buffer; skipRateLimit?: boolean },
   settings: ExcelSecuritySettings = excelSecuritySettings(),
   scanner: Scanner | null = excelScannerFromEnv(),
 ): Promise<ExcelGateVerdict> {
-  const rateRemaining = checkExcelRateLimit(input.userId, input.source, settings);
+  // skipRateLimit is only for a surface that already counts this upload in the database limiter
+  // (Master import, 0913): one upload, one counter, never two.
+  const rateRemaining = input.skipRateLimit ? null : checkExcelRateLimit(input.userId, input.source, settings);
   if (!settings.enabled || !settings.virus_scan_required) {
     return { scan_status: 'not_required', rate_remaining: rateRemaining };
   }
@@ -98,7 +103,7 @@ export async function runExcelUploadGate(
   try {
     const verdict = await scanner.scan(input.buffer);
     if (verdict.infected) {
-      throw new ExcelGateError('malware', 'The file was refused by the virus scan.');
+      throw new ExcelGateError('malware', 'The file was refused by the virus scan.', undefined, verdict.signature);
     }
     return { scan_status: 'clean', rate_remaining: rateRemaining };
   } catch (e) {
@@ -107,5 +112,63 @@ export async function runExcelUploadGate(
       return { scan_status: 'pending_rescan', rate_remaining: rateRemaining };
     }
     throw new ExcelGateError('malware_scan_unavailable', 'The virus scanner is not available: try again later.');
+  }
+}
+
+/**
+ * The one refusal door of the gate (item 7): runs the gate and, on refusal, first lets the caller's
+ * `reject` write its audit (System Log) row, then answers with the true HTTP semantics instead of the
+ * caller's generic template refusal — 429 `rate_limited` with Retry-After, 503
+ * `malware_scan_unavailable`, 422 `file_rejected` (reason `malware`, signature in the audit context).
+ * Every Excel upload surface calls this before any guard, worker probe or parser touches the file.
+ */
+export async function gateExcelUploadOrReject(
+  buffer: Buffer,
+  gate: { userId: string; source: string; skipRateLimit?: boolean },
+  reject: (code: string, detail: string, ctx?: Record<string, unknown>) => Promise<never>,
+  onVerdict?: (verdict: ExcelGateVerdict) => void,
+  deps: { settings?: ExcelSecuritySettings; scanner?: Scanner | null } = {},
+): Promise<ExcelGateVerdict> {
+  try {
+    const verdict = await runExcelUploadGate(
+      { userId: gate.userId, source: gate.source, buffer, skipRateLimit: gate.skipRateLimit },
+      deps.settings ?? excelSecuritySettings(),
+      deps.scanner === undefined ? excelScannerFromEnv() : deps.scanner,
+    );
+    onVerdict?.(verdict);
+    return verdict;
+  } catch (e) {
+    if (!(e instanceof ExcelGateError)) throw e;
+    const ctx = {
+      scan_status: e.code,
+      signature: e.signature ?? null,
+      retry_after_seconds: e.retryAfterSeconds ?? null,
+      source: gate.source,
+    };
+    try {
+      await reject(e.code, e.message, ctx);
+    } catch (audited) {
+      if (!(audited instanceof ProblemException)) throw audited;
+      // The audit row is written; now answer with the gate's own status/code.
+    }
+    if (e.code === 'rate_limited') {
+      throw new ProblemException(429, 'rate_limited', {
+        detail: e.message,
+        extra: { reason: 'rate_limited' },
+        headers: { 'Retry-After': String(e.retryAfterSeconds ?? 60) },
+        commit: true,
+      });
+    }
+    if (e.code === 'malware_scan_unavailable') {
+      throw new ProblemException(503, 'malware_scan_unavailable', {
+        detail: e.message, extra: { reason: 'malware_scan_unavailable' }, commit: true,
+      });
+    }
+    throw new ProblemException(422, 'file_rejected', {
+      detail: e.message,
+      extra: { reason: 'malware' },
+      errors: [{ path: '/file', code: 'malware', message: 'The file was refused by the virus scan.' }],
+      commit: true,
+    });
   }
 }
