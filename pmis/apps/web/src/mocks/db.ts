@@ -12,11 +12,9 @@ import { initWarehouse } from './warehouseData';
 import { STAFF } from './staff';
 import { HYBRID } from '@/lib/hybrid';
 
-export { staffRef, uid };
-
 /** Accounts offered on the fake Microsoft page. `linked=false` = first sign-in (needs employee ID). */
 export const ACCOUNTS: Record<string, { employee_id: string | null; name: string; email: string; status: 'active' | 'pending_assignment'; nav: string[] }> = {
-  pm: { employee_id: '1001', name: 'Demo User 01', email: 'demo.user.01@example.com', status: 'active', nav: ['my_work', 'daily_plan', 'inbox', 'workload', 'acceptance_tests', 'tenders', 'capacity', 'status_updates', 'approvals', 'sites', 'dashboard', 'templates', 'ai', 'admin.users', 'admin.roles', 'admin.groups', 'admin.delegation', 'absence', 'admin.matrix', 'admin.settings', 'admin.security_log', 'audit', 'messages', 'announcements', 'ask', 'procurement', 'gecol', 'hlc', 'permits_hse', 'dismantle', 'contractors', 'warehouse', 'quality', 'issues', 'risks', 'change_control', 'readiness', 'as_built', 'meetings', 'rf_design', 'acquisition', 'car_dispatcher', 'financial_advances', 'incidents', 'lessons_learned', 'invoices', 'deliverables', 'tools_equipment', 'sms_connectors', 'calendar_connectors', 'site_daily_reports', 'contract_boq', 'warranty_dlp'] },
+  pm: { employee_id: '1001', name: 'Demo User 01', email: 'demo.user.01@example.com', status: 'active', nav: ['my_work', 'daily_plan', 'inbox', 'workload', 'acceptance_tests', 'tenders', 'corrective_work_orders', 'capacity', 'status_updates', 'approvals', 'sites', 'dashboard', 'templates', 'ai', 'admin.users', 'admin.roles', 'admin.groups', 'admin.delegation', 'absence', 'admin.matrix', 'admin.settings', 'admin.security_log', 'audit', 'messages', 'announcements', 'ask', 'procurement', 'gecol', 'hlc', 'permits_hse', 'dismantle', 'contractors', 'warehouse', 'quality', 'issues', 'risks', 'change_control', 'readiness', 'as_built', 'meetings', 'rf_design', 'acquisition', 'car_dispatcher', 'financial_advances', 'incidents', 'lessons_learned', 'invoices', 'deliverables', 'tools_equipment', 'sms_connectors', 'calendar_connectors', 'site_daily_reports', 'contract_boq', 'warranty_dlp'] },
   reviewer: { employee_id: '1102', name: 'Demo User 02', email: 'demo.user.02@example.com', status: 'active', nav: ['my_work', 'daily_plan', 'inbox', 'workload', 'status_updates', 'approvals', 'sites', 'templates', 'absence', 'messages', 'procurement', 'gecol', 'hlc', 'permits_hse', 'dismantle', 'warehouse', 'as_built'] },
   auditor: { employee_id: '1103', name: 'Demo User 03', email: 'demo.user.03@example.com', status: 'active', nav: ['my_work', 'inbox', 'approvals', 'admin.security_log', 'messages'] },
   newbie: { employee_id: null, name: 'New Employee', email: 'new.employee@example.com', status: 'pending_assignment', nav: [] },
@@ -33,7 +31,7 @@ export const DEMO_PASSWORDS: Record<string, string> = {
 const MUST_CHANGE_DEMO = new Set(['newbie']);
 
 /** Two-factor of one account (mock): `on` = an admin turned it on; `secret` null = not enrolled yet. Codes are kept in clear here only. */
-export type TwoFactorMock = {
+type TwoFactorMock = {
   on: boolean; secret: string | null; pending: string | null; codes: string[]; lastStep: number | null; failures: number;
   /** The one-time enrolment code an admin hands over (contract 0.6.0), in clear here only; null once used. */
   enrolCode?: string | null; enrolExpires?: number | null;
@@ -145,7 +143,7 @@ export function db(): Db {
 export const save = () => { lastRaw = JSON.stringify(mem); store()?.setItem(KEY, lastRaw); };
 export function resetDb() { mem = fresh(); lastRaw = null; attempts.length = 0; store()?.removeItem(KEY); }
 
-export const STEP_UP_SECONDS = 300;
+const STEP_UP_SECONDS = 300;
 export const stepUpValid = () => {
   if (HYBRID) return true; // hybrid: the real server decides for real endpoints; mocked ones must not loop
   const t = db().session?.stepupAt; return !!t && Date.now() - t < STEP_UP_SECONDS * 1000; };
@@ -212,7 +210,7 @@ export const fieldFormRows = () => (db().fieldFormRows ??= []);
 export const CARD_KEYS = ['show_remember', 'show_language_switch', 'show_theme_switch', 'show_help', 'welcome_title_en', 'welcome_title_ar', 'welcome_subtitle_en', 'welcome_subtitle_ar',
   // 0828: layout, info panel, background, overlay and the frozen notice
   'layout', 'panel_side', 'panel_title_en', 'panel_title_ar', 'panel_text_en', 'panel_text_ar', 'panel_bullets_en', 'panel_bullets_ar', 'bg_mode', 'bg_transition', 'bg_interval_s', 'overlay_color', 'overlay_opacity', 'frozen', 'frozen_until', 'frozen_contact_url'] as const;
-export function initLoginCard() {
+function initLoginCard() {
   return {
     show_remember: true, show_language_switch: true, show_theme_switch: true, show_help: true, welcome_title_en: '', welcome_title_ar: '', welcome_subtitle_en: '', welcome_subtitle_ar: '',
     layout: 'split' as 'single' | 'split', panel_side: 'start' as 'start' | 'end', panel_title_en: '', panel_title_ar: '', panel_text_en: '', panel_text_ar: '', panel_bullets_en: [] as string[], panel_bullets_ar: [] as string[],
@@ -288,7 +286,7 @@ export function meBody(): Me {
 /** Level the viewer may act at. PM does both, reviewer only review. */
 export const canAct = (kind: 'review' | 'approve') => { const v = viewer(); return !!v && (v.key === 'pm' || (v.key === 'reviewer' && kind === 'review')); };
 
-export const inbox = (t: MockTask) => t.state === 'in_review' || t.state === 'in_approval';
+const inbox = (t: MockTask) => t.state === 'in_review' || t.state === 'in_approval';
 export const approvalsFor = () => [...db().tasks, ...Object.values(db().ov)].filter((t) => inbox(t) && canAct(t.level_kind));
 
 /** B14 badge: deleted accounts and deactivated (suspended or disabled) ones keep their tasks. */
@@ -333,11 +331,11 @@ export function toSummary(t: MockTask): TaskSummary {
 }
 
 /** F2 (0.15.30): the stale idle limit of the mock (the default of the setting stale_idle_days). */
-export const MOCK_STALE_AFTER = 2;
+const MOCK_STALE_AFTER = 2;
 const OPEN_STATES = ['open', 'entry', 'in_review', 'in_approval'];
 
 /** F2 (0.15.30): ball since and its working days, the SLA overrun, and the stale flag, derived from the mock task as the API derives them. */
-export function timingOf(t: MockTask): { task: Pick<TaskSummary, 'sla' | 'idle_working_days' | 'last_activity_at' | 'stale' | 'stale_after_wd'>; ball: Pick<BallInCourt, 'since' | 'held_wd'> } {
+function timingOf(t: MockTask): { task: Pick<TaskSummary, 'sla' | 'idle_working_days' | 'last_activity_at' | 'stale' | 'stale_after_wd'>; ball: Pick<BallInCourt, 'since' | 'held_wd'> } {
   const open = OPEN_STATES.includes(t.state);
   const s = t.sla;
   const clock = !!s && s.measured !== false && s.elapsed_wd != null && s.max_wd != null;
@@ -408,5 +406,5 @@ export function toDetail(t: MockTask): TaskDetail {
   } as TaskDetail;
 }
 
-export { STAFF, byId };
+export { STAFF };
 export type { MockTask };

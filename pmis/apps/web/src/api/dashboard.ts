@@ -4,16 +4,12 @@ import type { components } from './schema';
 
 type S = components['schemas'];
 export type Dashboard = S['Dashboard'];
-export type DashboardMilestone = S['DashboardMilestone'];
-export type DashboardStream = S['DashboardStream'];
-export type DashboardRegion = S['DashboardRegion'];
 export type ManualItemList = S['ManualItemList'];
 export type ManualItem = S['ManualItem'];
 export type ManualItemValue = S['ManualItemValue'];
 export type DelayPeriodList = S['DelayPeriodList'];
 export type DelayPeriod = S['DelayPeriod'];
 export type DelayParty = S['DelayParty'];
-export type SnapshotKind = S['SnapshotKind'];
 export type PipelineVariant = S['PipelineVariant'];
 export type ManualPlanPoint = S['ManualPlanPoint'];
 export type ManualPlan = S['ManualPlan'];
@@ -50,7 +46,6 @@ export const downloadDashboard = (q: DashboardQuery, format: ExportFormat = 'xls
 
 // ---------------------------------------------------------------- 0.15.16: the F13 sections (risk matrix, data quality, swap and relocation, decisions)
 export type DashboardExtras = S['DashboardExtras'];
-export type DashboardRiskItem = S['DashboardRiskItem'];
 /** Read only. The same region, cluster and scenario filters as the dashboard; the sections are not dated. */
 export const useDashboardExtras = (q: DashboardQuery, enabled = true) => {
   const query = clean({ region_id: q.region_id, cluster_code: q.cluster_code, scenario: q.scenario, project_phase: q.project_phase, filter: q.filter });
@@ -105,7 +100,6 @@ export const useProjectStatusByPhase = (q: DashboardQuery, enabled = true) => {
 
 // ---------------------------------------------------------------- 0.14.5: the site map (OV-12, SC-10)
 export type SiteMap = S['SiteMap'];
-export type SiteMapItem = S['SiteMapItem'];
 /** The sites of the map: the caller's dashboard.view regions that are also sites.view regions. Filters are applied in the browser (lib/siteMap). */
 export const useSiteMap = (enabled = true, filter = '') =>
   useQuery({ queryKey: ['dashboard-site-map', filter], staleTime: 60_000, enabled, queryFn: () => api.get<SiteMap>('/dashboard/site-map', { query: filter ? { filter } : {} }) });
@@ -151,15 +145,6 @@ export function useSetManualPlan() {
       void qc.invalidateQueries({ queryKey: ['manual-items'] });
       void qc.invalidateQueries({ queryKey: ['dashboard'] });
     },
-  });
-}
-
-// ---------------------------------------------------------------- Q116: the pipeline style (A rings, B flat track)
-export function useSetPipelineVariant() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (body: { variant: PipelineVariant; reason: string }) => api.put<{ variant: PipelineVariant }>('/dashboard/pipeline-variant', { body }),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: ['dashboard'] }),
   });
 }
 

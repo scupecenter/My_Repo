@@ -10,7 +10,6 @@ export function setDashFormat(next: DashFormat): void {
   if (next.grouping === cfg.grouping && next.arabicDigits === cfg.arabicDigits && (next.na ?? '') === (cfg.na ?? '')) return;
   cfg = next; nf = build(next);
 }
-export const dashFormat = (): DashFormat => cfg;
 export const fmtNum = (n: number): string => nf.format(n);
 /** A percentage with `digits` decimals at most, in the same digits as every other figure. */
 export const fmtPct = (n: number, digits = 1): string => {

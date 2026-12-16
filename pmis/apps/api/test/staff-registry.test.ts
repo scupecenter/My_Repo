@@ -395,6 +395,9 @@ describe('deactivate, reactivate, bulk and TPL-STAFF import (9103)', () => {
     const existing = await freeRow(db);
     const fresh = await freeRow(db, { status: 'inactive' });
     await db.query('UPDATE staff_registry SET status = $1 WHERE employee_id = $2', ['inactive', fresh.id]);
+    // The status-change error row is created once, before newId is chosen: build() must not create rows,
+    // or a freeRow inside it could randomly take newId itself (still absent) and turn the 'new' row 'changed'.
+    const other = await freeRow(db);
     // A brand-new ID the file creates, plus a changed existing row, an unchanged row and two error rows.
     let newId = '';
     for (;;) {
@@ -415,7 +418,6 @@ describe('deactivate, reactivate, bulk and TPL-STAFF import (9103)', () => {
       data.addRow(['12x4', 'Bad Person', 'شخص خاطئ', 'bad@example.com', '123', 'Site Engineer', 'cw', '', 'Nowhere', 'active', '']);
       const f = (await db.query('SELECT * FROM staff_registry WHERE employee_id = $1', [fresh.id])).rows[0];
       data.addRow([fresh.id, f.name_en, f.name_ar, f.email, f.phone, f.position, f.team, f.main_role ?? '', f.region, 'inactive', f.notes ?? '']);
-      const other = await freeRow(db);
       const o = (await db.query('SELECT * FROM staff_registry WHERE employee_id = $1', [other.id])).rows[0];
       data.addRow([other.id, o.name_en, o.name_ar, o.email, o.phone, o.position, o.team, o.main_role ?? '', o.region, 'inactive', o.notes ?? '']);
       if (tpl) { const t = wb.addWorksheet('_tpl'); t.addRows([['template_id', 'TPL-STAFF'], ['version', '1']]); t.state = 'veryHidden'; }
@@ -466,7 +468,7 @@ describe('deactivate, reactivate, bulk and TPL-STAFF import (9103)', () => {
     const wild = await admin.api.call('get', '/staff-registry?q=%25');
     expect(wild.status).toBe(200);
     expect(wild.body.items).toHaveLength(0);
-    let newId = '';
+    let newId: string;
     for (;;) {
       newId = String(randomInt(9500, 10000));
       const hit = await db.query('SELECT 1 FROM staff_registry WHERE employee_id = $1 UNION SELECT 1 FROM users WHERE employee_id = $1', [newId]);

@@ -10,9 +10,9 @@ import {
   type FcmServiceAccount, type MobilePushData,
 } from './push-crypto';
 
-export const MOBILE_PUSH_EVERY_MS = 30_000;
-export const MOBILE_PUSH_BATCH = 50;
-export const MOBILE_PUSH_JOB = 'connect_mobile_push';
+const MOBILE_PUSH_EVERY_MS = 30_000;
+const MOBILE_PUSH_BATCH = 50;
+const MOBILE_PUSH_JOB = 'connect_mobile_push';
 
 export interface MobilePushConfig {
   enabled: boolean;
@@ -37,7 +37,7 @@ interface Due {
   notification_id: string;
 }
 
-export type MobilePushOutcome = 'ok' | 'gone' | 'failed';
+type MobilePushOutcome = 'ok' | 'gone' | 'failed';
 /** One provider send. Replaced in tests; the defaults speak HTTP/2 to APNs and HTTPS to FCM. */
 export type ApnsSend = (args: { sandbox: boolean; token: string; providerToken: string; bundleId: string; payload: string }) => Promise<MobilePushOutcome>;
 export type FcmSend = (args: { projectId: string; accessToken: string; token: string; data: MobilePushData }) => Promise<MobilePushOutcome>;

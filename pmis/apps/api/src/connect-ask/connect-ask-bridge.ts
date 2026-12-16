@@ -20,7 +20,7 @@ export interface AskBridgeResult {
 export type AskBridgeFn = (auth: AuthContext, body: { thread_id: string; question: string }) => Promise<AskBridgeResult>;
 
 /** The one Ask question cap, end to end (Ask settings max_question_chars, at most 2000). */
-export const ASK_BRIDGE_MAX_QUESTION = 2000;
+const ASK_BRIDGE_MAX_QUESTION = 2000;
 
 export async function callAskBridge(
   load: () => Promise<AskBridgeFn | null>,

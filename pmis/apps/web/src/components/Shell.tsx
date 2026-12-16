@@ -60,9 +60,11 @@ import { BottomTabBar } from './BottomTabBar';
 import { PullToRefresh } from './PullToRefresh';
 import { SIDEBAR_DEFAULT, SIDEBAR_MAX, SIDEBAR_MIN, SidebarBody, SidebarSplitter } from './Sidebar';
 import { useProductNameText } from '@/lib/useProductName';
+import { useClientSetup, useClientTrialStatus } from '@/api/clientSetup';
+import { applyClientBranding, brandingOn } from '@/lib/clientBranding';
+import { ClientBrandingLine } from './SystemFooter';
 import { useToast } from './Toast';
 
-export { NAV };
 const WIDTH_KEY = 'sham.nav.width';
 const LOGO_KEY = 'sham.identity.logo';
 const ICONS_KEY = 'sham.nav.icons';
@@ -138,6 +140,11 @@ function ShellFrame() {
   // 0130: the UI design follows the signed-in user's effective design (independent of the light/dark theme)
   const userBrand = me.data?.user.brand;
   useEffect(() => { if (userBrand) applyBrand(userBrand); }, [userBrand]);
+  // 10860: the client fingerprint (Settings > Client Setup) rides on top of the design while branding is on.
+  // Signed-in read: the public door is gated on show_on_login and must not decide the in-app fingerprint.
+  const clientSetup = useClientSetup();
+  const clientBranding = clientSetup.data?.branding;
+  useEffect(() => { applyClientBranding(clientBranding, 'app'); }, [clientBranding]);
   // 0.15.849 (B-025): the recent-records cap follows the ui.features setting (records.recent_max).
   const recentMax = useUiFeatures().records?.recent_max;
   useEffect(() => { if (recentMax) setRecentRecordsMax(recentMax); }, [recentMax]);
@@ -150,9 +157,12 @@ function ShellFrame() {
     if (ident.data) storePref(LOGO_KEY, ident.data.logo?.enabled ? { version: ident.data.logo.version } : null);
   }, [ident.data]);
   const logo: { version: number } | null = ident.data ? (ident.data.logo?.enabled ? { version: ident.data.logo.version } : null) : loadPref(LOGO_KEY, null);
+  const appBranding = brandingOn(clientBranding, 'app');
   const brandMark = logo
     ? <img src={`${API_BASE}/ui/assets/logo?v=${logo.version}`} alt="" data-testid="sidebar-logo" className="primer-shell-brand-mark h-8 w-8 shrink-0 object-contain" />
-    : <span className="primer-shell-brand-mark grid h-8 w-8 shrink-0 place-items-center bg-accent text-accentInk">G</span>;
+    : <span className="primer-shell-brand-mark grid h-8 w-8 shrink-0 place-items-center bg-accent text-accentInk"
+        style={appBranding && clientBranding?.primary_color ? { background: 'var(--client-primary)', color: '#fff', boxShadow: 'inset 0 -3px 0 var(--client-accent, transparent)' } : undefined}>
+        {appBranding && clientBranding?.short_name ? clientBranding.short_name.slice(0, 2) : 'G'}</span>;
   useEffect(() => { if (userAppearance) applyAppearance(userAppearance); }, [userAppearance]);
 
   // 0242 (proposal item 4): the personal sidebar of the profile. The pins of a browser that had them only locally
@@ -257,7 +267,8 @@ function ShellFrame() {
   const view = siteSub?.get('view') ?? null;
   const groupFirst = current ? sideItems.find((i) => i.group === current.group) : undefined;
   const brand = (
-    <div className="primer-shell-brand flex items-center gap-2 px-4 py-3 font-bold">
+    <div className="primer-shell-brand flex items-center gap-2 px-4 py-3 font-bold"
+      style={appBranding && clientBranding?.accent_color ? { boxShadow: 'inset 0 -3px 0 var(--client-accent)' } : undefined}>
       {brandMark}{!rail && product}
       {!rail && <button className="btn ms-auto hidden min-h-8 min-w-8 md:inline-flex" data-testid="sidebar-pin" aria-pressed={!auto} aria-label={t(auto ? 'nav.pin_menu' : 'nav.autohide_menu')} title={t(auto ? 'nav.pin_menu' : 'nav.autohide_menu')} onClick={togglePin}>{auto ? <PinOff size={16} aria-hidden /> : <Pin size={16} aria-hidden />}</button>}
     </div>
@@ -296,6 +307,7 @@ function ShellFrame() {
         {brand}
         <SidebarBody items={sideItems} compact={rail} unread={unread} alerts={alerts} counts={counts} activeKey={activeKey} side={side} onPinsChange={savePins} />
         {/* the sample-data label only in the pure mock build (P0 of the 2026-11-17 audit: it also showed against the real server) */}
+        {!rail && <div className="border-t border-line px-4 py-3"><ClientBrandingLine branding={clientBranding} surface="app" /></div>}
         {!rail && import.meta.env.VITE_USE_MOCKS === 'true' && !HYBRID && <div className="border-t border-line px-4 py-3 text-xs text-faint">Synthetic data</div>}
         {!rail && <SidebarSplitter width={width} onChange={resize} asideRef={asideRef} />}
       </aside>
@@ -309,6 +321,7 @@ function ShellFrame() {
               <button ref={closeRef} className="btn min-h-11 min-w-11" data-testid="drawer-close" aria-label={t('nav.close_menu')} onClick={() => setDrawer(false)}><X size={16} aria-hidden /></button>
             </div>
             <SidebarBody items={sideItems} compact={false} unread={unread} alerts={alerts} counts={counts} activeKey={activeKey} onNavigate={() => setDrawer(false)} side={side} onPinsChange={savePins} />
+            <div className="border-t border-line px-4 py-3"><ClientBrandingLine branding={clientBranding} surface="app" /></div>
             {!barOn && <AskNavEntry variant="drawer" />}
           </div>
         </div>
@@ -316,6 +329,7 @@ function ShellFrame() {
       <div className="min-w-0 flex-1">
         <TrainingBanner />
          <MfaBanner />
+        <TrialBanner />
         {!focus && <header data-testid="topbar" className="primer-topbar sticky top-0 z-30 flex flex-wrap items-center gap-2 px-4 py-2">
           <button className="btn min-h-11 min-w-11 md:hidden" data-testid="topbar-menu" aria-label={t('nav.open_menu')} aria-expanded={drawer} onClick={() => setDrawer(true)}><Menu size={16} aria-hidden /></button>
           <button className="btn hidden md:inline-flex" data-testid="topbar-collapse" aria-label={t(compact ? 'nav.full_menu' : 'nav.icons_only')} title={t(compact ? 'nav.full_menu' : 'nav.icons_only')} aria-pressed={compact} onClick={toggleCompact}>{compact ? <PanelLeftOpen size={16} aria-hidden className="rtl:-scale-x-100" /> : <PanelLeftClose size={16} aria-hidden className="rtl:-scale-x-100" />}</button>
@@ -381,7 +395,7 @@ function ShellFrame() {
         <RouteAnnouncer />
         <AutoHints />
         <PageTitle />
-        <main id="main-content" tabIndex={-1} data-testid="main-content" className={`p-6 outline-none ${barOn ? 'pb-24 md:pb-6' : ''}`}><AskContextBar /><Outlet context={{ items: sideItems }} /></main>
+        <main id="main-content" tabIndex={-1} data-testid="main-content" className={`p-6 outline-hidden ${barOn ? 'pb-24 md:pb-6' : ''}`}><AskContextBar /><Outlet context={{ items: sideItems }} /></main>
       </div>
       <NavGadgets />
       {ff?.pull_refresh && <PullToRefresh />}
@@ -458,6 +472,24 @@ function MfaBanner() {
     <div role="status" aria-live="polite" data-testid="mfa-banner" className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b border-warnText bg-warnSoft px-4 py-1.5 text-center text-sm text-warnText">
       <span className="inline-flex items-center gap-2 font-semibold"><ShieldAlert size={16} aria-hidden />{t('mfa_banner.title')}</span>
       <Link className="font-semibold underline" data-testid="mfa-banner-cta" to="/profile">{t('mfa_banner.cta')}</Link>
+    </div>
+  );
+}
+
+/** 10860: the trial period strip (Settings > Client Setup): shown while the trial runs or has expired, to the audience the admin chose. */
+function TrialBanner() {
+  const { t } = useTranslation();
+  const q = useClientTrialStatus();
+  const me = useMe(true);
+  const tr = q.data;
+  if (!tr?.enabled || !tr.show_banner || tr.status === 'disabled' || tr.status === 'not_started') return null;
+  if (tr.visible_to === 'admins' && !me.data?.is_system_admin) return null;
+  const text = tr.banner_text || (tr.status === 'expired' ? t('clientSetup.banner_expired') : t('clientSetup.banner_active', { days: tr.days_remaining ?? 0 }));
+  return (
+    <div role="status" aria-live="polite" data-testid="trial-banner" className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b-4 border-warnText bg-warnSoft px-4 py-2 text-center text-base font-bold text-warnText">
+      <span className="uppercase tracking-wide">{t('clientSetup.banner_label')}</span>
+      <span>{text}</span>
+      {me.data?.is_system_admin && <Link className="text-sm font-semibold underline" data-testid="trial-banner-open" to="/admin/settings/client-setup/trial">{t('clientSetup.banner_open')}</Link>}
     </div>
   );
 }

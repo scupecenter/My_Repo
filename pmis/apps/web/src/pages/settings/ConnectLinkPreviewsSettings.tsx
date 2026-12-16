@@ -43,7 +43,7 @@ export function ConnectLinkPreviewsSettings() {
         <h2 className="flex items-center gap-2 font-bold"><Link2 size={16} aria-hidden />{t('lp_set.title')}</h2>
         <p className="text-sm text-mute">{t('lp_set.note')}</p>
       </div>
-      <label className="flex items-start gap-2 text-sm">
+      <label aria-label={t('lp_set.enabled')} className="flex items-start gap-2 text-sm">
         <input type="checkbox" className="mt-1" data-testid="lp-set-enabled" disabled={ro} checked={!!v.enabled} onChange={(e) => patch({ enabled: e.target.checked })} />
         <span><span className="font-semibold">{t('lp_set.enabled')}</span><span className="block text-xs text-mute">{t('lp_set.enabled_note')}</span></span>
       </label>
@@ -80,11 +80,11 @@ export function ConnectLinkPreviewsSettings() {
           <textarea className="input mt-1 min-h-16 font-mono text-xs" data-testid="lp-set-allowed" value={domains(v.allowed_domains)}
             onChange={(e) => patch({ allowed_domains: lines(e.target.value) })} />
           <span className="block text-xs text-mute">{t('lp_set.allowed_note')}</span></label>
-        <label className="flex items-start gap-2 text-sm">
+        <label aria-label={t('lp_set.images')} className="flex items-start gap-2 text-sm">
           <input type="checkbox" className="mt-1" data-testid="lp-set-images" checked={v.show_images !== false} onChange={(e) => patch({ show_images: e.target.checked })} />
           <span><span className="font-semibold">{t('lp_set.images')}</span><span className="block text-xs text-mute">{t('lp_set.images_note')}</span></span>
         </label>
-        <label className="flex items-start gap-2 text-sm">
+        <label aria-label={t('lp_set.e2e')} className="flex items-start gap-2 text-sm">
           <input type="checkbox" className="mt-1" data-testid="lp-set-e2e" checked={!!v.previews_in_e2e_threads} onChange={(e) => patch({ previews_in_e2e_threads: e.target.checked })} />
           <span><span className="font-semibold">{t('lp_set.e2e')}</span><span className="block text-xs text-mute">{t('lp_set.e2e_note')}</span></span>
         </label>

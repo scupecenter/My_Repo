@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScoreTrend } from '@/components/ScoreHistory';
 import { ApiError } from '@/api/client';
-import { FACTORS, useCompanyScore, useCompanyScoreSettings, useSetCompanyScoreAdjustment, type CompanyScore } from '@/api/companyScore';
+import { FACTORS, useCompanyScoreSettings, useSetCompanyScoreAdjustment, type CompanyScore } from '@/api/companyScore';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { useRagThresholds } from '@/api/ragThresholds';
@@ -74,15 +74,3 @@ export function CompanyScoreBody({ s, bound }: { s: CompanyScore; bound?: number
   );
 }
 
-export function CompanyScoreCard({ partyId }: { partyId: string }) {
-  const { t } = useTranslation();
-  const q = useCompanyScore(partyId);
-  if (q.error instanceof ApiError && q.error.status === 403) return null;
-  return (
-    <section className="card space-y-2 p-4" data-testid="company-score">
-      <h2 className="font-bold">{t('companyScore.title')}</h2>
-      <p className="text-sm text-mute">{t('companyScore.note')}</p>
-      {q.data && <CompanyScoreBody s={q.data} bound={q.data.adjust_bound} />}
-    </section>
-  );
-}

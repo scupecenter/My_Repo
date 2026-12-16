@@ -10,7 +10,7 @@ import { AutomationFlowsService } from './automation-flows.service';
 import { jobHour, onJobHoursChange } from '../common/job-hours';
 import { jobEnabled } from './job-gate';
 
-export const JOB_HOUR = 2;
+const JOB_HOUR = 2;
 export const JOB_TIME_ZONE = 'Africa/Tripoli';
 /** 0530 (B1): what one hourly policy step wrote (counts by name) and the digests it ran. */
 export type PolicyTickResult = Record<string, number>;
@@ -47,6 +47,8 @@ export interface DailyJobResult {
   templateNotices?: number;
   /** 1662: AI per-use audit rows deleted by the daily retention sweep (setting ai.config retention_days) */
   aiRetentionDeleted?: number;
+  /** PMO bundle J-2 (0.15.9673): PMO ticks run by this run (all ticks are OFF when seeded). */
+  pmoTicks?: number;
   /** 9734: expired ask sessions deleted by the daily ask-memory sweep (ITEM-ASK-MEMORY) */
   aiAskMemoryDeleted?: number;
 }
@@ -183,6 +185,8 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
         if (changed > 0) result.templateNotices = changed;
         const aiRetained = await this.aiRetention();
         if (aiRetained > 0) result.aiRetentionDeleted = aiRetained;
+        const ticks = await this.pmoTicks();
+        if (ticks > 0) result.pmoTicks = ticks;
         const askMemory = await this.aiAskMemory();
         if (askMemory > 0) result.aiAskMemoryDeleted = askMemory;
       }
@@ -206,7 +210,10 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
   /**
    * 0530 (B1): the hourly step of the notification policy (setting notifications.policy): approval reminders and escalations, the no-holder alert, the idle-task alert and the
    * retention of old notices (database function notif_policy_tick), then, once the policy digest hour has come in the policy time zone, the approval digest (0362) and the
-   * weekly digest (0166, Sundays only). All of it is idempotent: a later run of the same day writes nothing twice. Never throws; null when it failed.
+   * weekly digest (0166, Sundays only). All of it is idempotent: a later run of the same day writes nothing twice. Never throws.
+   * The sales-readiness tick (9968) rides this hourly step but is independent of the notification_policy switch:
+   * it is judged only by its own sales_readiness registry row, so switching notifications off (or a failed/locked
+   * policy tick) never blocks license-expiry notices, the audit seal or retention.
    */
   runPolicyTick(): Promise<PolicyTickResult | null> {
     if (this.policyInflight) return this.policyInflight;
@@ -217,14 +224,29 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     return p;
   }
 
-  /** FR-8 (1097) + Report2 A2 (8040): the scheduler registry; a missing row means ON, so an existing loop is unchanged. */
+  /** FR-8 (1097) + Report2 A2 (8040): the scheduler registry; seeded-ON loops fail open on a missing row/read error, seeded-OFF loops (sales_readiness) fail closed. */
   private jobEnabled(code: Parameters<typeof jobEnabled>[1]): Promise<boolean> {
     return jobEnabled(this.db, code);
   }
 
   private async policyStep(): Promise<PolicyTickResult | null> {
+    const result: PolicyTickResult = {};
+    if (await this.jobEnabled('notification_policy')) {
+      const policy = await this.notificationPolicyStep();
+      if (policy) Object.assign(result, policy);
+    }
+    // 9968: sales-readiness expiry notices, audit seal and retention through
+    // the one central tick (sales_readiness_tick), independent of the
+    // notification_policy switch above; its own registry switch is seeded
+    // OFF, so this costs one gate read until an admin activates it.
+    const sales = await this.salesReadinessTick();
+    if (sales > 0) result.salesReadiness = sales;
+    return result;
+  }
 
-    if (!(await this.jobEnabled('notification_policy'))) return null;    let counts: Record<string, number> = {};
+  /** The notification-policy part of the hourly step; null when its tick failed or was locked. */
+  private async notificationPolicyStep(): Promise<PolicyTickResult | null> {
+    let counts: Record<string, number> = {};
     let due = false;
     const tick = await this.runs.run('notification_policy', async (tx) => {
       const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext('sham.notification_policy')) AS ok`;
@@ -268,6 +290,23 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     // cheap call. Never throws.
     await this.askRetentionTick();
     return result;
+  }
+
+  /** 9968: one pass of the sales-readiness tick (license/support expiry notices, periodic audit seal,
+   * backup/export journal retention) through the central hourly step; no parallel engine. The
+   * sales_readiness registry switch is seeded OFF (declared activation lock). Never throws. */
+  private async salesReadinessTick(): Promise<number> {
+    if (!(await this.jobEnabled('sales_readiness'))) return 0;
+    const n = await this.runs.run('sales_readiness', async (tx) => {
+      const r = await tx.$queryRaw<{ t: Record<string, number> }[]>`SELECT sales_readiness_tick() AS t`;
+      return Object.values(r[0]?.t ?? {}).reduce((x, y) => x + Number(y), 0);
+    });
+    if (n === null) {
+      this.log.warn('sales readiness tick failed');
+      await this.syslog.write('error', 'sales readiness tick failed', {});
+      return 0;
+    }
+    return n;
   }
 
   /** 8080: one pass of the Ask retention sweep: conversations idle past the setting's days leave (design
@@ -470,6 +509,18 @@ Open the app or reply to this email to answer.
     if (n === null) {
       this.log.warn('automation rules failed');
       await this.syslog.write('error', 'automation rules failed', {});
+      return 0;
+    }
+    return n;
+  }
+
+  /** PMO bundle J-2 (0.15.9673): the six PMO ticks (risk snapshot, contract expiry, allocation expiry, financial overrun, benefit review due, gate due). All ticks are OFF when seeded, so nothing runs until a System Admin switches one on; runtime activation happens only in the isolated test environment later. A failure is logged and leaves the other steps alone. */
+  private async pmoTicks(): Promise<number> {
+    if (!(await this.jobEnabled('pmo_ticks'))) return 0;
+    const n = await this.runs.run('pmo_ticks', async (tx) => Number((await tx.$queryRaw<{ ran: number }[]>`SELECT (pmo_tick_run_all() ->> 'ran')::int AS ran`)[0]?.ran ?? 0));
+    if (n === null) {
+      this.log.warn('pmo ticks failed');
+      await this.syslog.write('error', 'pmo ticks failed', {});
       return 0;
     }
     return n;

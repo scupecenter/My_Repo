@@ -11,10 +11,9 @@ import { BOOTSTRAP_ADMIN, TEST_CONTEXT_KEY } from './global-setup';
 import { beginContext, parseContextKey, type ContextInput } from '../src/common/session-context';
 import { parseMasterKeys } from '../src/config/file-crypto';
 
-
 export const API = '/api/v1';
 /** Local-disk document storage of the test run (one directory per process; the object keys are random). */
-export const TEST_STORAGE_DIR = join(tmpdir(), `sham-test-storage-${process.pid}`);
+const TEST_STORAGE_DIR = join(tmpdir(), `sham-test-storage-${process.pid}`);
 /** 32 bytes, test only. */
 export const TEST_TOTP_ENC_KEY = '00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff';
 /** 32 bytes, test only (the envelope master key of stored files). */
@@ -81,6 +80,27 @@ export async function notificationSettingsLock(): Promise<PgClient> {
 export async function releaseNotificationSettingsLock(c: PgClient): Promise<void> {
   try {
     await c.query(`SELECT pg_advisory_unlock(hashtext('notifications.settings.suites'))`);
+  } finally {
+    await c.end();
+  }
+}
+
+/**
+ * Several suites write sections of the one shared ui.features setting row (avatars, contract_lifecycle,
+ * data_hub, field_pwa, map, finance_hub, time_tracking, pmo_wbs, comment_engine, due_dates) while
+ * ui-features asserts the whole sections object and settings-defaults asserts the shipped/current
+ * avatars: a parallel suite's save (or its restore) lands inside those assertions. Those suites
+ * serialise on this one advisory lock for their whole file, like the notification-settings suites
+ * above; callers restore the sections they switched before releasing.
+ */
+export async function uiFeaturesLock(): Promise<PgClient> {
+  const c = await superDb();
+  await c.query(`SELECT pg_advisory_lock(hashtext('ui.features.suites'))`);
+  return c;
+}
+export async function releaseUiFeaturesLock(c: PgClient): Promise<void> {
+  try {
+    await c.query(`SELECT pg_advisory_unlock(hashtext('ui.features.suites'))`);
   } finally {
     await c.end();
   }
@@ -330,7 +350,7 @@ export interface MakeUserOptions {
   name?: string;
 }
 
-export async function hashFast(password: string): Promise<string> {
+async function hashFast(password: string): Promise<string> {
   return argon2.hash(password, { type: argon2.argon2id, memoryCost: 4096, timeCost: 2, parallelism: 1 });
 }
 
@@ -395,9 +415,9 @@ export async function makeUser(db: PgClient, o: MakeUserOptions = {}): Promise<T
   const name = o.name ?? `Test User ${tag}`;
   const status = o.status ?? (o.assigned === false ? 'pending_assignment' : 'active');
   // Suites run in parallel on one database: another suite may take the same random employee id or phone between the check and the insert.
-  let employeeId = '';
-  let phone = '';
-  let id = '';
+  let employeeId: string;
+  let phone: string;
+  let id: string;
   for (let attempt = 0; ; attempt++) {
     employeeId = await freeEmployeeId(db);
     phone = await freePhone(db);
@@ -533,7 +553,7 @@ export function setCookies(res: request.Response): string[] {
   return Array.isArray(h) ? (h as string[]) : h ? [String(h)] : [];
 }
 
-export function tokenFromSetCookie(res: request.Response): string | undefined {
+function tokenFromSetCookie(res: request.Response): string | undefined {
   const c = setCookies(res).find((x) => x.startsWith('sham_session='));
   return c ? c.split(';')[0]!.slice('sham_session='.length) : undefined;
 }

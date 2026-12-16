@@ -8,7 +8,7 @@ export interface SettingsGroup { key: 'core' | 'experience' | 'administration' |
 export const SETTINGS_GROUPS: readonly SettingsGroup[] = [
   { key: 'core', tabs: ['workflow', 'sla', 'registers', 'documents'] },
   { key: 'experience', tabs: ['screens', 'alerts', 'mail', 'connect'] },
-  { key: 'administration', tabs: ['data', 'access', 'identity', 'security', 'ai'] },
+  { key: 'administration', tabs: ['client-setup', 'data', 'access', 'identity', 'security', 'ai'] },
   // P2-1: the PMO tab (overview, export, allocation, reports, advanced) sits in its own group.
   { key: 'pmo', tabs: ['pmo'] },
 ];
@@ -23,7 +23,7 @@ export const SETTINGS_GOALS: readonly SettingsGoal[] = [
   { key: 'data', targets: ['data/imports', 'data/export', 'data/quality'] },
   { key: 'records', targets: ['registers/columns', 'registers/lists', 'registers/custom'] },
   { key: 'who_sees', targets: ['access', 'security/staff', 'security/guests'] },
-  { key: 'brand', targets: ['identity', 'screens/login'] },
+  { key: 'brand', targets: ['identity', 'screens/login', 'client-setup/branding', 'client-setup/footer'] },
 ];
 
 /**
@@ -37,8 +37,8 @@ export interface PmoSettingsArea { key: string; brings: string; to?: string }
 export const PMO_SETTINGS_AREAS: readonly PmoSettingsArea[] = [
   { key: 'type', brings: 'PMO-13 (PMO type)', to: '/admin/settings/data/pmo-type' },
   { key: 'gates', brings: 'PMO-03 (stage gates)', to: '/admin/settings/workflow/advanced-ops' },
-  { key: 'benefits', brings: 'PMO-11 (benefits)' },
-  { key: 'risks', brings: 'PMO-05 (risks across projects)' },
+  { key: 'benefits', brings: 'PMO-11 (benefits)', to: '/admin/settings/screens/pmo-benefits' },
+  { key: 'risks', brings: 'PMO-05 (risks across projects)', to: '/admin/settings/screens/pmo-risk' },
   { key: 'evm', brings: 'PMO EVM thresholds (earned value)', to: '/admin/settings/data/pmo-baseline' },
   { key: 'reports', brings: 'PMO-09 (PMO reports)', to: '/admin/settings/pmo/reports' },
   { key: 'allocation', brings: 'PMO-04 (resource allocation)', to: '/admin/settings/pmo/allocation' },

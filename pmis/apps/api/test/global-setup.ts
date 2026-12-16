@@ -81,7 +81,7 @@ async function buildTemplate(adminUrl: string, tplName: string, appPassword: str
       try {
         await db.query(readFileSync(join(migrationsDir, d, 'migration.sql'), 'utf8'));
       } catch (e) {
-        throw new Error(`migration ${d} failed: ${(e as Error).message}`);
+        throw new Error(`migration ${d} failed: ${(e as Error).message}`, { cause: e });
       }
     }
     await db.query(readFileSync(join(REPO_SHAM, 'db', 'sql', 'app_grants.sql'), 'utf8'));
@@ -451,6 +451,21 @@ async function setupInner(): Promise<() => Promise<void>> {
   const aifDb = await buildDatabase(adminUrl, aif, appPassword);
   process.env.TEST_DATABASE_URL_AIF = aifDb.appUrl;
   process.env.TEST_SUPER_URL_AIF = aifDb.superUrl;
+  // The client-setup database (migration 10860): the suite enables an expired trial with block_signin, a global
+  // setting that refuses every non-admin sign-in; on the shared database a parallel suite's test setup meets
+  // 403 trial_expired while that window is open (the site-master-rows red of 2026-12-16). It shares no database.
+  const csetup = `${dbName}_csetup`;
+  const csetupDb = await buildDatabase(adminUrl, csetup, appPassword);
+process.env.TEST_DATABASE_URL_CSETUP = csetupDb.appUrl;
+  process.env.TEST_SUPER_URL_CSETUP = csetupDb.superUrl;
+  // The password-reset database (migration 0162): its per-IP request/confirm limits live in rate_limit_events,
+  // and the rl_reset door other suites call on the shared database is an unfiltered DELETE, so a parallel suite
+  // wipes this suite's windows mid-assertion and the exact limit never answers 429 (the confirm red of
+  // 2026-12-16, the same lesson as the rate-limiter database above). It shares no database.
+  const pwreset = `${dbName}_pwreset`;
+  const pwresetDb = await buildDatabase(adminUrl, pwreset, appPassword);
+process.env.TEST_DATABASE_URL_PWRESET = pwresetDb.appUrl;
+  process.env.TEST_SUPER_URL_PWRESET = pwresetDb.superUrl;
   // The Connect databases: each Connect suite toggles global settings switches (messaging/meetings/channels/search/
   // presence/pins/drafts/external/ask/advanced...). On the shared database they switch each other on/off mid-test
   // (open messaging leaking into the manager-rule suite, pins changing list cursors), so each gets its own clone,
@@ -529,6 +544,8 @@ async function setupInner(): Promise<() => Promise<void>> {
     await a.query(`DROP DATABASE IF EXISTS ${rl} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${ai} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${aif} WITH (FORCE)`);
+    await a.query(`DROP DATABASE IF EXISTS ${csetup} WITH (FORCE)`);
+    await a.query(`DROP DATABASE IF EXISTS ${pwreset} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${audret} WITH (FORCE)`);
     for (const name of connectDbs) await a.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
     await a.end();

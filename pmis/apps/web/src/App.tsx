@@ -2,6 +2,8 @@ import { AiDesign48Connect } from '@/pages/AiDesign48Connect';
 import { AiDesign48Foundation } from '@/pages/AiDesign48Foundation';
 import { AiDesign48Ask29 } from '@/pages/AiDesign48Ask29';
 import { DESIGN48_FOUNDATION_ROUTE } from '@/api/aiDesign48Foundation';
+import { AiDesign48Domain } from '@/pages/AiDesign48Domain';
+import { Pmo14Page } from '@/pages/Pmo14Page';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -31,18 +33,26 @@ import { PmoDemands } from '@/pages/PmoDemands';
 import { Portfolios } from '@/pages/Portfolios';
 import { PortfolioDetail } from '@/pages/PortfolioDetail';
 import { Dashboard } from '@/pages/Dashboard';
+import { PmoRiskPage } from '@/pages/PmoRisk';
 import { Ask } from '@/pages/Ask';
 import { AiGovernance52 } from '@/pages/AiGovernance52';
 import { AiSearch14 } from '@/pages/AiSearch14';
 import { AiPlcDraftAsk } from '@/pages/AiPlcDraftAsk';
 import { Pmo } from '@/pages/Pmo';
 import { EnginesHubPage } from '@/pages/EnginesHubPage';
+import { PmoInitiation } from '@/pages/PmoInitiation';
 import { PmoDashboard } from '@/pages/PmoDashboard';
 import { PmoProjectSites } from '@/pages/PmoProjectSites';
 import { PmoRegionSites } from '@/pages/PmoRegionSites';
 import { Portfolio } from '@/pages/Portfolio';
 import { ProjectPicker } from '@/pages/ProjectPicker';
+import { PmoBenefits } from '@/pages/PmoBenefits';
+import { PmoBenefitsComplete } from '@/pages/PmoBenefitsComplete';
 import { PmoGates } from '@/pages/PmoGates';
+import { PlcSurfaces15 } from '@/pages/PlcSurfaces15';
+import { PmoPlcAutomation } from '@/pages/PmoPlcAutomation';
+import { PlcCreation22 } from '@/pages/PlcCreation22';
+import { PlcFoundation28 } from '@/pages/PlcFoundation28';
 import { SharedDashboard } from '@/pages/SharedDashboard';
 import { ManualItems } from '@/pages/ManualItems';
 import { ChangePassword } from '@/pages/ChangePassword';
@@ -117,6 +127,7 @@ import { SettingsRoutes } from '@/pages/settings/Settings';
 import { AiPlcExternal } from '@/pages/AiPlcExternal';
 import { FaviconSync } from '@/components/PublicLogo';
 import { ConnectManifestSync } from '@/components/ConnectManifestSync';
+import { SystemFooterPage } from '@/pages/SystemFooterPage';
 
 /** `/settings/...` is not a route of its own: Settings live under /admin/settings (review item 11), so the short address opens the same page instead of the placeholder. */
 export function SettingsAlias() {
@@ -143,7 +154,7 @@ function Soon() {
 }
 
 /** /login, with the page asked for as ?next= when it is an internal path other than the landing page. */
-export function shareLoginTarget(loc: { pathname: string; search: string; hash: string }): string {
+function shareLoginTarget(loc: { pathname: string; search: string; hash: string }): string {
   const want = safeNext(`${loc.pathname}${loc.search}${loc.hash}`);
   return want && want !== '/' ? `/login?next=${encodeURIComponent(want)}` : '/login';
 }
@@ -204,6 +215,8 @@ function staffRoutes() {
         <Route path="guide" element={<Guide />} />
             <Route path="ai/design48/connect" element={<AiDesign48Connect />} />
             <Route path={DESIGN48_FOUNDATION_ROUTE.slice(1)} element={<AiDesign48Foundation />} />
+            <Route path="ai/design48/domain" element={<AiDesign48Domain />} />
+            <Route path="ai/design48/pmo14" element={<Pmo14Page />} />
         <Route path="wiki" element={<Wiki />} />
         <Route path="wiki/:id" element={<Wiki />} />
         <Route path="my-work" element={<MyWork />} />
@@ -228,6 +241,7 @@ function staffRoutes() {
         <Route path="reports/contractors" element={<Navigate to="/companies?tab=ranking" replace />} />
         <Route path="status-updates" element={<StatusUpdates />} />
         <Route path="dashboard" element={<Dashboard />} />
+        <Route path="pmo/risks" element={<PmoRiskPage />} />
         <Route path="ask" element={<Ask />} />
         <Route path="ai/governance" element={<AiGovernance52 />} />
         <Route path="ai/search-knowledge" element={<AiSearch14 />} />
@@ -237,12 +251,19 @@ function staffRoutes() {
         <Route path="ask/shared/:token" element={<Ask />} />
         <Route path="pmo" element={<Pmo />} />
         <Route path="settings/engines-hub" element={<EnginesHubPage />} />
+        <Route path="pmo/initiation" element={<PmoInitiation />} />
         <Route path="pmo/foundation" element={<PmoDashboard />} />
         <Route path="pmo/projects/:projectId" element={<PmoProjectSites />} />
         <Route path="pmo/regions/:regionId" element={<PmoRegionSites />} />
         <Route path="portfolio" element={<Portfolio />} />
         <Route path="projects" element={<ProjectPicker />} />
+        <Route path="pmo/benefits" element={<PmoBenefits />} />
+        <Route path="pmo/benefits/complete" element={<PmoBenefitsComplete />} />
         <Route path="pmo/gates" element={<PmoGates />} />
+        <Route path="pmo/plc-surfaces" element={<PlcSurfaces15 />} />
+        <Route path="pmo/plc-automation" element={<PmoPlcAutomation />} />
+        <Route path="pmo/plc-creation" element={<PlcCreation22 />} />
+        <Route path="pmo/plc-foundation" element={<PlcFoundation28 />} />
         <Route path="dashboard/shared/:token" element={<SharedDashboard />} />
         <Route path="dashboard/manual-items" element={<ManualItems />} />
         <Route path="sites" element={<Sites />} />
@@ -339,6 +360,7 @@ export function App() {
     <ConnectManifestSync />
     <Routes>
       <Route path="/login" element={<Login />} />
+      <Route path="/legal/:key" element={<SystemFooterPage />} />
       <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/reset-password" element={<ResetPassword />} />
       <Route path="/invite/:token" element={<InviteAccept />} />

@@ -38,6 +38,9 @@ const BOOL_TRUE_EXEMPT = new Set([
   // master switches in the same carrier default false.
   "pmo_baseline.require_cut_off", "pmo_baseline.require_cost_match",
   "pmo_baseline.require_approved_weeks", "pmo_baseline.include_unbillable",
+  // Sales-readiness safety defaults (9962/9963): show the setup wizard until done and require a
+  // fresh backup before a restore; they tighten safety, they do not switch a feature on.
+  "sales.setup.show_wizard", "sales.backup.require_before_restore",
 ]);
 
 interface Row { kind: string; def: string; screen: string | null }
@@ -48,7 +51,7 @@ function registryRows(): Map<string, Row> {
   const screenMap = /\('([a-z][a-z0-9._-]*)',\s*'(\/settings\/[a-z0-9/_-]+)'\)/g;
   const single = /screen = '(\/settings\/[a-z0-9/_-]+)'[^;]*?WHERE key = '([a-z][a-z0-9._-]*)'/gs;
   for (const name of readdirSync(dir).sort()) {
-    let sql = "";
+    let sql: string;
     try { sql = readFileSync(join(dir, name, "migration.sql"), "utf8"); } catch { continue; }
     if (!sql.includes("settings_registry")) continue;
     for (const m of sql.matchAll(seed)) {
@@ -91,3 +94,4 @@ describe("settings registry CI guard", () => {
     expect(settingsChangedDedupe("ai.ask", "global", t)).not.toBe(settingsChangedDedupe("ai.ask", "global", t + 60000));
   });
 });
+

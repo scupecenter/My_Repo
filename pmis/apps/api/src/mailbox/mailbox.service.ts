@@ -85,7 +85,7 @@ export class MailboxService {
     const enc = await this.call<string | null>(Prisma.sql`SELECT public.mail_secret_take(${a.id}::uuid) AS j`);
     if (!enc) throw problems.validation([{ path: '/', code: 'no_secret', message: 'The mailbox token is missing. Connect the mailbox again.' }]);
     let secret: string;
-    let smtpSecret: string | null = null;
+    let smtpSecret: string | null;
     try {
       const plain = decryptSecret(this.encKey(), a.id, enc).toString('utf8');
       const parsed = JSON.parse(plain) as { main?: unknown; smtp?: unknown };
@@ -130,7 +130,7 @@ export class MailboxService {
       subject: (m.subject ?? '').slice(0, 500),
       from: (m.from ?? '').slice(0, 500),
       snippet: (m.snippet ?? text.replace(/\s+/g, ' ').trim()).slice(0, 500),
-      body_text: text === '' && htmlRaw !== '' ? htmlRaw.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 100000) : text,
+      body_text: text === '' && htmlRaw !== '' ? htmlRaw.replace(/<[^<>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 100000) : text,
       body_html: html,
     };
   }

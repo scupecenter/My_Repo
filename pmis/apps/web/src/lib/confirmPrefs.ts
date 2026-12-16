@@ -25,9 +25,9 @@ export function useConfirmPrefs(): { showConfirmations: boolean; countdownSecond
  * before the server value is known and for a browser that never reached the server.
  */
 
-export const SHOW_CONFIRM_KEY = 'pmis.showConfirmations';
+const SHOW_CONFIRM_KEY = 'pmis.showConfirmations';
 export const COUNTDOWN_KEY = 'pmis.confirmCountdown';
-export const COUNTDOWN_DEFAULT = 0; // main default (migration 9641): 0 = off until configured
+const COUNTDOWN_DEFAULT = 0; // main default (migration 9641): 0 = off until configured
 export const COUNTDOWN_MAX = 30;
 
 export function showConfirmations(): boolean {

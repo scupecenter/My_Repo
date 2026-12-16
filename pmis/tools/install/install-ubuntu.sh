@@ -529,6 +529,11 @@ if (( DB_EXISTED )) && [[ ${SHAM_SKIP_PRE_UPDATE_BACKUP:-0} != 1 ]]; then
 fi
 
 say "Applying migrations"
+# Official migration order is lexicographic (byte order), decided 2026-12-14:
+# pin collation so the folder glob below sorts exactly like CI's LC_ALL=C sort
+# and the API test setup, on any server locale. Numbers are reservations, not
+# a dependency order; migrations guard references to later-sorting objects.
+export LC_COLLATE=C
 # Applied migrations are recorded in <tracking schema>.migrations (outside the public schema, so the app role cannot see it).
 # The tracking schema is sham_admin when it exists, else pmis_admin.
 # It is looked up again for every migration, because the schema in use may differ after a migration runs. A schema is only created when neither exists.
@@ -551,6 +556,13 @@ if (( RECORDED == 0 && HAS_USERS == 1 )); then
   done
 fi
 SHAM_BACKFILL=1 sham_verify
+# pgvector preflight (migration 9735): stop before applying anything when the
+# semantic-index migration is present but the extension is not available on
+# this server, naming the remedy. The migration itself carries the same guard.
+if [[ -d "$MIGRATIONS_DIR/9735_ai_semantic_index" ]] \
+   && [[ $(psql_su -d "$DB_NAME" -c "SELECT 1 FROM pg_available_extensions WHERE name = 'vector'") != 1 ]]; then
+  die "Migration 9735_ai_semantic_index requires the pgvector extension, which is not available on this PostgreSQL server. Install it first (Debian/Ubuntu: postgresql-16-pgvector; Docker: pgvector/pgvector:pg16), then re-run. No migration was applied in this run."
+fi
 APPLIED=0
 APPLIED_NAMES=()
 for d in "$MIGRATIONS_DIR"/[0-9]*/; do
@@ -568,7 +580,9 @@ for d in "$MIGRATIONS_DIR"/[0-9]*/; do
 done
 (( APPLIED )) || echo "   Nothing new."
 # The level of the schema, kept as a database setting: GET /health compares it with the newest migration shipped with the code.
-LEVEL=$(find "$MIGRATIONS_DIR" -mindepth 1 -maxdepth 1 -type d -name '0*' -printf '%f\n' | sort | tail -1)
+# The level is the last migration in the official lexicographic order (every
+# numeric folder, not only 0* ones: a leading-0 glob froze the level at 0995).
+LEVEL=$(find "$MIGRATIONS_DIR" -mindepth 1 -maxdepth 1 -type d -name '[0-9]*' -printf '%f\n' | LC_ALL=C sort | tail -1)
 printf 'ALTER DATABASE "%s" SET sham.migration_level = %s;\n' "$DB_NAME" "$(sql_lit "$LEVEL")" | psql_su >/dev/null
 psql_su --single-transaction -d "$DB_NAME" -f - < "$SHAM_DIR/db/sql/app_grants.sql" >/dev/null
 echo "   Application role rights refreshed (db/sql/app_grants.sql)."

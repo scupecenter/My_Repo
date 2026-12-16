@@ -56,6 +56,10 @@ export class PmoStageGatesController {
     return this.svc.getMaturity(auth, kind, id);
   }
 
+  @Post('pmo/stage-gates/assurance/assess')
+  @HttpCode(200)
+  gateAssuranceAssess(@Body() body: unknown) { return this.svc.gateAssuranceAssess(body); }
+
   @Post('pmo/stage-gates/maturity/assessments')
   @HttpCode(200)
   assessMaturity(@Body() body: unknown) { return this.svc.assessMaturity(body); }

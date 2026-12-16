@@ -83,7 +83,7 @@ export interface ScanConfig {
   onFailure: 'fail_closed' | 'fail_open';
 }
 
-export interface StorageConfig {
+interface StorageConfig {
   driver: 's3' | 'local';
   /** Directory of the local driver (also created when it is missing). */
   localDir: string;
@@ -107,21 +107,21 @@ export interface MailConfig {
   heloName: string;
 }
 
-export interface MobilePushConfig {
+interface MobilePushConfig {
   /** APNs .p8 private key (PEM), environment fallback only. */
   apnsPrivateKey: string;
   /** FCM service-account JSON, environment fallback only. */
   fcmServiceAccountJson: string;
 }
 
-export interface WebPushConfig {
+interface WebPushConfig {
   enabled: boolean;
   publicKey: string;
   privateKey: string;
   subject: string;
 }
 
-export type ProcessRole = 'api' | 'worker' | 'all';
+type ProcessRole = 'api' | 'worker' | 'all';
 
 export interface AppConfig {
   nodeEnv: 'development' | 'test' | 'production';
@@ -160,7 +160,7 @@ export interface AppConfig {
 const ADDR_RE = /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$/;
 
 /** "Sham PMIS <pmis@example.ly>" or "pmis@example.ly". Returns null when it is not one of the two forms (no line breaks, no quotes). */
-export function parseFrom(v: string): { address: string; header: string } | null {
+function parseFrom(v: string): { address: string; header: string } | null {
   const t = v.trim();
   const m = /^([^<>"\r\n]{1,80}?)\s*<([^<>\s]+)>$/.exec(t);
   if (m) {
@@ -219,7 +219,7 @@ function fileEncFrom(v: z.infer<typeof schema>): MasterKeys {
   try {
     return parseMasterKeys({ FILE_ENC_KEY: v.FILE_ENC_KEY, FILE_ENC_KEY_ID: v.FILE_ENC_KEY_ID, FILE_ENC_OLD_KEYS: v.FILE_ENC_OLD_KEYS });
   } catch (e) {
-    throw new Error(`Invalid configuration:\n  FILE_ENC_KEY: ${e instanceof Error ? e.message : 'invalid'}`);
+    throw new Error(`Invalid configuration:\n  FILE_ENC_KEY: ${e instanceof Error ? e.message : 'invalid'}`, { cause: e });
   }
 }
 
@@ -266,7 +266,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     mail: mailFrom(v),
     webPush: webPushFrom(v),
     mobilePush: { apnsPrivateKey: (v.APNS_PRIVATE_KEY ?? '').trim(), fcmServiceAccountJson: (v.FCM_SERVICE_ACCOUNT_JSON ?? '').trim() },
-    appBaseUrl: (() => { const u = (v.APP_BASE_URL ?? '').trim() || (v.APP_URL ?? '').trim(); return u ? u.replace(/\/+$/, '') : undefined; })(),
+    appBaseUrl: (() => { const u = (v.APP_BASE_URL ?? '').trim() || (v.APP_URL ?? '').trim(); return u ? u.replace(/([^/])\/+$/, '$1') : undefined; })(),
     anchorDir: v.LOG_ANCHOR_DIR && v.LOG_ANCHOR_DIR.trim() !== '' ? v.LOG_ANCHOR_DIR.trim() : undefined,
   };
 }

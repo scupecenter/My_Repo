@@ -222,7 +222,7 @@ function ViewTabs({ screen, cur, items, onPick }: { screen: string; cur: string;
     requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-testid="views-tab-${screen}-${id || 'default'}"]`)?.focus());
   };
   return (
-    <div role="tablist" aria-label={t('savedViews.label')} data-testid="views-tabs" className="hidden max-w-full items-center gap-1 overflow-x-auto md:flex" onKeyDown={move}>
+    <div role="tablist" tabIndex={-1} aria-label={t('savedViews.label')} data-testid="views-tabs" className="hidden max-w-full items-center gap-1 overflow-x-auto md:flex" onKeyDown={move}>
       {tabs.map((x) => (
         <button key={x.id || 'default'} type="button" role="tab" aria-selected={cur === x.id} tabIndex={cur === x.id ? 0 : -1} title={x.title || undefined}
           data-testid={`views-tab-${screen}-${x.id || 'default'}`} onClick={() => onPick(x.id)}

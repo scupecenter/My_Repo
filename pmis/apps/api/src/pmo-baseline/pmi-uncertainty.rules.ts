@@ -26,19 +26,6 @@ export interface PmiUncertaintySettings {
   mobile_enabled: boolean;
   notify_on_breach: boolean;
 }
-export const PMI_UNCERTAINTY_DEFAULTS: PmiUncertaintySettings = {
-  enabled: false,
-  default_iterations: 2000,
-  max_iterations: 20000,
-  max_drivers: 200,
-  confidence_levels: [50, 80, 90],
-  default_confidence: 80,
-  distribution: 'beta_pert',
-  sensitivity_enabled: true,
-  ask_context_enabled: false,
-  mobile_enabled: false,
-  notify_on_breach: false,
-};
 export function pmiUncertaintySettings(raw: unknown): PmiUncertaintySettings {
   const r = (raw ?? {}) as Partial<PmiUncertaintySettings>;
   const int = (v: unknown, dflt: number, lo: number, hi: number) =>
@@ -61,7 +48,7 @@ export function pmiUncertaintySettings(raw: unknown): PmiUncertaintySettings {
   };
 }
 
-export interface UncertaintyDriver {
+interface UncertaintyDriver {
   id: string;
   label: string;
   kind: 'duration_days' | 'cost';
@@ -111,7 +98,7 @@ export interface UncertaintyResult {
 }
 
 /** Deterministic PRNG (mulberry32): same seed, same simulation. */
-export function seededRandom(seed: number): () => number {
+function seededRandom(seed: number): () => number {
   let a = seed >>> 0;
   return () => {
     a = (a + 0x6d2b79f5) >>> 0;
@@ -138,8 +125,8 @@ function sampleBetaPert(rnd: () => number, o: number, m: number, p: number): num
     const d = shape - 1 / 3;
     const c = 1 / Math.sqrt(9 * d);
     for (;;) {
-      let x = 0;
-      let v = 0;
+      let x: number;
+      let v: number;
       do {
         const u1 = Math.max(rnd(), 1e-12);
         const u2 = rnd();

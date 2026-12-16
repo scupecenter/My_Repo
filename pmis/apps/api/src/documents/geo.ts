@@ -5,7 +5,7 @@
  * segment by segment up to the image data, a PNG for its size. A file that cannot be read gives an empty answer, never an error.
  */
 export interface GeoCfg { panorama: boolean; panorama_min_ratio: number; panorama_min_width_px: number; drone_makes: string[] }
-export type MediaKind = 'photo' | 'panorama' | 'drone';
+type MediaKind = 'photo' | 'panorama' | 'drone';
 export interface GeoMeta {
   lat: number | null; lon: number | null; alt_m: number | null; taken_at: string | null; source: 'exif' | 'none';
   media_kind: MediaKind; make: string | null; model: string | null; width_px: number | null; height_px: number | null;
@@ -44,7 +44,7 @@ function entries(x: Tiff, ifd: number): Entry[] {
   return out;
 }
 const find = (es: Entry[], tag: number): Entry | undefined => es.find((e) => e.tag === tag);
-const ascii = (x: Tiff, e: Entry | undefined): string | null => (e && e.type === 2 ? x.b.toString('latin1', e.valueAt, e.valueAt + e.count).replace(/\0.*$/s, '').trim() || null : null);
+const ascii = (x: Tiff, e: Entry | undefined): string | null => (e && e.type === 2 ? x.b.toString('latin1', e.valueAt, e.valueAt + e.count).split('\0')[0]!.trim() || null : null);
 const rational = (x: Tiff, e: Entry, i: number): number | null => {
   if (e.type !== 5 && e.type !== 10) return null;
   const o = e.valueAt + i * 8;

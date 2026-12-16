@@ -13,7 +13,7 @@ export type BadgeStyle = NonNullable<UiNav['badge_style']>;
 export const BADGE_STYLES: BadgeStyle[] = ['full', 'dot', 'none'];
 
 /** Screens a person can never hide: Dashboard is the fixed first entry of the menu (it is the way home). */
-export const NEVER_HIDDEN: readonly string[] = ['dashboard'];
+const NEVER_HIDDEN: readonly string[] = ['dashboard'];
 export const isHideable = (key: string) => !NEVER_HIDDEN.includes(key);
 /** Device-local choice (Profile, My sidebar): whether the search box (Ctrl+K) also finds the screens hidden from the menu. Off by default. */
 export const PALETTE_HIDDEN_KEY = 'sham.palette.include_hidden';
@@ -116,7 +116,7 @@ export function applySidebarOverlay(layoutIn: Layout, prefs: UiNav | null | unde
  * heading does not exist is ignored; the Admin heading keeps its place last unless the person never named it. Visibility only: the
  * permission list has already filtered the screens, and an admin-only screen is never movable (see `isMovable`).
  */
-export function relocate(layout: Layout, p: UiNav): Layout {
+function relocate(layout: Layout, p: UiNav): Layout {
   const moves = p.moves ?? {};
   const ids = new Set(layout.headings.map((h) => h.id));
   const eff = Object.entries(moves).filter(([, h]) => ids.has(h));

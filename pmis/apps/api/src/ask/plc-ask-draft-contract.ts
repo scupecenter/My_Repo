@@ -11,14 +11,9 @@
  * no automatic approval, no activation. Pure: no model call, no write —
  * the existing Ask doors execute.
  */
+import { nonEmpty, req } from '../common/plc-contract-guards';
 
-function req(cond: boolean, msg: string): void {
-  if (!cond) throw new Error(msg);
-}
-function nonEmpty(v: string | undefined | null, msg: string): string {
-  req(typeof v === 'string' && v.trim().length > 0, msg);
-  return (v as string).trim();
-}
+
 
 export interface PlcAskProposal {
   mode: 'proposal_only';

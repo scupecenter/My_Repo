@@ -921,7 +921,7 @@ export class DocumentsService {
       if (v === undefined) return [];
       return (Array.isArray(v) ? v : [v]).map((x) => String(x)).filter((x) => x !== '');
     };
-    const regionIds = arr('region_id').map((x) => (/^[0-9]{1,2}$/.test(x) ? Number(x) : NaN));
+    const regionIds = arr('region_id').map((x) => (/^[0-9]{1,2}$/.test(x) ? Number(x) : Number.NaN));
     if (regionIds.some(Number.isNaN)) throw problems.validation([{ path: '/region_id', code: 'invalid', message: 'region_id is an integer.' }]);
     if (regionIds.length > 0) conds.push(Prisma.sql`s.region_id = ANY(${regionIds}::int[])`);
     const stage = oneParam(q, 'stage_code');

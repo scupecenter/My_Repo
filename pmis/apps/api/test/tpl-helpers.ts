@@ -81,7 +81,7 @@ export async function fillTemplate(buffer: Buffer, rows: CellMap[], opts: { at?:
   return Buffer.from((await wb.xlsx.writeBuffer()) as ArrayBuffer);
 }
 
-export function lastDataRow(ws: ExcelJS.Worksheet): number {
+function lastDataRow(ws: ExcelJS.Worksheet): number {
   let last = 1;
   ws.eachRow({ includeEmpty: false }, (row, n) => {
     let any = false;

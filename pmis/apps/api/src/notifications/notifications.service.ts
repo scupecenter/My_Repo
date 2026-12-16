@@ -122,6 +122,18 @@ function dto(r: Row): NotificationDto {
  * A notification that points at a task or a register record (region_id, module_key, filled by the database when it is written) is shown only while the caller
  * can still read that module in that region: a region or module taken away later hides it, its count and its title. Every change is audited (one audit row per call).
  */
+const stakeholderSchema = z.object({
+  id: z.string().trim().min(1).max(200),
+  group: z.string().trim().min(1).max(120),
+  influence: z.number().min(0).max(5).nullable(),
+  interest: z.number().min(0).max(5).nullable(),
+  channels: z.array(z.string().max(40)).max(8).optional(),
+  language: z.enum(['ar', 'en']).optional(),
+  owner_id: z.string().max(200).optional(),
+  last_contact_at: z.string().datetime({ offset: true }).nullable().optional(),
+  sent_today: z.number().int().min(0).max(10000).optional(),
+}).strict();
+
 @Injectable()
 export class NotificationsService {
   constructor(private readonly db: DbService, private readonly access: AccessService, private readonly stepUp: StepUpService,
@@ -341,17 +353,7 @@ export class NotificationsService {
         sent_keys: z.array(z.string().max(400)).max(2000).optional(),
         acknowledged_ids: z.array(z.string().max(200)).max(2000).optional(),
       }).strict(),
-      stakeholders: z.array(z.object({
-        id: z.string().trim().min(1).max(200),
-        group: z.string().trim().min(1).max(120),
-        influence: z.number().min(0).max(5).nullable(),
-        interest: z.number().min(0).max(5).nullable(),
-        channels: z.array(z.string().max(40)).max(8).optional(),
-        language: z.enum(['ar', 'en']).optional(),
-        owner_id: z.string().max(200).optional(),
-        last_contact_at: z.string().datetime({ offset: true }).nullable().optional(),
-        sent_today: z.number().int().min(0).max(10000).optional(),
-      }).strict()).min(1).max(1000),
+      stakeholders: z.array(stakeholderSchema).min(1).max(1000),
       title: z.string().trim().max(300).optional(),
       body: z.string().trim().max(4000).optional(),
       link: z.string().trim().max(500).optional(),
@@ -403,21 +405,13 @@ export class NotificationsService {
    * an AI draft is never official or sent before authorised approval.
    */
   async initiationCommunicationsAssess(auth: AuthContext, raw: unknown): Promise<unknown> {
-    const stakeholder = z.object({
-      id: z.string().trim().min(1).max(200), group: z.string().trim().min(1).max(120),
-      influence: z.number().min(0).max(5).nullable(), interest: z.number().min(0).max(5).nullable(),
-      channels: z.array(z.string().max(40)).max(8).optional(),
-      language: z.enum(['ar', 'en']).optional(), owner_id: z.string().max(200).optional(),
-      last_contact_at: z.string().datetime({ offset: true }).nullable().optional(),
-      sent_today: z.number().int().min(0).max(10000).optional(),
-    }).strict();
     const b = parse(z.object({
       project_ref: z.string().trim().min(1).max(120),
       initiation_card_ref: z.string().trim().min(1).max(200),
       plc_stage_ref: z.string().trim().max(200).nullable().optional(),
       plc_gate_ref: z.string().trim().max(200).nullable().optional(),
       plan_owner_id: z.string().trim().max(200).nullable().optional(),
-      stakeholders: z.array(stakeholder).max(1000),
+      stakeholders: z.array(stakeholderSchema).max(1000),
       channels: z.array(z.string().trim().min(1).max(40)).max(8),
       events: z.array(z.enum(INITIATION_COMMUNICATION_EVENTS)).max(8),
       audiences: z.array(z.object({

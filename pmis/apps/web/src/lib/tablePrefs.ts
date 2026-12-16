@@ -65,8 +65,8 @@ export const resizeCol = (p: Prefs, defs: ColDef[], id: string, px: number): Pre
 
 export const AUTO_PAD = 20;      // cell padding (px-2 on both sides = 16) plus a little air
 export const AUTO_HEAD_PAD = 14; // room for the resize handle next to the header label
-export const AUTO_MAX = 360;     // default upper bound of an auto-sized column
-export const AUTO_SAMPLE = 120;  // rows measured per column
+const AUTO_MAX = 360;     // default upper bound of an auto-sized column
+const AUTO_SAMPLE = 120;  // rows measured per column
 
 /** Auto width of one column: the widest of the header and the sampled cells (a sample may carry extra pixels, e.g. the padding of a chip), plus padding, kept inside [min, max]. `measure` returns the pixel width of a text. */
 export type FitSample = string | [text: string, extraPx: number];

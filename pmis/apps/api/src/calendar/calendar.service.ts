@@ -119,7 +119,7 @@ export class CalendarService {
   private year(q: Query): number | undefined {
     const y = oneParam(q, 'year');
     if (y === undefined) return undefined;
-    const n = /^\d{4}$/.test(y) ? Number(y) : NaN;
+    const n = /^\d{4}$/.test(y) ? Number(y) : Number.NaN;
     if (!(n >= 2020 && n <= 2035)) throw problems.validation([{ path: '/year', code: 'invalid', message: 'year is between 2020 and 2035.' }]);
     return n;
   }

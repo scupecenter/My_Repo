@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
@@ -13,16 +14,12 @@ import { MasterExportService } from './master-export.service';
 import { JobRunsService } from '../jobs/job-runs.service';
 import { gated } from '../jobs/job-gate';
 import {
-  CALENDAR_DEFAULTS, buildCalendar, calendarSettingsSchema, nextDue, subscriptionSchema,
+  CALENDAR_DEFAULTS, buildCalendar, calendarSettingsSchema, nextDue, scheduleItemHead, subscriptionSchema,
   type CalendarItem, type CalendarSettings,
 } from './report-calendar.rules';
 
 const itemSchema = z.object({
-  id: z.string().uuid().optional(),
-  name: z.string().trim().min(1).max(80),
-  cadence: z.enum(['daily', 'weekly', 'monthly']),
-  weekday: z.number().int().min(0).max(6).optional(),
-  day_of_month: z.number().int().min(1).max(28).optional(),
+  ...scheduleItemHead,
   // 0659: `view` is one register or Master view, the same body as POST /exports/master (checked again when the schedule starts)
   spec: z.object({
     parts: z.array(z.string().max(60)).max(40).optional(),
@@ -124,7 +121,7 @@ export class ExportSchedulesService implements OnApplicationBootstrap, OnModuleD
   async testSend(auth: AuthContext, raw: unknown, onStarted: (go: () => void) => void): Promise<{ job_id: string | null }> {
     const b = parse(itemSchema.omit({ id: true }), raw);
     if (b.recipients?.length) await this.checkRecipients(b.recipients);
-    const r = await this.exports.start(auth, bodyOf(b.spec), `test-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, onStarted, b.mail ? { name: `Test: ${b.name}` } : undefined);
+    const r = await this.exports.start(auth, bodyOf(b.spec), `test-${Date.now()}-${randomUUID().slice(0, 8)}`, onStarted, b.mail ? { name: `Test: ${b.name}` } : undefined);
     return { job_id: r?.id ? String(r.id) : null };
   }
 
@@ -393,7 +390,7 @@ export class ExportSchedulesService implements OnApplicationBootstrap, OnModuleD
       definition_version: (i.definition_version as number | null) ?? null,
       version_mode: (i.version_mode as 'follow' | 'pin' | undefined) ?? cfg.schedule_version_mode,
     }));
-    let subs: CalendarItem[] = [];
+    let subs: CalendarItem[];
     try {
       subs = (await this.listSubscriptions()).items.map((i): CalendarItem => ({
         id: String(i.id), name: String(i.name), kind: `subscription:${String(i.target_kind)}`,

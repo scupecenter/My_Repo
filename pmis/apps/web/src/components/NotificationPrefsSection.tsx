@@ -18,7 +18,7 @@ const dayName = (d: number, lang: string): string => new Intl.DateTimeFormat(lan
 type Draft = { optout: string[]; types: Record<string, Record<string, boolean>>; dnd: { enabled: boolean; start: string; end: string; days: number[]; timezone: string } };
 const channelKeys = (p: NotificationPrefs): string[] => [...NOTIFICATION_CHANNELS, ...(p.custom_channels ?? []).map((x) => x.key)];
 const fromPrefs = (p: NotificationPrefs): Draft => ({
-  optout: [...(p.channel_optout ?? [])].sort(),
+  optout: [...(p.channel_optout ?? [])].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)),
   types: Object.fromEntries(p.types.map((x) => [x.code, Object.fromEntries(channelKeys(p).map((ch) => [ch, x.channels?.[ch] ?? (ch === 'in_app' ? x.in_app : ch === 'email' ? x.email : true)]))])),
   dnd: { enabled: p.dnd.enabled, start: hhmm(p.dnd.start), end: hhmm(p.dnd.end), days: p.dnd.days, timezone: p.dnd.timezone ?? '' },
 });
@@ -111,7 +111,7 @@ function Body({ p, title }: { p: NotificationPrefs; title: string }) {
         <div className="flex flex-wrap gap-2" role="group" aria-label={t('npp.days')}>
           {[0, 1, 2, 3, 4, 5, 6].map((d) => (
             <label key={d} className="flex items-center gap-1 text-sm"><input type="checkbox" data-testid={`npp-day-${d}`} checked={draft.dnd.days.includes(d)}
-              onChange={(e) => setDnd({ days: e.target.checked ? [...draft.dnd.days, d].sort() : draft.dnd.days.filter((x) => x !== d) })} />{dayName(d, i18n.language)}</label>))}
+              onChange={(e) => setDnd({ days: e.target.checked ? [...draft.dnd.days, d].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)) : draft.dnd.days.filter((x) => x !== d) })} />{dayName(d, i18n.language)}</label>))}
         </div>
         <p className="text-xs text-mute">{t('npp.crosses')}</p>
       </fieldset>
@@ -123,7 +123,7 @@ function Body({ p, title }: { p: NotificationPrefs; title: string }) {
           {(['whatsapp', 'sms'] as const).map((c) => (
             <label key={c} className="flex items-center gap-2 text-sm">
               <input type="checkbox" data-testid={`npp-optout-${c}`} disabled={!recipientCh.includes(c) && !draft.optout.includes(c)} checked={!draft.optout.includes(c)}
-                onChange={(e) => setDraft({ ...draft, optout: (e.target.checked ? draft.optout.filter((x) => x !== c) : [...draft.optout, c]).sort() })} />
+                onChange={(e) => setDraft({ ...draft, optout: (e.target.checked ? draft.optout.filter((x) => x !== c) : [...draft.optout, c]).sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)) })} />
               {t(`npp.phone_${c}`)}{!recipientCh.includes(c) && <span className="text-xs text-mute">{t('npp.phone_org_off')}</span>}
             </label>))}
         </fieldset>

@@ -27,7 +27,7 @@ export function DuplicateRowsCard() {
   const cur = q.data;
   const mode = def ?? cur.default;
   const over = regs ?? (cur.registers as Record<string, Mode>);
-  const dirty = mode !== cur.default || JSON.stringify(Object.entries(over).sort()) !== JSON.stringify(Object.entries(cur.registers).sort());
+  const dirty = mode !== cur.default || JSON.stringify(Object.entries(over).sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0))) !== JSON.stringify(Object.entries(cur.registers).sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)));
   const ar = i18n.language === 'ar';
   const setReg = (key: string, v: string) => {
     const next = { ...over };
@@ -44,7 +44,7 @@ export function DuplicateRowsCard() {
           <option value="first">{t('dupRows.first')}</option>
           <option value="last">{t('dupRows.last')}</option>
         </select>
-        <Tip text={t('dupRows.hint')}><span className="ms-2 inline-flex align-middle text-mute" tabIndex={0} role="img" aria-label={t('dupRows.hint')}><Info size={14} aria-hidden /></span></Tip>
+        <Tip text={t('dupRows.hint')}><button type="button" className="ms-2 inline-flex align-middle text-mute" aria-label={t('dupRows.hint')}><Info size={14} aria-hidden /></button></Tip>
       </div>
       <details data-testid="duprows-registers">
         <summary className="cursor-pointer text-sm font-semibold">{t('dupRows.per_register', { count: Object.keys(over).length })}</summary>
