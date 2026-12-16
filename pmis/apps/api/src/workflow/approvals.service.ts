@@ -13,7 +13,7 @@ import { ProblemException, problems } from '../common/problem';
 import { TS_TEXT, boolParam, oneParam } from '../common/query';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { setVia, viaSchema } from '../common/via';
+import { setVia, viaSchema } from '../db/via';
 import { TaskViewService, UserRefDto, taskSelect, timingFilters } from './task-view.service';
 import { WorkflowService } from './workflow.service';
 
