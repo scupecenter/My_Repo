@@ -46,7 +46,7 @@ export function NewDeviceCode() {
       </div>
 
       <div className="space-y-2">
-        <label className="flex items-start gap-2 text-sm">
+        <label aria-label={t('newdevice.enable')} className="flex items-start gap-2 text-sm">
           <input type="checkbox" className="mt-1" data-testid="newdevice-enabled" checked={v.enabled} onChange={(e) => setDraft({ ...v, enabled: e.target.checked })} />
           <span><span className="font-semibold">{t('newdevice.enable')}</span><span className="block text-xs text-mute">{t('newdevice.enable_note')}</span></span>
         </label>

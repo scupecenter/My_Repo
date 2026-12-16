@@ -46,7 +46,7 @@ describe('Settings > Screens > Login page', () => {
     const u = userEvent.setup();
     page();
     await screen.findByTestId('page-login-settings');
-    expect(screen.getByTestId('lp-version')).toHaveTextContent('0.15.97');
+    expect(screen.getByTestId('lp-version')).toHaveTextContent('0.15.12230');
     await u.type(screen.getByTestId('lp-ann-en'), 'Maintenance on Sunday.');
     await u.click(screen.getByTestId('lp-kind-maintenance'));
     await u.click(screen.getByTestId('lp-locale-ar'));

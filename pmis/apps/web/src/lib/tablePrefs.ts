@@ -1,19 +1,11 @@
 import { cleanRules, type FormatRule } from './condFormat';
 import { loadPref, savePref } from './localPref';
+import { isDensity, type Density, type DisplayOpts } from '@/api/displaySeed';
+
+export { CARD_SIZES, DENSITIES, DISPLAY_SEED, isDensity, type CardSize, type Density, type Display, type DisplayOpts } from '@/api/displaySeed';
 
 /** A column of a list screen. `forbidden` = hidden by permission: never shown, never offered, never stored as visible (plan G1/G11). */
 export type ColDef = { id: string; w: number; min?: number; max?: number; pinned?: boolean; forbidden?: boolean; off?: boolean };
-export type Density = 'comfortable' | 'normal' | 'compact';
-export const DENSITIES: Density[] = ['compact', 'normal', 'comfortable'];
-export const isDensity = (d: unknown): d is Density => d === 'comfortable' || d === 'normal' || d === 'compact';
-/** W8 item 4: the Display menu of a site-data table (the density is the column prefs' own). */
-/** Decision V6 (0.15.574): the card size of the board views, a personal Display option per screen. */
-export type CardSize = 'sm' | 'md' | 'lg';
-export const CARD_SIZES: readonly CardSize[] = ['sm', 'md', 'lg'];
-export type DisplayOpts = { size: 'sm' | 'md' | 'lg'; align: 'start' | 'center' | 'end'; wrap: boolean; zebra: boolean; /** Item 9: the count and the status distribution bar on the header of every group of a grouped table */ groupbar: boolean; /** Decision V8 (0.15.573): the list-value colours of item 15 (#321) in this screen's cells; on by default */ colors: boolean; /** N-054: range copy, paste and fill-down on the Site Master grid */ rangeedit: boolean; /** V6: card size of the board (compact/comfortable/large), shown in the Layout panel while the board is on */ card: CardSize };
-export type Display = DisplayOpts & { density: Density };
-/** The look before W8, used until Settings > Display answers (and when it cannot be read). */
-export const DISPLAY_SEED: Display = { size: 'md', align: 'start', density: 'comfortable', wrap: false, zebra: true, groupbar: true, rangeedit: true, colors: true, card: 'md' };
 /** Only the known Display keys with a valid value (a stored or saved value from an older build is dropped, never trusted). */
 export function cleanDisplay(d: unknown): Partial<DisplayOpts> | undefined {
   if (!d || typeof d !== 'object') return undefined;
@@ -32,7 +24,7 @@ export function cleanDisplay(d: unknown): Partial<DisplayOpts> | undefined {
 export type Prefs = { order: string[]; hidden: string[]; width: Record<string, number>; density?: Density; display?: Partial<DisplayOpts>; /** the person turned the frozen first columns off (Display menu): they scroll, move and hide like the others */ unpinned?: boolean; /** the person's own conditional formatting rules (decision 2026-11-28) */ rules?: FormatRule[] };
 
 export const EMPTY_PREFS: Prefs = { order: [], hidden: [], width: {} };
-export const prefsKey = (screen: string, user: string) => `pmis.table.${screen}.${user}`;
+export const prefsKey = (screen: string, user: string) => `sham.table.${screen}.${user}`;
 
 /** Merge stored prefs with the current column list: unknown ids are dropped, new ones appended, forbidden ones removed. */
 export function reconcile(p: Prefs, defs: ColDef[]): Prefs {
@@ -73,8 +65,8 @@ export const resizeCol = (p: Prefs, defs: ColDef[], id: string, px: number): Pre
 
 export const AUTO_PAD = 20;      // cell padding (px-2 on both sides = 16) plus a little air
 export const AUTO_HEAD_PAD = 14; // room for the resize handle next to the header label
-export const AUTO_MAX = 360;     // default upper bound of an auto-sized column
-export const AUTO_SAMPLE = 120;  // rows measured per column
+const AUTO_MAX = 360;     // default upper bound of an auto-sized column
+const AUTO_SAMPLE = 120;  // rows measured per column
 
 /** Auto width of one column: the widest of the header and the sampled cells (a sample may carry extra pixels, e.g. the padding of a chip), plus padding, kept inside [min, max]. `measure` returns the pixel width of a text. */
 export type FitSample = string | [text: string, extraPx: number];
