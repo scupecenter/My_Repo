@@ -2,7 +2,7 @@
 #   <signature as pg_get_function_identity_arguments> # <reason>
 # Enforced by apps/api/test/public-execute-gate.test.ts (has_function_privilege('public', oid, 'EXECUTE')).
 # Isolated-test repair item 8: the isolated database showed EXECUTE to PUBLIC on 502 functions, 89 of them
-# SECURITY DEFINER. Most doors already REVOKE EXECUTE FROM PUBLIC in their migration; the 76 below are the
+# SECURITY DEFINER. Most doors already REVOKE EXECUTE FROM PUBLIC in their migration; the 89 below are the
 # measured remainder on this carrier's database (migrations + app_grants.sql). Listing here is a ratchet,
 # not an approval: a NEW public definer fails the gate, and an entry that stops being public fails as stale
 # and must be deleted. Owning carriers narrow these to sham_app/pmis_app (or revoke) and delete the line.
@@ -12,6 +12,8 @@ admin_delete_list_value(p_catalogue text, p_id uuid, p_reason text, p_version in
 admin_save_multi_project(p_value jsonb, p_reason text, p_version integer) # admin door: EXECUTE is public but the body refuses non-admin actors (app_actor_is_admin) and audits; narrowing EXECUTE is owed by the owning carrier
 admin_save_party_type_map(p_map jsonb, p_reason text, p_version integer) # admin door: EXECUTE is public but the body refuses non-admin actors (app_actor_is_admin) and audits; narrowing EXECUTE is owed by the owning carrier
 admin_set_channels_features(p_value jsonb, p_reason text, p_version integer) # admin door: EXECUTE is public but the body refuses non-admin actors (app_actor_is_admin) and audits; narrowing EXECUTE is owed by the owning carrier
+admin_set_pmo_plc_governance_settings(p_body jsonb, p_reason text, p_version integer) # admin door: EXECUTE is public but the body refuses non-admin actors (calc_require_admin), requires a reason and audits; narrowing EXECUTE is owed by the owning carrier
+admin_set_pmo_plc_tolerance_settings(p_body jsonb, p_reason text, p_version integer) # admin door: EXECUTE is public but the body refuses non-admin actors (calc_require_admin), requires a reason and audits; narrowing EXECUTE is owed by the owning carrier
 admin_structure_proposal_create(p_register text, p_rows jsonb, p_reason text, p_source text, p_template_version integer) # admin door: EXECUTE is public but the body refuses non-admin actors (app_actor_is_admin) and audits; narrowing EXECUTE is owed by the owning carrier
 admin_structure_proposal_decide(p_id uuid, p_action text, p_note text, p_version integer) # admin door: EXECUTE is public but the body refuses non-admin actors (app_actor_is_admin) and audits; narrowing EXECUTE is owed by the owning carrier
 admin_structure_proposal_get(p_id uuid) # admin door: EXECUTE is public but the body refuses non-admin actors (app_actor_is_admin) and audits; narrowing EXECUTE is owed by the owning carrier
@@ -35,6 +37,8 @@ app_resolve_permissions(p_user uuid) # permission/actor resolver: called by RLS 
 app_site_project_visible(p_site uuid) # permission/actor resolver: called by RLS policies and definer doors for every session; reads only the caller's own grants, no direct table write
 app_user_delegations(p_user uuid) # permission/actor resolver: called by RLS policies and definer doors for every session; reads only the caller's own grants, no direct table write
 app_user_is_system_admin(p_user uuid) # permission/actor resolver: called by RLS policies and definer doors for every session; reads only the caller's own grants, no direct table write
+benefit_reviews_rules() # trigger function: invoked by table triggers, direct call has no row context
+benefits_realization_rules() # trigger function: invoked by table triggers, direct call has no row context
 channels_admin() # channels door/state: body checks actor/admin before read or write
 channels_features() # channels door/state: body checks actor/admin before read or write
 channels_features_state() # channels door/state: body checks actor/admin before read or write
@@ -63,9 +67,18 @@ msg_leave_thread(p_thread uuid) # messaging door: body checks thread membership/
 msg_reply(p_thread uuid, p_body text, p_attachments uuid[], p_links jsonb) # messaging door: body checks thread membership/actor before any read or write
 msg_set_thread_pref(p_thread uuid, p_muted boolean, p_muted_until timestamp with time zone) # messaging door: body checks thread membership/actor before any read or write
 msg_start_channel(p_members uuid[], p_subject text, p_body text, p_attachments uuid[], p_links jsonb, p_external boolean) # messaging door: body checks thread membership/actor before any read or write
+msg_task_proposal_for_task(p_task uuid) # messaging door: body checks actor/thread membership before any read or write
+msg_task_proposal_link_task(p_id uuid, p_task uuid) # messaging door: body checks actor/thread membership before any read or write
+msg_task_proposal_list(p_thread uuid) # messaging door: body checks actor/thread membership before any read or write
+msg_task_proposal_withdraw(p_id uuid) # messaging door: body checks actor/thread membership before any read or write
+msg_task_propose(p_message uuid, p_title text) # messaging door: body checks actor/thread membership before any read or write
 multi_project_json() # read-only predicate/lookup used by doors and policies; returns no row content beyond existence/config
 party_type_map_json() # read-only predicate/lookup used by doors and policies; returns no row content beyond existence/config
 pmo07_contract_ref_basis(p_ref uuid) # read-only predicate/lookup used by doors and policies; returns no row content beyond existence/config
+pmo_plc_governance_settings() # read-only predicate/lookup used by doors and policies; returns no row content beyond existence/config
+pmo_plc_governance_settings_state() # settings state door: body refuses callers without a signed-in actor before returning settings/version
+pmo_plc_tolerance_settings() # read-only predicate/lookup used by doors and policies; returns no row content beyond existence/config
+pmo_plc_tolerance_settings_state() # settings state door: body refuses callers without a signed-in actor before returning settings/version
 project_directory_json() # read-only predicate/lookup used by doors and policies; returns no row content beyond existence/config
 region_references(p_region integer) # read-only predicate/lookup used by doors and policies; returns no row content beyond existence/config
 register_is_locked(p_key text) # read-only predicate/lookup used by doors and policies; returns no row content beyond existence/config
