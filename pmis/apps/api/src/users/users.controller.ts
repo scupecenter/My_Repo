@@ -4,7 +4,7 @@ import { Auth } from '../auth/decorators';
 import type { AuthContext } from '../auth/auth.types';
 import { etagHeader } from '../common/etag';
 import { MfaExemptionDto, TwoFactorChange, UserDetailDto, UsersService } from './users.service';
-import type { PurgedUserDto, UserDto } from './users.repo';
+import type { PurgedUserDto, UserDto } from '../me/users.repo';
 
 @Controller('users')
 export class UsersController {

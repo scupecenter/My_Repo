@@ -8,7 +8,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Summary
 - Title: docs(FR-2): decRC-1 rollout builder list for related records
 - Base branch: `main`
-- Size: 3 files changed, 20 insertions(+)
+- Size: 5 files changed, 77 insertions(+)
 - Class: No runtime change beyond strings and docs.
 - Migration: none
 - Contract (`contracts/openapi.yaml`): unchanged

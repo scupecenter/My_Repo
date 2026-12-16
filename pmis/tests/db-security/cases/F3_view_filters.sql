@@ -1,4 +1,4 @@
--- AND/OR filter builder in saved views and views shared with a region (migration 0117, F3, contract 0.15.31). pmis_app reads its own rows of
+-- AND/OR filter builder in saved views and views shared with a region (migration 0117, F3, contract 0.15.31). sham_app reads its own rows of
 -- saved_view_region_targets only (row security) and writes them only through sv_save; the internal helpers of the filter tree are closed; the
 -- database refuses a tree deeper than two levels or too large; a view shared with a region does not reach a reader of another region.
 -- Each case runs in a transaction that the runner rolls back.
@@ -89,12 +89,12 @@ SELECT string_agg(r ->> 'id', ',' ORDER BY (r ->> 'id')::int) FROM jsonb_array_e
 -- @end
 
 -- @case SVF-10
--- @title Every function of 0117 is SECURITY DEFINER (but the two casts), search_path ending in pg_temp, owner pmis_definer, PUBLIC revoked; the application role holds three new doors only
+-- @title Every function of 0117 is SECURITY DEFINER (but the two casts), search_path ending in pg_temp, owner sham_definer, PUBLIC revoked; the application role holds three new doors only
 -- @category saved-views
 -- @expect output ok
 WITH f AS (
   SELECT p.proname, p.prosecdef, p.proconfig, pg_get_userbyid(p.proowner) AS owner, has_function_privilege('public', p.oid, 'EXECUTE') AS pub,
-         has_function_privilege('pmis_app', p.oid, 'EXECUTE') AS app
+         has_function_privilege('sham_app', p.oid, 'EXECUTE') AS app
   FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
   WHERE n.nspname = 'public' AND p.proname IN ('sv_try_numeric', 'sv_try_date', 'sv_check_tree', 'sv_hidden_filter_field', 'sv_filter_hidden', 'sv_strip_tree',
     'sv_strip', 'sv_is_shared', 'sv_addressed_to', 'sv_audience', 'sv_set_audience', 'sv_check_body')
@@ -103,10 +103,10 @@ SELECT CASE
   WHEN (SELECT count(*) FROM f) <> 12 THEN 'functions: ' || (SELECT count(*) FROM f)
   WHEN EXISTS (SELECT 1 FROM f WHERE NOT prosecdef AND proname NOT IN ('sv_try_numeric', 'sv_try_date')) THEN 'not SECURITY DEFINER: ' || (SELECT min(proname) FROM f WHERE NOT prosecdef AND proname NOT IN ('sv_try_numeric', 'sv_try_date'))
   WHEN EXISTS (SELECT 1 FROM f WHERE proconfig IS NULL OR NOT (proconfig::text ILIKE '%search_path=pg_catalog, public, pg_temp%')) THEN 'search_path: ' || (SELECT min(proname) FROM f WHERE proconfig IS NULL OR NOT (proconfig::text ILIKE '%search_path=pg_catalog, public, pg_temp%'))
-  WHEN EXISTS (SELECT 1 FROM f WHERE owner <> 'pmis_definer') THEN 'owner: ' || (SELECT min(proname) FROM f WHERE owner <> 'pmis_definer')
+  WHEN EXISTS (SELECT 1 FROM f WHERE owner <> 'sham_definer') THEN 'owner: ' || (SELECT min(proname) FROM f WHERE owner <> 'sham_definer')
   WHEN EXISTS (SELECT 1 FROM f WHERE pub) THEN 'PUBLIC: ' || (SELECT min(proname) FROM f WHERE pub)
   WHEN (SELECT string_agg(proname, ',' ORDER BY proname) FROM f WHERE app) <> 'sv_filter_hidden,sv_try_date,sv_try_numeric' THEN 'doors: ' || (SELECT string_agg(proname, ',' ORDER BY proname) FROM f WHERE app)
-  WHEN has_table_privilege('pmis_app', 'saved_view_region_targets', 'INSERT') OR NOT has_table_privilege('pmis_app', 'saved_view_region_targets', 'SELECT') THEN 'table rights'
+  WHEN has_table_privilege('sham_app', 'saved_view_region_targets', 'INSERT') OR NOT has_table_privilege('sham_app', 'saved_view_region_targets', 'SELECT') THEN 'table rights'
   WHEN NOT (SELECT relforcerowsecurity FROM pg_class WHERE relname = 'saved_view_region_targets') THEN 'row security not forced'
   ELSE 'ok' END;
 -- @end

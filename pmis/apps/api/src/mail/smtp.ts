@@ -17,7 +17,7 @@ export interface OutgoingMail {
   to: string;
   subject: string;
   text: string;
-  /** X-PMIS-Kind header (the outbox kind). */
+  /** X-Sham-Kind header (the outbox kind). */
   kind?: string;
   /** Message-ID without the angle brackets; generated when absent. */
   messageId?: string;
@@ -50,10 +50,12 @@ export function encodeHeader(v: string): string {
 }
 
 function fromHeader(h: string): string {
-  const m = /^(.*?)\s*<([^<>]+)>$/.exec(h);
-  if (!m) return h;
-  const name = m[1] as string;
-  return `${/^[\x20-\x7e]*$/.test(name) ? `"${name.replace(/["\\]/g, '')}"` : encodeHeader(name)} <${m[2] as string}>`;
+  const lt = h.lastIndexOf('<');
+  if (lt < 0 || !h.endsWith('>')) return h;
+  const address = h.slice(lt + 1, -1);
+  if (!address || address.includes('<') || address.includes('>')) return h;
+  const name = h.slice(0, lt).trimEnd();
+  return `${/^[\x20-\x7e]*$/.test(name) ? `"${name.replace(/["\\]/g, '')}"` : encodeHeader(name)} <${address}>`;
 }
 
 /** The message as sent after DATA (CRLF line ends, without the final dot). */
@@ -72,7 +74,7 @@ export function buildMessage(cfg: Pick<MailConfig, 'fromHeader' | 'fromAddress'>
     'Content-Type: text/plain; charset=UTF-8',
     'Content-Transfer-Encoding: base64',
     'Auto-Submitted: auto-generated',
-    ...(m.kind ? [`X-PMIS-Kind: ${m.kind}`] : []),
+    ...(m.kind ? [`X-Sham-Kind: ${m.kind}`] : []),
   ];
   return { data: `${headers.join('\r\n')}\r\n\r\n${body}`, messageId };
 }
