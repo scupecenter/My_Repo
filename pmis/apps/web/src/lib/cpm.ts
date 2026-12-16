@@ -8,7 +8,7 @@
  * its nodes/edges and its schedule rows are mapped back. Day numbers are
  * whole days. Nothing here is saved or sent anywhere.
  */
-import { scheduleGraph, topologicalOrder, type GraphEdge, type GraphNode } from '../../../api/src/engines/graph';
+import { scheduleGraph, topologicalOrder, type GraphEdge, type GraphNode } from '../../../../packages/contracts/src/shared/graph';
 
 export interface CpmTask {
   id: string;
@@ -19,7 +19,7 @@ export interface CpmTask {
   /** A fixed start day (a task that has started or is dated): the earliest start is never before it. */
   notBefore?: number;
 }
-export interface CpmRow { id: string; es: number; ef: number; ls: number; lf: number; totalFloat: number; freeFloat: number; critical: boolean }
+interface CpmRow { id: string; es: number; ef: number; ls: number; lf: number; totalFloat: number; freeFloat: number; critical: boolean }
 export interface CpmResult { ok: true; rows: Record<string, CpmRow>; order: string[]; finish: number; deadline: number; path: string[] }
 export interface CpmCycle { ok: false; cycle: string[] }
 

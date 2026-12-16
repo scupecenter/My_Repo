@@ -8,11 +8,6 @@
 export const TELECOM_COMPUTE_KEYS = ["on_air_planned", "on_air_actual", "on_air_rate_pct", "on_air_forecast",
   "grid_power_ready_pct", "optical_fiber_ready_pct", "cw_complete_pct", "te_complete_pct", "hoto_complete_pct",
   "cost_per_on_air", "contractor_on_air_share_pct", "contractor_late_pct"] as const;
-export const BOARD_PACK_SETTINGS = {
-  enabled: false, cadence: "monthly", day_of_month: 1, hour_utc: 6, format: "markdown",
-  sections: ["portfolio", "finance", "risk", "benefits", "decisions"], recipients: [] as string[],
-  labels: { en: "Governance board pack", ar: "حزمة مجلس الحوكمة" },
-} as const;
 export interface BoardPackSection { key: string; title_en: string; title_ar?: string | null; lines: string[] }
 export function renderBoardPack(input: { title_en: string; title_ar?: string | null; period: string; sections: BoardPackSection[]; generated_at: string }): string {
   const out = [`# ${input.title_en}`, input.title_ar ? `## ${input.title_ar}` : "", `Period: ${input.period} · Generated: ${input.generated_at}`, ""];

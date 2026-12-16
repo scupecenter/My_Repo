@@ -375,7 +375,7 @@ export class ListCataloguesService {
         const patch: Record<string, unknown> = {};
         for (const [k, v] of Object.entries(row.body)) {
           if (k === "code") continue;
-          const same = k === "aliases" ? [...(v as string[])].sort().join(";") === [...(old.aliases ?? [])].sort().join(";") : (old as unknown as Record<string, unknown>)[k] === v;
+          const same = k === "aliases" ? [...(v as string[])].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)).join(";") === [...(old.aliases ?? [])].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)).join(";") : (old as unknown as Record<string, unknown>)[k] === v;
           if (!same) patch[k] = v;
         }
         if (Object.keys(patch).length === 0) {

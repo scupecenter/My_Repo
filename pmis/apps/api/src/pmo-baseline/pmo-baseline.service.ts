@@ -4,10 +4,10 @@ import { Prisma } from "../generated/prisma/client";
 import { AccessService } from "../access/access.service";
 import { StepUpService } from "../auth/step-up.service";
 import type { AuthContext } from "../auth/auth.types";
-import { mapDbError } from "../common/db-errors";
 import { parse } from "../common/zod";
 import { problems } from "../common/problem";
 import { DbService } from "../db/db.service";
+import { DoorService } from '../platform/db-door';
 import {
   actualsSummarySchema,
   approveSchema,
@@ -96,23 +96,15 @@ const uuidSchema = z.string().uuid();
  * or VAPID, and nothing here caps projects: the rollup takes any number of project ids.
  */
 @Injectable()
-export class PmoBaselineService {
+export class PmoBaselineService extends DoorService {
   constructor(
-    private readonly db: DbService,
+    db: DbService,
     private readonly access: AccessService,
     private readonly stepUp: StepUpService,
-  ) {}
-
-  private async call(sql: Prisma.Sql): Promise<unknown> {
-    try {
-      const rows = await this.db.tx.$queryRaw<{ j: unknown }[]>(sql);
-      return rows[0]?.j ?? null;
-    } catch (e) {
-      const p = mapDbError(e);
-      if (p) throw p;
-      throw e;
-    }
+  ) {
+    super(db);
   }
+
 
   private async adminRead() {
     await this.access.requireAdmin("admin.settings", "view");
@@ -131,14 +123,14 @@ export class PmoBaselineService {
     await this.adminRead();
     const counters = parse(
       countersSchema,
-      await this.call(Prisma.sql`SELECT pmo_baseline_counters() AS j`),
+      await this.callJ(Prisma.sql`SELECT pmo_baseline_counters() AS j`),
     );
-    const settings = (await this.call(
+    const settings = (await this.callJ(
       Prisma.sql`SELECT system_values_json('pmo_baseline') AS j`,
     )) as { version: number; items: { key: string; value: unknown }[] };
     const versions = parse(
       baselineVersionsResponseSchema,
-      await this.call(Prisma.sql`SELECT baseline_versions_json() AS j`),
+      await this.callJ(Prisma.sql`SELECT baseline_versions_json() AS j`),
     );
     return parse(pmoBaselineStatusSchema, {
       counters,
@@ -152,7 +144,7 @@ export class PmoBaselineService {
     await this.adminRead();
     return parse(
       baselineVersionsResponseSchema,
-      await this.call(Prisma.sql`SELECT baseline_versions_json() AS j`),
+      await this.callJ(Prisma.sql`SELECT baseline_versions_json() AS j`),
     );
   }
 
@@ -162,7 +154,7 @@ export class PmoBaselineService {
     const id = parse(uuidSchema, rawId);
     return parse(
       baselineVersionSchema,
-      await this.call(Prisma.sql`SELECT baseline_version_json(${id}::uuid) AS j`),
+      await this.callJ(Prisma.sql`SELECT baseline_version_json(${id}::uuid) AS j`),
     );
   }
 
@@ -171,7 +163,7 @@ export class PmoBaselineService {
     const b = parse(createDraftSchema, raw);
     return parse(
       baselineVersionSchema,
-      await this.call(Prisma.sql`SELECT baseline_create_draft(${b.label}::text, ${b.reason}::text,
+      await this.callJ(Prisma.sql`SELECT baseline_create_draft(${b.label}::text, ${b.reason}::text,
         ${b.cut_off_date ?? null}::date, ${b.project_id ?? null}::uuid, ${b.seed ?? "latest_approved"}::text) AS j`),
     );
   }
@@ -182,7 +174,7 @@ export class PmoBaselineService {
     const b = parse(entrySaveSchema, raw);
     return parse(
       baselineVersionSchema,
-      await this.call(Prisma.sql`SELECT baseline_entry_save(${id}::uuid, ${b.site_id}::uuid,
+      await this.callJ(Prisma.sql`SELECT baseline_entry_save(${id}::uuid, ${b.site_id}::uuid,
         ${b.milestone_code}::text, ${b.baseline_date ?? null}::date, ${b.reason}::text) AS j`),
     );
   }
@@ -194,7 +186,7 @@ export class PmoBaselineService {
     const b = parse(approveSchema, raw);
     return parse(
       baselineVersionSchema,
-      await this.call(Prisma.sql`SELECT baseline_version_approve(${id}::uuid, ${b.reason}::text,
+      await this.callJ(Prisma.sql`SELECT baseline_version_approve(${id}::uuid, ${b.reason}::text,
         ${b.cut_off_date ?? null}::date) AS j`),
     );
   }
@@ -205,7 +197,7 @@ export class PmoBaselineService {
     const b = parse(costSaveSchema, raw);
     return parse(
       baselineVersionSchema,
-      await this.call(Prisma.sql`SELECT baseline_cost_save(${id}::uuid, ${b.site_id}::uuid,
+      await this.callJ(Prisma.sql`SELECT baseline_cost_save(${id}::uuid, ${b.site_id}::uuid,
         ${b.currency}::text, ${b.planned_cost}::numeric, ${b.reason}::text) AS j`),
     );
   }
@@ -215,7 +207,7 @@ export class PmoBaselineService {
     await this.stepUp.require(auth);
     const id = parse(uuidSchema, rawId);
     const b = parse(matchSchema, raw);
-    return (await this.call(
+    return (await this.callJ(
       Prisma.sql`SELECT pmo_baseline_cost_match(${id}::uuid, ${b.reason}::text) AS j`,
     )) as { version_id: string; cut_off_date: string | null; matched: number };
   }
@@ -226,7 +218,7 @@ export class PmoBaselineService {
     const id = parse(uuidSchema, rawId);
     return parse(
       evmStatusSchema,
-      await this.call(Prisma.sql`SELECT pmo_evm_status(${id}::uuid) AS j`),
+      await this.callJ(Prisma.sql`SELECT pmo_evm_status(${id}::uuid) AS j`),
     );
   }
 
@@ -236,7 +228,7 @@ export class PmoBaselineService {
     const id = parse(uuidSchema, rawId);
     return parse(
       evmAvailabilitySchema,
-      await this.call(Prisma.sql`SELECT pmo_evm_availability(${id}::uuid) AS j`),
+      await this.callJ(Prisma.sql`SELECT pmo_evm_availability(${id}::uuid) AS j`),
     );
   }
 
@@ -246,7 +238,7 @@ export class PmoBaselineService {
     const id = parse(uuidSchema, rawId);
     return parse(
       taskProgressSchema,
-      await this.call(Prisma.sql`SELECT pmo_task_progress(${id}::uuid) AS j`),
+      await this.callJ(Prisma.sql`SELECT pmo_task_progress(${id}::uuid) AS j`),
     );
   }
 
@@ -256,7 +248,7 @@ export class PmoBaselineService {
     const id = parse(uuidSchema, rawId);
     return parse(
       actualsSummarySchema,
-      await this.call(Prisma.sql`SELECT pmo_actuals_summary(${id}::uuid) AS j`),
+      await this.callJ(Prisma.sql`SELECT pmo_actuals_summary(${id}::uuid) AS j`),
     );
   }
 
@@ -265,7 +257,7 @@ export class PmoBaselineService {
     await this.adminRead();
     return parse(
       financialPeriodsResponseSchema,
-      await this.call(Prisma.sql`SELECT pmo_financial_periods_json() AS j`),
+      await this.callJ(Prisma.sql`SELECT pmo_financial_periods_json() AS j`),
     );
   }
 
@@ -273,13 +265,13 @@ export class PmoBaselineService {
   async matchPeriod(query: Record<string, unknown>) {
     await this.adminRead();
     const q = parse(periodMatchQuerySchema, query);
-    const id = (await this.call(
+    const id = (await this.callJ(
       Prisma.sql`SELECT pmo_financial_period_match(${q.date}::date, ${q.currency}::text) AS j`,
     )) as string | null;
     if (!id) return parse(financialPeriodMatchSchema, { period: null });
     return parse(
       financialPeriodMatchSchema,
-      await this.call(Prisma.sql`SELECT pmo_financial_period_json(${id}::uuid) AS j`),
+      await this.callJ(Prisma.sql`SELECT pmo_financial_period_json(${id}::uuid) AS j`),
     );
   }
 
@@ -288,7 +280,7 @@ export class PmoBaselineService {
     const b = parse(periodSaveSchema, raw);
     return parse(
       financialPeriodSchema,
-      await this.call(Prisma.sql`SELECT pmo_financial_period_save(${b.code}::text,
+      await this.callJ(Prisma.sql`SELECT pmo_financial_period_save(${b.code}::text,
       ${b.label}::text, ${b.start_date}::date, ${b.end_date}::date, ${b.currency}::text, ${b.reason}::text) AS j`),
     );
   }
@@ -298,7 +290,7 @@ export class PmoBaselineService {
     await this.stepUp.require(auth);
     const id = parse(uuidSchema, rawId);
     const b = parse(closeSchema, raw);
-    return (await this.call(
+    return (await this.callJ(
       Prisma.sql`SELECT pmo_financial_period_close(${id}::uuid, ${b.reason}::text) AS j`,
     )) as { id: string; code: string; status: string };
   }
@@ -308,7 +300,7 @@ export class PmoBaselineService {
     const b = parse(rateSaveSchema, raw);
     return parse(
       personRateSchema,
-      await this.call(Prisma.sql`SELECT pmo_person_rate_save(${b.person_id}::uuid,
+      await this.callJ(Prisma.sql`SELECT pmo_person_rate_save(${b.person_id}::uuid,
         ${b.hourly_rate}::numeric, ${b.currency}::text, ${b.reason}::text) AS j`),
     );
   }
@@ -318,7 +310,7 @@ export class PmoBaselineService {
     await this.adminRead();
     return parse(
       scenariosResponseSchema,
-      await this.call(Prisma.sql`SELECT pmo_scenarios_json() AS j`),
+      await this.callJ(Prisma.sql`SELECT pmo_scenarios_json() AS j`),
     );
   }
 
@@ -328,7 +320,7 @@ export class PmoBaselineService {
     const id = parse(uuidSchema, rawId);
     return parse(
       scenarioSchema,
-      await this.call(Prisma.sql`SELECT pmo_scenario_json(${id}::uuid) AS j`),
+      await this.callJ(Prisma.sql`SELECT pmo_scenario_json(${id}::uuid) AS j`),
     );
   }
 
@@ -337,7 +329,7 @@ export class PmoBaselineService {
     const b = parse(scenarioCreateSchema, raw);
     return parse(
       scenarioSchema,
-      await this.call(Prisma.sql`SELECT pmo_scenario_create(${b.code}::text, ${b.kind}::text,
+      await this.callJ(Prisma.sql`SELECT pmo_scenario_create(${b.code}::text, ${b.kind}::text,
         ${b.label}::text, ${b.reason}::text) AS j`),
     );
   }
@@ -348,7 +340,7 @@ export class PmoBaselineService {
     const b = parse(scenarioLinkSchema, raw);
     return parse(
       scenarioSchema,
-      await this.call(Prisma.sql`SELECT pmo_scenario_link(${id}::uuid, ${b.source_kind}::text,
+      await this.callJ(Prisma.sql`SELECT pmo_scenario_link(${id}::uuid, ${b.source_kind}::text,
         ${b.source_id}::text, ${b.reason}::text) AS j`),
     );
   }
@@ -359,7 +351,7 @@ export class PmoBaselineService {
     const b = parse(scenarioStatusSchema, raw);
     return parse(
       scenarioSchema,
-      await this.call(Prisma.sql`SELECT pmo_scenario_set_status(${id}::uuid, ${b.status}::text, ${b.reason}::text) AS j`),
+      await this.callJ(Prisma.sql`SELECT pmo_scenario_set_status(${id}::uuid, ${b.status}::text, ${b.reason}::text) AS j`),
     );
   }
 
@@ -368,7 +360,7 @@ export class PmoBaselineService {
     await this.adminRead();
     return parse(
       countersSchema,
-      await this.call(Prisma.sql`SELECT pmo_baseline_counters() AS j`),
+      await this.callJ(Prisma.sql`SELECT pmo_baseline_counters() AS j`),
     );
   }
 
@@ -378,7 +370,7 @@ export class PmoBaselineService {
     const b = parse(rollupSchema, raw);
     return parse(
       rollupResponseSchema,
-      await this.call(
+      await this.callJ(
         Prisma.sql`SELECT pmo_baseline_rollup(${b.project_ids}::uuid[]) AS j`,
       ),
     );
@@ -387,27 +379,27 @@ export class PmoBaselineService {
   // --- EVM control accounts (9923) ---
   async evmSettings() {
     await this.adminRead();
-    return this.call(Prisma.sql`SELECT pmo_evm_settings_state() AS j`);
+    return this.callJ(Prisma.sql`SELECT pmo_evm_settings_state() AS j`);
   }
   async saveEvmSettings(raw: unknown) {
     await this.access.requireAdmin("admin.settings", "edit");
     const b = parse(z.object({ settings: z.record(z.string(), z.unknown()),
       reason: z.string().trim().min(3).max(1000), version: z.number().int().optional() }).strict(), raw);
-    return this.call(Prisma.sql`SELECT admin_set_pmo_evm_settings(${JSON.stringify(b.settings)}::jsonb, ${b.reason}::text, ${b.version ?? null}::int) AS j`);
+    return this.callJ(Prisma.sql`SELECT admin_set_pmo_evm_settings(${JSON.stringify(b.settings)}::jsonb, ${b.reason}::text, ${b.version ?? null}::int) AS j`);
   }
   async evmOverview() {
     await this.adminRead();
-    return this.call(Prisma.sql`SELECT pmo_evm_json() AS j`);
+    return this.callJ(Prisma.sql`SELECT pmo_evm_json() AS j`);
   }
   // --- PLC tolerance (PLC-069/070/071): stored settings + assess ---
   async plcToleranceSettings() {
     await this.adminRead();
-    return this.call(Prisma.sql`SELECT pmo_plc_tolerance_settings_state() AS j`);
+    return this.callJ(Prisma.sql`SELECT pmo_plc_tolerance_settings_state() AS j`);
   }
   async savePlcToleranceSettings(raw: unknown) {
     await this.access.requireAdmin("admin.settings", "edit");
     const b = parse(plcToleranceSettingsSaveSchema, raw);
-    return this.call(
+    return this.callJ(
       Prisma.sql`SELECT admin_set_pmo_plc_tolerance_settings(${JSON.stringify(b.settings)}::jsonb, ${b.reason}::text, ${b.version ?? null}::int) AS j`,
     );
   }
@@ -416,7 +408,7 @@ export class PmoBaselineService {
   async plcToleranceAssess(raw: unknown) {
     await this.adminRead();
     const b = parse(plcToleranceAssessSchema, raw);
-    const state = (await this.call(
+    const state = (await this.callJ(
       Prisma.sql`SELECT pmo_plc_tolerance_settings_state() AS j`,
     )) as { settings: PlcToleranceSettings; version: number };
     if (!state.settings.enabled) {
@@ -466,12 +458,12 @@ export class PmoBaselineService {
   // --- PLC governance (PLC-063..068): stored matrix/policy + assess ---
   async plcGovernanceSettings() {
     await this.adminRead();
-    return this.call(Prisma.sql`SELECT pmo_plc_governance_settings_state() AS j`);
+    return this.callJ(Prisma.sql`SELECT pmo_plc_governance_settings_state() AS j`);
   }
   async savePlcGovernanceSettings(raw: unknown) {
     await this.access.requireAdmin("admin.settings", "edit");
     const b = parse(plcGovernanceSettingsSaveSchema, raw);
-    return this.call(
+    return this.callJ(
       Prisma.sql`SELECT admin_set_pmo_plc_governance_settings(${JSON.stringify(b.settings)}::jsonb, ${b.reason}::text, ${b.version ?? null}::int) AS j`,
     );
   }
@@ -480,7 +472,7 @@ export class PmoBaselineService {
   async plcGovernanceAssess(raw: unknown) {
     await this.adminRead();
     const b = parse(plcGovernanceAssessSchema, raw);
-    const state = (await this.call(
+    const state = (await this.callJ(
       Prisma.sql`SELECT pmo_plc_governance_settings_state() AS j`,
     )) as { settings: PlcGovernanceSettings; version: number };
     if (!state.settings.enabled) {
@@ -519,7 +511,7 @@ export class PmoBaselineService {
   // --- PMI uncertainty simulation (topic 12, migration 12113): dry only ---
   async pmiUncertaintySettings() {
     await this.adminRead();
-    return this.call(Prisma.sql`SELECT pmo_pmi_uncertainty_state() AS j`);
+    return this.callJ(Prisma.sql`SELECT pmo_pmi_uncertainty_state() AS j`);
   }
   async savePmiUncertaintySettings(raw: unknown) {
     await this.access.requireAdmin("admin.settings", "edit");
@@ -540,7 +532,7 @@ export class PmoBaselineService {
       reason: z.string().trim().min(3).max(1000),
       version: z.number().int().optional(),
     }).strict(), raw);
-    return this.call(
+    return this.callJ(
       Prisma.sql`SELECT admin_set_pmo_pmi_uncertainty(${JSON.stringify(b.settings)}::jsonb, ${b.reason}::text, ${b.version ?? null}::int) AS j`,
     );
   }
@@ -572,7 +564,7 @@ export class PmoBaselineService {
       confidence: z.number().min(1).max(99).optional(),
       target: z.number().optional(),
     }).strict(), raw);
-    const state = (await this.call(
+    const state = (await this.callJ(
       Prisma.sql`SELECT pmo_pmi_uncertainty_state() AS j`,
     )) as PmiUncertaintySettings & { version: number };
     const cfg = pmiUncertaintySettings(state);
@@ -586,12 +578,12 @@ export class PmoBaselineService {
   // persisted votes plus current revocations, a timeout escalates and never
   // approves, and a deviation opens a decision without rewriting baseline.
   private async plcGovernanceState() {
-    return (await this.call(
+    return (await this.callJ(
       Prisma.sql`SELECT pmo_plc_governance_settings_state() AS j`,
     )) as { settings: PlcGovernanceSettings; version: number };
   }
   private async plcToleranceState() {
-    return (await this.call(
+    return (await this.callJ(
       Prisma.sql`SELECT pmo_plc_tolerance_settings_state() AS j`,
     )) as { settings: PlcToleranceSettings; version: number };
   }
@@ -612,7 +604,7 @@ export class PmoBaselineService {
     }
     const policy: Record<string, unknown> = { ...state.settings };
     delete policy.matrix;
-    return this.call(
+    return this.callJ(
       Prisma.sql`SELECT plc_decision_create(${JSON.stringify({
         ...b,
         accountable_id: row!.accountable,
@@ -625,12 +617,12 @@ export class PmoBaselineService {
   }
   async plcDecisionList(status: string | undefined) {
     await this.adminRead();
-    return this.call(Prisma.sql`SELECT plc_decision_list(${status ?? null}::text) AS j`);
+    return this.callJ(Prisma.sql`SELECT plc_decision_list(${status ?? null}::text) AS j`);
   }
   async plcDecisionGet(id: string) {
     await this.adminRead();
     if (!uuidSchema.safeParse(id).success) throw problems.notFound("The PLC decision does not exist.");
-    return this.call(Prisma.sql`SELECT plc_decision_get(${id}::uuid) AS j`);
+    return this.callJ(Prisma.sql`SELECT plc_decision_get(${id}::uuid) AS j`);
   }
   async plcDecisionVote(auth: AuthContext, id: string, raw: unknown) {
     await this.adminRead();
@@ -638,7 +630,7 @@ export class PmoBaselineService {
     const b = parse(plcDecisionVoteSchema, raw);
     const state = await this.plcGovernanceState();
     if (!state.settings.enabled) throw problems.notFound("PLC governance settings are disabled.");
-    const current = (await this.call(
+    const current = (await this.callJ(
       Prisma.sql`SELECT plc_decision_get(${id}::uuid) AS j`,
     )) as {
       decision: Record<string, unknown> & { status: string; opened_at: string };
@@ -657,7 +649,7 @@ export class PmoBaselineService {
       actorIsAdmin: true,
     });
     if (refusal) this.plcRefuse("/voter_id", refusal);
-    const after = (await this.call(
+    const after = (await this.callJ(
       Prisma.sql`SELECT plc_decision_vote(${id}::uuid, ${JSON.stringify(b)}::jsonb) AS j`,
     )) as typeof current;
     const d = after.decision as unknown as Record<string, unknown> & {
@@ -692,7 +684,7 @@ export class PmoBaselineService {
       assessment!.decision.verdict,
       assessment!.escalation.currentStep,
     );
-    const settled = await this.call(
+    const settled = await this.callJ(
       Prisma.sql`SELECT plc_decision_settle(${id}::uuid, ${status}::text,
         ${JSON.stringify(assessment)}::jsonb, ${assessment!.escalation.currentStep}::text) AS j`,
     );
@@ -716,17 +708,17 @@ export class PmoBaselineService {
     ) {
       this.plcRefuse("/amount_ceiling", "delegation ceiling exceeds the stored ceiling (PLC-065).");
     }
-    return this.call(Prisma.sql`SELECT plc_delegation_create(${JSON.stringify(b)}::jsonb) AS j`);
+    return this.callJ(Prisma.sql`SELECT plc_delegation_create(${JSON.stringify(b)}::jsonb) AS j`);
   }
   async plcDelegationList() {
     await this.adminRead();
-    return this.call(Prisma.sql`SELECT plc_delegation_list() AS j`);
+    return this.callJ(Prisma.sql`SELECT plc_delegation_list() AS j`);
   }
   async plcDelegationRevoke(id: string, raw: unknown) {
     await this.adminRead();
     if (!uuidSchema.safeParse(id).success) throw problems.notFound("The delegation does not exist.");
     const b = parse(plcReasonSchema, raw);
-    return this.call(Prisma.sql`SELECT plc_delegation_revoke(${id}::uuid, ${b.reason}::text) AS j`);
+    return this.callJ(Prisma.sql`SELECT plc_delegation_revoke(${id}::uuid, ${b.reason}::text) AS j`);
   }
   async plcAlternateCreate(raw: unknown) {
     await this.adminRead();
@@ -735,23 +727,23 @@ export class PmoBaselineService {
     if (state.settings.alternate.activation !== "either" && b.activation !== state.settings.alternate.activation) {
       this.plcRefuse("/activation", `alternate activation must be ${state.settings.alternate.activation} by the stored settings (PLC-066).`);
     }
-    return this.call(Prisma.sql`SELECT plc_alternate_create(${JSON.stringify(b)}::jsonb) AS j`);
+    return this.callJ(Prisma.sql`SELECT plc_alternate_create(${JSON.stringify(b)}::jsonb) AS j`);
   }
   async plcAlternateActivate(id: string, raw: unknown) {
     await this.adminRead();
     if (!uuidSchema.safeParse(id).success) throw problems.notFound("The alternate does not exist.");
     const b = parse(plcReasonSchema, raw);
-    return this.call(Prisma.sql`SELECT plc_alternate_activate(${id}::uuid, ${b.reason}::text) AS j`);
+    return this.callJ(Prisma.sql`SELECT plc_alternate_activate(${id}::uuid, ${b.reason}::text) AS j`);
   }
   async plcAlternateList() {
     await this.adminRead();
-    return this.call(Prisma.sql`SELECT plc_alternate_list() AS j`);
+    return this.callJ(Prisma.sql`SELECT plc_alternate_list() AS j`);
   }
   async plcRevocationCreate(raw: unknown) {
     await this.access.requireAdmin("admin.settings", "edit");
     const b = parse(plcRevocationCreateSchema, raw);
     const state = await this.plcGovernanceState();
-    return this.call(
+    return this.callJ(
       Prisma.sql`SELECT plc_revocation_create(${JSON.stringify({
         ...b,
         reassigned_to: b.reassigned_to ?? state.settings.revocation.reassign_to,
@@ -760,13 +752,13 @@ export class PmoBaselineService {
   }
   async plcRevocationList() {
     await this.adminRead();
-    return this.call(Prisma.sql`SELECT plc_revocation_list() AS j`);
+    return this.callJ(Prisma.sql`SELECT plc_revocation_list() AS j`);
   }
   /** Graded escalation tick: escalates due open decisions, never approves. */
   async plcGovernanceTick() {
     await this.adminRead();
     const state = await this.plcGovernanceState();
-    const tick = (await this.call(Prisma.sql`SELECT plc_gov_tick() AS j`)) as {
+    const tick = (await this.callJ(Prisma.sql`SELECT plc_gov_tick() AS j`)) as {
       due: { id: string; opened_at: string; status: string; escalation_step: string | null }[];
     };
     const escalated: unknown[] = [];
@@ -774,7 +766,7 @@ export class PmoBaselineService {
       const due = plcEscalationDue(item.opened_at, state.settings.escalation.steps, new Date().toISOString());
       if (!due || due.step === item.escalation_step) continue;
       escalated.push(
-        await this.call(
+        await this.callJ(
           Prisma.sql`SELECT plc_decision_settle(${item.id}::uuid, ${"escalated"}::text,
             ${JSON.stringify({ escalation: due, timeout_approves: false })}::jsonb, ${due.step}::text) AS j`,
         ),
@@ -788,7 +780,7 @@ export class PmoBaselineService {
     const b = parse(plcDeviationOpenSchema, raw);
     const tol = await this.plcToleranceState();
     if (!tol.settings.enabled) throw problems.notFound("PLC tolerance settings are disabled.");
-    const window = (await this.call(
+    const window = (await this.callJ(
       Prisma.sql`SELECT plc_tolerance_requests_window(${b.project_ref}::text, ${b.stage_code}::text,
         ${b.wbs_package_id}::text, ${b.dimension}::text, ${tol.settings.splitting_window_days}::int) AS j`,
     )) as { items: Record<string, unknown>[] };
@@ -823,7 +815,7 @@ export class PmoBaselineService {
     } catch (e) {
       this.plcRefuse("/dimension", (e as Error).message);
     }
-    await this.call(
+    await this.callJ(
       Prisma.sql`SELECT plc_tolerance_request_create(${JSON.stringify({
         project_ref: b.project_ref, stage_code: b.stage_code, wbs_package_id: b.wbs_package_id,
         dimension: b.dimension, amount: b.amount, requester_id: b.requester_id, purpose: b.purpose,
@@ -849,7 +841,7 @@ export class PmoBaselineService {
         }
       }
     }
-    const deviation = await this.call(
+    const deviation = await this.callJ(
       Prisma.sql`SELECT plc_deviation_create(${JSON.stringify({
         project_ref: b.project_ref, stage_code: b.stage_code, wbs_package_id: b.wbs_package_id,
         dimension: b.dimension, baseline_version: b.baseline_version,
@@ -871,18 +863,18 @@ export class PmoBaselineService {
   }
   async plcDeviationList(status: string | undefined) {
     await this.adminRead();
-    return this.call(Prisma.sql`SELECT plc_deviation_list(${status ?? null}::text) AS j`);
+    return this.callJ(Prisma.sql`SELECT plc_deviation_list(${status ?? null}::text) AS j`);
   }
   async plcDeviationGet(id: string) {
     await this.adminRead();
     if (!uuidSchema.safeParse(id).success) throw problems.notFound("The PLC deviation does not exist.");
-    return this.call(Prisma.sql`SELECT plc_deviation_get(${id}::uuid) AS j`);
+    return this.callJ(Prisma.sql`SELECT plc_deviation_get(${id}::uuid) AS j`);
   }
   async plcDeviationSettle(id: string, raw: unknown) {
     await this.adminRead();
     if (!uuidSchema.safeParse(id).success) throw problems.notFound("The PLC deviation does not exist.");
     const b = parse(plcDeviationSettleSchema, raw);
-    const current = (await this.call(
+    const current = (await this.callJ(
       Prisma.sql`SELECT plc_deviation_get(${id}::uuid) AS j`,
     )) as { status: string; requester_id: string };
     const refusal = plcDeviationSettleRefusal({
@@ -890,7 +882,7 @@ export class PmoBaselineService {
       requesterId: current.requester_id, deciderId: b.decider_id ?? null,
     });
     if (refusal) this.plcRefuse("/decision", refusal);
-    return this.call(
+    return this.callJ(
       Prisma.sql`SELECT plc_deviation_settle(${id}::uuid, ${b.close ? "closed" : "decided"}::text,
         ${JSON.stringify({ ...b, rewrites_baseline: false })}::jsonb) AS j`,
     );
@@ -900,7 +892,7 @@ export class PmoBaselineService {
     await this.access.requireAdmin("admin.settings", "edit");
     const b = parse(z.object({ record: z.record(z.string(), z.unknown()),
       reason: z.string().trim().min(3).max(1000) }).strict(), raw);
-    return this.call(Prisma.sql`SELECT pmo_evm_save(${kind}::text, ${JSON.stringify(b.record)}::jsonb, ${b.reason}::text) AS j`);
+    return this.callJ(Prisma.sql`SELECT pmo_evm_save(${kind}::text, ${JSON.stringify(b.record)}::jsonb, ${b.reason}::text) AS j`);
   }
 
 
@@ -963,17 +955,17 @@ export class PmoBaselineService {
       throw problems.validation(assessment.errors.map((code) => ({
         path: "/budget", code, message: `Budget refused: ${code}.` })));
     }
-    return this.call(Prisma.sql`SELECT plc_budget_create(${JSON.stringify({
+    return this.callJ(Prisma.sql`SELECT plc_budget_create(${JSON.stringify({
       ...b.budget, assessment, idempotency_key: b.idempotency_key ?? null,
     })}::jsonb, ${b.reason}::text) AS j`);
   }
   async plcBudgetList() {
     await this.adminRead();
-    return this.call(Prisma.sql`SELECT plc_budget_list() AS j`);
+    return this.callJ(Prisma.sql`SELECT plc_budget_list() AS j`);
   }
   async plcBudgetGet(id: string) {
     await this.adminRead();
-    return this.call(Prisma.sql`SELECT plc_budget_get(${id}::uuid) AS j`);
+    return this.callJ(Prisma.sql`SELECT plc_budget_get(${id}::uuid) AS j`);
   }
   /** Reserve drawdown against the persisted budget: contingency inside
    *  tolerance is managed/reported; management reserve needs a governance
@@ -981,7 +973,7 @@ export class PmoBaselineService {
   async plcReserveDrawdown(id: string, raw: unknown) {
     await this.access.requireAdmin("admin.settings", "edit");
     const b = parse(plcReserveDrawdownSchema, raw);
-    const current = (await this.call(
+    const current = (await this.callJ(
       Prisma.sql`SELECT plc_budget_get(${id}::uuid) AS j`,
     )) as { budget: Record<string, unknown> };
     const stored = current.budget;
@@ -1009,7 +1001,7 @@ export class PmoBaselineService {
       throw problems.validation(verdict.errors.map((code) => ({
         path: "/amount", code, message: `Reserve drawdown refused: ${code}.` })));
     }
-    return this.call(Prisma.sql`SELECT plc_reserve_drawdown(${id}::uuid, ${JSON.stringify({
+    return this.callJ(Prisma.sql`SELECT plc_reserve_drawdown(${id}::uuid, ${JSON.stringify({
       reserve: b.reserve, amount: b.amount, requester_id: b.requester_id,
       decision: b.decision ?? null, verdict,
       idempotency_key: b.idempotency_key ?? null,

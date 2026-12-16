@@ -14,7 +14,7 @@ import { columnToFieldDef } from '../template-engine/template-engine';
 
 type Json = Record<string, unknown>;
 
-export const COLUMN_TYPES = [
+const COLUMN_TYPES = [
   'text', 'long_text', 'number', 'currency', 'percentage', 'date', 'datetime', 'yes_no', 'list', 'multi_list', 'user', 'multi_user', 'site', 'multi_site',
   'external_party', 'warehouse_item', 'email', 'phone', 'link', 'document', 'computed', 'auto_number', 'scan', 'child_list',
 ] as const;

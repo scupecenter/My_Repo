@@ -28,7 +28,7 @@ interface SettingsDefaults {
 }
 
 /** GET /settings/engine/defaults: the shipped value, the current value and whether it changed, per setting key. Admins only; anyone else gets no dots. */
-export const useSettingsDefaults = () =>
+const useSettingsDefaults = () =>
   useQuery({ queryKey: ['settings-defaults'], retry: false, staleTime: 60_000, queryFn: () => api.get<SettingsDefaults>('/settings/engine/defaults') });
 
 /**

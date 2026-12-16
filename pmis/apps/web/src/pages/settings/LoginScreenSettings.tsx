@@ -1,5 +1,5 @@
 import { SwitchRow } from '@/components/SwitchRow';
-import { ImagePlus, RotateCcw } from 'lucide-react';
+import { ImagePlus } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { I18nextProvider, useTranslation } from 'react-i18next';
 import { usePutLoginBackground, useSetLoginBackgroundEnabled } from '@/api/settings';
@@ -210,4 +210,3 @@ export function LoginPreviewDialog({ draft, cur, onClose }: { draft: LoginPagePu
   );
 }
 
-export { RotateCcw };

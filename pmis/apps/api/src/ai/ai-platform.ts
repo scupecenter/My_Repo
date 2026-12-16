@@ -15,11 +15,11 @@ import { createHash } from "node:crypto";
  */
 
 export type AiClassification = "public" | "internal" | "sensitive" | "restricted";
-export const AI_CLASSIFICATION_ORDER: AiClassification[] = ["public", "internal", "sensitive", "restricted"];
-export type AiHierarchyLevel = "global" | "tenant" | "project" | "role" | "user";
-export const AI_HIERARCHY_LEVELS: AiHierarchyLevel[] = ["global", "tenant", "project", "role", "user"];
+const AI_CLASSIFICATION_ORDER: AiClassification[] = ["public", "internal", "sensitive", "restricted"];
+type AiHierarchyLevel = "global" | "tenant" | "project" | "role" | "user";
+const AI_HIERARCHY_LEVELS: AiHierarchyLevel[] = ["global", "tenant", "project", "role", "user"];
 
-export interface AiHierarchyOverride {
+interface AiHierarchyOverride {
   level: AiHierarchyLevel; scope_id: string; capability: string;
   enabled?: boolean; max_records?: number; max_cost_per_day?: number; expires_at?: string;
 }
@@ -218,10 +218,10 @@ const SECRET_PATTERNS = [
   /\bAKIA[0-9A-Z]{16}\b/, /\bBearer\s+[A-Za-z0-9._-]{20,}\b/i, /\b(password|api[_-]?key|secret)\s*[:=]\s*\S+/i,
 ];
 const PII_PATTERNS = [
-  /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/, /\b(?:\+?\d[\s-]?){10,15}\b/,
+  /\b[A-Za-z0-9._%+-]{1,64}@(?:[A-Za-z0-9-]{1,63}\.)+[A-Za-z]{2,63}\b/, /\b(?:\+?\d[\s-]?){10,15}\b/,
   /\b\d{4}[\s-]?\d{4}[\s-]?\d{4}[\s-]?\d{4}\b/, /\b\d{3}-\d{2}-\d{4}\b/,
 ];
-export function containsSecret(text: string): boolean { return SECRET_PATTERNS.some((r) => r.test(text)); }
+function containsSecret(text: string): boolean { return SECRET_PATTERNS.some((r) => r.test(text)); }
 export function classifyText(p: AiPlatformSettings, text: string, fieldCodes: string[] = []): AiClassification {
   if (containsSecret(text) || fieldCodes.some((f) => p.classification.restricted_fields.includes(f))) return "restricted";
   if (PII_PATTERNS.some((r) => r.test(text)) || fieldCodes.some((f) => p.classification.sensitive_fields.includes(f))) return "sensitive";
@@ -229,7 +229,7 @@ export function classifyText(p: AiPlatformSettings, text: string, fieldCodes: st
 }
 export function redactPii(text: string): string {
   return text
-    .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "[email]")
+    .replace(/\b[A-Za-z0-9._%+-]{1,64}@(?:[A-Za-z0-9-]{1,63}\.)+[A-Za-z]{2,63}\b/g, "[email]")
     .replace(/\b\d{4}[\s-]?\d{4}[\s-]?\d{4}[\s-]?\d{4}\b/g, "[card]")
     .replace(/\b\d{3}-\d{2}-\d{4}\b/g, "[id]")
     .replace(/\b(?:\+?\d[\s-]?){10,15}\b/g, "[phone]");
@@ -285,16 +285,16 @@ export function sanitizeModelOutput(p: AiPlatformSettings, text: string): string
 
 /* ---------------- Semantic layer + citations + query plan (AI-02, SYS-04/05) ---------------- */
 
-export interface AiMetricDefinition {
+interface AiMetricDefinition {
   code: string; version: string; definition: string; unit: string; formula: string; source: string; grain: string;
 }
 /** The one metric catalogue: Ask, reports and automation read numbers only through these definitions. */
-export const AI_METRIC_CATALOG: AiMetricDefinition[] = [
+const AI_METRIC_CATALOG: AiMetricDefinition[] = [
   { code: "ai.record_count", version: "v1", definition: "Records of one kind the caller may see, after the text filter", unit: "records", formula: "count(visible records matching filter)", source: "ai record reader (caller row security)", grain: "one kind" },
   { code: "ai.record_list_total", version: "v1", definition: "Caller-visible total behind one list page", unit: "records", formula: "count(visible records matching filter)", source: "ai record reader (caller row security)", grain: "one kind, one page" },
   { code: "ai.record_open_count", version: "v1", definition: "Records one open call could read; hidden ids omitted, never revealed", unit: "records", formula: "count(readable records of the requested ids)", source: "ai record reader (caller row security)", grain: "one call" },
 ];
-export function resolveMetric(p: AiPlatformSettings, code: string): AiMetricDefinition | null {
+function resolveMetric(p: AiPlatformSettings, code: string): AiMetricDefinition | null {
   return AI_METRIC_CATALOG.find((m) => m.code === code && (!p.semantic.enabled || m.version === p.semantic.metric_version))
     ?? AI_METRIC_CATALOG.find((m) => m.code === code) ?? null;
 }
@@ -558,7 +558,7 @@ export function supplyChainRefusal(p: AiPlatformSettings, provider: string, inve
   return null;
 }
 /** OWASP LLM Top 10 control map (AT-SEC-08): each risk names the control that covers it here. */
-export const AI_OWASP_CONTROLS: Record<string, string> = {
+const AI_OWASP_CONTROLS: Record<string, string> = {
   LLM01: "prompt-injection guard + untrusted fencing + tool-origin refusal",
   LLM02: "classification + egress decision + PII redaction + masked fields",
   LLM03: "supply-chain inventory + approved providers + evaluation gate on change",

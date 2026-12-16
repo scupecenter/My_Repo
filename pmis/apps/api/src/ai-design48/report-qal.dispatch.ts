@@ -4,6 +4,7 @@ import {
   mayApplyReportRequest, transitionMs,
 } from './report-qal';
 import type { Ai48Ctx, Ai48Field, Ai48Op, Ai48Store } from './persisted';
+import { type Body, str, optStr } from './dispatch-helpers';
 
 const f = (name: string, label_en: string, label_ar: string, type: Ai48Field['type'] = 'text', options?: string[]): Ai48Field =>
   ({ name, label_en, label_ar, type, options });
@@ -18,9 +19,6 @@ export const REPORT_QAL_OPS: Ai48Op[] = [
   { op: 'usage-aggregate', item: 'QAL-25', write: false, fields: [] },
   { op: 'composition', item: 'QAL-28', write: true, fields: [f('reason', 'Change reason', 'سبب التغيير')] },
 ];
-type Body = Record<string, unknown>;
-const str = (b: Body, k: string): string => { const v = b[k]; if (typeof v !== 'string' || !v.trim()) throw new Error(`missing field ${k}`); return v.trim(); };
-const optStr = (b: Body, k: string): string | undefined => (typeof b[k] === 'string' && (b[k] as string).trim() ? (b[k] as string).trim() : undefined);
 
 export async function runReportQal(store: Ai48Store, ctx: Ai48Ctx, op: string, body: Body, settings: Record<string, unknown>): Promise<unknown> {
   const spec = REPORT_QAL_OPS.find((o) => o.op === op);

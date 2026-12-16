@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './client';
 
 /** GAP2-06..09 (migration 9120): advanced operations switches, all off by default. */
-export interface AdvancedOpsArea { enabled: boolean; [key: string]: unknown }
+interface AdvancedOpsArea { enabled: boolean; [key: string]: unknown }
 export interface QuorumPolicy {
   id: string; area: string; register_key: string | null; branch_key: string; name_en: string; name_ar: string;
   quorum_n: number; quorum_m: number; reject_n: number; value_field: string | null;

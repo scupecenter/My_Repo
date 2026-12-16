@@ -36,7 +36,7 @@ const saveBody = z
   .strict();
 const listQuery = z.object({ limit: z.coerce.number().int().min(1).max(200).default(50), offset: z.coerce.number().int().min(0).default(0) });
 const idParam = z.string().uuid();
-export const exportFormat = z.enum(["md", "csv"]);
+const exportFormat = z.enum(["md", "csv"]);
 
 const csvCell = (v: string): string => {
   const safe = /^[=+\-@\t\r]/.test(v) ? `'${v}` : v;

@@ -1,7 +1,6 @@
 import { Injectable, Logger, OnApplicationBootstrap, StreamableFile } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
-import { Zip, ZipPassThrough } from 'fflate';
-import { createWriteStream, promises as fs } from 'node:fs';
+import { promises as fs } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
@@ -12,6 +11,7 @@ import { ProblemException, problems } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { applyContext } from '../common/context';
+import { addZipStream, addZipText, csvCell, openZipFile, scanPartition, uniqueZipPath } from '../common/zip-file';
 import { SyslogService } from '../auth/syslog.service';
 import { DocumentsService, SITE_DOCS } from './documents.service';
 import { archiveName, attachmentHeader, displayName, safePart } from './naming';
@@ -58,12 +58,6 @@ interface JobRow {
   finished_at: Date | null;
   expires_at: Date | null;
 }
-
-const csvCell = (v: unknown): string => {
-  let s = v === null || v === undefined ? '' : String(v);
-  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`; // a spreadsheet must not run a file name
-  return `"${s.replace(/"/g, '""')}"`;
-};
 
 /**
  * Bulk zip (ADR 0008 section 6): per site, per stage, per document type across sites, or an explicit list. A background job: the request returns a job at
@@ -201,22 +195,8 @@ export class ZipService implements OnApplicationBootstrap {
         const restrictedOut = allRows.filter((r) => !r.cls_ok);
         // Q195: a zip carries only uploaded files that passed the virus scan; a file in quarantine (pending_rescan or infected) is left out and listed
         const states = this.storage.meta.scanStates ? await this.storage.meta.scanStates(rows.map((r) => r.storage_key)) : new Map<string, string>();
-        const skipped = rows.filter((r) => { const st = states.get(r.storage_key); return st !== undefined && st !== 'clean' && st !== 'legacy'; });
-        const included = rows.filter((r) => !skipped.includes(r));
-        const out = createWriteStream(tmp as string, { mode: 0o600 });
-        const done = new Promise<void>((res, rej) => {
-          out.on('finish', res);
-          out.on('error', rej);
-        });
-        let zipError: Error | null = null;
-        const zip = new Zip((err, chunk, final) => {
-          if (err) {
-            zipError = err;
-            return;
-          }
-          out.write(Buffer.from(chunk));
-          if (final) out.end();
-        });
+        const { skipped, included } = scanPartition(rows, states, (r) => r.storage_key);
+        const { zip, finish } = openZipFile(tmp as string);
         // 0474: the signed and stamped markers (0555) of each file, as the last two columns of the index
         const marks = (await this.db.tx.$queryRaw<{ j: Record<string, { signed?: boolean; stamped?: boolean }> }[]>(Prisma.sql`SELECT doc_file_marks(${allRows.map((r) => r.id)}::uuid[]) AS j`))[0]?.j ?? {};
         const mk = (id: string): string => `${csvCell(marks[id]?.signed === true ? 'yes' : 'no')},${csvCell(marks[id]?.stamped === true ? 'yes' : 'no')}`;
@@ -227,14 +207,8 @@ export class ZipService implements OnApplicationBootstrap {
           const archive = job.scope.naming === 'archive';
           const name = archive ? archiveName({ doc_code: r.doc_code, site_code: r.site_code, doc_number: r.doc_number, version: r.version, ext: r.ext ?? 'bin' }) : displayName({ site_code: r.site_code, task_code: r.task_code, doc_code: r.doc_code, candidate_label: r.candidate_label, approved_date: r.approved_date, uploaded_at: r.uploaded_at, ext: r.ext ?? 'bin', version: r.version, is_current: r.is_current });
           const folder = archive || job.scope.pack ? safePart(r.doc_code) : `${safePart(r.site_code)}/${safePart(r.stage_code ?? 'NA')}`;
-          let path = `${folder}/${name}`;
-          for (let n = 2; used.has(path.toLowerCase()); n++) path = `${folder}/${name.replace(/(\.[a-z0-9]+)$/, `_${n}$1`)}`;
-          used.add(path.toLowerCase());
-          const entry = new ZipPassThrough(path);
-          zip.add(entry);
-          const stream = await this.storage.store.get(r.storage_key);
-          for await (const chunk of stream) entry.push(new Uint8Array(chunk as Buffer));
-          entry.push(new Uint8Array(0), true);
+          const path = uniqueZipPath(used, folder, name);
+          await addZipStream(zip, path, await this.storage.store.get(r.storage_key));
           manifest.push([path, r.original_name, r.sha256, r.version, r.is_current, r.slot_status, r.approved_date, r.uploaded_at.toISOString()].map(csvCell).join(',') + ',' + mk(r.id));
           i++;
           if (i % 20 === 0) await this.db.tx.$executeRaw(Prisma.sql`SELECT doc_job_update(${jobId}::uuid, 'running', ${i / included.length}::numeric, NULL, NULL, NULL, NULL)`);
@@ -256,16 +230,10 @@ export class ZipService implements OnApplicationBootstrap {
             'Only approved, current files are included. The file list with checksums is in manifest.csv.',
             'تشمل الحزمة الملفات المعتمدة والحالية فقط. قائمة الملفات مع بصمة كل ملف في manifest.csv.',
           ];
-          const ix = new ZipPassThrough('INDEX.txt');
-          zip.add(ix);
-          ix.push(new Uint8Array(Buffer.from('\ufeff' + lines.join('\r\n') + '\r\n', 'utf8')), true);
+          addZipText(zip, 'INDEX.txt', lines);
         }
-        const m = new ZipPassThrough('manifest.csv');
-        zip.add(m);
-        m.push(new Uint8Array(Buffer.from('﻿' + manifest.join('\r\n') + '\r\n', 'utf8')), true);
-        zip.end();
-        await done;
-        if (zipError) throw zipError;
+        addZipText(zip, 'manifest.csv', manifest);
+        await finish();
         const size = (await fs.stat(tmp as string)).size;
         key = newObjectKey('exports');
         await this.storage.store.putFile(key, tmp as string, size);

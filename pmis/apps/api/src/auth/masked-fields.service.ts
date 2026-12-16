@@ -10,7 +10,7 @@ import { parse } from '../common/zod';
 /** Where a masked field is omitted: the AI context, the BI feed, or both (migration 1843). */
 export type MaskScope = 'ai' | 'feed';
 
-export interface MaskedFieldItem { field: string; scope: 'ai' | 'feed' | 'both'; note_en: string; note_ar: string }
+interface MaskedFieldItem { field: string; scope: 'ai' | 'feed' | 'both'; note_en: string; note_ar: string }
 export interface MaskedFieldsSettingDto {
   fields: MaskedFieldItem[];
   updated_at: string | null; updated_by: { id: string; display_name: string } | null; version: number; can_edit: boolean;

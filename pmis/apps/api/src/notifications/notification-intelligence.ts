@@ -73,7 +73,7 @@ export function withIntelligenceDefaults(
 }
 
 /** Kinds that always bypass collapse and the fatigue cap, whatever settings say. */
-export const INTELLIGENCE_BYPASS_KINDS: readonly string[] = [
+const INTELLIGENCE_BYPASS_KINDS: readonly string[] = [
   'security_alert', 'escalation_notice', 'sla_escalation', 'approval_overdue_escalation',
 ];
 
@@ -219,8 +219,8 @@ export function smartSendTime(
   };
 }
 
-export type ConflictChoice = 'mine' | 'theirs' | 'merge';
-export interface ConflictFieldChoice { field: string; choice: ConflictChoice; attachment?: boolean }
+type ConflictChoice = 'mine' | 'theirs' | 'merge';
+interface ConflictFieldChoice { field: string; choice: ConflictChoice; attachment?: boolean }
 export interface ConflictResolutionInput {
   record_ref: string;
   owner_user_id: string;

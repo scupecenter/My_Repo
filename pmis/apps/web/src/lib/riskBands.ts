@@ -16,10 +16,10 @@ export interface RiskThresholds {
 }
 
 /** The catalogue default of the risk_matrix context (kept once here, in the API common/rag.ts and in migration 4918). */
-export const RISK_DEFAULT: RiskThresholds = { green: 4, amber: 9 };
+const RISK_DEFAULT: RiskThresholds = { green: 4, amber: 9 };
 
 /** The bands under a risk_matrix context (the catalogue default when none is given). */
-export function riskBands(th: RiskThresholds = RISK_DEFAULT): readonly { band: RiskBand; min: number; max: number }[] {
+function riskBands(th: RiskThresholds = RISK_DEFAULT): readonly { band: RiskBand; min: number; max: number }[] {
   return [
     { band: 'low', min: 1, max: th.green },
     { band: 'medium', min: th.green + 1, max: th.amber },
@@ -28,8 +28,6 @@ export function riskBands(th: RiskThresholds = RISK_DEFAULT): readonly { band: R
   ];
 }
 
-export const RISK_BANDS: readonly { band: RiskBand; min: number; max: number }[] = riskBands();
-
 /** The band of a probability and an impact (each a whole number 1 to 5) under the risk_matrix context, or null when either is not. */
 export function riskBandOf(probability: unknown, impact: unknown, th: RiskThresholds = RISK_DEFAULT): RiskBand | null {
   const ok = (n: unknown): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= 5;
@@ -37,6 +35,9 @@ export function riskBandOf(probability: unknown, impact: unknown, th: RiskThresh
   const s = probability * impact;
   return riskBands(th).find((b) => s >= b.min && s <= b.max)?.band ?? null;
 }
+
+/** The bands under the catalogue default thresholds, for display helpers that read the API band of a score. */
+export const RISK_BANDS = riskBands();
 
 /** The tone classes of a band, the same as the dashboard matrix. */
 export const BAND_TONE: Record<RiskBand, string> = {

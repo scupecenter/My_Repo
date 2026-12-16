@@ -119,7 +119,9 @@ import { SystemValues } from './SystemValues';
 import { PmoPathSettings } from './PmoPathSettings';
 import { RolloutPlanSettings } from './RolloutPlanSettings';
 import { PmoBaselineSettings } from './PmoBaselineSettings';
+import { PmoRiskSettings } from './PmoRiskSettings';
 import { EnginesSettings } from './EnginesSettings';
+import { SalesReadinessSettings } from './SalesReadinessSettings';
 import { PmoFeaturesSettings } from './PmoFeaturesSettings';
 import { OpsLimits } from './OpsLimits';
 import { SchedulesSettings } from './SchedulesSettings';
@@ -190,7 +192,7 @@ import { SettingsHome } from './SettingsHome';
 import { SettingsGroupPage } from './SettingsGroupPage';
 import { SETTINGS_TABS, type SettingsTab } from './settingsTabs';
 
-export { SETTINGS_TABS, type SettingsSection, type SettingsTab } from './settingsTabs';
+export { SETTINGS_TABS } from './settingsTabs';
 import { SettingsSaveBar } from './SettingsSaveBar';
 import { SettingsUnsavedBanner } from './SettingsSaveBar';
 import { createRecorder } from '@/lib/controlChanges';
@@ -206,7 +208,6 @@ import { PmoBenefitsSettings } from './PmoBenefitsSettings';
 import { PmoWbsSettings } from './PmoWbsSettings';
 import { PmoAllocationSettings } from './PmoAllocationSettings';
 import { PmoMetricsSettings } from './PmoMetricsSettings';
-
 
 /**
  * Old tab routes (before F19) and the new tab and section each one now opens. Old keys that are also new tab keys
@@ -245,13 +246,13 @@ export const LEGACY_SETTINGS_PATHS: Readonly<Record<string, string>> = {
 };
 
 /** N-050: may the signed-in user open the security settings pages? Undefined (still loading) reads as visible, so the nav does not jump for admins; the API blocks either way. */
-export function useSecurityVisible(): boolean {
+function useSecurityVisible(): boolean {
   const acc = useSecurityPagesAccess();
   return acc.data?.may_view !== false;
 }
 
 /** N-050: a security settings page for a role that may not see it. The API answers 403 the same way; this is the UI half of the same rule. */
-export function RequireSecurity({ children }: { children: ReactNode }) {
+function RequireSecurity({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   const visible = useSecurityVisible();
   if (!visible) return <p className="card p-4 text-mute" data-testid="security-blocked">{t('settings.security_blocked')}</p>;
@@ -259,7 +260,7 @@ export function RequireSecurity({ children }: { children: ReactNode }) {
 }
 
 /** Basic or Advanced Settings (N-051): a personal choice (ui_prefs.settings_mode). Basic hides the tabs marked `advanced`; the link shows them again. */
-export function useSettingsMode() {
+function useSettingsMode() {
   const q = useMyProfile();
   const save = useUpdateMyProfile();
   const toast = useToast();
@@ -471,6 +472,7 @@ export function SettingsRoutes() {
           <Route path="login" element={<LoginPageSettings />} />
           <Route path="capacity" element={<CapacitySettings />} />
           <Route path="pmo-demand" element={<PmoDemandSettings />} />
+          <Route path="pmo-risk" element={<PmoRiskSettings />} />
           <Route path="interface" element={<><InterfaceSettings /><RowQuickSettings /></>} />
           <Route path="data-hub" element={<DataHubSettings />} />
           <Route path="field-mode" element={<FieldPwaSettings />} />
@@ -604,6 +606,7 @@ export function SettingsRoutes() {
           <Route path="pmo-baseline" element={<PmoBaselineSettings />} />
           <Route path="engines" element={<EnginesSettings />} />
           <Route path="registry" element={<SettingsRegistryScreen />} />
+          <Route path="sales" element={<SalesReadinessSettings />} />
           <Route path="pmo-path" element={<PmoPathSettings />} />
           <Route path="rollout-plan" element={<RolloutPlanSettings />} />
           <Route path="features" element={<PmoFeaturesSettings />} />
