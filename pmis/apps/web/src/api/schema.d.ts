@@ -17222,16 +17222,16 @@ export interface paths {
     "/settings/ai/visual": {
         parameters: { query?: never; header?: never; path?: never; cookie?: never };
         get?: never;
-        /** Save the AI visual inspection settings (0.15.12233, ISDP-09) */
+        /** Save the AI visual inspection settings (0.15.12234, ISDP-09) */
         put: operations["putAiVisual"];
         post?: never; delete?: never; options?: never; head?: never; patch?: never; trace?: never;
     };
     "/ai/visual-inspection": {
         parameters: { query?: never; header?: never; path?: never; cookie?: never };
-        /** List visual-inspection drafts in my regions (0.15.12233) */
+        /** List visual-inspection drafts in my regions (0.15.12234) */
         get: operations["listAiVisualInspections"];
         put?: never;
-        /** Draft an AI visual inspection for human review (0.15.12233, ISDP-09); no automatic acceptance. */
+        /** Draft an AI visual inspection for human review (0.15.12234, ISDP-09); no automatic acceptance. */
         post: operations["postAiVisualInspection"];
         delete?: never; options?: never; head?: never; patch?: never; trace?: never;
     };

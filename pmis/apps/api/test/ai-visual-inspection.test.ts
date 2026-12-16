@@ -7,7 +7,7 @@ import { G } from './reg-helpers';
 import { Actor, actor, plainAdmin } from './wf-helpers';
 
 /**
- * ISDP-09 (contract 0.15.12233, migration 12233): the visual settings door (reason + If-Match + audit),
+ * ISDP-09 (contract 0.15.12234, migration 12234): the visual settings door (reason + If-Match + audit),
  * the feature/emergency gates, region-membership scoping, and the human decision on a draft - approving
  * settles only the draft (auto_accepted stays false; no photo or task is touched). The model round-trip
  * is covered by ai-visual.test.ts (fake provider) and the web mocks; here the draft is recorded through
@@ -26,7 +26,7 @@ const OFF_VIS = { scope_kinds: ['quality_photo', 'site', 'task', 'kcp'], model: 
 beforeAll(async () => {
   app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_AI as string });
   db = await superDbFor('AI');
-  await db.query(`SELECT pg_advisory_lock(12233001)`);
+  await db.query(`SELECT pg_advisory_lock(12234001)`);
   admin = await plainAdmin(app, db);
   const grants = [...G('ai', 'view'), ...G('sites', 'view')];
   requester = await actor(app, db, { level: 'view', grants, regions: [5], modules: null });
@@ -38,14 +38,14 @@ afterAll(async () => {
   await db.query(`DELETE FROM ai_visual_inspections WHERE quality_ref = 'ISDP09-TEST'`);
   await db.query(`UPDATE settings SET value = $1::jsonb, updated_by = NULL, updated_at = now() WHERE key = 'ai.config'`, [JSON.stringify(OFF_CFG)]);
   await db.query(`UPDATE settings SET value = $1::jsonb, updated_by = NULL, updated_at = now() WHERE key = 'ai.visual'`, [JSON.stringify(OFF_VIS)]);
-  await db.query(`SELECT pg_advisory_unlock(12233001)`).catch(() => undefined);
+  await db.query(`SELECT pg_advisory_unlock(12234001)`).catch(() => undefined);
   await db.end();
   await app.close();
 });
 
 const readState = () => admin.api.call('get', '/settings/ai');
 
-describe('the visual settings door (0.15.12233)', () => {
+describe('the visual settings door (0.15.12234)', () => {
   it('the admin state carries the visual block; a plain user never sees it', async () => {
     const st = await readState();
     expect(st.status).toBe(200);
@@ -82,7 +82,7 @@ describe('the visual settings door (0.15.12233)', () => {
   });
 });
 
-describe('the draft queue and the human decision (0.15.12233)', () => {
+describe('the draft queue and the human decision (0.15.12234)', () => {
   it('feature off refuses; on, a draft waits for a different reviewer and approval settles only the draft', async () => {
     const off = await requester.api.call('get', '/ai/visual-inspection');
     expect(off.status).toBe(403);

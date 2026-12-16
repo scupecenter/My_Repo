@@ -251,7 +251,7 @@ function initAiSemantic(): AiSemanticRec {
 export const aiSemantic = () => (db().aiSemantic ??= initAiSemantic());
 type AiSemanticSourceStateRec = { indexed_count: number; last_seen_at: string | null; last_run_at: string | null; last_status: string };
 export const aiSemanticState = () => (db().aiSemanticState ??= { document: { indexed_count: 0, last_seen_at: null, last_run_at: null, last_status: 'never' }, message: { indexed_count: 0, last_seen_at: null, last_run_at: null, last_status: 'never' }, mail: { indexed_count: 0, last_seen_at: null, last_run_at: null, last_status: 'never' }, calendar: { indexed_count: 0, last_seen_at: null, last_run_at: null, last_status: 'never' }, dashboard: { indexed_count: 0, last_seen_at: null, last_run_at: null, last_status: 'never' } } as Record<string, AiSemanticSourceStateRec>);
-/** 0.15.12233 (ISDP-09): visual-inspection settings and draft rows (human review first). */
+/** 0.15.12234 (ISDP-09): visual-inspection settings and draft rows (human review first). */
 type AiVisualRec = { settings: Record<string, unknown>; version: number };
 function initAiVisual(): AiVisualRec {
   return { settings: { scope_kinds: ['quality_photo', 'site', 'task', 'kcp'], model: '', max_images: 4, max_image_mb: 10, min_confidence: 0.6, retention_days: 365, draft_ttl_days: 30, daily_cost_cap: 0, cost_per_call: 0, cost_unit: 'USD', allow_external: false, emergency_stop: false, auto_request_on_photo: false, notify_reviewers: true, require_different_reviewer: true, escalation_hours: 48 }, version: 1 };

@@ -21,6 +21,6 @@ import { AiSearch14Service } from '../ai-design48/search14.service';
 import { AiPlcAsk11Controller } from '../ai-design48/plcask11.controller';
 import { AiPlcAsk11Service } from '../ai-design48/plcask11.service';
 
-/** The AI area wiring as two lists, spread into app.module.ts (import ceiling). Semantic index (9735) and visual inspection (12233) ride the same lists. */
+/** The AI area wiring as two lists, spread into app.module.ts (import ceiling). Semantic index (9735) and visual inspection (12234) ride the same lists. */
 export const AI_CONTROLLERS = [AiController, AiFeaturesController, AiVisualController, AiReaderController, AiAskController, AiAnswersController, Design48ReportQalController, AiQal22Controller, AiGovernance52Controller, AiSearch14Controller, AiPlcAsk11Controller];
 export const AI_PROVIDERS = [AiService, AiFeaturesService, AiVisualService, AiReaderService, AiAskService, AiAnswersService, Design48ReportQalService, AiQal22Service, AiGovernance52Service, AiSearch14Service, AiPlcAsk11Service];

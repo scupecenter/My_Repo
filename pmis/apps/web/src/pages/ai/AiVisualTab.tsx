@@ -5,7 +5,7 @@ import type { AiVisualInspection } from '@/api/types';
 import { useToast } from '@/components/Toast';
 
 /**
- * ISDP-09 (12233): AI visual inspection as the human reviewer's assistant. The model drafts findings
+ * ISDP-09 (12234): AI visual inspection as the human reviewer's assistant. The model drafts findings
  * with evidence, confidence and a diff; a person approves or rejects the draft. Nothing here accepts
  * a photo or a task, sends anything onward, or deletes anything.
  */

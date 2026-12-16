@@ -706,10 +706,10 @@ describe("pmo path and automation (contract 0.15.9670)", () => {
     }
   });
 
-  it("never names the requester or a scorer as decider, in any PMO type (9972 late binding)", async () => {
+  it("never names the requester or a scorer as decider, in any PMO type (9973 late binding)", async () => {
     // 12226 sorts before 9612/9643/9674 lexicographically, so its no-self-approval
     // route was overwritten by 9674 and its backstop triggers were never created;
-    // 9972 re-applies section 03 after them. Requester and scorer are both System
+    // 9973 re-applies section 03 after them. Requester and scorer are both System
     // Admins here, so only the exclusion keeps them out of the decider set.
     const requester = await plainAdmin(app, db);
     const scorer = await plainAdmin(app, db);

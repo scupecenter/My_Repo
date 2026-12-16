@@ -1,6 +1,6 @@
 -- ---------------------------------------------------------------------------------------------------------------------
--- 12233_ai_visual_inspection: ISDP-09 - AI visual inspection as a human reviewer's assistant, first and only.
--- Mirror: db/sql/12233_ai_visual_inspection.sql (kept identical to prisma/migrations/12233_ai_visual_inspection/migration.sql).
+-- 12234_ai_visual_inspection: ISDP-09 - AI visual inspection as a human reviewer's assistant, first and only.
+-- Mirror: db/sql/12234_ai_visual_inspection.sql (kept identical to prisma/migrations/12234_ai_visual_inspection/migration.sql).
 -- Stacked on the AI carrier #3811 (9734 ask memory, 9735 semantic index); the one AI system is consumed, no parallel AI.
 --
 -- WHAT. With the visual_inspection feature switch on (ai.config features, default off like every feature) a signed-in
@@ -26,7 +26,7 @@
 --   * Central notifications (notify_emit): ai_visual_draft, ai_visual_decided, ai_visual_escalated.
 --   * job_registry: ai_visual_retention (daily).
 -- No existing role, grant or default changes; every switch defaults off.
--- Lexicographic order: 12233 replays BEFORE 1661 (ai_calls), 9639 (settings_registry) and the
+-- Lexicographic order: 12234 replays BEFORE 1661 (ai_calls), 9639 (settings_registry) and the
 -- later ai_cfg/admin_set_ai_config/ai_call_begin/ai_state/notif_catalogue definers on a fresh
 -- install, so every reference to those objects is guarded here and late-bound in
 -- 9970_ai_visual_late_binding (the 9796/12230 pattern). On an existing install this file
@@ -76,12 +76,12 @@ ALTER TABLE public.ai_visual_inspections ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.ai_visual_inspections FORCE ROW LEVEL SECURITY;
 CREATE POLICY ai_visual_inspections_definer ON public.ai_visual_inspections TO pmis_definer USING (true) WITH CHECK (true);
 
-COMMENT ON TABLE public.ai_visual_inspections IS '12233 (ISDP-09): AI visual-inspection requests and drafts for human review. A draft never accepts a photo or task; a person approves or rejects the draft only. Images are never stored.';
+COMMENT ON TABLE public.ai_visual_inspections IS '12234 (ISDP-09): AI visual-inspection requests and drafts for human review. A draft never accepts a photo or task; a person approves or rejects the draft only. Images are never stored.';
 
 -- The audit rows may name the new feature. Lexicographic migration order runs
--- 12233 before 1661_ai_foundation creates ai_calls on a fresh database, so the
+-- 12234 before 1661_ai_foundation creates ai_calls on a fresh database, so the
 -- foreign key and the feature check are added only when ai_calls already exists
--- (an existing install applying 12233 last); on a fresh database 9937, which
+-- (an existing install applying 12234 last); on a fresh database 9937, which
 -- runs after ai_calls exists, carries visual_inspection in its final check.
 DO $$ BEGIN
   IF to_regclass('public.ai_calls') IS NOT NULL THEN
@@ -234,11 +234,11 @@ END $$;
 
 
 -- ai.visual: the visual-inspection settings (9587 guarded-setting pattern, 9735 semantic shape).
--- The registry row is guarded (12230 pattern): 12233 replays before the registry (9639) on a
+-- The registry row is guarded (12230 pattern): 12234 replays before the registry (9639) on a
 -- fresh install; 9970 declares the key there, and on an existing install this insert runs.
 INSERT INTO settings (key, value, description, updated_at)
 VALUES ('ai.visual', '{"scope_kinds": ["quality_photo", "site", "task", "kcp"], "model": "", "max_images": 4, "max_image_mb": 10, "min_confidence": 0.6, "retention_days": 365, "draft_ttl_days": 30, "daily_cost_cap": 0, "cost_per_call": 0, "cost_unit": "USD", "allow_external": false, "emergency_stop": false, "auto_request_on_photo": false, "notify_reviewers": true, "require_different_reviewer": true, "escalation_hours": 48}'::jsonb,
-        'AI visual inspection (12233, ISDP-09): scope, vision model, image limits, confidence, retention, cost cap, external lock, emergency stop and review rules. Changed only through admin_set_ai_visual.', now())
+        'AI visual inspection (12234, ISDP-09): scope, vision model, image limits, confidence, retention, cost cap, external lock, emergency stop and review rules. Changed only through admin_set_ai_visual.', now())
 ON CONFLICT (key) DO NOTHING;
 
 DO $$
@@ -247,8 +247,8 @@ BEGIN
     EXECUTE $reg$
 INSERT INTO public.settings_registry
   (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
-  ('ai.visual', 'ai', 'object', '{"scope_kinds": ["quality_photo", "site", "task", "kcp"], "model": "", "max_images": 4, "max_image_mb": 10, "min_confidence": 0.6, "retention_days": 365, "draft_ttl_days": 30, "daily_cost_cap": 0, "cost_per_call": 0, "cost_unit": "USD", "allow_external": false, "emergency_stop": false, "auto_request_on_photo": false, "notify_reviewers": true, "require_different_reviewer": true, "escalation_hours": 48}'::jsonb, 'admin_set_ai_visual', '/settings/ai', 'AI visual inspection (migration 12233): the human-first photo review assistant settings.',
-   'settings registry ai visual (12233): key seeded by 12233, declared with its complete seed default', now(), ARRAY['global'], '{"required_keys":["scope_kinds","model","max_images","max_image_mb","min_confidence","retention_days","draft_ttl_days","daily_cost_cap","cost_per_call","cost_unit","allow_external","emergency_stop","auto_request_on_photo","notify_reviewers","require_different_reviewer","escalation_hours"]}'::jsonb, '{"control":"json","section":"ai","label_en":"AI visual inspection","label_ar":"الفحص البصري بالذكاء الاصطناعي","order":102}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"api","route":"/settings/ai/visual","en":"AI visual inspection settings","ar":"إعدادات الفحص البصري"}]'::jsonb)
+  ('ai.visual', 'ai', 'object', '{"scope_kinds": ["quality_photo", "site", "task", "kcp"], "model": "", "max_images": 4, "max_image_mb": 10, "min_confidence": 0.6, "retention_days": 365, "draft_ttl_days": 30, "daily_cost_cap": 0, "cost_per_call": 0, "cost_unit": "USD", "allow_external": false, "emergency_stop": false, "auto_request_on_photo": false, "notify_reviewers": true, "require_different_reviewer": true, "escalation_hours": 48}'::jsonb, 'admin_set_ai_visual', '/settings/ai', 'AI visual inspection (migration 12234): the human-first photo review assistant settings.',
+   'settings registry ai visual (12234): key seeded by 12234, declared with its complete seed default', now(), ARRAY['global'], '{"required_keys":["scope_kinds","model","max_images","max_image_mb","min_confidence","retention_days","draft_ttl_days","daily_cost_cap","cost_per_call","cost_unit","allow_external","emergency_stop","auto_request_on_photo","notify_reviewers","require_different_reviewer","escalation_hours"]}'::jsonb, '{"control":"json","section":"ai","label_en":"AI visual inspection","label_ar":"الفحص البصري بالذكاء الاصطناعي","order":102}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"api","route":"/settings/ai/visual","en":"AI visual inspection settings","ar":"إعدادات الفحص البصري"}]'::jsonb)
 ON CONFLICT (key) DO NOTHING;
     $reg$;
   END IF;
@@ -590,10 +590,10 @@ CREATE TRIGGER ai_visual_photo_queue AFTER INSERT ON public.document_files
   FOR EACH ROW EXECUTE FUNCTION public.ai_visual_photo_queued();
 
 -- Central notification catalogue rows (additive, 2600 pattern): kinds delivered through notify_emit above.
--- The catalogue is NOT wrapped here: lexicographic replay runs 12233 before the later
+-- The catalogue is NOT wrapped here: lexicographic replay runs 12234 before the later
 -- notif_catalogue patchers (9623 and on), which patch its definition in place and would
 -- lose their anchor in a wrapper. 9970_ai_visual_late_binding wraps the final catalogue.
-CREATE OR REPLACE FUNCTION notif_catalogue_extra_12233() RETURNS jsonb
+CREATE OR REPLACE FUNCTION notif_catalogue_extra_12234() RETURNS jsonb
 LANGUAGE sql IMMUTABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
   SELECT jsonb_build_array(
     jsonb_build_object('code', 'ai_visual_draft', 'category', 'ai', 'label_en', 'AI visual draft ready', 'label_ar', 'مسودة فحص بصري جاهزة', 'kind', 'ai_visual_draft',
@@ -650,7 +650,7 @@ DO $$
 DECLARE f text; app_roles text;
 BEGIN
   FOR f IN SELECT proname || '(' || pg_get_function_identity_arguments(oid) || ')' FROM pg_proc WHERE pronamespace = 'public'::regnamespace AND proname IN
-    ('ai_visual_cfg','admin_set_ai_visual','ai_visual_gate','ai_visual_row_json','ai_visual_status','ai_visual_cost_today','ai_visual_request','ai_visual_record_draft','ai_visual_list','ai_visual_get','ai_visual_decide','ai_visual_stats','ai_visual_tick','ai_visual_photo_queued','notif_catalogue_extra_12233') LOOP
+    ('ai_visual_cfg','admin_set_ai_visual','ai_visual_gate','ai_visual_row_json','ai_visual_status','ai_visual_cost_today','ai_visual_request','ai_visual_record_draft','ai_visual_list','ai_visual_get','ai_visual_decide','ai_visual_stats','ai_visual_tick','ai_visual_photo_queued','notif_catalogue_extra_12234') LOOP
     EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_definer', f);

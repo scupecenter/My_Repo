@@ -41,7 +41,7 @@ const decideBody = z.object({
 type ImageIn = z.infer<typeof imageBody>;
 
 /**
- * ISDP-09 (migration 12233): AI visual inspection, human reviewer first. The request door validates
+ * ISDP-09 (migration 12234): AI visual inspection, human reviewer first. The request door validates
  * the relations (quality photo / slot / site / work-order task / KCP code) and the caller's region
  * membership in the database; the model then drafts findings through the one AI door (feature
  * visual_inspection, ai_calls audit, provider locks, daily caps); the draft waits for a person.

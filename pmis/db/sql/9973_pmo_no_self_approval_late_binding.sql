@@ -1,6 +1,6 @@
--- 9972_pmo_no_self_approval_late_binding: repair the no-self-approval decision
+-- 9973_pmo_no_self_approval_late_binding: repair the no-self-approval decision
 -- rights of 12226 (PMO8-20261214-03), lost to lexicographic migration order.
--- Mirror: db/sql/9972_pmo_no_self_approval_late_binding.sql (kept byte-identical).
+-- Mirror: db/sql/9973_pmo_no_self_approval_late_binding.sql (kept byte-identical).
 --
 -- WHY. Migrations apply in lexicographic name order (migration-reservations.md,
 -- 2026-12-14), so 12226 runs BEFORE the four-digit migrations it builds on:
@@ -234,4 +234,4 @@ VALUES ('pmo_no_self_approval_late_binding_applied', 'workflow', NULL,
         jsonb_build_object('items', jsonb_build_array('PMO8-20261214-03'),
           'doors', jsonb_build_array('pmo_governance_route', 'pmo_decision_authority_json', 'pmo_member_level', 'pmo_portfolio_member_save'),
           'viewer_level', 'viewer', 'self_approval_blocked', true),
-        'PMO decision authority with no self-approval and an explicit viewer level, late-bound after 9674/9795 so lexicographic order cannot undo it (migration 9972, repairing 12226).');
+        'PMO decision authority with no self-approval and an explicit viewer level, late-bound after 9674/9795 so lexicographic order cannot undo it (migration 9973, repairing 12226).');

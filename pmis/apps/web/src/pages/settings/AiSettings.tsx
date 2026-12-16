@@ -512,7 +512,7 @@ function AiSemanticSection({ state, enabled }: { state: AiSemanticState | null; 
 const VISUAL_SCOPES = ['quality_photo', 'site', 'task', 'kcp'] as const;
 
 /**
- * 0.15.12233 (migration 12233, ISDP-09): the visual-inspection block of Settings > AI - scope, vision
+ * 0.15.12234 (migration 12234, ISDP-09): the visual-inspection block of Settings > AI - scope, vision
  * model, image limits, confidence, retention, cost cap, external lock, emergency stop and the human
  * review rules. Shown only while the visual_inspection switch is on; saved through its own door.
  */
