@@ -8,7 +8,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Summary
 - Title: Test: diagnostics when the approve-all of a big New sites batch is short (re-land of #541)
 - Base branch: `main`
-- Size: 5 files changed, 72 insertions(+)
+- Size: documents only in this carrier (wave5 restack); the test diagnostics are already on main via the shared `dumpBatchDiagnostics` helper
 - Class: No runtime change beyond strings and docs.
 - Migration: none
 - Contract (`contracts/openapi.yaml`): unchanged
@@ -37,6 +37,6 @@ No separate spec document covers this slice; this note is its spec.
 Code:
 - `HANDOVER.md`
 Tests:
-- `apps/api/test/site-batch-async.test.ts`
+- none added; `apps/api/test/site-batch-async.test.ts` on main already carries the diagnostics
 Docs:
 - `docs/changelog-fragments/2026-12-02-site-batch-diagnostics.md`

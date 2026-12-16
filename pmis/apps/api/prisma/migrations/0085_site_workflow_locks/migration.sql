@@ -553,7 +553,7 @@ BEGIN
         IF diff = '{}'::jsonb THEN
           action := 'unchanged';
         ELSIF hist AND (ti.is_na OR ti.state IN ('na', 'skipped', 'suspended', 'rejected', 'approved')) THEN
-          -- 0085: the historical load keeps what GSDN Workspace holds; the value of the file is not read for this task
+          -- 0085: the historical load keeps what Sham PMIS holds; the value of the file is not read for this task
           w := w || jsonb_build_array(public.imp_task_note(p_cols, tc, 'actual_date', CASE WHEN ti.state = 'approved' THEN 'task_approved' ELSE 'task_not_open' END,
             'The task is ' || ti.state::text || ': the value of the file is not read (the task keeps its current value).'));
           action := 'unchanged'; diff := '{}'::jsonb;
