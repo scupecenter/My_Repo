@@ -300,3 +300,5 @@ export function checkAttachment(
   }
   return errors;
 }
+
+export { SYSTEM_IDENTIFIER, type SystemIdentifier } from './shared/system-identifier';
