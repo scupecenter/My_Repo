@@ -180,11 +180,12 @@ jobs:
           path: owasp-data
           key: owasp-dc-data-${{ github.run_id }}
           restore-keys: owasp-dc-data-
-      - name: Install OWASP Dependency-Check 13.0.0 (checksum-verified)
+      - name: Install OWASP Dependency-Check 13.1.0 (checksum-verified)
         run: |
-          curl -sSfL https://github.com/dependency-check/DependencyCheck/releases/download/v13.0.0/dependency-check-13.0.0-release.zip -o /tmp/dependency-check.zip
-          curl -sSfL https://github.com/dependency-check/DependencyCheck/releases/download/v13.0.0/dependency-check-13.0.0-release.zip.sha256 -o /tmp/dependency-check.zip.sha256
-          (cd /tmp && sha256sum -c dependency-check.zip.sha256)
+          # Upstream publishes no .sha256 asset (only .asc); the digest below is
+          # the release asset sha256 pinned from the GitHub API (S-5).
+          curl -sSfL https://github.com/dependency-check/DependencyCheck/releases/download/v13.1.0/dependency-check-13.1.0-release.zip -o /tmp/dependency-check.zip
+          echo "978733c2db2c55f60638deb2ea35f5dd05873e8417f408493f1e54aa7b4a525d  /tmp/dependency-check.zip" | sha256sum -c -
           unzip -q /tmp/dependency-check.zip -d /tmp
           /tmp/dependency-check/bin/dependency-check.sh --version
       - name: Scan the API and web lockfiles
