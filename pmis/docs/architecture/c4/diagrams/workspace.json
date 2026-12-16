@@ -1,6 +1,6 @@
 {
   "configuration" : { },
-  "description" : "C4 model extracted statically from main 275133388a55c54944156fc66691a3a390e511a3 merged into the quality-tools carrier (2026-12-16); approved for continuous checking. Known problems C4-20261215-01..22 are tracked in the Master; this model describes the actual structure, not the target. Inventory re-measured 2026-12-16 on main 42d3f5063e76 (#3030 merged): 8037 files; ratchet/OWASP/lcov carrier (#4048) adds 3 quality-tool files: 8040 files; container/component counts below are the #3030 counts.",
+  "description" : "C4 model extracted statically from main 275133388a55c54944156fc66691a3a390e511a3 merged into the quality-tools carrier (2026-12-16); approved for continuous checking. Known problems C4-20261215-01..22 are tracked in the Master; this model describes the actual structure, not the target. Inventory re-measured 2026-12-16 merged with main d607851e9413 (#3811 merged): 8062 files; ratchet/OWASP/lcov carrier (#4048) adds 3 quality-tool files: 8065 files; container/component counts below are the main d607851e9413 counts.",
   "documentation" : { },
   "id" : 0,
   "model" : {
@@ -164,7 +164,7 @@
     }, {
       "containers" : [ {
         "components" : [ {
-          "description" : "src/pages (855 files)",
+          "description" : "src/pages (858 files)",
           "documentation" : { },
           "id" : "15",
           "name" : "Pages",
@@ -194,7 +194,7 @@
           "tags" : "Element,Component",
           "technology" : "MSW"
         } ],
-        "description" : "855 page files, 192 API client files, EN/AR RTL; Capacitor shell for Android/iOS",
+        "description" : "858 page files, 192 API client files, EN/AR RTL; Capacitor shell for Android/iOS",
         "documentation" : { },
         "id" : "14",
         "name" : "Web App",
@@ -372,7 +372,7 @@
           "tags" : "Element,Component",
           "technology" : "NestJS"
         }, {
-          "description" : "reports (12) + pmo-reports (6) + bi (12) + dashboard (80) + exports (12) + insights",
+          "description" : "reports (12) + pmo-reports (6) + bi (12) + dashboard (81) + exports (12) + insights",
           "documentation" : { },
           "id" : "29",
           "name" : "Report Center",
@@ -389,7 +389,7 @@
           "tags" : "Element,Component",
           "technology" : "NestJS"
         }, {
-          "description" : "ai (25) + ask (9) + connect-ask (3) + ai-design48 (34) + ai-governance52 + ai-qal22",
+          "description" : "ai (29) + ask (9) + connect-ask (3) + ai-design48 (34) + ai-governance52 + ai-qal22",
           "documentation" : { },
           "id" : "30",
           "name" : "AI / Ask",
@@ -469,7 +469,7 @@
           "tags" : "Element,Component",
           "technology" : "NestJS"
         } ],
-        "description" : "257 controllers, 312 services, 123 module folders, 1 app.module.ts (519 imports)",
+        "description" : "258 controllers, 313 services, 123 module folders, 1 app.module.ts (501 imports)",
         "documentation" : { },
         "id" : "22",
         "name" : "API",
@@ -569,7 +569,7 @@
         "tags" : "Element,Container",
         "technology" : "NestJS"
       }, {
-        "description" : "PostgreSQL 16, RLS, definer functions, audit; 231 Prisma models, 35 enums; 925 migrations + 924 numbered db/sql mirrors",
+        "description" : "PostgreSQL 16, RLS, definer functions, audit; 231 Prisma models, 35 enums; 929 migrations + 928 numbered db/sql mirrors",
         "documentation" : { },
         "id" : "37",
         "name" : "Database",
@@ -589,7 +589,7 @@
         "tags" : "Element,Container,Database",
         "technology" : "S3 / MinIO"
       }, {
-        "description" : "pmis/contracts/openapi.yaml: 1835 paths, 2310 operations, 4.97 MB",
+        "description" : "pmis/contracts/openapi.yaml: 1842 paths, 2318 operations, 4.99 MB",
         "documentation" : { },
         "id" : "39",
         "name" : "OpenAPI Contract",
