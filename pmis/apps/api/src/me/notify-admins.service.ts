@@ -10,7 +10,7 @@ import { DbService } from '../db/db.service';
 const bodySchema = z.object({ message: z.string().max(500).optional() }).strict();
 
 /** A burst guard in front of the database cooldown (the database decides: me_notify_admins and the setting notify_admins.cooldown_minutes). */
-export const NOTIFY_ADMINS_BURST = 5;
+const NOTIFY_ADMINS_BURST = 5;
 
 /**
  * POST /me/notify-admins (0143, contract notifyAdmins): a signed-in user, typically "Pending assignment", asks the System Admins for an assignment.
