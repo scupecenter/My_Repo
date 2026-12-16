@@ -15,6 +15,7 @@ import { FilterCatalogService } from '../views/filter-catalog.service';
 import { TaskViewService, type UserRefDto } from '../workflow/task-view.service';
 import { formData, renderForm } from './render';
 import { checkTemplate, sanitizeHtml } from './sanitize';
+import { guardHtmlTemplateFile, guardHtmlText } from '../documents/file-guard';
 
 export const ARCHIVE_SCREEN = 'library-archive';
 const STATUSES = ['due', 'generated', 'signed_uploaded', 'in_review', 'approved', 'rejected', 'superseded'] as const;
@@ -252,10 +253,11 @@ export class LibraryMenuService {
   /** POST /library/form-templates (multipart): the HTML file and the fields of the form; the database checks them (closed body, field errors). */
   async saveTemplateUpload(file: { buffer: Buffer; originalname: string } | undefined, body: Record<string, unknown> | undefined) {
     if (!file) throw problems.validation([{ path: '/file', code: 'required', message: 'Send the HTML template as the multipart field "file".' }]);
-    const html = file.buffer.toString('utf8');
-    if (html.includes('\u0000') || !/\.(html?|htm)$/i.test(file.originalname || '')) {
-      throw problems.validation([{ path: '/file', code: 'invalid', message: 'An HTML file (.html), UTF-8 text.' }]);
-    }
+    // Type and encoding first (file protection item 2): really HTML, strictly UTF-8, one consistent
+    // declared charset, before the sanitiser allow-list in saveTemplate.
+    const guarded = guardHtmlTemplateFile(file.buffer, file.originalname || '');
+    if (!guarded.ok) throw problems.validation([{ path: '/file', code: 'invalid', message: guarded.message }]);
+    const html = guarded.value.html;
     const raw: Record<string, unknown> = { ...(body ?? {}), html };
     if (typeof raw.bindings === 'string') {
       try { raw.bindings = JSON.parse(raw.bindings); } catch { throw problems.validation([{ path: '/bindings', code: 'invalid', message: 'JSON object of name to data path.' }]); }
@@ -270,6 +272,8 @@ export class LibraryMenuService {
     if (reason !== undefined && typeof reason !== 'string') throw problems.validation([{ path: '/reason', code: 'invalid', message: 'The reason is text.' }]);
     // the allow-list of sanitize.ts first (the database repeats a deny-list as defence in depth): anything it would remove refuses the template
     if (typeof rest.html === 'string') {
+      const guarded = guardHtmlText(rest.html);
+      if (!guarded.ok) throw problems.validation([{ path: '/html', code: 'invalid', message: guarded.message }]);
       const bad = checkTemplate(rest.html);
       if (bad.length) {
         throw problems.validation([{ path: '/html', code: 'unsafe_html', message: `Not allowed in a form: ${bad.slice(0, 20).join(', ')}.` }],
