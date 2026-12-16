@@ -34,7 +34,7 @@ export function WikiPagesSettings() {
         <h2 className="flex items-center gap-2 font-bold"><BookOpenText size={16} aria-hidden />{t('wiki.settings_title')}</h2>
         <p className="text-sm text-mute">{t('wiki.settings_note')}</p>
       </div>
-      <label className="flex items-start gap-2 text-sm">
+      <label aria-label={t('wiki.enabled')} className="flex items-start gap-2 text-sm">
         <input type="checkbox" className="mt-1" data-testid="wiki-enabled" disabled={ro} checked={v.enabled} onChange={(e) => patch({ enabled: e.target.checked })} />
         <span><span className="font-semibold">{t('wiki.enabled')}</span><span className="block text-xs text-mute">{t('wiki.enabled_note')}</span></span>
       </label>
