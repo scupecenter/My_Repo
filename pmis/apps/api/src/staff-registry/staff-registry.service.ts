@@ -15,6 +15,7 @@ import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { importMaxRows, type UploadedFile } from '../templates/upload.interceptor';
 import { guardXlsx, normalizeSpreadsheetPrefixes } from '../templates/xlsx-guard';
+import { verifyTemplateIdentity } from '../imports/excel-identity';
 
 type Json = Record<string, unknown>;
 
@@ -350,6 +351,8 @@ export class StaffRegistryService {
     if (!tplSheet) return reject('tpl_missing', 'This file is not an approved template: the hidden _tpl sheet is missing. Download TPL-STAFF from the staff registry.');
     const kv = new Map<string, string>();
     tplSheet.eachRow((row) => { const k = cellText(row.getCell(1)); if (k) kv.set(k, cellText(row.getCell(2)) ?? ''); });
+    const identity = verifyTemplateIdentity(kv, wb.worksheets.map((w) => w.name));
+    if (identity.status === 'invalid' || identity.status === 'missing') return reject('identity_signature_invalid', identity.detail);
     if (kv.get('template_id') !== 'TPL-STAFF') return reject('wrong_template', 'This file is not the TPL-STAFF template.');
     if (kv.get('version') !== '1') return reject('outdated_version', 'This file was made from a retired TPL-STAFF version. Download the template again.');
     const data = wb.worksheets.find((w) => w.name === 'Data') ?? wb.worksheets.find((w) => w.name !== '_tpl' && w.name !== 'Instructions');

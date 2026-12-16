@@ -129,3 +129,59 @@ describe('a real ExcelJS-issued workbook', () => {
     expect(guardXlsx('t.xlsx', Buffer.from(await wb.xlsx.writeBuffer()))).toEqual({ ok: true });
   });
 });
+
+import { signTemplateIdentity, verifyTemplateIdentity, type TemplateIdentity } from '../src/imports/excel-identity';
+import { applyExcelSecuritySettings, resetExcelSecuritySettings } from '../src/imports/excel-security';
+
+describe('signed template identity (item 4)', () => {
+  const identity: TemplateIdentity = {
+    template_id: 'TPL-SITES', version: 3, kind: 'register', project_scope: 'sites', source: 'template_engine',
+    header_checksum: 'abc123', field_set_hash: 'def456', sheets: ['Data', 'Instructions', '_lists', '_tpl'],
+    parts: [], issued_by: 'E100', issued_at: '2026-12-16T08:00:00.000Z', prefilled: false,
+  };
+  const kvOf = (id: TemplateIdentity): Map<string, string> => new Map<string, string>([
+    ['template_id', id.template_id], ['version', String(id.version)], ['kind', id.kind],
+    ['register_key', id.project_scope], ['header_checksum', id.header_checksum],
+    ['field_set_hash', id.field_set_hash], ['issued_by', id.issued_by], ['issued_at', id.issued_at],
+    ['prefilled', id.prefilled ? 'yes' : 'no'], ...signTemplateIdentity(id),
+  ]);
+
+  it('signs and verifies; tampering with version, sheets or checksum breaks it', () => {
+    process.env.SHAM_CONTEXT_KEY = 'a'.repeat(64);
+    try {
+      const kv = kvOf(identity);
+      expect(verifyTemplateIdentity(kv, identity.sheets).status).toBe('valid');
+      const tamperedVersion = new Map(kv); tamperedVersion.set('version', '4');
+      expect(verifyTemplateIdentity(tamperedVersion, identity.sheets).status).toBe('invalid');
+      expect(verifyTemplateIdentity(kv, [...identity.sheets, 'Extra']).status).toBe('invalid');
+      const tamperedSum = new Map(kv); tamperedSum.set('header_checksum', 'zzz');
+      expect(verifyTemplateIdentity(tamperedSum, identity.sheets).status).toBe('invalid');
+      const forged = new Map(kv); forged.set('identity_signature', 'v1.000000000000.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA');
+      expect(verifyTemplateIdentity(forged, identity.sheets).status).toBe('invalid');
+    } finally { delete process.env.SHAM_CONTEXT_KEY; }
+  });
+
+  it('unsigned legacy templates follow the settings; a required signature refuses them', () => {
+    const kv = new Map<string, string>([['template_id', 'TPL-SITES'], ['version', '3']]);
+    expect(verifyTemplateIdentity(kv, ['Data']).status).toBe('legacy_unsigned');
+    applyExcelSecuritySettings({ require_signed_template: true });
+    try {
+      expect(verifyTemplateIdentity(kv, ['Data']).status).toBe('missing');
+    } finally { resetExcelSecuritySettings(); }
+  });
+
+  it('an old key still verifies after rotation to a dedicated key', () => {
+    process.env.SHAM_CONTEXT_KEY = 'b'.repeat(64);
+    try {
+      const kv = kvOf(identity); // signed with the derived key
+      process.env.SHAM_EXCEL_SIGNING_KEY = 'dedicated-signing-secret-0123456789';
+      expect(verifyTemplateIdentity(kv, identity.sheets).status).toBe('valid');
+      const fresh = kvOf(identity); // signed with the dedicated key
+      expect(fresh.get('identity_key_id')).not.toBe(kv.get('identity_key_id'));
+      expect(verifyTemplateIdentity(fresh, identity.sheets).status).toBe('valid');
+    } finally {
+      delete process.env.SHAM_CONTEXT_KEY;
+      delete process.env.SHAM_EXCEL_SIGNING_KEY;
+    }
+  });
+});

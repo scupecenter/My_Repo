@@ -12,6 +12,7 @@ import { SitesService } from '../sites/sites.service';
 import { writeStructureSheet, type StructureField } from './structure-sheet';
 import { limit } from '../ops/ops-limits';
 import { columnToFieldDef, type TemplateDef } from '../template-engine/template-engine';
+import { signTemplateIdentity } from '../imports/excel-identity';
 
 /** One column of a template (the JSON that tpl_columns() stores with every version). */
 export interface TplColumn {
@@ -802,6 +803,22 @@ export class TemplatesService {
       ['issued_at', meta.issuedAt.toISOString()],
       ['prefilled', meta.prefill ? 'yes' : 'no'],
       ...extraKv,
+      // Item 4: the cryptographic identity — an HMAC over template/project scope/source/version,
+      // checksums and the exact sheet set, verified by the import engine before any row is read.
+      ...signTemplateIdentity({
+        template_id: t.template_id,
+        version: t.current_version,
+        kind: t.kind,
+        project_scope: t.register_key ?? t.stream_code ?? t.module_key ?? '',
+        source: 'template_engine',
+        header_checksum: t.header_checksum,
+        field_set_hash: t.field_set_hash ?? '',
+        sheets: wb.worksheets.map((w) => w.name),
+        parts: extraKv.filter(([k]) => k.startsWith('part:')).map(([k, v]) => `${k.slice(5)}=${v}`),
+        issued_by: meta.employeeId ?? '',
+        issued_at: meta.issuedAt.toISOString(),
+        prefilled: meta.prefill,
+      }),
     ];
     kv.forEach(([k, v], i) => { tpl.getCell(i + 1, 1).value = k; tpl.getCell(i + 1, 2).value = v; });
     tpl.state = 'veryHidden';

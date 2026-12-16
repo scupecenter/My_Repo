@@ -22,10 +22,11 @@ import { DATA_SHEET, LISTS_SHEET, MASTER_INFO_PREFILLED, STREAM_INFO_PREFILLED, 
 import { UploadedFile, importMaxRows } from './upload.interceptor';
 import { explainUnreadable, normalizeSpreadsheetPrefixes } from './xlsx-guard';
 import { openWorkbook } from '../imports/import-runner';
+import { verifyTemplateIdentity } from '../imports/excel-identity';
 
 export type RejectReason =
   | 'size_or_rows_exceeded' | 'tpl_missing' | 'template_unknown_or_inactive' | 'outdated_version' | 'wrong_template' | 'checksum_mismatch' | 'import_not_allowed'
-  | 'not_xlsx' | 'macros_not_allowed' | 'tpl_invalid';
+  | 'not_xlsx' | 'macros_not_allowed' | 'tpl_invalid' | 'identity_signature_invalid';
 
 /** 0083: an upload is staged in the background above this many times imports.async_rows data rows (default 4 x 50 = 200). */
 export const UPLOAD_ASYNC_FACTOR = 4;
@@ -203,6 +204,12 @@ export class ImportService {
       const k = this.text(row.getCell(1));
       if (k) kv.set(k, this.text(row.getCell(2)) ?? '');
     });
+    // Item 4: verify the signed identity (template/project scope/source/version/sheet set) first.
+    const identity = verifyTemplateIdentity(kv, wb.worksheets.map((w) => w.name));
+    if (identity.status === 'invalid' || identity.status === 'missing') {
+      return this.reject(auth, requestId, 'identity_signature_invalid', identity.detail, { ...ctx, identity_status: identity.status, identity_key_id: identity.key_id ?? null });
+    }
+    Object.assign(ctx, { identity_status: identity.status });
     const templateId = kv.get('template_id') ?? '';
     const versionText = kv.get('version') ?? '';
     if (!/^TPL-[A-Z0-9_-]{2,40}$/.test(templateId) || !/^[0-9]{1,6}$/.test(versionText)) {

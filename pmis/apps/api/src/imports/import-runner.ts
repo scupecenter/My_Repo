@@ -6,7 +6,8 @@ import { problems, ProblemException } from '../common/problem';
 import type { DbService } from '../db/db.service';
 import { DATA_SHEET, TPL_SHEET } from '../templates/templates.service';
 import { importMaxRows, type UploadedFile } from '../templates/upload.interceptor';
-import { guardXlsx } from '../templates/xlsx-guard';
+import { guardXlsx } from './xlsx-guard';
+import { verifyTemplateIdentity } from './excel-identity';
 
 /**
  * U-08: one runner for the importers that take one of the approved templates. Each importer is an ImportProfile (what is different about it); the runner
@@ -132,6 +133,11 @@ export async function runTemplateImport<Row, Out, Ctx = undefined>(deps: ImportR
     const k = text(row.getCell(1));
     if (k) kv.set(k, text(row.getCell(2)));
   });
+  // Item 4: the signed identity is verified before the template id is trusted or any row is read.
+  const identity = verifyTemplateIdentity(kv, wb.worksheets.map((w) => w.name));
+  if (identity.status === 'invalid' || identity.status === 'missing') {
+    return reject('identity_signature_invalid', identity.detail, { identity_status: identity.status, identity_key_id: identity.key_id ?? null });
+  }
   const templateId = (kv.get('template_id') ?? '').slice(0, 60);
   const versionText = (kv.get('version') ?? '').slice(0, 12);
   if (!profile.accepts(templateId) || !/^[0-9]{1,6}$/.test(versionText)) return reject('wrong_template', profile.messages.wrongTemplate(templateId), { template_id: templateId });
