@@ -14,6 +14,21 @@ const ALLOW = new Set([
   'bifeed.guide_excel_t',
   'bifeed.guide_excel',
   'mailbox.provider_graph',
+  // Connect Mobile (9732): provider labels for the external channels; the external systems keep their own names, these are not our product naming.
+  'cmset.f.connect.whatsappEnabled',
+  'cmset.f.connect.telegramEnabled',
+  // Notification matrix (9623): channel labels for the external systems; they keep their own names.
+  'np.ch_whatsapp',
+  'np.ch_telegram',
+  'np.ch_chat',
+  'np.matrix_channels_note',
+  'np.matrix_chat_note',
+  // N-063 channels (4038/9651/9652): provider labels and functional how-to for the external
+  // messenger channels; the external systems keep their own names, not our product naming.
+  'outbound.whatsapp_template_note',
+  'npp.note',
+  'sms.provider_twilio',
+  'sms.provider_vonage',
 ]);
 const walk = (o: unknown, path: string, out: string[]) => {
   if (typeof o === 'string') { if (NAMES.test(o) && !ALLOW.has(path.replace(/^(en|ar)\./, ''))) out.push(`${path}: ${o.slice(0, 80)}`); }
