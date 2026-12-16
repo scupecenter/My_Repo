@@ -141,6 +141,7 @@ import { MotionSettings } from './MotionSettings';
 import { AlertRules } from './AlertRules';
 import { WarrantyDefaultMonths } from './WarrantyDefaultMonths';
 import { DraftRegion } from '@/components/DraftRegion';
+import { motionReduced } from '@/lib/motion';
 import { WeatherSettings } from './WeatherSettings';
 import { LinkTriggers } from './LinkTriggers';
 import { AutomationCentre } from './AutomationCentre';
@@ -261,6 +262,28 @@ function RequireSecurity({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
+/** Settings anchors: follows a `#anchor` in the URL to the element that carries it. The element may render after its data loads, so the scroll is retried on animation frames until it is found or about a second passes. An unknown hash scrolls nowhere. */
+function useSettingsHashScroll() {
+  const { pathname, hash } = useLocation();
+  useEffect(() => {
+    if (!hash) return;
+    const id = hash.slice(1);
+    let frames = 0;
+    let raf = 0;
+    const tick = () => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.scrollIntoView({ block: 'start', behavior: motionReduced() ? 'auto' : 'smooth' });
+        return;
+      }
+      frames += 1;
+      if (frames < 60) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [pathname, hash]);
+}
+
 /** Basic or Advanced Settings (N-051): a personal choice (ui_prefs.settings_mode). Basic hides the tabs marked `advanced`; the link shows them again. */
 function useSettingsMode() {
   const q = useMyProfile();
@@ -277,6 +300,7 @@ function useSettingsMode() {
 
 function Layout() {
   const { t } = useTranslation();
+  useSettingsHashScroll();
   // Client identity (Settings > Identity, ui.product_name) captions the shell; the value itself is never changed here.
   const productName = useProductNameText();
   const secVisible = useSecurityVisible();
@@ -392,7 +416,7 @@ function SettingsIndex() {
       {(mode === 'basic' ? SETTINGS_TABS.filter((x) => !x.advanced) : SETTINGS_TABS).filter((tab) => tab.key !== 'security' || secVisible).map((tab) => {
         const sections = tab.sections.filter((s) => !s.adminOnly || me.data?.is_system_admin);
         return (
-          <div key={tab.key} className="card space-y-2 p-4" data-testid={`settings-index-${tab.key}`}>
+          <div key={tab.key} id={`settings-index-${tab.key}`} className="card space-y-2 p-4" data-testid={`settings-index-${tab.key}`}>
             <h2 className="font-bold"><NavLink to={`/admin/settings/${tab.key}`} className="hover:underline">{t(`settings.tab_${tab.key}`)}</NavLink></h2>
             <p className="text-xs text-mute">{t(`settings.index_${tab.key}`)}</p>
             {sections.length > 0 && (
