@@ -1,7 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { Api, loggedIn, makeAdmin, makeUser, startApp, superDb, TestUser } from './helpers';
+import { Api, loggedIn, makeAdmin, makeUser, startApp, superDbFor, TestUser } from './helpers';
 
 // Pins (migration 8069, contract 0.15.9864; design docs/spec/connect-pins.md): message pins (the thread's Pinned panel) and
 // private thread pins behind the connect.features.pins switch - the channel-pinners rule, the caps that refuse (never
@@ -12,8 +12,8 @@ let app: NestExpressApplication;
 let db: Pg;
 
 beforeAll(async () => {
-  app = await startApp();
-  db = await superDb();
+  app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_CPIN as string });
+  db = await superDbFor('CPIN');
 });
 afterAll(async () => {
   await app.close();

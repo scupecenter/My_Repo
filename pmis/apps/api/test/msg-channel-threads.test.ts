@@ -1,7 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { Api, loggedIn, makeAdmin, makeUser, startApp, superDb, TestUser } from './helpers';
+import { Api, loggedIn, makeAdmin, makeUser, startApp, superDbFor, TestUser } from './helpers';
 
 // Channel threads (migration 8071, contract 0.15.9866; design docs/spec/connect-channel-threads.md): a side thread on a channel
 // flow message behind the connect.features.channel_threads switch - OFF by default, the three auto-follow switches ship on.
@@ -13,8 +13,8 @@ let app: NestExpressApplication;
 let db: Pg;
 
 beforeAll(async () => {
-  app = await startApp();
-  db = await superDb();
+  app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_CCTH as string });
+  db = await superDbFor('CCTH');
 });
 afterAll(async () => {
   await app.close();

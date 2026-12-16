@@ -1,3 +1,10 @@
 {
-  "register_records": { "total": 49, "insert": 31, "update": 43, "data_save": 32, "delete": 1, "max_save_trigger_ms": 250 }
+  "register_records": {
+    "data_save": 38,
+    "insert": 37,
+    "delete": 3,
+    "update": 49,
+    "total": 56,
+    "max_save_trigger_ms": 250
+  }
 }

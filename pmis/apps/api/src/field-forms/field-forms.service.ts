@@ -8,6 +8,7 @@ import { parseIfMatch } from '../common/etag';
 import { problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
+import { fieldFormToTemplateDef, validateAnswers } from '../template-engine/template-engine';
 
 const code = z.string().regex(/^[a-z0-9_]{2,30}$/);
 const fieldDef = z.object({
@@ -27,29 +28,15 @@ const submitBody = z.object({
   captured_at: z.string().datetime({ offset: true }),
 }).strict();
 
-export interface FieldFormField { key: string; label_en: string; label_ar: string; type: 'text' | 'longtext' | 'number' | 'yesno' | 'choice'; required: boolean; options: string[] }
+interface FieldFormField { key: string; label_en: string; label_ar: string; type: 'text' | 'longtext' | 'number' | 'yesno' | 'choice'; required: boolean; options: string[] }
 export interface FieldForm { code: string; name_en: string; name_ar: string; enabled: boolean; signature: boolean; fields: FieldFormField[] }
 export interface FieldFormsDto {
   forms: FieldForm[]; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null; version: number; can_edit: boolean;
 }
 
-/** The answers against the form kind: every key is a field of the kind, required ones are filled, a value has the type of its field. Returns the error list (empty = fine). */
+/** The answers against the form kind, through the one template/form engine (migration 10900): every key is a field of the kind, required ones are filled, a value has the type of its field. Returns the error list (empty = fine), with the same wording as before. */
 export function checkAnswers(form: FieldForm, answers: Record<string, unknown>): { path: string; code: string; message: string }[] {
-  const errs: { path: string; code: string; message: string }[] = [];
-  const keys = new Set(form.fields.map((f) => f.key));
-  for (const k of Object.keys(answers)) if (!keys.has(k)) errs.push({ path: `/answers/${k}`, code: 'unknown_field', message: 'Not a field of this form.' });
-  for (const f of form.fields) {
-    const v = answers[f.key];
-    const empty = v === undefined || v === null || (typeof v === 'string' && v.trim() === '');
-    if (empty) { if (f.required) errs.push({ path: `/answers/${f.key}`, code: 'required', message: 'Required.' }); continue; }
-    const bad = (m: string) => errs.push({ path: `/answers/${f.key}`, code: 'invalid', message: m });
-    if (f.type === 'text') { if (typeof v !== 'string' || v.length > 200) bad('Text up to 200 characters.'); }
-    else if (f.type === 'longtext') { if (typeof v !== 'string' || v.length > 4000) bad('Text up to 4000 characters.'); }
-    else if (f.type === 'number') { if (typeof v !== 'number' || !Number.isFinite(v) || Math.abs(v) > 1e12) bad('A number.'); }
-    else if (f.type === 'yesno') { if (typeof v !== 'boolean') bad('Yes or no.'); }
-    else if (typeof v !== 'string' || !f.options.includes(v)) bad('One of the listed options.');
-  }
-  return errs;
+  return validateAnswers(fieldFormToTemplateDef(form).fields, answers);
 }
 
 /**

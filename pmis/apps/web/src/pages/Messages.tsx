@@ -1,4 +1,4 @@
-import { Archive, ArchiveRestore, ArrowLeft, Bell, BellOff, ExternalLink, Forward, Globe, Hash, Link2, LogOut, MessagesSquare, Mic, Paperclip, Pencil, Pin, PinOff, Send, SmilePlus, Square, SquarePen, Trash2, UserPlus, UserMinus, Users, X } from 'lucide-react';
+import { Archive, ArchiveRestore, ArrowLeft, Bell, BellOff, ExternalLink, Forward, Globe, Hash, Link2, LogOut, MessagesSquare, Mic, ListPlus, Paperclip, Pencil, Pin, PinOff, Send, SmilePlus, Square, SquarePen, Trash2, UserPlus, UserMinus, Users, X } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -8,8 +8,10 @@ import { useMe, useSession } from '@/api/hooks';
 import { downloadFile } from '@/api/client';
 import {
   downloadChatAttachment, useArchiveChannel, useChannelAddMember, useChannelRemoveMember, useChannelsFeatures, useDeleteMessage, useEditMessage, useForwardMessage, useLeaveChannel, useMarkRead, useMessageContacts, useMessageFeatures, useMessageSearch, useChannelThreadRoots, useChannelThreadsFeatures, useFollowThread, usePinMessage, usePinsFeatures, usePinThread, useStartChannelThread, useReactionsFeatures, useReactToMessage, useRemoveReaction, useMessageThreads, useRenameChannel, useReply, useSetThreadPrefs, useStartChannel, useStartThread, useThread, useUploadAttachment, useUploadChatAttachment,
-  useConnectSearchFeatures, type ConnectSearchFilters, type MessageExtras, useDraftFeatures, useExternalFeatures, useExternalGuests, useHideLinkPreview, useInviteExternal, useLinkPreviewFeatures, usePresenceFeatures, usePutDraft, useRemoveExternalGuest, useRevokeExternalInvite } from '@/api/msg';
+  useConnectSearchFeatures, type ConnectSearchFilters, type MessageExtras, useDraftFeatures, useExternalFeatures, useExternalGuests, useHideLinkPreview, useInviteExternal, useLinkPreviewFeatures, usePresenceFeatures, usePutDraft, useRemoveExternalGuest, useRevokeExternalInvite, useLinkTaskProposal, useProposeTask, useTaskProposals, useWithdrawTaskProposal,} from '@/api/msg';
 import { LinkPreviewCards } from '@/components/LinkPreviewCard';
+import { ChatAsk } from '@/components/ChatAsk';
+import { normalizeAskExperience, useAskFeatures, useConnectAskFeatures } from '@/api/ask';
 import { extractPreviewUrls, normalizePreviewUrl, previewDomain, previewUrlHash } from '@/lib/linkPreview';
 import { useSites } from '@/api/sites';
 import { useRegisterDefs } from '@/api/registers';
@@ -22,6 +24,7 @@ import { PresenceDot } from '@/components/PresenceDot';
 import { PersonTag } from '@/components/PersonTag';
 import { fmtDateTime, fmtTime } from '@/lib/time';
 import { LoadingSkeleton } from '@/components/States';
+import { mobileSkeleton } from '@/lib/mobilePerf';
 import { insertMention, mentionQuery, splitMentions as splitTokenMentions } from '@/lib/x';
 import { applyMention, dedupeTargets, matchMentions, mentionQuery as mentionQueryAt, splitMentions as splitNameMentions, type MentionTarget } from '@/lib/mentions';
 
@@ -359,6 +362,9 @@ function Bubble({ m, testid, label, meId, threadId, features, targets, onForward
   const { t, i18n } = useTranslation();
   const edit = useEditMessage(threadId);
   const del = useDeleteMessage(threadId);
+  const propose = useProposeTask(threadId);
+  const [proposing, setProposing] = useState(false);
+  const [proposalTitle, setProposalTitle] = useState('');
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(m.body);
   const [forwarding, setForwarding] = useState(false);
@@ -411,6 +417,7 @@ function Bubble({ m, testid, label, meId, threadId, features, targets, onForward
             disabled={pin.isPending} onClick={() => pin.mutate({ id: m.id, on: m.pinned !== true })}>{m.pinned ? <PinOff size={12} /> : <Pin size={12} />}</button>}
           {canThread && <button type="button" className="btn px-1.5 py-0.5" data-testid={`${testid}-thread`} aria-label={t(cthMark ? 'cth.open_thread' : 'cth.start_thread')} title={t(cthMark ? 'cth.open_thread' : 'cth.start_thread')}
             onClick={() => onThreadOpen?.(m.id, cthMark?.thread_id ?? null)}><MessagesSquare size={12} /></button>}
+          {!m.deleted && <button type="button" className="btn px-1.5 py-0.5" data-testid={`${testid}-propose-task`} aria-label={t('messages.propose_task')} onClick={() => { setProposing(true); setProposalTitle(m.body.trim().slice(0, 200)); }}><ListPlus size={12} /></button>}
         </span>
       </header>
       {m.deleted ? (
@@ -486,6 +493,18 @@ function Bubble({ m, testid, label, meId, threadId, features, targets, onForward
       )}
       {seenAt && <p className="mt-1 text-end text-xs text-mute" data-testid="thread-seen">{t('messages.seen', { when: fmtTime(seenAt, i18n.language) })}</p>}
       {forwarding && <ForwardDialog messageId={m.id} onClose={() => setForwarding(false)} onDone={onForwarded} />}
+      {proposing && (
+        <div className="mt-2 space-y-1 rounded-md border border-line p-2" data-testid={`${testid}-propose-dialog`}>
+          <label className="block text-xs font-semibold">{t('messages.propose_task_title')}
+            <input className="input mt-1 w-full font-normal" data-testid={`${testid}-propose-title`} maxLength={200} value={proposalTitle} onChange={(e) => setProposalTitle(e.target.value)} /></label>
+          {propose.isError && <p role="alert" className="text-xs text-lateInk" data-testid={`${testid}-propose-error`}>{errText(propose.error, t)}</p>}
+          <div className="flex justify-end gap-2">
+            <button type="button" className="btn px-2 py-0.5 text-xs" data-testid={`${testid}-propose-cancel`} onClick={() => setProposing(false)}>{t('common.cancel')}</button>
+            <button type="button" className="btn btn-accent px-2 py-0.5 text-xs" data-testid={`${testid}-propose-save`} disabled={!proposalTitle.trim() || propose.isPending}
+              onClick={() => propose.mutate({ id: m.id, title: proposalTitle.trim() }, { onSuccess: () => setProposing(false) })}>{t('messages.propose_task_save')}</button>
+          </div>
+        </div>
+      )}
     </article>
   );
 }
@@ -595,7 +614,7 @@ function NewChannelDialog({ onClose }: { onClose: () => void }) {
       <label className="block text-sm font-semibold">{t('messages.body')}<textarea className="input mt-1 min-h-28 font-normal" data-testid="new-channel-body" maxLength={BODY_MAX} value={body} onChange={(e) => setBody(e.target.value)} /></label>
       {open && <ComposerExtras extras={extras} setExtras={setExtras} testid="new-channel" features={features.data} />}
       {extFx.data?.enabled === true && (
-        <label className="flex items-start gap-2 text-sm">
+        <label aria-label={t('ext.create')} className="flex items-start gap-2 text-sm">
           <input type="checkbox" className="mt-1" data-testid="new-channel-external" checked={external} onChange={(e) => setExternal(e.target.checked)} />
           <span><span className="font-semibold">{t('ext.create')}</span><span className="block text-xs text-mute">{t('ext.create_note')}</span></span>
         </label>)}
@@ -710,7 +729,7 @@ function ThreadPanel({ id, features, meId, targets, onClose }: { id: string; fea
   };
   return (
     <aside ref={ref} tabIndex={-1} role="complementary" aria-label={t('cth.panel')} data-testid="cth-panel"
-      className="card space-y-2 border-accent p-3 outline-none focus:ring-2 focus:ring-accent"
+      className="card space-y-2 border-accent p-3 outline-hidden focus:ring-2 focus:ring-accent"
       onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } }}>
       <div className="flex items-center gap-2">
         <h3 className="flex items-center gap-1 text-sm font-bold"><MessagesSquare size={12} aria-hidden />{t('cth.panel')}</h3>
@@ -740,6 +759,47 @@ function ThreadPanel({ id, features, meId, targets, onClose }: { id: string; fea
         </>
       )}
     </aside>
+  );
+}
+
+// MSG-1 GAP-3 (2895): the task proposals of a thread - propose from a message, withdraw (the proposer), link an existing task (a member).
+function TaskProposalsBar({ threadId, meId }: { threadId: string; meId: string }) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const proposals = useTaskProposals(threadId, open);
+  const withdraw = useWithdrawTaskProposal(threadId);
+  const link = useLinkTaskProposal(threadId);
+  const [taskId, setTaskId] = useState<Record<string, string>>({});
+  const rows = proposals.data ?? [];
+  return (
+    <div>
+      <button type="button" className="btn px-2 py-0.5 text-xs" data-testid="task-proposals-toggle" aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}>
+        <ListPlus size={12} aria-hidden />{t('messages.task_proposals', { count: rows.length })}</button>
+      {open && (
+        <div className="mt-1 space-y-1 rounded border border-line p-2" data-testid="task-proposals-panel">
+          {rows.length === 0 && <p className="text-xs text-mute" data-testid="task-proposals-empty">{t('messages.task_proposals_empty')}</p>}
+          {rows.map((r) => (
+            <div key={r.id} className="flex flex-wrap items-center gap-2 text-sm" data-testid={`task-proposal-${r.id}`}>
+              <span className="font-semibold" dir="auto">{r.title}</span>
+              <span className="chip bg-card2 text-mute" data-testid={`task-proposal-status-${r.id}`}>{t(`messages.proposal_status_${r.status}`)}</span>
+              {r.status === 'pending' && r.proposed_by === meId && (
+                <button type="button" className="btn-ghost text-xs" data-testid={`proposal-withdraw-${r.id}`} disabled={withdraw.isPending}
+                  onClick={() => withdraw.mutate(r.id)}>{t('messages.proposal_withdraw')}</button>)}
+              {r.status === 'pending' && (
+                <span className="ms-auto inline-flex items-center gap-1">
+                  <input className="input w-40 px-1 py-0.5 text-xs" placeholder={t('messages.proposal_task_id_ph')} data-testid={`proposal-task-input-${r.id}`}
+                    value={taskId[r.id] ?? ''} onChange={(e) => setTaskId({ ...taskId, [r.id]: e.target.value })} />
+                  <button type="button" className="btn-ghost text-xs" data-testid={`proposal-link-${r.id}`} disabled={link.isPending || !(taskId[r.id] ?? '').trim()}
+                    onClick={() => link.mutate({ id: r.id, task_id: (taskId[r.id] ?? '').trim() })}>{t('messages.proposal_link')}</button>
+                </span>
+              )}
+              {r.status === 'linked' && r.task_id && <span className="text-xs text-mute" data-testid={`proposal-task-${r.id}`}>{r.task_id}</span>}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -778,6 +838,12 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
   // and syncs on the next save or reconnect; last write wins. An archived or muted thread keeps its draft read-only
   // (the door refuses), so the autosave does not even try there.
   const draftsFx = useDraftFeatures();
+  // Ask in chat is live only while Ask + the Connect surface + the Connect Ask switch are all on;
+  // otherwise "/ask ..." is an ordinary message and no text is swallowed.
+  const askFx = useAskFeatures();
+  const connectAskFx = useConnectAskFeatures();
+  const chatAskOn = askFx.data?.enabled === true && connectAskFx.data?.enabled === true
+    && normalizeAskExperience((askFx.data as { experience?: Parameters<typeof normalizeAskExperience>[0] } | undefined)?.experience).connect;
   const putDraft = usePutDraft(id);
   const putDraftRef = useRef(putDraft.mutate);
   useEffect(() => { putDraftRef.current = putDraft.mutate; });
@@ -842,7 +908,7 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
   }, [focus, q.data]);
   if (q.isError) return <p role="alert" data-testid="thread-missing" className="p-6 text-mute">{t('messages.missing')}</p>;
   const th: MessageThread | undefined = q.data;
-  if (!th) return <LoadingSkeleton rows={3} />;
+  if (!th) return <LoadingSkeleton rows={mobileSkeleton('list', 3).rows} height={mobileSkeleton('list', 3).heightPx} />;
   const replies = [...th.replies].sort((a, b) => b.created_at.localeCompare(a.created_at)); // newest first, whatever the order of arrival
   const author = { id: me.data?.user.id ?? '', display_name: me.data?.user.display_name ?? '', employee_id: me.data?.user.employee_id ?? null };
   const other = th.participants.find((p) => p.id !== author.id);
@@ -864,6 +930,13 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
   const send = async () => {
     const text = body.trim();
     if (!text) return; // a message still needs its text; files alone do not send
+    // Ask in chat: "/ask <question>" never posts to the thread; it opens the private Ask panel with the question.
+    const askCmd = chatAskOn ? /^\/ask[ \t]+(\S[\s\S]*)$/.exec(text) : null;
+    if (askCmd) {
+      setBody('');
+      window.dispatchEvent(new CustomEvent('chat-ask:question', { detail: { threadId: id, question: askCmd[1]!.trim() } }));
+      return;
+    }
     setUploading(true);
     try {
       const chatIds: string[] = [];
@@ -899,7 +972,7 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
   const seenAt = myLast && features?.show_read_state !== false ? myLast.read_by?.find((r) => r.user.id !== author.id)?.read_at : undefined;
   return (
     <div className="space-y-3 p-4" data-testid="thread-detail">
-      <UnsavedGuard scope="composers" dirty={!!body.trim()} label={t('ui.guard_message')} onSave={() => { send(); return true; }} />
+      <UnsavedGuard scope="composers" dirty={!!body.trim()} label={t('ui.guard_message')} onSave={() => { void send(); return true; }} />
       <Link to="/connect/chat" className="btn md:hidden" data-testid="thread-back"><ArrowLeft size={14} className="rtl:rotate-180" />{t('messages.back')}</Link>
       <div>
         <div className="flex items-center gap-2">
@@ -929,6 +1002,7 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
           )}
         </div>
         <p className="flex flex-wrap items-center gap-1 text-sm text-mute">{t('messages.between')} {th.participants.map((p, i) => <span key={p.id} className="inline-flex items-center gap-1">{i > 0 && <span className="me-1">·</span>}<PresenceDot show={presOn} presence={p.presence} /><PersonTag name={p.display_name} employeeId={p.employee_id} /></span>)}</p>
+      <TaskProposalsBar threadId={id} meId={author.id} />
       </div>
       {panel && pinsFx.data?.enabled === true && (
         <aside className="card space-y-2 border-accent p-3" data-testid="pins-panel" aria-label={t('pins.panel')}>
@@ -962,6 +1036,7 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
         <MentionTextarea id="reply-body" testid="reply-body" className="input mt-1 min-h-20" maxLength={draftsOn && draftsFx.data?.max_draft_chars ? Math.min(BODY_MAX, draftsFx.data.max_draft_chars) : BODY_MAX} placeholder={t('messages.reply_placeholder')} value={body} onChange={setBody} targets={targets}
           onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); void send(); } }} />
         <p className="mt-1 text-xs text-mute" data-testid="reply-mention-hint">{t('messages.mention_hint')}</p>
+        <ChatAsk threadId={id} />
         {lpFx.data?.enabled === true && (() => {
           const cap = lpFx.data?.max_previews_per_message ?? 3;
           const staged = [...new Set(extractPreviewUrls(body).map(normalizePreviewUrl))].slice(0, cap);
@@ -1014,7 +1089,8 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
   );
 }
 
-export function NewMessageDialog({ onClose }: { onClose: () => void }) {
+/** `subject`: a prefill from the command bar or the + button on a site page (UX-1); the person can edit it. */
+function NewMessageDialog({ onClose, subject: initialSubject = '' }: { onClose: () => void; subject?: string }) {
   const { t } = useTranslation();
   const nav = useNavigate();
   const contacts = useMessageContacts();
@@ -1022,7 +1098,7 @@ export function NewMessageDialog({ onClose }: { onClose: () => void }) {
   const start = useStartThread();
   const [to, setTo] = useState('');
   const [picked, setPicked] = useState<UserPickerItem[]>([]);
-  const [subject, setSubject] = useState('');
+  const [subject, setSubject] = useState(initialSubject.slice(0, SUBJECT_MAX));
   const [body, setBody] = useState('');
   const [extras, setExtras] = useState<{ files: { id: string; name: string }[]; links: MessageLinkInput[] }>({ files: [], links: [] });
   const chatUpload = useUploadChatAttachment(null); // FT-10's staged upload for a thread not yet started
@@ -1214,8 +1290,13 @@ export function Messages() {
   const features = useMessageFeatures();
   const chFeatures = useChannelsFeatures();
   const [unreadOnly, setUnreadOnly] = useState(false);
-  const [composing, setComposing] = useState(false);
   const [channeling, setChanneling] = useState(false);
+  // UX-1: /messages?new=1&subject=... opens the new-message form with the subject filled in
+  const [params] = useSearchParams();
+  const [composingState, setComposing] = useState(false);
+  const prefill = params.get('subject') ?? '';
+  const wantNew = params.get('new') === '1';
+  const composing = composingState || wantNew;
   const list = useMessageThreads(unreadOnly);
   const pinsFx = usePinsFeatures();
   const pinsOn = pinsFx.data?.enabled === true;
@@ -1255,7 +1336,7 @@ export function Messages() {
           {threadId ? <ThreadView key={threadId} id={threadId} features={features.data} /> : <p className="p-10 text-center text-mute" data-testid="thread-none">{t('messages.pick')}</p>}
         </div>
       </div>
-      {composing && <NewMessageDialog onClose={() => setComposing(false)} />}
+      {composing && <NewMessageDialog subject={prefill} onClose={() => setComposing(false)} />}
       {channeling && <NewChannelDialog onClose={() => setChanneling(false)} />}
     </div>
   );

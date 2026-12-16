@@ -4,7 +4,7 @@ import { unzipSync } from 'fflate';
  * Content-type check by magic bytes (ADR 0008, owner rule "security"). The name the user typed and the content type the browser sent are never
  * trusted: the type is decided from the bytes, and the stored extension comes from that decision.
  */
-export type RejectReason = 'empty' | 'executable' | 'archive' | 'macro' | 'script' | 'html' | 'unknown_type' | 'format_not_allowed' | 'too_many_files';
+type RejectReason = 'empty' | 'executable' | 'archive' | 'macro' | 'script' | 'html' | 'unknown_type' | 'format_not_allowed' | 'too_many_files';
 
 export interface Sniffed {
   /** Canonical lower-case extension: pdf, jpg, png, heic, gif, webp, tiff, xlsx, docx, pptx, eml, msg, svg, txt, webm, mp4, mov. */
@@ -58,11 +58,11 @@ const NAMED_ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quo
 /** XML parsers decode character references in attribute values, so `&#106;avascript:` is a javascript: URL to the
  *  browser while a plain text scan sees no scheme. Decode (repeatedly, for nested encodings) before scanning, and
  *  also scan with tab/newline removed, which URL parsing strips inside a scheme. */
-export function decodeEntities(text: string): string {
+function decodeEntities(text: string): string {
   let out = text;
   for (let round = 0; round < 3; round++) {
     const next = out.replace(/&#(x[0-9a-f]+|\d+);?/gi, (_m, body: string) => {
-      const code = body[0]!.toLowerCase() === 'x' ? parseInt(body.slice(1), 16) : parseInt(body, 10); // the regex body is x.. or one digit minimum, so [0] always exists
+      const code = body[0]!.toLowerCase() === 'x' ? Number.parseInt(body.slice(1), 16) : Number.parseInt(body, 10); // the regex body is x.. or one digit minimum, so [0] always exists
       return Number.isFinite(code) && code >= 0 && code <= 0x10ffff ? String.fromCodePoint(code) : _m;
     }).replace(/&([a-z]+);/gi, (m, name: string) => NAMED_ENTITIES[name.toLowerCase()] ?? m);
     if (next === out) break;

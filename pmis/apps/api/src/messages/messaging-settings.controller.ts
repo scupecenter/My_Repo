@@ -4,12 +4,12 @@ import { Auth } from '../auth/decorators';
 import type { AuthContext } from '../auth/auth.types';
 import { etagHeader } from '../common/etag';
 import { MessagesService } from './messages.service';
-import { AskService } from '../ask/ask.service';
+import { ConnectAskService } from '../connect-ask/connect-ask.service';
 
 /** Settings > Messaging (M1, 8056): the open-messaging switch and every option of it. */
 @Controller()
 export class MessagingSettingsController {
-  constructor(private readonly messages: MessagesService, private readonly ask: AskService) {}
+  constructor(private readonly messages: MessagesService, private readonly ask: ConnectAskService) {}
 
   @Get('settings/messaging-features')
   async messagingSettings(@Res({ passthrough: true }) res: Response) {

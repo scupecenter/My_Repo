@@ -3,7 +3,7 @@ import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { MailService } from '../src/mail/mail.service';
 import type { MailMessage } from '../src/mail/mail.service';
-import { Api, loggedIn, makeAdmin, makeUser, startApp, superDb, TestUser } from './helpers';
+import { Api, loggedIn, makeAdmin, makeUser, startApp, superDbFor, TestUser } from './helpers';
 
 // External channels (migration 8078, contract 0.15.9879; design docs/spec/connect-external-channel.md): the guarded
 // master door connect.features.external_channels (OFF by default), a channel flagged external at creation
@@ -19,8 +19,8 @@ let db: Pg;
 const sent: { to: string; m: MailMessage }[] = [];
 
 beforeAll(async () => {
-  app = await startApp();
-  db = await superDb();
+  app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_CEXT as string });
+  db = await superDbFor('CEXT');
   vi.spyOn(app.get(MailService), 'sendToAddress').mockImplementation(async (to: string, m: MailMessage) => {
     sent.push({ to, m });
     return null;

@@ -52,7 +52,7 @@ export function FileLimitsSettings() {
             <label key={k} className="block text-sm">
               <span className="font-semibold">{t(`fileLimits.${k}`)}</span>
               <input type="number" dir="ltr" className="input mt-1 w-32" min={s.ranges[k].min} max={s.ranges[k].max} step={1} aria-invalid={v[k] < s.ranges[k].min || v[k] > s.ranges[k].max || undefined} data-testid={`file-limits-${k}`}
-                value={Number.isFinite(v[k]) ? v[k] : ""} onChange={(e) => setDraft({ ...v, [k]: e.target.value === "" ? NaN : Number(e.target.value) })} />
+                value={Number.isFinite(v[k]) ? v[k] : ""} onChange={(e) => setDraft({ ...v, [k]: e.target.value === "" ? Number.NaN : Number(e.target.value) })} />
               <span className="block text-xs text-mute">{t(`fileLimits.${k}_hint`, { min: s.ranges[k].min, max: s.ranges[k].max, def: s.ranges[k].default })}</span>
               <FieldErr errs={errs} path={`/${k}`} />
             </label>
