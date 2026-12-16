@@ -64,7 +64,7 @@ describe('Audit Log screen', () => {
     expect(screen.getByTestId('ad-device')).toHaveTextContent(/·/);
     expect(screen.getByTestId('ad-ip')).toHaveTextContent(/^IP10\.20\./);
     expect(screen.getByTestId('ad-session')).toHaveTextContent(/^Session9/);
-    expect(screen.getByTestId('ad-auth')).toHaveTextContent(/Microsoft 365|Local account/);
+    expect(screen.getByTestId('ad-auth')).toHaveTextContent(/company sign-in|Local account/);
     expect(screen.getByTestId('ad-mfa')).toBeInTheDocument();
   });
 
@@ -142,6 +142,21 @@ describe('Audit Log screen', () => {
     renderApp(<AuditLog />);
     await u.click(await screen.findByTestId('audit-export'));
     await waitFor(() => expect(screen.getByTestId('toast')).toHaveTextContent('Export downloaded'), { timeout: 5000 });
+  });
+
+  it('a System Admin exports the archived prefix; the auditor sees no archive button (migration 1845)', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    renderApp(<AuditLog />);
+    await u.click(await screen.findByTestId('audit-export-archive'));
+    await waitFor(() => expect(screen.getByTestId('toast')).toHaveTextContent('Export downloaded'), { timeout: 5000 });
+  });
+
+  it('the auditor sees no archive export button', async () => {
+    await signIn('auditor');
+    renderApp(<AuditLog />);
+    await screen.findAllByTestId(/^audit-table-row-/);
+    expect(screen.queryByTestId('audit-export-archive')).toBeNull();
   });
 
   it('is readable in Arabic and the auditor (view_audit) sees no integrity button', async () => {
