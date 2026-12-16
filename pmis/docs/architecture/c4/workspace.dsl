@@ -16,8 +16,8 @@ workspace "Telecom PMO over PMIS" "C4 model extracted statically from main 27513
         weather = softwareSystem "Weather Service" "apps/api/src/weather" "External"
 
         product = softwareSystem "Telecom PMO over PMIS" "One product: PMO governance over PMIS project/site execution; settings-driven; no mandatory programme layer" {
-            web = container "Web App" "847 page files, 187 API client files, EN/AR RTL; Capacitor shell for Android/iOS" "React, TypeScript, Vite, Capacitor" {
-                webPages = component "Pages" "src/pages (847 files)" "React"
+            web = container "Web App" "848 page files, 187 API client files, EN/AR RTL; Capacitor shell for Android/iOS" "React, TypeScript, Vite, Capacitor" {
+                webPages = component "Pages" "src/pages (848 files)" "React"
                 webApi = component "API Clients" "src/api (187 files) + generated schema.d.ts from OpenAPI" "TypeScript"
                 webMocks = component "Mocks" "src/mocks (85 files) - dev/test only, must not ship as behaviour" "MSW"
             }
@@ -42,9 +42,9 @@ workspace "Telecom PMO over PMIS" "C4 model extracted statically from main 27513
                 connectApi = component "Connect Mobile API" "connect-mobile (6), push, connect-advanced, connect-ask" "NestJS"
             }
             worker = container "Worker" "Same API binary, PROCESS_ROLE=worker, no HTTP port (src/main.ts)" "NestJS"
-            db = container "Database" "PostgreSQL 16, RLS, definer functions, audit; 231 Prisma models, 35 enums; 915 migrations + 914 numbered db/sql mirrors" "PostgreSQL 16" "Database"
+            db = container "Database" "PostgreSQL 16, RLS, definer functions, audit; 231 Prisma models, 35 enums; 917 migrations + 916 numbered db/sql mirrors" "PostgreSQL 16" "Database"
             objectStore = container "Object Storage" "Documents/photos; MinIO template in infra, @aws-sdk/client-s3 in api deps" "S3 / MinIO" "Database"
-            contract = container "OpenAPI Contract" "pmis/contracts/openapi.yaml: 1805 paths, 2274 operations, 4.90 MB" "OpenAPI 3.1"
+            contract = container "OpenAPI Contract" "pmis/contracts/openapi.yaml: 1806 paths, 2276 operations, 4.90 MB" "OpenAPI 3.1"
             contractsPkg = container "Shared Contracts Package" "pmis/packages/contracts: 15 files, src/index.ts 11 KB" "TypeScript"
         }
 
