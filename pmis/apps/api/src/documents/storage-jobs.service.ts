@@ -2,7 +2,7 @@ import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } f
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { JobRunsService } from '../logs/job-runs.service';
 import { JOB_TIME_ZONE, nextRunAt } from '../jobs/jobs.service';
-import { jobHour, onJobHoursChange, type JobHourKey } from '../schedules/job-hours';
+import { jobHour, onJobHoursChange, type JobHourKey } from '../common/job-hours';
 import { checkSignatureUpdate, purgeExpiredExports, rescanPending, retroScan } from './storage-maintenance';
 import { StorageService } from './storage.service';
 
