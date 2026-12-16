@@ -15,7 +15,7 @@ export function CallButton({ kind, refId, testid }: { kind: CallKind; refId: str
   const features = useCallsFeatures();
   const live = useLiveCall(kind, refId);
   const start = useStartCall();
-  const on = features.data?.enabled === true && features.data?.[kind === 'channel' ? 'channels' : kind] === true;
+  const on = features.data?.enabled === true && features.data?.[kind === 'direct' ? 'direct' : kind === 'channel' ? 'channels' : 'meetings'] === true;
   if (!on) return null;
   const liveId = live.data?.id ?? null;
   const go = (id: string) => nav(`/connect/calls/${id}`);
