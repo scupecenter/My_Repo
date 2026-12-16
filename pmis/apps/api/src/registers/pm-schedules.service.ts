@@ -7,7 +7,7 @@ import { ProblemException, problems } from "../common/problem";
 import { parse } from "../common/zod";
 import { DbService } from "../db/db.service";
 import { APP_CONFIG, AppConfig } from "../config/config";
-import { applyContext, jobContext } from "../logs/context";
+import { applyContext, jobContext } from "../common/context";
 import { pmAutoPutSchema, pmAutoNotifyPutSchema, pmSchedulesPutSchema } from "./pm-schedules.schema";
 import { RegistersService } from "./registers.service";
 
