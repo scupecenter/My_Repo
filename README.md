@@ -1,6 +1,6 @@
 # Telecom Site Delivery Workspace
 
-A full-stack product for telecom project management. It is one product with two connected layers: a portfolio (PMO) layer for strategy, investment, governance, capacity, benefits, and portfolio decisions, and an execution (PMIS) layer for project and site delivery from acquisition and design through construction, integration, acceptance, and handover. The portfolio layer governs and reads the same execution data; it is not a separate product and does not replace project execution.
+An EPM (Enterprise Project Management) platform for telecom delivery, combining PMO governance and PMIS project execution in one product with two connected layers: a portfolio (PMO) layer for strategy, investment, governance, capacity, benefits, and portfolio decisions, and an execution (PMIS) layer for project and site delivery from acquisition and design through construction, integration, acceptance, and handover. The portfolio layer governs and reads the same execution data; it is not a separate product and does not replace project execution.
 
 ## Overview
 
