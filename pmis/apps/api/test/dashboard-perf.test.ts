@@ -99,6 +99,26 @@ describe('1000 sites', () => {
     expect(two.body.items.every((x: { region_id: number }) => x.region_id === 1 || x.region_id === 2)).toBe(true);
     expect(two.ms).toBeLessThan(2000);
   }, 120_000);
+  // A/B in one job (same machine, same data): the dashboard with and without `ANALYZE _dtask` (4381), interleaved. Only logs; restores the function.
+  it('logs the dashboard time with and without ANALYZE _dtask (4381)', async () => {
+    const def = (await db.query("SELECT pg_get_functiondef('public.dash_build_tasks(date,text,boolean)'::regprocedure) AS d")).rows[0].d as string;
+    expect(def).toContain('ANALYZE _dtask');
+    const without = def.replace(/\n\s*ANALYZE _dtask;[^\n]*/, '');
+    expect(without).not.toContain('ANALYZE _dtask');
+    const res: Record<'with' | 'without', number[]> = { with: [], without: [] };
+    try {
+      for (let round = 0; round < 3; round++) {
+        for (const mode of ['with', 'without'] as const) {
+          await db.query(mode === 'with' ? def : without);
+          res[mode].push((await slowest(admin, '/dashboard', 5)).ms);
+        }
+      }
+    } finally {
+      await db.query(def);
+    }
+    const med = (a: number[]) => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)]!.toFixed(0);
+    console.log(`[perf-ab] /dashboard medians per round (ms) with ANALYZE ${res.with.map((x) => x.toFixed(0)).join(',')} | without ${res.without.map((x) => x.toFixed(0)).join(',')} | median of rounds: with ${med(res.with)}, without ${med(res.without)}`);
+  }, 300_000);
   // Diagnostic only (no assertion, no budget, logs only): where the time of GET /dashboard/export goes. It logs the parts, per-function self time and the inner plans of dash_overview.
   // Every step is wrapped, so a failure here only logs. Remove it once the export time is understood.
   it('diagnostic: the parts of the export, per-function time and the plans inside dash_overview (logs only)', async () => {
