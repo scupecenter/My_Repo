@@ -1,9 +1,11 @@
 openapi: 3.1.0
 info:
   title: Sham PMIS API
-  version: 0.15.12232
+  version: 0.15.12234
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.12234 (2026-12-15, migration 12234, ISDP-09): AI visual inspection as a human reviewer's assistant only. Feature `visual_inspection` (default off) drafts findings over quality photos with evidence, confidence, checklist diff and sources; a person approves or rejects the draft. No automatic acceptance, sending or deletion (`auto_accepted` always false). `PUT /settings/ai/visual` (scope/model/limits/confidence/retention/cost/external lock/emergency stop/auto-request/maker-checker/escalation; reason, If-Match, step-up, audit), `POST/GET /ai/visual-inspection`, `GET /ai/visual-inspection/stats`, `GET /ai/visual-inspection/{id}`, `POST /ai/visual-inspection/{id}/run`, `POST /ai/visual-inspection/{id}/decision`; region-membership scoped, quality photo/slot/site/task/KCP relations, central notifications, daily expiry/escalation/retention job, forced-RLS door table.
+    - 0.15.9735 (2026-12-16, migration 9735): semantic index (embeddings ranking behind the reader gates; the index never answers, it only ranks, every hit re-read as the caller). Feature `semantic_index` default off; `PUT /settings/ai/semantic` per-source doors and chunking knobs, reason/If-Match/step-up/audit; ask gains `semantic: true`. Deploy prerequisite: pgvector on PostgreSQL 16.
     - 0.15.12232 (2026-12-15, migrations 12231 and 12232, carrier #2610): Connect Mobile persisted surface (migration 12231, mirror `db/sql/12231_ai48_mobile_persisted.sql`) and stored `perf.ui` settings (migration 12232, mirror `db/sql/12232_perf_ui_persisted.sql`), numbered above main's 12226 so neither replays before 12089 on an existing database; `ai48_item_module` carries the union of main's 12089 mapping and the mobile items. Additive; no operation shape changes.
     - 0.15.9957 (2026-12-15, ISDP-07, migration 9957, mirror `db/sql/9957_attendance_field_link.sql`): field clock-in link inside the attendance owner (9416-9418), off by default (`attendance.config.field_link`). Explicit task choice, Approved/Active Permit to Work (4136) at the site covering the punch day, current active contractors team, EHS photo attachment, team count/members; options, atomic clock-in-field, link, config, aggregated distance report by site/day/task/PTW/team (JSON and CSV), field dashboard and AI/Ask draft doors. No new permission key; reports admin.settings or attendance.read region-scoped, distances and counts only.
     - 0.15.4136 (2026-12-15): EHS / Permit to Work completion (migration 4136, mirror `db/sql/4136_permits_hse_p1_fields.sql`). Additive. Three registers on the generic paths: `permit_to_work` (hazardous work: tower climb, electrical, work at height, lifting, confined space, hot work, excavation; requester/approver separation, validity cap and Done-checks enforced in the database, central notices on submit/approval/rejection/suspension/stop-work), `ehs_certificates` and `ppe_issues` (expiry/inspection on the expiry radar). `RegisterKey` and `ExportPartKey` gain the three keys. Settings: lists PTWWorkType, PTWHazardLevel, PTWStatus, CertificateType, PPEType, PPECondition and the `ehs.ptw` setting. Read-only wiring: `GET /dashboard/ehs-ptw` (the live EHS / Permit to Work card, card code `ehs_ptw`; `dashboard.view` regions intersected with each register's view regions, a register the caller cannot view answers null figures) and `GET /dashboard/ehs-ptw/ai-draft/{record_id}` (the AI/Ask draft summary of one permit, `permit_to_work.view`, 404 outside the caller's regions; it writes nothing and never approves). No new table; no grant widening (dashboard/AI-draft read functions for pmis_app only).
@@ -57645,6 +57647,116 @@ paths:
         '409': {$ref: '#/components/responses/Conflict'}
         '410': {$ref: '#/components/responses/Gone'}
 
+  /settings/ai/semantic:
+    put:
+      operationId: putAiSemantic
+      summary: Save the semantic index settings (0.15.9735)
+      description: The five per-source doors (each off on its own) and the chunking knobs (embedding_dim 384..3072, chunk_chars 500..4000, chunk_overlap 0..400 below chunk_chars, max_candidates 1..100). Reason, If-Match and step-up, audited (ai_semantic_update). A dim change invalidates every stored vector; the answer carries reindex_required and the next ingestion ticks rebuild the index.
+      tags: [Settings]
+      parameters:
+        - { name: If-Match, in: header, required: true, schema: { type: string }, description: 'The ETag of the semantic settings (the version of the semantic block of GET /settings/ai).' }
+      requestBody: { required: true, content: { application/json: { schema: { allOf: [ { $ref: '#/components/schemas/AiSemanticSettings' }, { type: object, required: [reason], properties: { reason: { type: string, minLength: 3, maxLength: 1000 } } } ] } } } }
+      responses:
+        '200': { description: Saved; reindex_required is true when the vector size changed., content: { application/json: { schema: { $ref: '#/components/schemas/AiSemanticState' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/ai/visual:
+    put:
+      operationId: putAiVisual
+      summary: Save the AI visual inspection settings (0.15.12234, ISDP-09)
+      description: Scope kinds (quality_photo|site|task|kcp), vision model (empty = provider default), image limits, minimum confidence, retention, draft TTL, daily cost cap and per-call cost, external-provider lock (enforced before any model call), emergency stop, auto-request on photo upload (queues only), reviewer notifications, maker-checker and escalation hours. Reason, If-Match and step-up, audited (ai_visual_update).
+      tags: [Settings]
+      parameters:
+        - { name: If-Match, in: header, required: true, schema: { type: string }, description: 'The ETag of the visual settings (the version of the visual block of GET /settings/ai).' }
+      requestBody: { required: true, content: { application/json: { schema: { allOf: [ { $ref: '#/components/schemas/AiVisualSettings' }, { type: object, required: [reason], properties: { reason: { type: string, minLength: 3, maxLength: 1000 } } } ] } } } }
+      responses:
+        '200': { description: Saved., content: { application/json: { schema: { $ref: '#/components/schemas/AiVisualState' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /ai/visual-inspection:
+    post:
+      operationId: postAiVisualInspection
+      summary: Draft an AI visual inspection for human review (0.15.12234, ISDP-09)
+      description: Human reviewer first; no automatic acceptance, sending or deletion. Needs ai view, sites view in the region, the visual_inspection switch on and no emergency stop. Relations (quality photo document_file/slot, site, work-order task, quality_ref, kcp_code) are validated against each other and the caller's region membership; outside scope is 404. Images (1..4 JPEG/PNG/WebP, magic-checked) are never stored. The draft carries findings, checklist diff, sources and confidence; auto_accepted is always false.
+      tags: [AI]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AiVisualRequest' } } } }
+      responses:
+        '200': { description: The draft awaiting a human decision., content: { application/json: { schema: { $ref: '#/components/schemas/AiVisualInspection' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    get:
+      operationId: listAiVisualInspections
+      summary: List visual-inspection drafts in my regions (0.15.12234)
+      description: Region-scoped visual-inspection review queue for the caller, optionally filtered by status; drafts never settle anything by themselves.
+      tags: [AI]
+      parameters:
+        - { name: status, in: query, required: false, schema: { type: string, enum: [requested, draft, approved, rejected, expired] } }
+      responses:
+        '200': { description: The region-scoped review queue., content: { application/json: { schema: { type: object, properties: { items: { type: array, items: { $ref: '#/components/schemas/AiVisualInspection' } } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /ai/visual-inspection/stats:
+    get:
+      operationId: getAiVisualStats
+      summary: Live visual-inspection dashboard counts (0.15.12234)
+      description: Live counts, pending, average confidence, cost today and by-site rows in the caller's regions; auto_accepted is always false. No hand-written numbers.
+      tags: [AI]
+      responses:
+        '200': { description: Live statistics., content: { application/json: { schema: { $ref: '#/components/schemas/AiVisualStats' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /ai/visual-inspection/{id}:
+    get:
+      operationId: getAiVisualInspection
+      summary: Read one visual-inspection draft in my regions (0.15.12234)
+      description: One visual-inspection draft with findings, diff, sources and confidence, visible only inside the caller's regions.
+      tags: [AI]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: 'The draft with findings, diff, sources and confidence.', content: { application/json: { schema: { $ref: '#/components/schemas/AiVisualInspection' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /ai/visual-inspection/{id}/run:
+    post:
+      operationId: runAiVisualInspection
+      summary: Run or re-run a requested visual inspection (0.15.12234)
+      description: For a requested row (for example queued by the photo-upload trigger) or a draft retry. Same gates as create; settles nothing.
+      tags: [AI]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [images], properties: { instruction: { type: string, maxLength: 500 }, images: { type: array, minItems: 1, maxItems: 4, items: { $ref: '#/components/schemas/AiVisualImage' } } } } } } }
+      responses:
+        '200': { description: The draft awaiting a human decision., content: { application/json: { schema: { $ref: '#/components/schemas/AiVisualInspection' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /ai/visual-inspection/{id}/decision:
+    post:
+      operationId: decideAiVisualInspection
+      summary: Approve or reject the visual-inspection draft only (0.15.12234)
+      description: A person settles the draft; rejection needs a reason; maker-checker applies while the setting is on. Approving changes no photo, slot, site or task and sends or deletes nothing.
+      tags: [AI]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [decision], properties: { decision: { type: string, enum: [approved, rejected] }, reason: { type: string, maxLength: 1000 } } } } } }
+      responses:
+        '200': { description: The settled draft; auto_accepted stays false., content: { application/json: { schema: { $ref: '#/components/schemas/AiVisualInspection' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /me/attendance/field-options:
     get:
       tags: [attendance]
@@ -58234,6 +58346,160 @@ components:
           required: [turns]
           properties:
             turns: { type: array, items: { $ref: '#/components/schemas/AiAskTurn' } }
+    AiSemanticSources:
+      type: object
+      required: [documents, messages, mail, calendar, dashboards]
+      description: '0.15.9735. The five semantic-index source doors, each off on its own.'
+      properties:
+        documents: { type: boolean }
+        messages: { type: boolean }
+        mail: { type: boolean }
+        calendar: { type: boolean }
+        dashboards: { type: boolean }
+    AiSemanticSettings:
+      type: object
+      required: [sources, embedding_dim, chunk_chars, chunk_overlap, max_candidates]
+      description: '0.15.9735. The semantic index settings (PUT /settings/ai/semantic).'
+      properties:
+        sources: { $ref: '#/components/schemas/AiSemanticSources' }
+        embedding_dim: { type: integer, description: 'The embeddings dimension; a change invalidates every stored vector (reindex_required).' }
+        chunk_chars: { type: integer }
+        chunk_overlap: { type: integer, description: 'Stays below chunk_chars.' }
+        max_candidates: { type: integer, description: 'The most index hits one ask may re-read.' }
+    AiSemanticSourceState:
+      type: object
+      description: '0.15.9735. The ingestion state of one semantic source.'
+      properties:
+        indexed_count: { type: integer }
+        last_seen_at: { type: [string, 'null'], format: date-time }
+        last_run_at: { type: [string, 'null'], format: date-time }
+        last_status: { type: string, enum: [never, ok, not_configured, error] }
+    AiVisualSettings:
+      type: object
+      required: [scope_kinds, model, max_images, max_image_mb, min_confidence, retention_days, draft_ttl_days, daily_cost_cap, cost_per_call, cost_unit, allow_external, emergency_stop, auto_request_on_photo, notify_reviewers, require_different_reviewer, escalation_hours]
+      description: '0.15.12234 (ISDP-09). The visual-inspection settings (PUT /settings/ai/visual); all automation off by default.'
+      properties:
+        scope_kinds: { type: array, items: { type: string, enum: [quality_photo, site, task, kcp] } }
+        model: { type: string, maxLength: 120, description: 'Empty = provider default.' }
+        max_images: { type: integer, minimum: 1, maximum: 4 }
+        max_image_mb: { type: integer, minimum: 1, maximum: 10 }
+        min_confidence: { type: number, minimum: 0, maximum: 1 }
+        retention_days: { type: integer, minimum: 7, maximum: 3650 }
+        draft_ttl_days: { type: integer, minimum: 1, maximum: 365 }
+        daily_cost_cap: { type: number, minimum: 0, description: '0 = no cap.' }
+        cost_per_call: { type: number, minimum: 0 }
+        cost_unit: { type: string, maxLength: 10 }
+        allow_external: { type: boolean, description: 'Off removes the external provider before any model call, fallback included.' }
+        emergency_stop: { type: boolean }
+        auto_request_on_photo: { type: boolean, description: 'Queues a requested row on photo upload only; never runs or settles.' }
+        notify_reviewers: { type: boolean }
+        require_different_reviewer: { type: boolean }
+        escalation_hours: { type: integer, minimum: 1, maximum: 720 }
+    AiVisualState:
+      type: object
+      description: '0.15.12234. The visual settings block of GET /settings/ai (admin only).'
+      properties:
+        settings: { $ref: '#/components/schemas/AiVisualSettings' }
+        version: { type: integer }
+        counts: { type: object, additionalProperties: { type: integer } }
+    AiVisualImage:
+      type: object
+      required: [filename, mime, content_base64]
+      properties:
+        filename: { type: string, minLength: 1, maxLength: 200 }
+        mime: { type: string, enum: [image/jpeg, image/png, image/webp] }
+        content_base64: { type: string, minLength: 8, maxLength: 14000000 }
+    AiVisualChecklistItem:
+      type: object
+      required: [code, label]
+      properties:
+        code: { type: string, minLength: 1, maxLength: 60 }
+        label: { type: string, minLength: 1, maxLength: 300 }
+        expected: { type: string, maxLength: 500 }
+    AiVisualRequest:
+      type: object
+      required: [checklist, images]
+      properties:
+        site_id: { type: string, format: uuid }
+        task_id: { type: string, format: uuid }
+        slot_id: { type: string, format: uuid }
+        document_file_id: { type: string, format: uuid }
+        quality_ref: { type: string, maxLength: 200 }
+        kcp_code: { type: string, maxLength: 120 }
+        region_id: { type: integer, minimum: 1 }
+        checklist: { type: array, minItems: 1, maxItems: 100, items: { $ref: '#/components/schemas/AiVisualChecklistItem' } }
+        instruction: { type: string, maxLength: 500 }
+        images: { type: array, minItems: 1, maxItems: 4, items: { $ref: '#/components/schemas/AiVisualImage' } }
+    AiVisualFinding:
+      type: object
+      properties:
+        code: { type: string }
+        status: { type: string, enum: [pass, fail, unclear] }
+        confidence: { type: [number, 'null'] }
+        evidence: { type: string }
+        note: { type: string }
+    AiVisualDiff:
+      type: object
+      properties:
+        code: { type: string }
+        label: { type: string }
+        expected: { type: [string, 'null'] }
+        observed: { type: string, enum: [pass, fail, unclear] }
+        confidence: { type: [number, 'null'] }
+        evidence: { type: string }
+    AiVisualSource:
+      type: object
+      properties:
+        entity: { type: string, enum: [quality_photo, site, task, kcp, upload] }
+        id: { type: string }
+        display: { type: string }
+    AiVisualInspection:
+      type: object
+      description: '0.15.12234. A draft for human review; auto_accepted is always false.'
+      properties:
+        id: { type: string, format: uuid }
+        status: { type: string, enum: [requested, draft, approved, rejected, expired] }
+        region_id: { type: [integer, 'null'] }
+        site_id: { type: [string, 'null'], format: uuid }
+        task_id: { type: [string, 'null'], format: uuid }
+        slot_id: { type: [string, 'null'], format: uuid }
+        document_file_id: { type: [string, 'null'], format: uuid }
+        quality_ref: { type: [string, 'null'] }
+        kcp_code: { type: [string, 'null'] }
+        site_code: { type: [string, 'null'] }
+        task_code: { type: [string, 'null'] }
+        photo_name: { type: [string, 'null'] }
+        checklist: { type: array, items: { $ref: '#/components/schemas/AiVisualChecklistItem' } }
+        summary: { type: [string, 'null'] }
+        findings: { type: array, items: { $ref: '#/components/schemas/AiVisualFinding' } }
+        diff: { type: array, items: { $ref: '#/components/schemas/AiVisualDiff' } }
+        sources: { type: array, items: { $ref: '#/components/schemas/AiVisualSource' } }
+        overall_confidence: { type: [number, 'null'] }
+        low_confidence: { type: array, items: { type: string } }
+        provider: { type: [string, 'null'] }
+        model: { type: [string, 'null'] }
+        cost_estimate: { type: [number, 'null'] }
+        human_decision_required: { type: boolean }
+        auto_accepted: { type: boolean, enum: [false] }
+        created_at: { type: string, format: date-time }
+        expires_at: { type: [string, 'null'], format: date-time }
+    AiVisualStats:
+      type: object
+      properties:
+        counts: { type: object, additionalProperties: { type: integer } }
+        pending: { type: integer }
+        avg_confidence: { type: [number, 'null'] }
+        cost_today: { type: number }
+        by_site: { type: array, items: { type: object, properties: { site_id: { type: [string, 'null'] }, site_code: { type: [string, 'null'] }, total: { type: integer }, pending: { type: integer } } } }
+        auto_accepted: { type: boolean, enum: [false] }
+    AiSemanticState:
+      type: object
+      description: '0.15.9735. The semantic settings and per-source state; the save answer carries reindex_required when the vector size changed.'
+      properties:
+        settings: { $ref: '#/components/schemas/AiSemanticSettings' }
+        version: { type: integer }
+        sources: { type: object, additionalProperties: { $ref: '#/components/schemas/AiSemanticSourceState' } }
+        reindex_required: { type: boolean, description: 'Present on the save answer: true when the vector size changed and the index rebuilds on the next ticks.' }
     AssetLifecyclePicture:
       type: object
       required: [warranty_alert_days, maintenance_alert_days, assets]
