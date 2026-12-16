@@ -2647,7 +2647,8 @@ export class ExcelWorksheetModel {
     // A reopened sheet carries each range validation on the sheet list and on the cells it covers;
     // a per-cell group already covered by an identical range validation is not written twice.
     const covered = (col: number, from: number, to: number, v: ExcelValidation): boolean => {
-      const { range: _range, ...rest } = v;
+      const rest: Partial<ExcelValidation> = { ...v };
+      delete rest.range;
       return out.some((o) => {
         const { range: oRange, ...oRest } = o;
         if (JSON.stringify(oRest) !== JSON.stringify(rest)) return false;
