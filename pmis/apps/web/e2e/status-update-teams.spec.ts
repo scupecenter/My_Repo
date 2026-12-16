@@ -3,7 +3,7 @@ import { login } from './helpers';
 
 for (const locale of ['en', 'ar'] as const) {
   test(`status updates: the team select reads the Settings list (${locale})`, async ({ page }) => {
-    await page.addInitScript((l) => { localStorage.setItem('pmis.locale', l); }, locale);
+    await page.addInitScript((l) => { localStorage.setItem('sham.locale', l); }, locale);
     await login(page, 'pm');
     await page.goto('/status-updates');
     await page.getByTestId('status-new').click();

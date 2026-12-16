@@ -15,7 +15,7 @@ const toDraft = (f: MessagingFeatures): Draft => ({ ...f, allowed_attachment_typ
 const fromDraft = (d: Draft): MessagingFeatures => ({ ...d, allowed_attachment_types: d.allowed_attachment_types.split(',').map((x) => x.trim().toLowerCase()).filter(Boolean) });
 
 /**
- * Settings > Connect > Messaging (M1 of the 2026-12-02 communication program; migration 2100, contract 0.15.2100). OFF by default: while off, messaging behaves
+ * Settings > Connect > Messaging (M1 of the 2026-12-02 communication program; migration 8056, contract 0.15.8056). OFF by default: while off, messaging behaves
  * exactly as migration 0011 left it (the direct-manager rule). Every option of the shape is editable here; a change takes a reason and a step-up and is audited
  * (who, when, old and new value). Read-only without the admin.settings right.
  */

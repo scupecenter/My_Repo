@@ -114,3 +114,17 @@ GRANT EXECUTE ON FUNCTION public.msg_task_proposal_list(uuid) TO pmis_app;
 GRANT EXECUTE ON FUNCTION public.msg_task_proposal_withdraw(uuid) TO pmis_app;
 GRANT EXECUTE ON FUNCTION public.msg_task_proposal_link_task(uuid, uuid) TO pmis_app;
 GRANT EXECUTE ON FUNCTION public.msg_task_proposal_for_task(uuid) TO pmis_app;
+
+-- Data reset coverage (0152): the proposals are conversation records, KEEP like the messages they come from. data_reset_plan() is patched in place, once, and raises when the anchor is gone.
+DO $$
+DECLARE def text; anchor text := '''ui_assets'''; hits int;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''message_task_proposals''' IN def) = 0 THEN
+    hits := (length(def) - length(replace(def, anchor, ''))) / length(anchor);
+    IF hits <> 1 THEN RAISE EXCEPTION 'data_reset_plan: expected one ui_assets row to patch, found %', hits; END IF;
+    def := replace(def, anchor, anchor || ', ''message_task_proposals''');
+    EXECUTE def;
+  END IF;
+END $$;
+GRANT SELECT, UPDATE ON public.message_task_proposals TO pmis_reset_owner;

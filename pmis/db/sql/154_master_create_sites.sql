@@ -1,15 +1,15 @@
--- 0155_master_create_sites: the Master import creates the sites of its file that are not in GSDN Workspace, then enters their task dates and register rows,
+-- 0155_master_create_sites: the Master import creates the sites of its file that are not in Sham PMIS, then enters their task dates and register rows,
 -- in one apply (owner request 2026-11-25, open question Q350; CHANGELOG 210; contract 0.15.73).
 -- Mirror: db/sql/154_master_create_sites.sql (kept byte-identical).
 --
 -- WHY. After a project data reset (0146 .. 0154) the sites are gone, so applying the owner's Master answers 422 "No typed task column of this file belongs to
--- a site of GSDN Workspace: nothing can be entered": every row of the file is "Not in GSDN Workspace". Until now the sites had to be created first with the
--- New sites template (TPL-SITE-NEW, 0070), then the Master applied. The owner asked for an option of the apply dialog: "Create the sites that are not in GSDN
+-- a site of Sham PMIS: nothing can be entered": every row of the file is "Not in Sham PMIS". Until now the sites had to be created first with the
+-- New sites template (TPL-SITE-NEW, 0070), then the Master applied. The owner asked for an option of the apply dialog: "Create the sites that are not in PMIS
 -- Workspace from the Master", so that one Master upload recreates the sites and then enters their task dates and register rows.
 --
 -- WHAT THIS BUILDS.
 --   1. The option create_sites of mi_apply_run (a new 8-argument door; the 7-argument door is now a wrapper that passes false, so every earlier caller is
---      unchanged). With it, before anything is entered, the rows of the run whose Site ID is not a site of GSDN Workspace (site_id NULL at the comparison;
+--      unchanged). With it, before anything is entered, the rows of the run whose Site ID is not a site of Sham PMIS (site_id NULL at the comparison;
 --      the first row of a Site ID; a blank Site ID is never a site) become one New sites batch (import_batches entity site, source master_import, the new
 --      column master_run_id), and each of its rows is created by THE SAME path as an approved New sites row:
 --        - the identity of the row is read from the Master identity and scope columns (mcs_identity, the mapping below) into the fields of the New sites
@@ -160,7 +160,7 @@ END $$;
 -- ---------------------------------------------------------------------------------------------------------------------
 -- 4. The New sites batch of a run: staged (the checks of a New sites upload), created row by row (the path of an approved New sites row), finished, read
 -- ---------------------------------------------------------------------------------------------------------------------
--- Stages the rows of the run whose Site ID is not a site of GSDN Workspace. NULL when there is none. Rows that fail are kept as error rows with their reasons.
+-- Stages the rows of the run whose Site ID is not a site of Sham PMIS. NULL when there is none. Rows that fail are kept as error rows with their reasons.
 CREATE OR REPLACE FUNCTION mcs_stage(p_run uuid) RETURNS uuid
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE
@@ -621,7 +621,7 @@ BEGIN
   END LOOP;
   IF jsonb_array_length(v_rows) = 0 AND NOT (hrg AND jsonb_array_length(coalesce(regs -> 'parts', '[]'::jsonb)) > 0)   -- 0093: a file of register sheets only
      AND NOT (cs AND coalesce((csr ->> 'created_count')::int, 0) > 0) THEN   -- 0155: the sites created from the file are a result of their own
-    -- 0155: the detail says what to do: the option when sites of the file are not in GSDN Workspace, the first reasons when none could be created
+    -- 0155: the detail says what to do: the option when sites of the file are not in Sham PMIS, the first reasons when none could be created
     ndetail := 'No typed task column of this file belongs to a site of GSDN Workspace: nothing can be entered.';
     IF cs THEN
       ndetail := ndetail || ' No site of the file could be created from the Master: '
@@ -719,7 +719,7 @@ BEGIN
   IF j.state <> 'running' THEN RETURN jsonb_build_object('job_id', j.id, 'state', j.state); END IF;
   UPDATE public.mi_apply_jobs SET tries = tries + 1, heartbeat_at = clock_timestamp() WHERE id = p_job;
   IF j.create_sites THEN
-    -- 0155: the sites of the file that are not in GSDN Workspace are created first, each step one transaction under the newly signed context of the same
+    -- 0155: the sites of the file that are not in Sham PMIS are created first, each step one transaction under the newly signed context of the same
     -- person (the rights are checked again by every step and every row): the first step stages the New sites batch, each next step creates up to 25 sites,
     -- the step after the last row closes the batch and goes on with the apply below in the same transaction. A refusal stops the run (mi_apply_fail).
     BEGIN
