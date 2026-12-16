@@ -52,8 +52,22 @@ export function photoQc(photo: PhotoMeta, prior: PhotoMeta[], expected?: { lat: 
 export interface SpatialQuery { withinKm?: number; near?: { lat: number; lng: number }; status?: string; region?: string }
 export function parseSpatialQuery(text: string): SpatialQuery {
   const q: SpatialQuery = {};
-  const km = text.match(/(\d+(?:\.\d+)?)\s*(km|كيلومتر)/i);
-  if (km) q.withinKm = Number(km[1]);
+  // Linear scan for "<number> km/كيلومتر": a single regex with nested
+  // quantifiers backtracks super-linearly on long digit/space runs. Find
+  // each unit, then read the number ending just before it (skipping spaces).
+  for (const unit of text.matchAll(/km|كيلومتر/gi)) {
+    let end = unit.index;
+    while (end > 0 && /\s/.test(text[end - 1]!)) end -= 1;
+    let start = end;
+    while (start > 0 && /\d/.test(text[start - 1]!)) start -= 1;
+    if (start === end) continue;
+    if (start >= 2 && text[start - 1] === '.' && /\d/.test(text[start - 2]!)) {
+      start -= 1;
+      while (start > 0 && /\d/.test(text[start - 1]!)) start -= 1;
+    }
+    q.withinKm = Number(text.slice(start, end));
+    break;
+  }
   if (/late|متأخر/i.test(text)) q.status = 'late';
   if (/active|نشط/i.test(text)) q.status = 'active';
   return q;

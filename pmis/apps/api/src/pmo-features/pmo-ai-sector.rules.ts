@@ -98,10 +98,10 @@ export function compareClauseVersions(before: ExtractedClause[], after: Extracte
 } {
   const b = new Map(before.map((c) => [c.key, c]));
   const a = new Map(after.map((c) => [c.key, c]));
-  const added = [...a.keys()].filter((k) => !b.has(k)).sort();
-  const removed = [...b.keys()].filter((k) => !a.has(k)).sort();
+  const added = [...a.keys()].filter((k) => !b.has(k)).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  const removed = [...b.keys()].filter((k) => !a.has(k)).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
   const changed: { key: string; fields: string[] }[] = [];
-  for (const key of [...a.keys()].filter((k) => b.has(k)).sort()) {
+  for (const key of [...a.keys()].filter((k) => b.has(k)).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))) {
     const fields: string[] = [];
     const x = b.get(key)!;
     const y = a.get(key)!;
@@ -119,7 +119,7 @@ export function clauseContradictions(clauses: ExtractedClause[]): { code: string
   const out: { code: string; keys: string[] }[] = [];
   const byKey = new Map<string, ExtractedClause[]>();
   for (const c of clauses) byKey.set(c.key, [...(byKey.get(c.key) ?? []), c]);
-  for (const [key, group] of [...byKey.entries()].sort()) {
+  for (const [key, group] of [...byKey.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
     const values = new Set(group.map((c) => `${c.value}|${c.amount ?? ""}|${c.date ?? ""}`));
     if (group.length > 1 && values.size > 1) out.push({ code: "conflicting_values", keys: [key] });
   }
@@ -279,7 +279,7 @@ export function riskEarlyWarning(signals: RiskSignal[]): {
   const mid = Math.min(0.9, 0.2 + score * 0.1);
   return {
     level,
-    cited_signals: cited.map((s) => s.code).sort(),
+    cited_signals: cited.map((s) => s.code).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)),
     probability_range: [round2(Math.max(0, mid - 0.15)), round2(Math.min(1, mid + 0.15))],
     requires_human_approval: true,
   };
@@ -336,12 +336,13 @@ export interface InvoiceRef { id: string; supplier_id: string; number: string; a
 /** AI-10.02/04: duplicate invoices and split-order / price anomalies as review signals. */
 export function procurementAnomalies(
   invoices: InvoiceRef[],
-  cfg: { price_outlier_pct: number; split_order_window_days: number; approval_threshold: number } = {
+  cfgInput?: { price_outlier_pct: number; split_order_window_days: number; approval_threshold: number },
+): { code: string; invoice_ids: string[] }[] {
+  const cfg = cfgInput ?? {
     price_outlier_pct: PMO_AI_SECTOR_SETTINGS.finance.price_outlier_pct,
     split_order_window_days: PMO_AI_SECTOR_SETTINGS.finance.split_order_window_days,
     approval_threshold: Number.POSITIVE_INFINITY,
-  },
-): { code: string; invoice_ids: string[] }[] {
+  };
   const out: { code: string; invoice_ids: string[] }[] = [];
   const seen = new Map<string, InvoiceRef[]>();
   for (const inv of invoices) {
@@ -349,7 +350,7 @@ export function procurementAnomalies(
     seen.set(k, [...(seen.get(k) ?? []), inv]);
   }
   for (const group of seen.values()) {
-    if (group.length > 1) out.push({ code: "duplicate_invoice", invoice_ids: group.map((i) => i.id).sort() });
+    if (group.length > 1) out.push({ code: "duplicate_invoice", invoice_ids: group.map((i) => i.id).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)) });
   }
   const amounts = invoices.map((i) => i.amount).sort((x, y) => x - y);
   const median = amounts.length ? amounts[Math.floor(amounts.length / 2)]! : 0;
@@ -368,7 +369,7 @@ export function procurementAnomalies(
     if (small.length > 1 && total >= cfg.approval_threshold) {
       const times = small.map((i) => Date.parse(i.date)).sort((x, y) => x - y);
       if (times[times.length - 1]! - times[0]! <= cfg.split_order_window_days * 86400000) {
-        out.push({ code: "possible_split_order", invoice_ids: small.map((i) => i.id).sort() });
+        out.push({ code: "possible_split_order", invoice_ids: small.map((i) => i.id).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)) });
       }
     }
   }
@@ -383,8 +384,9 @@ export interface Bid { bidder_id: string; price: number; quality_score: number; 
  */
 export function compareBids(
   bids: Bid[],
-  weights: { price: number; quality: number; delivery: number } = { price: 50, quality: 30, delivery: 20 },
+  weightsInput?: { price: number; quality: number; delivery: number },
 ): { bidder_id: string; score: number; auto_awarded: false }[] {
+  const weights = weightsInput ?? { price: 50, quality: 30, delivery: 20 };
   if (!bids.length) return [];
   const minPrice = Math.min(...bids.map((b) => b.price));
   const minDays = Math.min(...bids.map((b) => b.delivery_days));

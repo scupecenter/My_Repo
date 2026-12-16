@@ -58,11 +58,11 @@ export class PmoPredictiveService {
     const rows = (Array.isArray(rawRows) ? rawRows : []) as Array<Record<string, unknown>>;
     const points = rows.flatMap((r, i) => {
       const raw = r.exposure ?? r.total_exposure ?? r.score;
-      const exposure = raw === null || raw === undefined ? NaN : Number(raw);
+      const exposure = raw === null || raw === undefined ? Number.NaN : Number(raw);
       return Number.isFinite(exposure) ? [{ week: String(r.week ?? r.week_start ?? i), exposure }] : [];
     });
     const snapshotDays = rows.flatMap((r) => {
-      const t = typeof r.snapshot_date === "string" ? Date.parse(r.snapshot_date) : NaN;
+      const t = typeof r.snapshot_date === "string" ? Date.parse(r.snapshot_date) : Number.NaN;
       return Number.isFinite(t) ? [Math.max(0, Math.floor((Date.now() - t) / 86_400_000))] : [];
     });
     const agg = !inScope ? null : await this.one<{
@@ -70,7 +70,7 @@ export class PmoPredictiveService {
       responses?: { open_total?: unknown; overdue_total?: unknown };
     } | null>(Prisma.sql`SELECT pmo_risk_aggregation(NULL, NULL, ${regions}, 10) AS result`).catch(() => null);
     const num = (v: unknown): number | null => {
-      const n = v === null || v === undefined ? NaN : Number(v);
+      const n = v === null || v === undefined ? Number.NaN : Number(v);
       return Number.isFinite(n) && n >= 0 ? n : null;
     };
     const tower = await this.tower(auth);
