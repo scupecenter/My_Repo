@@ -8,9 +8,12 @@ import { FrozenGate } from './FrozenNotice';
 import { LoginLogo } from './PublicLogo';
 import { applyLocale, applyTheme, currentLocale, currentTheme } from '@/i18n';
 import { useProductNameText } from '@/lib/useProductName';
+import { useClientBrandingPublic } from '@/api/clientSetup';
+import { applyClientBranding } from '@/lib/clientBranding';
+import { ClientBrandingLine, SystemFooter } from './SystemFooter';
 
 /** The language and theme switches of the signed-out pages (same keys and functions as the signed-in shell). */
-function AuthToolbar() {
+export function AuthToolbar() {
   const { t } = useTranslation();
   const [theme, setTheme] = useState(currentTheme());
   const lang = currentLocale();
@@ -88,13 +91,14 @@ function AuthAnnouncement() {
 /** Under the form: a generic availability dot (no backend detail) and the admin support links (0197). */
 function AuthFooter() {
   const { t, i18n } = useTranslation();
+  const branding = useClientBrandingPublic();
   const q = useLoginPagePublic();
   const cfg = { data: useLoginCfg() };
   const state = cfg.data ? 'available' : q.isError ? 'unavailable' : 'checking';
   const links = cfg.data?.support_links ?? [];
   const ar = i18n.language === 'ar';
   return (
-    <footer className="space-y-2 text-center text-xs text-faint">
+    <div className="space-y-2 text-center text-xs text-faint">
       <p className="flex items-center justify-center gap-2" data-testid="auth-status" data-state={state}>
         <span aria-hidden className={`inline-block h-2 w-2 rounded-full ${state === 'available' ? 'bg-done' : state === 'unavailable' ? 'bg-late' : 'bg-mute animate-pulse motion-reduce:animate-none'}`} />
         {t(`auth.status_${state}`)}
@@ -108,14 +112,18 @@ function AuthFooter() {
           ))}
         </nav>
       )}
-      <p data-testid="auth-footer">{t('auth.footer')}</p>
-    </footer>
+      <ClientBrandingLine branding={branding.data} surface="login" />
+      <div data-testid="auth-footer"><SystemFooter surface="login" /></div>
+    </div>
   );
 }
 
 /** Split layout: a brand panel (hidden on small screens) and the form side. Logical CSS keeps it correct in RTL. */
 export function AuthShell({ children, wide = false }: { children: ReactNode; wide?: boolean }) {
-  const product = useProductNameText();
+  const product = useProductNameText('login');
+  // 10860: the client fingerprint (Settings > Client Setup) on the sign-in pages while branding is on.
+  const clientBranding = useClientBrandingPublic();
+  useEffect(() => { applyClientBranding(clientBranding.data, 'login'); }, [clientBranding.data]);
   const { t, i18n } = useTranslation();
   const cfg = { data: useLoginCfg() };
   const preview = useLoginPreview();
@@ -135,7 +143,9 @@ export function AuthShell({ children, wide = false }: { children: ReactNode; wid
   }, [cfg.data?.default_locale, preview]);
   return (
     <div className={`auth-shell relative grid min-h-screen ${split ? (endSide ? 'lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)]' : 'lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]') : ''}`} data-testid="auth-shell" data-anim={anim ? '1' : '0'} data-layout={split ? 'split' : 'single'} data-side={endSide ? 'end' : 'start'}>
-      {split && <aside className={`relative hidden overflow-hidden bg-accent p-10 text-accentInk lg:flex lg:flex-col lg:justify-between ${endSide ? 'lg:order-2' : ''}`} data-testid="auth-panel">
+      {split && <aside className={`relative hidden overflow-hidden bg-accent p-10 text-accentInk lg:flex lg:flex-col lg:justify-between ${endSide ? 'lg:order-2' : ''}`} data-testid="auth-panel"
+        style={clientBranding.data?.enabled && clientBranding.data.show_on_login && clientBranding.data.primary_color
+          ? { background: 'var(--client-primary)', boxShadow: 'inset 0 -6px 0 var(--client-accent, transparent)' } : undefined}>
         <div className="auth-brand-art pointer-events-none absolute inset-0" aria-hidden><NetworkArt className="h-full w-full" /></div>
         <div className="auth-enter relative flex items-center gap-3 text-xl font-bold">
           <LoginLogo className="h-10 w-10 rounded-lg bg-white/15 object-contain p-0.5" fallback={<span className="grid h-10 w-10 place-items-center rounded-lg bg-white/15 text-lg">G</span>} />{product}

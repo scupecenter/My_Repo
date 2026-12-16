@@ -292,6 +292,7 @@ historical exceptions so the gate can run on any tree.
 | 9966 | license_entitlements_support | #3912 |
 | 9967 | signed_update_trust | #3912 |
 | 9968 | signed_license_protection | #3912 |
+| 9969 | client_setup_registry_guard | #4024 (renumbered from 9960, installer_upgrade_rollback keeper) |
 | 10810 | report_designs | #3962/#4015 |
 | 10900 | engine_unification_g | #2145 |
 | 10946 | launch_scenario_pack | #3873 |
@@ -338,4 +339,5 @@ historical exceptions so the gate can run on any tree.
 | 12224 | initiation_communications_persisted | #3889 |
 | 12225 | notification_transport_settings | #3889 |
 | 12226 | pmo_competing_decision_rights | #3916 |
+| 12230 | system_footer | #4024 |
 | 9799 | rollout_one_plan | #3916 |

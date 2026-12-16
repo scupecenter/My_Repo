@@ -107,6 +107,7 @@ import { PmoExportSettings } from './PmoExportSettings';
 import { PmoReportsSettings } from './PmoReportsSettings';
 import { PmoSettings } from './PmoSettings';
 import { Identity } from './Identity';
+import { ClientBrandingSettings, ClientFooterSettings, ClientTrialSettings } from './ClientSetup';
 import { SecurityLocks } from './SecurityLocks';
 import { SecurityPages } from './SecurityPages';
 import { EmailInSettingsPage } from './EmailIn';
@@ -204,6 +205,7 @@ import { SettingsRegistryScreen } from './SettingsRegistry';
 import { ExternalServicesSettings } from './ExternalServicesSettings';
 import { SettingsHealth } from './SettingsHealth';
 import { ReportLibrarySettings } from './ReportLibrarySettings';
+import { SystemFooter } from '@/components/SystemFooter';
 import { PmoBenefitsSettings } from './PmoBenefitsSettings';
 import { PmoWbsSettings } from './PmoWbsSettings';
 import { PmoAllocationSettings } from './PmoAllocationSettings';
@@ -367,6 +369,7 @@ function TabFrame({ tab }: { tab: string }) {
       <WhereUsed id={`${tab}/${section}`} />
       {/* R3-6: a draft of what is typed on a Settings page, except the security tab (nothing of it is kept in the browser) */}
       {tab === 'security' ? <Outlet /> : <DraftRegion id={`settings.${tab}.${section}`} scope="settings"><Outlet /></DraftRegion>}
+      <div className="mt-8"><SystemFooter surface="settings" /></div>
     </div>
   );
 }
@@ -459,6 +462,12 @@ export function SettingsRoutes() {
           <Route path="mobile" element={<ConnectMobileSettings />} />
         </Route>
         <Route path="identity" element={<><WhereUsed id="identity" /><Identity /></>} />
+        <Route path="client-setup" element={<TabFrame tab="client-setup" />}>
+          <Route index element={<Navigate to="branding" replace />} />
+          <Route path="branding" element={<ClientBrandingSettings />} />
+          <Route path="trial" element={<ClientTrialSettings />} />
+          <Route path="footer" element={<ClientFooterSettings />} />
+        </Route>
         <Route path="screens" element={<TabFrame tab="screens" />}>
           <Route index element={<Navigate to="dashboard" replace />} />
           <Route path="dashboard" element={<><DashboardScreenSettings /><DashboardSettings /><DashNumberFormatSettings /><DashEmptyStateSettings /><DashDefaultFilterSettings /><DashCompareAllSettings /><DashKeyboardSettings /><DashPrintSettings /></>} />

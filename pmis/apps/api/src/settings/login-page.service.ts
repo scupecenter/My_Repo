@@ -12,7 +12,7 @@ import { DbService } from '../db/db.service';
 import { SigninSettingService } from './signin-setting.service';
 
 /** The system version shown to signed-in users (the post-login splash and the settings screen). Keep in sync with contracts/openapi.yaml info.version. */
-const SYSTEM_VERSION = '0.15.97';
+export const SYSTEM_VERSION = '0.15.12230';
 
 /** A support link under the sign-in form (0197). http(s) or mailto only; the label shows in both languages. */
 const supportLink = z.object({
