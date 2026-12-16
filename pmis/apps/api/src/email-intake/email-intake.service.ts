@@ -11,7 +11,7 @@ import { DbService } from '../db/db.service';
 import { AttachmentIntakeGate, AttachmentRejected } from '../documents/attachment-intake';
 import { StorageService } from '../documents/storage.service';
 import { readFreeLayout } from '../master-import/free-layout';
-import { guardXlsx } from '../templates/xlsx-guard';
+import { guardXlsx } from '../imports/xlsx-guard';
 import type { UploadedFile } from '../templates/upload.interceptor';
 import { classifyTable, normalizeWord, previewNames, type InboxRules } from './email-intake-classify';
 
