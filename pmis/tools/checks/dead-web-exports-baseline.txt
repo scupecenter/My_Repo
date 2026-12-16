@@ -5,14 +5,6 @@ apps/web/src/api/ai.ts:AiTestResult
 apps/web/src/api/auth.ts:LoginResult
 apps/web/src/api/calendarFeed.ts:CalendarFeedLink
 apps/web/src/api/calendarFeed.ts:MyCalendarFeed
-apps/web/src/api/channels.ts:ChannelKey
-apps/web/src/api/channels.ts:CustomChannelDefinition
-apps/web/src/api/channels.ts:OutboundChannel
-apps/web/src/api/channels.ts:OutboundChannelInput
-apps/web/src/api/channels.ts:useAddCustomChannel
-apps/web/src/api/channels.ts:useRequeueOutboundDelivery
-apps/web/src/api/channels.ts:useSaveOutboundChannel
-apps/web/src/api/channels.ts:useTestOutboundDestination
 apps/web/src/api/client.ts:ChangePreviewHandler
 apps/web/src/api/client.ts:StepUpHandler
 apps/web/src/api/companyScore.ts:CustomFactors
@@ -118,7 +110,6 @@ apps/web/src/api/x.ts:InboxPage
 apps/web/src/api/x.ts:InsightFilter
 apps/web/src/api/x.ts:TeamCalendarItem
 apps/web/src/components/AssignTemplates.tsx:AssignBundle
-apps/web/src/components/Avatar.tsx:AvatarSize
 apps/web/src/components/Board.tsx:BoardCell
 apps/web/src/components/Board.tsx:BoardLane
 apps/web/src/components/CalendarGrid.tsx:CalView
@@ -140,10 +131,8 @@ apps/web/src/components/SiteQr.tsx:SiteQrSite
 apps/web/src/components/SitesWideBatch.tsx:SiteCellSave
 apps/web/src/components/TableStandard.tsx:HeaderRun
 apps/web/src/components/fieldTypeLibrary.tsx:InputProps
-apps/web/src/components/logs/LogFilters.tsx:ENTITY_TYPES
 apps/web/src/content/whatsNew.ts:WhatsNewEntry
 apps/web/src/i18n/arOrphans.test.ts:arOrphans
-apps/web/src/i18n/index.ts:Locale
 apps/web/src/i18n/noDupKeys.test.ts:dupKeys
 apps/web/src/lib/accessExplain.ts:ExplainAssignment
 apps/web/src/lib/accessExplain.ts:ExplainProfile
@@ -190,7 +179,6 @@ apps/web/src/lib/findReplace.ts:FrRow
 apps/web/src/lib/gantt.ts:GanttRow
 apps/web/src/lib/gantt.ts:StageFloat
 apps/web/src/lib/gantt.ts:WhatIf
-apps/web/src/lib/gantt.ts:criticalPath
 apps/web/src/lib/geoDistance.ts:DistanceUnit
 apps/web/src/lib/inboxTriage.ts:TriageGroup
 apps/web/src/lib/matrixLevels.ts:CellLevel
