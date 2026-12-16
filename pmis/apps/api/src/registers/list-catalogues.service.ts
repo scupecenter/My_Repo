@@ -14,7 +14,7 @@ import { DbService } from "../db/db.service";
 import { DATA_SHEET, TPL_SHEET } from "../templates/templates.service";
 import type { UploadedFile } from "../templates/upload.interceptor";
 import { importMaxRows } from "../templates/upload.interceptor";
-import { guardXlsx } from "../templates/xlsx-guard";
+import { guardXlsx } from "../imports/xlsx-guard";
 
 const CODE = /^[A-Z][A-Za-z0-9]{1,40}$/;
 const reason = z.string().trim().min(3).max(1000);
