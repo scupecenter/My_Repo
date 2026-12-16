@@ -293,7 +293,7 @@ historical exceptions so the gate can run on any tree.
 | 9967 | signed_update_trust | #3912 |
 | 9968 | signed_license_protection | #3912 |
 | 9969 | client_setup_registry_guard | #4024 (renumbered from 9960, installer_upgrade_rollback keeper) |
-| 9970 | warehouse_registry_reset | #2506 (warehouse settings keys in the central registry and Site Sign data-reset classification; 9970 free on main a63efae and on this carrier, 9971 taken on main) |
+| 9974 | warehouse_registry_reset | #2506 (renumbered 2026-12-16 from 9970 after collision with #3811 ai_visual_late_binding; 9971 taken on main, 9972 pmo_termination_release in #4026, 9973 pmo_termination_release in #3962; warehouse settings keys in the central registry and Site Sign data-reset classification) |
 | 10810 | report_designs | #3962/#4015 |
 | 10900 | engine_unification_g | #2145 |
 | 10946 | launch_scenario_pack | #3873 |

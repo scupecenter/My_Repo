@@ -1,5 +1,5 @@
 /**
- * Migration 9970: the warehouse settings keys seeded by this carrier
+ * Migration 9974: the warehouse settings keys seeded by this carrier
  * (warehouse.po_receipt_check from 1484, warehouse.site_sign from 12233)
  * declared in the central registry with their seed defaults, owner doors,
  * screens and consumers, so completeness is empty overall; and the four Site
@@ -15,8 +15,8 @@ import { startApp, superDb } from './helpers';
 import { plainAdmin, type Actor } from './wf-helpers';
 
 const root = join(__dirname, '..', '..', '..');
-const mig = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '9970_warehouse_registry_reset', 'migration.sql'), 'utf8');
-const mirror = readFileSync(join(root, 'db', 'sql', '9970_warehouse_registry_reset.sql'), 'utf8');
+const mig = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '9974_warehouse_registry_reset', 'migration.sql'), 'utf8');
+const mirror = readFileSync(join(root, 'db', 'sql', '9974_warehouse_registry_reset.sql'), 'utf8');
 
 const LIVE: Record<string, Record<string, unknown>> = {
   'warehouse.po_receipt_check': {
@@ -35,7 +35,7 @@ type RegItem = Record<string, unknown> & {
   editor: { label_en?: string; label_ar?: string; section?: string; control?: string };
 };
 
-describe('warehouse registry and data reset (9970)', () => {
+describe('warehouse registry and data reset (9974)', () => {
   let app: NestExpressApplication;
   let db: PgClient;
   let admin: Actor;
