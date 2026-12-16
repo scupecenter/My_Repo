@@ -7,7 +7,7 @@ import { ProblemException } from '../common/problem';
 import { newObjectKey } from '../documents/storage.service';
 import { excelSecuritySettings, type ExcelSecuritySettings } from '../imports/excel-security';
 import {
-  ExcelStreamWorkbookModel, ExcelWorkbookModel,
+  ExcelEngineError, ExcelStreamWorkbookModel, ExcelWorkbookModel,
   type ExcelCellModel, type ExcelModelCellValue, type ExcelModelDataValidation,
   type ExcelRowModel, type ExcelWorksheetModel,
 } from './excel-engine';
@@ -73,27 +73,67 @@ export function createExcelWorkbook(surfaceId: string): ExcelWorkbook {
 }
 
 /**
- * Parses an uploaded workbook for a reading surface. The settings file-size bound is enforced here,
- * before any parser touches the bytes, so no surface can accept a larger file than an admin allowed.
- * The upload gate (virus scan, rate limit), the package guard and the isolated worker probe run in
- * the import engine before this; the gateway is the parse door itself.
+ * Parses a workbook for a reading surface with the one internal engine (EXCEL-ROOT-03): values only,
+ * unknown parts/elements, macros and external links refuse the whole file. The settings bounds are
+ * enforced here — file size before parsing, package/cell limits inside the engine, sheet/row/column/
+ * cell-length limits on the parsed model — so no surface can accept more than an admin allowed, even
+ * with the isolated worker probe switched off. The upload gate (virus scan, rate limit), the package
+ * guard and the worker probe run in the import engine before this; the gateway is the parse door
+ * itself. An uploaded formula cell is reported for the importer's per-cell row error (never evaluated,
+ * its cached value never used); a workbook the product itself generated must hold values only, so a
+ * formula there refuses the file at load.
  */
 export async function loadExcelWorkbook(
   surfaceId: string,
   buffer: Buffer,
-  options: { uploaded?: boolean; settings?: ExcelSecuritySettings } = {},
+  options: { uploaded?: boolean; settings?: ExcelSecuritySettings; fileName?: string } = {},
 ): Promise<ExcelWorkbook> {
   surface(surfaceId, 'read');
   const settings = options.settings ?? excelSecuritySettings();
+  const uploaded = options.uploaded !== false;
   // The size bound guards uploads. A workbook the product itself just generated (the weekly pack
   // reopens its own base export) is not an upload and may legitimately be larger.
-  if (options.uploaded !== false && settings.enabled && buffer.length > settings.max_file_bytes) {
+  if (uploaded && settings.enabled && buffer.length > settings.max_file_bytes) {
     throw new ExcelGatewayError(
       'file_too_large',
       `The file is larger than ${Math.round(settings.max_file_bytes / 1024 / 1024)} MB (Settings > Data > Imports > Excel security).`,
     );
   }
-  return ExcelWorkbookModel.fromBuffer(buffer);
+  const bounded = uploaded && settings.enabled;
+  const wb = ExcelWorkbookModel.fromBuffer(buffer, {
+    fileName: options.fileName,
+    reportFormulas: uploaded,
+    maxCells: bounded ? settings.max_cells_total : undefined,
+    guardLimits: bounded
+      ? { max_uncompressed_bytes: settings.max_uncompressed_bytes, max_entries: settings.max_entries }
+      : undefined,
+  });
+  if (bounded) {
+    if (wb.worksheets.length > settings.max_sheets) {
+      throw new ExcelEngineError('size_or_rows_exceeded', 'The workbook has more sheets than the Excel security settings allow.');
+    }
+    for (const ws of wb.worksheets) {
+      if (ws.rowCount > settings.max_rows_per_sheet || ws.columnCount > settings.max_columns_per_sheet) {
+        throw new ExcelEngineError(
+          'size_or_rows_exceeded',
+          `Sheet "${ws.name.slice(0, 60)}" is beyond the row/column limits in the Excel security settings.`,
+        );
+      }
+      let overLong = false;
+      ws.eachRow({ includeEmpty: false }, (row) => {
+        row.eachCell({ includeEmpty: false }, (cell) => {
+          if (typeof cell.value === 'string' && cell.value.length > settings.max_cell_chars) overLong = true;
+        });
+      });
+      if (overLong) {
+        throw new ExcelEngineError(
+          'size_or_rows_exceeded',
+          `A cell in sheet "${ws.name.slice(0, 60)}" is longer than the Excel security settings allow.`,
+        );
+      }
+    }
+  }
+  return wb;
 }
 
 /** Serialises a workbook a surface built. Exports are not bounded by the upload size setting. */

@@ -74,10 +74,12 @@ export interface SheetRow { [k: string]: unknown }
 
 function cellText(v: ExcelCellValue): string {
   if (v === null || v === undefined) return '';
+  if (v instanceof Date) return v.toISOString();
   if (typeof v === 'object') {
-    const o = v as { text?: unknown; richText?: { text: string }[]; result?: unknown };
+    // A formula or error cell reads as blank (leave as it is): its cached value is never used.
+    const o = v as { text?: unknown; richText?: { text: string }[]; formula?: unknown; sharedFormula?: unknown; error?: unknown };
+    if (o.formula !== undefined || o.sharedFormula !== undefined || o.error !== undefined) return '';
     if (Array.isArray(o.richText)) return o.richText.map((r) => r.text).join('').trim();
-    if (o.result !== undefined) return String(o.result).trim();
     if (typeof o.text === 'string') return o.text.trim();
     return '';
   }

@@ -67,10 +67,13 @@ export interface ImportRunInput<Ctx> { file: UploadedFile | undefined; userId: s
 export interface ImportRunResult<Out> { out: Out; templateId: string; version: number; fileName: string; counts: { rows: number; create: number; update: number; unchanged: number } }
 
 export const cellText = (cell: ExcelCell, dates: boolean): string => {
-  if (dates) {
-    const v = cell.value;
-    if (v instanceof Date) return v.toISOString().slice(0, 10);
+  const v = cell.value;
+  // A formula or error cell reads as empty: its cached value is never used (EXCEL-ROOT-03), so a
+  // profile row carrying one is refused by its own validation, never applied from the cache.
+  if (v !== null && typeof v === 'object' && !(v instanceof Date) && ('formula' in v || 'sharedFormula' in v || 'error' in v)) {
+    return '';
   }
+  if (dates && v instanceof Date) return v.toISOString().slice(0, 10);
   return (cell.text ?? '').toString().trim();
 };
 

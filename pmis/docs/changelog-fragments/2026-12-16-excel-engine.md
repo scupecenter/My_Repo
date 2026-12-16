@@ -20,3 +20,8 @@
   protection and identity intact.
 
 - EXCEL-07 (decision 335, migration 10920): the Excel download rate limit is now an Excel setting (`download_rate_limit_per_minute`, default 10, 0 = no limit) on Settings > Data > Imports > Excel security, governing template downloads and xlsx exports; non-Excel exports keep the operational limit.
+- Excel reader migration complete (EXCEL-ROOT-03): the client-setup migration parse reads strictly
+  through the internal reader (formulas and unknown parts refuse the file; legacy comparison stays
+  Master-only), the gateway load enforces the Excel security settings bounds on every read, a
+  formula in a generated workbook refuses at load, and no import surface uses a formula cell's
+  cached value.

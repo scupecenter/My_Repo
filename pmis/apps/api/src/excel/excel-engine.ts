@@ -2667,7 +2667,7 @@ export class ExcelWorkbookModel {
   }
   /** Parses through the one reader, formula cells reported with their cached value, never evaluated. */
   static fromBuffer(buf: Buffer, options: ExcelReadOptions = {}): ExcelWorkbookModel {
-    const read = readExcelWorkbook(buf, { ...options, reportFormulas: true });
+    const read = readExcelWorkbook(buf, { ...options, reportFormulas: options.reportFormulas ?? true });
     const wb = new ExcelWorkbookModel();
     wb.creator = read.properties.creator;
     wb.lastModifiedBy = read.properties.lastModifiedBy;

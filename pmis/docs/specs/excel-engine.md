@@ -127,3 +127,14 @@ size and SHA-256, never content. `test/excel-surfaces.test.ts` scans the source 
 any import of the old library anywhere, any parallel engine, or any registered surface that is
 not linked to the gateway or the engine, and proves the real cycle through the gateway: build,
 protect, validate, reopen, fill, read back, plus the streaming writer.
+
+## Reader migration complete (EXCEL-ROOT-03)
+
+Every reading surface parses through the one internal reader: the import runner profiles, the
+template, staff and structure imports, the weekly pack reopening its generated base, the
+client-setup migration parse (strict values-only; the legacy Master comparison mode is for the
+Master import alone), and the isolated worker probe. The gateway load enforces the Excel security
+settings bounds on top of the package guard, an uploaded formula cell is reported for the
+importer's per-cell refusal with its cached value never used by any surface, and a formula in a
+generated workbook refuses the file at load. `test/excel-reader-surfaces.test.ts` proves each
+reading surface, the attacked-file refusals and the settings bounds.
