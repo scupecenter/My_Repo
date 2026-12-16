@@ -377,7 +377,7 @@ describe('isolated worker probe (item 6)', () => {
   }, 30000);
 });
 
-import { checkExcelRateLimit, gateExcelUploadOrReject, resetExcelRateLimit, runExcelUploadGate } from '../src/imports/excel-upload-gate';
+import { checkExcelDownloadRateLimit, checkExcelRateLimit, enforceExcelDownloadRateLimit, gateExcelUploadOrReject, resetExcelRateLimit, runExcelUploadGate } from '../src/imports/excel-upload-gate';
 import { ProblemException } from '../src/common/problem';
 import { ScannerUnavailable, type Scanner } from '../src/documents/clamav';
 
@@ -415,6 +415,34 @@ describe('virus scan and rate limit gate (item 7)', () => {
     expect(checkExcelRateLimit('other', 'test', cfg, 3000)).toBe(1);
     expect(checkExcelRateLimit('u3', 'test', cfg, 1000 + 61_000)).toBe(1);
     expect(checkExcelRateLimit('u3', 'test', { ...cfg, rate_limit_per_minute: 0 }, 3000)).toBeNull();
+  });
+
+  it('the download rate limit is an Excel setting, counted apart from uploads (EXCEL-07)', () => {
+    resetExcelRateLimit();
+    // Default and bounds live in the Excel settings, like the upload limit.
+    expect(EXCEL_SECURITY_DEFAULTS.download_rate_limit_per_minute).toBe(10);
+    expect(normalizeExcelSecurity({ download_rate_limit_per_minute: 99999 }).download_rate_limit_per_minute).toBe(600);
+    expect(normalizeExcelSecurity({ download_rate_limit_per_minute: -1 }).download_rate_limit_per_minute).toBe(0);
+    const cfg = { ...EXCEL_SECURITY_DEFAULTS, rate_limit_per_minute: 1, download_rate_limit_per_minute: 2 };
+    expect(checkExcelDownloadRateLimit('u4', 'template-download', cfg, 1000)).toBe(1);
+    expect(checkExcelDownloadRateLimit('u4', 'template-download', cfg, 2000)).toBe(0);
+    expect(() => checkExcelDownloadRateLimit('u4', 'template-download', cfg, 3000)).toThrowError(/Excel downloads: at most 2 per minute/);
+    // Downloads never eat the upload allowance, and another person is unaffected.
+    expect(checkExcelRateLimit('u4', 'test', cfg, 3000)).toBe(0);
+    expect(checkExcelDownloadRateLimit('other', 'template-download', cfg, 3000)).toBe(1);
+    // 0 = no limit; disabled settings = no limit; the window slides.
+    expect(checkExcelDownloadRateLimit('u4', 'template-download', { ...cfg, download_rate_limit_per_minute: 0 }, 3000)).toBeNull();
+    expect(checkExcelDownloadRateLimit('u4', 'template-download', { ...cfg, enabled: false }, 3000)).toBeNull();
+    expect(checkExcelDownloadRateLimit('u4', 'template-download', cfg, 1000 + 61_000)).toBe(1);
+    // The download door answers 429 rate_limited with Retry-After past the limit.
+    resetExcelRateLimit();
+    const one = { ...EXCEL_SECURITY_DEFAULTS, download_rate_limit_per_minute: 1 };
+    expect(enforceExcelDownloadRateLimit('u5', 'template-download', one)).toBe(0);
+    let err: unknown;
+    try { enforceExcelDownloadRateLimit('u5', 'template-download', one); } catch (e) { err = e; }
+    expect(err).toBeInstanceOf(ProblemException);
+    expect((err as ProblemException).code).toBe('rate_limited');
+    expect((err as ProblemException).opts.headers?.['Retry-After']).toBeTruthy();
   });
 
   it('the shared refusal door audits first, then answers 422/503/429 with the true code', async () => {

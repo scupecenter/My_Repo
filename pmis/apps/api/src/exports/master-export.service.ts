@@ -12,6 +12,7 @@ import { SyslogService } from '../auth/syslog.service';
 import { decodeCursor, encodeCursor, parseLimit } from '../common/cursor';
 import { IdempotencyService } from '../common/idempotency.service';
 import { limit } from '../ops/ops-limits';
+import { excelSecuritySettings } from '../imports/excel-security';
 import { ProblemException, problems } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
 import { ProjectStatusService } from '../dashboard/project-status.service';
@@ -275,15 +276,23 @@ export class MasterExportService {
   // ------------------------------------------------------------------ start
   /** `notify` (0659): the owner gets a mail (kind export_ready) when this export is done or failed; set only by a scheduled export whose `mail` flag is on. */
   async start(auth: AuthContext, raw: unknown, idemKey: string | undefined, onStarted: (go: () => void) => void, notify?: { name: string }): Promise<Record<string, unknown>> {
-    const perMinute = limit('rate.export_per_minute'); // 0913 (S-3)
+    const body: Body = parse(bodySchema, raw ?? {});
+    // EXCEL-07 (decision 335): an xlsx export is an Excel download, so its per-person rate comes
+    // from the Excel settings (`download_rate_limit_per_minute`, Settings > Data > Imports >
+    // Excel security), not the operational limit. A PDF pack is not Excel and keeps the
+    // operational `rate.export_per_minute` (0913). One export, one counter.
+    const excelSettings = excelSecuritySettings();
+    const isExcelDownload = (body.format ?? 'xlsx') === 'xlsx';
+    const perMinute = isExcelDownload
+      ? (excelSettings.enabled ? excelSettings.download_rate_limit_per_minute : 0)
+      : limit('rate.export_per_minute');
     if (perMinute > 0) {
-      const wait = await this.limiter.hit(`export:${auth.user.id}`, perMinute);
+      const wait = await this.limiter.hit(`${isExcelDownload ? 'excel-download' : 'export'}:${auth.user.id}`, perMinute);
       if (wait > 0) {
-        await this.syslog.write('warn', 'export_rate_limited', { limit: perMinute }, auth.user.id);
+        await this.syslog.write('warn', 'export_rate_limited', { limit: perMinute, excel_download: isExcelDownload }, auth.user.id);
         throw new ProblemException(429, 'rate_limited', { detail: 'Too many exports were started in the last minute. Try again later.', headers: { 'Retry-After': String(wait) }, commit: true });
       }
     }
-    const body: Body = parse(bodySchema, raw ?? {});
     if (body.site_pack && (body.parts?.length || body.view || body.regions)) {
       throw problems.validation([{ path: '/site_pack', code: 'site_pack_exclusive', message: 'Send the site pack alone: not with parts, view or regions.' }]);
     }

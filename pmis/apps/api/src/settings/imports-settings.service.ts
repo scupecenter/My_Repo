@@ -86,6 +86,7 @@ const excelSecuritySchema = z.object({
   virus_scan_required: z.boolean(),
   scan_failure: z.enum(['fail_closed', 'fail_open']),
   rate_limit_per_minute: numIn('rate_limit_per_minute'),
+  download_rate_limit_per_minute: numIn('download_rate_limit_per_minute'),
   retention_days: numIn('retention_days'),
   audit_rejections: z.boolean(),
   audit_acceptances: z.boolean(),

@@ -13,6 +13,7 @@ import { writeStructureSheet, type StructureField } from './structure-sheet';
 import { limit } from '../ops/ops-limits';
 import { columnToFieldDef, type TemplateDef } from '../template-engine/template-engine';
 import { signTemplateIdentity } from '../imports/excel-identity';
+import { enforceExcelDownloadRateLimit } from '../imports/excel-upload-gate';
 
 /** One column of a template (the JSON that tpl_columns() stores with every version). */
 export interface TplColumn {
@@ -242,6 +243,8 @@ export class TemplatesService {
   async download(auth: AuthContext, templateId: string, ip: string | null, q: Record<string, unknown>): Promise<{ buffer: Buffer; fileName: string }> {
     const t = await this.current(templateId);
     if (!t || !t.is_active) throw problems.notFound('This template does not exist.');
+    // EXCEL-07: template downloads count against the Excel settings download rate limit.
+    enforceExcelDownloadRateLimit(auth.user.id, 'template-download');
     if (t.kind === 'stream' || t.kind === 'master') return this.downloadSite(auth, t, q);
     if (t.kind === 'sites') return this.downloadNewSites(auth, t);
     if (t.kind === 'list_values') return this.downloadListValues(auth, t, q);

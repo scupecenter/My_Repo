@@ -8767,6 +8767,7 @@
     "excel_worker_queue_max": "أقصى رفع ينتظر الفاحص",
     "excel_worker_queue_timeout_ms": "أطول انتظار للفاحص (مللي ثانية)",
     "excel_rate_limit_per_minute": "رفع لكل شخص في الدقيقة (0 = بلا حد)",
+    "excel_download_rate_limit_per_minute": "تنزيل Excel لكل شخص في الدقيقة (0 = بلا حد)",
     "excel_retention_days": "الاحتفاظ بآثار الاستيراد (أيام)",
     "excel_range": "قيمة خارج النطاق المسموح.",
     "excel_confirm": "حفظ إعدادات أمن Excel؟ التغيير مدقّق ويسري على الرفع التالي."

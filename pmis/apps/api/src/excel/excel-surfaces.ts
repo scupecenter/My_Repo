@@ -52,7 +52,7 @@ export const EXCEL_SURFACES: readonly ExcelSurface[] = [
   },
   {
     id: 'master-export', file: 'src/exports/master-export.service.ts', kind: 'export', direction: 'stream-write', via: 'gateway',
-    permission: { module: 'exports', action: 'export' }, settings: S(['rate.export_per_minute', 'export.max_rows']),
+    permission: { module: 'exports', action: 'export' }, settings: S(['export.max_rows']),
     storage: { prefix: 'exports', retention: 'export_expiry' }, audit: { action: 'master_export.start', viaGateway: false },
   },
   {

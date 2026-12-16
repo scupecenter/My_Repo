@@ -45,6 +45,10 @@ export interface ExcelSecuritySettings {
   scan_failure: 'fail_closed' | 'fail_open';
   /** Uploads per person per minute through the Excel gate; 0 = no limit. */
   rate_limit_per_minute: number;
+  /** Excel downloads (templates and xlsx exports) per person per minute; 0 = no limit. Moved here
+   * from the operational `rate.export_per_minute` limit (EXCEL-07, decision 335) so one Excel
+   * settings screen governs both directions; non-Excel exports keep the operational limit. */
+  download_rate_limit_per_minute: number;
   /** Days rejected-upload audit rows and staged import artefacts are kept. */
   retention_days: number;
   audit_rejections: boolean;
@@ -76,6 +80,7 @@ export const EXCEL_SECURITY_DEFAULTS: ExcelSecuritySettings = {
   virus_scan_required: true,
   scan_failure: 'fail_closed',
   rate_limit_per_minute: 10,
+  download_rate_limit_per_minute: 10,
   retention_days: 30,
   audit_rejections: true,
   audit_acceptances: true,
@@ -99,6 +104,7 @@ export const EXCEL_SECURITY_BOUNDS: Record<string, [number, number]> = {
   worker_queue_max: [0, 256],
   worker_queue_timeout_ms: [0, 120_000],
   rate_limit_per_minute: [0, 600],
+  download_rate_limit_per_minute: [0, 600],
   retention_days: [1, 3650],
   compatible_version_lag: [0, 100],
 };

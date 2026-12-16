@@ -6,7 +6,8 @@ order, before a single row is read.
 
 ## The pipeline
 
-1. **Gate** (`imports/excel-upload-gate.ts`, item 7) — per-person rate limit, then the existing clamd
+1. **Gate** (`imports/excel-upload-gate.ts`, item 7) — per-person upload rate limit
+   (`rate_limit_per_minute`), then the existing clamd
    virus scanner (the same scanner document storage uses; previously a parsed-and-staged workbook
    that was never stored bypassed it). Failure mode from the settings: `fail_closed` refuses,
    `fail_open` flags `pending_rescan` for the existing nightly rescan.
@@ -63,11 +64,16 @@ order, before a single row is read.
 | Free-layout / OOXML reader | only over bytes `guardedWorkbookSource` returned |
 
 System-generated workbooks (exports, weekly pack base, error reports) are not uploads and do not
-pass the gate; they are written by the export engine, never parsed from user input.
+pass the upload gate; they are written by the export engine, never parsed from user input.
+Excel **downloads** have their own per-person rate in the same settings
+(`download_rate_limit_per_minute`, migration 10920, EXCEL-07 / decision 335): template downloads
+and xlsx exports count against it (429 `rate_limited` with `Retry-After` past it, counted apart
+from uploads), replacing the operational `rate.export_per_minute` for Excel downloads; a PDF pack
+is not Excel and keeps the operational limit.
 
 ## Defaults
 
-Enabled, worker on, scan required and fail-closed, 10 uploads/person/minute, 5 MiB file,
+Enabled, worker on, scan required and fail-closed, 10 uploads and 10 Excel downloads/person/minute, 5 MiB file,
 40 MiB uncompressed, 500 parts, 128 sheets, 100000 rows, 512 columns, 32767 chars/cell,
 2000000 cells, worker 15 s / 256 MB, retention 30 days, legacy unsigned templates accepted until
 an admin requires signed identities.

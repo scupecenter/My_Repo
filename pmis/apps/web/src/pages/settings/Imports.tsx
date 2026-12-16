@@ -294,6 +294,7 @@ const EXCEL_NUMBERS: { key: string; min: number; max: number }[] = [
   { key: 'worker_queue_max', min: 0, max: 256 },
   { key: 'worker_queue_timeout_ms', min: 0, max: 120000 },
   { key: 'rate_limit_per_minute', min: 0, max: 600 },
+  { key: 'download_rate_limit_per_minute', min: 0, max: 600 },
   { key: 'retention_days', min: 1, max: 3650 },
   { key: 'compatible_version_lag', min: 0, max: 100 },
 ];

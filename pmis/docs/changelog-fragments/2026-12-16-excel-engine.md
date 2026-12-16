@@ -18,3 +18,5 @@
   previous spreadsheet library. Formula cells are reported per cell to the import surfaces, never
   evaluated and never written back; a generated workbook reopens with its styles, validations,
   protection and identity intact.
+
+- EXCEL-07 (decision 335, migration 10920): the Excel download rate limit is now an Excel setting (`download_rate_limit_per_minute`, default 10, 0 = no limit) on Settings > Data > Imports > Excel security, governing template downloads and xlsx exports; non-Excel exports keep the operational limit.

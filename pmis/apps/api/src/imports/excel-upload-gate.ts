@@ -50,14 +50,36 @@ export function checkExcelRateLimit(
   settings: ExcelSecuritySettings = excelSecuritySettings(),
   now: number = Date.now(),
 ): number | null {
-  const limit = settings.rate_limit_per_minute;
+  return checkDirectionRateLimit('upload', userId, source, settings, now);
+}
+
+/** Records one Excel download against the per-person download limit of the Excel settings
+ * (EXCEL-07); returns the remaining allowance (null = no limit). Uploads and downloads count
+ * separately, so filling templates never eats the download allowance or the reverse. */
+export function checkExcelDownloadRateLimit(
+  userId: string,
+  source: string,
+  settings: ExcelSecuritySettings = excelSecuritySettings(),
+  now: number = Date.now(),
+): number | null {
+  return checkDirectionRateLimit('download', userId, source, settings, now);
+}
+
+function checkDirectionRateLimit(
+  direction: 'upload' | 'download',
+  userId: string,
+  source: string,
+  settings: ExcelSecuritySettings,
+  now: number,
+): number | null {
+  const limit = direction === 'upload' ? settings.rate_limit_per_minute : settings.download_rate_limit_per_minute;
   if (!settings.enabled || limit <= 0) return null;
-  const key = `${source}:${userId}`;
+  const key = direction === 'upload' ? `${source}:${userId}` : `download:${source}:${userId}`;
   const recent = (hits.get(key) ?? []).filter((t) => now - t < WINDOW_MS);
   if (recent.length >= limit) {
     const retry = Math.max(1, Math.ceil((WINDOW_MS - (now - recent[0]!)) / 1000));
     hits.set(key, recent);
-    throw new ExcelGateError('rate_limited', `Too many Excel uploads: at most ${limit} per minute (Settings > Data > Imports > Excel security). Try again in ${retry} seconds.`, retry);
+    throw new ExcelGateError('rate_limited', `Too many Excel ${direction}s: at most ${limit} per minute (Settings > Data > Imports > Excel security). Try again in ${retry} seconds.`, retry);
   }
   recent.push(now);
   if (hits.size >= MAX_KEYS && !hits.has(key)) {
@@ -170,5 +192,31 @@ export async function gateExcelUploadOrReject(
       errors: [{ path: '/file', code: 'malware', message: 'The file was refused by the virus scan.' }],
       commit: true,
     });
+  }
+}
+
+/**
+ * The download door of the gate (EXCEL-07): counts one Excel download (template or xlsx export)
+ * against `download_rate_limit_per_minute` of the Excel settings and, past it, answers 429
+ * `rate_limited` with Retry-After. The caller keeps its own permission checks; this only limits
+ * the rate, and a refused download produces no file.
+ */
+export function enforceExcelDownloadRateLimit(
+  userId: string,
+  source: string,
+  settings: ExcelSecuritySettings = excelSecuritySettings(),
+): number | null {
+  try {
+    return checkExcelDownloadRateLimit(userId, source, settings);
+  } catch (e) {
+    if (e instanceof ExcelGateError && e.code === 'rate_limited') {
+      throw new ProblemException(429, 'rate_limited', {
+        detail: e.message,
+        extra: { reason: 'rate_limited' },
+        headers: { 'Retry-After': String(e.retryAfterSeconds ?? 60) },
+        commit: true,
+      });
+    }
+    throw e;
   }
 }
