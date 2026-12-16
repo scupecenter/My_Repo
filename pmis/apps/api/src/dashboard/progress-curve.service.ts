@@ -6,7 +6,7 @@ import { problems } from '../common/problem';
 import { oneParam, Query } from '../common/query';
 import { DbService } from '../db/db.service';
 import { DashboardService } from './dashboard.service';
-import { limit as opsLimit } from '../ops/ops-limits';
+import { limit as opsLimit } from '../common/ops-limits';
 
 type Json = Record<string, unknown>;
 /** The request ceiling: a compute guard, not a policy (owner decision 2026-12-04), so it stays in code. The default window is the limit curve.default_weeks (default 12, migration 4011). */
