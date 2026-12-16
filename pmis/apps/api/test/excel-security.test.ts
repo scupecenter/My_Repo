@@ -219,3 +219,43 @@ describe('isolated worker probe (item 6)', () => {
       .rejects.toMatchObject({ code: 'limits' });
   });
 });
+
+import { checkExcelRateLimit, resetExcelRateLimit, runExcelUploadGate } from '../src/imports/excel-upload-gate';
+import { ScannerUnavailable, type Scanner } from '../src/documents/clamav';
+
+describe('virus scan and rate limit gate (item 7)', () => {
+  const clean: Scanner = { scan: async () => ({ infected: false }), ping: async () => true };
+  const infected: Scanner = { scan: async () => ({ infected: true, signature: 'Eicar-Test' }), ping: async () => true };
+  const down: Scanner = { scan: async () => { throw new ScannerUnavailable('clamd unreachable'); }, ping: async () => false };
+
+  it('a clean file passes, an infected file is refused as malware', async () => {
+    resetExcelRateLimit();
+    await expect(runExcelUploadGate({ userId: 'u1', source: 'test', buffer: Buffer.from('x') }, EXCEL_SECURITY_DEFAULTS, clean))
+      .resolves.toMatchObject({ scan_status: 'clean' });
+    await expect(runExcelUploadGate({ userId: 'u1', source: 'test', buffer: Buffer.from('x') }, EXCEL_SECURITY_DEFAULTS, infected))
+      .rejects.toMatchObject({ code: 'malware' });
+  });
+
+  it('scanner down: fail_closed refuses, fail_open flags pending_rescan', async () => {
+    resetExcelRateLimit();
+    await expect(runExcelUploadGate({ userId: 'u2', source: 'test', buffer: Buffer.from('x') }, EXCEL_SECURITY_DEFAULTS, down))
+      .rejects.toMatchObject({ code: 'malware_scan_unavailable' });
+    await expect(runExcelUploadGate({ userId: 'u2', source: 'test', buffer: Buffer.from('x') },
+      { ...EXCEL_SECURITY_DEFAULTS, scan_failure: 'fail_open' }, down))
+      .resolves.toMatchObject({ scan_status: 'pending_rescan' });
+    await expect(runExcelUploadGate({ userId: 'u2', source: 'test', buffer: Buffer.from('x') },
+      { ...EXCEL_SECURITY_DEFAULTS, virus_scan_required: false }, infected))
+      .resolves.toMatchObject({ scan_status: 'not_required' });
+  });
+
+  it('the per-person rate limit refuses past the settings limit with a retry time', () => {
+    resetExcelRateLimit();
+    const cfg = { ...EXCEL_SECURITY_DEFAULTS, rate_limit_per_minute: 2 };
+    expect(checkExcelRateLimit('u3', 'test', cfg, 1000)).toBe(1);
+    expect(checkExcelRateLimit('u3', 'test', cfg, 2000)).toBe(0);
+    expect(() => checkExcelRateLimit('u3', 'test', cfg, 3000)).toThrowError(/at most 2 per minute/);
+    expect(checkExcelRateLimit('other', 'test', cfg, 3000)).toBe(1);
+    expect(checkExcelRateLimit('u3', 'test', cfg, 1000 + 61_000)).toBe(1);
+    expect(checkExcelRateLimit('u3', 'test', { ...cfg, rate_limit_per_minute: 0 }, 3000)).toBeNull();
+  });
+});

@@ -10,6 +10,7 @@ import { guardXlsx } from './xlsx-guard';
 import { verifyTemplateIdentity } from './excel-identity';
 import { excelSecuritySettings } from './excel-security';
 import { ExcelWorkerError, probeWorkbookInWorker } from './excel-worker';
+import { ExcelGateError, runExcelUploadGate, type ExcelGateVerdict } from './excel-upload-gate';
 
 /**
  * U-08: one runner for the importers that take one of the approved templates. Each importer is an ImportProfile (what is different about it); the runner
@@ -77,6 +78,24 @@ export const cellText = (cell: ExcelJS.Cell, dates: boolean): string => {
  * The first two steps every upload shares: the xlsx guard, then the workbook load. `repack` is the optional second chance for a file written with
  * spreadsheet-prefixed XML (the structure upload uses it); the other importers refuse such a file as `not_xlsx`.
  */
+/** Item 7: rate limit + the existing virus scanner, before the guard or any parser. */
+async function gateOrReject(
+  buffer: Buffer,
+  gate: { userId: string; source: string },
+  reject: (code: string, detail: string, ctx?: Record<string, unknown>) => Promise<never>,
+  onVerdict?: (verdict: ExcelGateVerdict) => void,
+): Promise<void> {
+  try {
+    const verdict = await runExcelUploadGate({ userId: gate.userId, source: gate.source, buffer });
+    onVerdict?.(verdict);
+  } catch (e) {
+    if (e instanceof ExcelGateError) {
+      return reject(e.code, e.message, { scan_status: e.code, retry_after_seconds: e.retryAfterSeconds ?? null });
+    }
+    throw e;
+  }
+}
+
 /** Item 6: the first full parse runs in the isolated worker; only a clean probe lets the engine parse. */
 async function probeOrReject(
   buffer: Buffer,
@@ -98,11 +117,15 @@ export async function openWorkbook(
   reject: (code: string, detail: string, ctx?: Record<string, unknown>) => Promise<never>,
   opts: {
     guardFallback: string; unreadable?: string; repack?: (buffer: Buffer) => Buffer | null;
+    /** Item 7: who is uploading, for the virus-scan + rate-limit gate; omit only for system-generated files. */
+    gate?: { userId: string; source: string };
+    onGateVerdict?: (verdict: ExcelGateVerdict) => void;
     /** Words the refusal for an unreadable file (the register batches explain strict OOXML and shared formulas). */
     unreadableWith?: (buffer: Buffer, error: unknown) => { detail: string; ctx?: Record<string, unknown> };
   },
 ): Promise<ExcelJS.Workbook> {
   const name = file.originalname ?? '';
+  if (opts.gate) await gateOrReject(file.buffer, opts.gate, reject, opts.onGateVerdict);
   const guard = guardXlsx(name, file.buffer);
   if (!guard.ok) return reject(guard.reason ?? 'not_xlsx', guard.detail ?? opts.guardFallback);
   await probeOrReject(file.buffer, reject).catch(async (e: unknown) => {
@@ -153,7 +176,12 @@ export async function runTemplateImport<Row, Out, Ctx = undefined>(deps: ImportR
     await deps.syslog.write('warn', `${profile.label} rejected: ${code}`, { reason: code, detail, ...(profile.logContext ?? {}), file_name: fileName, ...ctx }, input.userId, input.requestId, profile.source);
     throw new ProblemException(422, 'template_rejected', { detail, extra: { reason: code }, commit: true });
   };
-  const wb = await openWorkbook(file, reject, { guardFallback: profile.messages.guardFallback });
+  let gateVerdict: ExcelGateVerdict | undefined;
+  const wb = await openWorkbook(file, reject, {
+    guardFallback: profile.messages.guardFallback,
+    gate: { userId: input.userId, source: profile.source },
+    onGateVerdict: (v) => { gateVerdict = v; },
+  });
   const text = (c: ExcelJS.Cell) => cellText(c, profile.dateCells);
   const tpl = wb.getWorksheet(TPL_SHEET);
   if (!tpl) return reject('tpl_missing', profile.messages.tplMissing);
@@ -205,7 +233,10 @@ export async function runTemplateImport<Row, Out, Ctx = undefined>(deps: ImportR
   if (profile.diffRow) for (const row of rows) counts[profile.diffRow(row)] += 1;
   const meta = { file_name: fileName, template_version: version, template_id: templateId };
   const out = await profile.apply(rows, meta, input.ctx);
-  await deps.syslog.write('info', profile.successMessage, profile.successContext(out, { template_id: templateId, version }), input.userId, input.requestId, profile.source);
+  await deps.syslog.write('info', profile.successMessage, {
+    ...profile.successContext(out, { template_id: templateId, version }),
+    identity_status: identity.status, scan_status: gateVerdict?.scan_status ?? null,
+  }, input.userId, input.requestId, profile.source);
   if (profile.afterApply) await profile.afterApply(out, input.ctx);
   return { out, templateId, version, fileName, counts };
 }
@@ -407,9 +438,10 @@ export function inboxToStagedRows(input: InboxImportInput): StagedRow<Record<str
 export async function guardedWorkbookSource(
   file: { originalname?: string; buffer: Buffer },
   reject: (code: string, detail: string) => Promise<never>,
-  opts: { guardFallback: string; repack: (buffer: Buffer) => Buffer | null },
+  opts: { guardFallback: string; repack: (buffer: Buffer) => Buffer | null; gate?: { userId: string; source: string }; onGateVerdict?: (verdict: ExcelGateVerdict) => void },
 ): Promise<Buffer> {
   const name = file.originalname ?? '';
+  if (opts.gate) await gateOrReject(file.buffer, opts.gate, reject, opts.onGateVerdict);
   const guard = guardXlsx(name, file.buffer);
   if (!guard.ok) return reject(guard.reason ?? 'not_xlsx', guard.detail ?? opts.guardFallback);
   const repacked = opts.repack(file.buffer);
