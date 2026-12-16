@@ -241,26 +241,41 @@ BEGIN
 END $$;
 
 -- The portfolio rollup, late-bound: 9972 sorts after 9796 (the last previous
--- definition), so this is the definition in force. The 2640/9796 body read
--- its figures from the dashboard temp tables (_dic/_dwi) built inside the
--- STABLE rollup by dash_build_items; in the API path those rows never
--- reached the aggregation, so every project/region progress_pct, planned_pct
--- and spi came back null and best/worst site were always null, even with
--- measured execution on the sites (PMO item 8). This body keeps the exact
--- scope (the _dsite facts the runnable door built for the caller's regions,
--- membership and the 12085 activation contract), the exact weighting (item
--- weights inside the activity, activity weights across activities, central
--- items excluded as before) and the exact answer shape, but computes the
--- per-site item counts directly from task_instances and the weight set in
--- force, so the live execution figure cannot be lost between temp tables.
--- Planned still needs a baseline for every applicable unit of the item.
+-- definition), so this is the definition in force. Two defects kept the live
+-- figure from returning here (PMO item 8):
+--   1. The 2640/9796/12085 body was marked STABLE yet built the dashboard
+--      temp tables (_dic/_dwi) inside itself with dash_build_items. Under a
+--      STABLE snapshot the rows just written to those temp tables are not
+--      visible to the aggregation query that follows, so every
+--      progress_pct/planned_pct/spi came back null and best/worst site were
+--      always null despite measured execution. The function builds temp
+--      tables, so it is VOLATILE; the runnable doors already are.
+--   2. The aggregation averaged per-site percentages (each site-activity row
+--      weighed by the activity weight), so the project figure could never
+--      reconcile with the dashboard headline or its region rows, which pool
+--      the item counts across sites and weigh each site by its complexity
+--      coefficient (0593/0879). This body pools exactly like dash_ps_rows:
+--      item counts summed across the project's sites (done + partial credit,
+--      applic, planned, plan_known, each times the site coefficient from
+--      _dscf), item weights inside the activity, activity weights across
+--      activities, central items excluded (they count only project-wide),
+--      LOE items excluded from planned/SPI (0540). Register-method rows ride
+--      _dic as the dashboard builds them. Best/worst site stay per-site
+--      figures (the coefficient cancels in a site's own ratio), tie-broken
+--      deterministically by site_code.
+-- Scope is unchanged: the _dsite facts the runnable door built for the
+-- caller's regions, membership, and the 12085 activation contract. The
+-- exclude-overrides flag follows the dashboard setting, as dash_core passes
+-- it, so the rollup and the dashboard count the same task instances.
 CREATE OR REPLACE FUNCTION public.portfolio_rollup(p_ref date DEFAULT NULL) RETURNS jsonb
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE ref date := coalesce(p_ref, current_date); ws uuid; out_ jsonb;
 BEGIN
   ws := public.weight_set_in_force('project_status', ref);
+  PERFORM public.dash_build_items(ref, ws,
+    coalesce((public.calc_setting('dashboard.exclude_overrides', 'true'::jsonb) #>> '{}')::boolean, true));
   WITH s0 AS (
-    SELECT ds.id AS site_id, s.site_code, s.region_id, s.project_id, s.workflow_version_id AS wf
+    SELECT ds.id AS site_id, s.site_code, s.region_id, s.project_id
     FROM _dsite ds JOIN public.sites s ON s.id = ds.id
     WHERE NOT ds.cancelled
       AND (s.project_id IS NULL OR public.app_actor_is_system_admin()
@@ -268,79 +283,57 @@ BEGIN
       AND (s.project_id IS NULL OR EXISTS (SELECT 1 FROM public.projects px
              WHERE px.id = s.project_id AND px.status = 'active' AND px.is_active))
   ),
-  wi AS (
-    SELECT a.code AS act, a.weight AS aw, i.code AS item, coalesce(i.weight, 0) AS iw,
-           i.measure_rule ->> 'plan' AS plan, tc AS task_code
-    FROM public.weight_activities a
-    JOIN public.weight_items i ON i.activity_id = a.id
-    CROSS JOIN LATERAL jsonb_array_elements_text(
-      CASE WHEN jsonb_typeof(i.measure_rule) = 'object'
-            AND jsonb_typeof(i.measure_rule -> 'tasks') = 'array'
-           THEN i.measure_rule -> 'tasks' ELSE '[]'::jsonb END) tc
-    WHERE a.weight_set_id = ws
-      AND i.measure_rule ->> 'method' = 'tasks'
-      AND coalesce(i.weight, 0) > 0
-      AND NOT coalesce((i.measure_rule ->> 'central')::boolean, false)
-  ),
-  base AS (
-    SELECT DISTINCT ON (be.site_id, be.milestone_code)
-           be.site_id, be.milestone_code AS code, be.baseline_date AS base
-    FROM public.baseline_entries be
-    JOIN public.baseline_versions bv ON bv.id = be.version_id AND bv.status = 'approved'
-    WHERE be.site_id IN (SELECT site_id FROM s0)
-    ORDER BY be.site_id, be.milestone_code, bv.version DESC
-  ),
   ic AS (
-    SELECT coalesce(s0.project_id::text, '') AS proj, s0.region_id, s0.site_code,
-           wi.act, wi.item, wi.iw, wi.aw,
-           count(*) FILTER (WHERE t.state NOT IN ('na', 'skipped') AND NOT t.is_na) AS applic,
-           count(*) FILTER (WHERE t.state = 'approved' AND NOT t.is_na
-                              AND coalesce(t.actual_date, t.approved_date, t.updated_at::date) <= ref) AS done,
-           count(*) FILTER (WHERE t.state NOT IN ('na', 'skipped') AND NOT t.is_na
-                              AND b.base IS NOT NULL AND b.base <= ref) AS planned,
-           count(*) FILTER (WHERE t.state NOT IN ('na', 'skipped') AND NOT t.is_na
-                              AND b.base IS NOT NULL) AS plan_known
-    FROM s0
-    JOIN wi ON true
-    JOIN public.task_definitions td ON td.workflow_id = s0.wf AND td.code = wi.task_code
-    JOIN public.task_instances t ON t.site_id = s0.site_id AND t.task_def_id = td.id
-    LEFT JOIN base b ON b.site_id = s0.site_id AND b.code = wi.plan
-    GROUP BY 1, 2, 3, 4, 5, 6, 7
+    -- pooled item counts per project, per project x region, and per site:
+    -- one pass over _dic with the complexity coefficient, grouped three ways
+    SELECT coalesce(s0.project_id::text, '') AS proj, s0.region_id, s0.site_code, c.act, c.item,
+           sum(c.done * coalesce(f.coeff, 1)) AS done,
+           sum(c.part * coalesce(f.coeff, 1)) AS part,
+           sum(c.applic * coalesce(f.coeff, 1)) AS applic,
+           sum(c.planned * coalesce(f.coeff, 1)) AS planned,
+           sum(c.plan_known * coalesce(f.coeff, 1)) AS plan_known,
+           GROUPING(s0.region_id, s0.site_code) AS grp
+    FROM _dic c
+    JOIN s0 ON s0.site_id = c.site_id
+    LEFT JOIN _dscf f ON f.site_id = c.site_id
+    GROUP BY GROUPING SETS (
+      (coalesce(s0.project_id::text, ''), c.act, c.item),
+      (coalesce(s0.project_id::text, ''), s0.region_id, c.act, c.item),
+      (coalesce(s0.project_id::text, ''), s0.region_id, s0.site_code, c.act, c.item)
+    )
   ),
   it AS (
-    SELECT proj, region_id, site_code, act, iw, aw,
-           least(1, done::numeric / applic) AS pct,
-           CASE WHEN plan_known = applic THEN least(1, planned::numeric / applic) END AS ppct
-    FROM ic WHERE applic > 0
+    SELECT ic.proj, ic.region_id, ic.site_code, ic.grp, ic.act, w.iw, w.aw, w.loe,
+           least(1, (ic.done + ic.part) / ic.applic) AS pct,
+           CASE WHEN ic.plan_known = ic.applic THEN least(1, ic.planned / ic.applic) END AS ppct
+    FROM ic JOIN _dwi w ON w.act = ic.act AND w.item = ic.item
+    WHERE ic.applic > 0 AND w.iw > 0 AND NOT w.central
   ),
   act AS (
-    SELECT proj, region_id, site_code, act, max(aw) AS aw, sum(iw) AS sw,
+    SELECT proj, region_id, site_code, grp, act, max(aw) AS aw,
+           count(*) FILTER (WHERE NOT loe) > 0 AS plannable,
            sum(iw * pct) / sum(iw) AS apct,
-           CASE WHEN count(*) FILTER (WHERE ppct IS NULL) = 0 THEN sum(iw * ppct) / sum(iw) END AS pplan
-    FROM it GROUP BY 1, 2, 3, 4
+           CASE WHEN count(*) FILTER (WHERE NOT loe) = 0 THEN NULL
+                WHEN count(*) FILTER (WHERE ppct IS NULL AND NOT loe) = 0
+                THEN sum(iw * ppct) FILTER (WHERE NOT loe) / sum(iw) FILTER (WHERE NOT loe) END AS pplan
+    FROM it GROUP BY proj, region_id, site_code, grp, act
+  ),
+  tot AS (
+    SELECT proj, region_id, site_code, grp,
+           sum(aw * apct) / sum(aw) AS actual,
+           CASE WHEN count(*) FILTER (WHERE pplan IS NULL AND plannable) = 0
+                THEN sum(aw * pplan) FILTER (WHERE plannable) / sum(aw) FILTER (WHERE plannable) END AS planned
+    FROM act GROUP BY proj, region_id, site_code, grp
   ),
   cp AS (SELECT coalesce(project_id::text, '') AS proj, count(*) AS sites FROM s0 GROUP BY 1),
   cr AS (SELECT coalesce(project_id::text, '') AS proj, region_id, count(*) AS sites FROM s0 GROUP BY 1, 2),
-  ap AS (
-    SELECT proj, sum(aw * apct) / sum(aw) AS actual,
-           CASE WHEN count(*) FILTER (WHERE pplan IS NULL) = 0 THEN sum(aw * pplan) / sum(aw) END AS planned
-    FROM act GROUP BY proj
-  ),
-  ar AS (
-    SELECT proj, region_id, sum(aw * apct) / sum(aw) AS actual,
-           CASE WHEN count(*) FILTER (WHERE pplan IS NULL) = 0 THEN sum(aw * pplan) / sum(aw) END AS planned
-    FROM act GROUP BY proj, region_id
-  ),
-  tp AS (SELECT cp.proj, cp.sites, ap.actual, ap.planned FROM cp LEFT JOIN ap ON ap.proj = cp.proj),
-  tr AS (SELECT cr.proj, cr.region_id, cr.sites, ar.actual, ar.planned FROM cr LEFT JOIN ar ON ar.proj = cr.proj AND ar.region_id = cr.region_id),
-  ts AS (
-    SELECT proj, site_code, sum(aw * apct) / sum(aw) AS actual
-    FROM act GROUP BY proj, site_code
-  ),
+  tp AS (SELECT cp.proj, cp.sites, t.actual, t.planned FROM cp LEFT JOIN tot t ON t.proj = cp.proj AND t.grp = 3),
+  tr AS (SELECT cr.proj, cr.region_id, cr.sites, t.actual, t.planned
+         FROM cr LEFT JOIN tot t ON t.proj = cr.proj AND t.region_id = cr.region_id AND t.grp = 1),
   bw AS (
     SELECT DISTINCT ON (proj, kind) proj, kind, site_code, actual
-    FROM (SELECT proj, site_code, actual, 'best' AS kind FROM ts
-          UNION ALL SELECT proj, site_code, actual, 'worst' AS kind FROM ts) x
+    FROM (SELECT proj, site_code, actual, 'best' AS kind FROM tot WHERE grp = 0
+          UNION ALL SELECT proj, site_code, actual, 'worst' AS kind FROM tot WHERE grp = 0) x
     ORDER BY proj, kind, CASE WHEN kind = 'best' THEN -actual ELSE actual END, site_code
   )
   SELECT jsonb_build_object('ref_date', ref, 'weight_set_id', ws,
