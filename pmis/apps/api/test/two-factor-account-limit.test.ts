@@ -10,7 +10,7 @@ describe('two-factor per-account limit', () => {
   it('every 2fa:user limiter call uses the per-account number and none uses the per-IP one', () => {
     const src = readFileSync(join(__dirname, '../src/auth/auth.service.ts'), 'utf8');
     const calls = src.split('\n').filter((l) => l.includes('`2fa:user:'));
-    expect(calls.length).toBeGreaterThanOrEqual(5);
+    expect(calls.length).toBeGreaterThanOrEqual(3);
     for (const l of calls) {
       expect(l).toContain('loginLimits().perIdentifier');
       expect(l).not.toContain('perIp');

@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { RateLimiter } from '../src/auth/rate-limiter';
 import { applyLimits, resetLimits } from '../src/common/ops-limits';
 import { TwoFactorService } from '../src/auth/two-factor.service';
-import { base32Decode, hotp, stepOf, totpCode } from '../src/auth/totp';
+import { base32Decode, hotp, stepOf, totpCode } from '../src/common/totp';
 import { API, Api, adminApi, beginAs, delegate, grantProfile, loggedIn, makeAdmin, makeUser, startApp, superDb, TestUser } from './helpers';
 
 let app: NestExpressApplication;
@@ -263,7 +263,7 @@ describe('enrolment is forced at the next sign-in', () => {
     expect(start.body.otpauth_uri).toBe(
       `otpauth://totp/GSDN%20Workspace:${encodeURIComponent(u.email)}?secret=${start.body.secret}&issuer=GSDN%20Workspace&algorithm=SHA1&digits=6&period=30`,
     );
-    // stored encrypted: not the clear secret, and a pmis_app read is impossible (see the grants test)
+    // stored encrypted: not the clear secret, and a sham_app read is impossible (see the grants test)
     const st = await state(u.id);
     expect(st.pending).toMatch(/^v1:/);
     expect(st.pending).not.toContain(start.body.secret);
@@ -760,7 +760,7 @@ describe('the database guard and the grants', () => {
     });
   });
 
-  it('pmis_app cannot read or write the secrets, the recovery hashes or the pending sign-ins, and cannot read another user secret through the function', async () => {
+  it('sham_app cannot read or write the secrets, the recovery hashes or the pending sign-ins, and cannot read another user secret through the function', async () => {
     const { api: admin } = await adminApi(app, db);
     const e = await enrolledUser(admin);
     const other = await makeUser(db, { assigned: true });
@@ -1257,7 +1257,7 @@ describe('the enrolment code: the database', () => {
     }
   }
 
-  it('pmis_app cannot read or write the hash, cannot call the internal functions, and the old forms of the functions are gone', async () => {
+  it('sham_app cannot read or write the hash, cannot call the internal functions, and the old forms of the functions are gone', async () => {
     const { api: admin } = await adminApi(app, db);
     const u = await makeUser(db, { assigned: true });
     const other = await makeUser(db, { assigned: true });

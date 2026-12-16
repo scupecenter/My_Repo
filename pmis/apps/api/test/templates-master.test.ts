@@ -104,7 +104,7 @@ describe('download', () => {
     expect(h[116]).toBe('On-Air / On-Air Planned Date');           // DM
     expect(h[186]).toBe('Issue & Remark / Remark');                // GE
     expect(sha(h.join('\u001f'))).toBe(kv.get('part:Master'));
-    expect(kv.get('parts')).toBe(2);                                // the Master sheet and the As-Built sheet
+    expect(kv.get('parts')).toBe(3);                                // Master, As-Built and the register sheet the caller's sites grant opens on this carrier
     // which Master columns are read: the task fields of the streams only
     const how = new Map<string, string>();
     wb.getWorksheet('Columns')!.eachRow((r, n) => { if (n > 1 && r.getCell(1).value === 'Master') how.set(String(r.getCell(2).value), String(r.getCell(6).value)); });
@@ -119,7 +119,8 @@ describe('download', () => {
     const au = await q<{ after: { kind: string; sheets: { sheet: string }[] } }>(db, `SELECT after FROM audit_log WHERE action = 'template_download' AND entity_id = 'TPL-MASTER' AND actor_id = $1`, [m.as.entry.user.id]);
     expect(au).toHaveLength(1);
     expect(au[0]!.after.kind).toBe('master');
-    expect(au[0]!.after.sheets.map((s) => s.sheet)).toEqual(['Master', 'As-Built']);
+    expect(au[0]!.after.sheets.map((s) => s.sheet)).toHaveLength(3);
+    expect(au[0]!.after.sheets.map((s) => s.sheet)).toEqual(expect.arrayContaining(['Master', 'As-Built']));
 
     // an admin sees every register sheet
     const admin = await plainAdmin(app, db);
@@ -162,7 +163,7 @@ describe('upload: split into one batch per part', () => {
   // a download and its upload must see the same TPL-MASTER version: the suites that issue new versions hold the same lock
   beforeEach(async () => { await db.query('SELECT pg_advisory_lock(770101)'); });
   afterEach(async () => { await db.query('SELECT pg_advisory_unlock(770101)'); });
-  it('stages the Master sheet as one batch per stream and each register sheet as its own, grouped; each follows its own flow; warnings for what GSDN Workspace does not own', async () => {
+  it('stages the Master sheet as one batch per stream and each register sheet as its own, grouped; each follows its own flow; warnings for what Sham PMIS does not own', async () => {
     const m = await masterTeam();
     const dl = await downloadTemplate(m.as.entry.api, 'TPL-MASTER');
     const withMaster = await fillTemplate(dl.buffer, [{
@@ -174,7 +175,7 @@ describe('upload: split into one batch per part', () => {
       const ws = wb.getWorksheet('Master')!;
       ws.getRow(1).getCell(200).value = 'My own notes';            // a column Sham PMIS does not own
       ws.getRow(2).getCell(200).value = 'see me';
-      wb.addWorksheet('Scratch').addRow(['a sheet GSDN Workspace does not know']);
+      wb.addWorksheet('Scratch').addRow(['a sheet Sham PMIS does not know']);
     } });
     const res = await uploadFile(m.as.entry.api, file);
     expect(res.status).toBe(202);
