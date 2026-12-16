@@ -1,4 +1,4 @@
--- 12233_site_sign_logistics (ISDP-04, contract 0.15.12235). Site Sign and site logistics: the signed receipt (POD) of a delivery note (DN)
+-- 12233_site_sign_logistics (ISDP-04, contract 0.15.12233). Site Sign and site logistics: the signed receipt (POD) of a delivery note (DN)
 -- at the site. The DN itself stays the existing warehouse issue movement (record_type te_dn/cw_dn, kind issue) - no parallel stock engine:
 -- this migration only records what the site actually received against that DN, line by line (barcode/QR scan or typed item code),
 -- with photos, the signer and signature, GPS with a geofence result against the site point, packaging condition, and the contract /
@@ -31,7 +31,7 @@ SELECT set_config('app.region_ids', '*', true);
 INSERT INTO settings (key, value, description, updated_at)
 VALUES ('warehouse.site_sign',
         '{"version": 0, "enabled": true, "geofence_radius_m": 300, "require_signature": true, "require_photo": false, "require_gps": false, "allow_partial": true, "allow_over_receipt": false, "notify_discrepancy": true, "notify_outside_geofence": true, "packaging_required": false, "boq_check": true, "auto_claim": true, "notify_claim": true, "claim_due_days": 7}'::jsonb,
-        'Site Sign (ISDP-04): signed site receipt (POD) of a DN - switches, geofence radius, photo/signature/GPS requirements (see migration 12235).', now())
+        'Site Sign (ISDP-04): signed site receipt (POD) of a DN - switches, geofence radius, photo/signature/GPS requirements (see migration 12233).', now())
 ON CONFLICT (key) DO NOTHING;
 GRANT SELECT, INSERT, UPDATE ON settings TO pmis_definer;
 
@@ -83,7 +83,7 @@ CREATE TABLE site_sign_receipts (
   created_at        TIMESTAMPTZ(6) NOT NULL DEFAULT now(),
   CONSTRAINT site_sign_site_fkey FOREIGN KEY (site_id, region_id) REFERENCES sites (id, region_id) ON DELETE RESTRICT ON UPDATE CASCADE
 );
-COMMENT ON TABLE site_sign_receipts IS 'Site Sign POD (ISDP-04, contract 0.15.12235): the signed receipt of a DN (wh_movements te_dn/cw_dn) at its site, with GPS geofence, packaging and contract/project/work-order references. No stock effect.';
+COMMENT ON TABLE site_sign_receipts IS 'Site Sign POD (ISDP-04, contract 0.15.12233): the signed receipt of a DN (wh_movements te_dn/cw_dn) at its site, with GPS geofence, packaging and contract/project/work-order references. No stock effect.';
 CREATE INDEX site_sign_movement_idx ON site_sign_receipts (movement_id);
 CREATE INDEX site_sign_site_idx ON site_sign_receipts (site_id, signed_at DESC);
 CREATE INDEX site_sign_status_idx ON site_sign_receipts (status, signed_at DESC);
@@ -240,7 +240,7 @@ BEGIN
   merged := coalesce(cur, '{}'::jsonb) || p_config || jsonb_build_object('version', v + 1);
   INSERT INTO public.settings (key, value, description, updated_by, updated_at)
   VALUES ('warehouse.site_sign', merged,
-          'Site Sign (ISDP-04): signed site receipt (POD) of a DN - switches, geofence radius, photo/signature/GPS requirements (see migration 12235).',
+          'Site Sign (ISDP-04): signed site receipt (POD) of a DN - switches, geofence radius, photo/signature/GPS requirements (see migration 12233).',
           public.app_actor(), now())
   ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = now();
   after := public.site_sign_settings_json();
