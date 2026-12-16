@@ -18,3 +18,6 @@ Web:
 ## Tests
 ## Docs
 - `docs/changelog-fragments/2026-12-04-stock-table-keyboard.md`
+
+## Wave-5 audit note (2026-12-16)
+The fix itself is already on main: `apps/web/src/pages/dashboardStock.tsx` renders the scrollable stock table inside a `tabIndex={0}` `role="region"` container with an aria-label. This carrier lands the changelog fragment and this spec note only.
