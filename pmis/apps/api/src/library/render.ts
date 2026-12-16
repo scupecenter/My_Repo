@@ -24,63 +24,137 @@ export interface RenderResult {
   missing: string[];
 }
 
+/**
+ * L-4: the tag scanners below walk the template with indexOf and remember the last answer, so a template full of unclosed `{{` costs time in
+ * proportion to its size. They replace three regular expressions (`(.+?)` and `[^}]*` tried again from every unclosed `{{`, which grew with the
+ * square of the size); the matches are the same ones those expressions gave.
+ */
+function finder(find: (from: number) => number): (from: number) => number {
+  let from = -1;
+  let last = -2;
+  return (pos) => {
+    if (last !== -2 && from <= pos && (last === -1 || last >= pos)) return last;
+    from = pos;
+    last = find(pos);
+    return last;
+  };
+}
+const isTerm = (c: number): boolean => c === 10 || c === 13 || c === 0x2028 || c === 0x2029;
+
+interface Tag { index: number; end: number; g1?: string; g2?: string; g3?: string; g4?: string }
+
+/** The next `{{{x}}}`, `{{#each x}}` / `{{#if x}}` or `{{x}}` at or after `from` (a `.` never crosses a line break). */
+function makeTagScanner(src: string): (from: number) => Tag | null {
+  const term = finder((pos) => { for (let i = pos; i < src.length; i++) if (isTerm(src.charCodeAt(i))) return i; return -1; });
+  const close3 = finder((pos) => src.indexOf('}}}', pos));
+  const close2a = finder((pos) => src.indexOf('}}', pos));
+  const close2b = finder((pos) => src.indexOf('}}', pos));
+  return (from) => {
+    let s = src.indexOf('{{', from);
+    while (s >= 0) {
+      const t0 = term(s);
+      const lineEnd = t0 < 0 ? src.length : t0;
+      if (src[s + 2] === '{') {
+        const k = close3(s + 4);
+        if (k >= 0 && k <= lineEnd) return { index: s, end: k + 3, g1: src.slice(s + 3, k) };
+      }
+      const kind = src.startsWith('{{#each ', s) ? 'each' : src.startsWith('{{#if ', s) ? 'if' : '';
+      if (kind) {
+        const cs = s + (kind === 'each' ? 8 : 6);
+        const k = close2a(cs + 1);
+        if (k >= 0 && k <= lineEnd) return { index: s, end: k + 2, g2: kind, g3: src.slice(cs, k) };
+      }
+      const k = close2b(s + 3);
+      if (k >= 0 && k <= lineEnd) return { index: s, end: k + 2, g4: src.slice(s + 2, k) };
+      s = src.indexOf('{{', s + 1);
+    }
+    return null;
+  };
+}
+
+/** The next block tag (`{{#each`, `{{#if`, `{{/each`, `{{/if`, and `{{else` when asked) up to its `}}`, at or after `from`. */
+function makeBlockScanner(src: string, withElse: boolean): (from: number) => { index: number; end: number; tag: string } | null {
+  const brace = finder((pos) => src.indexOf('}', pos));
+  const word = /\w/;
+  return (from) => {
+    let s = src.indexOf('{{', from);
+    while (s >= 0) {
+      const a = s + 2;
+      let tag = '';
+      if (src[a] === '#') {
+        if (src.startsWith('each', a + 1) && !word.test(src[a + 5] ?? '')) tag = '#each';
+        else if (src.startsWith('if', a + 1) && !word.test(src[a + 3] ?? '')) tag = '#if';
+      } else if (src[a] === '/') {
+        if (src.startsWith('each', a + 1)) tag = '/each';
+        else if (src.startsWith('if', a + 1)) tag = '/if';
+      } else if (withElse && src.startsWith('else', a)) tag = 'else';
+      if (tag) {
+        const b = brace(a + tag.length);
+        if (b >= 0 && src[b + 1] === '}') return { index: s, end: b + 2, tag };
+      }
+      s = src.indexOf('{{', s + 1);
+    }
+    return null;
+  };
+}
+
 export function renderForm(tpl: string, data: Ctx): RenderResult {
   const missing = new Set<string>();
   const block = (src: string, ctx: unknown): string => {
     let out = '';
     let i = 0;
-    const re = /\{\{\{(.+?)\}\}\}|\{\{#(each|if) (.+?)\}\}|\{\{(.+?)\}\}/g;
-    let m: RegExpExecArray | null;
-    while ((m = re.exec(src))) {
+    const nextTag = makeTagScanner(src);
+    let m: Tag | null;
+    while ((m = nextTag(i))) {
       out += src.slice(i, m.index);
-      i = re.lastIndex;
-      if (m[1] !== undefined) {
-        const p = m[1].trim();
+      i = m.end;
+      if (m.g1 !== undefined) {
+        const p = m.g1.trim();
         const v = getPath(ctx, p);
         if (v === undefined || v === null || v === '') missing.add(p);
         out += RAW_OK.has(p) ? String(v ?? '') : esc(v ?? '');
-      } else if (m[2] !== undefined) {
+      } else if (m.g2 !== undefined) {
         // the matching close, honouring nesting
         let depth = 1;
         let j = src.length;
         let end = src.length;
-        const sc = /\{\{(#(?:each|if)\b|\/(?:each|if))[^}]*\}\}/g;
-        sc.lastIndex = i;
-        let e: RegExpExecArray | null;
-        while ((e = sc.exec(src))) {
-          depth += (e[1] as string)[0] === '#' ? 1 : -1;
+        const nextBlock = makeBlockScanner(src, false);
+        let e = nextBlock(i);
+        while (e) {
+          depth += e.tag[0] === '#' ? 1 : -1;
           if (!depth) {
             j = e.index;
-            end = sc.lastIndex;
+            end = e.end;
             break;
           }
+          e = nextBlock(e.end);
         }
         const inner = src.slice(i, j);
         i = end;
-        re.lastIndex = i;
         let a = inner;
         let b = '';
         let d = 0;
-        const es = /\{\{(#(?:each|if)\b|\/(?:each|if)|else)[^}]*\}\}/g;
-        let x: RegExpExecArray | null;
-        while ((x = es.exec(inner))) {
-          const tag = x[1] as string;
+        const nextInner = makeBlockScanner(inner, true);
+        let x = nextInner(0);
+        while (x) {
+          const tag = x.tag;
           if (tag[0] === '#') d++;
           else if (tag[0] === '/') d--;
           else if (!d) {
             a = inner.slice(0, x.index);
-            b = inner.slice(es.lastIndex);
+            b = inner.slice(x.end);
             break;
           }
+          x = nextInner(x.end);
         }
-        const v = getPath(ctx, (m[3] as string).trim());
-        if (m[2] === 'if') out += block(truthy(v) ? a : b, ctx);
+        const v = getPath(ctx, (m.g3 as string).trim());
+        if (m.g2 === 'if') out += block(truthy(v) ? a : b, ctx);
         else
           out += Array.isArray(v) && v.length
             ? v.map((it) => block(a, it !== null && typeof it === 'object' ? { ...(ctx as Ctx), ...(it as Ctx) } : it)).join('')
             : block(b, ctx);
       } else {
-        const p = (m[4] as string).trim();
+        const p = (m.g4 as string).trim();
         if (p === 'else' || p.startsWith('/')) continue; // a stray close tag is dropped
         const v = getPath(ctx, p);
         if (v === undefined || v === null || v === '') missing.add(p);

@@ -6,6 +6,7 @@
 import { readEnvWithFallback } from '../config/env-fallback';
 
 export const OPS_LIMIT_DEFAULTS = {
+  'users.return_claims_on_deactivation': 1,
   'session.idle_hours': 8,
   'session.absolute_hours': 12,
   'stepup.seconds': 300,
