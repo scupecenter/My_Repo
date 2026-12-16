@@ -16728,7 +16728,7 @@ paths:
       tags: [settings]
       operationId: listClientSetupImportRuns
       summary: Migration/import runs, newest first
-      description: 0.15.10870. Migration/import runs, newest first, with status and counts; System Admin only.
+      description: '0.15.10870. Migration/import runs, newest first, with status and counts; System Admin only.'
       parameters:
       - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 200}}
       - {name: offset, in: query, schema: {type: integer, minimum: 0}}
@@ -16767,7 +16767,7 @@ paths:
       tags: [settings]
       operationId: getClientSetupImportRun
       summary: One migration/import run with its rows
-      description: 0.15.10870. One migration/import run with its staged rows and per-row outcomes; System Admin only.
+      description: '0.15.10870. One migration/import run with its staged rows and per-row outcomes; System Admin only.'
       parameters:
       - {name: run_id, in: path, required: true, schema: {type: string, format: uuid}}
       - {name: rows_limit, in: query, schema: {type: integer, minimum: 1, maximum: 1000}}
@@ -16846,7 +16846,7 @@ paths:
       tags: [settings]
       operationId: getClientSetupImportReport
       summary: The run report as CSV (what imported, what failed and why)
-      description: 0.15.10870. The run report as CSV: what imported, what failed and why; System Admin only.
+      description: '0.15.10870. The run report as CSV: what imported, what failed and why; System Admin only.'
       parameters:
       - {name: run_id, in: path, required: true, schema: {type: string, format: uuid}}
       responses:
@@ -16879,7 +16879,7 @@ paths:
       tags: [settings]
       operationId: setClientSetupChecklistSettings
       summary: Change commercial checklist settings (reason, If-Match, audited)
-      description: 0.15.10870. Change the commercial checklist settings with a reason and If-Match; audited.
+      description: '0.15.10870. Change the commercial checklist settings with a reason and If-Match; audited.'
       parameters:
       - {$ref: '#/components/parameters/IfMatch'}
       requestBody:
@@ -16920,7 +16920,7 @@ paths:
       tags: [settings]
       operationId: createClientSetupChecklistItem
       summary: Add a custom checklist step (reason, audited)
-      description: 0.15.10870. Add a custom checklist step with a reason; audited.
+      description: '0.15.10870. Add a custom checklist step with a reason; audited.'
       requestBody:
         required: true
         content:
@@ -16940,7 +16940,7 @@ paths:
       tags: [settings]
       operationId: updateClientSetupChecklistItem
       summary: Update a checklist step (status, owner, due date, evidence; reason, audited)
-      description: 0.15.10870. Update a checklist step (status, owner, due date, evidence) with a reason; audited.
+      description: '0.15.10870. Update a checklist step (status, owner, due date, evidence) with a reason; audited.'
       parameters:
       - {name: item_id, in: path, required: true, schema: {type: string, format: uuid}}
       requestBody:
@@ -16964,7 +16964,7 @@ paths:
       tags: [settings]
       operationId: resetClientSetupChecklist
       summary: Re-add missing default steps (never deletes progress; reason, audited)
-      description: 0.15.10870. Re-add missing default checklist steps with a reason; never deletes progress; audited.
+      description: '0.15.10870. Re-add missing default checklist steps with a reason; never deletes progress; audited.'
       requestBody:
         required: true
         content:
