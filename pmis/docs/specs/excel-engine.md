@@ -67,3 +67,46 @@ stamps.
 golden hash of a complete template workbook. While the previous library is still present it is used in the
 tests only, as an independent witness in both directions: it reads what the engine writes with the same
 values and features, and the engine reads what it writes.
+
+## Relations: what sits above and below the engine
+
+The engine is a pure workbook reader/writer: it reads no settings, checks no permission, stores
+nothing and writes no audit row. Those foundations are enforced by the surfaces above it, and the
+engine only receives their decisions as inputs (limits, list values, identity entries, protection).
+No table, permission key or setting is created by the engine itself.
+
+**Above the engine (callers).** Templates build and sign workbooks through the template service
+(register, stream and master templates, structure sheet, company, daily-plan and record templates);
+import reads them back through the one import runner and its profiles (template import, the legacy
+Master import, the client-setup migration profile, staff registry, structure proposals); the export
+door kinds produce workbooks for the Master, weekly and site packs, audit and security logs,
+dashboard, daily plan and import error reports. The Report Center export kind is still marked
+`remaining` in the export registry, so report workbooks are not yet produced through the door.
+
+**Below the engine (foundations the callers enforce).** Settings: the guarded
+`imports.excel_security` shape (limits, signed-template acceptance, worker isolation, virus scan,
+rate limit, retention, audit switches) and the `engines` import/export switches. Permissions: each
+surface keeps its own rule (template view/edit by region, settings admin for the Excel security
+settings, the export module and owner rule per export kind, the report rights on every run).
+Storage: template definitions and versions, import batches and staged uploads, client import runs
+and rows, and export jobs in `document_export_jobs` with the file in encrypted object storage under
+its expiry. Audit: template downloads, import rejections and successes (with scan and identity
+status), error-report reads, export start/completion/download and every settings change.
+
+**Order on upload.** Permission first, then the upload gate (per-person rate limit and the existing
+virus scanner), the package guard (part allowlist and limits), the isolated worker probe, the
+engine's values-only read, signed template identity verification, and only then the import profile
+parses and applies rows. **Order on download.** Permission and region, settings and list values,
+the engine write (identity, protection, validations), the audit row, then storage and delivery
+under the kind's expiry rule. The engine's `_identity` sheet is generic workbook identity; the
+signed template identity issued and verified by the import security layer is a separate check and
+neither replaces the other.
+
+**Not yet on the engine.** At the time of writing only the legacy Master reader delegates to the
+engine. The template builder and structure sheet, the import runner and worker probe, staff
+registry, structure proposals, Master error report, dashboard, daily plan, weekly pack, activity
+workbook and the streaming Master layout writer still use the previous library, and open carriers
+for Report Center formats, the documents grid and library output would add workbook writers of
+their own. Until every one of those surfaces moves and the move is proven, the previous library
+stays and no surface may claim the engine's guarantees (values-only reading, formula refusal,
+identity and protection defaults) for a workbook it produced or parsed outside the engine.
