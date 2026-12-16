@@ -141,7 +141,7 @@ describe('Settings, Screens, Login page: GET and PUT /settings/login-page', () =
 describe('card display fields (0658)', () => {
   it('are written with the page, validated, kept when a body omits them, and shown by the public door', async () => {
     const cur = await read(admin);
-    const card = { show_remember: false, show_help: false, welcome_title_en: 'Welcome back', welcome_title_ar: 'أهلاً بعودتك', welcome_subtitle_en: 'Sign in to GSDN', welcome_subtitle_ar: 'سجّل الدخول' };
+    const card = { show_remember: false, show_help: false, welcome_title_en: 'Welcome back', welcome_title_ar: 'أهلاً بعودتك', welcome_subtitle_en: 'Sign in to PMIS', welcome_subtitle_ar: 'سجّل الدخول' };
     const ok = await put(admin, { ...DEFAULT, ...card, reason: REASON }, etag(cur));
     expect(ok.status).toBe(200);
     expect((await pub()).body).toMatchObject({ ...CARD, ...card });
