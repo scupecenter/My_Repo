@@ -37,7 +37,7 @@ export function FileProtectionSettings() {
   const dirty = draft !== null && JSON.stringify(draft) !== JSON.stringify({ sanitize: s.sanitize, quarantine: s.quarantine });
   const badField = (f: FileProtectionField) => {
     if (f.kind !== "integer") return false;
-    const n = (v[f.section] as Record<string, unknown>)[f.key] as number;
+    const n = (v[f.section] as unknown as Record<string, unknown>)[f.key] as number;
     return !Number.isInteger(n) || n < (f.min ?? 0) || n > (f.max ?? 0);
   };
   const bad = FILE_PROTECTION_FIELDS.some(badField);
@@ -45,7 +45,7 @@ export function FileProtectionSettings() {
     setDraft({ ...v, [f.section]: { ...v[f.section], [f.key]: value } });
 
   const renderField = (f: FileProtectionField) => {
-    const value = (v[f.section] as Record<string, unknown>)[f.key];
+    const value = (v[f.section] as unknown as Record<string, unknown>)[f.key];
     const testid = `file-protection-${f.section}-${f.key}`;
     if (f.kind === "boolean") {
       return (
