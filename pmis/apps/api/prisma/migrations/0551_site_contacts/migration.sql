@@ -139,7 +139,11 @@ BEGIN
   END IF;
 END $$;
 
--- data_reset_parts()/data_reset_register_part(): patched in place and idempotently (0184 pattern), anchored on the invoices row/key of 0185
+-- data_reset_parts()/data_reset_register_part(): patched in place and idempotently (0184 pattern). The parts row is anchored on the
+-- invoices row of 0185. The register key is inserted BEFORE lessons_learned, never after invoices: 0597 (already on main) anchors on
+-- ', ''lessons_learned'', ''invoices'') THEN p_key' and appends tools_equipment after invoices, so a site_contacts key sitting after
+-- invoices would hide that anchor and break a from-scratch replay at 0597. Anchoring on ', ''lessons_learned'', ''invoices''' (no
+-- closing parenthesis) also covers a database where 0597 was applied before 0551 arrived.
 DO $$
 DECLARE def text;
   marker text := '    (''invoices'',           ''registers'', ''project'', 290, ''Invoices'', ''الفواتير'', ''{sites,procurement}''::text[]),';
@@ -153,11 +157,11 @@ BEGIN
 END $$;
 
 DO $$
-DECLARE def text; marker text := ', ''invoices'') THEN p_key';
+DECLARE def text; marker text := ', ''lessons_learned'', ''invoices''';
 BEGIN
   def := pg_get_functiondef('public.data_reset_register_part(text)'::regprocedure);
   IF position('site_contacts' IN def) = 0 THEN
-    IF position(marker IN def) = 0 THEN RAISE EXCEPTION 'data_reset_register_part() has no invoices key to patch'; END IF;
-    EXECUTE replace(def, marker, ', ''invoices'', ''site_contacts'') THEN p_key');
+    IF position(marker IN def) = 0 THEN RAISE EXCEPTION 'data_reset_register_part() has no lessons_learned/invoices key to patch'; END IF;
+    EXECUTE replace(def, marker, ', ''site_contacts'', ''lessons_learned'', ''invoices''');
   END IF;
 END $$;
