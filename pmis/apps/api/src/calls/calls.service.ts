@@ -6,7 +6,7 @@ import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { StepUpService } from '../auth/step-up.service';
 import type { AuthContext } from '../auth/auth.types';
-import { encryptSecret, decryptSecret, parseEncKey } from '../auth/totp';
+import { encryptSecret, decryptSecret, parseEncKey } from '../common/totp';
 import { parseIfMatch } from '../common/etag';
 import { mapDbError } from '../common/db-errors';
 import { problems, ProblemException } from '../common/problem';

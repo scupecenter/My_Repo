@@ -7,7 +7,7 @@ import {
   usePresenceOf, useRespondMeeting, useSetMeetingMinutes, type MeetingUpsert,
 } from '@/api/mt';
 import { usePresenceFeatures } from '@/api/msg';
-import type { Meeting, MeetingSummary, UserPickerItem } from '@/api/types';
+import type { MeetingSummary, UserPickerItem } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { CallButton } from '@/components/CallButton';
 import { PeoplePicker } from '@/components/PeoplePicker';
@@ -258,4 +258,3 @@ export function Meetings() {
   );
 }
 
-export type { Meeting };

@@ -14,7 +14,9 @@ import { UnsavedGuard } from '@/lib/unsavedGuard';
  * OFF by default: while off, no Ask entry shows and no question is processed. Every option of the shape is editable
  * here; a change takes a reason and a step-up and is audited (who, when, old and new value). Read-only without the
  * admin.settings right. Ask is read-only over the registers, permission-scoped to the asker, and every question and
- * answer is an audit row; the scope is the modules listed here, never a hidden failure.
+ * answer is an audit row; the scope is the modules listed here, never a hidden failure. AI/Ask independence:
+ * the Ask module's own switch and daily cap (Settings > Ask) govern whenever it is present; the enabled/cap
+ * values here are the surface fallback only, while retention/share/scope are this surface's own settings.
  */
 export function ConnectAskSettings() {
   const { t, i18n } = useTranslation();
@@ -42,7 +44,7 @@ export function ConnectAskSettings() {
         <h2 className="flex items-center gap-2 font-bold"><Sparkles size={16} aria-hidden />{t('ask_set.title')}</h2>
         <p className="text-sm text-mute">{t('ask_set.note')}</p>
       </div>
-      <label className="flex items-start gap-2 text-sm">
+      <label aria-label={t('ask_set.enabled')} className="flex items-start gap-2 text-sm">
         <input type="checkbox" className="mt-1" data-testid="ask-set-enabled" disabled={ro} checked={!!v.enabled} onChange={(e) => patch({ enabled: e.target.checked })} />
         <span><span className="font-semibold">{t('ask_set.enabled')}</span><span className="block text-xs text-mute">{t('ask_set.enabled_note')}</span></span>
       </label>
@@ -56,7 +58,7 @@ export function ConnectAskSettings() {
           <input type="number" min={1} max={365} className="input w-28" data-testid="ask-set-retention" value={v.conversation_retention_days ?? 90}
             onChange={(e) => { const n = Number(e.target.value); if (Number.isFinite(n) && n >= 1) patch({ conversation_retention_days: Math.min(365, Math.floor(n)) }); }} />
           <span className="text-xs text-mute">{t('ask_set.retention_note')}</span></label>
-        <label className="flex items-start gap-2 text-sm">
+        <label aria-label={t('ask_set.share')} className="flex items-start gap-2 text-sm">
           <input type="checkbox" className="mt-1" data-testid="ask-set-share" checked={v.allow_share_to_thread !== false} onChange={(e) => patch({ allow_share_to_thread: e.target.checked })} />
           <span><span className="font-semibold">{t('ask_set.share')}</span><span className="block text-xs text-mute">{t('ask_set.share_note')}</span></span>
         </label>

@@ -1,51 +1,72 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Post } from '@nestjs/common';
-import { Auth } from '../auth/decorators';
+import { Body, Controller, Get, Headers, HttpCode, Param, Post, Put, Res } from '@nestjs/common';
+import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
-import { AskService, type AskMessageDto } from './ask.service';
+import { Auth } from '../auth/decorators';
+import { etagHeader, parseIfMatch } from '../common/etag';
+import { AskService } from './ask.service';
 
-/** 8080 (design docs/spec/connect-ask.md): the Ask assistant surface. Per-person and private; the engine (N-140) lands
- * as its own PRs and writes answers through the ask_answer_write door, so there is deliberately no answer endpoint
- * here yet. */
-@Controller('connect/ask')
+type Json = Record<string, unknown>;
+
+/** N-140 "Ask" (contract 0.15.3210): the read-only assistant and its guarded settings door, default OFF. */
+@Controller()
 export class AskController {
-  constructor(private readonly ask: AskService) {}
+  constructor(private readonly svc: AskService) {}
 
-  /** The Ask switch, the caps and the module scope, for the top-bar button and the panel (8080). */
-  @Get('features')
-  features(): Promise<Record<string, unknown>> {
-    return this.ask.features();
+  private tag(res: Response, v: Json): Json {
+    if (typeof v.version === 'number') res.setHeader('ETag', etagHeader(v.version));
+    return v;
   }
 
-  /** Queue a question; a missing thread_id opens a new conversation (8080). */
-  @Post('questions')
+  @Get('ask/features')
+  features() {
+    return this.svc.features();
+  }
+
+  @Post('ask')
   @HttpCode(200)
-  askQuestion(@Auth() auth: AuthContext, @Body() body: unknown): Promise<Record<string, unknown>> {
-    return this.ask.ask(auth, body);
+  ask(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.ask(auth, body);
   }
 
-  /** The caller's own Ask conversations (8080). */
-  @Get('threads')
-  threads(): Promise<unknown[]> {
-    return this.ask.threads();
-  }
-
-  /** The messages of one of the caller's own conversations (8080). */
-  @Get('threads/:id/messages')
-  messages(@Auth() auth: AuthContext, @Param('id') id: string): Promise<AskMessageDto[]> {
-    return this.ask.messages(auth, id);
-  }
-
-  /** Delete one of the caller's own conversations (8080). */
-  @Delete('threads/:id')
-  @HttpCode(204)
-  async drop(@Auth() auth: AuthContext, @Param('id') id: string): Promise<void> {
-    await this.ask.drop(auth, id);
-  }
-
-  /** Share an answer into a Connect thread the caller is in, with its citations as links (8080). */
-  @Post('threads/:id/share')
+  /** PMI/PRINCE2 report context (topic 9): sourced, proposal-only, Ask-gated. */
+  @Post('ask/pmi-report-context')
   @HttpCode(200)
-  share(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown): Promise<Record<string, unknown>> {
-    return this.ask.share(auth, id, body);
+  pmiReportContext(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.pmiReportContext(auth, body);
+  }
+
+  /** Project-initiation assistant: Draft proposals, review/approve/reject/undo. */
+  @Post('ask/initiation-proposal')
+  @HttpCode(200)
+  initiationProposal(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.initiationProposal(auth, body);
+  }
+
+  /** INIT-07 Fully Supporting Ask: draft preview for any suitable surface. */
+  @Post('ask/supporting-draft')
+  @HttpCode(200)
+  supportingDraft(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.supportingDraft(auth, body);
+  }
+
+  @Post('ask/extensions')
+  @HttpCode(200)
+  extension(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.extension(auth, body);
+  }
+
+  @Get('ask/shared/:token')
+  shared(@Param('token') token: string) {
+    return this.svc.sharedChat(token);
+  }
+
+  @Get('settings/ask-features')
+  async state(@Res({ passthrough: true }) res: Response) {
+    return this.tag(res, await this.svc.state());
+  }
+
+  @Put('settings/ask-features')
+  async save(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    return this.tag(res, await this.svc.save(parseIfMatch(ifMatch), body));
   }
 }

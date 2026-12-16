@@ -11,6 +11,20 @@ VALUES ('calls.features', '{"enabled": false}'::jsonb,
         'Calls (8064): voice, video and group calls in Connect and their options. Changed only through admin_set_calls_features.', now())
 ON CONFLICT (key) DO NOTHING;
 
+-- The central settings registry (9639) declares this key where it already exists (an existing database
+-- applying 8064 after the registry); on a fresh database 8064 runs before 9639 and the guarded insert
+-- is skipped, so the key is declared by the registry carrier's own list there.
+DO $$
+BEGIN
+  IF to_regclass('public.settings_registry') IS NOT NULL THEN
+    INSERT INTO public.settings_registry
+      (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
+      ('calls.features', 'connect', 'object', '{"enabled": false}'::jsonb, 'admin_set_calls_features', '/settings/connect/calls', 'Voice, video and group calls in Connect over LiveKit (migration 8064). Off by default.',
+       'calls in Connect (8064): key seeded by this carrier, declared with its seed default', now(), ARRAY['global'], '{"required_keys":["enabled"]}'::jsonb, '{"control":"json","section":"connect/calls","label_en":"Calls","label_ar":"المكالمات","order":113}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/connect/calls","en":"Calls settings screen","ar":"شاشة إعدادات المكالمات"}]'::jsonb)
+    ON CONFLICT (key) DO NOTHING;
+  END IF;
+END $$;
+
 CREATE OR REPLACE FUNCTION public.calls_features() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE v jsonb;

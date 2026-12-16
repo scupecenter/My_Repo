@@ -5,7 +5,7 @@ import type { AnnouncementAudience, MessageThread } from '@/api/types';
 import { accountKeyOf, db, save, stepUpValid, viewer } from './db';
 import { detail, uref, userBy } from './handlers.admin';
 import { guard, page, problem, stepUp } from './handlers';
-import type { MockAnnRow, MockMeetingRow, MockMsg, MockThreadRow } from './orgData';
+import type { MockAnnRow, MockMeetingRow, MockMsg, MockTaskProposal, MockThreadRow } from './orgData';
 import { O } from './orgState';
 import { uid } from './ids';
 
@@ -57,6 +57,12 @@ const searchFeaturesDefault = { enabled: false, fuzzy: true, max_results: 25, mi
 /** 8069 default: pins are OFF until a System Admin turns them on; tests enable them with server.use. */
 const pinsFeaturesDefault = { enabled: false, max_pinned_messages_per_thread: 20, max_pinned_threads_per_user: 10, channel_pinners: 'admins' as 'admins' | 'everyone', show_pin_event_in_thread: true };
 const pinsFeaturesState = () => ({ ...pinsFeaturesDefault, ...(O().pinsFeatures ?? {}), version: O().pinsFeaturesVersion ?? 1, can_edit: isAdmin(), updated_at: O().pinsFeaturesUpdated?.at ?? null, updated_by: O().pinsFeaturesUpdated?.by ? refOf(O().pinsFeaturesUpdated!.by) : null });
+/** 8067 default: reactions are OFF until a System Admin turns them on; tests enable them with server.use. */
+const reactionsFeaturesDefault = { enabled: false, allowed_emojis: ['👍', '❤️', '😂', '🎉', '😮', '😢', '🙏'], max_reactors_per_message: 20, notify_author: true };
+const reactionsFeaturesState = () => ({ ...reactionsFeaturesDefault, ...(O().reactionsFeatures ?? {}), version: O().reactionsFeaturesVersion ?? 1, can_edit: isAdmin(), updated_at: O().reactionsFeaturesUpdated?.at ?? null, updated_by: O().reactionsFeaturesUpdated?.by ? refOf(O().reactionsFeaturesUpdated!.by) : null });
+/** 8082 default: advanced points are OFF (master + sub-switches) until a System Admin turns them on. */
+const advancedFeaturesDefault: Record<string, unknown> = { enabled: false, moderation_enabled: false, moderation_categories: ['spam', 'abuse', 'harassment', 'other'], moderation_auto_hide_threshold: 3, moderation_hide_reporter_from_author: true, ediscovery_enabled: false, ediscovery_max_messages: 1000, ediscovery_include_attachments: true, ediscovery_include_edit_history: false, ediscovery_require_reason: true, dlp_enabled: false, dlp_action: 'block', dlp_keywords: [], dlp_blocked_extensions: [], dlp_blocked_hashes: [], dlp_max_attachment_mb: 25, dlp_scan_attachments: true, meeting_artifacts_enabled: false, recording_enabled: false, transcription_enabled: false, meeting_notes_enabled: false, action_items_enabled: false, artifact_retention_days: 365, transcription_languages: ['en', 'ar'], require_participant_consent: true, project_channels_enabled: false, project_channel_auto_create: false, project_channel_name_template: '{site} project', project_channel_welcome: '', contextual_enabled: false, contextual_kinds: ['site', 'register', 'record', 'meeting', 'task', 'report'], meeting_to_action_enabled: false, action_default_due_days: 7, action_require_owner: true, analytics_enabled: false, analytics_min_group_size: 3, analytics_max_days: 90, edit_history_enabled: false, edit_history_show_bodies_to: 'author_admin', edit_history_max_versions: 20, moderation_suspend_days: 7, moderation_appeal_window_days: 30, dlp_pattern_ids: true, dlp_pattern_keys: true, dlp_pattern_phones: true, meeting_summary_enabled: false, project_channel_archive_on_close: true, project_channel_sync_members: true, analytics_unanswered_hours: 24, analytics_inactive_days: 14, edit_history_retention_days: 365, e2e_enabled: false, e2e_allowed_kinds: ['direct', 'channel'], e2e_require_for_external: false, e2e_metadata_only_export: true, e2e_allow_moderation_metadata: true };
+const advancedFeaturesState = () => ({ ...advancedFeaturesDefault, ...(O().advancedFeatures ?? {}), version: O().advancedFeaturesVersion ?? 1, can_edit: isAdmin(), updated_at: O().advancedFeaturesUpdated?.at ?? null, updated_by: O().advancedFeaturesUpdated?.by ? refOf(O().advancedFeaturesUpdated!.by) : null });
 const isChannelPinner = (t: MockThreadRow, me: string) => t.kind !== 'channel' || pinsFeaturesState().channel_pinners === 'everyone' || isAdmin() || t.started_by === me;
 /** 8071 default: channel threads are OFF until a System Admin turns them on; the three auto-follow switches ship on; tests enable the module with server.use. */
 const cthFeaturesDefault = { enabled: false, follow_on_reply: true, follow_on_start: true, follow_on_mention: true, show_reply_marks_in_flow: true, max_thread_panel_messages: 200 };
@@ -92,7 +98,7 @@ const realUrlHash = async (u: string) => [...new Uint8Array(await crypto.subtle.
 const linkPreviewsOf = (x: MockMsg) => {
   if (!lpOn() || x.deleted_at) return [];
   const f = linkPreviewFeaturesState();
-  const urls = [...new Set((x.body.match(/https?:\/\/[^\s<>"']+/g) ?? []).map((u) => u.replace(/[.,!?;:]+$/, '')))];
+  const urls = [...new Set((x.body.match(/https?:\/\/[^\s<>"']+/g) ?? []).map((u) => u.replace(/^[.,!?;:]+$/, '').replace(/([^.,!?;:])[.,!?;:]+$/, '$1')))];
   const hidden = O().linkPreviewHides[x.id] ?? [];
   return urls.filter((u) => {
     let host: string; try { host = new URL(u).hostname; } catch { return false; }
@@ -158,7 +164,7 @@ const meetingDetail = (m: MockMeetingRow, me: string) => ({
 });
 const myMeeting = (id: string, me: string) => O().meetings.find((m) => m.id === id && (m.created_by === me || m.participants.some((p) => p.user_id === me)));
 const msgFeaturesState = () => ({ ...msgFeaturesDefault, ...(O().msgFeatures ?? {}), version: O().msgFeaturesVersion ?? 1, can_edit: isAdmin(), updated_at: O().msgFeaturesUpdated?.at ?? null, updated_by: O().msgFeaturesUpdated?.by ? refOf(O().msgFeaturesUpdated!.by) : null });
-const lastOf = (t: MockThreadRow) => [t.original, ...t.replies].filter((x) => !x.system_kind).reduce((a, b) => (b.created_at >= a.created_at ? b : a));
+const lastOf = (t: MockThreadRow) => [t.original, ...t.replies].filter((x) => !x.system_kind).reduce((a, b) => (b.created_at >= a.created_at ? b : a), t.original);
 function threadBody(t: MockThreadRow, me: string): MessageThread {
   // Original first, replies newest first.
   return { id: t.id, following: (O().threadFollows[me] ?? []).includes(t.id), parent_channel_id: t.parent_channel_id ?? null, root_message_id: t.root_message_id ?? null, kind: t.kind ?? 'direct', archived: !!t.archived, muted: (t.mutedBy ?? []).includes(me), subject: t.subject, participants: memberIdsOf(t).map(refOf), original: msgBody(t.original, t), replies: [...t.replies].reverse().map((x) => msgBody(x, t)), last_read_at: t.read[me] ?? null, pinned_ids: O().messagePins.filter((p) => p.thread_id === t.id && ![t.original, ...t.replies].find((x) => x.id === p.message_id)?.deleted_at).sort((a, b) => b.at.localeCompare(a.at)).map((p) => p.message_id), my_draft: draftOf(t, me), is_external: !!t.is_external } as MessageThread;
@@ -305,6 +311,48 @@ export const orgHandlers = [
     O().threads.push(t); save();
     return HttpResponse.json(threadBody(t, me), { status: 201 });
   }),
+  // ---- MSG-1 GAP-3 (2895): task proposals
+  http.post(`${B}/messages/actions/:id/task-proposals`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const me = meId(), hit = findMsg(me, params.id as string);
+    if (!hit || hit.x.deleted_at) return problem(404, 'not_found', 'Message not found');
+    const b = (await request.json()) as { title?: string };
+    const title = (b.title ?? '').trim() || hit.x.body.trim().slice(0, 200);
+    if (!lenOk(title, 200)) return bad('/title', 'required');
+    const r: MockTaskProposal = { id: crypto.randomUUID(), thread_id: hit.t.id, message_id: hit.x.id, proposed_by: me, title, status: 'pending', task_id: null, linked_by: null, linked_at: null, created_at: now() };
+    O().taskProposals.push(r); save();
+    return HttpResponse.json(r, { status: 201 });
+  }),
+  http.get(`${B}/messages/threads/:id/task-proposals`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const me = meId(), t = thread(params.id as string, me);
+    if (!t) return problem(404, 'not_found', 'Thread not found');
+    return HttpResponse.json(O().taskProposals.filter((r) => r.thread_id === t.id).sort((a, b) => b.created_at.localeCompare(a.created_at)));
+  }),
+  http.post(`${B}/messages/task-proposals/:id/withdraw`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const me = meId(), r = O().taskProposals.find((x) => x.id === params.id);
+    if (!r || !thread(r.thread_id, me)) return problem(404, 'not_found', 'Proposal not found');
+    if (r.proposed_by !== me) return problem(403, 'action_forbidden', 'Only the proposer withdraws');
+    if (r.status !== 'pending') return bad('/status', 'invalid');
+    r.status = 'withdrawn'; save();
+    return new HttpResponse(null, { status: 204 });
+  }),
+  http.post(`${B}/messages/task-proposals/:id/link-task`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const me = meId(), r = O().taskProposals.find((x) => x.id === params.id);
+    if (!r || !thread(r.thread_id, me)) return problem(404, 'not_found', 'Proposal not found');
+    if (r.status !== 'pending') return bad('/status', 'invalid');
+    const b = (await request.json()) as { task_id?: string };
+    if (!b.task_id) return bad('/task_id', 'required');
+    r.status = 'linked'; r.task_id = b.task_id; r.linked_by = me; r.linked_at = now(); save();
+    return new HttpResponse(null, { status: 204 });
+  }),
+  http.get(`${B}/messages/task-proposals-for-task/:task_id`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const me = meId();
+    return HttpResponse.json(O().taskProposals.filter((r) => r.task_id === params.task_id && r.status === 'linked' && !!thread(r.thread_id, me)));
+  }),
   http.get(`${B}/messages/threads/:id`, ({ params }) => {
     const g = guard(); if (g) return g;
     const me = meId(), t = thread(params.id as string, me);
@@ -397,6 +445,38 @@ export const orgHandlers = [
     const g = guard(); if (g) return g;
     const { enabled, max_pinned_messages_per_thread, max_pinned_threads_per_user, channel_pinners, show_pin_event_in_thread } = pinsFeaturesState();
     return HttpResponse.json({ enabled, max_pinned_messages_per_thread, max_pinned_threads_per_user, channel_pinners, show_pin_event_in_thread });
+  }),
+  http.get(`${B}/settings/connect-advanced`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json(advancedFeaturesState());
+  }),
+  http.put(`${B}/settings/connect-advanced`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!stepUpValid()) return stepUp();
+    const b = (await request.json()) as { reason?: string; value?: Record<string, unknown> };
+    if ((b.reason ?? '').trim().length < 3) return bad('/reason', 'required', 'A reason is required');
+    const want = Number((request.headers.get('if-match') ?? '').replace(/"/g, ''));
+    if (want !== (O().advancedFeaturesVersion ?? 1)) return problem(412, 'version_conflict', 'The settings changed since you opened them');
+    O().advancedFeatures = { ...advancedFeaturesDefault, ...(O().advancedFeatures ?? {}), ...(b.value ?? {}) };
+    O().advancedFeaturesVersion = (O().advancedFeaturesVersion ?? 1) + 1;
+    O().advancedFeaturesUpdated = { by: meId(), at: now() }; save();
+    return HttpResponse.json(advancedFeaturesState());
+  }),
+  http.get(`${B}/settings/messaging-reactions`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json(reactionsFeaturesState());
+  }),
+  http.put(`${B}/settings/messaging-reactions`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!stepUpValid()) return stepUp();
+    const b = (await request.json()) as { reason?: string; value?: Record<string, unknown> };
+    if ((b.reason ?? '').trim().length < 3) return bad('/reason', 'required', 'A reason is required');
+    const want = Number((request.headers.get('if-match') ?? '').replace(/"/g, ''));
+    if (want !== (O().reactionsFeaturesVersion ?? 1)) return problem(412, 'version_conflict', 'The settings changed since you opened them');
+    O().reactionsFeatures = { ...reactionsFeaturesDefault, ...(O().reactionsFeatures ?? {}), ...(b.value ?? {}) };
+    O().reactionsFeaturesVersion = (O().reactionsFeaturesVersion ?? 1) + 1;
+    O().reactionsFeaturesUpdated = { by: meId(), at: now() }; save();
+    return HttpResponse.json(reactionsFeaturesState());
   }),
   http.get(`${B}/settings/connect-pins`, () => {
     const g = guard(); if (g) return g;
@@ -798,7 +878,7 @@ export const orgHandlers = [
     if (!t.is_external) return problem(422, 'validation_failed', 'Not an external channel');
     if (t.started_by !== me && !isAdmin()) return problem(403, 'action_forbidden', 'Not allowed to invite guests');
     const b = (await request.json()) as { email?: string };
-    if (!b.email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(b.email)) return bad('/email', 'invalid');
+    if (!b.email || !/^[^@\s]+@[^@\s.]+(?:\.[^@\s.]+)+$/.test(b.email)) return bad('/email', 'invalid');
     if (O().externalInvites.some((i) => i.channel_id === t.id && i.email === b.email!.toLowerCase() && !i.accepted && !i.revoked)) return problem(409, 'duplicate', 'An open invitation exists');
     const inv = { id: crypto.randomUUID(), channel_id: t.id, email: b.email.toLowerCase(), created_at: now(), accepted: false, revoked: false };
     O().externalInvites.push(inv); save();
@@ -993,7 +1073,7 @@ export const orgHandlers = [
     if (found.x.author !== me) return problem(403, 'action_forbidden', 'Only the author hides a card');
     const b = (await request.json()) as { url_hash?: string; hidden?: boolean };
     if (typeof b.url_hash !== 'string' || typeof b.hidden !== 'boolean') return bad('/url_hash', 'required');
-    const urls = (found.x.body.match(/https?:\/\/[^\s<>"']+/g) ?? []).map((u) => u.replace(/[.,!?;:]+$/, ''));
+    const urls = (found.x.body.match(/https?:\/\/[^\s<>"']+/g) ?? []).map((u) => u.replace(/^[.,!?;:]+$/, '').replace(/([^.,!?;:])[.,!?;:]+$/, '$1'));
     let hit: string | undefined;
     for (const u of urls) { if (mockUrlHash(u) === b.url_hash || (await realUrlHash(u)) === b.url_hash) { hit = u; break; } }
     if (!hit) return bad('/url_hash', 'invalid', 'The link is not in this message');
