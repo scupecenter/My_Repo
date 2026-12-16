@@ -111,15 +111,15 @@ END $$;
 -- in ui.features (turn it off first). The audit row carries only key_configured, never the key.
 CREATE OR REPLACE FUNCTION public.admin_set_map_google_key(p_secret_enc text, p_clear boolean, p_reason text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE before jsonb; after jsonb; on boolean;
+DECLARE before jsonb; after jsonb; google_on boolean;
 BEGIN
   PERFORM public.calc_require_admin('admin.settings', true);
   PERFORM public.calc_require_reason(p_reason);
   before := public.map_google_key_json();
   IF coalesce(p_clear, false) THEN
-    SELECT coalesce((value -> 'sections' -> 'map' ->> 'google_enabled')::boolean, false) INTO on
+    SELECT coalesce((value -> 'sections' -> 'map' ->> 'google_enabled')::boolean, false) INTO google_on
       FROM public.settings WHERE key = 'ui.features';
-    IF coalesce(on, false) THEN
+    IF coalesce(google_on, false) THEN
       PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/key', 'invalid', 'Turn Google Maps off before removing its key.')));
     END IF;
     DELETE FROM public.map_google_key WHERE id = 1;
