@@ -154,6 +154,7 @@ export function OpsScurveCard({ snaps }: { snaps: { items?: ProjectStatusSnapsho
           </div>
           <EChart
             build={build}
+            kind="line"
             height={260}
             label={t("dash.scurve.chart_label", {
               list: series.map((s) => `${s.date}: ${pct(s.actual)}`).join(", "),

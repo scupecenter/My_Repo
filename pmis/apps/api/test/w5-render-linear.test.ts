@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { renderForm } from '../src/library/render';
+import { sanitizeHtml } from '../src/library/sanitize';
 
 /**
  * L-4: the Library renderer scans templates with plain indexOf passes, not a lazy-alternation regex
@@ -61,6 +62,14 @@ describe('L-4: the linear template scanner', () => {
     const tpl = '{{\n'.repeat(320000) + '}}'; // at 80,000 the old scan took ~238 ms; this is ~16x that work
     const t0 = Date.now();
     expect(renderForm(tpl, {})).toEqual({ html: tpl, missing: [] });
+    expect(Date.now() - t0).toBeLessThan(2000);
+  });
+
+  it('keeps the close-tag grammar and scans unclosed dropped tags in linear time', () => {
+    expect(sanitizeHtml('<p>ok</p><script>alert(1)</ScRiPt ><p>after</p>')).toEqual({ html: '<p>ok</p><p>after</p>', removed: ['<script>'] });
+    expect(sanitizeHtml('<style media="print">p{color:red}</STYLE ><p>x</p>')).toEqual({ html: '<style media="print">p{color:red}</style><p>x</p>', removed: [] });
+    const t0 = Date.now();
+    expect(sanitizeHtml('<script>' + '</scr'.repeat(100000))).toEqual({ html: '', removed: ['<script>'] });
     expect(Date.now() - t0).toBeLessThan(2000);
   });
 });

@@ -30,7 +30,7 @@ const INPUT_TYPES = new Set(['checkbox', 'radio', 'text']);
 const IMG_DATA = /^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+/=]+$/i;
 const CSS_DATA = /^data:(font\/[a-z0-9.+-]+|application\/(x-)?font-[a-z0-9.+-]+|application\/font-woff2?|image\/(png|jpe?g|gif|webp));base64,[A-Za-z0-9+/=]+$/i;
 /** The neutral stand-in of a placeholder while a template is checked (a value the render fills later). */
-export const PLACEHOLDER_TOKEN = 'w5plh';
+const PLACEHOLDER_TOKEN = 'w5plh';
 
 const NAMED: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: '\u00a0', colon: ':', tab: '\t', newline: '\n', sol: '/', lpar: '(', rpar: ')' };
 
@@ -57,8 +57,45 @@ export interface SanitizeResult {
   removed: string[];
 }
 
+/** Every `url( ['"]? value ['"]? )` read in one pass (the value holds no quote or parenthesis); replaced by what `fn` returns for the value. Linear: the delimiter search is remembered. */
+function replaceUrls(css: string, fn: (inner: string) => string): string {
+  const delim = nextDelimiter(css);
+  const re = /url\(/gi;
+  let res = '';
+  let last = 0;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(css))) {
+    let j = m.index + 4;
+    while (j < css.length && /\s/.test(css[j] as string)) j++;
+    const q = css[j] === '"' || css[j] === "'" ? (css[j] as string) : '';
+    if (q) j++;
+    const d = delim(j);
+    if (d < 0) continue;
+    let k = d;
+    if (q) { if (css[k] !== q) continue; k++; while (k < css.length && /\s/.test(css[k] as string)) k++; }
+    if (css[k] !== ')') continue;
+    res += css.slice(last, m.index) + fn(css.slice(j, d));
+    last = k + 1;
+    re.lastIndex = last;
+  }
+  return res + css.slice(last);
+}
+function nextDelimiter(s: string): (from: number) => number {
+  const re = /['")]/g;
+  let lf = -1;
+  let lr = -2;
+  return (from) => {
+    if (lr !== -2 && from >= lf && (lr === -1 || lr >= from)) return lr;
+    lf = from;
+    re.lastIndex = from;
+    const m = re.exec(s);
+    lr = m ? m.index : -1;
+    return lr;
+  };
+}
+
 /** CSS of a style element or attribute: no comments, no `<`, no escapes, no @import, no expression or binding, url() only to embedded fonts and images. */
-export function sanitizeCss(css: string, removed: string[], template = false): string {
+function sanitizeCss(css: string, removed: string[], template = false): string {
   // the marker of a kept url() (below) never comes from the input
   // eslint-disable-next-line no-control-regex
   let out = css.replace(/\u0001/g, '').replace(/\/\*[\s\S]*?(\*\/|$)/g, ' ');
@@ -66,7 +103,7 @@ export function sanitizeCss(css: string, removed: string[], template = false): s
   if (out.includes('<')) { removed.push('css: <'); out = out.replace(/</g, ''); }
   out = out.replace(/@import[^;]*;?/gi, () => { removed.push('css: @import'); return ''; });
   out = out.replace(/(expression\s*\(|behaviou?r\s*:|-moz-binding|javascript\s*:|vbscript\s*:)/gi, (m) => { removed.push(`css: ${m.toLowerCase().replace(/\s/g, '')}`); return ''; });
-  out = out.replace(/url\(\s*(['"]?)([^'")]*)\1\s*\)/gi, (_m, _q: string, inner: string) => {
+  out = replaceUrls(out, (inner) => {
     const v = squash(inner);
     if (CSS_DATA.test(v) || (template && v === PLACEHOLDER_TOKEN)) return `\u0001("${v}")`;
     removed.push('css: url()');
@@ -80,30 +117,27 @@ export function sanitizeCss(css: string, removed: string[], template = false): s
   return out.replace(/\u0001\(/g, 'url(');
 }
 
+/** indexOf with a memory: a search that found nothing, or a far hit, is not repeated for a later start (see library/render.ts). */
+function memoIndex(s: string, token: string): (from: number) => number {
+  let lf = -1;
+  let lr = -2;
+  return (from) => {
+    if (lr !== -2 && from >= lf && (lr === -1 || lr >= from)) return lr;
+    lf = from;
+    lr = s.indexOf(token, from);
+    return lr;
+  };
+}
+interface TagScan { gt(i: number): number; dq(i: number): number; sq(i: number): number }
+
 interface Attr { name: string; value: string | null }
 
-/** The next `</name>` (any case, optional whitespace before `>`) at or after `from`. L-4: a plain scan,
- * not `new RegExp(`</${name}\\s*>`, 'ig')` - one fresh regex per dropped tag, each scanning the tail. */
-function findCloseTag(s: string, name: string, from: number): { index: number; end: number } | null {
-  let pos = from;
-  for (;;) {
-    const at = s.indexOf('</', pos);
-    if (at < 0) return null;
-    let k = at + 2;
-    let c = 0;
-    while (c < name.length && k < s.length && s.charAt(k).toLowerCase() === name.charAt(c)) { k++; c++; } // name is already lowercase (readTag)
-    if (c === name.length) {
-      while (k < s.length && /\s/.test(s.charAt(k))) k++;
-      if (s.charAt(k) === '>') return { index: at, end: k + 1 };
-    }
-    pos = at + 1; // a failed position advances by one character, as the regex did
-  }
-}
-
 /** Reads one tag at `i` (which holds `<`). Null when it is not a well-formed tag: the `<` is then text. */
-function readTag(s: string, i: number): { end: number; close: boolean; name: string; attrs: Attr[]; selfClose: boolean } | null {
+function readTag(s: string, i: number, scan: TagScan): { end: number; close: boolean; name: string; attrs: Attr[]; selfClose: boolean } | null {
   const m = /^<(\/?)([a-zA-Z][a-zA-Z0-9]*)/.exec(s.slice(i, i + 40));
   if (!m) return null;
+  // L-4: a tag needs a `>` somewhere after it; without one the `<` is text, and no scan to the end of the input is repeated for the next `<`
+  if (scan.gt(i) < 0) return null;
   let j = i + m[0].length;
   const attrs: Attr[] = [];
   let selfClose = false;
@@ -123,14 +157,15 @@ function readTag(s: string, i: number): { end: number; close: boolean; name: str
       while (j < s.length && /\s/.test(s[j] as string)) j++;
       const q = s[j];
       if (q === '"' || q === "'") {
-        const k = s.indexOf(q, j + 1);
+        const k = q === '"' ? scan.dq(j + 1) : scan.sq(j + 1);
         if (k < 0) return null;
         value = s.slice(j + 1, k);
         j = k + 1;
       } else {
-        const u = /^[^\s>]*/.exec(s.slice(j)) as RegExpExecArray;
-        value = u[0];
-        j += value.length;
+        let e = j;
+        while (e < s.length && !/[\s>]/.test(s[e] as string)) e++;
+        value = s.slice(j, e);
+        j = e;
       }
     }
     attrs.push({ name, value });
@@ -168,6 +203,32 @@ function attrsOut(tag: string, attrs: Attr[], removed: string[], template: boole
   return out.join('');
 }
 
+/**
+ * The first `</name>` (ASCII case-insensitive, spaces allowed before the `>`) at or after `from`, found by a linear scan with indexOf.
+ * It replaces a RegExp built per unclosed tag (L-4): that cost grew with the square of the input on a template full of unclosed tags.
+ */
+function findClose(s: string, name: string, from: number): { index: number; end: number } | null {
+  const n = name.length;
+  let p = s.indexOf('</', from);
+  while (p >= 0) {
+    let q = p + 2;
+    let k = 0;
+    while (k < n && q < s.length) {
+      let c = s.charCodeAt(q);
+      if (c >= 65 && c <= 90) c += 32;
+      if (c !== name.charCodeAt(k)) break;
+      k++;
+      q++;
+    }
+    if (k === n) {
+      while (q < s.length && /\s/.test(s[q] as string)) q++;
+      if (s[q] === '>') return { index: p, end: q + 1 };
+    }
+    p = s.indexOf('</', p + 2);
+  }
+  return null;
+}
+
 /** The allow-listed copy of a document (see the file comment). */
 export function sanitizeHtml(input: string, opts: { template?: boolean } = {}): SanitizeResult {
   const s = input;
@@ -175,6 +236,7 @@ export function sanitizeHtml(input: string, opts: { template?: boolean } = {}): 
   const template = opts.template === true;
   let out = '';
   let i = 0;
+  const scan: TagScan = { gt: memoIndex(s, '>'), dq: memoIndex(s, '"'), sq: memoIndex(s, "'") };
   while (i < s.length) {
     const lt = s.indexOf('<', i);
     if (lt < 0) { out += escText(s.slice(i)); break; }
@@ -201,20 +263,20 @@ export function sanitizeHtml(input: string, opts: { template?: boolean } = {}): 
       i = k < 0 ? s.length : k + 1;
       continue;
     }
-    const t = readTag(s, i);
+    const t = readTag(s, i, scan);
     if (!t) { out += '&lt;'; i += 1; continue; }
     i = t.end;
     if (DROP_WITH_CONTENT.has(t.name)) {
       removed.push(`<${t.name}>`);
       if (!t.close && !t.selfClose) {
-        const m = findCloseTag(s, t.name, i);
+        const m = findClose(s, t.name, i);
         i = m ? m.end : s.length;
       }
       continue;
     }
     if (t.name === 'style' || t.name === 'title') {
       if (t.close) continue;
-      const m = findCloseTag(s, t.name, i);
+      const m = findClose(s, t.name, i);
       const body = s.slice(i, m ? m.index : s.length);
       i = m ? m.end : s.length;
       const okAttr = (a: Attr) => a.name.toLowerCase() === 'id' ? /^[A-Za-z][\w-]{0,60}$/.test(a.value ?? '') : t.name === 'style' && a.name.toLowerCase() === 'media' && /^(print|screen|all)$/i.test(a.value ?? '');
@@ -235,8 +297,35 @@ export function sanitizeHtml(input: string, opts: { template?: boolean } = {}): 
  * may sit inside a tag), then the template must come through the allow-list unchanged in substance: anything removed is reported and refuses it.
  */
 export function checkTemplate(tpl: string): string[] {
-  const neutral = tpl
-    .replace(/\{\{\s*(#(each|if)\b[^}]*|\/(each|if)\s*|else\s*)\}\}/g, '')
-    .replace(/\{\{\{[^{}]*\}\}\}|\{\{[^{}]*\}\}/g, PLACEHOLDER_TOKEN);
+  const neutral = stripBlockTags(tpl).replace(/\{\{\{[^{}]*\}\}\}|\{\{[^{}]*\}\}/g, PLACEHOLDER_TOKEN);
   return [...new Set(sanitizeHtml(neutral, { template: true }).removed)];
+}
+
+/** Removes `{{#each x}}`, `{{#if x}}`, `{{/each}}`, `{{/if}}` and `{{else}}` (the old pattern `\{\{\s*(#(each|if)\b[^}]*|\/(each|if)\s*|else\s*)\}\}`) in one linear pass. */
+function stripBlockTags(tpl: string): string {
+  const open = memoIndex(tpl, '{{');
+  const brace = memoIndex(tpl, '}');
+  const kw = /\{\{\s*(?:(#(?:each|if)\b)|(\/(?:each|if)\s*|else\s*))/y;
+  let out = '';
+  let last = 0;
+  let q = 0;
+  for (;;) {
+    q = open(q);
+    if (q < 0) break;
+    kw.lastIndex = q;
+    const m = kw.exec(tpl);
+    let end = -1;
+    if (m) {
+      const at = q + m[0].length;
+      if (m[1]) {
+        const c = brace(at);
+        if (c >= 0 && tpl[c + 1] === '}') end = c + 2;
+      } else if (tpl.startsWith('}}', at)) end = at + 2;
+    }
+    if (end < 0) { q += 1; continue; }
+    out += tpl.slice(last, q);
+    last = end;
+    q = end;
+  }
+  return out + tpl.slice(last);
 }
