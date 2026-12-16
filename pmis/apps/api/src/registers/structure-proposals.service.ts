@@ -12,6 +12,7 @@ import { ProblemException, problems } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { openWorkbook } from '../imports/import-runner';
+import { verifyTemplateIdentity } from '../imports/excel-identity';
 import { normalizeSpreadsheetPrefixes } from '../templates/xlsx-guard';
 import { readStructureSheet, StructureSheetError, STRUCTURE_SHEET, writeDifferences } from '../templates/structure-sheet';
 import { TPL_SHEET } from '../templates/templates.service';
@@ -98,6 +99,8 @@ export class StructureProposalsService {
     const ctx: Json = { file_name: file.originalname.slice(0, 200), size: file.size };
     const wb = await openWorkbook(file, (code, detail) => this.reject(auth, requestId, code, detail, ctx), {
       guardFallback: 'The file is not accepted.',
+      gate: { userId: auth.user.id, source: 'structure-upload' },
+      onGateVerdict: (v) => { Object.assign(ctx, { scan_status: v.scan_status }); },
       unreadable: 'The file could not be read as a spreadsheet workbook.',
       repack: normalizeSpreadsheetPrefixes,
     });
@@ -105,6 +108,10 @@ export class StructureProposalsService {
     if (!tpl) return this.reject(auth, requestId, 'tpl_missing', 'This file is not a Workspace template: the hidden _tpl sheet is missing. Download the template from the system.', ctx);
     const kv = new Map<string, string>();
     tpl.eachRow((row) => { const k = String(row.getCell(1).value ?? '').trim(); if (k) kv.set(k, String(row.getCell(2).value ?? '').trim()); });
+    const identity = verifyTemplateIdentity(kv, wb.worksheets.map((w) => w.name));
+    if (identity.status === 'invalid' || identity.status === 'missing') {
+      return this.reject(auth, requestId, 'identity_signature_invalid', identity.detail, { ...ctx, identity_status: identity.status });
+    }
     const registerKey = kv.get('register_key') ?? '';
     const templateId = kv.get('template_id') ?? '';
     const version = /^[0-9]{1,6}$/.test(kv.get('version') ?? '') ? Number(kv.get('version')) : null;
