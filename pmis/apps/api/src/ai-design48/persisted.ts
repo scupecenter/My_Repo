@@ -35,6 +35,8 @@ const AI48_ITEM_MODULE: Record<string, string> = {
   'AI-07.01': 'meetings', 'AI-07.04': 'mail.self', 'AI-07.05': 'mail.self',
   'MOB-13': 'messages', 'MOB-11': 'messages',
   'SEC-06': 'admin.settings', 'MOB-16': 'admin.settings', 'SURF-09': 'admin.settings',
+  'MOB-06': 'reports', 'MOB-07': 'reports', 'MOB-08': 'quality',
+  'MOB-12': 'admin.settings', 'MOB-14': 'admin.settings', 'AI-14.07': 'admin.settings', 'AI-14.10': 'admin.settings',
   'APPROVED-04': 'risks', 'APPROVED-08': 'audit', 'APPROVED-16': 'risks', 'APPROVED-18': 'sites',
   'APPROVED-25': 'audit', 'APPROVED-33': 'rf_design', 'APPROVED-34': 'sites', 'APPROVED-35': 'sites',
   'AI-06.01': 'library', 'AI-06.04': 'library', 'AI-06.05': 'library', 'AI-08.01': 'quality',
