@@ -1,5 +1,7 @@
 # m178 — merge order for the open Register PRs
 
+> Historical snapshot (2026-12-02), restacked 2026-12-16 for the record: this order is superseded as the current merge order by the integration-wave checking/merging now in progress; do not merge from this list without re-running the analysis against live main.
+
 Master-list row m178 (gap item 8). Covers the open PRs touching the register screens (Register.tsx, RegisterViews.tsx and their siblings). The final-review agent is the merge manager; this document is the written order the row asks for.
 
 Snapshot: 2026-12-02, 79 open draft PRs against the live GitHub listing. Ordered so a PR whose branch contains another PR's head comes later (stacked bases first); ties break by PR number. Re-run the analysis before each merge session - the list drifts daily.
