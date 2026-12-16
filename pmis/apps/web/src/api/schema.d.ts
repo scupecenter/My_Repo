@@ -12246,6 +12246,150 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/client-setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Client Setup state (client branding and trial period)
+         * @description 0.15.10860. Settings keys `client.branding` and `client.trial`, both off by default. While the trial audience is admins, the trial part is redacted to the disabled defaults for a caller without the settings read.
+         */
+        get: operations["getClientSetup"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/client-setup/branding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change client branding (white-label; reason, step-up, If-Match, audited)
+         * @description 0.15.10860. System Admin or an all-regions delegate of `settings` edit (403 `action_forbidden` otherwise). Off by default; the display layer only.
+         */
+        put: operations["setClientBranding"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/client-setup/trial": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change the trial period settings (reason, step-up, If-Match, audited)
+         * @description 0.15.10860. System Admin or an all-regions delegate of `settings` edit (403 `action_forbidden` otherwise). Off by default; duration, demo data, banner, warning days, expiry behaviour and visibility are settings only.
+         */
+        put: operations["setClientTrial"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/client-setup/trial/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Trial status (the light read behind the trial banner)
+         * @description 0.15.10860. While the trial audience is admins, a caller without the settings read gets the redacted disabled defaults.
+         */
+        get: operations["getClientTrialStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ui/public/client-branding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Public client branding for the sign-in page (no session)
+         * @description 0.15.10860. Rate limited per address; the client fingerprint only while branding is on and shown on login.
+         */
+        get: operations["getPublicClientBranding"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/client-setup/footer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Standard system footer settings
+         * @description 0.15.12230. System Admin or an all-regions delegate of `settings` edit only. Sham and the current year are fixed and derived; they are not settings. Returns every footer link, including hidden links, for Settings.
+         */
+        get: operations["getSystemFooter"];
+        /**
+         * Change the standard system footer (reason, step-up, If-Match, audited)
+         * @description 0.15.12230. System Admin or an all-regions delegate of `settings` edit (403 `action_forbidden` otherwise). Identifier and year fields are refused; Sham and the current year cannot be changed.
+         */
+        put: operations["setSystemFooter"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ui/public/system-footer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Public standard system footer (no session)
+         * @description 0.15.12230. Rate limited per address. Fixed Sham identifier, derived current year, system version, and visible links with built-in page content only; no internal status detail.
+         */
+        get: operations["getPublicSystemFooter"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/imports/merge": {
         parameters: {
             query?: never;
@@ -53536,6 +53680,180 @@ export interface components {
             }[];
             aliases: number;
         };
+        ClientBranding: {
+            enabled: boolean;
+            client_name: string;
+            short_name: string;
+            primary_color: string;
+            accent_color: string;
+            show_on_login: boolean;
+            show_in_app: boolean;
+            show_in_reports: boolean;
+            show_in_emails: boolean;
+            footer_text: string;
+            support_email: string;
+            website: string;
+            logo: {
+                [key: string]: unknown;
+            } | null;
+            /** Format: date-time */
+            updated_at: string | null;
+            updated_by: {
+                [key: string]: unknown;
+            } | null;
+            version: number;
+        };
+        ClientBrandingInput: {
+            enabled: boolean;
+            client_name: string;
+            short_name: string;
+            primary_color: string;
+            accent_color: string;
+            show_on_login: boolean;
+            show_in_app: boolean;
+            show_in_reports: boolean;
+            show_in_emails: boolean;
+            footer_text: string;
+            support_email: string;
+            website: string;
+            reason: string;
+        };
+        ClientTrial: {
+            enabled: boolean;
+            duration_days: number;
+            /** Format: date-time */
+            started_at: string | null;
+            /** Format: date-time */
+            ends_at: string | null;
+            days_remaining: number | null;
+            /** @enum {string} */
+            status: "disabled" | "not_started" | "active" | "expiring" | "expired";
+            /** @enum {string} */
+            demo_data: "none" | "sample" | "full";
+            /** Format: date-time */
+            demo_seeded_at: string | null;
+            show_banner: boolean;
+            banner_text: string;
+            warn_days: number;
+            /** @enum {string} */
+            expiry_behaviour: "notify_only" | "read_only" | "block_signin";
+            /** @enum {string} */
+            visible_to: "all" | "admins";
+            /** Format: date-time */
+            updated_at: string | null;
+            updated_by: {
+                [key: string]: unknown;
+            } | null;
+            version: number;
+        };
+        ClientTrialInput: {
+            enabled: boolean;
+            duration_days: number;
+            /** Format: date-time */
+            started_at: string | null;
+            /** @enum {string} */
+            demo_data: "none" | "sample" | "full";
+            /** Format: date-time */
+            demo_seeded_at: string | null;
+            show_banner: boolean;
+            banner_text: string;
+            warn_days: number;
+            /** @enum {string} */
+            expiry_behaviour: "notify_only" | "read_only" | "block_signin";
+            /** @enum {string} */
+            visible_to: "all" | "admins";
+            reason: string;
+        };
+        ClientSetup: {
+            branding: components["schemas"]["ClientBranding"];
+            trial: components["schemas"]["ClientTrial"];
+            can_edit: boolean;
+        };
+        ClientBrandingPublic: {
+            enabled: boolean;
+            client_name?: string;
+            short_name?: string;
+            primary_color?: string;
+            accent_color?: string;
+            show_on_login?: boolean;
+            show_in_app?: boolean;
+            show_in_reports?: boolean;
+            show_in_emails?: boolean;
+            footer_text?: string;
+            support_email?: string;
+            website?: string;
+            logo?: {
+                [key: string]: unknown;
+            } | null;
+            version: number;
+        };
+        SystemFooterLink: {
+            visible: boolean;
+            url: string;
+            title_en: string;
+            title_ar: string;
+            body_en: string;
+            body_ar: string;
+        };
+        SystemFooterLinkInput: {
+            visible: boolean;
+            url: string;
+            title_en: string;
+            title_ar: string;
+            body_en: string;
+            body_ar: string;
+        };
+        SystemFooter: {
+            /** @enum {string} */
+            identifier: "Sham";
+            year: number;
+            system_version: string;
+            responsible_entity_en: string;
+            responsible_entity_ar: string;
+            contact_email: string;
+            contact_url: string;
+            jurisdiction_en: string;
+            jurisdiction_ar: string;
+            /** @description Empty, or a real calendar date (2000-2100). */
+            effective_date: string;
+            show_on_login: boolean;
+            show_in_settings: boolean;
+            show_in_reports: boolean;
+            links: {
+                [key: string]: components["schemas"]["SystemFooterLink"];
+            };
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: {
+                [key: string]: unknown;
+            } | null;
+            can_edit?: boolean;
+            version: number;
+        };
+        SystemFooterInput: {
+            responsible_entity_en: string;
+            responsible_entity_ar: string;
+            contact_email: string;
+            contact_url: string;
+            jurisdiction_en: string;
+            jurisdiction_ar: string;
+            /** @description Empty, or a real calendar date (2000-2100). */
+            effective_date: string;
+            show_on_login: boolean;
+            show_in_settings: boolean;
+            show_in_reports: boolean;
+            links: {
+                terms: components["schemas"]["SystemFooterLinkInput"];
+                privacy: components["schemas"]["SystemFooterLinkInput"];
+                security: components["schemas"]["SystemFooterLinkInput"];
+                support: components["schemas"]["SystemFooterLinkInput"];
+                documentation: components["schemas"]["SystemFooterLinkInput"];
+                status: components["schemas"]["SystemFooterLinkInput"];
+                cookies: components["schemas"]["SystemFooterLinkInput"];
+                do_not_share: components["schemas"]["SystemFooterLinkInput"];
+            };
+            reason: string;
+        };
         /** @description 0.15.935. The setting `imports.merge`. */
         ImportsMerge: {
             templates_owner: boolean;
@@ -88137,6 +88455,214 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+        };
+    };
+    getClientSetup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The Client Setup state. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientSetup"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setClientBranding: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClientBrandingInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientSetup"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    setClientTrial: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClientTrialInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientSetup"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getClientTrialStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The trial status. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientTrial"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getPublicClientBranding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The public branding. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientBrandingPublic"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getSystemFooter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The system footer settings. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SystemFooter"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setSystemFooter: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SystemFooterInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SystemFooter"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getPublicSystemFooter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The public system footer. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SystemFooter"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
         };
     };
     getImportsMerge: {
