@@ -8,6 +8,14 @@
 >   statements below that approval limits are "not on main yet", are carried
 >   by open PRs, or remain "the one unbuilt" policy are expired. No claim
 >   about feature completeness is made here.
+> - The headline finding below (no `committee`/`quorum` code, table,
+>   setting, contract path or UI on `main`) and gap 2 (no multi-signer
+>   n-of-m quorum) are **expired**: `main` now carries an approval-quorum
+>   engine (migration `9124_approval_quorum_hook`, settings UI
+>   `pmis/apps/web/src/pages/settings/QuorumPolicies.tsx`,
+>   `pmis/docs/spec/pmo-stage-gates.md` quorum section) and steering-
+>   committee code (`pmis/apps/api/src/pmo-path/plc-creation22/project-initiation.ts`).
+>   No current committee/quorum completeness claim is made here.
 > - The evidence file cited below as
 >   `docs/spec/claude-md-decisions-preserved.md` is **not present on
 >   `main`** (`pmis/docs/spec/claude-md-decisions-preserved.md` returns
@@ -23,7 +31,7 @@ Checked 2026-12-05 against `main` (`fe0e4b9b36`). This report maps every
 "committee-like" decision policy in the system to the mechanism that actually
 carries it, so no policy is left implied or duplicated.
 
-## Headline finding
+## Headline finding [expired 2026-12-16 — see banner]
 
 There is **no committee entity** in the system: no `committee`/`quorum` code,
 table, setting, contract path or UI exists on `main` (searched
@@ -56,7 +64,7 @@ not new code.
    2026-12-05 snapshot as the one unbuilt committee-style policy carried
    by open PRs; #1480 has since merged (2026-12-12), so that description
    and its "no new row needed" recommendation no longer apply.
-2. **No multi-signer (n-of-m) quorum** exists by design: the two-level rule is
+2. **[Expired 2026-12-16]** At the snapshot no multi-signer (n-of-m) quorum existed by design: the two-level rule is
    a fixed owner decision. If a true committee vote is ever wanted, it needs a
    new owner decision superseding 2026-11-01 — it must not be added silently.
 
