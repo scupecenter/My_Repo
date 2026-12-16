@@ -31,6 +31,8 @@ row trigger (`b_benefits_realization_rules`, `b_benefit_reviews_rules`), one per
 folding them into an existing trigger would mix two registers' rules in one function.
 9925 and 9929 each add one more BEFORE INSERT OR UPDATE OF data, state trigger on register_records (`c_negative_benefits_rules`, `d_benefit_owner_after_closure_rules`), so the budget rises by 2 again: total 53 -> 55, insert 34 -> 36, update 46 -> 48, data_save 35 -> 37; delete stays 2.
 
+4136 (Permit to Work, ISDP-06, #3030) adds two row triggers on `register_records`, both `WHEN (NEW.register_key = 'permit_to_work')` so other registers pay only the WHEN test: `b_ehs_ptw_guard` (BEFORE INSERT OR UPDATE, the separation/validity/checks guard) and `z_ehs_ptw_notify` (AFTER UPDATE, the central notifications). Folding them into an existing trigger would mix the PTW rules into another register's function, so the budget rises: total 56 -> 58, insert 37 -> 38, update 49 -> 51, data_save 38 -> 40; delete stays 3.
+
 The replay does not see triggers made by a loop with `format()` (the `custom_validate_<key>` family and the audit trigger); the database test allows for them.
 
 ## Real-server run (not scheduled yet)
