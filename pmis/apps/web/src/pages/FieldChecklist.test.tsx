@@ -93,3 +93,74 @@ describe('Field forms panel with a checklist', () => {
     expect(queued).toHaveLength(0);
   });
 });
+
+/** ISDP-05 audit fixes: the QC review in Field mode (points, photo evidence,
+ *  approve/reject/rework, site report, AI draft) on the mock, an optional
+ *  point skipped without an answer or a photo, a decision that persists,
+ *  and the settings trap (quality on, no point) saving switched off. */
+describe('KCP/Smart QC review (ISDP-05)', () => {
+  const QC_KIND = {
+    code: 'kcp_tower', name_en: 'Tower KCP', name_ar: 'نقاط تحكم البرج', enabled: true, signature: false,
+    quality: { enabled: true, independent_approver: true, require_task: false, require_work_order: false, require_acceptance: false, decision_sla_days: 3, sample_rate_pct: 100, min_pass_rate_pct: 0, max_critical_failed: 0, ai_draft_enabled: true, notify_on_submit: true, notify_on_decision: true },
+    fields: [
+      { key: 'anchor', label_en: 'Anchor torque', label_ar: '', type: 'check' as const, required: true, options: [], photo: 'required' as const,
+        qc: { kind: 'kcp' as const, severity: 'critical' as const, on_fail: 'snag_ncr' as const, blocking: true,
+          measurement: { unit: 'Nm', min: 40, max: 60, required: true }, comment_required_on_fail: true,
+          snag_type_code: 'TOWER_CW', snag_scope: 'CW' as const, ncr_stage: 'CW QC' as const, ncr_target_days: 14 } },
+      { key: 'paint', label_en: 'Paint finish', label_ar: '', type: 'check' as const, required: false, options: [], photo: 'required' as const,
+        qc: { kind: 'smart_qc' as const, severity: 'minor' as const, on_fail: 'snag' as const, blocking: false, optional: true,
+          snag_type_code: 'PAINT_CW', snag_scope: 'CW' as const } },
+    ],
+  };
+
+  it('an optional point is skipped, the review shows the photo, and a rework decision persists', async () => {
+    await signIn('pm');
+    await api.post('/__mock/step-up');
+    const cur = await api.get<FieldForms>('/settings/field-forms');
+    await api.put('/settings/field-forms', { version: cur.version, body: { forms: [QC_KIND], reason: 'test' } });
+
+    await signIn('engineer');
+    const sent = await api.post<{ id: string; qc_points: number; qc_failed: number }>(`/sites/${SITE}/field-forms`, {
+      body: { client_id: crypto.randomUUID(), form_code: 'kcp_tower', captured_at: new Date().toISOString(),
+        answers: { anchor: false, anchor__measurement: 90, anchor__comment: 'Over-torqued' }, photos: { anchor: JPG } },
+    });
+    expect(sent).toMatchObject({ qc_points: 2, qc_failed: 1 });
+    const state = await api.get<{ points: { key: string; result: string; status: string }[] }>(`/field-forms/${sent.id}/qc`);
+    expect(state.points.find((x) => x.key === 'paint')).toMatchObject({ result: 'skipped', status: 'skipped' });
+    expect(state.points.find((x) => x.key === 'anchor')).toMatchObject({ result: 'fail', status: 'pending' });
+    // The executor does not decide their own point.
+    await expect(api.post(`/field-forms/${sent.id}/qc-decision`, { body: { field_key: 'anchor', decision: 'reject', note: 'mine' } }))
+      .rejects.toMatchObject({ status: 403 });
+
+    await signIn('reviewer');
+    const u = userEvent.setup();
+    renderApp(<FieldFormsPanel siteId={SITE} online onQueue={async () => true} />, { route: '/field' });
+    expect(await screen.findByTestId('field-qc-report')).toBeInTheDocument();
+    await u.click(await screen.findByTestId(`field-form-qc-toggle-${sent.id}`));
+    expect(await screen.findByTestId('field-qc-point-anchor')).toBeInTheDocument();
+    expect(screen.getByTestId('field-qc-status-paint')).toHaveTextContent('Skipped');
+    expect(screen.getByTestId('field-qc-approve-anchor')).toBeDisabled();
+    await u.click(screen.getByTestId('field-qc-photo-anchor'));
+    expect(await screen.findByTestId('field-qc-photo-img-anchor')).toHaveAttribute('src', JPG);
+    expect(screen.getByTestId('field-qc-rework-anchor')).toBeDisabled();
+    await u.type(screen.getByTestId('field-qc-note-anchor'), 'Redo the torque');
+    await u.click(screen.getByTestId('field-qc-rework-anchor'));
+    await vi.waitFor(() => expect(screen.getByTestId('field-qc-status-anchor')).toHaveTextContent('Rework'));
+    const after = await api.get<{ points: { key: string; status: string; decision_note: string | null }[]; overall: { state: string } }>(`/field-forms/${sent.id}/qc`);
+    expect(after.points.find((x) => x.key === 'anchor')).toMatchObject({ status: 'rework', decision_note: 'Redo the torque' });
+    expect(after.overall.state).toBe('rework');
+    const report = await api.get<{ total: number; rework: number; skipped: number }>(`/sites/${SITE}/field-forms/qc-report`);
+    expect(report).toMatchObject({ total: 2, rework: 1, skipped: 1 });
+    await u.click(screen.getByTestId('field-qc-ai-draft'));
+    expect(await screen.findByTestId('field-qc-ai-draft-text')).toHaveTextContent('not a decision');
+  });
+
+  it('quality switched on with no control point saves switched off, keeping the settings', async () => {
+    await signIn('pm');
+    await api.post('/__mock/step-up');
+    const cur = await api.get<FieldForms>('/settings/field-forms');
+    const orphan = { ...QC_KIND, code: 'orphan_qc', fields: [KIND.fields[1]] };
+    const saved = await api.put<FieldForms>('/settings/field-forms', { version: cur.version, body: { forms: [orphan], reason: 'test' } });
+    expect(saved.forms[0]!.quality).toMatchObject({ enabled: false, ai_draft_enabled: true });
+  });
+});

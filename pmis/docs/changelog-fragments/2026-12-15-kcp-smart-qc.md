@@ -10,4 +10,7 @@
   rejection or rework is per point by somebody other than the
   executor. Site QC report, the Dashboard quality card section for the
   points, central notifications and an AI draft summary are included.
-  Forms without a control point behave as before.
+  Forms without a control point behave as before. The QC review (points,
+  photo evidence, approve/reject/rework, site report, AI draft) is in
+  Field mode under the sent forms of the site; removing the last point
+  keeps the quality settings switched off instead of trapping Settings.

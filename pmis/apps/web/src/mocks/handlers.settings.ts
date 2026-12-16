@@ -11,7 +11,7 @@ import type { ContractorRulesInput, Holiday, NotificationPolicyInput, SecurityLo
 import { tripoliToday } from '@/lib/today';
 import { weightIssues } from '@/lib/weights';
 import { NAV_SIDE } from '@/lib/navLayout';
-import { accountKeyOf, capacityPlan, fieldFormRows, fieldForms, CARD_KEYS, cred, db, identity, loginBgSlots, loginPage, loginPagePublic, putUiAssetBytes, save, stepUpValid, uiAssetBytesOf, viewer, aiConfig, aiCalls, aiAskSessions, type AiAskSessionRec } from './db';
+import { accountKeyOf, capacityPlan, fieldFormRows, fieldForms, CARD_KEYS, cred, db, identity, loginBgSlots, loginPage, loginPagePublic, putUiAssetBytes, save, stepUpValid, uiAssetBytesOf, viewer, aiConfig, aiCalls, aiAskSessions, type AiAskSessionRec, type FieldFormQcPointRec, type FieldFormRow } from './db';
 import { BRANDS, isBrand } from '@/lib/brands';
 import { APPEARANCE_OPTIONS } from '../lib/appearance';
 import { guard, page, problem, stepUp } from './handlers';
@@ -199,9 +199,94 @@ const targetPolicy: { manual_override: boolean; version: number; updated_at: str
   { manual_override: false, version: 1, updated_at: null, updated_by: null };
 const targetPolicyView = () => ({ ...targetPolicy, can_edit: isAdmin() });
 type FieldFormsBody = { code: string; name_en: string; name_ar: string; enabled: boolean; signature: boolean; quality?: Record<string, unknown>; fields: { key: string; label_en: string; label_ar: string; type: string; required: boolean; options: string[]; photo?: string; qc?: { kind: string; severity: string; on_fail: string; blocking: boolean; optional?: boolean; measurement?: { unit: string; min?: number | null; max?: number | null; required: boolean } | null; comment_required_on_fail?: boolean; snag_type_code?: string; snag_scope?: string; ncr_stage?: string; ncr_target_days?: number } }[] }[];
-const formKindOk = (f: FieldFormsBody[number]): boolean => /^[a-z0-9_]{2,30}$/.test(f.code) && !!f.name_en?.trim() && typeof f.enabled === 'boolean' && typeof f.signature === 'boolean' && Array.isArray(f.fields) && f.fields.length <= 30
+const qcQualityOk = (q: Record<string, unknown> | undefined): boolean => q === undefined || (typeof q === 'object' && q !== null && !Array.isArray(q)
+  && Object.keys(q).every((k) => ['enabled', 'independent_approver', 'require_task', 'require_work_order', 'require_acceptance', 'decision_sla_days', 'sample_rate_pct', 'min_pass_rate_pct', 'max_critical_failed', 'ai_draft_enabled', 'notify_on_submit', 'notify_on_decision'].includes(k))
+  && ['enabled', 'independent_approver', 'require_task', 'require_work_order', 'require_acceptance', 'ai_draft_enabled', 'notify_on_submit', 'notify_on_decision'].every((k) => q[k] === undefined || typeof q[k] === 'boolean')
+  && (q.decision_sla_days === undefined || (Number.isInteger(q.decision_sla_days) && (q.decision_sla_days as number) >= 0 && (q.decision_sla_days as number) <= 365))
+  && ['sample_rate_pct', 'min_pass_rate_pct', 'max_critical_failed'].every((k) => q[k] === undefined || (Number.isInteger(q[k]) && (q[k] as number) >= 0 && (q[k] as number) <= 100)));
+const formKindOk = (f: FieldFormsBody[number]): boolean => /^[a-z0-9_]{2,30}$/.test(f.code) && !!f.name_en?.trim() && typeof f.enabled === 'boolean' && typeof f.signature === 'boolean' && qcQualityOk(f.quality) && Array.isArray(f.fields) && f.fields.length <= 30
   && new Set(f.fields.map((x) => x.key)).size === f.fields.length
-  && f.fields.every((x) => /^[a-z0-9_]{2,30}$/.test(x.key) && !!x.label_en?.trim() && ['text', 'longtext', 'number', 'yesno', 'choice', 'check'].includes(x.type) && typeof x.required === 'boolean' && (x.photo === undefined || (['none', 'optional', 'required'].includes(x.photo) && (x.photo === 'none' || x.type === 'check'))) && (x.qc === undefined || (x.type === 'check' && x.required && x.photo === 'required' && ['kcp', 'smart_qc'].includes(x.qc.kind) && ['critical', 'major', 'minor'].includes(x.qc.severity) && ['none', 'snag', 'ncr', 'snag_ncr'].includes(x.qc.on_fail) && typeof x.qc.blocking === 'boolean' && (!['snag', 'snag_ncr'].includes(x.qc.on_fail) || (/^[A-Z][A-Z0-9_]{1,30}$/.test(x.qc.snag_type_code ?? '') && ['CW', 'TE'].includes(x.qc.snag_scope ?? ''))) && (!['ncr', 'snag_ncr'].includes(x.qc.on_fail) || (['CW QC', 'TE QC', 'CW PAC', 'CW FAC', 'TE PAC', 'TE FAC'].includes(x.qc.ncr_stage ?? '') && Number.isInteger(x.qc.ncr_target_days) && (x.qc.ncr_target_days ?? -1) >= 0 && (x.qc.ncr_target_days ?? 366) <= 365)))) && Array.isArray(x.options) && (x.type === 'choice' ? x.options.length >= 2 && x.options.length <= 20 : x.options.length === 0));
+  && f.fields.every((x) => /^[a-z0-9_]{2,30}$/.test(x.key) && !!x.label_en?.trim() && ['text', 'longtext', 'number', 'yesno', 'choice', 'check'].includes(x.type) && typeof x.required === 'boolean' && (x.photo === undefined || (['none', 'optional', 'required'].includes(x.photo) && (x.photo === 'none' || x.type === 'check'))) && (x.qc === undefined || (x.type === 'check' && (x.required || x.qc.optional === true) && !(x.qc.optional && x.qc.severity === 'critical') && x.photo === 'required' && ['kcp', 'smart_qc'].includes(x.qc.kind) && ['critical', 'major', 'minor'].includes(x.qc.severity) && ['none', 'snag', 'ncr', 'snag_ncr'].includes(x.qc.on_fail) && typeof x.qc.blocking === 'boolean' && (!['snag', 'snag_ncr'].includes(x.qc.on_fail) || (/^[A-Z][A-Z0-9_]{1,30}$/.test(x.qc.snag_type_code ?? '') && ['CW', 'TE'].includes(x.qc.snag_scope ?? ''))) && (!['ncr', 'snag_ncr'].includes(x.qc.on_fail) || (['CW QC', 'TE QC', 'CW PAC', 'CW FAC', 'TE PAC', 'TE FAC'].includes(x.qc.ncr_stage ?? '') && Number.isInteger(x.qc.ncr_target_days) && (x.qc.ncr_target_days ?? -1) >= 0 && (x.qc.ncr_target_days ?? 366) <= 365)))) && Array.isArray(x.options) && (x.type === 'choice' ? x.options.length >= 2 && x.options.length <= 20 : x.options.length === 0));
+
+/** ISDP-05 mock QC: the points of a submission are pinned on the row at
+ *  submit (like field_form_qc_points), so a decision persists and a later
+ *  template edit never rewrites a submitted point. */
+type QcKind = FieldFormsBody[number];
+const qcQuality = (kind: QcKind | undefined): Record<string, unknown> => ({
+  enabled: true, independent_approver: true, require_task: false, require_work_order: false,
+  require_acceptance: false, decision_sla_days: 3, sample_rate_pct: 100, min_pass_rate_pct: 0,
+  max_critical_failed: 0, ai_draft_enabled: false, notify_on_submit: true, notify_on_decision: true,
+  ...(kind?.quality ?? {}),
+});
+const qcBucket = (seed: string, key: string): number => {
+  let h = 0; const text = `${seed}:${key}`;
+  for (let i = 0; i < text.length; i++) h = (h * 31 + text.charCodeAt(i)) % 100;
+  return h;
+};
+const qcFailed = (f: QcKind['fields'][number], answers: Record<string, unknown>): boolean => {
+  const mv = answers[`${f.key}__measurement`];
+  const m = f.qc?.measurement;
+  return answers[f.key] === false || (!!m && typeof mv === 'number'
+    && ((m.min != null && mv < m.min) || (m.max != null && mv > m.max)));
+};
+function buildQcPoints(kind: QcKind, row: Pick<FieldFormRow, 'answers' | 'links' | 'client_id' | 'submitted_at'>): FieldFormQcPointRec[] {
+  const q = qcQuality(kind);
+  const rate = typeof q.sample_rate_pct === 'number' ? q.sample_rate_pct : 100;
+  return kind.fields.filter((f) => f.qc).map((f) => {
+    const v = row.answers[f.key];
+    const sampled = typeof v === 'boolean' || rate >= 100 || f.qc!.severity === 'critical' || f.qc!.blocking
+      || (rate > 0 && qcBucket(row.client_id, f.key) < rate);
+    const skipped = !sampled || (typeof v !== 'boolean' && f.qc!.optional === true);
+    const mv = row.answers[`${f.key}__measurement`];
+    const cv = row.answers[`${f.key}__comment`];
+    const result = skipped ? 'skipped' as const : (qcFailed(f, row.answers) ? 'fail' as const : 'pass' as const);
+    return {
+      key: f.key, kind: f.qc!.kind, severity: f.qc!.severity, blocking: f.qc!.blocking,
+      result, status: skipped ? 'skipped' as const : 'pending' as const,
+      followup: result === 'fail' ? f.qc!.on_fail : 'none',
+      measurement: typeof mv === 'number' && Number.isFinite(mv) ? mv : null,
+      measurement_unit: f.qc!.measurement?.unit ?? null,
+      comment: typeof cv === 'string' && cv.trim() ? cv.trim().slice(0, 1000) : null,
+      sampled,
+      task_id: row.links?.task_id ?? null, work_order_ref: row.links?.work_order_ref ?? null,
+      acceptance_record_id: row.links?.acceptance_record_id ?? null,
+      rework_of_submission_id: row.links?.rework_of_submission_id ?? null,
+      snag_id: null, ncr_record_id: null,
+      decided_by: null, decided_at: null, decision_note: null, submitted_at: row.submitted_at,
+    };
+  });
+}
+function qcPointsOf(row: FieldFormRow): FieldFormQcPointRec[] {
+  if (!row.qc_points) {
+    const kind = fieldForms().forms.find((f) => f.code === row.form_code) as QcKind | undefined;
+    row.qc_points = kind ? buildQcPoints(kind, row) : [];
+  }
+  return row.qc_points;
+}
+function qcOverallOf(points: FieldFormQcPointRec[], kind: QcKind | undefined): { state: string; acceptance_blocked: boolean } {
+  const q = qcQuality(kind);
+  const seen = points.filter((x) => x.result !== 'skipped' && x.status !== 'skipped');
+  const passRate = seen.length ? (seen.filter((x) => x.result === 'pass').length / seen.length) * 100 : 100;
+  const limits = passRate < (typeof q.min_pass_rate_pct === 'number' ? q.min_pass_rate_pct : 0)
+    || seen.filter((x) => x.severity === 'critical' && x.result === 'fail').length
+      > (typeof q.max_critical_failed === 'number' ? q.max_critical_failed : 0);
+  const blockingOpen = seen.some((x) => x.blocking && x.status !== 'approved');
+  if (seen.some((x) => x.status === 'rework')) return { state: 'rework', acceptance_blocked: true };
+  if (seen.some((x) => x.status === 'rejected' || x.result === 'fail')) {
+    return { state: seen.some((x) => x.status === 'pending') ? 'pending' : 'rejected', acceptance_blocked: blockingOpen || limits };
+  }
+  if (seen.length && seen.every((x) => x.status === 'approved')) return { state: 'approved', acceptance_blocked: limits };
+  return { state: 'pending', acceptance_blocked: blockingOpen || limits };
+}
+function qcStateOf(row: FieldFormRow) {
+  const kind = fieldForms().forms.find((f) => f.code === row.form_code) as QcKind | undefined;
+  const points = qcPointsOf(row);
+  return {
+    id: row.id, form_code: row.form_code, site_id: row.site_id,
+    executor_id: row.submitted_by?.id ?? null, submitted_at: row.submitted_at,
+    quality: kind?.quality ?? {}, points, overall: qcOverallOf(points, kind),
+  };
+}
 const needAdmin = () => guard() ?? (isAdmin() ? null : problem(403, 'action_forbidden', 'Administrators only'));
 const fields = (...errors: { path: string; code: string }[]) => problem(422, 'validation_failed', 'Validation failed', { errors });
 const reasonErr = (r?: string) => ((r ?? '').trim().length < 3 || (r ?? '').length > 1000 ? fields({ path: '/reason', code: 'required' }) : null);
@@ -3088,40 +3173,73 @@ export const settingsHandlers = [
     const p = ver(request, fieldForms().version); if (p) return p;
     if (!stepUpValid()) return stepUp();
     const cur = fieldForms();
-    if (JSON.stringify(b.forms) === JSON.stringify(cur.forms)) return problem(409, 'invalid_transition', 'These are already the field forms.');
+    const forms = (b.forms ?? []).map((f) => (f.quality && !f.fields.some((x) => x.qc)
+      ? { ...f, quality: { ...f.quality, enabled: false } } : f));
+    if (JSON.stringify(forms) === JSON.stringify(cur.forms)) return problem(409, 'invalid_transition', 'These are already the field forms.');
     const v = viewer()!;
-    Object.assign(cur, { forms: b.forms, version: cur.version + 1, updated_at: new Date().toISOString(), updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } }); save();
+    Object.assign(cur, { forms, version: cur.version + 1, updated_at: new Date().toISOString(), updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } }); save();
     const j = { ...cur, can_edit: isAdmin() };
     return HttpResponse.json(j, tag(j.version));
   }),
   http.post(`${B}/sites/:id/field-forms`, async ({ request, params }) => {
     const g = guard(); if (g) return g;
-    const b = await body<{ client_id?: string; form_code?: string; answers?: Record<string, unknown>; signature?: string | null; signer_name?: string | null; captured_at?: string; photos?: Record<string, string> }>(request);
+    const b = await body<{ client_id?: string; form_code?: string; answers?: Record<string, unknown>; signature?: string | null; signer_name?: string | null; captured_at?: string; photos?: Record<string, string>; links?: FieldFormRow['links'] }>(request);
     const first = fieldFormRows().find((r) => r.client_id === b.client_id);
     if (first) return HttpResponse.json({ id: first.id, replayed: true, submitted_at: first.submitted_at }, { status: 201 });
-    const kind = fieldForms().forms.find((f) => f.code === b.form_code && f.enabled);
+    const kind = fieldForms().forms.find((f) => f.code === b.form_code && f.enabled) as QcKind | undefined;
     if (!kind || typeof b.client_id !== 'string' || !b.answers || typeof b.answers !== 'object') return fields({ path: '/form_code', code: 'unknown_form' });
     const errs: { path: string; code: string }[] = [];
-    for (const k of Object.keys(b.answers)) if (!kind.fields.some((f) => f.key === k)) errs.push({ path: `/answers/${k}`, code: 'unknown_field' });
+    const known = (k: string) => kind.fields.some((f) => f.key === k || (f.qc && (k === `${f.key}__measurement` || k === `${f.key}__comment`)));
+    for (const k of Object.keys(b.answers)) if (!known(k)) errs.push({ path: `/answers/${k}`, code: 'unknown_field' });
     for (const f of kind.fields) {
       const v = b.answers[f.key];
       const empty = v === undefined || v === null || (typeof v === 'string' && v.trim() === '');
-      if (f.type === 'check') { if (v !== undefined && typeof v !== 'boolean') errs.push({ path: `/answers/${f.key}`, code: 'invalid' }); else if (f.qc ? typeof v !== 'boolean' : f.required && v !== true) errs.push({ path: `/answers/${f.key}`, code: 'required' }); continue; }
+      if (f.type === 'check') {
+        if (v !== undefined && typeof v !== 'boolean') errs.push({ path: `/answers/${f.key}`, code: 'invalid' });
+        else if (f.qc ? (typeof v !== 'boolean' && !f.qc.optional) : f.required && v !== true) errs.push({ path: `/answers/${f.key}`, code: 'required' });
+        if (f.qc && typeof v === 'boolean') {
+          const mv = b.answers[`${f.key}__measurement`];
+          if (mv !== undefined && mv !== null && (typeof mv !== 'number' || !Number.isFinite(mv))) errs.push({ path: `/answers/${f.key}__measurement`, code: 'invalid' });
+          else if (f.qc.measurement?.required && typeof mv !== 'number') errs.push({ path: `/answers/${f.key}__measurement`, code: 'required' });
+          const cv = b.answers[`${f.key}__comment`];
+          if (cv !== undefined && cv !== null && (typeof cv !== 'string' || cv.length > 1000)) errs.push({ path: `/answers/${f.key}__comment`, code: 'invalid' });
+          else if (qcFailed(f, b.answers) && f.qc.comment_required_on_fail !== false && !(typeof cv === 'string' && cv.trim())) errs.push({ path: `/answers/${f.key}__comment`, code: 'required' });
+        }
+        continue;
+      }
       if (empty) { if (f.required) errs.push({ path: `/answers/${f.key}`, code: 'required' }); continue; }
       if ((f.type === 'number' && typeof v !== 'number') || (f.type === 'yesno' && typeof v !== 'boolean') || (f.type === 'choice' && !f.options.includes(String(v)))) errs.push({ path: `/answers/${f.key}`, code: 'invalid' });
+    }
+    if (kind.fields.some((f) => f.qc)) {
+      const q = qcQuality(kind);
+      if (q.enabled === false) errs.push({ path: '/form_code', code: 'qc_disabled' });
+      const links = b.links ?? {};
+      const uuidRe = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+      if (q.require_task && !links.task_id) errs.push({ path: '/links/task_id', code: 'qc_task_required' });
+      if (q.require_work_order && !(links.work_order_ref ?? '').trim()) errs.push({ path: '/links/work_order_ref', code: 'qc_work_order_required' });
+      if (q.require_acceptance && !links.acceptance_record_id) errs.push({ path: '/links/acceptance_record_id', code: 'qc_acceptance_required' });
+      for (const k of ['task_id', 'acceptance_record_id', 'rework_of_submission_id'] as const) {
+        if (links[k] && !uuidRe.test(links[k]!)) errs.push({ path: `/links/${k}`, code: 'invalid' });
+      }
     }
     const photos = b.photos ?? {};
     for (const k of Object.keys(photos)) { const it = kind.fields.find((f) => f.key === k && f.type === 'check' && (f.photo ?? 'none') !== 'none'); if (!it || !photos[k]!.startsWith('data:image/jpeg;base64,')) errs.push({ path: `/photos/${k}`, code: 'invalid' }); }
     for (const f of kind.fields) if (f.type === 'check' && f.photo === 'required' && b.answers[f.key] === true && !photos[f.key]) errs.push({ path: `/photos/${f.key}`, code: 'required' });
-    for (const f of kind.fields) if (f.qc && !photos[f.key] && !errs.some((e) => e.path === `/photos/${f.key}`)) errs.push({ path: `/photos/${f.key}`, code: 'required' });
+    // An answered point needs its photo, pass or fail; an optional point
+    // left unanswered needs neither an answer nor a photo.
+    for (const f of kind.fields) if (f.qc && typeof b.answers[f.key] === 'boolean' && !photos[f.key] && !errs.some((e) => e.path === `/photos/${f.key}`)) errs.push({ path: `/photos/${f.key}`, code: 'required' });
     if (kind.signature && (!b.signature || !b.signer_name)) errs.push({ path: '/signature', code: 'required' });
     if (!kind.signature && b.signature) errs.push({ path: '/signature', code: 'invalid' });
     if (errs.length) return fields(...errs);
     const v = viewer()!;
-    const row = { id: crypto.randomUUID(), client_id: b.client_id, site_id: String(params.id), form_code: kind.code, answers: b.answers, signature: b.signature ?? null, photos, signer_name: b.signer_name ?? null,
-      captured_at: b.captured_at ?? new Date().toISOString(), submitted_at: new Date().toISOString(), submitted_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } };
+    const row: FieldFormRow = { id: crypto.randomUUID(), client_id: b.client_id, site_id: String(params.id), form_code: kind.code, answers: b.answers, signature: b.signature ?? null, photos, signer_name: b.signer_name ?? null,
+      captured_at: b.captured_at ?? new Date().toISOString(), submitted_at: new Date().toISOString(), submitted_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id },
+      links: b.links ?? {} };
+    row.qc_points = buildQcPoints(kind, row);
     fieldFormRows().push(row); save();
-    return HttpResponse.json({ id: row.id, replayed: false, submitted_at: row.submitted_at }, { status: 201 });
+    return HttpResponse.json({ id: row.id, replayed: false, submitted_at: row.submitted_at,
+      qc_points: row.qc_points.length, qc_failed: row.qc_points.filter((x) => x.result === 'fail').length,
+      snags_created: 0, ncrs_created: 0 }, { status: 201 });
   }),
   http.get(`${B}/sites/:id/field-forms`, ({ params }) => {
     const g = guard(); if (g) return g;
@@ -3139,38 +3257,74 @@ export const settingsHandlers = [
     const g = guard(); if (g) return g;
     const r = fieldFormRows().find((x) => x.id === String(params.id));
     if (!r) return problem(404, 'not_found', 'Not found');
-    const kind = fieldForms().forms.find((f) => f.code === r.form_code);
-    const points = (kind?.fields ?? []).filter((f) => f.qc).map((f) => ({ key: f.key, kind: f.qc!.kind, severity: f.qc!.severity, blocking: f.qc!.blocking,
-      result: r.answers[f.key] === true ? 'pass' : 'fail', status: 'pending', followup: r.answers[f.key] === true ? 'none' : f.qc!.on_fail, submitted_at: r.submitted_at }));
-    return HttpResponse.json({ id: r.id, form_code: r.form_code, site_id: r.site_id, executor_id: r.submitted_by?.id ?? null, submitted_at: r.submitted_at, quality: kind?.quality ?? {}, points,
-      overall: { state: 'pending', acceptance_blocked: points.some((p) => p.blocking) } });
+    return HttpResponse.json(qcStateOf(r));
   }),
   http.post(`${B}/field-forms/:id/qc-decision`, async ({ request, params }) => {
     const g = guard(); if (g) return g;
-    const b = await body<{ field_key?: string; decision?: string; note?: string | null }>(request);
+    const b = await body<{ field_key?: string; decision?: string; note?: string | null; snag_id?: string | null; ncr_record_id?: string | null }>(request);
     const r = fieldFormRows().find((x) => x.id === String(params.id));
     if (!r) return problem(404, 'not_found', 'Not found');
-    if (b.decision === 'reject' && !(b.note ?? '').trim()) return fields({ path: '/note', code: 'required' });
-    if (b.decision === 'approve' && r.answers[b.field_key ?? ''] !== true) return problem(409, 'invalid_transition', 'A failed control point is never approved');
-    const kind = fieldForms().forms.find((f) => f.code === r.form_code);
-    const points = (kind?.fields ?? []).filter((f) => f.qc).map((f) => ({ key: f.key, kind: f.qc!.kind, severity: f.qc!.severity, blocking: f.qc!.blocking,
-      result: r.answers[f.key] === true ? 'pass' : 'fail', status: f.key === b.field_key ? (b.decision === 'approve' ? 'approved' : 'rejected') : 'pending',
-      followup: r.answers[f.key] === true ? 'none' : f.qc!.on_fail, submitted_at: r.submitted_at }));
-    return HttpResponse.json({ id: r.id, form_code: r.form_code, site_id: r.site_id, executor_id: r.submitted_by?.id ?? null, submitted_at: r.submitted_at, quality: kind?.quality ?? {}, points,
-      overall: { state: 'pending', acceptance_blocked: points.some((p) => p.blocking && p.status !== 'approved') } }, { status: 201 });
+    const point = qcPointsOf(r).find((x) => x.key === b.field_key);
+    if (!point) return fields({ path: '/field_key', code: 'unknown_field' });
+    if (!['approve', 'reject', 'rework'].includes(b.decision ?? '')) return fields({ path: '/decision', code: 'invalid' });
+    if (point.status !== 'pending') return problem(409, 'invalid_transition', 'A decided control point is not decided again');
+    if ((b.decision === 'reject' || b.decision === 'rework') && !(b.note ?? '').trim()) return fields({ path: '/note', code: 'qc_rejection_note_required' });
+    if (b.decision === 'approve' && point.result === 'fail') return problem(409, 'invalid_transition', 'A failed control point is never approved');
+    const kind = fieldForms().forms.find((f) => f.code === r.form_code) as QcKind | undefined;
+    const me = uid(viewer()?.employee_id ?? '9999');
+    if ((qcQuality(kind).independent_approver !== false || point.severity === 'critical') && me === r.submitted_by?.id) {
+      return problem(403, 'self_approval_forbidden', 'The executor of a control point does not approve it');
+    }
+    if (b.snag_id && point.snag_id && b.snag_id !== point.snag_id) return fields({ path: '/snag_id', code: 'qc_followup_already_created' });
+    if (b.ncr_record_id && point.ncr_record_id && b.ncr_record_id !== point.ncr_record_id) return fields({ path: '/ncr_record_id', code: 'qc_followup_already_created' });
+    point.status = b.decision === 'approve' ? 'approved' : b.decision === 'rework' ? 'rework' : 'rejected';
+    point.decided_by = me;
+    point.decided_at = new Date().toISOString();
+    point.decision_note = (b.note ?? '').trim() || null;
+    if (b.snag_id) point.snag_id = b.snag_id;
+    if (b.ncr_record_id) point.ncr_record_id = b.ncr_record_id;
+    save();
+    return HttpResponse.json(qcStateOf(r), { status: 201 });
   }),
   http.get(`${B}/sites/:id/field-forms/qc-report`, ({ params }) => {
     const g = guard(); if (g) return g;
     const rows = fieldFormRows().filter((r) => r.site_id === String(params.id));
-    const points = rows.flatMap((r) => (fieldForms().forms.find((f) => f.code === r.form_code)?.fields ?? []).filter((f) => f.qc)
-      .map((f) => ({ key: f.key, kind: f.qc!.kind, severity: f.qc!.severity, blocking: f.qc!.blocking, result: r.answers[f.key] === true ? 'pass' : 'fail', status: 'pending', submitted_at: r.submitted_at })));
-    return HttpResponse.json({ site_id: String(params.id), total: points.length, fail: points.filter((p) => p.result === 'fail').length, points });
+    const points = rows.flatMap((r) => {
+      const kind = fieldForms().forms.find((f) => f.code === r.form_code) as QcKind | undefined;
+      const sla = typeof qcQuality(kind).decision_sla_days === 'number' ? qcQuality(kind).decision_sla_days as number : 3;
+      return qcPointsOf(r).map((x) => {
+        const ageDays = Math.floor((Date.now() - Date.parse(x.submitted_at)) / 86400000);
+        return { ...x, sla_days: sla, overdue: x.status === 'pending' && ageDays > sla, overdue_days: x.status === 'pending' ? Math.max(0, ageDays - sla) : 0 };
+      });
+    });
+    const by = (fn: (x: FieldFormQcPointRec) => boolean) => points.filter(fn).length;
+    const seen = by((x) => x.result !== 'skipped');
+    return HttpResponse.json({
+      site_id: String(params.id), total: points.length,
+      kcp: by((x) => x.kind === 'kcp'), smart_qc: by((x) => x.kind === 'smart_qc'),
+      pass: by((x) => x.result === 'pass'), fail: by((x) => x.result === 'fail'),
+      pending: by((x) => x.status === 'pending'), approved: by((x) => x.status === 'approved'),
+      rejected: by((x) => x.status === 'rejected'), rework: by((x) => x.status === 'rework'),
+      skipped: by((x) => x.status === 'skipped'),
+      critical_failed: by((x) => x.severity === 'critical' && x.result === 'fail'),
+      blocking_open: by((x) => x.blocking && x.status !== 'approved' && x.status !== 'skipped' && x.result !== 'skipped'),
+      overdue_pending: points.filter((x) => x.overdue).length,
+      snags_created: by((x) => !!x.snag_id), ncrs_created: by((x) => !!x.ncr_record_id),
+      pass_rate: seen ? Math.round((by((x) => x.result === 'pass') / seen) * 1000) / 10 : null,
+      points,
+    });
   }),
   http.post(`${B}/field-forms/:id/qc-ai-draft`, ({ params }) => {
     const g = guard(); if (g) return g;
     const r = fieldFormRows().find((x) => x.id === String(params.id));
     if (!r) return problem(404, 'not_found', 'Not found');
-    return HttpResponse.json({ draft: true, text: 'Draft quality summary (not a decision).' }, { status: 201 });
+    const kind = fieldForms().forms.find((f) => f.code === r.form_code) as QcKind | undefined;
+    if (qcQuality(kind).ai_draft_enabled !== true) return fields({ path: '/ai', code: 'qc_ai_draft_disabled' });
+    const failed = qcPointsOf(r).filter((x) => x.result === 'fail');
+    const text = failed.length
+      ? `Draft quality summary (not a decision): ${failed.length} control point(s) failed.\n${failed.map((x) => `- ${x.key} (${x.kind}, ${x.severity}): failed, photo evidence attached, follow-up and independent decision required.`).join('\n')}`
+      : 'Draft quality summary (not a decision): all control points passed; independent approval is still required.';
+    return HttpResponse.json({ draft: true, text }, { status: 201 });
   }),
   http.get(`${B}/field-forms/:id/signature`, ({ params }) => {
     const g = guard(); if (g) return g;

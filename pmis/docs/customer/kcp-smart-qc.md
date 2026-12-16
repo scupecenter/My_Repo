@@ -16,7 +16,9 @@ required for every answered point. The form can be filled offline and
 is sent when the connection returns.
 
 A second person with the Quality approve right then approves, rejects
-or sends each point back for rework; the person who filled the form
+or sends each point back for rework — in Field mode, under the sent forms
+of the site, where each point shows its result, its photo evidence and
+its Snag/NCR links; the person who filled the form
 cannot approve it, and a failed point cannot be approved. The moment
 a point fails, its Snag and/or NCR record is created automatically and
 linked from the point, and the Quality team is notified — nothing is

@@ -71,6 +71,16 @@ NCR/CAPA effectiveness) is reused; no parallel register or engine.
   (`overall.acceptance_blocked`).
 
 ## Reading, reports, AI
+- Field mode > Forms lists the sent forms of the site; a form with control
+  points opens its QC review there: every point with result, status,
+  measurement, comment, Snag/NCR and task/work-order/acceptance links, its
+  photo evidence on demand (`GET /field-forms/{id}/photos/{key}`), the
+  approve / reject / rework decision with its note (and an optional existing
+  Snag/NCR link), the site QC report summary and the AI draft where enabled.
+- Removing the last control point of a form keeps its `quality` settings
+  switched off (Settings shows the section whenever the settings exist, and
+  the API/database door never store enabled quality with no point), so the
+  editor can always save and later add a point back.
 - `GET /field-forms/{id}/qc` — points, links, overall verdict.
 - `GET /sites/{site_id}/field-forms/qc-report` — live aggregate by
   kind/result/status, critical failures, blocking open, overdue pending,

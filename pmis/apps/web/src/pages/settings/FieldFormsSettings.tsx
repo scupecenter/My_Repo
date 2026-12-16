@@ -23,7 +23,11 @@ const cleanQc = (x: FieldFormField) => x.qc && { ...x.qc,
     ? { ncr_stage: x.qc.ncr_stage ?? 'CW QC' as const, ncr_target_days: x.qc.ncr_target_days ?? 14 }
     : { ncr_stage: undefined, ncr_target_days: undefined }) };
 const clean = (forms: FieldFormKind[]): FieldFormKind[] => forms.map((f) => ({
-  ...f, ...(f.fields.some((x) => x.qc) ? { quality: f.quality ?? QC_DEFAULT } : {}), name_en: f.name_en.trim(), name_ar: f.name_ar.trim(),
+  // No control point left: keep the quality settings but switch them off,
+  // so deleting the last point can always be saved (the server normalises
+  // the same way) instead of trapping the editor on qc_no_control_points.
+  ...f, quality: f.fields.some((x) => x.qc) ? (f.quality ?? QC_DEFAULT) : (f.quality ? { ...f.quality, enabled: false } : undefined),
+  name_en: f.name_en.trim(), name_ar: f.name_ar.trim(),
   fields: f.fields.map((x) => ({ ...x, label_en: x.label_en.trim(), label_ar: x.label_ar.trim(), options: x.type === 'choice' ? x.options.map((o) => o.trim()) : [], ...(x.qc ? { photo: 'required' as const, required: x.qc.optional ? false : true, qc: cleanQc(x) } : x.type === 'check' && x.photo && x.photo !== 'none' ? { photo: x.photo, qc: undefined } : { photo: undefined, qc: undefined }) })),
 }));
 
@@ -40,7 +44,10 @@ export function FieldFormsSettings() {
   if (!q.data) return <QueryFallback queries={[q]} testid="ffset-loading" />;
   const cur = q.data;
   const forms = draft ?? cur.forms;
-  const dirty = JSON.stringify(clean(forms)) !== JSON.stringify(clean(cur.forms));
+  // A stored form with quality on but no point (the old trap) is dirty on
+  // open, so Save is available at once to persist it switched off.
+  const dirty = JSON.stringify(clean(forms)) !== JSON.stringify(clean(cur.forms))
+    || cur.forms.some((f) => f.quality?.enabled && !f.fields.some((x) => x.qc));
   const ro = !cur.can_edit;
   const ar = i18n.language === 'ar';
   const codes = forms.map((f) => f.code.trim());
@@ -69,12 +76,14 @@ export function FieldFormsSettings() {
               <label className="flex items-center gap-2" title={t('ffset.enabled_tip')}><input type="checkbox" data-testid={`ffset-form-${i}-enabled`} disabled={ro} checked={f.enabled} onChange={(e) => setForm(i, { enabled: e.target.checked })} />{t('ffset.enabled')}</label>
               <label className="flex items-center gap-2" title={t('ffset.signature_tip')}><input type="checkbox" data-testid={`ffset-form-${i}-signature`} disabled={ro} checked={f.signature} onChange={(e) => setForm(i, { signature: e.target.checked })} />{t('ffset.signature')}</label>
             </div>
-            {f.fields.some((x) => x.qc) && (
-              <div className="flex flex-wrap items-center gap-3 text-xs">
+            {(f.quality || f.fields.some((x) => x.qc)) && (
+              <div className="flex flex-wrap items-center gap-3 text-xs" data-testid={`ffset-form-${i}-qc-settings`}>
                 <span className="font-semibold">{t('ffset.qc_settings')}</span>
+                {!f.fields.some((x) => x.qc) && <span className="text-mute" data-testid={`ffset-form-${i}-qc-no-points`}>{t('ffset.qc_no_points')}</span>}
                 {(['enabled', 'independent_approver', 'require_task', 'require_work_order', 'require_acceptance', 'ai_draft_enabled', 'notify_on_submit', 'notify_on_decision'] as const).map((key) => (
                   <label key={key} className="flex items-center gap-1">
-                    <input type="checkbox" data-testid={`ffset-form-${i}-qc-${key}`} disabled={ro}
+                    <input type="checkbox" data-testid={`ffset-form-${i}-qc-${key}`}
+                      disabled={ro || (key === 'enabled' && !f.fields.some((x) => x.qc))}
                       checked={(f.quality ?? QC_DEFAULT)[key] ?? QC_DEFAULT[key]}
                       onChange={(e) => setForm(i, { quality: { ...(f.quality ?? QC_DEFAULT), [key]: e.target.checked } })} />
                     {t(`ffset.qc_${key}`)}

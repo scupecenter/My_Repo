@@ -90166,7 +90166,7 @@ components:
       required: [field_key, decision]
       properties:
         field_key: { type: string, pattern: '^[a-z0-9_]{2,30}$' }
-        decision: { type: string, enum: [approve, reject] }
+        decision: { type: string, enum: [approve, reject, rework] }
         note: { type: [string, 'null'], maxLength: 1000, description: 'Required for a rejection or rework decision.' }
         snag_id: { type: [string, 'null'], format: uuid }
         ncr_record_id: { type: [string, 'null'], format: uuid }

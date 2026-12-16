@@ -66,6 +66,15 @@ const submitBody = z.object({
 
 export interface FieldFormField { key: string; label_en: string; label_ar: string; type: 'text' | 'longtext' | 'number' | 'yesno' | 'choice' | 'check'; required: boolean; options: string[]; photo?: 'none' | 'optional' | 'required'; qc?: QcPointSetting }
 export interface FieldForm { code: string; name_en: string; name_ar: string; enabled: boolean; signature: boolean; fields: FieldFormField[]; quality?: QcFormSettings }
+/** A form whose last control point was removed keeps its quality settings
+ *  but switched off: enabled quality with no point is not a saveable state
+ *  (qc_no_control_points) and must never trap the settings editor, which
+ *  shows the section again as soon as a point (or the section) exists. */
+export function withoutOrphanQuality<T extends { fields: { qc?: unknown }[]; quality?: { enabled: boolean } }>(forms: T[]): T[] {
+  return forms.map((f) => (f.quality && !f.fields.some((x) => x.qc)
+    ? { ...f, quality: { ...f.quality, enabled: false } } as T : f));
+}
+
 export interface FieldFormsDto {
   forms: FieldForm[]; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null; version: number; can_edit: boolean;
 }
@@ -149,7 +158,8 @@ export class FieldFormsService {
   }
 
   async set(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<FieldFormsDto> {
-    const { reason, ...body } = parse(putBody, raw);
+    const { reason, ...parsed } = parse(putBody, raw);
+    const body = { forms: withoutOrphanQuality(parsed.forms) };
     for (const form of body.forms) {
       const settings = qcFormSettings(form.quality);
       if (form.quality || form.fields.some((f) => f.qc)) {

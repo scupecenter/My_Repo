@@ -108,58 +108,79 @@ CREATE TRIGGER z_field_form_qc_point_guard BEFORE UPDATE ON field_form_qc_points
 
 CREATE OR REPLACE FUNCTION admin_set_field_forms(p_body jsonb, p_reason text, p_version integer DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE cur jsonb; res jsonb; f jsonb; fl jsonb; codes text[] := '{}'; keys text[]; n int := 0;
+DECLARE cur jsonb; res jsonb; f jsonb; fl jsonb; codes text[] := '{}'; keys text[]; n int := 0; has_qc boolean;
 BEGIN
   IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   PERFORM public.calc_require_admin('settings', true);
   PERFORM public.calc_require_reason(p_reason);
-  IF p_body IS NULL OR jsonb_typeof(p_body) <> 'object' OR EXISTS (SELECT 1 FROM jsonb_object_keys(p_body) x WHERE x <> 'forms')
-     OR jsonb_typeof(p_body -> 'forms') <> 'array' OR jsonb_array_length(p_body -> 'forms') > 20 THEN
+  IF p_body IS NULL OR jsonb_typeof(p_body) <> 'object'
+     OR (CASE WHEN jsonb_typeof(p_body) = 'object' THEN EXISTS (SELECT 1 FROM jsonb_object_keys(p_body) x WHERE x <> 'forms') ELSE false END)
+     OR coalesce(jsonb_typeof(p_body -> 'forms'), 'missing') <> 'array'
+     OR (CASE WHEN jsonb_typeof(p_body -> 'forms') = 'array' THEN jsonb_array_length(p_body -> 'forms') > 20 ELSE false END) THEN
     PERFORM public.wfe_err1('/forms', 'invalid', 'Forms are a list of at most 20.');
   END IF;
   FOR f IN SELECT value FROM jsonb_array_elements(p_body -> 'forms') LOOP
-    IF jsonb_typeof(f) <> 'object' OR EXISTS (SELECT 1 FROM jsonb_object_keys(f) x WHERE x NOT IN ('code', 'name_en', 'name_ar', 'enabled', 'signature', 'fields', 'quality'))
-       OR jsonb_typeof(f -> 'code') <> 'string' OR (f ->> 'code') !~ '^[a-z0-9_]{2,30}$'
-       OR jsonb_typeof(f -> 'name_en') <> 'string' OR char_length(btrim(f ->> 'name_en')) NOT BETWEEN 1 AND 80
-       OR jsonb_typeof(f -> 'name_ar') <> 'string' OR char_length(btrim(f ->> 'name_ar')) > 80
-       OR jsonb_typeof(f -> 'enabled') <> 'boolean' OR jsonb_typeof(f -> 'signature') <> 'boolean'
-       OR jsonb_typeof(f -> 'fields') <> 'array' OR jsonb_array_length(f -> 'fields') > 30 THEN
+    IF jsonb_typeof(f) <> 'object'
+       OR (CASE WHEN jsonb_typeof(f) = 'object' THEN EXISTS (SELECT 1 FROM jsonb_object_keys(f) x WHERE x NOT IN ('code', 'name_en', 'name_ar', 'enabled', 'signature', 'fields', 'quality')) ELSE false END)
+       OR coalesce(jsonb_typeof(f -> 'code'), 'missing') <> 'string' OR coalesce(f ->> 'code', '') !~ '^[a-z0-9_]{2,30}$'
+       OR coalesce(jsonb_typeof(f -> 'name_en'), 'missing') <> 'string' OR coalesce(char_length(btrim(f ->> 'name_en')), 0) NOT BETWEEN 1 AND 80
+       OR coalesce(jsonb_typeof(f -> 'name_ar'), 'missing') <> 'string' OR coalesce(char_length(btrim(f ->> 'name_ar')), 81) > 80
+       OR coalesce(jsonb_typeof(f -> 'enabled'), 'missing') <> 'boolean' OR coalesce(jsonb_typeof(f -> 'signature'), 'missing') <> 'boolean'
+       OR coalesce(jsonb_typeof(f -> 'fields'), 'missing') <> 'array'
+       OR (CASE WHEN jsonb_typeof(f -> 'fields') = 'array' THEN jsonb_array_length(f -> 'fields') > 30 ELSE false END) THEN
       PERFORM public.wfe_err1('/forms', 'invalid', 'Each form is {code (2 to 30 of a-z, 0-9, _), name_en (1 to 80), name_ar (up to 80), enabled, signature, fields (at most 30)}.');
     END IF;
     IF f ? 'quality' AND (jsonb_typeof(f -> 'quality') <> 'object'
-       OR EXISTS (SELECT 1 FROM jsonb_object_keys(f -> 'quality') x WHERE x NOT IN ('enabled', 'independent_approver', 'require_task', 'require_work_order', 'require_acceptance', 'decision_sla_days', 'sample_rate_pct', 'min_pass_rate_pct', 'max_critical_failed', 'ai_draft_enabled', 'notify_on_submit', 'notify_on_decision'))) THEN
-      PERFORM public.wfe_err1('/forms', 'invalid', 'quality is the KCP/Smart QC settings object of a form.');
+       OR (CASE WHEN jsonb_typeof(f -> 'quality') = 'object' THEN
+             EXISTS (SELECT 1 FROM jsonb_object_keys(f -> 'quality') x WHERE x NOT IN ('enabled', 'independent_approver', 'require_task', 'require_work_order', 'require_acceptance', 'decision_sla_days', 'sample_rate_pct', 'min_pass_rate_pct', 'max_critical_failed', 'ai_draft_enabled', 'notify_on_submit', 'notify_on_decision'))
+             OR EXISTS (SELECT 1 FROM unnest(ARRAY['enabled', 'independent_approver', 'require_task', 'require_work_order', 'require_acceptance', 'ai_draft_enabled', 'notify_on_submit', 'notify_on_decision']) k
+                        WHERE f -> 'quality' ? k AND jsonb_typeof(f -> 'quality' -> k) <> 'boolean')
+             OR (f -> 'quality' ? 'decision_sla_days' AND (jsonb_typeof(f -> 'quality' -> 'decision_sla_days') <> 'number'
+                   OR coalesce(f -> 'quality' ->> 'decision_sla_days', '') !~ '^([0-9]|[1-9][0-9]|[12][0-9][0-9]|3[0-5][0-9]|36[0-5])$'))
+             OR EXISTS (SELECT 1 FROM unnest(ARRAY['sample_rate_pct', 'min_pass_rate_pct', 'max_critical_failed']) k
+                        WHERE f -> 'quality' ? k AND (jsonb_typeof(f -> 'quality' -> k) <> 'number'
+                              OR coalesce(f -> 'quality' ->> k, '') !~ '^([0-9]|[1-9][0-9]|100)$'))
+           ELSE false END)) THEN
+      PERFORM public.wfe_err1('/forms', 'invalid', 'quality is the KCP/Smart QC settings object of a form: boolean switches, decision_sla_days 0 to 365, sample/pass/critical limits 0 to 100.');
     END IF;
     IF (f ->> 'code') = ANY (codes) THEN PERFORM public.wfe_err1('/forms', 'invalid', 'A form code is used once.'); END IF;
     codes := codes || (f ->> 'code');
-    keys := '{}';
+    keys := '{}'; has_qc := false;
     FOR fl IN SELECT value FROM jsonb_array_elements(f -> 'fields') LOOP
-      IF jsonb_typeof(fl) <> 'object' OR EXISTS (SELECT 1 FROM jsonb_object_keys(fl) x WHERE x NOT IN ('key', 'label_en', 'label_ar', 'type', 'required', 'options', 'photo', 'qc'))
-         OR jsonb_typeof(fl -> 'key') <> 'string' OR (fl ->> 'key') !~ '^[a-z0-9_]{2,30}$'
-         OR jsonb_typeof(fl -> 'label_en') <> 'string' OR char_length(btrim(fl ->> 'label_en')) NOT BETWEEN 1 AND 80
-         OR jsonb_typeof(fl -> 'label_ar') <> 'string' OR char_length(btrim(fl ->> 'label_ar')) > 80
-         OR jsonb_typeof(fl -> 'type') <> 'string' OR (fl ->> 'type') NOT IN ('text', 'longtext', 'number', 'yesno', 'choice', 'check')
-         OR jsonb_typeof(fl -> 'required') <> 'boolean'
-         OR jsonb_typeof(fl -> 'options') <> 'array'
-         OR (fl ? 'photo' AND (jsonb_typeof(fl -> 'photo') <> 'string' OR (fl ->> 'photo') NOT IN ('none', 'optional', 'required') OR ((fl ->> 'photo') <> 'none' AND (fl ->> 'type') <> 'check')))
+      IF jsonb_typeof(fl) <> 'object'
+         OR (CASE WHEN jsonb_typeof(fl) = 'object' THEN EXISTS (SELECT 1 FROM jsonb_object_keys(fl) x WHERE x NOT IN ('key', 'label_en', 'label_ar', 'type', 'required', 'options', 'photo', 'qc')) ELSE false END)
+         OR coalesce(jsonb_typeof(fl -> 'key'), 'missing') <> 'string' OR coalesce(fl ->> 'key', '') !~ '^[a-z0-9_]{2,30}$'
+         OR coalesce(jsonb_typeof(fl -> 'label_en'), 'missing') <> 'string' OR coalesce(char_length(btrim(fl ->> 'label_en')), 0) NOT BETWEEN 1 AND 80
+         OR coalesce(jsonb_typeof(fl -> 'label_ar'), 'missing') <> 'string' OR coalesce(char_length(btrim(fl ->> 'label_ar')), 81) > 80
+         OR coalesce(jsonb_typeof(fl -> 'type'), 'missing') <> 'string' OR coalesce(fl ->> 'type', '') NOT IN ('text', 'longtext', 'number', 'yesno', 'choice', 'check')
+         OR coalesce(jsonb_typeof(fl -> 'required'), 'missing') <> 'boolean'
+         OR coalesce(jsonb_typeof(fl -> 'options'), 'missing') <> 'array'
+         OR (fl ? 'photo' AND (jsonb_typeof(fl -> 'photo') <> 'string' OR coalesce(fl ->> 'photo', '') NOT IN ('none', 'optional', 'required') OR ((fl ->> 'photo') <> 'none' AND coalesce(fl ->> 'type', '') <> 'check')))
          OR (fl ? 'qc' AND (jsonb_typeof(fl -> 'qc') <> 'object'
-              OR EXISTS (SELECT 1 FROM jsonb_object_keys(fl -> 'qc') x WHERE x NOT IN ('kind', 'severity', 'on_fail', 'blocking', 'optional', 'measurement', 'comment_required_on_fail', 'snag_type_code', 'snag_scope', 'ncr_stage', 'ncr_target_days'))
-              OR (fl -> 'qc' ->> 'kind') NOT IN ('kcp', 'smart_qc')
-              OR (fl -> 'qc' ->> 'severity') NOT IN ('critical', 'major', 'minor')
-              OR (fl -> 'qc' ->> 'on_fail') NOT IN ('none', 'snag', 'ncr', 'snag_ncr')
-              OR jsonb_typeof(fl -> 'qc' -> 'blocking') <> 'boolean'
+              OR (CASE WHEN jsonb_typeof(fl -> 'qc') = 'object' THEN EXISTS (SELECT 1 FROM jsonb_object_keys(fl -> 'qc') x WHERE x NOT IN ('kind', 'severity', 'on_fail', 'blocking', 'optional', 'measurement', 'comment_required_on_fail', 'snag_type_code', 'snag_scope', 'ncr_stage', 'ncr_target_days')) ELSE false END)
+              OR coalesce(fl -> 'qc' ->> 'kind', '') NOT IN ('kcp', 'smart_qc')
+              OR coalesce(fl -> 'qc' ->> 'severity', '') NOT IN ('critical', 'major', 'minor')
+              OR coalesce(fl -> 'qc' ->> 'on_fail', '') NOT IN ('none', 'snag', 'ncr', 'snag_ncr')
+              OR coalesce(jsonb_typeof(fl -> 'qc' -> 'blocking'), 'missing') <> 'boolean'
               OR (fl -> 'qc' ? 'optional' AND jsonb_typeof(fl -> 'qc' -> 'optional') <> 'boolean')
               OR (fl -> 'qc' ? 'comment_required_on_fail' AND jsonb_typeof(fl -> 'qc' -> 'comment_required_on_fail') <> 'boolean')
               OR (fl -> 'qc' ? 'measurement' AND fl -> 'qc' -> 'measurement' <> 'null'::jsonb AND (
                    jsonb_typeof(fl -> 'qc' -> 'measurement') <> 'object'
-                   OR EXISTS (SELECT 1 FROM jsonb_object_keys(fl -> 'qc' -> 'measurement') x WHERE x NOT IN ('unit', 'min', 'max', 'required'))
+                   OR (CASE WHEN jsonb_typeof(fl -> 'qc' -> 'measurement') = 'object' THEN EXISTS (SELECT 1 FROM jsonb_object_keys(fl -> 'qc' -> 'measurement') x WHERE x NOT IN ('unit', 'min', 'max', 'required')) ELSE false END)
+                   OR coalesce(jsonb_typeof(fl -> 'qc' -> 'measurement' -> 'unit'), 'missing') <> 'string'
                    OR coalesce(char_length(btrim(fl -> 'qc' -> 'measurement' ->> 'unit')), 0) NOT BETWEEN 1 AND 20
-                   OR jsonb_typeof(fl -> 'qc' -> 'measurement' -> 'required') <> 'boolean'
-                   OR (fl -> 'qc' -> 'measurement' -> 'min' IS NULL AND fl -> 'qc' -> 'measurement' -> 'max' IS NULL)
-                   OR ((fl -> 'qc' -> 'measurement' ->> 'min')::numeric > (fl -> 'qc' -> 'measurement' ->> 'max')::numeric)))
-              OR (fl ->> 'type') <> 'check'
-              OR ((fl ->> 'required')::boolean IS NOT TRUE AND coalesce((fl -> 'qc' ->> 'optional')::boolean, false) IS NOT TRUE)
-              OR (coalesce((fl -> 'qc' ->> 'optional')::boolean, false) AND (fl -> 'qc' ->> 'severity') = 'critical')
+                   OR coalesce(jsonb_typeof(fl -> 'qc' -> 'measurement' -> 'required'), 'missing') <> 'boolean'
+                   OR (fl -> 'qc' -> 'measurement' ? 'min' AND jsonb_typeof(fl -> 'qc' -> 'measurement' -> 'min') NOT IN ('number', 'null'))
+                   OR (fl -> 'qc' -> 'measurement' ? 'max' AND jsonb_typeof(fl -> 'qc' -> 'measurement' -> 'max') NOT IN ('number', 'null'))
+                   OR (jsonb_typeof(fl -> 'qc' -> 'measurement' -> 'min') IS DISTINCT FROM 'number'
+                       AND jsonb_typeof(fl -> 'qc' -> 'measurement' -> 'max') IS DISTINCT FROM 'number')
+                   OR (CASE WHEN jsonb_typeof(fl -> 'qc' -> 'measurement' -> 'min') = 'number'
+                             AND jsonb_typeof(fl -> 'qc' -> 'measurement' -> 'max') = 'number'
+                            THEN (fl -> 'qc' -> 'measurement' ->> 'min')::numeric > (fl -> 'qc' -> 'measurement' ->> 'max')::numeric
+                            ELSE false END)))
+              OR coalesce(fl ->> 'type', '') <> 'check'
+              OR (coalesce(fl ->> 'required', 'false') <> 'true' AND coalesce(fl -> 'qc' ->> 'optional', 'false') <> 'true')
+              OR (coalesce(fl -> 'qc' ->> 'optional', 'false') = 'true' AND (fl -> 'qc' ->> 'severity') = 'critical')
               OR coalesce(fl ->> 'photo', 'none') <> 'required'
               OR ((fl -> 'qc' ->> 'severity') = 'critical' AND (fl -> 'qc' ->> 'on_fail') = 'none')
               OR ((fl -> 'qc' ->> 'on_fail') IN ('snag', 'snag_ncr') AND (
@@ -169,16 +190,20 @@ BEGIN
                                    AND (st.stream IS NULL OR st.stream = fl -> 'qc' ->> 'snag_scope'))))
               OR ((fl -> 'qc' ->> 'on_fail') IN ('ncr', 'snag_ncr') AND (
                     coalesce(fl -> 'qc' ->> 'ncr_stage', '') NOT IN ('CW QC', 'TE QC', 'CW PAC', 'CW FAC', 'TE PAC', 'TE FAC')
-                    OR jsonb_typeof(fl -> 'qc' -> 'ncr_target_days') <> 'number'
+                    OR coalesce(jsonb_typeof(fl -> 'qc' -> 'ncr_target_days'), 'missing') <> 'number'
                     OR coalesce(fl -> 'qc' ->> 'ncr_target_days', '') !~ '^([0-9]|[1-9][0-9]|[12][0-9][0-9]|3[0-5][0-9]|36[0-5])$'))))
-         OR ((fl ->> 'type') = 'choice' AND (jsonb_array_length(fl -> 'options') NOT BETWEEN 2 AND 20
-              OR EXISTS (SELECT 1 FROM jsonb_array_elements(fl -> 'options') o WHERE jsonb_typeof(o) <> 'string' OR char_length(btrim(o #>> '{}')) NOT BETWEEN 1 AND 60)))
-         OR ((fl ->> 'type') <> 'choice' AND jsonb_array_length(fl -> 'options') <> 0) THEN
+         OR ((fl ->> 'type') = 'choice' AND ((CASE WHEN jsonb_typeof(fl -> 'options') = 'array' THEN jsonb_array_length(fl -> 'options') ELSE -1 END) NOT BETWEEN 2 AND 20
+              OR (CASE WHEN jsonb_typeof(fl -> 'options') = 'array' THEN EXISTS (SELECT 1 FROM jsonb_array_elements(fl -> 'options') o WHERE jsonb_typeof(o) <> 'string' OR coalesce(char_length(btrim(o #>> '{}')), 0) NOT BETWEEN 1 AND 60) ELSE false END)))
+         OR (coalesce(fl ->> 'type', '') <> 'choice' AND jsonb_typeof(fl -> 'options') = 'array' AND jsonb_array_length(fl -> 'options') <> 0) THEN
         PERFORM public.wfe_err1('/forms', 'invalid', 'Each field is {key, label_en (1 to 80), label_ar, type text|longtext|number|yesno|choice|check, required, photo none|optional|required (check only), options (2 to 20 texts for choice, else empty)}.');
       END IF;
       IF (fl ->> 'key') = ANY (keys) THEN PERFORM public.wfe_err1('/forms', 'invalid', 'A field key is used once in a form.'); END IF;
       keys := keys || (fl ->> 'key');
+      IF fl ? 'qc' THEN has_qc := true; END IF;
     END LOOP;
+    IF f ? 'quality' AND coalesce(f -> 'quality' ->> 'enabled', 'true') = 'true' AND NOT has_qc THEN
+      PERFORM public.wfe_err1('/forms', 'qc_no_control_points', 'Quality is enabled but the form has no KCP/Smart QC control point: add a point or switch quality off.');
+    END IF;
     n := n + 1;
   END LOOP;
   INSERT INTO public.settings (key, value, description, updated_at)

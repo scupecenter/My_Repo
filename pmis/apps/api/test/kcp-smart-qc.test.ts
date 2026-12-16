@@ -210,3 +210,16 @@ describe('KCP/Smart QC audit fixes: sampling, SLA, blocking', () => {
     expect(r.blocking_open).toBe(2);
   });
 });
+
+describe('KCP/Smart QC settings trap (audit fix)', () => {
+  it('removing the last point keeps the quality settings switched off, so the form still saves', async () => {
+    const { withoutOrphanQuality } = await import('../src/field-forms/field-forms.service');
+    const orphan = [{ code: 'x', fields: [{ key: 'note' }], quality: { ...qcFormSettings(undefined), ai_draft_enabled: true } }];
+    expect(withoutOrphanQuality(orphan)[0]!.quality).toMatchObject({ enabled: false, ai_draft_enabled: true });
+    expect(qcTemplateErrors([], qcFormSettings(withoutOrphanQuality(orphan)[0]!.quality))).toEqual([]);
+    const withPoint = [{ code: 'y', fields: FORM.fields, quality: qcFormSettings(undefined) }];
+    expect(withoutOrphanQuality(withPoint)[0]!.quality.enabled).toBe(true);
+    const bare = [{ code: 'z', fields: [{ key: 'note' }] }];
+    expect(withoutOrphanQuality(bare)[0]).toEqual(bare[0]);
+  });
+});
