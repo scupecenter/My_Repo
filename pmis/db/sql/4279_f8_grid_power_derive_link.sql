@@ -1,19 +1,19 @@
--- 4279_f8_gecol_derive_link: F8 — grid power's derive rules ignore grid power's own declared link (fix link_field).
--- Mirror: db/sql/4279_f8_gecol_derive_link.sql (kept byte-identical).
+-- 4279_f8_grid_power_derive_link: F8 — grid power's derive rules ignore grid power's own declared link (fix link_field).
+-- Mirror: db/sql/4279_f8_grid_power_derive_link.sql (kept byte-identical).
 --
--- F8 (deep-review-52-execute-list, area-4 triggers; registers review G-B12): gecol.procurement_record_id -> procurement IS
+-- F8 (deep-review-52-execute-list, area-4 triggers; registers review G-B12): grid-power.procurement_record_id -> procurement IS
 -- declared (1080:19, sort 1200), but both grid-power derive rules seed with "link_field": null, "site_fallback": false (0363:14),
 -- so derive_values() matches ANY latest approved procurement record of the same site (ORDER BY approved_at DESC LIMIT 1), never
--- the record the grid-power row links to. Every other procurement derive rule uses its link (hlc / car_dispatcher /
+-- the record the grid-power row links to. Every other procurement derive rule uses its link (optical-fiber / car_dispatcher /
 -- financial_advances -> procurement_record_id; warehouse / quality / issues -> procurement_order_id). On a site with more than
 -- one approved procurement record, grid power can display another order's contractor / PR No. than the one it names.
--- Fix: the two gecol rules now read through the declared link (link_field "procurement_record_id", mirroring the hlc rules),
+-- Fix: the two grid-power rules now read through the declared link (link_field "procurement_record_id", mirroring the optical-fiber rules),
 -- with the same-site record only as a fallback (site_fallback true). One settings change, no code: the value shown is the
 -- linked order's, or the latest same-site approved order's when the row names no order.
--- The patch edits the two gecol rules of the CURRENT derive.rules value in place — every other rule (including rules added by
--- later migrations) is kept untouched — and bumps the setting version by one only when something changed. If a gecol rule is
+-- The patch edits the two grid-power rules of the CURRENT derive.rules value in place — every other rule (including rules added by
+-- later migrations) is kept untouched — and bumps the setting version by one only when something changed. If a grid-power rule is
 -- missing entirely it is added in its canonical 0363 shape, fixed; if the setting row itself is missing, the 0363 set is
--- seeded with the gecol rules already fixed. Re-running changes nothing.
+-- seeded with the grid-power rules already fixed. Re-running changes nothing.
 -- Additive and idempotent.
 
 DO $$

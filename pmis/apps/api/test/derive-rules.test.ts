@@ -7,10 +7,10 @@ import { plainAdmin } from './wf-helpers';
 import { partyWithContract } from './p4b-helpers';
 
 /**
- * Migration 0363: cross-register derive. The GECOL record shows the contractor of the Procurement record of its site (the seeded rule) to a viewer who has NO right
+ * Migration 0363: cross-register derive. The grid power record shows the contractor of the Procurement record of its site (the seeded rule) to a viewer who has NO right
  * on Procurement, only the configured value and never the Procurement record; the rules are edited through the settings door (reason, If-Match, validated), and a
  * disabled rule shows nothing.
- * Migration 4279 (F8): the GECOL rules read through the declared link (procurement_record_id), so the linked order wins over the latest same-site order.
+ * Migration 4279 (F8): the grid power rules read through the declared link (procurement_record_id), so the linked order wins over the latest same-site order.
  */
 let app: NestExpressApplication;
 let db: PgClient;
@@ -78,7 +78,7 @@ describe('derive rules', () => {
       [t.site.id, JSON.stringify({ pr_no: pr }), at, party]);
     const oldOrder = (await mkOrder('PR-OLD-8', oldParty, '2026-01-05 09:00:00+02')).rows[0];
     await mkOrder('PR-NEW-8', newParty, '2026-01-06 09:00:00+02');
-    // the GECOL record names the OLDER order through its declared link
+    // the grid power record names the OLDER order through its declared link
     const g = (await db.query(
       `INSERT INTO register_records (entity_id, version_no, register_key, site_id, region_id, state, is_current, data, approved_at, current_level)
        VALUES (gen_random_uuid(), 1, 'gecol', $1, 7, 'approved', true, $2::jsonb, now(), 3) RETURNING id`,
