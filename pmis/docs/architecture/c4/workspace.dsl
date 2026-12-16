@@ -1,4 +1,4 @@
-workspace "Telecom PMO over PMIS" "C4 model extracted statically from main 275133388a55c54944156fc66691a3a390e511a3 merged into the quality-tools carrier (2026-12-16); approved for continuous checking. Known problems C4-20261215-01..22 are tracked in the Master; this model describes the actual structure, not the target. Inventory re-measured 2026-12-16 merged with main fb6947cf8a97 (#4047 automation six-channel proof) and restacked on main d607851e9413 (#3811 merged, after #3030), plus the ISDP-05 FieldFormQcReview component on carrier #3777: 8080 files; unioned 2026-12-16 with main 4b10d240e740 (#805 saved-view pills and regprocedure forward fixes 9977/9978): 8090 files; container/component counts below are the union counts." {
+workspace "Telecom PMO over PMIS" "C4 model extracted statically from main 275133388a55c54944156fc66691a3a390e511a3 merged into the quality-tools carrier (2026-12-16); approved for continuous checking. Known problems C4-20261215-01..22 are tracked in the Master; this model describes the actual structure, not the target. Inventory re-measured 2026-12-16 merged with main fb6947cf8a97 (#4047 automation six-channel proof) and restacked on main d607851e9413 (#3811 merged, after #3030), plus the ISDP-05 FieldFormQcReview component on carrier #3777: 8080 files; unioned 2026-12-16 with main 4b10d240e740 (#805 saved-view pills and regprocedure forward fixes 9977/9978): 8090 files; carrier #1342 (loading skeleton gate) adds one web page test file and three docs files: 8094 files; container/component counts below are the union counts." {
 
     model {
         admin = person "System Administrator" "Configures settings, permissions, PMO type; activates features"
@@ -16,8 +16,8 @@ workspace "Telecom PMO over PMIS" "C4 model extracted statically from main 27513
         weather = softwareSystem "Weather Service" "apps/api/src/weather" "External"
 
         product = softwareSystem "Telecom PMO over PMIS" "One product: PMO governance over PMIS project/site execution; settings-driven; no mandatory programme layer" {
-            web = container "Web App" "859 page files, 192 API client files, EN/AR RTL; Capacitor shell for Android/iOS" "React, TypeScript, Vite, Capacitor" {
-                webPages = component "Pages" "src/pages (859 files)" "React"
+            web = container "Web App" "860 page files, 192 API client files, EN/AR RTL; Capacitor shell for Android/iOS" "React, TypeScript, Vite, Capacitor" {
+                webPages = component "Pages" "src/pages (860 files)" "React"
                 webApi = component "API Clients" "src/api (192 files) + generated schema.d.ts from OpenAPI" "TypeScript"
                 webMocks = component "Mocks" "src/mocks (85 files) - dev/test only, must not ship as behaviour" "MSW"
             }
