@@ -236,7 +236,7 @@ jobs:
       CI_SHAM_APP_PASSWORD: ci-only-sham-app-test-value
     services:
       postgres:
-        image: postgres:16
+        image: pgvector/pgvector:pg16 # PostgreSQL 16 + pgvector (migration 9735 semantic index)
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: ci-only-postgres-test-value
