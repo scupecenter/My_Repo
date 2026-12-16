@@ -30,4 +30,25 @@ describe('Saved-view pills', () => {
     expect(after.indexOf('Alpha')).toBe(before.indexOf('Alpha') + 1);
     expect(JSON.parse(localStorage.getItem('pmis.viewpills.pill-test') ?? '[]')).toContain(b.id);
   });
+
+  it('keeps the order of views outside the shown folder when reordering inside it', async () => {
+    await signIn('pm');
+    const screenKey = 'pill-folder-test';
+    const mk = (name: string, folder?: string) => api.post<{ id: string }>('/saved-views', { body: { screen_key: screenKey, name, filters: folder ? { _folder: folder } : {} } });
+    const alpha = await mk('FolderAlpha', 'F1');
+    const beta = await mk('FolderBeta', 'F1');
+    const gamma = await mk('OutsideGamma');
+    const delta = await mk('OutsideDelta');
+    // saved order interleaves shown and unshown views; reordering inside F1 must not move or drop the outside ones
+    localStorage.setItem(`pmis.viewpills.${screenKey}`, JSON.stringify([gamma.id, alpha.id, delta.id, beta.id]));
+    renderApp(<SavedViews<F> {...props} screen={screenKey} />);
+    const u = userEvent.setup();
+    await u.selectOptions(await screen.findByTestId('views-folder'), 'F1');
+    await u.click(await screen.findByTestId(`views-tab-${screenKey}-${alpha.id}`));
+    expect(screen.queryByTestId(`views-tab-${screenKey}-${gamma.id}`)).toBeNull();
+    await u.click(await screen.findByTestId('views-pill-later'));
+    await waitFor(() => expect(JSON.parse(localStorage.getItem(`pmis.viewpills.${screenKey}`) ?? '[]')).toEqual([gamma.id, beta.id, delta.id, alpha.id]));
+    const shown = screen.getAllByRole('tab').map((x) => x.textContent);
+    expect(shown.indexOf('FolderBeta')).toBeLessThan(shown.indexOf('FolderAlpha'));
+  });
 });

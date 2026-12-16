@@ -225,8 +225,21 @@ function ViewTabs({ screen, cur, items, onPick }: { screen: string; cur: string;
     const to = at + dir;
     if (at < 0 || to < 0 || to >= ids.length) return;
     [ids[at], ids[to]] = [ids[to]!, ids[at]!];
-    setOrder(ids);
-    savePref(orderKey, ids);
+    // The tabs may be folder-filtered, so merge the swap into the saved order instead of replacing it:
+    // ids not shown keep their exact places, shown ids take the shown places in their new sequence,
+    // and a shown id with no saved place yet is appended in sequence.
+    const shown = new Set(ids);
+    const queue = [...ids];
+    const seen = new Set<string>();
+    const merged: string[] = [];
+    for (const id of order) {
+      if (seen.has(id)) continue;
+      seen.add(id);
+      merged.push(shown.has(id) ? queue.shift()! : id);
+    }
+    merged.push(...queue);
+    setOrder(merged);
+    savePref(orderKey, merged);
   };
   const selIdx = tabs.findIndex((x) => x.id === cur);
   const rtlNow = typeof document !== 'undefined' && document.documentElement.dir === 'rtl';
