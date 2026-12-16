@@ -13,6 +13,7 @@ import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { userRefs } from '../common/user-refs';
 import { createHash } from 'node:crypto';
+import { SanitizeError, sanitizeFile } from './file-sanitize';
 import { cleanOriginalName } from './naming';
 import { sniff } from './sniff';
 import { StorageService, newObjectKey } from './storage.service';
@@ -291,10 +292,19 @@ export class LibraryService {
     if (!['pdf', 'jpg', 'png', 'docx', 'xlsx'].includes(sn.ext)) {
       throw new ProblemException(422, 'file_rejected', { detail: 'A blank form is a PDF, an image, a word-processor or a spreadsheet file.', extra: { reason: 'format_not_allowed' }, errors: [{ path: '/file', code: 'format_not_allowed', message: 'Not allowed.' }] });
     }
-    const key = newObjectKey('forms');
-    await this.storage.store.put(key, file.buffer);
+    // File protection item 6: a blank form is disarmed like any upload (EXIF strip, PDF/OOXML CDR, isolated worker).
+    let stored: Buffer;
     try {
-      const meta = { storage_key: key, original_name: cleanOriginalName(file.originalname) || 'form', mime_type: sn.mime, ext: sn.ext, size_bytes: file.buffer.length, sha256: createHash('sha256').update(file.buffer).digest('hex') };
+      const cfg = await this.db.tx.$queryRaw<{ j: { sanitize?: unknown } }[]>(Prisma.sql`SELECT public.file_protection_settings_json() AS j`).catch(() => []);
+      stored = (await sanitizeFile(file.buffer, sn.ext, cfg[0]?.j?.sanitize ?? null)).bytes;
+    } catch (e) {
+      if (e instanceof SanitizeError) throw new ProblemException(422, 'file_rejected', { detail: e.message, extra: { reason: e.code }, errors: [{ path: '/file', code: e.code, message: e.message }] });
+      throw e;
+    }
+    const key = newObjectKey('forms');
+    await this.storage.store.put(key, stored);
+    try {
+      const meta = { storage_key: key, original_name: cleanOriginalName(file.originalname) || 'form', mime_type: sn.mime, ext: sn.ext, size_bytes: stored.length, sha256: createHash('sha256').update(stored).digest('hex') };
       await this.call(() => this.db.tx.$queryRaw(Prisma.sql`SELECT doc_blank_form_attach(${rawId}::uuid, ${version}::int, ${JSON.stringify(meta)}::jsonb, ${why}::text)`));
     } catch (e) {
       await this.storage.store.remove(key).catch(() => undefined);
