@@ -16,8 +16,8 @@ workspace "Telecom PMO over PMIS" "C4 model extracted statically from main 27513
         weather = softwareSystem "Weather Service" "apps/api/src/weather" "External"
 
         product = softwareSystem "Telecom PMO over PMIS" "One product: PMO governance over PMIS project/site execution; settings-driven; no mandatory programme layer" {
-            web = container "Web App" "859 page files, 192 API client files, EN/AR RTL; Capacitor shell for Android/iOS" "React, TypeScript, Vite, Capacitor" {
-                webPages = component "Pages" "src/pages (859 files)" "React"
+            web = container "Web App" "860 page files, 192 API client files, EN/AR RTL; Capacitor shell for Android/iOS" "React, TypeScript, Vite, Capacitor" {
+                webPages = component "Pages" "src/pages (860 files)" "React"
                 webApi = component "API Clients" "src/api (192 files) + generated schema.d.ts from OpenAPI" "TypeScript"
                 webMocks = component "Mocks" "src/mocks (85 files) - dev/test only, must not ship as behaviour" "MSW"
             }
