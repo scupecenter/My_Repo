@@ -457,9 +457,15 @@ export class MasterImportService {
       await this.syslog.write('warn', 'legacy Master import: the stored file does not match its run', { run_id: id }, auth.user.id, undefined, 'master-import');
       throw new ProblemException(409, 'invalid_transition', { detail: 'The stored file does not match this run: upload the Master again.' });
     }
-    const source = await guardedWorkbookSource({ originalname: fileName, buffer: buf }, async (code, detail) => {
-      throw new ProblemException(422, 'template_rejected', { detail, extra: { reason: code } });
-    }, { guardFallback: 'The file is not accepted.', repack: normalizeSpreadsheetPrefixes });
+    // Item 3: the stored file is parsed again here, so it passes the virus-scan gate again before
+    // the guard, the worker probe or the OOXML reader — a file stored while the scanner was down
+    // (fail_open / pending_rescan) is never re-parsed unscanned. skipRateLimit: applying a run is
+    // not a new upload and must not consume the upload allowance.
+    const source = await guardedWorkbookSource({ originalname: fileName, buffer: buf }, (code, detail, gateCtx?: Record<string, unknown>) =>
+      this.reject(auth, undefined, code, detail, { run_id: id, file_name: fileName.slice(0, 200), ...(gateCtx ?? {}) }), {
+      guardFallback: 'The file is not accepted.', repack: normalizeSpreadsheetPrefixes,
+      gate: { userId: auth.user.id, source: 'master-import', skipRateLimit: true },
+    });
     const aliasRows = await this.db.tx.$queryRaw<{ register: string; template_header: string; label: string }[]>(Prisma.sql`
       SELECT register, template_header, label FROM register_header_aliases WHERE is_active ORDER BY register, label`);
     const maps = withHeaderAliases(loadRegisterMaps(), aliasRows);
