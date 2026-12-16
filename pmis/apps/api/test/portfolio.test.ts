@@ -16,6 +16,7 @@ import { buildFixture } from './dash-fixture';
 import { startApp, superDbPf } from './helpers';
 import { actor, plainAdmin, type Actor } from './wf-helpers';
 
+interface PortfolioLayerRow { portfolio: { code: string }; sites: number; progress_pct: number; projects: RollupRow[]; best_project: { code: string; progress_pct: number } | null; worst_project: { code: string; progress_pct: number } | null }
 interface RollupRow { project: { code: string }; regions: { region_id: number; sites: number; progress_pct: number }[]; sites: number; progress: unknown; progress_pct: number; best_site: { site_code: string; progress_pct: number } | null; worst_site: { site_code: string; progress_pct: number } | null; owner: { id: string; display_name: string } | null; team_code: string | null; go_live_date: string | null }
 
 describe('portfolio rollup (N-133)', () => {
@@ -111,7 +112,22 @@ describe('portfolio rollup (N-133)', () => {
   it('live execution returns to the portfolio and the dashboard with a consistent drill-down (item 8)', async () => {
     const rowOf = (body: { projects: RollupRow[] }): RollupRow =>
       body.projects.find((p) => p.project.code === 'program')!;
+    const layerOf = (body: { portfolios: PortfolioLayerRow[] }): PortfolioLayerRow =>
+      body.portfolios.find((p) => p.portfolio.code === 'LIVE8')!;
+    // the project sits in one named portfolio, so the top of the drill-down
+    // (portfolio -> project -> region -> site) is read, not only the project
+    const created = await admin.api.call('post', '/project-portfolios', { reason: 'item 8: live portfolio', code: 'LIVE8', name_en: 'Live execution portfolio' });
+    expect(created.status, JSON.stringify(created.body)).toBe(200);
+    const programId = (await db.query(`SELECT id FROM projects WHERE code = 'program'`)).rows[0].id as string;
+    const assigned = await admin.api.call('post', '/project-portfolios/assign', { reason: 'item 8: program joins LIVE8', project_id: programId, portfolio_code: 'LIVE8' });
+    expect(assigned.status, JSON.stringify(assigned.body)).toBe(200);
+    const layerBeforeRes = await admin.api.call('get', '/project-portfolios/rollup');
+    expect(layerBeforeRes.status, JSON.stringify(layerBeforeRes.body).slice(0, 300)).toBe(200);
+    const layerBefore = layerOf(layerBeforeRes.body);
     const before = rowOf((await admin.api.call('get', '/portfolio/rollup')).body);
+    expect(layerBefore.sites).toBe(before.sites);
+    expect(layerBefore.progress_pct).toBeCloseTo(before.progress_pct, 3);
+    expect(layerBefore.projects.map((p) => p.project.code)).toEqual(['program']);
     const region1Before = before.regions.find((r) => r.region_id === 1)!;
     const region5Before = before.regions.find((r) => r.region_id === 5)!;
     const dashBefore = await admin.api.call('get', '/dashboard');
@@ -148,6 +164,21 @@ describe('portfolio rollup (N-133)', () => {
     expect(after.progress_pct).toBeLessThanOrEqual(Math.max(region1.progress_pct, region5.progress_pct));
     expect(after.best_site?.site_code).toBe('DASH-T4');
     expect(after.worst_site?.site_code).toBe('DASH-B3');
+
+    // the portfolio layer itself returns the same live figure: it moves by
+    // the execution, its nested project row is the drill-down row verbatim,
+    // and best/worst project name that one project at the moved figure
+    const layerAfterRes = await admin.api.call('get', '/project-portfolios/rollup');
+    expect(layerAfterRes.status).toBe(200);
+    const layerAfter = layerOf(layerAfterRes.body);
+    expect(layerAfter.sites).toBe(8);
+    expect(layerAfter.progress_pct).toBeGreaterThan(layerBefore.progress_pct);
+    expect(layerAfter.progress_pct).toBeCloseTo(after.progress_pct, 3);
+    expect(layerAfter.projects).toHaveLength(1);
+    expect(layerAfter.projects[0]!.progress_pct).toBeCloseTo(after.progress_pct, 3);
+    expect(layerAfter.projects[0]!.regions.map((r) => r.region_id)).toEqual([1, 5]);
+    expect(layerAfter.best_project).toEqual({ code: 'program', progress_pct: layerAfter.progress_pct });
+    expect(layerAfter.worst_project).toEqual({ code: 'program', progress_pct: layerAfter.progress_pct });
 
     // the dashboard reads the same live execution: its project progress
     // moves by the same figure and the status counts shift by the one site
