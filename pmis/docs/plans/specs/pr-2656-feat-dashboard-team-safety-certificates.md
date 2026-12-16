@@ -17,3 +17,6 @@ API:
 Web:
 ## Tests
 ## Docs
+
+## Wave5 audit note (2026-12-16)
+The team-certificates implementation is already on main as migration 1239_dash_strip_team_certs (prisma + db/sql). This carrier's only code change reordered the localSignIn hybrid-mode list without adding or removing an entry, so it was dropped at restack to avoid regressing main's longer list. This carrier now carries docs only.
