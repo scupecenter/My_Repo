@@ -1,4 +1,4 @@
-# AI visual inspection (ISDP-09, migration 12226, contract 0.15.12226)
+# AI visual inspection (ISDP-09, migration 12232, contract 0.15.12232)
 
 AI visual inspection is a human reviewer's assistant, first and only. The vision model drafts
 findings over quality photos; a person decides. It never accepts a photo, a slot or a work-order

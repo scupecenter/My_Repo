@@ -3,7 +3,7 @@ import type { Client as PgClient } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { startApp, superDb } from "./helpers";
 
-/** ISDP-09 (migration 12226): the visual-inspection draft table is closed to pmis_app by grants AND forced RLS. */
+/** ISDP-09 (migration 12232): the visual-inspection draft table is closed to pmis_app by grants AND forced RLS. */
 let app: NestExpressApplication;
 let db: PgClient;
 const TABLE = "ai_visual_inspections";
@@ -17,7 +17,7 @@ afterAll(async () => {
   await app.close();
 });
 
-describe("closed table (AI visual inspection, 12226)", () => {
+describe("closed table (AI visual inspection, 12232)", () => {
   it("pmis_app holds no privilege on the draft table", async () => {
     const present = (await db.query(`SELECT to_regclass('public.' || $1) IS NOT NULL AS ok`, [TABLE])).rows[0].ok;
     expect(present).toBe(true);

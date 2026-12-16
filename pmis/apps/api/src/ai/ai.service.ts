@@ -311,7 +311,7 @@ export class AiService {
     return this.one(Prisma.sql`SELECT admin_set_ai_semantic(${JSON.stringify(body)}::jsonb, ${reason}::text, ${etag}::int) AS r`);
   }
 
-  /** 12226 (ISDP-09): saves the visual-inspection settings through the guarded door (reason, If-Match, step-up, audit). */
+  /** 12232 (ISDP-09): saves the visual-inspection settings through the guarded door (reason, If-Match, step-up, audit). */
   async setVisual(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown>> {
     const body = parse(visualSettingsBody.extend({ reason: z.string().trim().min(3).max(1000) }).strict(), raw);
     const { reason, ...settings } = body;

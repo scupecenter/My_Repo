@@ -179,7 +179,7 @@ export const useSetAiSemantic = () => {
   });
 };
 
-/** Contract 0.15.12226 (migration 12226, ISDP-09): AI visual inspection - drafts for human review, never auto-accepted. */
+/** Contract 0.15.12232 (migration 12232, ISDP-09): AI visual inspection - drafts for human review, never auto-accepted. */
 export const useSetAiVisual = () => {
   const qc = useQueryClient();
   return useMutation<AiVisualState, ApiError, { version: number; settings: AiVisualSettings; reason: string }>({

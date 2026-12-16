@@ -7,11 +7,11 @@ import { aiConfig, aiVisual } from '@/mocks/db';
 import { renderApp, signIn } from '@/test/utils';
 import { SettingsRoutes } from './Settings';
 
-/** ISDP-09 (migration 12226): Settings > AI visual block - hidden while the switch is off; scope,
+/** ISDP-09 (migration 12232): Settings > AI visual block - hidden while the switch is off; scope,
  *  limits, cost and emergency stop save with a reason and the step-up. */
 const renderSettings = () => renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/ai/config' });
 
-describe('Settings > AI, the visual inspection block (0.15.12226)', () => {
+describe('Settings > AI, the visual inspection block (0.15.12232)', () => {
   it('feature off: no visual block', async () => {
     await signIn('pm');
     aiConfig().access = 'read';

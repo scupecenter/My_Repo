@@ -1,6 +1,6 @@
 -- ---------------------------------------------------------------------------------------------------------------------
--- 12226_ai_visual_inspection: ISDP-09 - AI visual inspection as a human reviewer's assistant, first and only.
--- Mirror: db/sql/12226_ai_visual_inspection.sql (kept identical to prisma/migrations/12226_ai_visual_inspection/migration.sql).
+-- 12232_ai_visual_inspection: ISDP-09 - AI visual inspection as a human reviewer's assistant, first and only.
+-- Mirror: db/sql/12232_ai_visual_inspection.sql (kept identical to prisma/migrations/12232_ai_visual_inspection/migration.sql).
 -- Stacked on the AI carrier #3811 (9734 ask memory, 9735 semantic index); the one AI system is consumed, no parallel AI.
 --
 -- WHAT. With the visual_inspection feature switch on (ai.config features, default off like every feature) a signed-in
@@ -71,7 +71,7 @@ ALTER TABLE public.ai_visual_inspections ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.ai_visual_inspections FORCE ROW LEVEL SECURITY;
 CREATE POLICY ai_visual_inspections_definer ON public.ai_visual_inspections TO pmis_definer USING (true) WITH CHECK (true);
 
-COMMENT ON TABLE public.ai_visual_inspections IS '12226 (ISDP-09): AI visual-inspection requests and drafts for human review. A draft never accepts a photo or task; a person approves or rejects the draft only. Images are never stored.';
+COMMENT ON TABLE public.ai_visual_inspections IS '12232 (ISDP-09): AI visual-inspection requests and drafts for human review. A draft never accepts a photo or task; a person approves or rejects the draft only. Images are never stored.';
 
 -- The audit rows may name the new feature.
 ALTER TABLE ai_calls DROP CONSTRAINT ai_calls_feature_check;
@@ -221,13 +221,13 @@ END $$;
 -- ai.visual: the visual-inspection settings (9587 guarded-setting pattern, 9735 semantic shape).
 INSERT INTO settings (key, value, description, updated_at)
 VALUES ('ai.visual', '{"scope_kinds": ["quality_photo", "site", "task", "kcp"], "model": "", "max_images": 4, "max_image_mb": 10, "min_confidence": 0.6, "retention_days": 365, "draft_ttl_days": 30, "daily_cost_cap": 0, "cost_per_call": 0, "cost_unit": "USD", "allow_external": false, "emergency_stop": false, "auto_request_on_photo": false, "notify_reviewers": true, "require_different_reviewer": true, "escalation_hours": 48}'::jsonb,
-        'AI visual inspection (12226, ISDP-09): scope, vision model, image limits, confidence, retention, cost cap, external lock, emergency stop and review rules. Changed only through admin_set_ai_visual.', now())
+        'AI visual inspection (12232, ISDP-09): scope, vision model, image limits, confidence, retention, cost cap, external lock, emergency stop and review rules. Changed only through admin_set_ai_visual.', now())
 ON CONFLICT (key) DO NOTHING;
 
 INSERT INTO public.settings_registry
   (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
-  ('ai.visual', 'ai', 'object', '{"scope_kinds": ["quality_photo", "site", "task", "kcp"], "model": "", "max_images": 4, "max_image_mb": 10, "min_confidence": 0.6, "retention_days": 365, "draft_ttl_days": 30, "daily_cost_cap": 0, "cost_per_call": 0, "cost_unit": "USD", "allow_external": false, "emergency_stop": false, "auto_request_on_photo": false, "notify_reviewers": true, "require_different_reviewer": true, "escalation_hours": 48}'::jsonb, 'admin_set_ai_visual', '/settings/ai', 'AI visual inspection (migration 12226): the human-first photo review assistant settings.',
-   'settings registry ai visual (12226): key seeded by 12226, declared with its complete seed default', now(), ARRAY['global'], '{"required_keys":["scope_kinds","model","max_images","max_image_mb","min_confidence","retention_days","draft_ttl_days","daily_cost_cap","cost_per_call","cost_unit","allow_external","emergency_stop","auto_request_on_photo","notify_reviewers","require_different_reviewer","escalation_hours"]}'::jsonb, '{"control":"json","section":"ai","label_en":"AI visual inspection","label_ar":"الفحص البصري بالذكاء الاصطناعي","order":102}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"api","route":"/settings/ai/visual","en":"AI visual inspection settings","ar":"إعدادات الفحص البصري"}]'::jsonb)
+  ('ai.visual', 'ai', 'object', '{"scope_kinds": ["quality_photo", "site", "task", "kcp"], "model": "", "max_images": 4, "max_image_mb": 10, "min_confidence": 0.6, "retention_days": 365, "draft_ttl_days": 30, "daily_cost_cap": 0, "cost_per_call": 0, "cost_unit": "USD", "allow_external": false, "emergency_stop": false, "auto_request_on_photo": false, "notify_reviewers": true, "require_different_reviewer": true, "escalation_hours": 48}'::jsonb, 'admin_set_ai_visual', '/settings/ai', 'AI visual inspection (migration 12232): the human-first photo review assistant settings.',
+   'settings registry ai visual (12232): key seeded by 12232, declared with its complete seed default', now(), ARRAY['global'], '{"required_keys":["scope_kinds","model","max_images","max_image_mb","min_confidence","retention_days","draft_ttl_days","daily_cost_cap","cost_per_call","cost_unit","allow_external","emergency_stop","auto_request_on_photo","notify_reviewers","require_different_reviewer","escalation_hours"]}'::jsonb, '{"control":"json","section":"ai","label_en":"AI visual inspection","label_ar":"الفحص البصري بالذكاء الاصطناعي","order":102}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"api","route":"/settings/ai/visual","en":"AI visual inspection settings","ar":"إعدادات الفحص البصري"}]'::jsonb)
 ON CONFLICT (key) DO NOTHING;
 
 DROP TRIGGER IF EXISTS b_settings_ai_visual ON settings;
@@ -572,7 +572,7 @@ BEGIN
     ALTER FUNCTION notif_catalogue() RENAME TO notif_catalogue_core;
   END IF;
 END $$;
-CREATE OR REPLACE FUNCTION notif_catalogue_extra_12226() RETURNS jsonb
+CREATE OR REPLACE FUNCTION notif_catalogue_extra_12232() RETURNS jsonb
 LANGUAGE sql IMMUTABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
   SELECT jsonb_build_array(
     jsonb_build_object('code', 'ai_visual_draft', 'category', 'ai', 'label_en', 'AI visual draft ready', 'label_ar', 'مسودة فحص بصري جاهزة', 'kind', 'ai_visual_draft',
@@ -588,7 +588,7 @@ $$;
 CREATE OR REPLACE FUNCTION notif_catalogue() RETURNS jsonb
 LANGUAGE sql IMMUTABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
   SELECT coalesce(public.notif_catalogue_core(), '[]'::jsonb) || coalesce((
-    SELECT jsonb_agg(x) FROM jsonb_array_elements(public.notif_catalogue_extra_12226()) x
+    SELECT jsonb_agg(x) FROM jsonb_array_elements(public.notif_catalogue_extra_12232()) x
     WHERE NOT EXISTS (SELECT 1 FROM jsonb_array_elements(public.notif_catalogue_core()) c WHERE c ->> 'code' = x ->> 'code')), '[]'::jsonb)
 $$;
 
@@ -630,7 +630,7 @@ DO $$
 DECLARE f text; app_roles text;
 BEGIN
   FOR f IN SELECT proname || '(' || pg_get_function_identity_arguments(oid) || ')' FROM pg_proc WHERE pronamespace = 'public'::regnamespace AND proname IN
-    ('ai_visual_cfg','admin_set_ai_visual','ai_visual_gate','ai_visual_row_json','ai_visual_status','ai_visual_cost_today','ai_visual_request','ai_visual_record_draft','ai_visual_list','ai_visual_get','ai_visual_decide','ai_visual_stats','ai_visual_tick','ai_visual_photo_queued','notif_catalogue_extra_12226') LOOP
+    ('ai_visual_cfg','admin_set_ai_visual','ai_visual_gate','ai_visual_row_json','ai_visual_status','ai_visual_cost_today','ai_visual_request','ai_visual_record_draft','ai_visual_list','ai_visual_get','ai_visual_decide','ai_visual_stats','ai_visual_tick','ai_visual_photo_queued','notif_catalogue_extra_12232') LOOP
     EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_definer', f);

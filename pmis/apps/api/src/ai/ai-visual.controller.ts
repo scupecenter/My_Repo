@@ -1,7 +1,7 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Query } from "@nestjs/common";
 import { AiVisualService } from "./ai-visual.service";
 
-/** Contract 0.15.12226 (migration 12226, ISDP-09): AI visual inspection drafts for human review. */
+/** Contract 0.15.12232 (migration 12232, ISDP-09): AI visual inspection drafts for human review. */
 @Controller()
 export class AiVisualController {
   constructor(private readonly svc: AiVisualService) {}
