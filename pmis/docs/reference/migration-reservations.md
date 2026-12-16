@@ -120,6 +120,7 @@ migrations are documented exceptions below, not renames.
 | 9686 | baseline_settings_counters | #3914 |
 | 9687 | pmo_settings_registry_keys | #3825 |
 | 9688 | notification_alert_dedupe | main |
+| 9689 | require_mfa_description_sham | #3893 |
 | 9690 | pmo_programmes | #3915 |
 | 9691 | pmo_project_dependencies | #3915 |
 | 9692 | pmo_change_control | #3915 |
