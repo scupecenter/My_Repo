@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
-import { guardXlsx, normalizeSpreadsheetPrefixes } from '../templates/xlsx-guard';
+import { guardXlsx, isAllowedXlsxPart, normalizeSpreadsheetPrefixes } from '../imports/xlsx-guard';
 
 /**
  * The one spreadsheet engine of the product: it writes and reads .xlsx (OOXML) workbooks for templates, import,
@@ -1056,8 +1056,8 @@ const decodeXml = (s: string): string =>
   });
 
 const attr = (tag: string, name: string): string | undefined => {
-  const m = new RegExp(`\\s${name.replace(':', '\\:')}="([^"]*)"`).exec(tag);
-  return m ? decodeXml(m[1] as string) : undefined;
+  const m = new RegExp(`\\s${name.replace(':', '\\:')}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`).exec(tag);
+  return m ? decodeXml((m[1] ?? m[2]) as string) : undefined;
 };
 
 function checkXml(xml: string, part: string): void {
@@ -1140,13 +1140,12 @@ const STRICT_PARTS = [
   /^xl\/worksheets\/_rels\/sheet\d+\.xml\.rels$/, /^xl\/sharedStrings\.xml$/, /^xl\/styles\.xml$/,
   /^xl\/theme\/theme\d+\.xml$/,
   // Known inert parts a spreadsheet program adds on save; they carry no cell content and run nothing.
-  /^xl\/calcChain\.xml$/, /^xl\/printerSettings\/printerSettings\d+\.bin$/,
-  /^docProps\/thumbnail\.(jpeg|jpg|png|wmf)$/,
+  /^xl\/calcChain\.xml$/,
 ];
 const LEGACY_EXTRA_PARTS = [
   /^xl\/tables\/table\d+\.xml$/, /^xl\/drawings\/drawing\d+\.xml$/, /^xl\/drawings\/_rels\/drawing\d+\.xml\.rels$/,
-  /^xl\/media\/[^/]+$/, /^xl\/charts\/chart\d+\.xml$/, /^xl\/charts\/_rels\/chart\d+\.xml\.rels$/,
-  /^xl\/comments\d+\.xml$/, /^xl\/drawings\/vmlDrawing\d+\.vml$/, /^xl\/persons\/person\.xml$/,
+  /^xl\/media\/image\d+\.(png|jpe?g|gif|bmp)$/i, /^xl\/charts\/chart\d+\.xml$/, /^xl\/charts\/_rels\/chart\d+\.xml\.rels$/,
+  /^xl\/comments\d+\.xml$/, /^xl\/persons\/person\.xml$/,
   /^xl\/threadedComments\/threadedComment\d+\.xml$/,
 ];
 
@@ -1202,6 +1201,9 @@ export function readExcelWorkbook(buf: Buffer, options: ExcelReadOptions = {}): 
   const legacy = options.legacyMasterCompare === true;
   for (const name of Object.keys(files)) {
     if (name.endsWith('/')) continue; // zip directory entries carry nothing
+    if (!isAllowedXlsxPart(name)) {
+      throw new ExcelEngineError('unknown_part', `the workbook holds a part that is not allowed in an uploaded spreadsheet: ${name}`);
+    }
     if (STRICT_PARTS.some((re) => re.test(name))) continue;
     if (legacy && LEGACY_EXTRA_PARTS.some((re) => re.test(name))) continue;
     throw new ExcelEngineError('unknown_part', `the workbook holds a part the engine does not know: ${name}`);

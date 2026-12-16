@@ -27,6 +27,7 @@ interface Entry {
   size: number;
   method: number;
   offset: number;
+  flags: number;
 }
 
 const MAX_ENTRIES = 500;
@@ -53,15 +54,17 @@ function readDirectory(buf: Buffer, maxEntries: number = MAX_ENTRIES): Entry[] |
   // one disk only, and no zip64 locator in front of the end record: Excel never writes either, and another parser could read them differently
   if (buf.readUInt16LE(eocd + 4) !== 0 || buf.readUInt16LE(eocd + 6) !== 0 || buf.readUInt16LE(eocd + 8) !== buf.readUInt16LE(eocd + 10)) return null;
   if (eocd >= 20 && buf.readUInt32LE(eocd - 20) === 0x07064b50) return null;
+  if (eocd + 22 + buf.readUInt16LE(eocd + 20) !== buf.length) return null; // nothing trailing the end record
   const count = buf.readUInt16LE(eocd + 10);
   const dirSize = buf.readUInt32LE(eocd + 12);
   const dirOffset = buf.readUInt32LE(eocd + 16);
   if (count === 0xffff || dirOffset === 0xffffffff || dirSize === 0xffffffff) return null; // zip64: not produced by Excel for a data template
-  if (count > maxEntries || dirOffset + dirSize > buf.length) return null;
+  if (count > maxEntries || dirOffset + dirSize !== eocd) return null;
   const out: Entry[] = [];
   let p = dirOffset;
   for (let i = 0; i < count; i++) {
     if (p + 46 > buf.length || buf.readUInt32LE(p) !== 0x02014b50) return null;
+    const flags = buf.readUInt16LE(p + 8);
     const method = buf.readUInt16LE(p + 10);
     const compressed = buf.readUInt32LE(p + 20);
     const size = buf.readUInt32LE(p + 24);
@@ -70,9 +73,10 @@ function readDirectory(buf: Buffer, maxEntries: number = MAX_ENTRIES): Entry[] |
     const commentLen = buf.readUInt16LE(p + 32);
     const offset = buf.readUInt32LE(p + 42);
     if (p + 46 + nameLen > buf.length) return null;
-    out.push({ name: buf.toString('utf8', p + 46, p + 46 + nameLen), compressed, size, method, offset });
+    out.push({ name: buf.toString('utf8', p + 46, p + 46 + nameLen), compressed, size, method, offset, flags });
     p += 46 + nameLen + extraLen + commentLen;
   }
+  if (p !== dirOffset + dirSize) return null;
   return out;
 }
 
@@ -105,6 +109,35 @@ function realSize(buf: Buffer, e: Entry, budget: number): number | 'too_big' {
 /** Anything in the package that can run or pull code or data from outside. */
 const FORBIDDEN_PARTS = [/vbaproject/i, /^xl\/macrosheets\//i, /^xl\/dialogsheets\//i, /^xl\/activex\//i, /^xl\/embeddings\//i, /^xl\/externallinks\//i, /^xl\/ctrlprops\//i, /^xl\/vbaprojectsignature/i];
 
+/**
+ * The local header must describe the same part as the central directory: another ZIP reader that
+ * trusts the local header (name, method, sizes) must never see a different package than the guard
+ * checked. Encrypted entries and entries whose data overlaps the central directory are refused.
+ * A data-descriptor entry (flag bit 3, written by streaming writers) may carry zero local sizes.
+ */
+function localHeaderAgrees(buf: Buffer, e: Entry): boolean {
+  if (e.flags & 0x1) return false; // encrypted
+  if (e.offset + 30 > buf.length || buf.readUInt32LE(e.offset) !== 0x04034b50) return false;
+  const flags = buf.readUInt16LE(e.offset + 6);
+  const method = buf.readUInt16LE(e.offset + 8);
+  const compressed = buf.readUInt32LE(e.offset + 18);
+  const size = buf.readUInt32LE(e.offset + 22);
+  const nameLen = buf.readUInt16LE(e.offset + 26);
+  const extraLen = buf.readUInt16LE(e.offset + 28);
+  if (flags !== e.flags || method !== e.method) return false;
+  if (!(flags & 0x8) && (compressed !== e.compressed || size !== e.size)) return false;
+  const nameStart = e.offset + 30;
+  if (nameStart + nameLen + extraLen + e.compressed > buf.length) return false;
+  if (buf.toString('utf8', nameStart, nameStart + nameLen) !== e.name) return false;
+  return true;
+}
+
+/** One XML attribute value, single- or double-quoted, with any spacing around `=`; undefined when absent. */
+function attrVal(tag: string, name: string): string | undefined {
+  const m = new RegExp(`\\s${name.replace(':', '\\:')}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`).exec(tag);
+  return m ? (m[1] ?? m[2]) : undefined;
+}
+
 export function guardXlsx(fileName: string, buf: Buffer, limits: GuardLimits = {}): GuardResult {
   const cfg = { ...excelSecuritySettings(), ...limits };
   const lower = fileName.toLowerCase();
@@ -112,7 +145,7 @@ export function guardXlsx(fileName: string, buf: Buffer, limits: GuardLimits = {
     return { ok: false, reason: 'macros_not_allowed', detail: 'Only plain .xlsx workbooks made from Sham PMIS template are accepted (no macros, no .xls, .xlsb or .xlsm).' };
   }
   if (!lower.endsWith('.xlsx')) return { ok: false, reason: 'not_xlsx', detail: 'The file must be an .xlsx workbook.' };
-  if (buf.length > cfg.max_file_bytes && limits.max_file_bytes !== undefined) {
+  if (buf.length > cfg.max_file_bytes) {
     return { ok: false, reason: 'size_or_rows_exceeded', detail: 'The workbook file is larger than the limit in Settings > Data > Imports > Excel security.' };
   }
   const entries = readDirectory(buf, cfg.max_entries);
@@ -121,11 +154,15 @@ export function guardXlsx(fileName: string, buf: Buffer, limits: GuardLimits = {
   if (partCheck) return partCheck;
   let total = 0;
   const budget = maxUncompressedBytes(limits.max_uncompressed_bytes ?? cfg.max_uncompressed_bytes);
+  const ranges: [number, number][] = [];
   for (const e of entries) {
+    const dataStart = e.offset + 30 + (e.offset + 30 <= buf.length ? buf.readUInt16LE(e.offset + 26) + buf.readUInt16LE(e.offset + 28) : 0);
+    ranges.push([e.offset, dataStart + e.compressed]);
     total += e.size;
     if (total > budget || (e.size > 1024 * 1024 && e.compressed > 0 && e.size / e.compressed > MAX_RATIO)) {
       return { ok: false, reason: 'size_or_rows_exceeded', detail: 'The workbook expands to an unreasonable size.' };
     }
+    if (!localHeaderAgrees(buf, e)) return { ok: false, reason: 'not_xlsx', detail: 'The file is not a valid .xlsx workbook.' };
     // The declared sizes can lie: inflate the entry for real, never past what is left of the budget, and refuse a mismatch.
     const real = realSize(buf, e, budget - (total - e.size));
     if (real === 'too_big') return { ok: false, reason: 'size_or_rows_exceeded', detail: 'The workbook expands to an unreasonable size.' };
@@ -133,6 +170,10 @@ export function guardXlsx(fileName: string, buf: Buffer, limits: GuardLimits = {
     if (FORBIDDEN_PARTS.some((re) => re.test(e.name))) {
       return { ok: false, reason: 'macros_not_allowed', detail: 'The workbook contains macros, embedded objects or external links, which are not accepted.' };
     }
+  }
+  ranges.sort((a, b) => a[0] - b[0]);
+  for (let i = 1; i < ranges.length; i++) {
+    if (ranges[i]![0] < ranges[i - 1]![1]) return { ok: false, reason: 'not_xlsx', detail: 'The file is not a valid .xlsx workbook.' };
   }
   const names = new Set(entries.map((e) => e.name));
   if (!names.has('[Content_Types].xml') || !names.has('xl/workbook.xml')) return { ok: false, reason: 'not_xlsx', detail: 'The file is not a spreadsheet workbook.' };
@@ -172,14 +213,14 @@ function exceedsXmlBounds(buf: Buffer, entries: Entry[]): boolean {
     if (data === null) return true;
     const xml = strFromU8(data);
     if (xml.includes('__proto__')) return true;
-    for (const m of xml.matchAll(/<col\b[^>]*\b(?:min|max)="(\d+)"/g)) if (Number(m[1]) > MAX_COLUMN) return true;
-    for (const m of xml.matchAll(/<row\b[^>]*\br="(\d+)"/g)) if (Number(m[1]) > MAX_ROW) return true;
-    for (const m of xml.matchAll(/\bsheetId="(\d+)"/g)) if (Number(m[1]) > MAX_SHEET_ID) return true;
+    for (const m of xml.matchAll(/<col\b[^>]*\b(?:min|max)\s*=\s*["\'](\d+)["\']/g)) if (Number(m[1]) > MAX_COLUMN) return true;
+    for (const m of xml.matchAll(/<row\b[^>]*\br\s*=\s*["\'](\d+)["\']/g)) if (Number(m[1]) > MAX_ROW) return true;
+    for (const m of xml.matchAll(/\bsheetId\s*=\s*["'](\d+)["']/g)) if (Number(m[1]) > MAX_SHEET_ID) return true;
     for (const m of xml.matchAll(/<(?:[A-Za-z_][\w.-]*:)?(?:col|row)>(\d+)<\//g)) {
       if (Number(m[1]) > MAX_ROW) return true;
     }
-    for (const m of xml.matchAll(/\b(?:ref|sqref)="([^"]+)"/g)) {
-      for (const cell of m[1]!.matchAll(/\$?([A-Za-z]{1,3})\$?(\d+)/g)) {
+    for (const m of xml.matchAll(/\b(?:ref|sqref)\s*=\s*(?:"([^"]+)"|'([^']+)')/g)) {
+      for (const cell of (m[1] ?? m[2])!.matchAll(/\$?([A-Za-z]{1,3})\$?(\d+)/g)) {
         if (columnNumber(cell[1]!) > MAX_COLUMN || Number(cell[2]) > MAX_ROW) return true;
       }
     }
@@ -229,6 +270,17 @@ const ALLOWED_PARTS: RegExp[] = [
   /^xl\/timelineCaches\/timelineCache\d+\.xml$/,
 ];
 
+const ALLOWED_DIRS = new Set([
+  '_rels/', 'docProps/', 'xl/', 'xl/_rels/', 'xl/worksheets/', 'xl/worksheets/_rels/', 'xl/theme/',
+  'xl/drawings/', 'xl/drawings/_rels/', 'xl/charts/', 'xl/charts/_rels/', 'xl/media/', 'xl/tables/',
+  'xl/threadedComments/', 'xl/persons/', 'xl/slicers/', 'xl/slicerCaches/', 'xl/timelines/', 'xl/timelineCaches/',
+]);
+
+/** True when the part name is on the item-5 allowlist (the one list every surface and the engine share). */
+export function isAllowedXlsxPart(name: string): boolean {
+  return ALLOWED_PARTS.some((re) => re.test(name));
+}
+
 function checkParts(entries: Entry[], cfg: ExcelSecuritySettings): GuardResult | null {
   const seen = new Set<string>();
   let sheets = 0;
@@ -246,8 +298,15 @@ function checkParts(entries: Entry[], cfg: ExcelSecuritySettings): GuardResult |
     if (FORBIDDEN_PARTS.some((re) => re.test(name))) {
       return { ok: false, reason: 'macros_not_allowed', detail: 'The workbook contains macros, embedded objects or external links, which are not accepted.' };
     }
-    if (name.endsWith('/')) continue; // a directory entry (ExcelJS writes them); it carries no part
-    if (!ALLOWED_PARTS.some((re) => re.test(name))) {
+    if (name.endsWith('/')) {
+      // A directory entry (ExcelJS writes them) carries no part, but it must still be a folder of an
+      // allowlisted part: an embeddings/macros folder is refused like the part it would hold.
+      if (!ALLOWED_DIRS.has(name)) {
+        return { ok: false, reason: 'not_xlsx', detail: `The workbook contains a part that is not allowed in an uploaded spreadsheet (${name.slice(0, 80)}). Save it as a plain .xlsx with values only.` };
+      }
+      continue;
+    }
+    if (!isAllowedXlsxPart(name)) {
       return { ok: false, reason: 'not_xlsx', detail: `The workbook contains a part that is not allowed in an uploaded spreadsheet (${name.slice(0, 80)}). Save it as a plain .xlsx with values only.` };
     }
     if (/^xl\/worksheets\/sheet\d+\.xml$/.test(name)) sheets += 1;
@@ -269,26 +328,71 @@ const FORBIDDEN_CONTENT_TYPE = /macroEnabled|vbaProject|activeX|oleObject|extern
  */
 function checkXmlParts(buf: Buffer, entries: Entry[], cfg: ExcelSecuritySettings): GuardResult | null {
   let cellsTotal = 0;
+  const partNames = new Set(entries.filter((e) => !e.name.endsWith('/')).map((e) => e.name));
   for (const e of entries) {
     if (!e.name.endsWith('.xml') && !e.name.endsWith('.rels')) continue;
     const data = entryBytes(buf, e);
     if (data === null) return { ok: false, reason: 'not_xlsx', detail: 'The file is not a valid .xlsx workbook.' };
+    // XML parts are UTF-8 (what Excel writes). A UTF-16/32 part would hide DOCTYPE/ENTITY and every
+    // limit below from a UTF-8 scan while a parser still decodes it, so it is refused outright,
+    // as is a declared encoding other than UTF-8 and any NUL byte inside the markup.
+    if ((data[0] === 0xff && data[1] === 0xfe) || (data[0] === 0xfe && data[1] === 0xff) || data.includes(0)) {
+      return { ok: false, reason: 'not_xlsx', detail: 'The workbook XML is not UTF-8, which is not accepted.' };
+    }
     const xml = strFromU8(data);
-    if (/<!DOCTYPE|<!ENTITY|<!\[CDATA\[[\s\S]*?<!ENTITY/i.test(xml) || /<\?xml-stylesheet/i.test(xml)) {
+    const declaredEncoding = /^\uFEFF?<\?xml\b[^>]*\bencoding\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(xml);
+    const encoding = (declaredEncoding?.[1] ?? declaredEncoding?.[2] ?? 'utf-8').toLowerCase();
+    if (encoding !== 'utf-8' && encoding !== 'utf8' && encoding !== 'us-ascii') {
+      return { ok: false, reason: 'not_xlsx', detail: 'The workbook XML is not UTF-8, which is not accepted.' };
+    }
+    if (/<!DOCTYPE|<!ENTITY/i.test(xml) || /<\?xml-stylesheet/i.test(xml)) {
       return { ok: false, reason: 'not_xlsx', detail: 'The workbook XML declares a document type or entity, which is not accepted.' };
     }
-    if (e.name === '[Content_Types].xml' && FORBIDDEN_CONTENT_TYPE.test(xml)) {
-      return { ok: false, reason: 'macros_not_allowed', detail: 'The workbook declares macros, embedded objects or external links, which are not accepted.' };
+    if (e.name === '[Content_Types].xml') {
+      if (FORBIDDEN_CONTENT_TYPE.test(xml)) {
+        return { ok: false, reason: 'macros_not_allowed', detail: 'The workbook declares macros, embedded objects or external links, which are not accepted.' };
+      }
+      // Every declared part must be an allowlisted part that is actually in the package, and every
+      // default extension one an uploaded workbook may carry: the content-type table may not smuggle
+      // a part past the allowlist under a second name.
+      for (const m of xml.matchAll(/<(?:[A-Za-z_][\w.-]*:)?Override\b[^>]*>/g)) {
+        const partName = (attrVal(m[0], 'PartName') ?? '').replace(/^\//, '');
+        if (!partName || !isAllowedXlsxPart(partName) || !partNames.has(partName)) {
+          return { ok: false, reason: 'not_xlsx', detail: 'The workbook declares a part that is not allowed in an uploaded spreadsheet.' };
+        }
+      }
+      for (const m of xml.matchAll(/<(?:[A-Za-z_][\w.-]*:)?Default\b[^>]*>/g)) {
+        const ext = (attrVal(m[0], 'Extension') ?? '').toLowerCase();
+        if (!['xml', 'rels', 'png', 'jpg', 'jpeg', 'gif', 'bmp'].includes(ext)) {
+          return { ok: false, reason: 'not_xlsx', detail: 'The workbook declares a part that is not allowed in an uploaded spreadsheet.' };
+        }
+      }
     }
     if (e.name.endsWith('.rels')) {
-      for (const m of xml.matchAll(/<Relationship\b[^>]*>/g)) {
+      const relIds = new Set<string>();
+      for (const m of xml.matchAll(/<(?:[A-Za-z_][\w.-]*:)?Relationship\b[^>]*>/g)) {
         const tag = m[0];
-        if (!/TargetMode="External"/i.test(tag)) continue;
-        const type = /Type="([^"]*)"/.exec(tag)?.[1] ?? '';
-        const target = /Target="([^"]*)"/.exec(tag)?.[1] ?? '';
-        const isHyperlink = /\/hyperlink$/i.test(type) && /^(https?:|mailto:)/i.test(target);
-        if (!isHyperlink) {
-          return { ok: false, reason: 'macros_not_allowed', detail: 'The workbook links to something outside itself, which is not accepted.' };
+        const id = attrVal(tag, 'Id');
+        if (id !== undefined) {
+          if (relIds.has(id)) {
+            return { ok: false, reason: 'not_xlsx', detail: 'The workbook package contains a duplicate relationship, which is not accepted.' };
+          }
+          relIds.add(id);
+        }
+        const type = attrVal(tag, 'Type') ?? '';
+        const target = attrVal(tag, 'Target') ?? '';
+        if (/^external$/i.test(attrVal(tag, 'TargetMode') ?? '')) {
+          const isHyperlink = /\/hyperlink$/i.test(type) && /^(https?:|mailto:)/i.test(target);
+          if (!isHyperlink) {
+            return { ok: false, reason: 'macros_not_allowed', detail: 'The workbook links to something outside itself, which is not accepted.' };
+          }
+          continue;
+        }
+        // An internal relationship must resolve, inside the package, to an allowlisted part that
+        // exists: a sheet may not be pointed at a part the allowlist refused, nor outside the package.
+        const resolved = resolveRelTarget(e.name, target);
+        if (resolved === null || !isAllowedXlsxPart(resolved) || !partNames.has(resolved)) {
+          return { ok: false, reason: 'not_xlsx', detail: 'The workbook links to a part that is not allowed in an uploaded spreadsheet.' };
         }
       }
     }
@@ -299,40 +403,81 @@ function checkXmlParts(buf: Buffer, entries: Entry[], cfg: ExcelSecuritySettings
       }
     }
     if (/^xl\/worksheets\/sheet\d+\.xml$/.test(e.name)) {
+      const over = (what: string): GuardResult => ({
+        ok: false, reason: 'size_or_rows_exceeded',
+        detail: `A sheet ${what} (Settings > Data > Imports > Excel security).`,
+      });
+      for (const m of xml.matchAll(/<(?:[A-Za-z_][\w.-]*:)?dimension\b[^>]*>/g)) {
+        const ref = attrVal(m[0], 'ref') ?? '';
+        for (const cell of ref.matchAll(/\$?([A-Za-z]{1,3})\$?(\d+)/g)) {
+          if (Number(cell[2]) > cfg.max_rows_per_sheet) return over(`declares a row beyond the limit of ${cfg.max_rows_per_sheet} rows`);
+          if (columnNumber(cell[1]!) > cfg.max_columns_per_sheet) return over(`declares a column beyond the limit of ${cfg.max_columns_per_sheet} columns`);
+        }
+      }
+      for (const m of xml.matchAll(/<(?:[A-Za-z_][\w.-]*:)?col\b[^>]*>/g)) {
+        for (const key of ['min', 'max']) {
+          const v = Number(attrVal(m[0], key));
+          if (Number.isFinite(v) && v > cfg.max_columns_per_sheet) return over(`declares a column beyond the limit of ${cfg.max_columns_per_sheet} columns`);
+        }
+      }
+      // Every row and cell element counts, with or without its reference attribute, and attribute
+      // quoting or spacing cannot hide a reference from the limits.
       let rows = 0;
-      for (const m of xml.matchAll(/<(?:[A-Za-z_][\w.-]*:)?row\b[^>]*\br="(\d+)"/g)) {
+      for (const m of xml.matchAll(/<(?:[A-Za-z_][\w.-]*:)?row\b[^>]*>/g)) {
         rows += 1;
-        if (Number(m[1]) > cfg.max_rows_per_sheet) {
-          return { ok: false, reason: 'size_or_rows_exceeded', detail: `A sheet declares a row beyond the limit of ${cfg.max_rows_per_sheet} rows (Settings > Data > Imports > Excel security).` };
-        }
+        const r = Number(attrVal(m[0], 'r'));
+        if (Number.isFinite(r) && r > cfg.max_rows_per_sheet) return over(`declares a row beyond the limit of ${cfg.max_rows_per_sheet} rows`);
       }
-      if (rows > cfg.max_rows_per_sheet) {
-        return { ok: false, reason: 'size_or_rows_exceeded', detail: `A sheet has more than ${cfg.max_rows_per_sheet} rows (Settings > Data > Imports > Excel security).` };
-      }
-      for (const m of xml.matchAll(/<(?:[A-Za-z_][\w.-]*:)?c\b[^>]*\br="\$?([A-Za-z]{1,3})\$?\d+"/g)) {
+      if (rows > cfg.max_rows_per_sheet) return over(`has more than ${cfg.max_rows_per_sheet} rows`);
+      for (const m of xml.matchAll(/<(?:[A-Za-z_][\w.-]*:)?c\b[^>]*>/g)) {
         cellsTotal += 1;
-        if (columnNumber(m[1]!) > cfg.max_columns_per_sheet) {
-          return { ok: false, reason: 'size_or_rows_exceeded', detail: `A sheet declares a column beyond the limit of ${cfg.max_columns_per_sheet} columns (Settings > Data > Imports > Excel security).` };
-        }
         if (cellsTotal > cfg.max_cells_total) {
           return { ok: false, reason: 'size_or_rows_exceeded', detail: `The workbook has more than ${cfg.max_cells_total} cells (Settings > Data > Imports > Excel security).` };
         }
+        const ref = /^\$?([A-Za-z]{1,3})\$?\d+$/.exec(attrVal(m[0], 'r') ?? '');
+        if (ref && columnNumber(ref[1]!) > cfg.max_columns_per_sheet) return over(`declares a column beyond the limit of ${cfg.max_columns_per_sheet} columns`);
       }
-      for (const m of xml.matchAll(/<(?:[A-Za-z_][\w.-]*:)?(?:v|t)\b[^>]*>([^<]*)</g)) {
-        if (m[1]!.length > cfg.max_cell_chars) {
-          return { ok: false, reason: 'size_or_rows_exceeded', detail: `A cell holds more than ${cfg.max_cell_chars} characters (Settings > Data > Imports > Excel security).` };
-        }
+      for (const m of xml.matchAll(/<(?:[A-Za-z_][\w.-]*:)?(?:v|f)\b[^>]*>([^<]*)</g)) {
+        if (m[1]!.length > cfg.max_cell_chars) return over(`holds a cell with more than ${cfg.max_cell_chars} characters`);
+      }
+      for (const m of xml.matchAll(/<(?:[A-Za-z_][\w.-]*:)?is\b[^>]*>([\s\S]*?)<\/(?:[A-Za-z_][\w.-]*:)?is>/g)) {
+        const text = [...m[1]!.matchAll(/<(?:[A-Za-z_][\w.-]*:)?t\b[^>]*>([^<]*)</g)].reduce((n, t) => n + t[1]!.length, 0);
+        if (text > cfg.max_cell_chars) return over(`holds a cell with more than ${cfg.max_cell_chars} characters`);
       }
     }
     if (e.name === 'xl/sharedStrings.xml') {
-      for (const m of xml.matchAll(/<(?:[A-Za-z_][\w.-]*:)?t\b[^>]*>([^<]*)</g)) {
-        if (m[1]!.length > cfg.max_cell_chars) {
+      let strings = 0;
+      for (const m of xml.matchAll(/<(?:[A-Za-z_][\w.-]*:)?si\b[^>]*\/>|<(?:[A-Za-z_][\w.-]*:)?si\b[^>]*>([\s\S]*?)<\/(?:[A-Za-z_][\w.-]*:)?si>/g)) {
+        strings += 1;
+        if (strings > cfg.max_cells_total) {
+          return { ok: false, reason: 'size_or_rows_exceeded', detail: `The workbook has more than ${cfg.max_cells_total} cells (Settings > Data > Imports > Excel security).` };
+        }
+        const text = [...(m[1] ?? '').matchAll(/<(?:[A-Za-z_][\w.-]*:)?t\b[^>]*>([^<]*)</g)].reduce((n, t) => n + t[1]!.length, 0);
+        if (text > cfg.max_cell_chars) {
           return { ok: false, reason: 'size_or_rows_exceeded', detail: `A cell holds more than ${cfg.max_cell_chars} characters (Settings > Data > Imports > Excel security).` };
         }
       }
     }
   }
   return null;
+}
+
+/** Resolves a relationship target against its .rels part; null when it escapes the package. */
+function resolveRelTarget(relsName: string, target: string): string | null {
+  if (!target || target.includes('\\') || /^[A-Za-z][A-Za-z0-9+.-]*:/.test(target)) return null;
+  const decoded = (() => { try { return decodeURIComponent(target); } catch { return target; } })();
+  const base = decoded.startsWith('/')
+    ? []
+    : relsName.replace(/(^|\/)_rels\/[^/]*\.rels$/, '$1').split('/').filter(Boolean);
+  const out: string[] = [...base];
+  for (const seg of decoded.replace(/^\//, '').split('/')) {
+    if (seg === '' || seg === '.') continue;
+    if (seg === '..') {
+      if (!out.length) return null;
+      out.pop();
+    } else out.push(seg);
+  }
+  return out.join('/');
 }
 
 /**

@@ -117,6 +117,83 @@ describe('xlsx guard allowlist, XXE, duplicates and limits (item 5)', () => {
   });
 });
 
+describe('xlsx guard hardening: encodings, quoting, relationships and local headers (item 5)', () => {
+  const sheet = (xml: string) => zip([base[0]!, base[1]!, { name: 'xl/worksheets/sheet1.xml', data: Buffer.from(xml) }]);
+
+  it('refuses a UTF-16 XML part that would hide an XXE declaration from a UTF-8 scan', () => {
+    const utf16 = Buffer.from('<?xml version="1.0" encoding="UTF-16"?><!DOCTYPE workbook [<!ENTITY x SYSTEM "file:///etc/passwd">]><workbook/>', 'utf16le');
+    const pkg = zip([base[0]!, { name: 'xl/workbook.xml', data: Buffer.concat([Buffer.from([0xff, 0xfe]), utf16]) }]);
+    expect(guardXlsx('a.xlsx', pkg).ok).toBe(false);
+    const declared = zip([base[0]!, { name: 'xl/workbook.xml', data: Buffer.from('<?xml version="1.0" encoding="ISO-8859-1"?><workbook/>') }]);
+    expect(guardXlsx('a.xlsx', declared).ok).toBe(false);
+  });
+
+  it('single-quoted attributes and reference-less rows/cells cannot hide from the limits', () => {
+    expect(guardXlsx('a.xlsx', sheet("<worksheet><sheetData><row r='9999'/></sheetData></worksheet>"), { max_rows_per_sheet: 100 }).ok).toBe(false);
+    expect(guardXlsx('a.xlsx', sheet("<worksheet><sheetData><row r='1'><c r='ZZ1'><v>1</v></c></row></sheetData></worksheet>"), { max_columns_per_sheet: 26 }).ok).toBe(false);
+    const noRefs = sheet(`<worksheet><sheetData>${'<row><c><v>1</v></c></row>'.repeat(20)}</sheetData></worksheet>`);
+    expect(guardXlsx('a.xlsx', noRefs, { max_cells_total: 10 })).toMatchObject({ ok: false, reason: 'size_or_rows_exceeded' });
+    expect(guardXlsx('a.xlsx', sheet('<worksheet><dimension ref="A1:ZZ9999"/><sheetData/></worksheet>'), { max_rows_per_sheet: 100 }).ok).toBe(false);
+    expect(guardXlsx('a.xlsx', sheet('<worksheet><cols><col min="1" max="999"/></cols><sheetData/></worksheet>'), { max_columns_per_sheet: 26 }).ok).toBe(false);
+  });
+
+  it('rich-text runs in one shared string or inline cell count together against the cell limit', () => {
+    const shared = zip([...base, { name: 'xl/sharedStrings.xml', data: Buffer.from(`<sst><si><r><t>${'x'.repeat(60)}</t></r><r><t>${'y'.repeat(60)}</t></r></si></sst>`) }]);
+    expect(guardXlsx('a.xlsx', shared, { max_cell_chars: 100 }).ok).toBe(false);
+    const inline = sheet(`<worksheet><sheetData><row r="1"><c r="A1" t="inlineStr"><is><r><t>${'x'.repeat(60)}</t></r><r><t>${'y'.repeat(60)}</t></r></is></c></row></sheetData></worksheet>`);
+    expect(guardXlsx('a.xlsx', inline, { max_cell_chars: 100 }).ok).toBe(false);
+  });
+
+  it('internal relationships must resolve to an existing allowlisted part, with unique ids', () => {
+    const rels = (inner: string) => zip([...base, { name: 'xl/_rels/workbook.xml.rels', data: Buffer.from(`<Relationships>${inner}</Relationships>`) }]);
+    const okRel = rels('<Relationship Id="r1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>');
+    expect(guardXlsx('a.xlsx', okRel)).toEqual({ ok: true });
+    const escape = rels('<Relationship Id="r1" Type="x/worksheet" Target="../../etc/passwd"/>');
+    expect(guardXlsx('a.xlsx', escape).ok).toBe(false);
+    const missing = rels('<Relationship Id="r1" Type="x/worksheet" Target="worksheets/sheet9.xml"/>');
+    expect(guardXlsx('a.xlsx', missing).ok).toBe(false);
+    const dupId = rels('<Relationship Id="r1" Type="x/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="r1" Type="x/worksheet" Target="worksheets/sheet1.xml"/>');
+    expect(guardXlsx('a.xlsx', dupId).ok).toBe(false);
+    const singleQuotedExternal = zip([...base, {
+      name: 'xl/worksheets/_rels/sheet1.xml.rels',
+      data: Buffer.from("<Relationships><Relationship Id='r1' Type='x/externalLink' Target='file:///etc/passwd' TargetMode='External'/></Relationships>"),
+    }]);
+    expect(guardXlsx('a.xlsx', singleQuotedExternal).ok).toBe(false);
+  });
+
+  it('the content-type table cannot declare a part outside the allowlist', () => {
+    const pkg = zip([
+      { name: '[Content_Types].xml', data: Buffer.from('<Types><Override PartName="/xl/embeddings/oleObject1.bin" ContentType="application/vnd.openxmlformats-officedocument.oleObject"/></Types>') },
+      base[1]!, base[2]!,
+    ]);
+    expect(guardXlsx('a.xlsx', pkg).ok).toBe(false);
+    const badDefault = zip([
+      { name: '[Content_Types].xml', data: Buffer.from('<Types><Default Extension="bin" ContentType="application/octet-stream"/></Types>') },
+      base[1]!, base[2]!,
+    ]);
+    expect(guardXlsx('a.xlsx', badDefault).ok).toBe(false);
+  });
+
+  it('a local header that disagrees with the central directory is refused', () => {
+    const pkg = Buffer.from(zip(base));
+    // Rename the first part in its local header only: a reader trusting local headers sees another package.
+    pkg.write('xl/workbook.xml', 30, 'utf8');
+    expect(guardXlsx('a.xlsx', pkg).ok).toBe(false);
+  });
+
+  it('the settings file-size limit applies even when the caller passes no explicit limits', () => {
+    const varied = Buffer.from(Array.from({ length: 3000 }, (_, i) => (i * 2654435761) % 251)).toString('base64');
+    const big = sheet(`<worksheet><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>${varied}</t></is></c></row></sheetData></worksheet>`);
+    expect(big.length).toBeGreaterThan(1024);
+    applyExcelSecuritySettings({ max_file_bytes: 1024 });
+    try {
+      expect(guardXlsx('a.xlsx', big)).toMatchObject({ ok: false, reason: 'size_or_rows_exceeded' });
+    } finally {
+      resetExcelSecuritySettings();
+    }
+  });
+});
+
 describe('a real ExcelJS-issued workbook', () => {
   it('passes the allowlist (directory entries included)', async () => {
     const wb = new ExcelJS.Workbook();
