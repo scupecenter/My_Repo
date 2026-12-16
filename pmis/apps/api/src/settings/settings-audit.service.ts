@@ -3,7 +3,7 @@ import { Prisma } from '../generated/prisma/client';
 import type { AuthContext } from '../auth/auth.types';
 import { parse } from '../common/zod';
 import { ProblemException, problems } from '../common/problem';
-import { limit } from '../ops/ops-limits';
+import { limit } from '../common/ops-limits';
 import { DbService } from '../db/db.service';
 import { LogsService } from '../logs/logs.service';
 import { settingsAuditExportQuerySchema, type SettingsAuditExportQuery } from './settings-audit.schema';
