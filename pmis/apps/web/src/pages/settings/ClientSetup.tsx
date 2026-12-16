@@ -9,7 +9,7 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
-import { emptySystemFooterLink, systemFooterNotice } from '@/lib/systemFooter';
+import { emptySystemFooterLink, isFooterContactEmail, systemFooterNotice } from '@/lib/systemFooter';
 
 /**
  * Settings > Client Setup (migration 10860): the one place for everything client-related at installation.
@@ -246,7 +246,7 @@ export function ClientFooterSettings() {
   const patch = (p: Partial<SystemFooterInput>) => setDraft({ ...v, ...p });
   const patchLink = (key: SystemFooterLinkKey, p: Partial<SystemFooterInput['links'][SystemFooterLinkKey]>) =>
     setDraft({ ...v, links: { ...v.links, [key]: { ...v.links[key], ...p } } });
-  const valid = (!v.contact_email || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.contact_email))
+  const valid = (!v.contact_email || isFooterContactEmail(v.contact_email))
     && (!v.contact_url || /^https:\/\/[^\s]+$/i.test(v.contact_url))
     && SYSTEM_FOOTER_LINK_KEYS.every((k) => !v.links[k].url || /^https:\/\/[^\s]+$/i.test(v.links[k].url));
   return (

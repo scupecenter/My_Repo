@@ -102,7 +102,8 @@ export interface HealthIndex {
  * Explainable health index: weighted mean over measured components only (weights
  * renormalised), each contribution shown; nothing measured answers unknown, never 0.
  */
-export function healthIndex(components: HealthComponent[], bands = { green: 85, amber: 70 }): HealthIndex {
+export function healthIndex(components: HealthComponent[], bandsInput?: { green: number; amber: number }): HealthIndex {
+  const bands = bandsInput ?? { green: 85, amber: 70 };
   const measured = components.filter((c) => c.score !== null && c.weight > 0);
   const totalWeight = measured.reduce((s, c) => s + c.weight, 0);
   const contributions = components.map((c) => ({

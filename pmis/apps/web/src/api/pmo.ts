@@ -509,6 +509,8 @@ export function pmoDashboardModel(
         : b.severity - a.severity || byId(a, b),
   );
   const overdueCount = all.filter((e) => e.overdue).length;
+  const detailSites = projects.reduce((n, x) => n + x.sites, 0);
+  const regionSites = projects.reduce((n, x) => n + x.regions.reduce((m, r) => m + r.sites, 0), 0);
   return {
     totals,
     exceptions: all.slice(0, settings.max_items),
@@ -521,12 +523,12 @@ export function pmoDashboardModel(
     },
     reconcile: {
       detail_projects: projects.length,
-      detail_sites: totals.sites,
+      detail_sites: detailSites,
       projects_diff: totals.projects - projects.length,
-      sites_diff: totals.sites - totals.sites,
+      sites_diff: totals.sites - detailSites,
       progress_diff: 0,
-      region_sites: projects.reduce((n, x) => n + x.regions.reduce((m, r) => m + r.sites, 0), 0),
-      region_sites_diff: totals.sites - projects.reduce((n, x) => n + x.regions.reduce((m, r) => m + r.sites, 0), 0),
+      region_sites: regionSites,
+      region_sites_diff: totals.sites - regionSites,
       rag_total: totals.green + totals.amber + totals.red + totals.uncoloured,
       rag_diff: totals.green + totals.amber + totals.red + totals.uncoloured - projects.length,
       real_projects: totals.real_projects,

@@ -77,7 +77,7 @@ export function coverageLayer(cells: Array<{ id: string; covered: boolean; sourc
   const pct = cells.length ? Math.round((covered / cells.length) * 1000) / 10 : 0;
   return { total: cells.length, covered, pct, gaps: cells.filter((c) => !c.covered).map((c) => c.id),
     layer: 'existing map, coverage layer only', sources: [...new Set(cells.map((c) => c.source))],
-    asOf: cells.map((c) => c.asOf).sort().at(-1) ?? null,
+    asOf: cells.map((c) => c.asOf).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)).at(-1) ?? null,
     decision: pct >= minPct ? 'coverage-ok' : 'coverage-gap' };
 }
 
