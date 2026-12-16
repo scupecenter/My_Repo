@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { JobEngineService } from '../src/jobs/job-engine.service';
-import { setContextKey } from '../src/db/session-context';
+import { setContextKey } from '../src/common/session-context';
 
 /** ENG-25: the engine rules without a database (a stub DbService answers the switch, the registry and the lock). */
 type State = { engine: boolean; enabled: boolean; lock: boolean; gateFails?: boolean; strict?: boolean };

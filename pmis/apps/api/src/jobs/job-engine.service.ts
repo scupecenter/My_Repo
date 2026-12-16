@@ -2,7 +2,7 @@ import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import { hostname } from 'node:os';
 import { DbService } from '../db/db.service';
-import { applyContext, jobContext } from '../logs/context';
+import { applyContext, jobContext } from '../common/context';
 
 /**
  * ENG-25: the one shared job engine. Every timer of the API registers here (code, cadence, handler) instead of owning a `setInterval` or a `setTimeout`.
