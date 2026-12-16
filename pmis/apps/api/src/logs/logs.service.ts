@@ -20,6 +20,7 @@ import { attachmentHeader } from '../documents/naming';
 import { FilterCatalogService } from '../views/filter-catalog.service';
 import { applyContext, jobContext, parseDevice } from './context';
 import { WorkbookInput, activityWorkbook } from './activity-workbook';
+import { auditExcelSurface, authorizeExcelSurface } from '../excel/excel-gateway';
 import { limit } from '../ops/ops-limits';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -632,6 +633,7 @@ export class LogsService {
 
   /** GET /reports/activity?format=xlsx (owner answer Q169): the six sheets; the security log is not part of it. Audited as report.activity_export. */
   async activityXlsx(auth: AuthContext, q: Query): Promise<{ filename: string; body: Buffer }> {
+    await authorizeExcelSurface(this.access, auth, 'activity-workbook');
     const rep = await this.activity(q);
     const month = rep.month;
     const r = await this.db.tx.$queryRaw<{ j: { from: string; to: string; time_zone: string; scope: string; regions: 'all' | number[]; modules: WorkbookInput['modules'];
@@ -646,6 +648,7 @@ export class LogsService {
       users: rep.users.map((u) => ({ user: u.user, actions: u.actions, field_changes: u.field_changes, approvals: u.approvals })),
       modules: j.modules, exports: j.exports, exceptions: j.exceptions, exportsTruncated: j.exports_truncated, exceptionsTruncated: j.exceptions_truncated, people,
     });
+    await auditExcelSurface(this.db, 'activity-workbook', 'produced', { month }, body);
     return { filename: `PMIS_ActivityReport_${month}.xlsx`, body };
   }
 

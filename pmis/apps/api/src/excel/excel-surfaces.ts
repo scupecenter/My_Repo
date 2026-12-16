@@ -77,12 +77,13 @@ export const EXCEL_SURFACES: readonly ExcelSurface[] = [
   },
   {
     id: 'master-import', file: 'src/master-import/master-import.service.ts', kind: 'import', direction: 'read-write', via: 'gateway',
-    permission: { module: 'templates', action: 'import' }, settings: S(['master_import.max_rows', 'rate.import_per_minute']),
+    // the database door mi_can_use: a System Admin or a delegate of templates administer (never the import grant)
+    permission: { module: 'templates', action: 'administer' }, settings: S(['master_import.max_rows', 'rate.import_per_minute']),
     storage: { prefix: 'imports', retention: 'excel_security' }, audit: { action: 'master_import', viaGateway: false },
   },
   {
     id: 'ooxml-reader', file: 'src/master-import/ooxml-reader.ts', kind: 'import', direction: 'read', via: 'engine',
-    permission: { module: 'templates', action: 'import' }, settings: S(['master_import.max_rows']),
+    permission: { module: 'templates', action: 'administer' }, settings: S(['master_import.max_rows']),
     storage: { prefix: null, retention: 'none' }, audit: { action: 'master_import', viaGateway: false },
   },
   {

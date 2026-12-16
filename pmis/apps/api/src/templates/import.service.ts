@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
-import { createExcelWorkbook, writeExcelWorkbookBuffer, type ExcelCell, type ExcelRow, type ExcelWorkbook } from '../excel/excel-gateway';
+import { authorizeExcelSurface, createExcelWorkbook, writeExcelWorkbookBuffer, type ExcelCell, type ExcelRow, type ExcelWorkbook } from '../excel/excel-gateway';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { headersMatchWithAliases } from './header-aliases';
@@ -176,9 +176,7 @@ export class ImportService {
 
   async upload(auth: AuthContext, file: UploadedFile | undefined, rawBody: unknown, requestId: string | undefined): Promise<Record<string, unknown>> {
     // the right to import comes first: who may not import learns nothing about templates
-    if (!(await this.access.hasGrant(auth, 'templates', 'import'))) {
-      throw problems.forbidden('action_forbidden', 'You need to import on templates.');
-    }
+    await authorizeExcelSurface(this.access, auth, 'templates-import');
     const body = parse(uploadBody, rawBody ?? {});
     if (body.historical_load_reason !== undefined) await this.requireHistoricalAdmin(auth);
     if (!file || file.size === 0) throw problems.validation([{ path: '/file', code: 'required', message: 'Send the filled template as the form field "file".' }]);

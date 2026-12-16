@@ -193,6 +193,7 @@ export async function auditExcelSurface(
 export interface ExcelStoragePort {
   putGenerated(key: string, body: Buffer): Promise<void>;
   put(key: string, body: Buffer): Promise<void>;
+  putStream(key: string, body: NodeJS.ReadableStream, size: number): Promise<void>;
   get(key: string): Promise<NodeJS.ReadableStream>;
   remove(key: string): Promise<void>;
 }
@@ -216,6 +217,23 @@ export async function storeExcelSurfaceWorkbook(
   const key = newObjectKey(found.storage.prefix);
   if (origin === 'generated') await storage.putGenerated(key, buffer);
   else await storage.put(key, buffer);
+  return key;
+}
+
+/** The streaming twin of storeExcelSurfaceWorkbook for the large generated exports (Master, weekly pack):
+ * the workbook never enters memory, and the key still comes from the registry prefix alone. */
+export async function storeExcelSurfaceWorkbookStream(
+  storage: ExcelStoragePort,
+  surfaceId: string,
+  body: NodeJS.ReadableStream,
+  size: number,
+): Promise<string> {
+  const found = excelSurface(surfaceId);
+  if (!found.storage.prefix) {
+    throw new ExcelGatewayError('wrong_direction', `Excel surface "${surfaceId}" is registered as streamed to the caller and is never stored.`);
+  }
+  const key = newObjectKey(found.storage.prefix);
+  await storage.putStream(key, body, size);
   return key;
 }
 

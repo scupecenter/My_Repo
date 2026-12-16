@@ -1,6 +1,6 @@
 import { Injectable, StreamableFile } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
-import { createExcelWorkbook, writeExcelWorkbookBuffer } from '../excel/excel-gateway';
+import { createExcelWorkbook, readStoredExcelSurfaceWorkbook, storeExcelSurfaceWorkbook, writeExcelWorkbookBuffer } from '../excel/excel-gateway';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
@@ -15,7 +15,7 @@ import { ProblemException, problems } from '../common/problem';
 import { oneParam } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { StorageService, newObjectKey } from '../documents/storage.service';
+import { StorageService } from '../documents/storage.service';
 import { SiteLocksService } from '../sites/site-locks.service';
 import { TaskViewService } from '../workflow/task-view.service';
 import { ImportJobsService } from '../templates/import-jobs.service';
@@ -163,8 +163,7 @@ export class MasterImportService {
     const staff = this.staffRows(wb);
 
     // the original is kept as it was uploaded (never given a _tpl sheet)
-    const key = newObjectKey('imports');
-    await this.storage.store.put(key, file.buffer);
+    const key = await storeExcelSurfaceWorkbook(this.storage.store, 'master-import', file.buffer, 'uploaded');
     // 0083: a Master with more data rows than imports.async_rows is compared in the background: the identification and structure checks and the run
     // (status staging) now, the rows chunk by chunk under the same person's signed context (ImportJobsService, imp_upload_step)
     // (the rows that name a site count: a formula or numbering row of an empty Master is compared in no time)
@@ -450,9 +449,7 @@ export class MasterImportService {
     const k = await this.db.tx.$queryRaw<{ storage_key: string | null }[]>(Prisma.sql`SELECT storage_key FROM master_reconciliation_runs WHERE id = ${id}::uuid`);
     const key = k[0]?.storage_key;
     if (!key) throw new ProblemException(409, 'invalid_transition', { detail: 'The original file of this run is not stored: upload the Master again to load its register sheets.' });
-    const chunks: Buffer[] = [];
-    for await (const c of await this.storage.store.get(key)) chunks.push(Buffer.isBuffer(c) ? c : Buffer.from(c as Uint8Array));
-    const buf = Buffer.concat(chunks);
+    const buf = await readStoredExcelSurfaceWorkbook(this.storage.store, 'master-import', key);
     if (sha256(buf) !== sha) {
       await this.syslog.write('warn', 'legacy Master import: the stored file does not match its run', { run_id: id }, auth.user.id, undefined, 'master-import');
       throw new ProblemException(409, 'invalid_transition', { detail: 'The stored file does not match this run: upload the Master again.' });

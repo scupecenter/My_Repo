@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
-import { createExcelWorkbook, writeExcelWorkbookBuffer } from '../excel/excel-gateway';
+import { auditExcelSurface, createExcelWorkbook, writeExcelWorkbookBuffer } from '../excel/excel-gateway';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
@@ -156,6 +156,8 @@ export class StructureProposalsService {
     const wb = createExcelWorkbook('structure-proposals');
     wb.creator = 'Sham PMIS';
     writeDifferences(wb, p.items);
-    return { buffer: await writeExcelWorkbookBuffer('structure-proposals', wb), fileName: `structure-differences-${p.register_key}.xlsx` };
+    const buffer = await writeExcelWorkbookBuffer('structure-proposals', wb);
+    await auditExcelSurface(this.db, 'structure-proposals', 'produced', { register_key: p.register_key }, buffer);
+    return { buffer, fileName: `structure-differences-${p.register_key}.xlsx` };
   }
 }

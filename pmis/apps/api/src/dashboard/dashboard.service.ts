@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
-import { createExcelWorkbook, writeExcelWorkbookBuffer, type ExcelWorksheet } from '../excel/excel-gateway';
+import { authorizeExcelSurface, createExcelWorkbook, writeExcelWorkbookBuffer, type ExcelWorksheet } from '../excel/excel-gateway';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
 import { problems } from '../common/problem';
@@ -334,9 +334,7 @@ export class DashboardService {
   async export(auth: AuthContext, q: Query): Promise<{ filename: string; body: Buffer; contentType: string }> {
     await this.access.requireRegions('dashboard', 'view');
     await this.access.requireDashboardTab(oneParam(q, 'view'));
-    if (!(await this.access.hasGrant(auth, 'dashboard', 'export'))) {
-      throw problems.forbidden('action_forbidden', 'You need the export right on the dashboard.');
-    }
+    await authorizeExcelSurface(this.access, auth, 'dashboard-export');
     const format = oneParam(q, 'format') ?? 'xlsx';
     if (format !== 'xlsx' && format !== 'csv') throw problems.validation([{ path: '/format', code: 'invalid', message: 'format is xlsx or csv.' }]);
     const query: Query = { ...q };

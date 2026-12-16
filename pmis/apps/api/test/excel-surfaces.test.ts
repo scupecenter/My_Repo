@@ -9,6 +9,7 @@ import {
   loadExcelWorkbook,
   readStoredExcelSurfaceWorkbook,
   storeExcelSurfaceWorkbook,
+  storeExcelSurfaceWorkbookStream,
   writeExcelWorkbookBuffer,
 } from '../src/excel/excel-gateway';
 import { EXCEL_SURFACES, excelSurface } from '../src/excel/excel-surfaces';
@@ -160,6 +161,11 @@ describe('excel gateway relations (item 9)', () => {
     const storage = {
       putGenerated: async (key: string, body: Buffer) => { stored.set(key, body); },
       put: async (key: string, body: Buffer) => { stored.set(key, body); },
+      putStream: async (key: string, body: NodeJS.ReadableStream) => {
+        const chunks: Buffer[] = [];
+        for await (const chunk of body) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk as Uint8Array));
+        stored.set(key, Buffer.concat(chunks));
+      },
       get: async (key: string) => {
         const { Readable } = await import('node:stream');
         return Readable.from([stored.get(key) ?? Buffer.alloc(0)]);
@@ -170,6 +176,38 @@ describe('excel gateway relations (item 9)', () => {
     expect(key.startsWith('exports/')).toBe(true);
     await expect(readStoredExcelSurfaceWorkbook(storage, 'master-export', key)).resolves.toEqual(Buffer.from('x'));
     await expect(storeExcelSurfaceWorkbook(storage, 'dashboard-export', Buffer.from('x'), 'generated')).rejects.toThrow(/never stored/);
+    // The streaming twin keeps the large generated exports out of memory under the same registry prefix.
+    const { Readable } = await import('node:stream');
+    const streamKey = await storeExcelSurfaceWorkbookStream(storage, 'weekly-pack', Readable.from([Buffer.from('pack')]), 4);
+    expect(streamKey.startsWith('exports/')).toBe(true);
+    await expect(readStoredExcelSurfaceWorkbook(storage, 'weekly-pack', streamKey)).resolves.toEqual(Buffer.from('pack'));
+    await expect(storeExcelSurfaceWorkbookStream(storage, 'dashboard-export', Readable.from([]), 0)).rejects.toThrow(/never stored/);
+  });
+
+  it('the four relation doors have production callers, not tests only (EXCEL-09)', () => {
+    const callers = (fn: string): string[] => sourceFiles(SRC)
+      .filter((rel) => rel !== GATEWAY && !rel.startsWith(join('excel', '')))
+      .filter((rel) => new RegExp(`\\b${fn}\\(`).test(readFileSync(join(SRC, rel), 'utf8')));
+    // permissions: every surface whose registry pair is its actual gate checks through the gateway
+    expect(callers('authorizeExcelSurface').sort()).toEqual([
+      join('dashboard', 'dashboard.service.ts'),
+      join('exports', 'weekly-pack.service.ts'),
+      join('logs', 'logs.service.ts'),
+      join('templates', 'import.service.ts'),
+      join('templates', 'templates.service.ts'),
+    ].sort());
+    // audit: the viaGateway surfaces present on this carrier write their produced row through the gateway
+    expect(callers('auditExcelSurface').sort()).toEqual([
+      join('logs', 'logs.service.ts'),
+      join('registers', 'structure-proposals.service.ts'),
+    ].sort());
+    // storage: the uploaded Master original and the finished Master/weekly-pack file
+    expect(callers('storeExcelSurfaceWorkbook')).toEqual([join('master-import', 'master-import.service.ts')]);
+    expect(callers('storeExcelSurfaceWorkbookStream')).toEqual([join('exports', 'master-export.service.ts')]);
+    expect(callers('readStoredExcelSurfaceWorkbook')).toEqual([join('master-import', 'master-import.service.ts')]);
+    // the legacy Master gate is templates administer (mi_can_use), never the import grant
+    expect(excelSurface('master-import').permission).toEqual({ module: 'templates', action: 'administer' });
+    expect(excelSurface('ooxml-reader').permission).toEqual({ module: 'templates', action: 'administer' });
   });
 });
 

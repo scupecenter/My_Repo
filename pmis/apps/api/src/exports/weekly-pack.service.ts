@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
-import { loadExcelWorkbook, writeExcelWorkbookBuffer } from '../excel/excel-gateway';
+import { authorizeExcelSurface, loadExcelWorkbook, writeExcelWorkbookBuffer } from '../excel/excel-gateway';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
 import { problems } from '../common/problem';
@@ -51,7 +51,7 @@ export class WeeklyPackService {
   /** The request checks this before the job is created: the dashboard export right, and the PDF engine for the PDF form. */
   async precheck(auth: AuthContext, format: PackFormat): Promise<void> {
     await this.access.requireRegions('dashboard', 'view');
-    if (!(await this.access.hasGrant(auth, 'dashboard', 'export'))) throw problems.forbidden('action_forbidden', 'You need the export right on the dashboard.');
+    await authorizeExcelSurface(this.access, auth, 'weekly-pack');
     if (format === 'pdf' && !this.pdf.available()) throw problems.validation([{ path: '/format', code: 'pdf_unavailable', message: 'The PDF engine is not installed on the server. Use xlsx.' }]);
   }
 

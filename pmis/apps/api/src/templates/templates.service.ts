@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
-import { createExcelWorkbook, writeExcelWorkbookBuffer, type ExcelCellValue, type ExcelDataValidation, type ExcelWorkbook, type ExcelWorksheet } from '../excel/excel-gateway';
+import { authorizeExcelSurface, createExcelWorkbook, writeExcelWorkbookBuffer, type ExcelCellValue, type ExcelDataValidation, type ExcelWorkbook, type ExcelWorksheet } from '../excel/excel-gateway';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
 import { ProblemException, problems } from '../common/problem';
@@ -250,7 +250,7 @@ export class TemplatesService {
     if (t.kind === 'company_contacts' || t.kind === 'company_documents' || t.kind === 'company_onboarding') return this.downloadCompany(auth, t, q);
     if (t.kind !== 'register' || !t.register_key || !t.module_key) throw problems.notFound('This template cannot be downloaded yet.');
     const regs = await this.access.requireRegions(t.module_key, 'view');
-    if (!(await this.access.hasGrant(auth, 'templates', 'download_documents'))) throw problems.forbidden('action_forbidden', 'You need to download documents on templates.');
+    await authorizeExcelSurface(this.access, auth, 'templates');
 
     const taskId = oneParam(q, 'task_id');
     const siteIds = this.siteIds(q);
@@ -305,7 +305,7 @@ export class TemplatesService {
    */
   private async downloadNewSites(auth: AuthContext, t: TemplateRow): Promise<{ buffer: Buffer; fileName: string }> {
     await this.access.requireRegions('sites', 'create');
-    if (!(await this.access.hasGrant(auth, 'templates', 'download_documents'))) throw problems.forbidden('action_forbidden', 'You need to download documents on templates.');
+    await authorizeExcelSurface(this.access, auth, 'templates');
     const me = await this.db.tx.$queryRaw<{ employee_id: string | null }[]>(Prisma.sql`SELECT employee_id FROM users WHERE id = ${auth.user.id}::uuid`);
     const issuedAt = new Date();
     const buffer = await this.build(t, t.columns, [], { prefill: false, employeeId: me[0]?.employee_id?.trim() ?? null, issuedAt });
@@ -321,7 +321,7 @@ export class TemplatesService {
    */
   private async downloadListValues(auth: AuthContext, t: TemplateRow, q: Record<string, unknown>): Promise<{ buffer: Buffer; fileName: string }> {
     await this.access.requireAdmin('fields', 'edit');
-    if (!(await this.access.hasGrant(auth, 'templates', 'download_documents'))) throw problems.forbidden('action_forbidden', 'You need to download documents on templates.');
+    await authorizeExcelSurface(this.access, auth, 'templates');
     const list = oneParam(q, 'list');
     let rows: Record<string, unknown>[] = [];
     if (list !== undefined) {
@@ -347,7 +347,7 @@ export class TemplatesService {
    */
   private async downloadDailyPlan(auth: AuthContext, t: TemplateRow, q: Record<string, unknown>): Promise<{ buffer: Buffer; fileName: string }> {
     if (!(await this.usable(t, auth))) throw problems.notFound('This template does not exist.');
-    if (!(await this.access.hasGrant(auth, 'templates', 'download_documents'))) throw problems.forbidden('action_forbidden', 'You need to download documents on templates.');
+    await authorizeExcelSurface(this.access, auth, 'templates');
     const date = oneParam(q, 'date');
     let rows: Record<string, unknown>[] = [];
     if (date !== undefined) {
@@ -376,7 +376,7 @@ export class TemplatesService {
    */
   private async downloadCompany(auth: AuthContext, t: TemplateRow, q: Record<string, unknown>): Promise<{ buffer: Buffer; fileName: string }> {
     if (!(await this.usable(t, auth))) throw problems.notFound('This template does not exist.');
-    if (!(await this.access.hasGrant(auth, 'templates', 'download_documents'))) throw problems.forbidden('action_forbidden', 'You need to download documents on templates.');
+    await authorizeExcelSurface(this.access, auth, 'templates');
     const raw = q.party_ids ?? q['party_ids[]'];
     const parties = raw === undefined ? [] : (Array.isArray(raw) ? raw : [raw]).flatMap((x) => (typeof x === 'string' ? x.split(',') : [])).map((s) => s.trim()).filter(Boolean);
     if (parties.length > 200) throw problems.validation([{ path: '/party_ids', code: 'too_many', message: 'At most 200 companies.' }]);
@@ -398,7 +398,7 @@ export class TemplatesService {
   /** 0145 (B12, ADR 0011): the empty TPL-HOLIDAYS workbook, for a System Admin or a delegate of the calendar. */
   private async downloadHolidays(auth: AuthContext, t: TemplateRow): Promise<{ buffer: Buffer; fileName: string }> {
     await this.access.requireAdmin('calendars', 'edit');
-    if (!(await this.access.hasGrant(auth, 'templates', 'download_documents'))) throw problems.forbidden('action_forbidden', 'You need to download documents on templates.');
+    await authorizeExcelSurface(this.access, auth, 'templates');
     const issuedAt = new Date();
     const buffer = await this.build(t, t.columns, [], { prefill: false, employeeId: null, issuedAt });
     await this.db.tx.$queryRaw(Prisma.sql`SELECT log_audit_write('template_download', 'template', ${t.template_id}::text, NULL,
@@ -510,7 +510,7 @@ export class TemplatesService {
    */
   private async downloadSite(auth: AuthContext, t: TemplateRow, q: Record<string, unknown>): Promise<{ buffer: Buffer; fileName: string }> {
     const regs = await this.access.requireRegions('sites', 'view');
-    if (!(await this.access.hasGrant(auth, 'templates', 'download_documents'))) throw problems.forbidden('action_forbidden', 'You need to download documents on templates.');
+    await authorizeExcelSurface(this.access, auth, 'templates');
     const taskId = oneParam(q, 'task_id');
     const siteIds = this.siteIds(q);
     const regionParam = oneParam(q, 'region_id');
