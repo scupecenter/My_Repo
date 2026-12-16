@@ -92,9 +92,13 @@ export class EhsPtwController {
     const regions = await this.access.requireRegions("permit_to_work", "view");
     let draft: Record<string, unknown> | null;
     try {
-      draft = await this.dbCall.call<Record<string, unknown> | null>(auth,
-        Prisma.sql`SELECT ehs_ptw_ai_draft(${record_id}::uuid, ${regions === null ? Prisma.sql`NULL::int[]` : Prisma.sql`${regions}::int[]`}) AS r`,
+      // DbCallService treats a NULL result as an internal error, so wrap the
+      // draft: an unknown or out-of-scope permit stays an explicit null here
+      // and answers 404 below, never a 500.
+      const wrapped = await this.dbCall.call<{ draft: Record<string, unknown> | null }>(auth,
+        Prisma.sql`SELECT jsonb_build_object('draft', ehs_ptw_ai_draft(${record_id}::uuid, ${regions === null ? Prisma.sql`NULL::int[]` : Prisma.sql`${regions}::int[]`})) AS r`,
       );
+      draft = wrapped.draft;
     } catch (e) {
       const p = mapDbError(e);
       if (p) throw p;
