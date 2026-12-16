@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { AuthContext } from '../auth/auth.types';
 import { DbService } from '../db/db.service';
-import { applyContext, type RequestContext } from '../logs/context';
+import { applyContext, type RequestContext } from '../common/context';
 import { RegistersService } from '../registers/registers.service';
 import { TaskDetailService } from '../workflow/task-detail.service';
 import type { LiveEvent } from './live-events.service';

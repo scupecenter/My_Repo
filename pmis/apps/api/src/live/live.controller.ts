@@ -2,7 +2,7 @@ import { Controller, Get, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { problems } from '../common/problem';
-import { contextFromRequest } from '../logs/context';
+import { contextFromRequest } from '../common/context';
 import { LiveAccessService } from './live-access.service';
 import { LiveEventsService } from './live-events.service';
 
