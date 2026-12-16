@@ -342,3 +342,4 @@ historical exceptions so the gate can run on any tree.
 | 12231 | ai48_mobile_persisted | #2610 (renumbered from 12046 above main 12226; 12227 contract of 9799 and 12230 in #4024 skipped) |
 | 12232 | perf_ui_persisted | #2610 (renumbered from 12088) |
 | 9799 | rollout_one_plan | #3916 |
+| 12239 | pmo_benefits_rollup_portfolio_scope | #4015 (benefits rollup scoped to its portfolio/goal; acceptance item 9) |
