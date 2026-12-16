@@ -133,7 +133,8 @@ export class MasterImportService {
     // through the same guard); the Master keeps its own OOXML reader and refusal door.
     const source = await guardedWorkbookSource(file, (code, detail) => this.reject(auth, requestId, code, detail, ctx), {
       guardFallback: 'The file is not accepted.', repack: normalizeSpreadsheetPrefixes,
-      gate: { userId: auth.user.id, source: 'master-import' },
+      // The database limiter above already counted this upload (0913); the gate scans, it does not recount.
+      gate: { userId: auth.user.id, source: 'master-import', skipRateLimit: true },
       onGateVerdict: (v) => { ctx.scan_status = v.scan_status; },
     });
     let wb: OoxmlWorkbook;
