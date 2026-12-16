@@ -8,7 +8,9 @@ import { useToast } from "@/components/Toast";
 import { fieldErrors } from "@/lib/fields";
 import { FieldErr } from "./Calendar";
 
-const KEYS = ["company_file_max_mb", "media_export_max_items", "presence_minutes", "finance_scan_max_rows"] as const;
+const KEYS = ["company_file_max_mb", "media_export_max_items", "presence_minutes", "finance_scan_max_rows", "upload_rate_per_minute", "upload_quota_mb_per_day"] as const;
+/** The company-document types an admin may allow (12245): mirrors COMPANY_FILE_TYPE_CHOICES in the API (file-limits.ts); the server refuses anything outside this set. */
+const TYPE_CHOICES = ["pdf", "jpg", "png", "heic", "gif", "webp", "tiff", "xlsx", "docx", "pptx", "eml", "msg", "svg", "txt"] as const;
 const ENV_LABEL: Record<string, string> = {
   SHAM_IMPORT_MAX_BYTES: "env_import_bytes",
   SHAM_IMPORT_MAX_UNCOMPRESSED_BYTES: "env_import_unzipped",
@@ -16,8 +18,9 @@ const ENV_LABEL: Record<string, string> = {
 };
 
 /**
- * Settings, Data, Files and exports limits (contract 0.15.2771): four numbers that used to sit in the code. Each default is the number used before, so nothing changes until a value
- * is saved. Ceilings are fixed in the code. The import limits that come from the server environment are listed below, read-only. Security limits stay in Settings > Security > Limits.
+ * Settings, Data, Files and exports limits (contract 0.15.2771, migration 12245): the numbers that used to sit in the code, the per-surface upload rate and daily quota, and the
+ * company-document type list. Each default is the number used before, so nothing changes until a value is saved; a company file never exceeds the 50 MB in-memory ceiling. The
+ * import limits that come from the server environment are listed below, read-only. Security limits stay in Settings > Security > Limits.
  * Own save, reason, If-Match and audit row.
  */
 export function FileLimitsSettings() {
@@ -31,8 +34,15 @@ export function FileLimitsSettings() {
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="file-limits-error">{errText(q.error, t)}</p>;
   if (!q.data) return <QueryFallback queries={[q]} testid="file-limits-loading" />;
   const s = q.data;
-  const v: FileLimitsInput = draft ?? { company_file_max_mb: s.company_file_max_mb, media_export_max_items: s.media_export_max_items, presence_minutes: s.presence_minutes, finance_scan_max_rows: s.finance_scan_max_rows };
-  const bad = KEYS.some((k) => !Number.isInteger(v[k]) || v[k] < s.ranges[k].min || v[k] > s.ranges[k].max);
+  const v: FileLimitsInput = draft ?? { company_file_max_mb: s.company_file_max_mb, media_export_max_items: s.media_export_max_items, presence_minutes: s.presence_minutes, finance_scan_max_rows: s.finance_scan_max_rows, upload_rate_per_minute: s.upload_rate_per_minute, upload_quota_mb_per_day: s.upload_quota_mb_per_day, company_file_allowed_types: s.company_file_allowed_types };
+  const badNumbers = KEYS.some((k) => !Number.isInteger(v[k]) || v[k] < s.ranges[k].min || v[k] > s.ranges[k].max);
+  const badTypes = v.company_file_allowed_types.length === 0;
+  const bad = badNumbers || badTypes;
+  const toggleType = (c: (typeof TYPE_CHOICES)[number], on: boolean) => {
+    const next = new Set(v.company_file_allowed_types);
+    if (on) next.add(c); else next.delete(c);
+    setDraft({ ...v, company_file_allowed_types: TYPE_CHOICES.filter((x) => next.has(x)) });
+  };
   return (
     <div className="space-y-4" data-testid="page-file-limits">
       <section className="card space-y-3 p-4">
@@ -48,7 +58,21 @@ export function FileLimitsSettings() {
             </label>
           ))}
         </div>
-        {bad && <p role="alert" className="text-xs text-lateInk" data-testid="file-limits-invalid">{t("fileLimits.invalid")}</p>}
+        {badNumbers && <p role="alert" className="text-xs text-lateInk" data-testid="file-limits-invalid">{t("fileLimits.invalid")}</p>}
+        <fieldset className="space-y-2">
+          <legend className="text-sm font-semibold">{t("fileLimits.company_file_allowed_types")}</legend>
+          <p className="text-xs text-mute">{t("fileLimits.company_file_allowed_types_hint")}</p>
+          <div className="flex flex-wrap gap-x-4 gap-y-2">
+            {TYPE_CHOICES.map((c) => (
+              <label key={c} className="flex items-center gap-1 text-sm">
+                <input type="checkbox" data-testid={`file-limits-type-${c}`} checked={v.company_file_allowed_types.includes(c)} onChange={(e) => toggleType(c, e.target.checked)} />
+                <span dir="ltr" className="font-mono">.{c}</span>
+              </label>
+            ))}
+          </div>
+          {badTypes && <p role="alert" className="text-xs text-lateInk" data-testid="file-limits-types-invalid">{t("fileLimits.types_invalid")}</p>}
+          <FieldErr errs={errs} path="/company_file_allowed_types" />
+        </fieldset>
       </section>
       <section className="card space-y-2 p-4" data-testid="file-limits-env">
         <div><h3 className="font-semibold">{t("fileLimits.env_title")}</h3><p className="text-sm text-mute">{t("fileLimits.env_note")}</p></div>

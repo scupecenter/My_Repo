@@ -75,8 +75,9 @@ const scoreOf = () => {
   };
 };
 /** The files and exports limits (contract 0.15.2771): the setting files.limits; the defaults are the former code values. */
-const FL_RANGES = { company_file_max_mb: { default: 25, min: 1, max: 200 }, media_export_max_items: { default: 1000, min: 10, max: 5000 }, presence_minutes: { default: 5, min: 1, max: 60 }, finance_scan_max_rows: { default: 200, min: 50, max: 5000 } };
-let flState = { company_file_max_mb: 25, media_export_max_items: 1000, presence_minutes: 5, finance_scan_max_rows: 200, version: 0, updated_at: null as string | null, updated_by: null };
+const FL_RANGES = { company_file_max_mb: { default: 25, min: 1, max: 50 }, media_export_max_items: { default: 1000, min: 10, max: 5000 }, presence_minutes: { default: 5, min: 1, max: 60 }, finance_scan_max_rows: { default: 200, min: 50, max: 5000 }, upload_rate_per_minute: { default: 30, min: 1, max: 600 }, upload_quota_mb_per_day: { default: 1024, min: 10, max: 102400 } };
+const FL_TYPE_CHOICES = ['pdf', 'jpg', 'png', 'heic', 'gif', 'webp', 'tiff', 'xlsx', 'docx', 'pptx', 'eml', 'msg', 'svg', 'txt'];
+let flState = { company_file_max_mb: 25, media_export_max_items: 1000, presence_minutes: 5, finance_scan_max_rows: 200, upload_rate_per_minute: 30, upload_quota_mb_per_day: 1024, company_file_allowed_types: [...FL_TYPE_CHOICES], version: 0, updated_at: null as string | null, updated_by: null };
 let mcState = { enabled: false, version: 0, updated_at: null as string | null, updated_by: null as unknown };
 const flEnv = [{ key: 'SHAM_IMPORT_MAX_BYTES', value: 5242880, source: 'default' }, { key: 'SHAM_IMPORT_MAX_UNCOMPRESSED_BYTES', value: 52428800, source: 'default' }, { key: 'SHAM_IMPORT_MAX_ROWS', value: 2000, source: 'default' }];
 
@@ -2296,9 +2297,11 @@ export const settingsHandlers = [
     const b = (await request.json()) as Record<string, unknown> & { reason?: string };
     const errs: { path: string; code: string }[] = [];
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
-    for (const [k, r] of Object.entries(FL_RANGES)) { const v = b[k]; if (!Number.isInteger(v) || (v as number) < r.min || (v as number) > r.max) errs.push({ path: `/${k}`, code: 'invalid' }); }
+    for (const [k, r] of Object.entries(FL_RANGES)) { const v = b[k]; if (v === undefined && (k === 'upload_rate_per_minute' || k === 'upload_quota_mb_per_day')) continue; if (!Number.isInteger(v) || (v as number) < r.min || (v as number) > r.max) errs.push({ path: `/${k}`, code: 'invalid' }); }
+    const types = b.company_file_allowed_types;
+    if (types !== undefined && (!Array.isArray(types) || types.length < 1 || types.length > FL_TYPE_CHOICES.length || types.some((x) => typeof x !== 'string' || !FL_TYPE_CHOICES.includes(x)))) errs.push({ path: '/company_file_allowed_types', code: 'invalid' });
     if (errs.length) return fields(...errs);
-    flState = { ...flState, company_file_max_mb: b.company_file_max_mb as number, media_export_max_items: b.media_export_max_items as number, presence_minutes: b.presence_minutes as number, finance_scan_max_rows: b.finance_scan_max_rows as number, version: flState.version + 1, updated_at: new Date().toISOString() };
+    flState = { ...flState, company_file_max_mb: b.company_file_max_mb as number, media_export_max_items: b.media_export_max_items as number, presence_minutes: b.presence_minutes as number, finance_scan_max_rows: b.finance_scan_max_rows as number, upload_rate_per_minute: (b.upload_rate_per_minute as number | undefined) ?? flState.upload_rate_per_minute, upload_quota_mb_per_day: (b.upload_quota_mb_per_day as number | undefined) ?? flState.upload_quota_mb_per_day, company_file_allowed_types: types === undefined ? flState.company_file_allowed_types : [...new Set(types as string[])], version: flState.version + 1, updated_at: new Date().toISOString() };
     return HttpResponse.json({ ...flState, ranges: FL_RANGES, environment: flEnv }, tag(flState.version));
   }),
   // ------------------------------------------------------------------ settings lists and inheritance (contract 0.15.9152, P-18)
