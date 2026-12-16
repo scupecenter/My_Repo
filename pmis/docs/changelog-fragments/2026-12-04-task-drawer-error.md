@@ -1,0 +1,1 @@
+- Task drawer: a failed task load shows an error card with a retry. Before, the drawer stayed on "Loading" forever. No contract change, no new table, grant or permission.

@@ -33,7 +33,7 @@ import { useToast } from './Toast';
 import { DateInput } from '@/components/DateInput';
 import { AskAboutRecordButton } from '@/components/AskAboutRecord';
 import { LabelPicker } from './LabelPicker';
-import { LoadingSkeleton } from './States';
+import { ErrorState, LoadingSkeleton } from './States';
 
 function Comments({ task }: { task: TaskDetail }) {
   const { t } = useTranslation();
@@ -224,7 +224,8 @@ export function TaskDrawer({ taskId, onClose, registerFields = [], nav, intent }
   const q = useTask(taskId);
   return (
     <DrawerFrame name="task" testid="task-drawer" link={q.data ? `/sites/${q.data.site_id}?task=${q.data.id}` : undefined} open={!!taskId} onClose={onClose} nav={nav && { ...nav, current: taskId }}>
-      {q.data ? <Body key={`${q.data.id}:${intent ?? ''}`} task={q.data} regFields={registerFields} intent={intent} /> : <div className="p-4"><Dialog.Title className="sr-only">{t('common.loading')}</Dialog.Title><LoadingSkeleton rows={2} testid="task-drawer-loading" /></div>}
+      {q.isError ? <div className="p-4"><ErrorState onRetry={() => void q.refetch()} testid="task-drawer-error" /></div>
+        : q.data ? <Body key={`${q.data.id}:${intent ?? ''}`} task={q.data} regFields={registerFields} intent={intent} /> : <div className="p-4"><Dialog.Title className="sr-only">{t('common.loading')}</Dialog.Title><LoadingSkeleton rows={2} testid="task-drawer-loading" /></div>}
     </DrawerFrame>
   );
 }
