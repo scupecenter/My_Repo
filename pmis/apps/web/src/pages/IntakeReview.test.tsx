@@ -48,7 +48,6 @@ describe('data intake review queue (mock API)', () => {
     await u.click(screen.getByTestId('intake-stage'));
     await waitFor(() => expect(screen.getByTestId('intake-table')).toHaveTextContent('Brand New Site'));
   });
-}
   it('DI-7: a file shows its plan first (score and kind, or why a table is skipped) and storing puts its names in the queue', async () => {
     await signIn('pm');
     const u = userEvent.setup();
