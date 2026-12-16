@@ -16,9 +16,9 @@ import { SamlError, buildSpMetadata, escapeXmlAttr, responseIssuer, verifySamlRe
 import { SessionService } from './session.service';
 import { SyslogService } from './syslog.service';
 import { UserStateService } from './user-state.service';
-import { SecurityLogService } from '../logs/security-log.service';
+import { SecurityLogService } from '../common/security-log.service';
 import { JobRunsService } from '../logs/job-runs.service';
-import { UA_MAX } from '../logs/context';
+import { UA_MAX } from '../common/context';
 
 const reason = z.string().trim().min(3).max(500);
 const httpsUrl = z.string().trim().regex(/^https:\/\/[^/\s]+/, 'An https URL.');
