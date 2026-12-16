@@ -22,6 +22,8 @@ export interface ScanVerdict {
 export interface Scanner {
   scan(body: Buffer | Readable): Promise<ScanVerdict>;
   ping(): Promise<boolean>;
+  /** The signature database version clamd reports (VERSION), or null when it cannot be read. A change means new signatures. */
+  version(): Promise<string | null>;
 }
 
 export interface ClamdOptions {
@@ -90,6 +92,18 @@ export class ClamdScanner implements Scanner {
       return parseReply(reply);
     } finally {
       sock.destroy();
+    }
+  }
+
+  async version(): Promise<string | null> {
+    try {
+      const sock = await connectTo(this.o);
+      sock.write(Buffer.from('zVERSION\0'));
+      const r = await readReply(sock, this.o.timeoutMs);
+      sock.destroy();
+      return r ? r.slice(0, 200) : null;
+    } catch {
+      return null;
     }
   }
 

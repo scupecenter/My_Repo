@@ -116,6 +116,8 @@ describe('POST and GET /sites/:id/field-forms', () => {
     for (const over of [
       { form_code: 'nope' }, { signature: null }, { signer_name: null }, { form_code: 'plain', signature: PNG }, { answers: {} }, { answers: { note: 'x', state: 'weird' } },
       { signature: 'data:image/jpeg;base64,AAAA' }, { extra: 1 },
+      // item 2: magic bytes — HTML bytes claiming to be a PNG signature are refused
+      { signature: `data:image/png;base64,${Buffer.from('<html><script>alert(1)</script></html>').toString('base64')}` },
     ]) expect((await send(viewer, { client_id: uuid(2), ...over })).status, JSON.stringify(over)).toBe(422);
     expect((await send(viewer, { client_id: uuid(3), form_code: 'plain', signature: null, signer_name: null })).status).toBe(201);
   });

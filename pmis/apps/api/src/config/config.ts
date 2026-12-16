@@ -35,7 +35,7 @@ const schema = z.object({
   FILE_ENC_KEY: z.string().min(1, 'FILE_ENC_KEY is required (openssl rand -hex 32)'),
   FILE_ENC_KEY_ID: z.string().optional(),
   FILE_ENC_OLD_KEYS: z.string().optional(),
-  // Virus scan (owner answer Q134). MALWARE_SCAN=clamd scans every upload with clamd (CLAMD_SOCKET, or CLAMD_HOST and CLAMD_PORT).
+  // Virus scan (owner answer Q134; file protection item 1, 2026-12-16: ON by default at install). MALWARE_SCAN=clamd (the default) scans every upload with clamd (CLAMD_SOCKET, or CLAMD_HOST and CLAMD_PORT); only an explicit MALWARE_SCAN=off turns the scanner off, and uploads then store as `unscanned`, never `clean`.
   // SCAN_FAILURE decides what happens when clamd is unreachable: fail_closed refuses the upload (503), fail_open stores it and flags it for rescan.
   MALWARE_SCAN: z.enum(['off', 'clamd']).optional(),
   CLAMD_SOCKET: z.string().optional(),
@@ -209,7 +209,7 @@ function fileEncFrom(v: z.infer<typeof schema>): MasterKeys {
 function scanFrom(v: z.infer<typeof schema>): ScanConfig {
   const socket = v.CLAMD_SOCKET && v.CLAMD_SOCKET.trim() !== '' ? v.CLAMD_SOCKET.trim() : undefined;
   return {
-    mode: v.MALWARE_SCAN ?? 'off',
+    mode: v.MALWARE_SCAN ?? 'clamd',
     socket,
     host: v.CLAMD_HOST && v.CLAMD_HOST.trim() !== '' ? v.CLAMD_HOST.trim() : '127.0.0.1',
     port: v.CLAMD_PORT ?? 3310,

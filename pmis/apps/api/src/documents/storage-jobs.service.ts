@@ -3,7 +3,7 @@ import { APP_CONFIG, AppConfig } from '../config/config';
 import { JobRunsService } from '../logs/job-runs.service';
 import { JOB_TIME_ZONE, nextRunAt } from '../jobs/jobs.service';
 import { jobHour, onJobHoursChange, type JobHourKey } from '../schedules/job-hours';
-import { purgeExpiredExports, rescanPending } from './storage-maintenance';
+import { checkSignatureUpdate, purgeExpiredExports, rescanPending, retroScan } from './storage-maintenance';
 import { StorageService } from './storage.service';
 
 export const PURGE_HOUR = 3;
@@ -30,6 +30,11 @@ export class StorageJobsService implements OnApplicationBootstrap, OnModuleDestr
     if (!this.config.jobsEnabled) return;
     this.schedule('storage_purge', () => this.purgeExports());
     this.schedule('malware_rescan', () => this.rescan());
+    // Item 1: every minute, a requested retro scan (scan just enabled) runs, and clamd's signature
+    // version is checked at the admin-set interval; a change rescans every stored object.
+    const poll = setInterval(() => { void this.pollScan().catch((e: unknown) => this.log.warn(`malware scan poll failed: ${e instanceof Error ? e.message : 'error'}`)); }, 60_000);
+    poll.unref();
+    this.timers.set('malware_scan_poll', poll as unknown as NodeJS.Timeout);
     this.offHours = onJobHoursChange(() => {          // 2772: an admin changed an hour
       this.schedule('storage_purge', () => this.purgeExports());
       this.schedule('malware_rescan', () => this.rescan());
@@ -70,16 +75,34 @@ export class StorageJobsService implements OnApplicationBootstrap, OnModuleDestr
     }
   }
 
+  private lastSignatureCheck = 0;
+
+  /** One poll: retro scan when requested; signature-version check when its interval has passed. */
+  async pollScan(now = Date.now()): Promise<void> {
+    const meta = this.storage.meta;
+    if (meta.retroScanRequested && (await meta.retroScanRequested())) {
+      const r = await retroScan(meta, this.storage.store);
+      if (r.still_pending === 0 && r.failed === 0) await meta.clearRetroScanRequest?.();
+      this.log.log(`retro scan: ${r.done} clean, ${r.infected} infected, ${r.still_pending} still waiting`);
+    }
+    const s = await this.storage.store.settings();
+    if (s.enabled && now - this.lastSignatureCheck >= Math.max(1, s.signatureCheckMinutes) * 60_000) {
+      this.lastSignatureCheck = now;
+      const r = await checkSignatureUpdate(meta, this.storage.store);
+      if (r.changed) this.log.log(`clamd signatures changed to ${r.version}: rescanned ${r.rescanned}, infected ${r.infected}`);
+    }
+  }
+
   /** Rescans the files flagged pending_rescan. Infected ones are quarantined and raise a malware_upload alert. */
   async rescan(): Promise<{ done: number; infected: number; still_pending: number }> {
-    if (!this.storage.store.scanning) {
+    if (!(await this.storage.store.settings()).enabled) {
       const id = await this.runs.start('malware_rescan');
-      await this.runs.finish(id, 'skipped', null, null, { reason: 'MALWARE_SCAN is off' });
+      await this.runs.finish(id, 'skipped', null, null, { reason: 'the virus scan is off in Settings' });
       return { done: 0, infected: 0, still_pending: 0 };
     }
     const id = await this.runs.start('malware_rescan');
     try {
-      const r = await rescanPending(this.storage.meta, this.storage.store);
+      const r = await retroScan(this.storage.meta, this.storage.store);
       await this.runs.finish(id, r.failed > 0 ? 'failed' : 'ok', r.done + r.infected, r.failed > 0 ? `${r.failed} file(s) could not be rescanned` : null,
         { clean: r.done, infected: r.infected, still_pending: r.still_pending, failed: r.failed });
       return { done: r.done, infected: r.infected, still_pending: r.still_pending };

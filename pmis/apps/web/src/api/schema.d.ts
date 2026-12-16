@@ -29046,6 +29046,18 @@ export interface components {
             malware_scan: boolean;
             /** @description The administrator's choice. false (default): report-only. true: enforce. It is a record only: the nginx header is set by the installer (CSP_MODE) and this value does not change it. */
             csp_enforce: boolean;
+            malware_socket: string | null;
+            malware_host: string;
+            malware_port: number;
+            malware_timeout_ms: number;
+            malware_failure_mode: "fail_closed" | "fail_open";
+            malware_excluded_extensions: string[];
+            malware_excluded_max_bytes: number;
+            malware_retro_scan_batch: number;
+            malware_rescan_on_signature_update: boolean;
+            malware_signature_check_minutes: number;
+            malware_alerts_enabled: boolean;
+            malware_unscanned_count: number;
             /** @description clamd is configured on the server. Without it the scan switch has nothing to turn on. */
             malware_scanner_installed: boolean;
             /** @description What an administrator must be told: `malware_scan_off` while the scan switch is off, `csp_report_only` while the policy enforcement is off. */
@@ -29152,6 +29164,18 @@ export interface components {
         SecurityOptionsInput: components["schemas"]["WithReason"] & {
             malware_scan: boolean;
             csp_enforce: boolean;
+            malware_socket?: string | null;
+            malware_host?: string;
+            malware_port?: number;
+            malware_timeout_ms?: number;
+            malware_failure_mode?: "fail_closed" | "fail_open";
+            malware_excluded_extensions?: string[];
+            malware_excluded_max_bytes?: number;
+            malware_retro_scan_batch?: number;
+            malware_rescan_on_signature_update?: boolean;
+            malware_signature_check_minutes?: number;
+            malware_alerts_enabled?: boolean;
+            malware_retro_scan_now?: boolean;
         };
         /** @description 0.15.191. The support access setting (`security.support_access`, migration 0291). */
         SupportAccessSetting: {

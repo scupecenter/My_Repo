@@ -158,11 +158,11 @@ export const useSetSecurityLocks = () => {
     mutationFn: ({ version, ...body }) => api.put('/settings/security-locks', { version, body }), onSettled: () => refresh(qc, 'security-locks'),
   });
 };
-/** 0.15.1121 (migration 1121): the upload malware scan and page policy options (setting security.options), both off by default. Read by everyone, changed by a System Admin only. */
+/** 0.15.1121 + item 1: ClamAV scan ON by default with full admin settings, and page policy (setting security.options). Read by everyone, changed by a System Admin only. */
 export const useSecurityOptions = () => useQuery({ queryKey: ['security-options'], queryFn: () => api.get<SecurityOptions>('/settings/security-options') });
 export const useSetSecurityOptions = () => {
   const qc = useQueryClient();
-  return useMutation<SecurityOptions, ApiError, { version: number; malware_scan: boolean; csp_enforce: boolean; reason: string }>({
+  return useMutation<SecurityOptions, ApiError, { version: number; malware_scan: boolean; csp_enforce: boolean; reason: string } & Partial<Omit<SecurityOptions, 'malware_scan' | 'csp_enforce' | 'malware_scanner_installed' | 'notices' | 'updated_at' | 'updated_by' | 'version' | 'can_edit' | 'malware_unscanned_count'>> & { malware_retro_scan_now?: boolean }>({
     mutationFn: ({ version, ...body }) => api.put('/settings/security-options', { version, body }), onSettled: () => refresh(qc, 'security-options'),
   });
 };

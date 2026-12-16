@@ -12,12 +12,38 @@ import { DbService } from '../db/db.service';
 const putBody = z.object({
   malware_scan: z.boolean(),
   csp_enforce: z.boolean(),
+  // Full ClamAV admin settings (file protection item 1); absent keys keep the value in force.
+  malware_socket: z.string().trim().max(300).nullable().optional(),
+  malware_host: z.string().trim().min(1).max(253).regex(/^[A-Za-z0-9._-]+$/).optional(),
+  malware_port: z.number().int().min(1).max(65535).optional(),
+  malware_timeout_ms: z.number().int().min(1000).max(900000).optional(),
+  malware_failure_mode: z.enum(['fail_closed', 'fail_open']).optional(),
+  malware_excluded_extensions: z.array(z.string().trim().toLowerCase().regex(/^[a-z0-9]{1,10}$/)).max(50).optional(),
+  malware_excluded_max_bytes: z.number().int().min(0).max(2_147_483_647).optional(),
+  malware_retro_scan_batch: z.number().int().min(1).max(500).optional(),
+  malware_rescan_on_signature_update: z.boolean().optional(),
+  malware_signature_check_minutes: z.number().int().min(1).max(10080).optional(),
+  malware_alerts_enabled: z.boolean().optional(),
+  malware_retro_scan_now: z.boolean().optional(),
   reason: z.string().trim().min(3).max(1000),
 }).strict();
 
 export interface SecurityOptionsDto {
   malware_scan: boolean;
   csp_enforce: boolean;
+  malware_socket: string | null;
+  malware_host: string;
+  malware_port: number;
+  malware_timeout_ms: number;
+  malware_failure_mode: 'fail_closed' | 'fail_open';
+  malware_excluded_extensions: string[];
+  malware_excluded_max_bytes: number;
+  malware_retro_scan_batch: number;
+  malware_rescan_on_signature_update: boolean;
+  malware_signature_check_minutes: number;
+  malware_alerts_enabled: boolean;
+  /** Stored objects waiting for a (retro) scan: unscanned + pending_rescan. */
+  malware_unscanned_count: number;
   /** clamd is configured on the server (MALWARE_SCAN=clamd). Without it the scan switch has nothing to turn on. */
   malware_scanner_installed: boolean;
   /** What an administrator must be told: `malware_scan_off` while the scan switch is off, `csp_report_only` while the policy enforcement is off. */
@@ -31,7 +57,7 @@ export interface SecurityOptionsDto {
 type Row = Omit<SecurityOptionsDto, 'malware_scanner_installed' | 'notices'>;
 
 /**
- * Settings > Security > Scan and page policy (migration 1121): the upload malware scan and the Content-Security-Policy are options: the scan is OFF by default, the policy is ON (enforce) by default. OFF for the policy
+ * Settings > Security > Scan and page policy (migration 1121; file protection item 1, 2026-12-16): the ClamAV upload scan is ON by default at install with full admin settings, the policy is ON (enforce) by default. Turning the scan on requests a retro scan of every unscanned/pending object. OFF for the policy
  * means report-only (browsers report, nothing is blocked); ON means enforce. Every signed-in user reads the state; only a System Admin changes it, with a reason, a step-up and
  * If-Match, and the database audits it (security_options_update). While an option is off, `notices` lists it so the screen can tell an administrator.
  * The scan switch is read by the upload path (`security_option_active('malware_scan')`). The page policy switch flips the served header on this server: the chosen mode is
@@ -65,7 +91,23 @@ export class SecurityOptionsService {
     const etag = parseIfMatch(ifMatch);
     await this.stepUp.require(auth);
     const before = await this.get();
-    const r = await this.one(Prisma.sql`SELECT admin_set_security_options(${b.malware_scan}::boolean, ${b.csp_enforce}::boolean, ${b.reason}::text, ${etag}::int) AS r`);
+    const { reason, ...rest } = b;
+    const merged = {
+      malware_scan: rest.malware_scan, csp_enforce: rest.csp_enforce,
+      malware_socket: rest.malware_socket !== undefined ? rest.malware_socket : before.malware_socket,
+      malware_host: rest.malware_host ?? before.malware_host,
+      malware_port: rest.malware_port ?? before.malware_port,
+      malware_timeout_ms: rest.malware_timeout_ms ?? before.malware_timeout_ms,
+      malware_failure_mode: rest.malware_failure_mode ?? before.malware_failure_mode,
+      malware_excluded_extensions: rest.malware_excluded_extensions ?? before.malware_excluded_extensions,
+      malware_excluded_max_bytes: rest.malware_excluded_max_bytes ?? before.malware_excluded_max_bytes,
+      malware_retro_scan_batch: rest.malware_retro_scan_batch ?? before.malware_retro_scan_batch,
+      malware_rescan_on_signature_update: rest.malware_rescan_on_signature_update ?? before.malware_rescan_on_signature_update,
+      malware_signature_check_minutes: rest.malware_signature_check_minutes ?? before.malware_signature_check_minutes,
+      malware_alerts_enabled: rest.malware_alerts_enabled ?? before.malware_alerts_enabled,
+      malware_retro_scan_now: rest.malware_retro_scan_now ?? false,
+    };
+    const r = await this.one(Prisma.sql`SELECT admin_set_malware_scan_settings(${JSON.stringify(merged)}::jsonb, ${reason}::text, ${etag}::int) AS r`);
     if (b.csp_enforce !== before.csp_enforce) await this.applyCsp(b.csp_enforce, before, r);
     return r;
   }

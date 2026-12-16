@@ -380,8 +380,11 @@ const viewLog: { entity_types: string[]; version: number; updated_at: string | n
   { entity_types: [], version: 1, updated_at: null, updated_by: null };
 const viewLogView = () => ({ entity_types: viewLog.entity_types, allowed_types: ['staff', 'site', 'audit'], updated_at: viewLog.updated_at, updated_by: viewLog.updated_by, version: viewLog.version, can_edit: true });
 /** 0.15.1121: the upload malware scan and page policy options, in memory, both off by default. */
-const secOpts: { malware_scan: boolean; csp_enforce: boolean; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
-  { malware_scan: false, csp_enforce: true, version: 1, updated_at: null, updated_by: null };
+const secOpts = { malware_scan: true, csp_enforce: true, malware_socket: null as string | null, malware_host: '127.0.0.1', malware_port: 3310,
+  malware_timeout_ms: 120000, malware_failure_mode: 'fail_closed' as 'fail_closed' | 'fail_open', malware_excluded_extensions: [] as string[],
+  malware_excluded_max_bytes: 0, malware_retro_scan_batch: 200, malware_rescan_on_signature_update: true, malware_signature_check_minutes: 60,
+  malware_alerts_enabled: true, malware_unscanned_count: 0, version: 1, updated_at: null as string | null,
+  updated_by: null as { id: string; display_name: string; employee_id: string | null } | null };
 const secOptsView = () => ({ ...secOpts, malware_scanner_installed: true,
   notices: [...(secOpts.malware_scan ? [] : ['malware_scan_off']), ...(secOpts.csp_enforce ? [] : ['csp_report_only'])], can_edit: isAdmin() });
 /** 0.15.893 (N-050): the security pages role allowlist, in memory, empty by default. */
@@ -1834,12 +1837,12 @@ export const settingsHandlers = [
     return HttpResponse.json(j, tag(j.version));
   }),
 
-  // ------------------------------------------------------------------ 0.15.1121: upload malware scan and page policy options, both off by default
+  // ------------------------------------------------------------------ 0.15.1121 + item 1: ClamAV scan on by default, full admin settings, page policy
   http.get(`${B}/settings/security-options`, () => { const g = guard(); if (g) return g; const j = secOptsView(); return HttpResponse.json(j, tag(j.version)); }),
   http.put(`${B}/settings/security-options`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     const b = await body<{ malware_scan?: unknown; csp_enforce?: unknown; reason?: string } & Record<string, unknown>>(request);
-    const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !['malware_scan', 'csp_enforce', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
+    const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !['malware_scan', 'csp_enforce', 'malware_socket', 'malware_host', 'malware_port', 'malware_timeout_ms', 'malware_failure_mode', 'malware_excluded_extensions', 'malware_excluded_max_bytes', 'malware_retro_scan_batch', 'malware_rescan_on_signature_update', 'malware_signature_check_minutes', 'malware_alerts_enabled', 'malware_retro_scan_now', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
     if (typeof b.malware_scan !== 'boolean') errs.push({ path: '/malware_scan', code: 'required' });
     if (typeof b.csp_enforce !== 'boolean') errs.push({ path: '/csp_enforce', code: 'required' });
     if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
@@ -1847,9 +1850,10 @@ export const settingsHandlers = [
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
     const p = ver(request, secOpts.version); if (p) return p;
     if (!stepUpValid()) return stepUp();
-    if (secOpts.malware_scan === b.malware_scan && secOpts.csp_enforce === b.csp_enforce) return problem(409, 'invalid_transition', 'These are already the options in force.');
+    const { reason: _r, malware_retro_scan_now: _retro, ...fields } = b as Record<string, unknown>; void _r; void _retro;
+    if (Object.entries(fields).every(([k, v]) => JSON.stringify((secOpts as Record<string, unknown>)[k]) === JSON.stringify(v)) && !(b as Record<string, unknown>).malware_retro_scan_now) return problem(409, 'invalid_transition', 'These are already the options in force.');
     const v = viewer()!;
-    Object.assign(secOpts, { malware_scan: b.malware_scan, csp_enforce: b.csp_enforce, version: secOpts.version + 1, updated_at: new Date().toISOString(),
+    Object.assign(secOpts, fields, { version: secOpts.version + 1, updated_at: new Date().toISOString(),
       updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } });
     const j = secOptsView();
     return HttpResponse.json(j, tag(j.version));

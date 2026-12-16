@@ -8,10 +8,11 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 
-type Draft = { scan: boolean; csp: boolean };
+type Draft = { scan: boolean; csp: boolean; host: string; port: string; socket: string; timeout: string; failure: 'fail_closed' | 'fail_open';
+  excludedExt: string; excludedBytes: string; retroBatch: string; rescanSig: boolean; sigMinutes: string; alerts: boolean; retroNow: boolean };
 
 /**
- * Settings, Security, Scan and page policy (migration 1121, contract 0.15.1121): the upload malware scan and the Content-Security-Policy are options (the scan is off by default, the page policy is enforced by default).
+ * Settings, Security, Scan and page policy (migration 1121 + file protection item 1): the ClamAV upload scan is ON by default at install with full admin settings (host/port/socket, timeout, failure mode, exclusions, retro scan, signature-update rescan, alerts), the page policy is enforced by default. Files stored while the scan is off are unscanned, never clean.
  * Off for the page policy means report-only; on flips the served header on this server within a few seconds (the systemd policy unit applies it). Everyone reads the state; only a System Admin changes it, with a reason
  * and a step-up, and the change is audited. Turning an option off is as easy as turning it on.
  */
@@ -23,8 +24,13 @@ export function SecurityOptions() {
   const [open, setOpen] = useState(false);
   if (!q.data) return <QueryFallback queries={[q]} testid="secopt-loading" />;
   const cur = q.data;
-  const v = draft ?? { scan: cur.malware_scan, csp: cur.csp_enforce };
-  const dirty = v.scan !== cur.malware_scan || v.csp !== cur.csp_enforce;
+  const base: Draft = { scan: cur.malware_scan, csp: cur.csp_enforce, host: cur.malware_host, port: String(cur.malware_port),
+    socket: cur.malware_socket ?? '', timeout: String(cur.malware_timeout_ms), failure: cur.malware_failure_mode,
+    excludedExt: cur.malware_excluded_extensions.join(', '), excludedBytes: String(cur.malware_excluded_max_bytes),
+    retroBatch: String(cur.malware_retro_scan_batch), rescanSig: cur.malware_rescan_on_signature_update,
+    sigMinutes: String(cur.malware_signature_check_minutes), alerts: cur.malware_alerts_enabled, retroNow: false };
+  const v = draft ?? base;
+  const dirty = JSON.stringify(v) !== JSON.stringify(base);
   const ro = !cur.can_edit;
   const ar = i18n.language === 'ar';
   const onWord = (b: boolean) => t(b ? 'locks.on' : 'locks.off');
@@ -51,6 +57,31 @@ export function SecurityOptions() {
           </label>
         ))}
       </div>
+      <div className="grid gap-3 text-sm sm:grid-cols-2" data-testid="secopt-clamav-settings">
+        {([['host', 'secopt.host', 'text'], ['port', 'secopt.port', 'number'], ['socket', 'secopt.socket', 'text'], ['timeout', 'secopt.timeout', 'number'],
+           ['excludedExt', 'secopt.excluded_ext', 'text'], ['excludedBytes', 'secopt.excluded_bytes', 'number'],
+           ['retroBatch', 'secopt.retro_batch', 'number'], ['sigMinutes', 'secopt.sig_minutes', 'number']] as const).map(([k, label, type]) => (
+          <label key={k} className="block">{t(label)}
+            <input className="input mt-1 w-full" type={type} data-testid={`secopt-${k}`} value={v[k]} disabled={ro}
+              onChange={(e) => setDraft({ ...v, [k]: e.target.value })} />
+          </label>
+        ))}
+        <label className="block">{t('secopt.failure')}
+          <select className="input mt-1 w-full" data-testid="secopt-failure" value={v.failure} disabled={ro}
+            onChange={(e) => setDraft({ ...v, failure: e.target.value as Draft['failure'] })}>
+            <option value="fail_closed">{t('secopt.failure_closed')}</option>
+            <option value="fail_open">{t('secopt.failure_open')}</option>
+          </select>
+        </label>
+        {([['rescanSig', 'secopt.rescan_sig'], ['alerts', 'secopt.alerts'], ['retroNow', 'secopt.retro_now']] as const).map(([k, label]) => (
+          <label key={k} className="flex items-start gap-2">
+            <input type="checkbox" className="mt-1" data-testid={`secopt-${k}`} checked={v[k]} disabled={ro}
+              onChange={(e) => setDraft({ ...v, [k]: e.target.checked })} />
+            <span>{t(label)}</span>
+          </label>
+        ))}
+      </div>
+      <p className="text-xs text-mute" data-testid="secopt-unscanned">{t('secopt.unscanned', { count: cur.malware_unscanned_count })}</p>
       <p className="text-xs text-mute" data-testid="secopt-updated">
         {cur.updated_by && cur.updated_at ? t('seclocks.updated', { name: cur.updated_by.display_name, when: fmtDateTime(cur.updated_at, ar ? 'ar' : 'en') }) : t('secopt.never')}
       </p>
@@ -59,7 +90,13 @@ export function SecurityOptions() {
         : <button className="btn btn-accent" data-testid="secopt-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>}
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="secopt-dialog" title={t('secopt.title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
-          onSubmit={(reason) => set.mutate({ version: cur.version, malware_scan: v.scan, csp_enforce: v.csp, reason },
+          onSubmit={(reason) => set.mutate({ version: cur.version, malware_scan: v.scan, csp_enforce: v.csp, reason,
+            malware_host: v.host.trim(), malware_port: Number(v.port), malware_socket: v.socket.trim() || null,
+            malware_timeout_ms: Number(v.timeout), malware_failure_mode: v.failure,
+            malware_excluded_extensions: v.excludedExt.split(',').map((x) => x.trim().toLowerCase()).filter(Boolean),
+            malware_excluded_max_bytes: Number(v.excludedBytes), malware_retro_scan_batch: Number(v.retroBatch),
+            malware_rescan_on_signature_update: v.rescanSig, malware_signature_check_minutes: Number(v.sigMinutes),
+            malware_alerts_enabled: v.alerts, malware_retro_scan_now: v.retroNow },
             { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); } })}>
           <p className="text-sm text-mute" data-testid="secopt-confirm">
             {t('secopt.confirm', { scan: onWord(v.scan), csp: onWord(v.csp) })}
