@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# GSDN Workspace: point-in-time restore of GSDN Workspace database into a SCRATCH cluster (owner answer Q196; RTO 4 hours, owner-answers-2026-11-04.md).
+# Sham PMIS: point-in-time restore of Sham PMIS database into a SCRATCH cluster (owner answer Q196; RTO 4 hours, owner-answers-2026-11-04.md).
 # It never touches the live cluster: the data directory must be new or empty and outside DB_LIVE_PGDATA, and the port must be neither
 # 5432 nor the live PMIS port. The restored server runs on the given port, is verified, then stopped (unless --keep-running).
 #
@@ -11,7 +11,7 @@
 #   --verify-sql   a SQL file run on the restored database; its output is printed
 #   --keep-running leave the scratch server running for inspection (default: stop it after the checks)
 #
-# Example drill: sudo -u postgres /usr/local/lib/gsdn-pmis/db-restore.sh --pgdata /var/restore/pmis-pgdata --port 55433 \
+# Example drill: sudo -u postgres /usr/local/lib/sham/db-restore.sh --pgdata /var/restore/pmis-pgdata --port 55433 \
 #                  --target-time '2026-11-04 10:15:00+02' --verify-sql /root/verify.sql
 set -euo pipefail
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -53,7 +53,7 @@ esac
 case $LIVE in
   "$PGDATA"/*) echo "db-restore: $PGDATA contains the live data directory; refusing" >&2; exit 1 ;;
 esac
-if [[ $PORT == 5432 || $PORT == "$PMIS_DB_PORT" ]]; then
+if [[ $PORT == 5432 || $PORT == "$SHAM_DB_PORT" ]]; then
   echo "db-restore: port $PORT is the live port; choose another (for example 55433)" >&2
   exit 1
 fi
@@ -116,7 +116,7 @@ echo "db-restore: starting the scratch server on port $PORT"
   || { echo "db-restore: the scratch server did not start; last lines of $LOG:" >&2; tail -n 20 "$LOG" >&2 || true; exit 1; }
 
 STATUS=0
-db_verify() { psql -X -At -v ON_ERROR_STOP=1 -p "$PORT" -d "$PMIS_DB_NAME" "$@"; }
+db_verify() { psql -X -At -v ON_ERROR_STOP=1 -p "$PORT" -d "$SHAM_DB_NAME" "$@"; }
 # Read-only connections are accepted during recovery: wait until the target is reached and the server is promoted.
 for _ in $(seq 1 360); do
   [[ $(db_verify -c "SELECT NOT pg_is_in_recovery()" 2>/dev/null || echo f) == t ]] && break

@@ -11,10 +11,11 @@ import { parseIfMatch } from '../common/etag';
 import { ProblemException, problems } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { guardXlsx, normalizeSpreadsheetPrefixes } from '../templates/xlsx-guard';
+import { openWorkbook } from '../imports/import-runner';
+import { normalizeSpreadsheetPrefixes } from '../imports/xlsx-guard';
 import { readStructureSheet, StructureSheetError, STRUCTURE_SHEET, writeDifferences } from '../templates/structure-sheet';
-import { TPL_SHEET } from '../templates/templates.service';
-import type { UploadedFile } from '../templates/upload.interceptor';
+import { TPL_SHEET } from '../common/template-sheets';
+import type { UploadedFile } from '../imports/upload.interceptor';
 
 type Json = Record<string, unknown>;
 
@@ -95,21 +96,11 @@ export class StructureProposalsService {
     const body = parse(uploadBody, rawBody ?? {});
     if (!file || file.size === 0) throw problems.validation([{ path: '/file', code: 'required', message: 'Send the edited template as the form field "file".' }]);
     const ctx: Json = { file_name: file.originalname.slice(0, 200), size: file.size };
-    const guard = guardXlsx(file.originalname, file.buffer);
-    if (!guard.ok) return this.reject(auth, requestId, guard.reason ?? 'not_xlsx', guard.detail ?? 'The file is not accepted.', ctx);
-    let wb = new ExcelJS.Workbook();
-    try {
-      await wb.xlsx.load(file.buffer as unknown as ExcelJS.Buffer);
-    } catch {
-      const repacked = normalizeSpreadsheetPrefixes(file.buffer);
-      try {
-        if (!repacked || !guardXlsx(file.originalname, repacked).ok) throw new Error('unreadable');
-        wb = new ExcelJS.Workbook();
-        await wb.xlsx.load(repacked as unknown as ExcelJS.Buffer);
-      } catch {
-        return this.reject(auth, requestId, 'not_xlsx', 'The file could not be read as an Excel workbook.', ctx);
-      }
-    }
+    const wb = await openWorkbook(file, (code, detail) => this.reject(auth, requestId, code, detail, ctx), {
+      guardFallback: 'The file is not accepted.',
+      unreadable: 'The file could not be read as a spreadsheet workbook.',
+      repack: normalizeSpreadsheetPrefixes,
+    });
     const tpl = wb.worksheets.find((w) => w.name === TPL_SHEET);
     if (!tpl) return this.reject(auth, requestId, 'tpl_missing', 'This file is not a Workspace template: the hidden _tpl sheet is missing. Download the template from the system.', ctx);
     const kv = new Map<string, string>();
@@ -156,7 +147,7 @@ export class StructureProposalsService {
   async differences(id: string): Promise<{ buffer: Buffer; fileName: string }> {
     const p = (await this.get(id)) as unknown as { register_key: string; items: Parameters<typeof writeDifferences>[1] };
     const wb = new ExcelJS.Workbook();
-    wb.creator = 'GSDN Workspace';
+    wb.creator = 'Sham PMIS';
     writeDifferences(wb, p.items);
     return { buffer: Buffer.from((await wb.xlsx.writeBuffer()) as ArrayBuffer), fileName: `structure-differences-${p.register_key}.xlsx` };
   }
