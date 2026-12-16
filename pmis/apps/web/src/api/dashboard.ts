@@ -200,15 +200,6 @@ export const useDashboardEhsPtw = (enabled = true) =>
     retry: false,
     queryFn: () => api.get<DashboardEhsPtw>('/dashboard/ehs-ptw'),
   });
-/** Read only. The AI/Ask draft summary of one Permit to Work; it never approves. 404 outside the caller's permit_to_work regions. */
-export const useEhsPtwAiDraft = (recordId: string, enabled = true) =>
-  useQuery({
-    queryKey: ['ehs-ptw-ai-draft', recordId],
-    staleTime: 30_000,
-    enabled: enabled && !!recordId,
-    retry: false,
-    queryFn: () => api.get<EhsPtwAiDraft>(`/dashboard/ehs-ptw/ai-draft/${encodeURIComponent(recordId)}`),
-  });
 export function useDecideDelayPeriod(taskId: string) {
   const qc = useQueryClient();
   return useMutation({

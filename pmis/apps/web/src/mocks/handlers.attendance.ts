@@ -170,7 +170,7 @@ export const attendanceHandlers = [
   http.put(`${B}/admin/attendance/field-link/config`, async ({ request }) => {
     const g = guard(); if (g) return g;
     const b = (await request.json()) as Record<string, unknown>;
-    const { reason: _reason, ...field_link } = b;
+    const field_link = { ...b }; delete field_link.reason;
     return HttpResponse.json({ version: cfg.version + 1, field_link }, { headers: { ETag: `"${cfg.version + 1}"` } });
   }),
   http.get(`${B}/admin/attendance/distance-report`, ({ request }) => {

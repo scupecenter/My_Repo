@@ -23,16 +23,16 @@ export interface AttendanceFieldLinkConfig {
   distance_report_enabled: boolean; ai_draft_enabled: boolean;
 }
 export interface AttendanceFieldLinkConfigState { version: number; field_link: AttendanceFieldLinkConfig }
-export interface AttendanceFieldTaskOption {
+interface AttendanceFieldTaskOption {
   task_id: string; code: string; name_en: string; name_ar: string | null; state: string;
   planned_start: string | null; planned_date: string | null; due_date: string | null;
 }
-export interface AttendanceFieldPtwOption {
+interface AttendanceFieldPtwOption {
   record_id: string; entity_id: string; ptw_no: string | null; work_type: string | null;
   hazard_level: string | null; status: string | null; valid_from: string | null;
   valid_to: string | null; crew_size: string | null; team_ref: string | null;
 }
-export interface AttendanceFieldTeamOption {
+interface AttendanceFieldTeamOption {
   record_id: string; entity_id: string; team_name: string | null; team_type: string | null;
   contractor_name: string | null; team_status: string; team_lead_user: string | null;
 }
@@ -41,12 +41,12 @@ export interface AttendanceFieldOptions {
   tasks: AttendanceFieldTaskOption[]; permits_to_work: AttendanceFieldPtwOption[];
   contractor_teams: AttendanceFieldTeamOption[];
 }
-export interface AttendanceDistanceTotals {
+interface AttendanceDistanceTotals {
   punches: number; linked: number; unlinked: number; on_site: number; out_of_range: number;
   avg_distance_m: number | null; max_distance_m: number | null; avg_out_distance_m: number | null;
   team_people: number; ehs_photos: number; permits_to_work: number; contractor_teams: number; tasks: number;
 }
-export interface AttendanceDistanceGroup {
+interface AttendanceDistanceGroup {
   punches?: number; linked: number; out_of_range: number;
   avg_distance_m: number | null; max_distance_m: number | null; team_people: number; ehs_photos?: number;
 }
@@ -91,13 +91,6 @@ export const useClockInField = () => {
   const inv = useInvalidate();
   return useMutation<AttendanceEntry & { field_link: AttendanceFieldLink }, ApiError, AttendanceClockInFieldInput>({
     mutationFn: (body) => api.post('/me/attendance/clock-in-field', { body }),
-    onSettled: inv,
-  });
-};
-export const useLinkAttendanceField = () => {
-  const inv = useInvalidate();
-  return useMutation<AttendanceFieldLink, ApiError, { entryId: string; body: AttendanceFieldLinkInput }>({
-    mutationFn: ({ entryId, body }) => api.post(`/me/attendance/entries/${entryId}/field-link`, { body }),
     onSettled: inv,
   });
 };

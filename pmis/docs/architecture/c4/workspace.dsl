@@ -17,8 +17,8 @@ workspace "Telecom PMO over PMIS" "C4 model extracted statically from main 27513
 
         product = softwareSystem "Telecom PMO over PMIS" "One product: PMO governance over PMIS project/site execution; settings-driven; no mandatory programme layer" {
             web = container "Web App" "851 page files, 188 API client files, EN/AR RTL; Capacitor shell for Android/iOS" "React, TypeScript, Vite, Capacitor" {
-                webPages = component "Pages" "src/pages (851 files)" "React"
-                webApi = component "API Clients" "src/api (188 files) + generated schema.d.ts from OpenAPI" "TypeScript"
+                webPages = component "Pages" "src/pages (853 files)" "React"
+                webApi = component "API Clients" "src/api (189 files) + generated schema.d.ts from OpenAPI" "TypeScript"
                 webMocks = component "Mocks" "src/mocks (85 files) - dev/test only, must not ship as behaviour" "MSW"
             }
             connectMobile = container "Connect Mobile Library" "26 files: offline, sync, push, attendance, marketplace, ai-mobile; no PMO" "TypeScript" {
@@ -26,7 +26,7 @@ workspace "Telecom PMO over PMIS" "C4 model extracted statically from main 27513
                 cmPush = component "Push" "src/push.ts" "TypeScript"
                 cmMarket = component "Marketplace Client" "src/marketplace.ts - app file from own App Marketplace" "TypeScript"
             }
-            api = container "API" "253 controllers, 309 services, 123 module folders, 1 app.module.ts (521 imports)" "NestJS, TypeScript" {
+            api = container "API" "255 controllers, 310 services, 123 module folders, 1 app.module.ts (519 imports)" "NestJS, TypeScript" {
                 identity = component "Identity & Access" "auth, users, roles, permissions, matrix, security, delegations (auth 27, security 22 files)" "NestJS"
                 pmo = component "PMO Layer" "pmo, pmo-foundation, pmo-baseline, pmo-allocation, pmo-benefits, pmo-demand, pmo-wbs, pmo-wbs21, pmo14, pmo-reports, pmo-exports, pmo-features, pmo-governance, pmo-integration, pmo-path, pmo-risk, pmo-predictive, rollout-plan, sales-readiness, portfolios, portfolio-insight, board-pack" "NestJS"
                 pmisExec = component "PMIS Execution" "sites, site-master, workflow (17), registers (32), contractors, warehouse, qc, sla, schedules, templates, master-import (15)" "NestJS"

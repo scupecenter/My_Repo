@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   attendanceClockInFieldSchema,
@@ -60,8 +61,8 @@ describe('attendance field link settings body', () => {
 });
 
 describe('attendance field link migration 9957', () => {
-  const sql = readFileSync(new URL('../../db/sql/9957_attendance_field_link.sql', import.meta.url), 'utf8');
-  const mirror = readFileSync(new URL('../prisma/migrations/9957_attendance_field_link/migration.sql', import.meta.url), 'utf8');
+  const sql = readFileSync(join(__dirname, '..', '..', '..', 'db/sql/9957_attendance_field_link.sql'), 'utf8');
+  const mirror = readFileSync(join(__dirname, '..', 'prisma/migrations/9957_attendance_field_link/migration.sql'), 'utf8');
   it('is byte-identical to its prisma mirror and off by default', () => {
     expect(mirror).toBe(sql);
     expect(sql).toContain('"enabled": false');

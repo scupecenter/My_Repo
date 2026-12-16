@@ -4,7 +4,8 @@ import { z } from 'zod';
 import { mapDbError } from '../common/db-errors';
 import { ProblemException } from '../common/problem';
 import { parse } from '../common/zod';
-import { DbService } from '../db/db.service';
+import type { AuthContext } from '../auth/auth.types';
+import { DbCallService } from '../db/db-call.service';
 
 type Json = Record<string, unknown>;
 const clientActionId = z.string().regex(/^[A-Za-z0-9._:-]{8,128}$/);
@@ -81,12 +82,11 @@ export const attendanceFieldAskDraftSchema = z
  */
 @Injectable()
 export class AttendanceFieldLinkService {
-  constructor(private readonly db: DbService) {}
+  constructor(private readonly dbCall: DbCallService) {}
 
-  private async run<T>(sql: Prisma.Sql): Promise<T> {
+  private async run<T>(auth: AuthContext, sql: Prisma.Sql): Promise<T> {
     try {
-      const rows = await this.db.tx.$queryRaw<{ r: T }[]>(sql);
-      return rows[0]?.r as T;
+      return await this.dbCall.call<T>(auth, sql);
     } catch (e) {
       const msg = e instanceof Error ? e.message : '';
       if (/precondition_failed/.test(msg)) throw new ProblemException(412, 'precondition_failed', { detail: 'The settings changed since you read them. Reload and try again.' });
@@ -96,23 +96,23 @@ export class AttendanceFieldLinkService {
     }
   }
 
-  clockInField(raw: unknown): Promise<Json> {
+  clockInField(auth: AuthContext, raw: unknown): Promise<Json> {
     const b = parse(attendanceClockInFieldSchema, raw);
-    return this.run<Json>(Prisma.sql`SELECT attendance_clock_in_field(${b.site_id ?? null}::uuid, ${b.latitude}::numeric, ${b.longitude}::numeric, ${b.accuracy_m}::numeric, ${b.reason ?? null}::text, ${b.captured_at ?? null}::timestamptz, ${b.client_action_id ?? null}::text, ${b.task_id ?? null}::uuid, ${b.ptw_record_id ?? null}::uuid, ${b.team_record_id ?? null}::uuid, ${b.ehs_attachment_id ?? null}::uuid, ${b.team_count ?? null}::integer, ${b.team_member_user_ids ?? []}::uuid[], ${b.link_client_action_id ?? null}::text, ${b.source ?? 'mobile'}::text) AS r`);
+    return this.run<Json>(auth, Prisma.sql`SELECT attendance_clock_in_field(${b.site_id ?? null}::uuid, ${b.latitude}::numeric, ${b.longitude}::numeric, ${b.accuracy_m}::numeric, ${b.reason ?? null}::text, ${b.captured_at ?? null}::timestamptz, ${b.client_action_id ?? null}::text, ${b.task_id ?? null}::uuid, ${b.ptw_record_id ?? null}::uuid, ${b.team_record_id ?? null}::uuid, ${b.ehs_attachment_id ?? null}::uuid, ${b.team_count ?? null}::integer, ${b.team_member_user_ids ?? []}::uuid[], ${b.link_client_action_id ?? null}::text, ${b.source ?? 'mobile'}::text) AS r`);
   }
 
-  link(entryId: string, raw: unknown): Promise<Json> {
+  link(auth: AuthContext, entryId: string, raw: unknown): Promise<Json> {
     const b = parse(attendanceFieldLinkSchema, raw);
-    return this.run<Json>(Prisma.sql`SELECT attendance_field_link(${entryId}::uuid, ${b.task_id ?? null}::uuid, ${b.ptw_record_id ?? null}::uuid, ${b.team_record_id ?? null}::uuid, ${b.ehs_attachment_id ?? null}::uuid, ${b.team_count ?? null}::integer, ${b.team_member_user_ids ?? []}::uuid[], ${b.client_action_id ?? null}::text, ${b.source ?? 'online'}::text) AS r`);
+    return this.run<Json>(auth, Prisma.sql`SELECT attendance_field_link(${entryId}::uuid, ${b.task_id ?? null}::uuid, ${b.ptw_record_id ?? null}::uuid, ${b.team_record_id ?? null}::uuid, ${b.ehs_attachment_id ?? null}::uuid, ${b.team_count ?? null}::integer, ${b.team_member_user_ids ?? []}::uuid[], ${b.client_action_id ?? null}::text, ${b.source ?? 'online'}::text) AS r`);
   }
 
-  options(site: unknown): Promise<Json> {
+  options(auth: AuthContext, site: unknown): Promise<Json> {
     const s = parse(z.string().uuid(), site);
-    return this.run<Json>(Prisma.sql`SELECT attendance_field_options(${s}::uuid) AS r`);
+    return this.run<Json>(auth, Prisma.sql`SELECT attendance_field_options(${s}::uuid) AS r`);
   }
 
-  async distanceReportCsv(from: unknown, to: unknown, site: unknown): Promise<string> {
-    const rep = await this.distanceReport(from, to, site);
+  async distanceReportCsv(auth: AuthContext, from: unknown, to: unknown, site: unknown): Promise<string> {
+    const rep = await this.distanceReport(auth, from, to, site);
     const rows = (rep.rows ?? []) as Record<string, unknown>[];
     const esc = (v: unknown) => {
       const s = v === null || v === undefined ? '' : String(v);
@@ -126,28 +126,28 @@ export class AttendanceFieldLinkService {
     return '\uFEFF' + [head.join(','), ...lines].join('\r\n') + '\r\n';
   }
 
-  config(): Promise<Json> {
-    return this.run<Json>(Prisma.sql`SELECT attendance_field_link_config_get() AS r`);
+  config(auth: AuthContext): Promise<Json> {
+    return this.run<Json>(auth, Prisma.sql`SELECT attendance_field_link_config_get() AS r`);
   }
 
-  saveConfig(version: number | null, raw: unknown): Promise<Json> {
+  saveConfig(auth: AuthContext, version: number | null, raw: unknown): Promise<Json> {
     const { reason, ...cfg } = parse(attendanceFieldLinkConfigSchema, raw);
-    return this.run<Json>(Prisma.sql`SELECT attendance_field_link_config_set(${JSON.stringify(cfg)}::jsonb, ${version}::integer, ${reason}::text) AS r`);
+    return this.run<Json>(auth, Prisma.sql`SELECT attendance_field_link_config_set(${JSON.stringify(cfg)}::jsonb, ${version}::integer, ${reason}::text) AS r`);
   }
 
-  distanceReport(from: unknown, to: unknown, site: unknown): Promise<Json> {
+  distanceReport(auth: AuthContext, from: unknown, to: unknown, site: unknown): Promise<Json> {
     const f = parse(dateSchema, from);
     const t = parse(dateSchema, to);
     const s = site === undefined || site === '' ? null : parse(z.string().uuid(), site);
-    return this.run<Json>(Prisma.sql`SELECT attendance_distance_report(${f}::date, ${t}::date, ${s}::uuid) AS r`);
+    return this.run<Json>(auth, Prisma.sql`SELECT attendance_distance_report(${f}::date, ${t}::date, ${s}::uuid) AS r`);
   }
 
-  dashboard(): Promise<Json> {
-    return this.run<Json>(Prisma.sql`SELECT attendance_field_dashboard() AS r`);
+  dashboard(auth: AuthContext): Promise<Json> {
+    return this.run<Json>(auth, Prisma.sql`SELECT attendance_field_dashboard() AS r`);
   }
 
-  askDraft(raw: unknown): Promise<Json> {
+  askDraft(auth: AuthContext, raw: unknown): Promise<Json> {
     const b = parse(attendanceFieldAskDraftSchema, raw);
-    return this.run<Json>(Prisma.sql`SELECT attendance_field_ask_draft(${b.from}::date, ${b.to}::date) AS r`);
+    return this.run<Json>(auth, Prisma.sql`SELECT attendance_field_ask_draft(${b.from}::date, ${b.to}::date) AS r`);
   }
 }

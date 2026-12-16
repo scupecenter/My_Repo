@@ -7,7 +7,7 @@ import { Auth } from "../auth/decorators";
 import { mapDbError } from "../common/db-errors";
 import { ProblemException } from "../common/problem";
 import { parse, uuidSchema } from "../common/zod";
-import { DbService } from "../db/db.service";
+import { DbCallService } from "../db/db-call.service";
 
 const recordIdSchema = z.object({ record_id: uuidSchema }).strict();
 
@@ -41,7 +41,7 @@ function intersect(a: number[] | null, b: number[] | null): number[] | null {
 @Controller("dashboard/ehs-ptw")
 export class EhsPtwController {
   constructor(
-    private readonly db: DbService,
+    private readonly dbCall: DbCallService,
     private readonly access: AccessService,
   ) {}
 
@@ -61,10 +61,9 @@ export class EhsPtwController {
     const certOk = certRegions === null || certRegions.length > 0;
     const ppeOk = ppeRegions === null || ppeRegions.length > 0;
     try {
-      const r = await this.db.tx.$queryRaw<{ r: EhsPtwReading }[]>(
+      const d = await this.dbCall.call<EhsPtwReading>(auth,
         Prisma.sql`SELECT ehs_ptw_dashboard(${ptwOk ? ptwScope : []}::int[], ${certOk ? certScope : []}::int[], ${ppeOk ? ppeScope : []}::int[]) AS r`,
       );
-      const d = r[0]!.r;
       return {
         available: ptwOk || certOk || ppeOk,
         scope_regions: dash,
@@ -88,15 +87,14 @@ export class EhsPtwController {
   /** The AI/Ask draft summary of one Permit to Work. Needs permit_to_work.view; read only, never an approval. */
   @Get("ai-draft/:record_id")
   @Header("Cache-Control", "no-store")
-  async aiDraft(@Auth() _auth: AuthContext, @Param() raw: unknown) {
+  async aiDraft(@Auth() auth: AuthContext, @Param() raw: unknown) {
     const { record_id } = parse(recordIdSchema, raw);
     const regions = await this.access.requireRegions("permit_to_work", "view");
     let draft: Record<string, unknown> | null;
     try {
-      const r = await this.db.tx.$queryRaw<{ r: Record<string, unknown> | null }[]>(
+      draft = await this.dbCall.call<Record<string, unknown> | null>(auth,
         Prisma.sql`SELECT ehs_ptw_ai_draft(${record_id}::uuid, ${regions}::int[]) AS r`,
       );
-      draft = r[0]?.r ?? null;
     } catch (e) {
       const p = mapDbError(e);
       if (p) throw p;
