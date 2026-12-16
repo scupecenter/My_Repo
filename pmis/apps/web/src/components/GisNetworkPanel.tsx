@@ -21,7 +21,7 @@ export function GisNetworkPanel() {
   const q = useGisOverview(project || undefined);
   const [toggled, setToggled] = useState<Record<string, boolean>>({});
   const [route, setRoute] = useState<GisRoute | null>(null);
-  const [draft, setDraft] = useState<GisAiDraft | null>(null);
+  const [aiDraft, setAiDraft] = useState<GisAiDraft | null>(null);
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
   const [siteQ, setSiteQ] = useState('');
@@ -189,19 +189,19 @@ export function GisNetworkPanel() {
       {cfg.gis_ai_draft_enabled && (
         <div className="border-t border-line pt-3" data-testid="gis-ai">
           <button type="button" className="btn px-3 py-1 text-sm"
-            onClick={() => void gisAiDraft({ project_code: project || undefined, prompt: t('gis.ai_prompt') }).then(setDraft)}>
+            onClick={() => void gisAiDraft({ project_code: project || undefined, prompt: t('gis.ai_prompt') }).then(setAiDraft)}>
             {t('gis.ai_draft')}
           </button>
-          {draft && (
+          {aiDraft && (
             <div className="mt-2 text-sm">
-              <ul className="list-disc ps-5">{(draft.draft.findings ?? []).map((f) => <li key={f}>{f}</li>)}</ul>
+              <ul className="list-disc ps-5">{(aiDraft.draft.findings ?? []).map((f) => <li key={f}>{f}</li>)}</ul>
               <p className="text-mute">{t('gis.ai_draft_note')}</p>
               <div className="mt-1 flex gap-2">
                 <button type="button" className="btn px-2 py-0.5 text-xs"
-                  onClick={() => void gisAiDecide(draft.id, 'approved').then(setDraft)}>{t('gis.ai_approve')}</button>
+                  onClick={() => void gisAiDecide(aiDraft.id, 'approved').then(setAiDraft)}>{t('gis.ai_approve')}</button>
                 <button type="button" className="btn px-2 py-0.5 text-xs"
-                  onClick={() => void gisAiDecide(draft.id, 'rejected').then(setDraft)}>{t('gis.ai_reject')}</button>
-                <span>{t(`gis.ai_state.${draft.state}`)}</span>
+                  onClick={() => void gisAiDecide(aiDraft.id, 'rejected').then(setAiDraft)}>{t('gis.ai_reject')}</button>
+                <span>{t(`gis.ai_state.${aiDraft.state}`)}</span>
               </div>
             </div>
           )}

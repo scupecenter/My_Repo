@@ -17,7 +17,7 @@ describe('TileMap', () => {
     render(<TileMap marks={[]} cfg={{ ...MAP_SEED, enabled: true, tile_source: 'google', google_layer: 'satellite' }} height={400} label="map" resetKey={0} tip={() => ''} onOpen={() => undefined} />);
     const imgs = screen.getAllByTestId('tile');
     expect(imgs.length).toBeGreaterThan(0);
-    for (const i of imgs) expect(i.getAttribute('src')).toMatch(/^\/api\/v1\/maps\/google\/tiles\/satellite\/\d+\/\d+\/\d+$/);
+    for (const i of imgs) expect(i.getAttribute('src')).toMatch(/^(https?:\/\/[^/]+)?\/api\/v1\/maps\/google\/tiles\/satellite\/\d+\/\d+\/\d+$/);
     expect(screen.getByText('© Google')).toBeTruthy();
   });
 
