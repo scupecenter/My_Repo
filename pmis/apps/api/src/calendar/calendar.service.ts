@@ -13,7 +13,7 @@ import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { DATA_SHEET, TPL_SHEET } from '../templates/templates.service';
 import { type UploadedFile } from '../templates/upload.interceptor';
-import { guardXlsx } from '../templates/xlsx-guard';
+import { guardXlsx } from '../imports/xlsx-guard';
 
 /** 0145: the columns of TPL-HOLIDAYS, in order (tpl_holidays_columns). */
 const HOLIDAY_KEYS = ['date', 'name_en', 'name_ar', 'kind', 'tentative', 'note'] as const;

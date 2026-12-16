@@ -10,7 +10,7 @@ import { DbService } from '../db/db.service';
 import { AccessService } from '../access/access.service';
 import { exifWallToInstant, readExifDate } from '../documents/exif';
 import { StorageService } from '../documents/storage.service';
-import { GeoCfg, readMediaGeo } from './geo';
+import { GeoCfg, readMediaGeo } from '../common/geo';
 
 /**
  * The location and the media kind of an image (Media geotag, contract 0.15.539, migration 0477). The point is read from the file when it is uploaded

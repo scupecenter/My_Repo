@@ -11,7 +11,7 @@ import {
   passwordPolicyErrors,
 } from "../auth/password.policy";
 import { RateLimiter } from "../auth/rate-limiter";
-import { loginLimits } from "../ops/ops-limits";
+import { loginLimits } from "../common/ops-limits";
 import { StepUpService } from "../auth/step-up.service";
 import {
   decodeTypedCursor,

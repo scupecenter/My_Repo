@@ -14,7 +14,7 @@ import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { attachmentHeader, safePart } from '../documents/naming';
 import { StorageService, newObjectKey } from '../documents/storage.service';
-import { applyContext } from '../logs/context';
+import { applyContext } from '../common/context';
 import { MediaService, type MediaRow } from './media.service';
 
 const body = z.object({

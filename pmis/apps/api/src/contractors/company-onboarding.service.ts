@@ -12,7 +12,7 @@ import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { DATA_SHEET, TPL_SHEET } from '../templates/templates.service';
 import { type UploadedFile } from '../templates/upload.interceptor';
-import { guardXlsx } from '../templates/xlsx-guard';
+import { guardXlsx } from '../imports/xlsx-guard';
 
 type Json = Record<string, unknown>;
 const text = (n: number) => z.string().trim().max(n);
