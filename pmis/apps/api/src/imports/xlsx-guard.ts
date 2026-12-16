@@ -1,4 +1,5 @@
-import { readEnvWithFallback } from '../common/env-fallback';
+import { readEnvWithFallback } from '../config/env-fallback';
+import { excelSecuritySettings, type ExcelSecuritySettings } from './excel-security';
 import { inflateRawSync } from 'node:zlib';
 import { strFromU8, strToU8, zipSync } from 'fflate';
 
@@ -7,7 +8,12 @@ import { strFromU8, strToU8, zipSync } from 'fflate';
  * it must be a plain OOXML workbook (.xlsx), never a macro-enabled one (.xlsm, a renamed file with a VBA project), and it must not expand to
  * an unreasonable size (zip bomb). The zip directory is read by hand, so a hostile file never reaches the parser first.
  */
-type GuardReject = 'not_xlsx' | 'macros_not_allowed' | 'size_or_rows_exceeded';
+export type GuardReject = 'not_xlsx' | 'macros_not_allowed' | 'size_or_rows_exceeded';
+
+/** The limits one guard run enforces; defaults are the Excel security settings (item 8). */
+export type GuardLimits = Partial<Pick<ExcelSecuritySettings,
+  'max_file_bytes' | 'max_uncompressed_bytes' | 'max_entries' | 'max_sheets' |
+  'max_rows_per_sheet' | 'max_columns_per_sheet' | 'max_cell_chars' | 'max_cells_total'>>;
 
 export interface GuardResult {
   ok: boolean;
@@ -26,14 +32,15 @@ interface Entry {
 const MAX_ENTRIES = 500;
 /** The default budget of the unzipped workbook; SHAM_IMPORT_MAX_UNCOMPRESSED_BYTES (set by the installer from the server's env file) can raise it. */
 export const MAX_UNCOMPRESSED_BYTES = 40 * 1024 * 1024;
-export const maxUncompressedBytes = (): number => {
+export const maxUncompressedBytes = (setting?: number): number => {
   const raw = readEnvWithFallback('SHAM_IMPORT_MAX_UNCOMPRESSED_BYTES', 'PMIS_IMPORT_MAX_UNCOMPRESSED_BYTES');
   const v = raw === undefined ? Number.NaN : Number(raw);
-  return Number.isFinite(v) && v > 0 ? Math.floor(v) : MAX_UNCOMPRESSED_BYTES;
+  if (Number.isFinite(v) && v > 0) return Math.floor(v);
+  return setting !== undefined && setting > 0 ? Math.floor(setting) : MAX_UNCOMPRESSED_BYTES;
 };
 const MAX_RATIO = 200;
 
-function readDirectory(buf: Buffer): Entry[] | null {
+function readDirectory(buf: Buffer, maxEntries: number = MAX_ENTRIES): Entry[] | null {
   if (buf.length < 22 || buf.readUInt32LE(0) !== 0x04034b50) return null;
   let eocd = -1;
   for (let i = buf.length - 22; i >= Math.max(0, buf.length - 22 - 65535); i--) {
@@ -50,7 +57,7 @@ function readDirectory(buf: Buffer): Entry[] | null {
   const dirSize = buf.readUInt32LE(eocd + 12);
   const dirOffset = buf.readUInt32LE(eocd + 16);
   if (count === 0xffff || dirOffset === 0xffffffff || dirSize === 0xffffffff) return null; // zip64: not produced by Excel for a data template
-  if (count > MAX_ENTRIES || dirOffset + dirSize > buf.length) return null;
+  if (count > maxEntries || dirOffset + dirSize > buf.length) return null;
   const out: Entry[] = [];
   let p = dirOffset;
   for (let i = 0; i < count; i++) {
@@ -98,16 +105,22 @@ function realSize(buf: Buffer, e: Entry, budget: number): number | 'too_big' {
 /** Anything in the package that can run or pull code or data from outside. */
 const FORBIDDEN_PARTS = [/vbaproject/i, /^xl\/macrosheets\//i, /^xl\/dialogsheets\//i, /^xl\/activex\//i, /^xl\/embeddings\//i, /^xl\/externallinks\//i, /^xl\/ctrlprops\//i, /^xl\/vbaprojectsignature/i];
 
-export function guardXlsx(fileName: string, buf: Buffer): GuardResult {
+export function guardXlsx(fileName: string, buf: Buffer, limits: GuardLimits = {}): GuardResult {
+  const cfg = { ...excelSecuritySettings(), ...limits };
   const lower = fileName.toLowerCase();
   if (lower.endsWith('.xlsm') || lower.endsWith('.xlsb') || lower.endsWith('.xls') || lower.endsWith('.xltm')) {
     return { ok: false, reason: 'macros_not_allowed', detail: 'Only plain .xlsx workbooks made from Sham PMIS template are accepted (no macros, no .xls, .xlsb or .xlsm).' };
   }
   if (!lower.endsWith('.xlsx')) return { ok: false, reason: 'not_xlsx', detail: 'The file must be an .xlsx workbook.' };
-  const entries = readDirectory(buf);
+  if (buf.length > cfg.max_file_bytes && limits.max_file_bytes !== undefined) {
+    return { ok: false, reason: 'size_or_rows_exceeded', detail: 'The workbook file is larger than the limit in Settings > Data > Imports > Excel security.' };
+  }
+  const entries = readDirectory(buf, cfg.max_entries);
   if (!entries) return { ok: false, reason: 'not_xlsx', detail: 'The file is not a valid .xlsx workbook.' };
+  const partCheck = checkParts(entries, cfg);
+  if (partCheck) return partCheck;
   let total = 0;
-  const budget = maxUncompressedBytes();
+  const budget = maxUncompressedBytes(limits.max_uncompressed_bytes ?? cfg.max_uncompressed_bytes);
   for (const e of entries) {
     total += e.size;
     if (total > budget || (e.size > 1024 * 1024 && e.compressed > 0 && e.size / e.compressed > MAX_RATIO)) {
@@ -126,6 +139,8 @@ export function guardXlsx(fileName: string, buf: Buffer): GuardResult {
   if (exceedsXmlBounds(buf, entries)) {
     return { ok: false, reason: 'size_or_rows_exceeded', detail: 'The workbook declares rows, columns or ranges beyond the limits of a spreadsheet.' };
   }
+  const xmlCheck = checkXmlParts(buf, entries, cfg);
+  if (xmlCheck) return xmlCheck;
   const ct = entries.find((e) => e.name === '[Content_Types].xml');
   const text = ct ? readSmall(buf, ct) : null;
   if (text !== null && /macroEnabled|vbaProject|ms-office\.vbaProject/i.test(text)) {
@@ -175,6 +190,149 @@ function exceedsXmlBounds(buf: Buffer, entries: Entry[]): boolean {
     }
   }
   return false;
+}
+
+
+/**
+ * Item 5 (Ahmed 2026-12-16): an allowlist of OOXML parts, not a denylist. Anything not named here —
+ * macros, ActiveX, embeddings, external links, connections, query tables, pivot caches, custom XML,
+ * printer binaries, unknown parts — is refused before any parser sees the package. Duplicate part
+ * names (case-insensitive, the way OOXML readers resolve them), path traversal, absolute paths and
+ * backslash separators are refused too: two readers must never disagree about which part is which.
+ */
+const ALLOWED_PARTS: RegExp[] = [
+  /^\[Content_Types\]\.xml$/,
+  /^_rels\/\.rels$/,
+  /^docProps\/(core|app|custom)\.xml$/,
+  /^xl\/workbook\.xml$/,
+  /^xl\/_rels\/workbook\.xml\.rels$/,
+  /^xl\/worksheets\/sheet\d+\.xml$/,
+  /^xl\/worksheets\/_rels\/sheet\d+\.xml\.rels$/,
+  /^xl\/sharedStrings\.xml$/,
+  /^xl\/styles\.xml$/,
+  /^xl\/theme\/theme\d+\.xml$/,
+  /^xl\/drawings\/drawing\d+\.xml$/,
+  /^xl\/drawings\/_rels\/drawing\d+\.xml\.rels$/,
+  /^xl\/charts\/chart\d+\.xml$/,
+  /^xl\/charts\/_rels\/chart\d+\.xml\.rels$/,
+  /^xl\/media\/image\d+\.(png|jpe?g|gif|bmp)$/i,
+  /^xl\/tables\/table\d+\.xml$/,
+  /^xl\/comments\d+\.xml$/,
+  /^xl\/threadedComments\/threadedComment\d+\.xml$/,
+  /^xl\/persons\/person\.xml$/,
+  /^xl\/calcChain\.xml$/,
+  /^xl\/metadata\.xml$/,
+  /^xl\/sheetMetadata\.xml$/,
+  /^xl\/slicers\/slicer\d+\.xml$/,
+  /^xl\/slicerCaches\/slicerCache\d+\.xml$/,
+  /^xl\/timelines\/timeline\d+\.xml$/,
+  /^xl\/timelineCaches\/timelineCache\d+\.xml$/,
+];
+
+function checkParts(entries: Entry[], cfg: ExcelSecuritySettings): GuardResult | null {
+  const seen = new Set<string>();
+  let sheets = 0;
+  for (const e of entries) {
+    const name = e.name;
+    if (!name || name.includes('\0') || name.includes('\\') || name.startsWith('/') || /^[A-Za-z]:/.test(name)
+      || name.split('/').some((seg) => seg === '..' || seg === '.')) {
+      return { ok: false, reason: 'not_xlsx', detail: 'The workbook package contains an unsafe part path.' };
+    }
+    const key = name.toLowerCase();
+    if (seen.has(key)) {
+      return { ok: false, reason: 'not_xlsx', detail: 'The workbook package contains a duplicate part, which is not accepted.' };
+    }
+    seen.add(key);
+    if (FORBIDDEN_PARTS.some((re) => re.test(name))) {
+      return { ok: false, reason: 'macros_not_allowed', detail: 'The workbook contains macros, embedded objects or external links, which are not accepted.' };
+    }
+    if (name.endsWith('/')) continue; // a directory entry (ExcelJS writes them); it carries no part
+    if (!ALLOWED_PARTS.some((re) => re.test(name))) {
+      return { ok: false, reason: 'not_xlsx', detail: `The workbook contains a part that is not allowed in an uploaded spreadsheet (${name.slice(0, 80)}). Save it as a plain .xlsx with values only.` };
+    }
+    if (/^xl\/worksheets\/sheet\d+\.xml$/.test(name)) sheets += 1;
+  }
+  if (sheets > cfg.max_sheets) {
+    return { ok: false, reason: 'size_or_rows_exceeded', detail: `The workbook has more than ${cfg.max_sheets} sheets (Settings > Data > Imports > Excel security).` };
+  }
+  return null;
+}
+
+/** Content types an uploaded workbook may declare; macro/OLE/ActiveX/external types are refused by name. */
+const FORBIDDEN_CONTENT_TYPE = /macroEnabled|vbaProject|activeX|oleObject|externalLink|connections|queryTable|pivotCache|customXml/i;
+
+/**
+ * XXE and external-reference refusal plus the sheet/row/column/cell limits, on the raw XML of every
+ * part before a parser expands it: no DOCTYPE or ENTITY declarations, no stylesheet processing
+ * instructions, no external relationship targets except ordinary hyperlinks, and the declared
+ * dimensions, row/column numbers, cell count and cell text length stay inside the settings limits.
+ */
+function checkXmlParts(buf: Buffer, entries: Entry[], cfg: ExcelSecuritySettings): GuardResult | null {
+  let cellsTotal = 0;
+  for (const e of entries) {
+    if (!e.name.endsWith('.xml') && !e.name.endsWith('.rels')) continue;
+    const data = entryBytes(buf, e);
+    if (data === null) return { ok: false, reason: 'not_xlsx', detail: 'The file is not a valid .xlsx workbook.' };
+    const xml = strFromU8(data);
+    if (/<!DOCTYPE|<!ENTITY|<!\[CDATA\[[\s\S]*?<!ENTITY/i.test(xml) || /<\?xml-stylesheet/i.test(xml)) {
+      return { ok: false, reason: 'not_xlsx', detail: 'The workbook XML declares a document type or entity, which is not accepted.' };
+    }
+    if (e.name === '[Content_Types].xml' && FORBIDDEN_CONTENT_TYPE.test(xml)) {
+      return { ok: false, reason: 'macros_not_allowed', detail: 'The workbook declares macros, embedded objects or external links, which are not accepted.' };
+    }
+    if (e.name.endsWith('.rels')) {
+      for (const m of xml.matchAll(/<Relationship\b[^>]*>/g)) {
+        const tag = m[0];
+        if (!/TargetMode="External"/i.test(tag)) continue;
+        const type = /Type="([^"]*)"/.exec(tag)?.[1] ?? '';
+        const target = /Target="([^"]*)"/.exec(tag)?.[1] ?? '';
+        const isHyperlink = /\/hyperlink$/i.test(type) && /^(https?:|mailto:)/i.test(target);
+        if (!isHyperlink) {
+          return { ok: false, reason: 'macros_not_allowed', detail: 'The workbook links to something outside itself, which is not accepted.' };
+        }
+      }
+    }
+    if (e.name === 'xl/workbook.xml') {
+      const declared = [...xml.matchAll(/<(?:[A-Za-z_][\w.-]*:)?sheet\b/g)].length;
+      if (declared > cfg.max_sheets) {
+        return { ok: false, reason: 'size_or_rows_exceeded', detail: `The workbook declares more than ${cfg.max_sheets} sheets (Settings > Data > Imports > Excel security).` };
+      }
+    }
+    if (/^xl\/worksheets\/sheet\d+\.xml$/.test(e.name)) {
+      let rows = 0;
+      for (const m of xml.matchAll(/<(?:[A-Za-z_][\w.-]*:)?row\b[^>]*\br="(\d+)"/g)) {
+        rows += 1;
+        if (Number(m[1]) > cfg.max_rows_per_sheet) {
+          return { ok: false, reason: 'size_or_rows_exceeded', detail: `A sheet declares a row beyond the limit of ${cfg.max_rows_per_sheet} rows (Settings > Data > Imports > Excel security).` };
+        }
+      }
+      if (rows > cfg.max_rows_per_sheet) {
+        return { ok: false, reason: 'size_or_rows_exceeded', detail: `A sheet has more than ${cfg.max_rows_per_sheet} rows (Settings > Data > Imports > Excel security).` };
+      }
+      for (const m of xml.matchAll(/<(?:[A-Za-z_][\w.-]*:)?c\b[^>]*\br="\$?([A-Za-z]{1,3})\$?\d+"/g)) {
+        cellsTotal += 1;
+        if (columnNumber(m[1]!) > cfg.max_columns_per_sheet) {
+          return { ok: false, reason: 'size_or_rows_exceeded', detail: `A sheet declares a column beyond the limit of ${cfg.max_columns_per_sheet} columns (Settings > Data > Imports > Excel security).` };
+        }
+        if (cellsTotal > cfg.max_cells_total) {
+          return { ok: false, reason: 'size_or_rows_exceeded', detail: `The workbook has more than ${cfg.max_cells_total} cells (Settings > Data > Imports > Excel security).` };
+        }
+      }
+      for (const m of xml.matchAll(/<(?:[A-Za-z_][\w.-]*:)?(?:v|t)\b[^>]*>([^<]*)</g)) {
+        if (m[1]!.length > cfg.max_cell_chars) {
+          return { ok: false, reason: 'size_or_rows_exceeded', detail: `A cell holds more than ${cfg.max_cell_chars} characters (Settings > Data > Imports > Excel security).` };
+        }
+      }
+    }
+    if (e.name === 'xl/sharedStrings.xml') {
+      for (const m of xml.matchAll(/<(?:[A-Za-z_][\w.-]*:)?t\b[^>]*>([^<]*)</g)) {
+        if (m[1]!.length > cfg.max_cell_chars) {
+          return { ok: false, reason: 'size_or_rows_exceeded', detail: `A cell holds more than ${cfg.max_cell_chars} characters (Settings > Data > Imports > Excel security).` };
+        }
+      }
+    }
+  }
+  return null;
 }
 
 /**

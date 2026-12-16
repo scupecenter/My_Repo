@@ -1,0 +1,131 @@
+import { deflateRawSync } from 'node:zlib';
+import ExcelJS from 'exceljs';
+import { describe, expect, it } from 'vitest';
+import { guardXlsx } from '../src/imports/xlsx-guard';
+import { EXCEL_SECURITY_DEFAULTS, normalizeExcelSecurity } from '../src/imports/excel-security';
+
+/** A minimal zip whose entries can repeat or carry hostile names, to test the guard without a real workbook. */
+function zip(entries: { name: string; data: Buffer }[]): Buffer {
+  const locals: Buffer[] = [];
+  const centrals: Buffer[] = [];
+  let offset = 0;
+  for (const e of entries) {
+    const comp = deflateRawSync(e.data);
+    const name = Buffer.from(e.name, 'utf8');
+    const lh = Buffer.alloc(30);
+    lh.writeUInt32LE(0x04034b50, 0); lh.writeUInt16LE(20, 4); lh.writeUInt16LE(8, 8);
+    lh.writeUInt32LE(comp.length, 18); lh.writeUInt32LE(e.data.length, 22); lh.writeUInt16LE(name.length, 26);
+    const ch = Buffer.alloc(46);
+    ch.writeUInt32LE(0x02014b50, 0); ch.writeUInt16LE(20, 4); ch.writeUInt16LE(20, 6); ch.writeUInt16LE(8, 10);
+    ch.writeUInt32LE(comp.length, 20); ch.writeUInt32LE(e.data.length, 24); ch.writeUInt16LE(name.length, 28); ch.writeUInt32LE(offset, 42);
+    locals.push(lh, name, comp);
+    centrals.push(ch, name);
+    offset += 30 + name.length + comp.length;
+  }
+  const dir = Buffer.concat(centrals);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(entries.length, 8); end.writeUInt16LE(entries.length, 10);
+  end.writeUInt32LE(dir.length, 12); end.writeUInt32LE(offset, 16);
+  return Buffer.concat([...locals, dir, end]);
+}
+
+const base = [
+  { name: '[Content_Types].xml', data: Buffer.from('<Types/>') },
+  { name: 'xl/workbook.xml', data: Buffer.from('<workbook><sheets><sheet name="Data" sheetId="1"/></sheets></workbook>') },
+  { name: 'xl/worksheets/sheet1.xml', data: Buffer.from('<worksheet><sheetData><row r="1"><c r="A1"><v>1</v></c></row></sheetData></worksheet>') },
+];
+
+describe('excel security settings (item 8 defaults and bounds)', () => {
+  it('defaults keep the existing 5 MiB / 40 MiB budgets and the worker and scan on', () => {
+    expect(EXCEL_SECURITY_DEFAULTS.max_file_bytes).toBe(5 * 1024 * 1024);
+    expect(EXCEL_SECURITY_DEFAULTS.max_uncompressed_bytes).toBe(40 * 1024 * 1024);
+    expect(EXCEL_SECURITY_DEFAULTS.worker_enabled).toBe(true);
+    expect(EXCEL_SECURITY_DEFAULTS.virus_scan_required).toBe(true);
+    expect(EXCEL_SECURITY_DEFAULTS.scan_failure).toBe('fail_closed');
+  });
+
+  it('normalising clamps out-of-bound values and drops unknown keys', () => {
+    const s = normalizeExcelSecurity({ max_sheets: 99999, worker_memory_mb: 1, rate_limit_per_minute: -5, nope: true });
+    expect(s.max_sheets).toBe(512);
+    expect(s.worker_memory_mb).toBe(64);
+    expect(s.rate_limit_per_minute).toBe(0);
+    expect(normalizeExcelSecurity(null)).toEqual(EXCEL_SECURITY_DEFAULTS);
+  });
+});
+
+describe('xlsx guard allowlist, XXE, duplicates and limits (item 5)', () => {
+  it('accepts an allowlisted package', () => {
+    expect(guardXlsx('a.xlsx', zip(base))).toEqual({ ok: true });
+  });
+
+  it('refuses a part that is not on the allowlist', () => {
+    const pkg = zip([...base, { name: 'xl/connections.xml', data: Buffer.from('<connections/>') }]);
+    expect(guardXlsx('a.xlsx', pkg)).toMatchObject({ ok: false, reason: 'not_xlsx' });
+    const ole = zip([...base, { name: 'xl/embeddings/oleObject1.bin', data: Buffer.from('x') }]);
+    expect(guardXlsx('a.xlsx', ole)).toMatchObject({ ok: false, reason: 'macros_not_allowed' });
+  });
+
+  it('refuses duplicate parts, including case variants, and traversal paths', () => {
+    const dup = zip([...base, { name: 'xl/workbook.xml', data: Buffer.from('<workbook/>') }]);
+    expect(guardXlsx('a.xlsx', dup).ok).toBe(false);
+    const dupCase = zip([...base, { name: 'XL/Workbook.xml', data: Buffer.from('<workbook/>') }]);
+    expect(guardXlsx('a.xlsx', dupCase).ok).toBe(false);
+    const trav = zip([...base, { name: '../evil.xml', data: Buffer.from('<x/>') }]);
+    expect(guardXlsx('a.xlsx', trav).ok).toBe(false);
+  });
+
+  it('refuses XXE declarations and stylesheet instructions in any XML part', () => {
+    const xxe = zip([
+      base[0]!,
+      { name: 'xl/workbook.xml', data: Buffer.from('<?xml version="1.0"?><!DOCTYPE workbook [<!ENTITY x SYSTEM "file:///etc/passwd">]><workbook/>') },
+    ]);
+    expect(guardXlsx('a.xlsx', xxe)).toMatchObject({ ok: false, reason: 'not_xlsx' });
+    const xsl = zip([
+      base[0]!,
+      { name: 'xl/workbook.xml', data: Buffer.from('<?xml-stylesheet type="text/xsl" href="http://evil/x.xsl"?><workbook/>') },
+    ]);
+    expect(guardXlsx('a.xlsx', xsl).ok).toBe(false);
+  });
+
+  it('refuses external relationships except ordinary hyperlinks', () => {
+    const rels = (type: string, target: string) => ({
+      name: 'xl/worksheets/_rels/sheet1.xml.rels',
+      data: Buffer.from(`<Relationships><Relationship Id="r1" Type="${type}" Target="${target}" TargetMode="External"/></Relationships>`),
+    });
+    const fileLink = zip([...base, rels('http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink', 'file:///etc/passwd')]);
+    expect(guardXlsx('a.xlsx', fileLink)).toMatchObject({ ok: false, reason: 'macros_not_allowed' });
+    const webLink = zip([...base, rels('http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink', 'https://example.com')]);
+    expect(guardXlsx('a.xlsx', webLink)).toEqual({ ok: true });
+    const extBook = zip([...base, rels('http://schemas.openxmlformats.org/officeDocument/2006/relationships/externalLink', 'https://example.com/b.xlsx')]);
+    expect(guardXlsx('a.xlsx', extBook).ok).toBe(false);
+  });
+
+  it('enforces sheet, row, column, cell-text and file-size limits from the settings', () => {
+    const manySheets = zip([
+      base[0]!,
+      { name: 'xl/workbook.xml', data: Buffer.from(`<workbook><sheets>${'<sheet/>'.repeat(5)}</sheets></workbook>`) },
+    ]);
+    expect(guardXlsx('a.xlsx', manySheets, { max_sheets: 3 })).toMatchObject({ ok: false, reason: 'size_or_rows_exceeded' });
+    const farRow = zip([base[0]!, base[1]!, { name: 'xl/worksheets/sheet1.xml', data: Buffer.from('<worksheet><sheetData><row r="9999"/></sheetData></worksheet>') }]);
+    expect(guardXlsx('a.xlsx', farRow, { max_rows_per_sheet: 100 })).toMatchObject({ ok: false, reason: 'size_or_rows_exceeded' });
+    const farCol = zip([base[0]!, base[1]!, { name: 'xl/worksheets/sheet1.xml', data: Buffer.from('<worksheet><sheetData><row r="1"><c r="ZZ1"><v>1</v></c></row></sheetData></worksheet>') }]);
+    expect(guardXlsx('a.xlsx', farCol, { max_columns_per_sheet: 26 })).toMatchObject({ ok: false, reason: 'size_or_rows_exceeded' });
+    const longCell = zip([base[0]!, base[1]!, { name: 'xl/worksheets/sheet1.xml', data: Buffer.from(`<worksheet><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>${'x'.repeat(500)}</t></is></c></row></sheetData></worksheet>`) }]);
+    expect(guardXlsx('a.xlsx', longCell, { max_cell_chars: 100 })).toMatchObject({ ok: false, reason: 'size_or_rows_exceeded' });
+    expect(guardXlsx('a.xlsx', zip(base), { max_file_bytes: 10 })).toMatchObject({ ok: false, reason: 'size_or_rows_exceeded' });
+    expect(guardXlsx('a.xlsx', zip(base), { max_entries: 2 })).toMatchObject({ ok: false, reason: 'not_xlsx' });
+  });
+});
+
+describe('a real ExcelJS-issued workbook', () => {
+  it('passes the allowlist (directory entries included)', async () => {
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet('Data');
+    ws.getCell('A1').value = 'Site ID';
+    ws.getCell('A2').value = 'XX001';
+    const tpl = wb.addWorksheet('_tpl');
+    tpl.getCell('A1').value = 'template_id';
+    tpl.state = 'veryHidden';
+    expect(guardXlsx('t.xlsx', Buffer.from(await wb.xlsx.writeBuffer()))).toEqual({ ok: true });
+  });
+});
