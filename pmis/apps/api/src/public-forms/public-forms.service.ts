@@ -11,7 +11,7 @@ import { parseIfMatch } from '../common/etag';
 import { problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { applyContext, jobContext } from '../logs/context';
+import { applyContext, jobContext } from '../common/context';
 
 /**
  * I-5 (migration 4243): public intake forms. The public side (no session) is two calls: read a form by its token, submit to it. Both are limited per address
