@@ -1,6 +1,6 @@
 # N-139: native mobile app, spec and decision options
 
-Status: spec and plan only. Docs only; no code, no migration, no table, no permission or setting change. The build of the app itself stays held (HOLD-MOBILE-APP, end-deferred). Gap study feature 14 of 15, row N-139.
+Status: decisions 1 and 6 made (owner, 2026-12-11); the Capacitor setup is built (native Android + iOS projects, Marketplace listing). Decisions 2-5, 7, 8 remain open. Gap study feature 14 of 15, row N-139.
 
 ## Problem
 
@@ -23,6 +23,13 @@ The gap study asks for a mobile app. Today there is no recorded decision on what
 
 **C. Staged: PWA now, native later only if a recorded need forces it.** The MB-02/03/04 chain and the field PWA are already built for this path; `qc.require_in_app_camera` stays OFF (false) until the app is live. Risk: the flip to camera-only enforcement waits on the native app, so proof-photo strictness waits too.
 
+## Decisions made (owner, 2026-12-11)
+
+1. **Approach: Capacitor (a PWA grown into native).** The existing React web app / PWA code is reused as-is (no rewrite); one codebase produces two native apps: Android (APK/AAB) and iOS (IPA). This settles decision 1 as the Capacitor path (option A grown into native).
+6. **Distribution: downloadable file only from the system's own App Marketplace.** Android installs from the downloaded APK file directly; the iOS IPA is the unsigned build file (an APK does not work on iPhone). Both app files are listed in the in-system App Marketplace (Marketplace release records, card keys `mobile:connect-mobile-android` and `mobile:connect-mobile-ios`) and distributed nowhere else.
+
+Decisions 2-5, 7, 8 remain open and are not changed by the Capacitor setup: no `bearerAuth` enablement, no `qc.require_in_app_camera` flip, no push-event changes, no HSE / clock-in scope change.
+
 ## Decisions needed (owner)
 
 1. A, B or C above.
@@ -30,7 +37,7 @@ The gap study asks for a mobile app. Today there is no recorded decision on what
 3. Auth: enable the `bearerAuth` API scope for a public client, or keep the session backend-for-frontend only.
 4. Push notifications: which events, if any (task assigned, approval waiting), and the channel.
 5. Do HSE incidents and clock-in stay deferred to the app, or move to the web.
-6. Distribution for a native app: internal sideload or device management, or the public stores.
+6. Distribution for a native app: settled by decision 6 above (downloadable file only from the system's own App Marketplace).
 7. When `qc.require_in_app_camera` (migration 8034, #2933) may be turned ON (MB-04 enforcement depends on the app existing).
 8. Offline scope beyond the field mode's current three actions.
 
