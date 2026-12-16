@@ -566,7 +566,7 @@ const finReaders: { enabled: boolean; role_codes: string[]; version: number; upd
 const financeReadersView = () => ({ ...finReaders, roles: FIN_ROLES, can_edit: isAdmin() });
 // 0920: the product name (setting ui.product_name): the default until an admin edits it
 const DEFAULT_PRODUCT_NAME = DEFAULT_DISPLAY_NAME;
-const productName = { name: DEFAULT_PRODUCT_NAME, version: 1 };
+const productName: { name: string; version: number } = { name: DEFAULT_PRODUCT_NAME, version: 1 };
 const productNameView = () => ({ name: productName.name, is_default: productName.name === DEFAULT_PRODUCT_NAME, version: productName.version });
 const identityView = () => ({ ...identity(), brands: [...BRANDS], can_edit: isAdmin() });
 // 10860: Client Setup (client branding + trial period), off by default, in-memory like the product name above.
