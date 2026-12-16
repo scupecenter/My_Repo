@@ -66,7 +66,7 @@ export interface ImportRunDeps { db: { tx: Tx }; syslog: Pick<SyslogService, 'wr
 export interface ImportRunInput<Ctx> { file: UploadedFile | undefined; userId: string; requestId: string | undefined; ctx: Ctx }
 export interface ImportRunResult<Out> { out: Out; templateId: string; version: number; fileName: string; counts: { rows: number; create: number; update: number; unchanged: number } }
 
-const cellText = (cell: ExcelCell, dates: boolean): string => {
+export const cellText = (cell: ExcelCell, dates: boolean): string => {
   const v = cell.value;
   // A formula or error cell reads as empty: its cached value is never used (EXCEL-ROOT-03), so a
   // profile row carrying one is refused by its own validation, never applied from the cache.
@@ -258,7 +258,7 @@ export async function runTemplateImport<Row, Out, Ctx = undefined>(deps: ImportR
  * a profile's apply still runs through the door that enforced the caller's rights before.
  */
 type ImportSourceKind = 'template' | 'file' | 'staging' | 'inbox' | 'paste';
-type ImportRowAction = 'create' | 'update' | 'skip' | 'unchanged' | 'error';
+export type ImportRowAction = 'create' | 'update' | 'skip' | 'unchanged' | 'error';
 
 export interface ImportProfileDescriptor {
   /** Stable registry key, for example `holidays`. */

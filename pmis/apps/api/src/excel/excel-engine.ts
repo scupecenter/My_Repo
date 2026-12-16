@@ -2181,7 +2181,7 @@ function toModelStyle(s: ExcelStyle | undefined): ExcelModelStyle | undefined {
   if (s.fill) out.fill = { type: 'pattern', pattern: s.fill.pattern, fgColor: s.fill.fgColor ? { argb: s.fill.fgColor } : undefined, bgColor: s.fill.bgColor ? { argb: s.fill.bgColor } : undefined };
   if (s.border) out.border = { top: side(s.border.top), left: side(s.border.left), bottom: side(s.border.bottom), right: side(s.border.right), diagonal: side(s.border.diagonal), diagonalUp: s.border.diagonalUp, diagonalDown: s.border.diagonalDown };
   if (s.alignment) {
-    out.alignment = { ...s.alignment, vertical: (s.alignment.vertical === 'middle' ? 'center' : s.alignment.vertical) as ExcelAlignment['vertical'] };
+    out.alignment = { ...s.alignment, vertical: s.alignment.vertical };
   }
   if (s.numFmt) out.numFmt = s.numFmt;
   if (s.locked !== undefined || s.hidden !== undefined) out.protection = { locked: s.locked, hidden: s.hidden };
@@ -2357,18 +2357,19 @@ export class ExcelWorksheetModel {
     if (!Number.isInteger(n) || n < 1 || n > MAX_ROW) invalid(`row ${n} is out of range`);
     let row = this.rows.get(n);
     if (!row) {
-      row = new ExcelRowModel(n);
+      const created = new ExcelRowModel(n);
+      row = created;
       if (this.streamRow) {
         const sink = this.streamRow;
-        row.onCommit = () => {
-          this.streamedMaxRow = Math.max(this.streamedMaxRow, row.number);
-          this.streamedMaxCol = Math.max(this.streamedMaxCol, row.maxCol());
-          sink(row);
-          row.clear();
-          this.rows.delete(row.number);
+        created.onCommit = () => {
+          this.streamedMaxRow = Math.max(this.streamedMaxRow, created.number);
+          this.streamedMaxCol = Math.max(this.streamedMaxCol, created.maxCol());
+          sink(created);
+          created.clear();
+          this.rows.delete(created.number);
         };
       }
-      this.rows.set(n, row);
+      this.rows.set(n, created);
     }
     return row;
   }

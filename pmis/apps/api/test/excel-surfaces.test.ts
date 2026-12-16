@@ -164,7 +164,7 @@ describe('excel gateway relations (item 9)', () => {
       put: async (key: string, body: Buffer) => { stored.set(key, body); },
       putStream: async (key: string, body: NodeJS.ReadableStream) => {
         const chunks: Buffer[] = [];
-        for await (const chunk of body) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk as Uint8Array));
+        for await (const chunk of body) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk as unknown as Uint8Array));
         stored.set(key, Buffer.concat(chunks));
       },
       get: async (key: string) => {

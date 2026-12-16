@@ -32,7 +32,7 @@ export interface ClientSetupPreviewInput {
 export function clientSetupImportProfile(
   db: { tx: Tx },
   input: ClientSetupPreviewInput,
-  applyCtx: { version?: number; reason?: string | null } = {},
+  applyCtx: { version?: number | null; reason?: string | null } = {},
 ): StagingImportProfile<{ row_no: number; values: Record<string, string> }, ClientSetupRunJson> {
   return {
     descriptor: IMPORT_PROFILES.find((p) => p.key === 'client_setup_migration')!,
@@ -54,7 +54,7 @@ export function clientSetupImportProfile(
     },
     apply: async (run) => {
       const r = await db.tx.$queryRaw<{ j: ClientSetupRunJson }[]>(Prisma.sql`
-        SELECT client_setup_apply_run(${run.id}::uuid, ${(applyCtx.version ?? run.version)}::int, ${applyCtx.reason ?? null}::text) AS j`);
+        SELECT client_setup_apply_run(${run.id}::uuid, ${(applyCtx.version === undefined ? run.version : applyCtx.version)}::int, ${applyCtx.reason ?? null}::text) AS j`);
       Object.assign(run, r[0]!.j);
       const counts = (r[0]!.j.counts ?? {}) as Record<string, number>;
       return { applied: Number(counts['applied'] ?? 0), failed: Number(counts['error'] ?? 0) };

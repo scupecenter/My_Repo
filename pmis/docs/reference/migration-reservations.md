@@ -295,6 +295,8 @@ historical exceptions so the gate can run on any tree.
 | 9969 | client_setup_registry_guard | #4024 (renumbered from 9960, installer_upgrade_rollback keeper) |
 | 10810 | report_designs | #3962/#4015 |
 | 10900 | engine_unification_g | #2145 |
+| 10910 | excel_security_settings | #4025 |
+| 10920 | excel_download_rate_limit | #4025 |
 | 10946 | launch_scenario_pack | #3873 |
 | 10960 | import_column_mapping_learning | #2145 |
 | 10961 | import_column_mappings_data_reset | #2145 |

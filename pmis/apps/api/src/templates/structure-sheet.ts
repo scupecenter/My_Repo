@@ -12,7 +12,7 @@ export interface StructureField {
   in_list: boolean; in_filter: boolean; in_template: boolean; in_export: boolean; is_active: boolean; is_system: boolean; import_aliases?: string[];
 }
 
-const STRUCTURE_HEADERS = ['Code', 'Label EN', 'Label AR', 'Type', 'List', 'Required', 'Order', 'Section', 'In list', 'In filter', 'In template', 'In export', 'Active', 'System', 'Import aliases'] as const;
+export const STRUCTURE_HEADERS = ['Code', 'Label EN', 'Label AR', 'Type', 'List', 'Required', 'Order', 'Section', 'In list', 'In filter', 'In template', 'In export', 'Active', 'System', 'Import aliases'] as const;
 type Key = 'code' | 'label_en' | 'label_ar' | 'type' | 'list_catalogue' | 'required' | 'sort_order' | 'section' | 'in_list' | 'in_filter' | 'in_template' | 'in_export' | 'is_active' | 'system' | 'import_aliases';
 const KEYS: Key[] = ['code', 'label_en', 'label_ar', 'type', 'list_catalogue', 'required', 'sort_order', 'section', 'in_list', 'in_filter', 'in_template', 'in_export', 'is_active', 'system', 'import_aliases'];
 const BOOLS: Key[] = ['required', 'in_list', 'in_filter', 'in_template', 'in_export', 'is_active'];
