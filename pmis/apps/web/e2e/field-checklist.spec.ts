@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { login, stepUp } from './helpers';
+import { login, saveSettingsBar, stepUp } from './helpers';
 
 // N-075: a visit checklist form with a photo per item. An admin adds a form with a check item whose photo is required; a field user ticks it, takes the photo and queues the form. EN, AR, 390px phone.
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
@@ -12,10 +12,9 @@ for (const c of [{ locale: 'en', w: 1280 }, { locale: 'ar', w: 1280 }, { locale:
     const on = page.getByTestId('fps-enabled');
     await on.waitFor();
     if (!(await on.isChecked())) await on.check({ force: true });
-    await page.getByTestId('fps-save').click();
-    await page.getByTestId('fps-dialog-reason').fill('Visit checklists');
-    await page.getByTestId('fps-dialog-submit').click();
-    await stepUp(page);
+    // the page's own Save (fps-save, data-sui-save) is hidden by the unified
+    // settings save bar (settingsUi.css); save through the bar, like field-forms
+    await saveSettingsBar(page, 'Visit checklists');
     await expect(page.getByTestId('toast').first()).toBeVisible();
     await page.evaluate(() => { history.pushState({}, '', '/admin/settings/screens/field-forms'); dispatchEvent(new PopStateEvent('popstate')); });
     await page.getByTestId('ffset-form-add').click();
@@ -32,12 +31,16 @@ for (const c of [{ locale: 'en', w: 1280 }, { locale: 'ar', w: 1280 }, { locale:
     await page.getByTestId('ffset-dialog-reason').fill('Visit checklist');
     await page.getByTestId('ffset-dialog-submit').click();
     await stepUp(page);
-    await expect(page.getByTestId('toast').first()).toBeVisible();
+    // the save is done when the dialog is gone and the form is clean (the first toast may still be showing)
+    await expect(page.getByTestId('ffset-dialog-submit')).toHaveCount(0);
+    await expect(page.getByTestId('ffset-save')).toBeDisabled();
     await page.evaluate(() => { history.pushState({}, '', '/field'); dispatchEvent(new PopStateEvent('popstate')); });
     await expect(page.getByTestId('page-field')).toBeVisible();
+    await page.getByTestId('field-tab-snags').click(); // the site picker lives in the Snags tab of the Field screen
     const site = page.getByTestId('field-site');
     await site.waitFor();
     await site.selectOption({ index: 1 });
+    await page.getByTestId('field-tab-forms').click();
     await page.getByTestId('field-form-kind').selectOption('visit');
     await page.getByTestId('ff-fence').check({ force: true });
     await page.getByTestId('field-form-queue').click();
