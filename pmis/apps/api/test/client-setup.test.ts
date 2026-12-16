@@ -2,7 +2,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { q } from './calc-helpers';
-import { startApp, superDb } from './helpers';
+import { startApp, superDbFor } from './helpers';
 import { G } from './reg-helpers';
 import { actor, plainAdmin, type Actor } from './wf-helpers';
 
@@ -11,6 +11,8 @@ import { actor, plainAdmin, type Actor } from './wf-helpers';
  * client branding (white-label), the trial period, and the standard system footer,
  * both admin settings off by default. GET /settings/client-setup, PUT branding/trial (reason, step-up, If-Match, audited),
  * GET trial/status and the public GET /ui/public/client-branding. The suite puts both settings back to off at the end.
+ * Runs on its own database (TEST_DATABASE_URL_CSETUP): an expired trial with block_signin refuses every
+ * non-admin sign-in, so on the shared database it would block parallel suites' test setup mid-window.
  */
 let app: NestExpressApplication;
 let db: PgClient;
@@ -39,8 +41,8 @@ const TRIAL_OFF = {
 };
 
 beforeAll(async () => {
-  app = await startApp();
-  db = await superDb();
+  app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_CSETUP as string });
+  db = await superDbFor('CSETUP');
   admin = await plainAdmin(app, db);
   noStep = await plainAdmin(app, db, false);
   plain = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [5], modules: null });
