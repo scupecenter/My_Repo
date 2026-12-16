@@ -8,6 +8,8 @@ import { DATA_SHEET, TPL_SHEET } from '../templates/templates.service';
 import { importMaxRows, type UploadedFile } from '../templates/upload.interceptor';
 import { guardXlsx } from './xlsx-guard';
 import { verifyTemplateIdentity } from './excel-identity';
+import { excelSecuritySettings } from './excel-security';
+import { ExcelWorkerError, probeWorkbookInWorker } from './excel-worker';
 
 /**
  * U-08: one runner for the importers that take one of the approved templates. Each importer is an ImportProfile (what is different about it); the runner
@@ -75,6 +77,22 @@ export const cellText = (cell: ExcelJS.Cell, dates: boolean): string => {
  * The first two steps every upload shares: the xlsx guard, then the workbook load. `repack` is the optional second chance for a file written with
  * spreadsheet-prefixed XML (the structure upload uses it); the other importers refuse such a file as `not_xlsx`.
  */
+/** Item 6: the first full parse runs in the isolated worker; only a clean probe lets the engine parse. */
+async function probeOrReject(
+  buffer: Buffer,
+  reject: (code: string, detail: string, ctx?: Record<string, unknown>) => Promise<never>,
+): Promise<void> {
+  const cfg = excelSecuritySettings();
+  if (!cfg.enabled || !cfg.worker_enabled) return;
+  try {
+    await probeWorkbookInWorker(buffer, cfg);
+  } catch (e) {
+    if (e instanceof ExcelWorkerError && e.code === 'parse') throw e; // the caller's unreadable path words it
+    if (e instanceof ExcelWorkerError) return reject('size_or_rows_exceeded', e.message, { worker_code: e.code });
+    throw e;
+  }
+}
+
 export async function openWorkbook(
   file: { originalname?: string; buffer: Buffer },
   reject: (code: string, detail: string, ctx?: Record<string, unknown>) => Promise<never>,
@@ -87,6 +105,16 @@ export async function openWorkbook(
   const name = file.originalname ?? '';
   const guard = guardXlsx(name, file.buffer);
   if (!guard.ok) return reject(guard.reason ?? 'not_xlsx', guard.detail ?? opts.guardFallback);
+  await probeOrReject(file.buffer, reject).catch(async (e: unknown) => {
+    // A parse failure in the worker is the same unreadable file the engine would meet: word it the same way,
+    // except when a repack second chance exists (prefixed SpreadsheetML), which the load below still tries.
+    if (e instanceof ExcelWorkerError && e.code === 'parse' && !opts.repack) {
+      if (opts.unreadableWith) { const w = opts.unreadableWith(file.buffer, e); return reject('not_xlsx', w.detail, w.ctx); }
+      return reject('not_xlsx', opts.unreadable ?? 'The file is not a valid .xlsx workbook.');
+    }
+    if (e instanceof ExcelWorkerError && e.code === 'parse') return undefined;
+    throw e;
+  });
   let wb = new ExcelJS.Workbook();
   try {
     await wb.xlsx.load(file.buffer as unknown as ExcelJS.Buffer);
@@ -95,6 +123,7 @@ export async function openWorkbook(
       try {
         const repacked = opts.repack(file.buffer);
         if (!repacked || !guardXlsx(name, repacked).ok) throw first;
+        await probeOrReject(repacked, reject);
         wb = new ExcelJS.Workbook();
         await wb.xlsx.load(repacked as unknown as ExcelJS.Buffer);
         return wb;
@@ -384,5 +413,10 @@ export async function guardedWorkbookSource(
   const guard = guardXlsx(name, file.buffer);
   if (!guard.ok) return reject(guard.reason ?? 'not_xlsx', guard.detail ?? opts.guardFallback);
   const repacked = opts.repack(file.buffer);
-  return repacked && guardXlsx(name, repacked).ok ? repacked : file.buffer;
+  const source = repacked && guardXlsx(name, repacked).ok ? repacked : file.buffer;
+  await probeOrReject(source, reject).catch(async (e: unknown) => {
+    if (e instanceof ExcelWorkerError && e.code === 'parse') return reject('not_xlsx', 'The file could not be read as a spreadsheet workbook.');
+    throw e;
+  });
+  return source;
 }

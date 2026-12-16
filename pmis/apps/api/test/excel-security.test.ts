@@ -185,3 +185,37 @@ describe('signed template identity (item 4)', () => {
     }
   });
 });
+
+import { ExcelWorkerError, probeWorkbookInWorker } from '../src/imports/excel-worker';
+
+describe('isolated worker probe (item 6)', () => {
+  it('parses a real workbook in the worker and returns its sheet inventory', async () => {
+    const wb = new ExcelJS.Workbook();
+    wb.addWorksheet('Data').getCell('B2').value = 'x';
+    wb.addWorksheet('_tpl').getCell('A1').value = 'template_id';
+    const probe = await probeWorkbookInWorker(Buffer.from(await wb.xlsx.writeBuffer()));
+    expect(probe.sheets.map((s) => s.name)).toEqual(['Data', '_tpl']);
+    expect(probe.duration_ms).toBeGreaterThanOrEqual(0);
+  });
+
+  it('a garbage buffer fails in the worker, not in this process', async () => {
+    await expect(probeWorkbookInWorker(Buffer.from('not a workbook'))).rejects.toBeInstanceOf(ExcelWorkerError);
+  });
+
+  it('the timeout terminates the worker and refuses the file', async () => {
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet('Data');
+    for (let r = 1; r <= 2000; r++) ws.getCell(r, 1).value = `row-${r}`;
+    const buf = Buffer.from(await wb.xlsx.writeBuffer());
+    await expect(probeWorkbookInWorker(buf, { ...EXCEL_SECURITY_DEFAULTS, worker_timeout_ms: 1 }))
+      .rejects.toMatchObject({ code: 'timeout' });
+  });
+
+  it('sheet inventory beyond the settings limits is refused', async () => {
+    const wb = new ExcelJS.Workbook();
+    wb.addWorksheet('A'); wb.addWorksheet('B'); wb.addWorksheet('C');
+    const buf = Buffer.from(await wb.xlsx.writeBuffer());
+    await expect(probeWorkbookInWorker(buf, { ...EXCEL_SECURITY_DEFAULTS, max_sheets: 2 }))
+      .rejects.toMatchObject({ code: 'limits' });
+  });
+});
