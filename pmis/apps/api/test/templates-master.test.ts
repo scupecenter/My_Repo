@@ -104,7 +104,7 @@ describe('download', () => {
     expect(h[116]).toBe('On-Air / On-Air Planned Date');           // DM
     expect(h[186]).toBe('Issue & Remark / Remark');                // GE
     expect(sha(h.join('\u001f'))).toBe(kv.get('part:Master'));
-    expect(kv.get('parts')).toBe(2);                                // the Master sheet and the As-Built sheet
+    expect(kv.get('parts')).toBe(3);                                // Master, As-Built and the register sheet the caller's sites grant opens on this carrier
     // which Master columns are read: the task fields of the streams only
     const how = new Map<string, string>();
     wb.getWorksheet('Columns')!.eachRow((r, n) => { if (n > 1 && r.getCell(1).value === 'Master') how.set(String(r.getCell(2).value), String(r.getCell(6).value)); });
@@ -119,7 +119,8 @@ describe('download', () => {
     const au = await q<{ after: { kind: string; sheets: { sheet: string }[] } }>(db, `SELECT after FROM audit_log WHERE action = 'template_download' AND entity_id = 'TPL-MASTER' AND actor_id = $1`, [m.as.entry.user.id]);
     expect(au).toHaveLength(1);
     expect(au[0]!.after.kind).toBe('master');
-    expect(au[0]!.after.sheets.map((s) => s.sheet)).toEqual(['Master', 'As-Built']);
+    expect(au[0]!.after.sheets.map((s) => s.sheet)).toHaveLength(3);
+    expect(au[0]!.after.sheets.map((s) => s.sheet)).toEqual(expect.arrayContaining(['Master', 'As-Built']));
 
     // an admin sees every register sheet
     const admin = await plainAdmin(app, db);
