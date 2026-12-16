@@ -1,3 +1,5 @@
+import { InfoBanner } from '@/components/InfoBanner';
+import { DataHubTabs } from '@/components/DataHubTabs';
 import { FormDialog } from '@/components/FormDialog';
 import { FileDown, FileSpreadsheet, FileUp, Play, RotateCcw } from 'lucide-react';
 import { useState } from 'react';
@@ -55,6 +57,7 @@ export function ReconciliationPage() {
   return (
     <div data-testid="page-reconciliation">
       <PageHeader title={t('mi.title')} subtitle={t('mi.subtitle')} settings="master_import" />
+      <DataHubTabs />
       {forbidden ? <EmptyState testid="mi-forbidden" title={t('mi.forbidden')} /> : (
         <>
           <section className="card mb-4 space-y-2 p-4" aria-labelledby="mi-up">
@@ -398,7 +401,7 @@ function ApplyDialog({ run, reapply = false, onClose }: { run: MasterImportRun; 
                 <input type="checkbox" data-testid="mi-approve-directly" checked={directChoice || reapplyMode} disabled={reapplyMode} onChange={(e) => setDirect(e.target.checked)} />
                 <span className="font-semibold text-waitInk">{t('mi.approve_directly')}</span>
               </label>
-              {(directChoice || reapplyMode) && <p role="note" className="text-xs text-lateInk" data-testid="mi-approve-directly-warn">{t('mi.approve_directly_warn')}</p>}
+              {(directChoice || reapplyMode) && <InfoBanner tone="notice" inline testid="mi-approve-directly-warn">{t('mi.approve_directly_warn')}</InfoBanner>}
               <label className="flex items-start gap-2 pt-1">
                 <input type="checkbox" data-testid="mi-load-registers" checked={registersChoice} onChange={(e) => setRegisters(e.target.checked)} />
                 <span>{t('mi.load_registers')}</span>

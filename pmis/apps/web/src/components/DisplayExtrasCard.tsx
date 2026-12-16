@@ -5,7 +5,7 @@ function Row({ k }: { k: UiExtra }) {
   const { t } = useTranslation();
   const on = useExtra(k);
   return (
-    <label className="flex items-start gap-2 text-sm" title={t(`ui.extra_${k}_hint`)}>
+    <label aria-label={t(`ui.extra_${k}`)} className="flex items-start gap-2 text-sm" title={t(`ui.extra_${k}_hint`)}>
       <input type="checkbox" className="mt-1" data-testid={`ui-extra-${k}`} checked={on} onChange={(e) => setExtra(k, e.target.checked)} />
       <span><span className="font-semibold">{t(`ui.extra_${k}`)}</span><span className="block text-xs text-mute">{t(`ui.extra_${k}_hint`)}</span></span>
     </label>
