@@ -21,7 +21,7 @@ export function weekDays(date: string, weekStart = 0): string[] {
 export const shiftWeek = (date: string, weeks: number): string => day(date, 7 * weeks);
 
 /** How one row stands on one day: below target, planned (today or later, or nothing recorded as missing), or done. */
-export function cellState(r: DailyPlanRow, today: string, date: string): CellState {
+function cellState(r: DailyPlanRow, today: string, date: string): CellState {
   if (r.below_target) return 'below';
   return date > today ? 'planned' : 'done';
 }
