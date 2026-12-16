@@ -69,6 +69,7 @@ export const MODULES: ModuleDef[] = [
   { key: 'site_daily_reports', name_en: 'Site Daily Report', actions: OPERATIONAL },
   { key: 'hse_indicators', name_en: 'HSE Indicators', actions: OPERATIONAL },
   { key: 'tenders', name_en: 'Bids & Tenders', actions: OPERATIONAL },
+  { key: 'rate_cards', name_en: 'Rate Cards', actions: OPERATIONAL },
   { key: 'corrective_work_orders', name_en: 'Field Work Orders', actions: OPERATIONAL },
   // PMO-11 (9628): Benefits Realization Management (BRM).
   { key: 'benefits_realization', name_en: 'Benefits Realization', actions: OPERATIONAL },

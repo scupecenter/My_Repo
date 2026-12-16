@@ -39,6 +39,7 @@ export const REGISTER_SCREENS: { key: string; name: string; site: boolean; why?:
   { key: 'site_daily_reports', name: 'Site Daily Report', site: true },
   { key: 'hse_indicators', name: 'HSE Indicators', site: true },
   { key: 'tenders', name: 'Bids & Tenders', site: false, why: 'it belongs to the project, not to one site' },
+  { key: 'rate_cards', name: 'Rate Cards', site: false, why: 'it belongs to the project, not to one site' },
   { key: 'corrective_work_orders', name: 'Field Work Orders', site: true },
   { key: 'acceptance_tests', name: 'Acceptance Tests & Commissioning', site: true },
   { key: 'incidents', name: 'Incidents & Security', site: true },
