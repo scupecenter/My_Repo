@@ -188,6 +188,18 @@ export const useDashboardWarehouseStock = (from: string, to: string, enabled = t
     retry: false,
     queryFn: () => api.get<DashboardWarehouseStock>('/dashboard/warehouse-stock', { query: { from, to } }),
   });
+// ---------------------------------------------------------------- 0.15.4136: EHS / Permit to Work live card and AI/Ask draft (ISDP-06)
+export type DashboardEhsPtw = S['DashboardEhsPtw'];
+export type EhsPtwAiDraft = S['EhsPtwAiDraft'];
+/** Read only. Live figures counted on the server inside the caller's scope; a register the caller cannot view answers null figures. */
+export const useDashboardEhsPtw = (enabled = true) =>
+  useQuery({
+    queryKey: ['dashboard-ehs-ptw'],
+    staleTime: 30_000,
+    enabled,
+    retry: false,
+    queryFn: () => api.get<DashboardEhsPtw>('/dashboard/ehs-ptw'),
+  });
 export function useDecideDelayPeriod(taskId: string) {
   const qc = useQueryClient();
   return useMutation({
