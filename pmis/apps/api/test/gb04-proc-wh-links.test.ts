@@ -6,7 +6,7 @@ import { type Actor, makeSite, plainAdmin, type Site } from './wf-helpers';
 
 /**
  * Migration 4210 (registers review 2026-12-05, G-B04): entry-time checks for the 5 procurement/warehouse links
- * (gecol/meetings/contract_boq -> procurement, as_built/tools_equipment -> warehouse). Direct-SQL inserts, the
+ * (grid-power/meetings/contract_boq -> procurement, as_built/tools_equipment -> warehouse). Direct-SQL inserts, the
  * trigger-coverage pattern: a bogus or malformed id is refused at entry, a row without the link is accepted, and an
  * empty value is cleared. The accept path (an approved target passes) is not covered here — it needs a full approved
  * record through the API; the lookup is the same code as register_link_rules(), covered by invoice-links.test.ts.

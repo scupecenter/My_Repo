@@ -19,7 +19,7 @@ Build hand-written entry-time triggers following the `b_invoice_links` (406:80) 
 clears the key, and the id must be a current approved record of the target that the caller can see
 (and of the same site where the declaration says so). `target_state`, `target_record_type` and
 `same_site` are read from the declared `register_links` row at run time, so a later catalogue
-change — e.g. the G-B08 `same_site = true` fix in open PR #3040 for the gecol, contract_boq and
+change — e.g. the G-B08 `same_site = true` fix in open PR #3040 for the grid-power, contract_boq and
 meetings procurement links — applies without code. One trigger function per family, with an explicit
 allowlist of (register, field) pairs, so the function can never drift onto links owned elsewhere.
 
@@ -27,7 +27,7 @@ allowlist of (register, field) pairs, so the function can never drift onto links
 
 - Migration 4210: `gb04_proc_wh_link_rules()` + trigger `b_gb04_proc_wh_links`
   (`db/sql/4210_gb04_proc_wh_links.sql`, byte-identical prisma mirror).
-  - `gecol.procurement_record_id` → procurement (1080)
+  - the grid-power register's `procurement_record_id` → procurement (1080)
   - `meetings.procurement_record_id` → procurement (888)
   - `contract_boq.procurement_record_id` → procurement (1130)
   - `as_built.warehouse_record_id` → warehouse (888, same site)

@@ -8,7 +8,7 @@
 -- contractor/company links are NOT covered here: they are G-B07, owned by the AH-71 group (a) build — do not duplicate its triggers. The
 -- generic enforce switch (G-B03) is also AH-71's; these hand-written triggers follow the b_invoice_links (406:80) / b_fa_advance_link
 -- (406:39) pattern and stay in force whether or not enforce is ever flipped.
---   gecol.procurement_record_id         -> procurement   (1080; same_site follows the declaration — G-B08 sets it true, open PR #3040)
+--   grid-power.procurement_record_id         -> procurement   (1080; same_site follows the declaration — G-B08 sets it true, open PR #3040)
 --   meetings.procurement_record_id      -> procurement   (888; a meeting spans sites, same_site false)
 --   contract_boq.procurement_record_id  -> procurement   (1130; same_site follows the declaration — G-B08 sets it true, open PR #3040)
 --   as_built.warehouse_record_id        -> warehouse     (888; same site)
