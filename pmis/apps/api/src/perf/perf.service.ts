@@ -4,7 +4,7 @@ import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
 import { ProblemException } from '../common/problem';
 import { parse } from '../common/zod';
-import { DbService } from '../db/db.service';
+import { DbCallService } from '../db/db-call.service';
 import { Prisma } from '../generated/prisma/client';
 import {
   PERF_DEFAULTS, PERF_ITEMS, PERF_OPS, PERF_OUT_OF_SCOPE, PERF_SCOPES, PERF_SETTINGS_KEY,
@@ -50,20 +50,15 @@ interface Resolved { key: string; project: string | null; layers: Array<{ scope:
  */
 @Injectable()
 export class PerfService {
-  constructor(private readonly db: DbService, private readonly access: AccessService) {}
+  constructor(private readonly dbCall: DbCallService, private readonly access: AccessService) {}
 
-  private async one<T>(sql: Prisma.Sql): Promise<T> {
-    const rows = await this.db.tx.$queryRaw<{ r: T }[]>(sql);
-    return rows[0]!.r;
-  }
-
-  private async resolved(project?: string | null): Promise<Resolved> {
-    return this.one<Resolved>(Prisma.sql`SELECT perf_settings_resolve(${project ?? null}::text) AS r`);
+  private async resolved(auth: AuthContext, project?: string | null): Promise<Resolved> {
+    return this.dbCall.call<Resolved>(auth, Prisma.sql`SELECT perf_settings_resolve(${project ?? null}::text) AS r`);
   }
 
   /** Effective settings for the caller: any signed-in person may read them (the client applies them at boot). */
-  async getSettings(_auth: AuthContext, project?: string) {
-    const resolved = await this.resolved(project ?? null);
+  async getSettings(auth: AuthContext, project?: string) {
+    const resolved = await this.resolved(auth, project ?? null);
     const settings = effectivePerfSettings(resolved.layers ?? []);
     return {
       items: PERF_ITEMS, settingsKey: PERF_SETTINGS_KEY, settings,
@@ -78,7 +73,7 @@ export class PerfService {
     if (b.scope !== 'user') await this.access.requireAdmin('admin.settings', 'edit');
     void auth;
     const value = resolvePerfSettings(b.value as Partial<PerfSettings>);
-    return this.one(Prisma.sql`SELECT perf_settings_save(${b.scope}::text, ${b.scopeId}::text,
+    return this.dbCall.call(auth, Prisma.sql`SELECT perf_settings_save(${b.scope}::text, ${b.scopeId}::text,
       ${JSON.stringify(value)}::jsonb, ${b.reason}::text) AS r`);
   }
 
@@ -86,14 +81,14 @@ export class PerfService {
     const b = parse(settingsRollback, raw);
     if (b.scope !== 'user') await this.access.requireAdmin('admin.settings', 'edit');
     void auth;
-    return this.one(Prisma.sql`SELECT perf_settings_rollback(${b.scope}::text, ${b.scopeId}::text,
+    return this.dbCall.call(auth, Prisma.sql`SELECT perf_settings_rollback(${b.scope}::text, ${b.scopeId}::text,
       ${b.toVersion}::int, ${b.reason}::text) AS r`);
   }
 
   async exportSettings(auth: AuthContext, project?: string) {
     await this.access.requireAdmin('admin.settings', 'view');
     void auth;
-    const resolved = await this.resolved(project ?? null);
+    const resolved = await this.resolved(auth, project ?? null);
     return {
       settingsKey: PERF_SETTINGS_KEY, exportedAt: new Date().toISOString(),
       settings: effectivePerfSettings(resolved.layers ?? []), layers: resolved.layers ?? [],
@@ -101,9 +96,9 @@ export class PerfService {
   }
 
   /** Compute-only plan for one item: the decision the client will make, with the caller's effective settings. */
-  async plan(_auth: AuthContext, raw: unknown) {
+  async plan(auth: AuthContext, raw: unknown) {
     const b = parse(planBody, raw);
-    const resolved = await this.resolved(null);
+    const resolved = await this.resolved(auth, null);
     const settings = effectivePerfSettings(resolved.layers ?? []);
     const body = b.body as Record<string, unknown>;
     for (const k of ['scope', 'permissions', 'userId', 'user_id', 'roles', 'grants']) {
