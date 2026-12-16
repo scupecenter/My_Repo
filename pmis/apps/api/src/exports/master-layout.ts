@@ -11,7 +11,7 @@ export const PART_KEYS = [
   'sites', 'milestones', 'tasks', 'project_status',
   'procurement', 'gecol', 'hlc', 'permits_hse', 'warehouse', 'quality', 'issues', 'risks', 'change_control', 'readiness_handover', 'as_built', 'meetings', 'contractors',
   'rf_design', 'acquisition', 'dismantle', 'car_dispatcher', 'financial_advances',
-  'incidents', 'lessons_learned', 'invoices', 'deliverables', 'tools_equipment', 'contract_boq', 'acceptance_tests', 'warranty_dlp', 'tenders',
+  'incidents', 'lessons_learned', 'invoices', 'deliverables', 'tools_equipment', 'permit_to_work', 'ehs_certificates', 'ppe_issues', 'sms_connectors', 'calendar_connectors', 'site_daily_reports', 'contract_boq', 'acceptance_tests', 'warranty_dlp', 'tenders',
 ] as const;
 export type PartKey = (typeof PART_KEYS)[number];
 
@@ -36,7 +36,7 @@ const DEFAULT_SHEETS: Partial<Record<PartKey, string>> = {
   quality: 'Quality Inspections', change_control: 'Change Control', readiness_handover: 'Readiness & Handover', warehouse: 'Warehouse', issues: 'Issue Log',
   meetings: 'Meetings', contractors: 'Contractors', dismantle: 'Dismantle', procurement: 'PR-PO', gecol: 'GECOL', hlc: 'HLC', permits_hse: 'Permits & HSE',
   risks: 'Risk Register', as_built: 'As-Built', rf_design: 'RF & Design', acquisition: 'Acquisition',
-  car_dispatcher: 'Car Dispatcher', financial_advances: 'Financial Advances', incidents: 'Incidents', lessons_learned: 'Lessons Learned', invoices: 'Invoices', deliverables: 'Deliverables', tools_equipment: 'Tools & Equipment', contract_boq: 'Contract Quantities (BOQ)', acceptance_tests: 'Acceptance Tests & Commissioning', warranty_dlp: 'Warranty / DLP Tracker', tenders: 'Bids & Tenders',
+  car_dispatcher: 'Car Dispatcher', financial_advances: 'Financial Advances', incidents: 'Incidents', lessons_learned: 'Lessons Learned', invoices: 'Invoices', deliverables: 'Deliverables', tools_equipment: 'Tools & Equipment', permit_to_work: 'Permit to Work', ehs_certificates: 'EHS Certificates', ppe_issues: 'PPE Issues', sms_connectors: 'SMS Connectors', calendar_connectors: 'Calendar Connectors', site_daily_reports: 'Site Daily Report', contract_boq: 'Contract Quantities (BOQ)', acceptance_tests: 'Acceptance Tests & Commissioning', warranty_dlp: 'Warranty / DLP Tracker', tenders: 'Bids & Tenders',
 };
 
 export function partSheet(key: PartKey, map: RegisterMap | undefined): string {
@@ -136,7 +136,7 @@ export function registerLayout(key: PartKey, tpl: TplCol[], map: RegisterMap | u
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 /** A value as an Excel cell: an ISO day is a date, text stays text (never a formula: exceljs writes a string cell), a list is joined. */
-export function cellValue(v: unknown): ExcelJS.CellValue {
+function cellValue(v: unknown): ExcelJS.CellValue {
   if (v === undefined || v === null || v === '') return null;
   if (typeof v === 'string') {
     if (ISO_DAY.test(v)) {
