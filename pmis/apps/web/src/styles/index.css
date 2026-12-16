@@ -6,11 +6,151 @@
 @import './settingsUi.css';
 @import './primerShell.css';
 @import './primer.css';
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss" source(none);
+@source "../../index.html";
+@source "../**/*.{ts,tsx}";
+
+/* Tailwind 4, CSS-first theme (was tailwind.config.js, deleted in this PR).
+   Every colour, the font, the Cairo weights and the radius/shadow scales come from
+   the design tokens in tokens.css, so light and dark keep following [data-theme]
+   and the appearance profiles keep scaling the radius tokens. `inline` inlines the
+   var() references at the use site, so the utilities resolve against the live tokens
+   (and the shadow names do not collide with the token names of the same spelling).
+   The v3 utility scales are preserved exactly where v4 renamed or revalued them:
+   bare shadow/rounded keep their v3 values, shadow-sm/rounded-sm keep the token /
+   0.125rem values they had under v3, and the text/ease scales are inlined at their
+   v3 values because tokens.css and motion.css reuse those variable names
+   (--text-*, --ease-out) with design-system values that the v3 utilities never read. */
+@theme inline {
+  --color-bg: var(--bg);
+  --color-card: var(--card);
+  --color-card2: var(--card2);
+  --color-hover: var(--hover);
+  --color-ink: var(--ink);
+  --color-mute: var(--mute);
+  --color-faint: var(--faint);
+  --color-line: var(--line);
+  --color-line2: var(--line2);
+  --color-side: var(--side);
+  --color-sideOn: var(--sideOn);
+  --color-sideMark: var(--sideMark);
+  --color-sideActive: var(--sideActive);
+  --color-accent: var(--accent);
+  --color-accentHover: var(--accentHover);
+  --color-accentInk: var(--accentInk);
+  --color-accentSoft: var(--accentSoft);
+  --color-accentText: var(--accentText);
+  --color-link: var(--link);
+  --color-done: var(--done);
+  --color-doneBg: var(--doneBg);
+  --color-doneInk: var(--doneInk);
+  --color-open: var(--open);
+  --color-openBg: var(--openBg);
+  --color-openInk: var(--openInk);
+  --color-info: var(--info);
+  --color-infoBg: var(--infoBg);
+  --color-infoInk: var(--infoInk);
+  --color-lineStrong: var(--line-strong);
+  --color-wait: var(--wait);
+  --color-waitBg: var(--waitBg);
+  --color-waitInk: var(--waitInk);
+  --color-late: var(--late);
+  --color-lateBg: var(--lateBg);
+  --color-lateInk: var(--lateInk);
+  --color-lateOn: var(--lateOn);
+  --color-state-done-fg: var(--state-done-fg);
+  --color-state-done-bg: var(--state-done-bg);
+  --color-state-done-border: var(--state-done-border);
+  --color-state-progress-fg: var(--state-progress-fg);
+  --color-state-progress-bg: var(--state-progress-bg);
+  --color-state-progress-border: var(--state-progress-border);
+  --color-state-late-fg: var(--state-late-fg);
+  --color-state-late-bg: var(--state-late-bg);
+  --color-state-late-border: var(--state-late-border);
+  --color-state-locked-fg: var(--state-locked-fg);
+  --color-state-locked-bg: var(--state-locked-bg);
+  --color-state-locked-border: var(--state-locked-border);
+  --color-state-na-fg: var(--state-na-fg);
+  --color-state-na-bg: var(--state-na-bg);
+  --color-state-na-border: var(--state-na-border);
+  --color-state-planned-fg: var(--state-planned-fg);
+  --color-state-planned-bg: var(--state-planned-bg);
+  --color-state-planned-border: var(--state-planned-border);
+  --color-lock: var(--lock);
+  --color-lockBg: var(--lockBg);
+  --color-lockInk: var(--lockInk);
+  --color-scrim: var(--scrim);
+  --color-bad: var(--lateInk);
+  --color-warn: var(--waitInk);
+
+  --font-sans: var(--font);
+  /* N-015: Cairo ships 400 and 700 only. font-medium and font-semibold therefore
+     name the weights the browser really draws (the nearest face), so no weight is
+     faked and no 500/600 file is loaded. */
+  --font-weight-medium: 400;
+  --font-weight-semibold: 700;
+
+  /* v3 radius scale preserved: bare rounded was the config DEFAULT and sm 0.125rem;
+     the old config overrode DEFAULT/md/lg only. */
+  --radius: var(--radius-3);
+  --radius-sm: 0.125rem;
+  --radius-md: var(--radius-4);
+  --radius-lg: var(--radius-6);
+
+  /* v4 renamed the shadow scale (shadow-sm -> shadow-xs, bare shadow -> shadow-sm);
+     the token values stay the same, shadow-xs is the v4 name for the old shadow-sm
+     token, and xl/2xl keep their v3 defaults (tokens.css reuses --shadow-xl). */
+  --shadow-xs: var(--shadow-sm);
+  --shadow-sm: var(--shadow-sm);
+  --shadow-md: var(--shadow-md);
+  --shadow-lg: var(--shadow-lg);
+  --shadow-pop: var(--shadow-pop);
+  --shadow-xl: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
+  --shadow-2xl: 0 25px 50px -12px rgb(0 0 0 / 0.25);
+  --blur-sm: 4px;
+  --drop-shadow-sm: 0 1px 2px rgb(0 0 0 / 0.05);
+
+  /* v3 text scale inlined: tokens.css --text-* are the fixed-pixel design scale
+     (scaled by the appearance profiles), which the rem utilities never read. */
+  --text-xs: 0.75rem;
+  --text-xs--line-height: calc(1 / 0.75);
+  --text-sm: 0.875rem;
+  --text-sm--line-height: calc(1.25 / 0.875);
+  --text-base: 1rem;
+  --text-base--line-height: calc(1.5 / 1);
+  --text-lg: 1.125rem;
+  --text-lg--line-height: calc(1.75 / 1.125);
+  --text-xl: 1.25rem;
+  --text-xl--line-height: calc(1.75 / 1.25);
+  --text-2xl: 1.5rem;
+  --text-2xl--line-height: calc(2 / 1.5);
+  --text-3xl: 1.875rem;
+  --text-3xl--line-height: calc(2.25 / 1.875);
+  --text-4xl: 2.25rem;
+  --text-4xl--line-height: calc(2.5 / 2.25);
+  --text-5xl: 3rem;
+  --text-5xl--line-height: 1;
+  --text-6xl: 3.75rem;
+  --text-6xl--line-height: 1;
+  --text-7xl: 4.5rem;
+  --text-7xl--line-height: 1;
+  --text-8xl: 6rem;
+  --text-8xl--line-height: 1;
+  --text-9xl: 8rem;
+  --text-9xl--line-height: 1;
+
+  /* v3 ease scale inlined: motion.css --ease-out is the design-system curve. */
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --ease-out: cubic-bezier(0, 0, 0.2, 1);
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+}
 
 @layer base {
+  /* Tailwind 4 changed the default border colour to currentColor and the default
+     placeholder colour to the text colour at 50%; both keep their v3 values here
+     (gray-200 / gray-400) so no screen changes colour with the upgrade. */
+  *, ::after, ::before, ::backdrop, ::file-selector-button { border-color: var(--color-gray-200, currentColor); }
+  input::placeholder, textarea::placeholder { color: var(--color-gray-400); opacity: 1; }
   html { font-family: var(--font); font-size: var(--text-base); }
   html[lang='ar'] body { line-height: var(--lh-ar); }
   body { margin: 0; background: var(--bg); color: var(--ink); line-height: var(--lh-text); }

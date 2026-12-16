@@ -157,7 +157,7 @@ export function RowActions() {
           style={{ position: 'fixed', left, top, width: W }} className="card motion-pop z-50 p-1 pop">
           {items.map((it) => (
             <button key={it.key} type="button" role="menuitem" data-testid={`row-menu-${it.key}`}
-              className={`block w-full rounded px-3 py-2 text-start text-sm hover:bg-accentSoft ${it.key === 'delete' ? 'text-lateInk' : ''}  focus:bg-accentSoft focus:outline-none`}
+              className={`block w-full rounded px-3 py-2 text-start text-sm hover:bg-accentSoft ${it.key === 'delete' ? 'text-lateInk' : ''}  focus:bg-accentSoft focus:outline-hidden`}
               onClick={() => { if (it.keep) { it.run(); return; } const r = menu.row; setMenu(null); it.run(); if (it.key === 'select') r.focus(); }}>
               {it.label}
             </button>
