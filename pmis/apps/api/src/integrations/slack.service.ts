@@ -10,7 +10,7 @@ import { parse, uuidSchema } from '../common/zod';
 import { checkWebhookUrl } from './outbound.service';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
-import { applyContext, jobContext } from '../logs/context';
+import { applyContext, jobContext } from '../common/context';
 import { RegistersService } from '../registers/registers.service';
 import type { TaskSummaryDto } from '../workflow/task-view.service';
 import { TaskDetailService } from '../workflow/task-detail.service';
