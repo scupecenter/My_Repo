@@ -14,7 +14,6 @@ export const CHANNEL_KEYS: readonly ChannelKey[] = ["in_app", "email", "sms", "w
 
 /** The channels that send through a provider adapter (N-063). `mock` is the test adapter, not a user-facing channel. */
 export type MessengerChannelKey = "whatsapp" | "sms" | "telegram" | "mock";
-export const MESSENGER_KEYS: readonly MessengerChannelKey[] = ["whatsapp", "sms", "telegram", "mock"];
 
 /** The maximum text length of a channel (SMS 480, the others 1000). */
 export const CHANNEL_MAX_TEXT: Record<MessengerChannelKey, number> = { whatsapp: 1000, sms: 480, telegram: 1000, mock: 1000 };
@@ -61,7 +60,7 @@ export type FetchLike = (
   init: { method: string; headers: Record<string, string>; body: string; redirect: "manual"; signal: AbortSignal },
 ) => Promise<{ status: number; json(): Promise<unknown> }>;
 
-export const ADAPTER_TIMEOUT_MS = 10_000;
+const ADAPTER_TIMEOUT_MS = 10_000;
 
 /** 2xx ok; 408, 429 and 5xx are tried again; any other answer is permanent. */
 export function classify(status: number): { ok: boolean; retry: boolean } {
@@ -182,9 +181,7 @@ export function registerMessengerAdapter(adapter: MessengerAdapterInput): void {
   channelRegistry.register({ validate: () => null, ...adapter } as ProviderAdapter);
 }
 
-// ------------------------------------------------------------------ the text of a message
-export const TEMPLATE_PLACEHOLDERS = ["title", "event", "link", "at"] as const;
-export const DEFAULT_TEMPLATE = "{title}\n{link}";
+const DEFAULT_TEMPLATE = "{title}\n{link}";
 
 /** The words of the message: the template of the event, else the default of the channel, else the built-in one. No recipient, no body of the notice. */
 export function renderMessage(
@@ -202,12 +199,12 @@ export function renderMessage(
       ? payload.title
       : [payload.register_key, event].filter((x) => typeof x === "string" && x).join(": ");
   const raw = typeof payload.link === "string" ? payload.link : "";
-  const link = raw && raw.startsWith("/") && appBaseUrl ? appBaseUrl.replace(/\/+$/, "") + raw : raw;
+  const link = raw && raw.startsWith("/") && appBaseUrl ? appBaseUrl.replace(/([^/])\/+$/, "$1") + raw : raw;
   const at = typeof payload.at === "string" ? payload.at : "";
   const vals: Record<string, string> = { title, event, link, at };
   const text = tpl
     .replace(/\{(title|event|link|at)\}/g, (_m, k: string) => vals[k] ?? "")
-    .replace(/[ \t]+\n/g, "\n")
+    .split("\n").map((l) => l.trimEnd()).join("\n")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
   return text.length > maxLen ? text.slice(0, maxLen - 1) + "…" : text;

@@ -30,7 +30,7 @@ export type AiRecordKind = (typeof AI_RECORD_KINDS)[number];
 export const kindParam = z.enum(AI_RECORD_KINDS);
 
 /** The `ai_read.<scope>` scope each record kind needs (migration 9592); one scope per kind of data. */
-export const AI_RECORD_SCOPES: Record<AiRecordKind, string> = {
+const AI_RECORD_SCOPES: Record<AiRecordKind, string> = {
   "register-record": "registers",
   task: "tasks",
   document: "documents",
@@ -50,7 +50,7 @@ export interface AiRecordView {
   fields: AiRecordField[];
 }
 
-export interface AiRecordListItem {
+interface AiRecordListItem {
   id: string;
   display: string;
 }

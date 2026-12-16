@@ -1,6 +1,6 @@
 import { http, HttpResponse, passthrough } from 'msw';
 import { API_BASE } from '@/api/client';
-import { HYBRID, isHybrid, isRealJob } from '@/lib/hybrid';
+import { HYBRID, isRealJob } from '@/lib/hybrid';
 
 /**
  * Hybrid mode: `VITE_USE_MOCKS=true` and `VITE_REAL_API=auth-users`. MSW lets exactly these method + path patterns
@@ -305,6 +305,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/registers/:key/records/:id/versions'],
   ['post', '/registers/:key/records/:id/versions'],
   ['post', '/registers/:key/records/:id/triage'],
+  ['get', '/registers/corrective_work_orders/summary'], // 8102 field work orders summary
+  ['post', '/registers/corrective_work_orders/records/:id/ai-draft'], // 8102 AI draft (off by default)
   // Contract 0.7.0: approved-template entry for the registers (apps/api: templates; migration 0037). The Site Register stream templates and TPL-MASTER (migration 0051, contract 0.11.3) use the same paths: no endpoint was added.
   ['get', '/templates'],
   ['get', '/templates/:id/changes'],
@@ -1007,6 +1009,39 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/engines/attachments'],
   ['post', '/engines/attachments/:id/download-audit'],
   ['post', '/engines/attachments/:id/status'],
+  ['get', '/sales-readiness/status'],
+  ['get', '/sales-readiness/installation/runs'],
+  ['post', '/sales-readiness/installation/runs'],
+  ['get', '/sales-readiness/license'],
+  ['post', '/sales-readiness/license/activate'],
+  ['post', '/sales-readiness/license/revoke'],
+  ['get', '/sales-readiness/setup'],
+  ['post', '/sales-readiness/setup/step'],
+  ['post', '/sales-readiness/setup/complete'],
+  ['get', '/sales-readiness/backups'],
+  ['post', '/sales-readiness/backups/record'],
+  ['post', '/sales-readiness/backups/:id/drill'],
+  ['post', '/sales-readiness/backups/:id/restore-request'],
+  ['get', '/sales-readiness/audit/exports'],
+  ['post', '/sales-readiness/audit/export'],
+  ['post', '/sales-readiness/audit/exports/:id/verify'],
+  ['post', '/sales-readiness/audit/seal'],
+  ['get', '/sales-readiness/support/sla'],
+  ['put', '/sales-readiness/support/sla/:plan'],
+  ['get', '/sales-readiness/support/cases'],
+  ['post', '/sales-readiness/support/cases'],
+  ['patch', '/sales-readiness/support/cases/:id'],
+  ['get', '/sales-readiness/entitlements/settings'],
+  ['put', '/sales-readiness/entitlements/settings'],
+  ['get', '/sales-readiness/entitlements'],
+  ['post', '/sales-readiness/entitlements/:kind'],
+  ['get', '/sales-readiness/entitlements/module/:module'],
+  ['get', '/sales-readiness/update-trust/settings'],
+  ['put', '/sales-readiness/update-trust/settings'],
+  ['get', '/sales-readiness/protection'],
+  ['get', '/sales-readiness/protection/settings'],
+  ['put', '/sales-readiness/protection/settings'],
+  ['post', '/sales-readiness/license/import-signed'],
   ['get', '/settings/pmo-path'],
   ['put', '/settings/pmo-path'],
   ['get', '/pmo/path/metrics'],
@@ -1692,11 +1727,13 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/workflow/versions/:version/tasks/insert'],
   ['get', '/workflow/versions/:version/sla-weight'],
   ['get', '/workflow/versions/:version/weight-totals'],
+  ['get', '/workflow/versions/:version/milestone-weights'],
   ['put', '/workflow/versions/:version/tasks/:task/sla-rule'],
   ['post', '/workflow/versions/:version/tasks/:task/sla-rules/:rule/remove'],
   // Contract 0.15.269: estimated man-days and planned duration of a task in a draft (migration 0542).
   ['put', '/workflow/versions/:version/tasks/:task/estimate'],
   ['put', '/workflow/versions/:version/tasks/:task/weight'],
+  ['put', '/workflow/versions/:version/milestones/:milestone/weight'],
   ['put', '/workflow/versions/:version/tasks/:task/closing'],
   ['put', '/workflow/versions/:version/tasks/:task/successors'],
   ['patch', '/workflow/versions/:version/tasks/:task'],
@@ -1822,6 +1859,8 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/dashboard/forecast-method'],
   ['get', '/settings/dashboard/health-bands'],
   ['put', '/settings/dashboard/health-bands'],
+  ['get', '/settings/dashboard/milestone-weight-suggestion'],
+  ['put', '/settings/dashboard/milestone-weight-suggestion'],
   ['get', '/dashboard/flow'],
   ['get', '/settings/dashboard/flow'],
   ['put', '/settings/dashboard/flow'],
@@ -2292,6 +2331,46 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/site-esg-asset/assets'],
   ['post', '/site-esg-asset/assess'],
   ['post', '/site-esg-asset/:kind'],
+  // PMO-05 (migration 9794; apps/api: pmo-risk): cross-project risk routes.
+  ['get', '/pmo/risks/aggregation'],
+  ['get', '/pmo/risks/exposure-trend'],
+  ['get', '/pmo/risks/appetite/settings'],
+  ['put', '/pmo/risks/appetite/settings'],
+  ['get', '/pmo/risks/appetite'],
+  ['get', '/pmo/risks/appetite/check'],
+  ['post', '/pmo/risk-appetite/:kind'],
+  ['get', '/pmo/risks/settings'],
+  ['put', '/pmo/risks/settings'],
+  ['get', '/pmo/risks/:riskId/responses'],
+  ['post', '/pmo/risks/:riskId/responses'],
+  ['patch', '/pmo/risk-responses/:responseId'],
+  ['post', '/pmo/risks/exposure-snapshots'],
+  // PLC risk doors + predictive control tower (apps/api: pmo-risk, pmo-predictive).
+  ['post', '/pmo/risks/plc/gate-assessment'],
+  ['post', '/pmo/risks/plc/realise-preview'],
+  ['post', '/pmo/risks/plc/close-preview'],
+  ['post', '/pmo/risks/plc/ai-proposal'],
+  ['post', '/pmo/risks/plc/initiation-assessment'],
+  ['post', '/pmo/risks/plc/initiation-ai-draft'],
+  ['post', '/pmo/risks/plc/initiation-ai-drafts'],
+  ['get', '/pmo/risks/plc/initiation-ai-drafts'],
+  ['get', '/pmo/risks/plc/initiation-ai-drafts/:id'],
+  ['post', '/pmo/risks/plc/initiation-ai-drafts/:id/transition'],
+  ['post', '/pmo/risks/plc/roles'],
+  ['get', '/pmo/risks/plc/settings'],
+  ['put', '/pmo/risks/plc/settings'],
+  ['get', '/pmo/risks/plc/links'],
+  ['post', '/pmo/risks/plc/links'],
+  ['post', '/pmo/risks/plc/register-bind'],
+  ['post', '/pmo/risks/plc/realise'],
+  ['post', '/pmo/risks/plc/close'],
+  ['post', '/pmo/risks/plc/exceptions'],
+  ['get', '/settings/pmo-predictive'],
+  ['put', '/settings/pmo-predictive'],
+  ['get', '/pmo/risks/predictive'],
+  ['get', '/pmo/control-tower'],
+  ['post', '/pmo/control-tower'],
+  ['post', '/pmo/control-tower/:id/:action'],
   // PMO-07 (migration 9613; apps/api: finance-hub): PMO finance routes.
   ['get', '/settings/pmo-finance'],
   ['put', '/settings/pmo-finance'],
@@ -2364,7 +2443,6 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/pmo-wbs/:site/simulate'],
   ['post', '/pmo-wbs/:site/level'],
   ['post', '/pmo-wbs/:site/plc/task-context-preview'],
-  ['post', '/pmo-wbs/:site/plc/launch-scenario-preview'],
   ['post', '/pmo-wbs/:site/plc/sequence-preview'],
   ['get', '/pmo/wbs21/records'],
   ['get', '/pmo/wbs21/settings'],
@@ -2405,6 +2483,7 @@ export const REAL_API_AUTH_USERS = [
   // PMO-13 (migration 9629; apps/api: settings): PMO type setting routes.
   ['post', '/project-portfolios'],
   ['post', '/project-portfolios/assign'],
+  ['post', '/pmo-wbs/:site/plc/launch-scenario-preview'],
   // PMO governance + PLC creation/foundation/surfaces/plc32 doors (carrier #3916): every controller route passes to the real server.
   ['get', '/pmo/governance/business-cases'],
   ['get', '/pmo/governance/decisions'],
@@ -2521,8 +2600,6 @@ export const REAL_API_AUTH_USERS = [
 
 /** `GET /users/deleted` and `GET /users/picker` are other operations that the `:id` pattern would swallow; they stay mocked. */
 const NOT_AN_ID = new Set(['deleted', 'picker']); // picker has its own line above
-
-export { HYBRID, isHybrid };
 
 /** MSW handlers that pass the listed calls through to the network. Empty unless hybrid. */
 export function realApiHandlers(on = HYBRID) {

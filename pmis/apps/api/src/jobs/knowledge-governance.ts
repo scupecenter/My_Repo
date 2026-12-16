@@ -1,19 +1,3 @@
-/**
- * Knowledge governance: the one governance queue over the knowledge base and
- * the wiki. Ownership, verification stamps, re-verification expiry, history
- * and the stale list already exist and are NOT re-implemented here; lessons
- * stay the Lessons Learned register. What is new is only the governance
- * decision: from page/lesson facts the system already keeps it derives one
- * prioritized queue of governance actions — assign an owner, re-verify,
- * link an orphan, resolve a duplicate title, review an unapproved lesson —
- * so an admin works one queue instead of hunting each list. Read-only: it
- * never edits, approves or deletes knowledge. Everything is OFF by default;
- * while disabled the queue is empty, exactly as before.
- *
- * Complete settings (setting key `knowledge.governance`): an admin only
- * chooses, activates and adds data; no coding is ever needed.
- */
-export const KNOWLEDGE_GOVERNANCE_SETTINGS_KEY = 'knowledge.governance';
 
 export interface KnowledgeGovernanceSettings {
   /** Master switch. Default off: the queue is empty. */
@@ -32,7 +16,7 @@ export interface KnowledgeGovernanceSettings {
   maxItems: number;
 }
 
-export const KNOWLEDGE_GOVERNANCE_DEFAULTS: KnowledgeGovernanceSettings = {
+const KNOWLEDGE_GOVERNANCE_DEFAULTS: KnowledgeGovernanceSettings = {
   enabled: false,
   overdueHighDays: 30,
   flagOwnerless: true,
@@ -47,7 +31,7 @@ const clamp = (v: unknown, min: number, max: number, fallback: number): number =
   return Math.min(max, Math.max(min, n));
 };
 
-export function resolveKnowledgeGovernanceSettings(
+function resolveKnowledgeGovernanceSettings(
   stored: Partial<KnowledgeGovernanceSettings> | null | undefined,
 ): KnowledgeGovernanceSettings {
   const s = stored ?? {};
@@ -80,7 +64,7 @@ export interface KnowledgeItemFacts {
   ageDays?: number;
 }
 
-export type KnowledgeGovernanceAction =
+type KnowledgeGovernanceAction =
   | 'assign_owner'
   | 'reverify'
   | 'link_orphan'

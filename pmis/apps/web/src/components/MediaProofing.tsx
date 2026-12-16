@@ -44,7 +44,8 @@ export function MediaProofing({ kind, mediaId, imageSrc, isPdf }: { kind: 'docum
     <section className="space-y-2" data-testid="media-proofing" aria-label={t('proofing.title')}>
       <h3 className="flex items-center gap-1 text-sm font-semibold"><MapPin size={14} aria-hidden /> {t('proofing.title')} ({items.filter((a) => a.status === 'open').length})</h3>
       {imageSrc && (
-        <div className="relative cursor-crosshair overflow-hidden rounded bg-card2" data-testid="proofing-stage" onClick={place} role="button" aria-label={t('proofing.pin_hint')}>
+        <div className="relative cursor-crosshair overflow-hidden rounded bg-card2" data-testid="proofing-stage" onClick={place} role="button" tabIndex={0} aria-label={t('proofing.pin_hint')}
+          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setPin({ x: 0.5, y: 0.5 }); } }}>
           <img src={imageSrc} alt="" className="max-h-[50vh] w-full object-contain" />
           {items.filter((a) => a.page_no === 1).map((a) => (
             <button key={a.id} type="button" data-testid={`proofing-pin-${a.id}`} data-status={a.status}

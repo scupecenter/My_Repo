@@ -67,10 +67,10 @@ export function brandSwatch(brand: Brand): BrandSwatch {
 }
 
 /** A profile's name and description; a profile whose words have not landed yet still shows a clear name (Primer keeps its own name). */
-export function brandLabel(t: TFunction, brand: Brand): string {
+function brandLabel(t: TFunction, brand: Brand): string {
   return t(`brand.${brand}`, { defaultValue: (brand as string) === 'primer' ? 'Primer' : brand });
 }
-export function brandDesc(t: TFunction, brand: Brand, ar: boolean): string {
+function brandDesc(t: TFunction, brand: Brand, ar: boolean): string {
   const fallback = (brand as string) === 'primer'
     ? (ar ? 'قوائم بسيطة واضحة بأسلوب Primer: أسطح هادئة وحدود واضحة ولون مميز أزرق، وألوان الحالات تبقى كما هي.'
       : 'Clean Primer-style menus: plain surfaces, clear borders and a blue accent. Status colours stay as they are.')

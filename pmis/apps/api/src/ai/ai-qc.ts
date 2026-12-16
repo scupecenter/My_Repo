@@ -5,8 +5,8 @@
  * correction goes through the governed write proposal path (diff, preview, approval, audit, rollback).
  * Everything is off by default through ai.config.write.qc (migration 9946).
  */
-export type QcSeverity = "blocker" | "warning" | "note";
-export interface QcFinding { record_id: string; rule: string; severity: QcSeverity; detail: string }
+type QcSeverity = "blocker" | "warning" | "note";
+interface QcFinding { record_id: string; rule: string; severity: QcSeverity; detail: string }
 export interface QcRecord { id: string; fields: Record<string, unknown>; evidence?: string[]; updated_at?: string }
 export interface QcConfig {
   enabled: boolean;

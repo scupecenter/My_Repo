@@ -37,7 +37,7 @@ import { applyTheme, currentTheme, setThemeFollowsDevice, themeFollowsDevice } f
 import { loadPref, savePref as storePref } from '@/lib/localPref';
 
 const E164 = /^\+[1-9][0-9]{7,14}$/;
-const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+const EMAIL = /^[^@\s]+@[^@\s.]+(?:\.[^@\s.]+)+$/;
 
 function Section({ id, icon, title, children }: { id: string; icon: ReactNode; title: string; children: ReactNode }) {
   return (

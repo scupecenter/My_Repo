@@ -183,7 +183,9 @@ migrations are documented exceptions below, not renames.
 | 9945 | ai_write_config_keep | main |
 | 9946 | ai_qc_governed_write | main |
 | 9947 | ai_ops_automation_draft | main |
+| 9948 | milestone_weight_suggestion_registry_guard | #4018 (declares workflow.milestone_weight_suggestion from 10570) |
 | 9949 | offline_conflict_inbox | main |
+| 10030 | milestone_weight | #3931 (before #4018, migration 10570) |
 | 10210 | data_quality_dq8 | main |
 | 10260 | report_folders_tags | main |
 | 10261 | report_templates | main |
@@ -192,6 +194,7 @@ migrations are documented exceptions below, not renames.
 | 10321 | report_source_governance | main |
 | 10521 | data_quality_trends | main |
 | 10522 | data_quality_anomaly | main |
+| 10570 | milestone_weight_suggestion | #4018 (after #3931, migration 10030) |
 | 10800 | password_reset_min_timing | main |
 | 10860 | client_setup | #4024 (before #4025) |
 | 10870 | client_setup_onboarding | #4025 (after #4024, same Client Setup tab) |
@@ -280,6 +283,15 @@ historical exceptions so the gate can run on any tree.
 | 9957 | attendance_field_link | #3030 |
 | 9958 | pmo_value_control_registry_guard | #3915 (renumbered from 9948 on 2026-12-15) |
 | 9959 | settings_registry_pmo_exports | #3866 (renumbered from 9957, attendance_field_link keeper) |
+| 9960 | installer_upgrade_rollback | #3912 |
+| 9961 | license_activation | #3912 |
+| 9962 | setup_wizard | #3912 |
+| 9963 | backup_restore | #3912 |
+| 9964 | audit_export | #3912 |
+| 9965 | support_sla | #3912 |
+| 9966 | license_entitlements_support | #3912 |
+| 9967 | signed_update_trust | #3912 |
+| 9968 | signed_license_protection | #3912 |
 | 10810 | report_designs | #3962/#4015 |
 | 10900 | engine_unification_g | #2145 |
 | 10946 | launch_scenario_pack | #3873 |

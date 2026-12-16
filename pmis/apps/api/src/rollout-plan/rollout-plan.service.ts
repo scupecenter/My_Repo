@@ -7,7 +7,7 @@ import type { AuthContext } from "../auth/auth.types";
 import { parseIfMatch } from "../common/etag";
 import { ProblemException } from "../common/problem";
 import { parse } from "../common/zod";
-import { DbService } from "../db/db.service";
+import { DbDoorService } from "../platform/db-door";
 import { aiDraftErrors, rolloutLineErrors } from "./rollout-plan.rules";
 
 const uuid = z.string().uuid();
@@ -104,14 +104,13 @@ type JsonRow = Record<string, unknown>;
  */
 @Injectable()
 export class RolloutPlanService {
-  constructor(private readonly db: DbService, private readonly access: AccessService) {}
+  constructor(private readonly door: DbDoorService, private readonly access: AccessService) {}
   private async one<T>(sql: Prisma.Sql): Promise<T> {
-    const r = await this.db.tx.$queryRaw<{ j: T }[]>(sql);
-    return r[0]!.j;
+    return this.door.rawDoorResult<T>(sql);
   }
   private async settingsRaw() {
     return this.one<{ settings: { enabled: boolean }; version: number }>(
-      Prisma.sql`SELECT rollout_settings_json() AS j`);
+      Prisma.sql`SELECT rollout_settings_json() AS result`);
   }
   async getSettings(auth: AuthContext) {
     await this.access.requireModuleView(auth, "dashboard");
@@ -121,12 +120,12 @@ export class RolloutPlanService {
     await this.access.requireAdmin("admin.settings", "edit");
     const version = parseIfMatch(ifMatch);
     const { reason: r, ...cfg } = parse(settingsBody, raw);
-    return this.one(Prisma.sql`SELECT admin_save_rollout_settings(${JSON.stringify(cfg)}::jsonb, ${r}::text, ${version}::int) AS j`);
+    return this.one(Prisma.sql`SELECT admin_save_rollout_settings(${JSON.stringify(cfg)}::jsonb, ${r}::text, ${version}::int) AS result`);
   }
   async saveOverride(_auth: AuthContext, raw: unknown) {
     await this.access.requireAdmin("admin.settings", "edit");
     const body = parse(overrideBody, raw);
-    return this.one(Prisma.sql`SELECT rollout_override_save(${JSON.stringify(body)}::jsonb) AS j`);
+    return this.one(Prisma.sql`SELECT rollout_override_save(${JSON.stringify(body)}::jsonb) AS result`);
   }
   private async requireEnabled() {
     const s = await this.settingsRaw();
@@ -144,18 +143,18 @@ export class RolloutPlanService {
     await this.access.requireModuleView(auth, "dashboard");
     await this.requireEnabled();
     const pid = projectId ? parse(uuid, projectId) : null;
-    return this.one(Prisma.sql`SELECT rollout_plans_json(${pid}::uuid) AS j`);
+    return this.one(Prisma.sql`SELECT rollout_plans_json(${pid}::uuid) AS result`);
   }
   async getPlan(auth: AuthContext, id: string) {
     await this.access.requireModuleView(auth, "dashboard");
     await this.requireEnabled();
-    return this.one(Prisma.sql`SELECT rollout_plan_json(${parse(uuid, id)}::uuid) AS j`);
+    return this.one(Prisma.sql`SELECT rollout_plan_json(${parse(uuid, id)}::uuid) AS result`);
   }
   async metrics(auth: AuthContext, projectId?: string) {
     await this.access.requireModuleView(auth, "dashboard");
     await this.requireEnabled();
     const pid = projectId ? parse(uuid, projectId) : null;
-    return this.one(Prisma.sql`SELECT rollout_metrics(${pid}::uuid) AS j`);
+    return this.one(Prisma.sql`SELECT rollout_metrics(${pid}::uuid) AS result`);
   }
   async importPlan(_auth: AuthContext, raw: unknown) {
     await this.requireEnabled();
@@ -184,23 +183,23 @@ export class RolloutPlanService {
     }
     const sourceHash = body.source_hash
       ?? createHash("sha256").update(JSON.stringify(body.lines)).digest("hex");
-    return this.one(Prisma.sql`SELECT rollout_plan_import(${JSON.stringify({ ...body, source_hash: sourceHash })}::jsonb) AS j`);
+    return this.one(Prisma.sql`SELECT rollout_plan_import(${JSON.stringify({ ...body, source_hash: sourceHash })}::jsonb) AS result`);
   }
   async preview(_auth: AuthContext, id: string) {
     await this.requireEnabled();
     await this.requireExecute();
-    return this.one(Prisma.sql`SELECT rollout_plan_preview(${parse(uuid, id)}::uuid) AS j`);
+    return this.one(Prisma.sql`SELECT rollout_plan_preview(${parse(uuid, id)}::uuid) AS result`);
   }
   async decide(auth: AuthContext, id: string, raw: unknown) {
     await this.access.requireModuleView(auth, "dashboard");
     await this.requireEnabled();
     const body = parse(decideBody, raw);
-    return this.one(Prisma.sql`SELECT rollout_plan_decide(${parse(uuid, id)}::uuid, ${JSON.stringify(body)}::jsonb) AS j`);
+    return this.one(Prisma.sql`SELECT rollout_plan_decide(${parse(uuid, id)}::uuid, ${JSON.stringify(body)}::jsonb) AS result`);
   }
   async apply(_auth: AuthContext, id: string, raw: unknown) {
     await this.requireEnabled();
     await this.requireExecute();
     const body = parse(applyBody, raw ?? {});
-    return this.one(Prisma.sql`SELECT rollout_plan_apply(${parse(uuid, id)}::uuid, ${JSON.stringify(body)}::jsonb) AS j`);
+    return this.one(Prisma.sql`SELECT rollout_plan_apply(${parse(uuid, id)}::uuid, ${JSON.stringify(body)}::jsonb) AS result`);
   }
 }

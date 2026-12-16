@@ -7,10 +7,10 @@ import { applyContext, jobContext } from '../common/context';
 import { gated, type JobRegistryCode } from './job-gate';
 
 /** Fallback defaults only: the health settings (9373) govern cadences and are re-read before every cycle. */
-export const ALERT_EVERY_MS = 5 * 60_000;
+const ALERT_EVERY_MS = 5 * 60_000;
 /** 0240: the backup check runs every 6 hours (it raises at most one alert a calendar day). */
-export const BACKUP_CHECK_EVERY_MS = 6 * 60 * 60_000;
-export const PURGE_EVERY_MS = 24 * 3600_000;
+const BACKUP_CHECK_EVERY_MS = 6 * 60 * 60_000;
+const PURGE_EVERY_MS = 24 * 3600_000;
 
 /**
  * The job run log (migration 0045, `GET /admin/job-runs`) and the two log jobs: the security alert rules (every 5 minutes) and the retention purge of

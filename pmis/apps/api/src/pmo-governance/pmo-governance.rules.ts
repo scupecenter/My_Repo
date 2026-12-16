@@ -6,7 +6,7 @@
  * assurance and the decision register reuse gate-assurance.rules (11620).
  * Full settings, off by default, bilingual labels.
  */
-export const PMO_GOVERNANCE_SETTINGS = {
+const PMO_GOVERNANCE_SETTINGS = {
   enabled: false,
   discount_rate_pct: 10,
   cost_of_delay_per_week_pct: 1,
@@ -48,7 +48,7 @@ export function paybackPeriods(flows: Cashflow[]): number | null {
   }
   return cum >= 0 && flows.length ? 0 : null;
 }
-export function costOfDelay(weeklyBenefit: number, delayWeeks: number, perWeekPct: number = PMO_GOVERNANCE_SETTINGS.cost_of_delay_per_week_pct): number {
+function costOfDelay(weeklyBenefit: number, delayWeeks: number, perWeekPct: number = PMO_GOVERNANCE_SETTINGS.cost_of_delay_per_week_pct): number {
   return round2(weeklyBenefit * Math.max(0, delayWeeks) * (1 + perWeekPct / 100));
 }
 export function appraise(flows: Cashflow[], discountRatePct: number, weeklyBenefit = 0, delayWeeks = 0) {
@@ -59,8 +59,8 @@ export function appraise(flows: Cashflow[], discountRatePct: number, weeklyBenef
 }
 
 // ---------------------------------------------------------- 18 readiness gate
-export const READINESS_CHECKS = ["grid_power", "optical_fiber", "materials", "permits"] as const;
-export type ReadinessCheck = (typeof READINESS_CHECKS)[number];
+const READINESS_CHECKS = ["grid_power", "optical_fiber", "materials", "permits"] as const;
+type ReadinessCheck = (typeof READINESS_CHECKS)[number];
 export interface ReadinessAssessment { checks: Partial<Record<ReadinessCheck, boolean>>; evidence_links?: string[] }
 export function readinessGate(a: ReadinessAssessment, requireAll = true) {
   const missing = READINESS_CHECKS.filter((c) => a.checks[c] !== true);
@@ -88,7 +88,7 @@ export function workforceGaps(rows: WorkforceRow[], cfg: { target_utilisation_pc
       status: gap > 0 ? "short" : gap < 0 ? "surplus" : "balanced" };
   });
 }
-export function hiringNeedFte(demandFte: number, supplyFte: number, targetUtilisationPct: number): number {
+function hiringNeedFte(demandFte: number, supplyFte: number, targetUtilisationPct: number): number {
   if (demandFte <= 0 || targetUtilisationPct <= 0) return 0;
   return round2(Math.max(0, demandFte / (targetUtilisationPct / 100) - supplyFte));
 }
@@ -102,7 +102,7 @@ export function compareWorkforceScenarios(scenarios: { name: string; rows: Workf
 
 // ---------------------------------------------------------- 22 goals alignment
 export interface GoalLinks { investments: number; funding_sources: number; benefits: number; projects: number; key_result_progress_pct?: number | null }
-export function goalLinkGaps(l: GoalLinks): string[] {
+function goalLinkGaps(l: GoalLinks): string[] {
   const g: string[] = [];
   if (l.investments <= 0) g.push("investment");
   if (l.funding_sources <= 0) g.push("funding");

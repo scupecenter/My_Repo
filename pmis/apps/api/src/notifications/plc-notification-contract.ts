@@ -9,14 +9,9 @@
  * speaks again. Noise groups; a critical notification stays immediate.
  * Pure: no database, no send — the existing notification doors execute.
  */
+import { nonEmpty } from '../common/plc-contract-guards';
 
-function req(cond: boolean, msg: string): void {
-  if (!cond) throw new Error(msg);
-}
-function nonEmpty(v: string | undefined | null, msg: string): string {
-  req(typeof v === 'string' && v.trim().length > 0, msg);
-  return (v as string).trim();
-}
+
 
 export function plcNotificationDedupeKey(i: {
   recipientId: string; rootEventId: string; channel: string; templateCode: string;

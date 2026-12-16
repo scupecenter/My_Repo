@@ -53,7 +53,7 @@ function ragOf(spi: number | null, t: RagThresholds | null): Rag {
 const ref = (id: string | null, name: string | null, emp: string | null) =>
   id === null ? null : { id, display_name: name ?? '', employee_id: emp?.trim() ?? null };
 
-export interface PortfolioSiteRowDto {
+interface PortfolioSiteRowDto {
   site: { id: string; code: string; name: string; region_id: number };
   status: string;
   phase: string | null;

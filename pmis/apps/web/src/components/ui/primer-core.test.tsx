@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
-  Avatar, Banner, Blankslate, Breadcrumb, Button, Checkbox, Flash, Label, Pagination,
+  Avatar, Banner, Blankslate, Breadcrumb, Button, Checkbox, Label, Pagination,
   Popover, Progress, RadioGroup, Select, Textarea, Tooltip,
 } from '.';
 import { applyBrand, BRANDS, BRAND_SWATCHES, isBrand, savedBrand } from '@/lib/brands';
@@ -97,9 +97,9 @@ describe('adapted Primer core primitives', () => {
     fireEvent.keyDown(panel, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).toBeNull();
   });
-  it('Banner and Flash share tones; danger alerts, dismiss only reports', () => {
+  it('Banner tones; danger alerts, dismiss only reports', () => {
     const onDismiss = vi.fn();
-    render(<><Banner tone="danger" title="Failed" onDismiss={onDismiss} dismissLabel="Dismiss">Try again</Banner><Flash>Saved</Flash></>);
+    render(<><Banner tone="danger" title="Failed" onDismiss={onDismiss} dismissLabel="Dismiss">Try again</Banner><Banner>Saved</Banner></>);
     expect(screen.getByRole('alert')).toHaveTextContent('Failed');
     expect(screen.getByRole('status')).toHaveTextContent('Saved');
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));

@@ -26,7 +26,7 @@ export const CUSTOM_KEY = /^custom_[a-z][a-z0-9_]{1,39}$/;
 const str = (v: unknown): string | undefined => (typeof v === "string" && v ? v : undefined);
 
 /** Telegram bot API: sendMessage. The key is the bot token. */
-export function telegramAdapter(fetchFn: FetchLike): ProviderAdapter {
+function telegramAdapter(fetchFn: FetchLike): ProviderAdapter {
   return {
     channel: "telegram",
     maxText: 1000,
@@ -46,7 +46,7 @@ export function telegramAdapter(fetchFn: FetchLike): ProviderAdapter {
  *  24 hour window needs an approved template of the owner's account: when the settings carry
  *  approved_template_name and approved_template_language, a template message is sent instead (the rendered
  *  text as the first body parameter); otherwise plain text. */
-export function whatsappAdapter(fetchFn: FetchLike): ProviderAdapter {
+function whatsappAdapter(fetchFn: FetchLike): ProviderAdapter {
   return {
     channel: "whatsapp",
     maxText: 1000,
@@ -78,7 +78,7 @@ export function whatsappAdapter(fetchFn: FetchLike): ProviderAdapter {
 
 /** SMS: the one provider-aware adapter (`notifications/sms.adapter.ts`); the provider is a setting
  * (`default`/`twilio` form post, `vonage` JSON post), off until the admin enables the channel. */
-export function smsAdapter(fetchFn: FetchLike): ProviderAdapter {
+function smsAdapter(fetchFn: FetchLike): ProviderAdapter {
   return createSmsAdapter(fetchFn);
 }
 

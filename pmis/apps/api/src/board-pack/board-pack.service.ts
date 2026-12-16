@@ -18,9 +18,9 @@ const packBody = z.object({ reason, code: z.string().trim().min(1).max(60), titl
   sections: z.array(z.object({ key: z.string().trim().min(1).max(60), title_en: z.string().trim().min(1).max(200),
     title_ar: z.string().trim().max(200).nullable().optional(), lines: z.array(z.string().max(1000)).max(200) }).strict()).max(30) }).strict();
 const computeBody = z.object({ scope_key: z.string().trim().min(1).max(100).default("all"), ref_date: z.string().date().optional() }).strict();
-export interface BoardPackSettingsConfig { enabled: boolean; cadence: "weekly" | "monthly"; day_of_month: number;
+interface BoardPackSettingsConfig { enabled: boolean; cadence: "weekly" | "monthly"; day_of_month: number;
   hour_utc: number; format: "markdown" | "html"; sections: string[]; recipients: string[] }
-export interface BoardPackSettingsResult { settings: BoardPackSettingsConfig; version: number;
+interface BoardPackSettingsResult { settings: BoardPackSettingsConfig; version: number;
   updated_at: string | null; updated_by: string | null }
 interface TelecomComputeResult { scope_key: string; ref_date: string; computed_at: string; inputs_hash: string;
   metrics: Record<string, number | null>; basis: string }

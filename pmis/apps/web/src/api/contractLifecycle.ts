@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type ApiError } from './client';
 import { useUiFeaturesSetting } from './uiFeatures';
+import type { ContractListItem } from '../../../../packages/contracts/src/shared/contract-lifecycle.types';
 
 /**
  * PMO-12 (migration 9636): the contract lifecycle — draft -> award -> active -> amendments -> renewal -> closure.
@@ -40,16 +41,6 @@ export const CONTRACT_STATES: readonly ContractState[] = ['draft', 'awarded', 'a
 type AmendmentType = 'scope' | 'value' | 'time' | 'parties' | 'renewal' | 'other';
 type AmendmentStatus = 'draft' | 'approved' | 'rejected' | 'applied';
 
-interface ContractListItem {
-  id: string; contract_ref: string; title_en: string; title_ar: string | null; project_label: string | null;
-  site_id: string | null; site_code: string | null; site_name: string | null;
-  contractor_record_id: string | null; contractor_name: string | null;
-  contract_value: number; currency: string; advance_amount: number;
-  start_date: string | null; end_date: string | null; state: ContractState; version: number;
-  current_amendment_no: number; renewal_due_date: string | null; auto_renewal: boolean;
-  days_to_expiry: number | null; days_to_renewal: number | null;
-  created_at: string; updated_at: string;
-}
 
 interface ContractAmendment {
   id: string; contract_id: string; amendment_no: number; amendment_type: AmendmentType; title: string;

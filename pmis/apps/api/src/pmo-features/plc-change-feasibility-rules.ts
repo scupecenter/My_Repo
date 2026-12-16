@@ -152,7 +152,7 @@ export const PLC_CHANGE_SETTINGS_DEFAULTS: PlcChangeSettings = {
   plc_updated_rationale_required: true,
   plc_stop_blocks_gate: true,
 };
-export const PLC_CHANGE_LOCKED_KEYS = [
+const PLC_CHANGE_LOCKED_KEYS = [
   'plc_require_all_impacts', 'plc_new_baseline_on_approval',
   'plc_retain_previous_baseline', 'plc_requester_cannot_approve',
   'plc_mandatory_gate_feasibility', 'plc_feasibility_evidence_required',

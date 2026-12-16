@@ -15,10 +15,10 @@ import { useProductNameText } from '@/lib/useProductName';
 
 export const USE_MOCKS = import.meta.env.VITE_USE_MOCKS === 'true';
 /** Microsoft 365 sign-in stays in the code but is hidden until IT registers the app (ADR 0012). */
-export const M365_ENABLED = import.meta.env.VITE_M365_ENABLED === 'true';
+const M365_ENABLED = import.meta.env.VITE_M365_ENABLED === 'true';
 
 /** One box. The browser is sent to the API, which resolves the identifier server-side and redirects to Microsoft 365. */
-export function loginUrl(identifier: string, returnTo = '/my-work') {
+function loginUrl(identifier: string, returnTo = '/my-work') {
   const q = new URLSearchParams({ return_to: returnTo });
   if (identifier.trim()) q.set('identifier', identifier.trim());
   return USE_MOCKS ? `/mock-m365?${q}` : `${API_BASE}/auth/login?${q}`;
@@ -85,7 +85,7 @@ export function Login() {
         {notice && <p role="status" className="flex items-start gap-2 rounded-md bg-accentSoft p-3 text-sm text-accentText" data-testid="login-notice"><Info size={16} className="mt-0.5 shrink-0" aria-hidden />{notice}</p>}
         <div>
           <label className="block text-sm font-semibold" htmlFor="identifier">{t('login.label')}</label>
-          <input id="identifier" data-testid="login-identifier" className="input mt-1 w-full" dir="ltr" autoComplete="username" autoFocus placeholder={t('login.placeholder')} value={id} onChange={(e) => setId(e.target.value)} />
+          <input id="identifier" data-testid="login-identifier" className="input mt-1 w-full" dir="ltr" autoComplete="username" placeholder={t('login.placeholder')} value={id} onChange={(e) => setId(e.target.value)} />
         </div>
         <PasswordField id="password" label={t('login.password')} testid="login-password" autoComplete="current-password" value={pw} onChange={setPw} />
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm">

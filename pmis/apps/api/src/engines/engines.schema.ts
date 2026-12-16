@@ -5,7 +5,7 @@ import { z } from 'zod';
  * The same definitions live in the contract registry (contract_schemas) and in the shared
  * package pmis/packages/contracts, so API, web, mobile and Connect validate identically.
  */
-export const reasonSchema = z.string().trim().min(3).max(1000);
+const reasonSchema = z.string().trim().min(3).max(1000);
 const keySchema = z.string().trim().regex(/^[a-z][a-z0-9_.-]{1,119}$/);
 const labelSchema = z.string().trim().min(1).max(200);
 

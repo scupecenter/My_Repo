@@ -25,7 +25,7 @@ const now = () => new Date().toISOString();
 const prof = (u: MockUser) => (u.local ? { name_en: u.local.display_name, name_ar: u.local.display_name, email: u.local.email, phone: u.local.phone } : byId(u.employee_id));
 export const uref = (u: MockUser) => (u.local ? { id: u.local.id, display_name: u.local.display_name, ...(u.employee_id ? { employee_id: u.employee_id } : {}) } : ref(u.employee_id));
 /** Direct manager and department of a user (0.4.0). */
-export const orgOf = (u: MockUser) => {
+const orgOf = (u: MockUser) => {
   const id = uref(u).id, o = O(), mgr = o.managers[id] ? A().users.find((x) => uref(x).id === o.managers[id]) : undefined, d = o.departments.find((x) => x.id === o.deptOf[id]);
   return { manager: mgr ? uref(mgr) : null, department: d ? { id: d.id, code: d.code, name_en: d.name_en, name_ar: d.name_ar } : null };
 };
@@ -725,9 +725,9 @@ function lastAdmin(u: MockUser) {
 const blocked = (d: ReturnType<typeof db>['admin']['deleted'][number]) =>
   A().users.some((u) => u.employee_id === d.employee_id) ? { path: '/employee_id', text: 'employee ID' } : A().users.some((u) => prof(u).email === d.email) ? { path: '/email', text: 'email' } : null;
 function deletedBody(d: ReturnType<typeof db>['admin']['deleted'][number]) {
-  const b = blocked(d), s = STAFF.find((x) => x.employee_id === d.employee_id);
+  const b = blocked(d);
   return { id: uid(d.employee_id), display_name: d.name_en, employee_id: d.employee_id, email: d.email, status: d.status, locale: 'en' as const, mfa_exempt: false, created_at: '2026-09-01T08:00:00Z', version: d.version,
-    deleted_at: d.deleted_at, deleted_by: ref(d.deleted_by), delete_reason: d.reason, can_restore: !b, restore_blocked_reason: b ? `The ${b.text} now belongs to another account.` : null, ...(s ? {} : {}) };
+    deleted_at: d.deleted_at, deleted_by: ref(d.deleted_by), delete_reason: d.reason, can_restore: !b, restore_blocked_reason: b ? `The ${b.text} now belongs to another account.` : null };
 }
 function delegationBody(d: ReturnType<typeof db>['admin']['delegations'][number]) {
   const t = Date.now(), from = Date.parse(d.valid_from), to = d.valid_to ? Date.parse(d.valid_to) : Infinity;

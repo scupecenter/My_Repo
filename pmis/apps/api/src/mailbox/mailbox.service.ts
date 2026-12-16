@@ -130,7 +130,7 @@ export class MailboxService {
       subject: (m.subject ?? '').slice(0, 500),
       from: (m.from ?? '').slice(0, 500),
       snippet: (m.snippet ?? text.replace(/\s+/g, ' ').trim()).slice(0, 500),
-      body_text: text === '' && htmlRaw !== '' ? htmlRaw.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 100000) : text,
+      body_text: text === '' && htmlRaw !== '' ? htmlRaw.replace(/<[^<>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 100000) : text,
       body_html: html,
     };
   }

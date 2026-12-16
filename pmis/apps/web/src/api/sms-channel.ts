@@ -1,3 +1,4 @@
+import { useRequeueDelivery, useTestDestination } from "./outbound-delivery";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "./client";
 
@@ -63,22 +64,7 @@ export function useSaveSmsChannel() {
 }
 
 /** One test message through the real queue and adapter path, to an SMS destination. Refused while the channel or the master switch is off. */
-export function useTestSmsDestination() {
-  const qc = useQueryClient();
-  return useMutation<{ delivery_id: string }, ApiError, { id: string; reason: string }>({
-    mutationFn: ({ id, reason }) => api.post(`${BASE}/destinations/${id}/test`, { body: { reason } }),
-    onSettled: () => void qc.invalidateQueries({ queryKey: ["outboundDeliveries"] }),
-  });
-}
+export const useTestSmsDestination = useTestDestination;
 
 /** A dead delivery goes back to the queue by one admin action (never automatically). */
-export function useRequeueSmsDelivery() {
-  const qc = useQueryClient();
-  return useMutation<{ id: string; status: string }, ApiError, { id: string; reason: string }>({
-    mutationFn: ({ id, reason }) => api.post(`${BASE}/deliveries/${id}/requeue`, { body: { reason } }),
-    onSettled: () => {
-      void qc.invalidateQueries({ queryKey: ["outboundDeliveries"] });
-      void qc.invalidateQueries({ queryKey: ["smsChannel"] });
-    },
-  });
-}
+export const useRequeueSmsDelivery = () => useRequeueDelivery("smsChannel");

@@ -15,7 +15,7 @@ type Features = ReturnType<typeof useUiFeatures>;
  * Live values for the cards (variant A): what a section is set to right now, read from the settings the section already shows. Only sections whose value is a
  * short fact have one; the others show the "where used" line alone. Values are display only: the card changes nothing and opens the section to change it.
  */
-export function liveValues(id: string, f: Features, t: T): string[] {
+function liveValues(id: string, f: Features, t: T): string[] {
   const onOff = (v: boolean | undefined) => t(v ? 'settings.val_on' : 'settings.val_off');
   const widgets = (w: Record<string, boolean> | undefined) => { const all = Object.values(w ?? {}); return t('settings.val_widgets', { on: all.filter(Boolean).length, all: all.length }); };
   switch (id) {

@@ -16,8 +16,8 @@ export const EXCEPTION_BENEFIT_SETTINGS = {
   labels: { en: "Exception and benefit", ar: "الاستثناء والمنفعة" },
 } as const;
 
-export type ToleranceDimension = "time" | "cost" | "scope" | "quality" | "risk" | "benefit";
-export type ExceptionLevel = "within_tolerance" | "stage" | "project" | "board";
+type ToleranceDimension = "time" | "cost" | "scope" | "quality" | "risk" | "benefit";
+type ExceptionLevel = "within_tolerance" | "stage" | "project" | "board";
 
 export interface ToleranceForecast {
   dimension: ToleranceDimension;

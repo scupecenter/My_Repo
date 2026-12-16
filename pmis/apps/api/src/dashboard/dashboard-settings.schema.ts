@@ -29,6 +29,17 @@ export const dashboardSettingsPutSchema = z
   })
   .strict();
 
+/** PUT /settings/dashboard/milestone-weight-suggestion body (contract 0.15.10570, C5-2). The suggestion is advice only and is never applied automatically; these switches only control showing it and offering the explicit apply action. */
+export const milestoneWeightSuggestionPutSchema = z
+  .object({
+    reason: z.string().trim().min(3).max(1000),
+    enabled: z.boolean(),
+    show_difference: z.boolean(),
+    warn_over_100: z.boolean(),
+    allow_apply: z.boolean(),
+  })
+  .strict();
+
 /** PUT /settings/dashboard/health-bands body (contract 0.15.435). The database checks the same rules again (green above amber, whole numbers). */
 export const healthBandsPutSchema = z
   .object({

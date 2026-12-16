@@ -381,7 +381,7 @@ export interface PlcGovernanceLayerRule {
   /** External approval-quorum area referenced as a contract, if any. */
   quorum_area_ref?: string | null;
 }
-export const PLC_GOVERNANCE_LAYERS_DEFAULT: PlcGovernanceLayerRule[] = [
+const PLC_GOVERNANCE_LAYERS_DEFAULT: PlcGovernanceLayerRule[] = [
   { layer: "gate", amount_ceiling: null, quorum_floor: 2, quorum_area_ref: "pmo_stage_gate" },
   { layer: "stage", amount_ceiling: null, quorum_floor: 2, quorum_area_ref: null },
   { layer: "project", amount_ceiling: null, quorum_floor: 2, quorum_area_ref: null },

@@ -7,7 +7,7 @@ import type sharp from 'sharp';
 export type ThumbFormat = 'webp' | 'jpeg';
 
 /** Source formats the maker reads. Anything else (HEIC, PDF, ...) gets an icon card, never a failed request. */
-export const THUMB_SOURCE_MIMES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/tiff', 'image/avif'] as const;
+const THUMB_SOURCE_MIMES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/tiff', 'image/avif'] as const;
 export const isThumbSource = (mime: string): boolean => (THUMB_SOURCE_MIMES as readonly string[]).includes(mime.toLowerCase());
 
 type SharpFn = typeof sharp;
@@ -23,7 +23,7 @@ export function loadSharp(): Promise<SharpFn | null> {
 export const thumbMime = (f: ThumbFormat): string => (f === 'webp' ? 'image/webp' : 'image/jpeg');
 
 /** A source smaller than this on either side is not worth a thumbnail (it would only be enlarged by the card): the gallery shows the type icon instead. */
-export const MIN_THUMB_SOURCE_PX = 16;
+const MIN_THUMB_SOURCE_PX = 16;
 
 /** A resized copy that fits in px x px (never enlarged), upright by its EXIF orientation, metadata stripped (no GPS leaves the original). */
 export async function makeThumb(input: Buffer, px: number, format: ThumbFormat, quality: number): Promise<{ data: Buffer; width: number; height: number } | null> {

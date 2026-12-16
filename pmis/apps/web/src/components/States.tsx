@@ -68,7 +68,7 @@ export function ErrorState({ onRetry, message, testid = 'state-error' }: { onRet
 }
 
 /** 501 `not_available` (a route no controller serves yet, mocks/realApi.ts NOT_AVAILABLE): said plainly, nothing was read or saved. */
-export function NotAvailable({ testid = 'state-not-available' }: { testid?: string }) {
+function NotAvailable({ testid = 'state-not-available' }: { testid?: string }) {
   const { t } = useTranslation();
   return <div role="alert" data-testid={testid} className={box}><PlugZap size={20} strokeWidth={1.75} aria-hidden /><p className="font-semibold text-ink">{t('states.not_available')}</p><p className="text-sm">{t('states.not_available_hint')}</p></div>;
 }
