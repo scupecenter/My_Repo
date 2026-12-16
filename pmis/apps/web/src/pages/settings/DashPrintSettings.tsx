@@ -4,11 +4,11 @@ import { useMe } from '@/api/hooks';
 import { DASH_PRINT_SEED, type UiDashPrint } from '@/api/dashPrint';
 import { UI_FEATURES_SEED, useSaveUiFeatures, useUiFeaturesSetting } from '@/api/uiFeatures';
 import { errText, FormDialog } from '@/components/FormDialog';
+import { QueryFallback } from '@/components/States';
 import { canEditDisplayDefaults } from '@/components/TableStandard';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
-import { LoadingSkeleton } from '@/components/States';
 
 /**
  * Settings > Alerts > Comment threads, second card (N-062, migration 1049): whether a resolved thread is shown collapsed and whether a comment list opens on the
@@ -24,7 +24,7 @@ export function DashPrintSettings() {
   const can = canEditDisplayDefaults(me);
   const errs = fieldErrors(save.error);
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="dpr-error">{errText(q.error, t)}</p>;
-  if (!q.data) return <LoadingSkeleton rows={3} />;
+  if (!q.data) return <QueryFallback queries={[q]} testid="dpr-loading" />;
   const saved = q.data.sections as unknown as { dash_print?: Partial<UiDashPrint> };
   const v: UiDashPrint = f ?? { ...DASH_PRINT_SEED, ...saved.dash_print };
   return (
