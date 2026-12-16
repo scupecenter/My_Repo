@@ -12,7 +12,7 @@
 --     and record type passing the 0410 data filters, or another site for a same_site link). Read only, counts only.
 --     The per-caller visibility of the trigger is left out on purpose: an operator report across regions.
 --   * Four links are never eligible for the generic rule (their hand-written checks are the rule, and the generic
---     check would refuse values those checks accept): hlc.procurement_record_id (a version-row id, not an entity id),
+--     check would refuse values those checks accept): optical-fiber.procurement_record_id (a version-row id, not an entity id),
 --     financial_advances.advance_id (the disbursed rule belongs at submit, not entry), issues.risk_entity_id and
 --     dismantle.closing_rn_id (any current not-voided target, not only approved). eligible = false for those, the
 --     staged flip skips them, and the per-link guard refuses them with the reason.
