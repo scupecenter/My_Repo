@@ -340,6 +340,8 @@ historical exceptions so the gate can run on any tree.
 | 12226 | pmo_competing_decision_rights | #3916 |
 | 12230 | system_footer | #4024 |
 | 9971 | automation_flow_fire_alias | #4047 (repair record-kind fire: register_definitions alias shadowed the record variable d) |
+| 9977 | pmo_regprocedure_forward_fix | #805 (renumbered 2026-12-16 from 12233, site_sign_logistics keeper in #2506 with 12234 in #3811 and 12235 in #4026 after it; 9977 also sorts after 9670/9671/9674/9676 in lexicographic order so the forward fix is final on a fresh database) |
+| 9978 | rollout_contract_regprocedure_forward_fix | #805 (forward fix for the remaining to_regproc signature probes in historical 9799 and 9636; sorts after both in lexicographic order) |
 | 12231 | ai48_mobile_persisted | #2610 (renumbered from 12046 above main 12226; 12227 contract of 9799 and 12230 in #4024 skipped) |
 | 12232 | perf_ui_persisted | #2610 (renumbered from 12088) |
 | 12233 | site_sign_logistics | #2506 (keeper: renumbered 2026-12-16 from 12231 after #2610 landed 12231/12232 on main; ai_visual_inspection in #3811 renumbered to 12234 and ai48_tick_lock_wait in #4026 renumbered to 12235) |
