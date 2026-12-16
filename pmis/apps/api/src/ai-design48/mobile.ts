@@ -3,10 +3,6 @@
  * MOB-02, MOB-04, MOB-09, MOB-10, MOB-11, MOB-16, MOB-18, SURF-09.
  * Pure contract logic for the mobile client; device APIs stay in the client.
  */
-const MOBILE_PERMISSIONS = [
-  'ai.mobile.write', 'ai.mobile.capture', 'ai.mobile.automation', 'ai.mobile.ops', 'ai.mobile.admin',
-] as const;
-
 // MOB-02 mobile writing: create/edit/summarise/translate always as a reviewable diff.
 export interface TextDiff { before: string; after: string; addedLines: string[]; removedLines: string[] }
 function textDiff(before: string, after: string): TextDiff {
