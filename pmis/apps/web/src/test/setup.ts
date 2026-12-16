@@ -13,8 +13,13 @@ import { resetAttendanceMock } from '@/mocks/handlers.attendance';
 // never wired in anywhere in the repo.
 configure({ asyncUtilTimeout: 5000 });
 
-// Routes are lazy chunks (N-020): the first render of a page waits for its dynamic import, which can take longer than the default 1 s under load.
-configure({ asyncUtilTimeout: 5000 });
+// jsdom 31.3 changed its Blob internals so Vitest's URL.createObjectURL can no longer read a jsdom Blob
+// ("Vitest cannot read the bytes of a jsdom Blob"), which broke every download/export test while the
+// browser behaviour is unchanged. The tests assert the request, the file name and the toast, never the
+// object URL itself (the few that capture the Blob stub this themselves), so a plain stub is exact.
+let objectUrlSeq = 0;
+URL.createObjectURL = () => `blob:test-${++objectUrlSeq}`;
+URL.revokeObjectURL = () => undefined;
 
 // Node 24 (undici 7) builds the File objects of a multipart body from the global `File`, and jsdom replaces it, so MSW could not read an
 // upload ("Premature close"). While a body is parsed the global File is Node's own; the browser behaves the same way.

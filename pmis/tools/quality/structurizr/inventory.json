@@ -1,6 +1,6 @@
 {
-  "baselineNote": "Structural counts re-measured 2026-12-16 on carrier #2610 (lazy route splitting, perf ui and Connect Mobile) restacked on main 77ba54d50001 (#3671 quality tools); ratchet baselines unchanged and only shrink after this recording, never raise. Perf settings route through DbCallService and the mobile surface extends the shared Design48SurfaceService owner, so dbServiceFiles/rawQueryFiles do not grow.",
-  "totalFiles": 7980,
+  "baselineNote": "Structural counts re-measured 2026-12-16 on carrier #2610 (lazy route splitting, perf ui and Connect Mobile) restacked on main 2307429633cb (#3994 safe package updates, after #3671 quality tools); ratchet baselines unchanged and only shrink after this recording, never raise. Perf settings route through DbCallService and the mobile surface extends the shared Design48SurfaceService owner, so dbServiceFiles/rawQueryFiles do not grow.",
+  "totalFiles": 7981,
   "apiModules": [
     "acceptance",
     "access",
@@ -132,7 +132,7 @@
   "webPageFiles": 849,
   "webApiClientFiles": 190,
   "connectMobileFiles": 25,
-  "docsFiles": 1813,
+  "docsFiles": 1814,
   "prismaMigrations": 917,
   "dbSqlFiles": 917,
   "duplicateMigrationNumberGroups": 3,
