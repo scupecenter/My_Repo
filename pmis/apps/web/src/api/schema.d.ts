@@ -16614,6 +16614,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/dashboard/site-health/{site_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The health score of one site, for the chip on the Site page (R2-15)
+         * @description R2-15. One score 0 to 100 for the site, coloured by the health index bands of Settings > Dashboard
+         *     (`dashboard.health_bands`, green from 85 and amber from 70 by default). The factors are the approved
+         *     share of the site's counting tasks (weight 40), the approved share of its document slots (25, null when
+         *     the site has no slot), the closed share of its snags (20, 100 when there is none) and 100 minus the late
+         *     share of its open tasks (15, 100 when none is open); the weights are re-scaled over the factors that have
+         *     a value. `score` and `band` are null while the site is not scored yet (no counting task, or none has
+         *     started). Needs `dashboard.view` (403 `module_forbidden` otherwise) and `sites.view`, and the site must
+         *     sit in a region of both: an unknown, inactive or out-of-scope site is 404 `not_found`. Not audited (a
+         *     read, like `GET /dashboard`).
+         */
+        get: operations["getDashboardSiteHealth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/dashboard/activity-calendar": {
         parameters: {
             query?: never;
@@ -34150,6 +34178,33 @@ export interface components {
                 soon: number;
                 lead_days: number;
             } | null;
+        };
+        /** @description R2-15: the health score of one site (the chip on the Site page). */
+        SiteHealth: {
+            /** Format: uuid */
+            site_id: string;
+            /** @description 0 to 100 with one decimal; null while the site is not scored yet. */
+            score: number | null;
+            /** @description From the dashboard.health_bands setting; null with the score. */
+            band: "green" | "amber" | "red" | null;
+            factors: {
+                /** @description Approved share of the counting tasks, weight 40. */
+                tasks: number | null;
+                /** @description Approved share of the document slots, weight 25; null when the site has no slot. */
+                documents: number | null;
+                /** @description Closed share of the snags, weight 20; 100 when there is none. */
+                snags: number | null;
+                /** @description 100 minus the late share of the open tasks, weight 15; 100 when none is open. */
+                delay: number | null;
+            };
+            bands: {
+                /** @description The score from which the band is green. */
+                green: number;
+                /** @description The score from which the band is amber; red below. */
+                amber: number;
+            };
+            /** Format: date-time */
+            as_of: string;
         };
         /** @description 0.15.803: the activity heat calendar of the dashboard (item 9). */
         ActivityCalendar: {
@@ -64478,6 +64533,31 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    getDashboardSiteHealth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The score of the site. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteHealth"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     getDashboardActivityCalendar: {

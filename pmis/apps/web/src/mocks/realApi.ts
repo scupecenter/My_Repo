@@ -556,6 +556,8 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.14.5 (apps/api: dashboard, site-map.service): the site map of the dashboard (OV-12, SC-10). `GET /sites?coordinates=` and the tower fields of the site use
   // the paths above.
   ['get', '/dashboard/site-map'],
+  // R2-15: the health score of one site (apps/api: dashboard-site-health).
+  ['get', '/dashboard/site-health/:site_id'],
   // Contract 0.15.803: the activity heat calendar of the dashboard (item 9).
   ['get', '/dashboard/activity-calendar'],
   // Contract 0.15.804: the sparklines of the dashboard (item 10).

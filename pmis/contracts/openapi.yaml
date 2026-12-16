@@ -4,6 +4,7 @@ info:
   version: 0.15.8905
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - R2-15 (2026-12-16): the site health score chip of the Site page (docs/spec/health-chip.md). Additive, no migration, no new permission key. `GET /dashboard/site-health/{site_id}` (`getDashboardSiteHealth`, `dashboard.view` and `sites.view`, the site in a region of both, else 404) answers `SiteHealth`: the score 0 to 100 (null while the site is not scored yet), its band from the existing `dashboard.health_bands` setting, and the four factors (tasks, documents, snags, delay; weights 40, 25, 20, 15, re-scaled over the factors that have a value). The personal switch "Health score chip" (Settings > Screens > Interface > On this device) is stored on the device only.
     - 0.15.8857 (2026-12-07): the UI design list and the delay-party list (migration 8857, mirror `db/sql/8857_sham_brand_delay_party.sql`). Non-additive. `UiBrand` is `current`, `sham`, `executive`, `field`, `obsidian`, `sahara` (users.ui_brand, `ui.identity` default_brand, `PATCH /me/profile`) and `DelayParty` is `gecol`, `hlc`, `client`, `contractor`, `external`, `sham` (`POST /tasks/{task_id}/delay-periods`). The design changes the sidebar, the accent, the page background, lines and type size only, never the status colours. A delay period is attributed to its party; the value is checked by `delay_period_propose`.
     - 0.15.9152 (2026-12-07): P-18, settings inheritance system > global > project > user (migration 9152, mirror `db/sql/9152_settings_inheritance.sql`). Additive. New table `settings_scoped` (one row per key and scope owner; scopes `system`, `project`, `user`, `device`; the `global` layer stays the `settings` table itself, so every existing reader and writer is unchanged). New `GET /settings/resolved` (`getResolvedSetting`, `admin.settings` view): the effective value of one key for the caller, with the scope it won at (user, then device, then project, then global, then system; a device override beats the project default but never the user's own choice). New `GET /settings/scoped` (`listScopedSettings`, `admin.settings` view): the rows of one list (admin, user, device or multi-project). New `PUT /settings/scoped` (`saveScopedSetting`) and `DELETE /settings/scoped` (`deleteScopedSetting`, both `admin.settings` edit, reason, audited `scoped_setting_update` / `scoped_setting_delete`); the global layer is not writable here — it stays owned by the existing per-setting doors. No permission, role or grant change; the new table, grants and functions are listed in the pull request for the owner.
     - 0.15.9120 (2026-12-06, GAP2-06..09): advanced operations (migration 9120, off by default): `GET`/`PUT /settings/advanced-ops`, approval quorum, vendor SLA, document review and incident investigation routes. Contract sync for PR #3425; no behaviour change.
@@ -25373,6 +25374,32 @@ paths:
               schema: {$ref: '#/components/schemas/SiteMap'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /dashboard/site-health/{site_id}:
+    get:
+      tags: [dashboard]
+      operationId: getDashboardSiteHealth
+      summary: The health score of one site, for the chip on the Site page (R2-15)
+      description: |
+        R2-15. One score 0 to 100 for the site, coloured by the health index bands of Settings > Dashboard
+        (`dashboard.health_bands`, green from 85 and amber from 70 by default). The factors are the approved
+        share of the site's counting tasks (weight 40), the approved share of its document slots (25, null when
+        the site has no slot), the closed share of its snags (20, 100 when there is none) and 100 minus the late
+        share of its open tasks (15, 100 when none is open); the weights are re-scaled over the factors that have
+        a value. `score` and `band` are null while the site is not scored yet (no counting task, or none has
+        started). Needs `dashboard.view` (403 `module_forbidden` otherwise) and `sites.view`, and the site must
+        sit in a region of both: an unknown, inactive or out-of-scope site is 404 `not_found`. Not audited (a
+        read, like `GET /dashboard`).
+      parameters:
+      - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The score of the site.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SiteHealth'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /dashboard/activity-calendar:
     get:
       tags: [dashboard]
@@ -43884,6 +43911,29 @@ components:
           description: "0.15.1239: contractor team safety certificates expired or ending within the contractor safety-certificate lead time. Null when the caller cannot view the Contractors register or nothing is due."
           required: [expired, soon, lead_days]
           properties: {expired: {type: integer}, soon: {type: integer}, lead_days: {type: integer}}
+    SiteHealth:
+      type: object
+      description: 'R2-15: the health score of one site (the chip on the Site page).'
+      required: [site_id, score, band, factors, bands, as_of]
+      properties:
+        site_id: {type: string, format: uuid}
+        score: {type: [number, 'null'], description: '0 to 100 with one decimal; null while the site is not scored yet.'}
+        band: {type: [string, 'null'], enum: [green, amber, red, null], description: 'From the dashboard.health_bands setting; null with the score.'}
+        factors:
+          type: object
+          required: [tasks, documents, snags, delay]
+          properties:
+            tasks: {type: [number, 'null'], description: 'Approved share of the counting tasks, weight 40.'}
+            documents: {type: [number, 'null'], description: 'Approved share of the document slots, weight 25; null when the site has no slot.'}
+            snags: {type: [number, 'null'], description: 'Closed share of the snags, weight 20; 100 when there is none.'}
+            delay: {type: [number, 'null'], description: '100 minus the late share of the open tasks, weight 15; 100 when none is open.'}
+        bands:
+          type: object
+          required: [green, amber]
+          properties:
+            green: {type: integer, description: 'The score from which the band is green.'}
+            amber: {type: integer, description: 'The score from which the band is amber; red below.'}
+        as_of: {type: string, format: date-time}
     ActivityCalendar:
       type: object
       description: '0.15.803: the activity heat calendar of the dashboard (item 9).'

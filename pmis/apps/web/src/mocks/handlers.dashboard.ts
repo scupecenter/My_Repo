@@ -6,7 +6,7 @@ import { guard, problem } from './handlers';
 import { flowConfig, customWidgetItems } from './handlers.settings';
 import { buildDashboard, CENTRAL_ITEMS } from './dashboardData';
 import { db, viewer, type Db } from './db';
-import { MAP_MILESTONES, mapItem, SITE_COUNT, STREAMS as SITE_STREAMS } from './sites';
+import { MAP_MILESTONES, mapItem, SITE_COUNT, siteIndex, STREAMS as SITE_STREAMS } from './sites';
 
 const B = API_BASE;
 
@@ -175,6 +175,25 @@ export const dashboardHandlers = [
   }),
   // 0.14.5 (OV-12): the site map, built from the synthetic mock sites with synthetic coordinates spread over the mapped country. The mock accounts see every region.
   // 0.15.16 (F13): the risk matrix, data quality, swap and relocation and decisions (synthetic figures)
+  // R2-15: the health score of one site (the chip on the Site page). Two fixed demo sites (red and green), the
+  // generated mock sites get a steady demo score from their index, and an unknown site answers 404 like the API.
+  http.get(`${B}/dashboard/site-health/:site_id`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    if (!canUse()) return problem(403, 'module_forbidden', 'You cannot use dashboard');
+    const id = String(params.site_id);
+    const bands = { green: 85, amber: 70 };
+    const fixed: Record<string, { score: number; factors: { tasks: number; documents: number; snags: number; delay: number } }> = {
+      '00000000-0000-4000-8000-0000000000a1': { score: 58.4, factors: { tasks: 58.5, documents: 60, snags: 55, delay: 60 } },
+      '00000000-0000-4000-8000-0000000000a3': { score: 91.5, factors: { tasks: 94, documents: 90, snags: 88, delay: 92 } },
+    };
+    const i = siteIndex(id);
+    const demo = fixed[id] ?? (i >= 0 && i < SITE_COUNT
+      ? (() => { const score = Math.round((45 + ((i * 37) % 55) + ((i * 13) % 10) / 10) * 10) / 10; return { score, factors: { tasks: score, documents: score, snags: score, delay: score } }; })()
+      : null);
+    if (!demo) return problem(404, 'not_found', 'There is no such site.');
+    const band = demo.score >= bands.green ? 'green' : demo.score >= bands.amber ? 'amber' : 'red';
+    return HttpResponse.json({ site_id: id, score: demo.score, band, factors: demo.factors, bands, as_of: new Date().toISOString() });
+  }),
   http.get(`${B}/dashboard/extras`, () => {
     const g = guard(); if (g) return g;
     if (!canUse()) return problem(403, 'module_forbidden', 'You cannot use dashboard');
