@@ -8,7 +8,7 @@ import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
 import { Clock, systemClock } from './rate-limiter';
 import { SyslogService } from './syslog.service';
-import { SecurityLogService } from '../logs/security-log.service';
+import { SecurityLogService } from '../common/security-log.service';
 import { parseCookie } from './session.service';
 import { base32Encode, decryptSecret, encryptSecret, generateEnrolCode, generateRecoveryCodes, generateSecret, hashEnrolCode, hashRecoveryCode, matchStep, normaliseEnrolCode, normaliseRecoveryCode, otpauthUri, TOTP_DIGITS, TOTP_ISSUER, TOTP_PERIOD_S } from './totp';
 import { parseEncKey } from '../common/enc-key';

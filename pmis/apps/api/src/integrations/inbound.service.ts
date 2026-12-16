@@ -10,7 +10,7 @@ import { problems } from "../common/problem";
 import { parse, uuidSchema } from "../common/zod";
 import { APP_CONFIG, AppConfig } from "../config/config";
 import { DbService } from "../db/db.service";
-import { applyContext, jobContext } from "../logs/context";
+import { applyContext, jobContext } from "../common/context";
 import { inboundArchiveSchema, inboundKeySchema, inboundPreviewSchema, inboundRetrySchema, inboundRevokeSchema, inboundSourceSchema } from "./inbound.schema";
 import { bodySha256, nonceOk, timestampFresh, verifyInbound } from "./inbound.signing";
 
