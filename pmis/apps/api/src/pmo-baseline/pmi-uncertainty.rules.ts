@@ -125,8 +125,8 @@ function sampleBetaPert(rnd: () => number, o: number, m: number, p: number): num
     const d = shape - 1 / 3;
     const c = 1 / Math.sqrt(9 * d);
     for (;;) {
-      let x = 0;
-      let v = 0;
+      let x: number;
+      let v: number;
       do {
         const u1 = Math.max(rnd(), 1e-12);
         const u2 = rnd();

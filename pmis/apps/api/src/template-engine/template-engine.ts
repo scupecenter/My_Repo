@@ -256,7 +256,7 @@ export function sanitizeHtml(html: string): string {
         if (!rawName || attrs[p] !== '=') { while (p < attrs.length && !/[ \t]/.test(attrs[p]!)) p++; continue; }
         p++;
         while (p < attrs.length && /[ \t]/.test(attrs[p]!)) p++;
-        let value = '';
+        let value: string;
         const quote = attrs[p];
         if (quote === '"' || quote === "'") {
           const end = attrs.indexOf(quote, p + 1);

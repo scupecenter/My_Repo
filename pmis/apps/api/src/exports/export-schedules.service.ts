@@ -390,7 +390,7 @@ export class ExportSchedulesService implements OnApplicationBootstrap, OnModuleD
       definition_version: (i.definition_version as number | null) ?? null,
       version_mode: (i.version_mode as 'follow' | 'pin' | undefined) ?? cfg.schedule_version_mode,
     }));
-    let subs: CalendarItem[] = [];
+    let subs: CalendarItem[];
     try {
       subs = (await this.listSubscriptions()).items.map((i): CalendarItem => ({
         id: String(i.id), name: String(i.name), kind: `subscription:${String(i.target_kind)}`,

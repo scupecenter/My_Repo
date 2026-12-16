@@ -182,7 +182,7 @@ export function glossaryExport(ext: AskExtensions): { version: number; terms: Gl
 
 export function parseGlossaryImport(text: string): GlossaryTerm[] {
   const clean = (v: unknown) => String(v ?? "").trim().slice(0, 300);
-  let rows: unknown[] = [];
+  let rows: unknown[];
   try {
     const parsed = JSON.parse(text) as unknown;
     rows = Array.isArray(parsed) ? parsed : ((parsed as { terms?: unknown[] }).terms ?? []);

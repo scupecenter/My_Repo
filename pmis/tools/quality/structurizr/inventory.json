@@ -1,5 +1,5 @@
 {
-  "baselineNote": "Structural counts re-measured 2026-12-16 on the Client Setup carrier (#4024, migrations 10860/12230/9969) merged with main: the carrier adds 1 controller, 2 services, 3 migrations and mirrors, 7 OpenAPI paths and 8 operations, and its two database readers go through the platform door service, so the ratchet baselines below are unchanged from main and only shrink after this recording, never raise. fetchInPageFiles counts a direct fetch call (word-boundary fetch() only, never refetch()). Counts unioned with main 5883fb177f15 (#4034 safe package updates and #4018 milestone weight suggestion): migrations 10570 and 9948 with mirrors, the milestone weight suggestion settings page, and one OpenAPI path with two operations. Counts re-merged again on #3967 unioned with main dbd7d19c (#4024 Client Setup): the Tailwind 4 carrier deletes tailwind.config.js, so totalFiles drops by one from main (7977 to 7976); all other structural counts and ratchets are unchanged.",  "totalFiles": 7976,
+  "baselineNote": "Structural counts re-measured 2026-12-16 on the Client Setup carrier (#4024, migrations 10860/12230/9969) merged with main: the carrier adds 1 controller, 2 services, 3 migrations and mirrors, 7 OpenAPI paths and 8 operations, and its two database readers go through the platform door service, so the ratchet baselines below are unchanged from main and only shrink after this recording, never raise. fetchInPageFiles counts a direct fetch call (word-boundary fetch() only, never refetch()). Counts unioned with main 5883fb177f15 (#4034 safe package updates and #4018 milestone weight suggestion): migrations 10570 and 9948 with mirrors, the milestone weight suggestion settings page, and one OpenAPI path with two operations. Counts re-merged again on #3967 unioned with main dbd7d19c (#4024 Client Setup): the Tailwind 4 carrier deletes tailwind.config.js, so totalFiles drops by one from main (7977 to 7976); all other structural counts and ratchets are unchanged. Counts re-measured 2026-12-16 on #4043 rebased onto main 0b50eaeb834b: the connectmobile lockfile merged in #4042 adds one file, so totalFiles is 7977 and connectMobileFiles is 26; all other structural counts and ratchets are unchanged.",  "totalFiles": 7977,
   "apiModules": [
     "acceptance",
     "access",
@@ -130,7 +130,7 @@
   "apiServices": 309,
   "webPageFiles": 851,
   "webApiClientFiles": 188,
-  "connectMobileFiles": 25,
+  "connectMobileFiles": 26,
   "docsFiles": 1810,
   "prismaMigrations": 920,
   "dbSqlFiles": 920,

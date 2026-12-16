@@ -468,7 +468,7 @@ describe('deactivate, reactivate, bulk and TPL-STAFF import (9103)', () => {
     const wild = await admin.api.call('get', '/staff-registry?q=%25');
     expect(wild.status).toBe(200);
     expect(wild.body.items).toHaveLength(0);
-    let newId = '';
+    let newId: string;
     for (;;) {
       newId = String(randomInt(9500, 10000));
       const hit = await db.query('SELECT 1 FROM staff_registry WHERE employee_id = $1 UNION SELECT 1 FROM users WHERE employee_id = $1', [newId]);
