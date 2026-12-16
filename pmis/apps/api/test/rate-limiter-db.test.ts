@@ -92,7 +92,41 @@ describe('rate limiter in the database', () => {
     expect(await l.progressiveWait(k, 10, 900_000, 2, 60)).toBe(0);
   });
 
-  it('is reachable only through the five doors: row security forced, no table right for the application role, EXECUTE on the doors', async () => {
+
+  it('uploadHit enforces the minute rate and the daily byte quota together, durably (12247)', async () => {
+    const k = 'upload:documents:u1';
+    // Rate: 2 per minute; quota: 1 MB per day.
+    expect((await l.uploadHit(k, 600 * 1024, 2, 1024 * 1024)).allowed).toBe(true);
+    const second = await l.uploadHit(k, 400 * 1024, 2, 1024 * 1024);
+    expect(second).toMatchObject({ allowed: true, rate_remaining: 0, quota_remaining_bytes: 24 * 1024 });
+    // The third upload inside the minute is refused by rate and records nothing.
+    const refused = await l.uploadHit(k, 10, 2, 1024 * 1024);
+    expect(refused).toMatchObject({ allowed: false, reason: 'rate_limited' });
+    expect(refused.retry_after).toBeGreaterThan(0);
+    // After the minute the rate frees, but the quota still refuses what does not fit.
+    now += 61_000;
+    const overQuota = await l.uploadHit(k, 600 * 1024, 2, 1024 * 1024);
+    expect(overQuota).toMatchObject({ allowed: false, reason: 'upload_quota_exceeded', quota_remaining_bytes: 24 * 1024 });
+    // The refused bytes were not spent: a file that fits the remainder still passes.
+    expect((await l.uploadHit(k, 24 * 1024, 2, 1024 * 1024)).allowed).toBe(true);
+    // Another surface and another person keep their own allowance.
+    expect((await l.uploadHit('upload:qc-photos:u1', 600 * 1024, 2, 1024 * 1024)).allowed).toBe(true);
+    expect((await l.uploadHit('upload:documents:u2', 600 * 1024, 2, 1024 * 1024)).allowed).toBe(true);
+    // The next UTC day the quota is whole again.
+    now = Date.parse('1970-01-02T00:00:01Z');
+    expect((await l.uploadHit(k, 600 * 1024, 2, 1024 * 1024)).quota_remaining_bytes).toBe(424 * 1024);
+  });
+
+  it('uploadHit survives a restart and lets exactly the quota through in parallel (12247)', async () => {
+    const k = 'upload:connect-attachments:u1';
+    const verdicts = await Promise.all(Array.from({ length: 10 }, () => l.uploadHit(k, 200 * 1024, 100, 1024 * 1024)));
+    expect(verdicts.filter((v) => v.allowed)).toHaveLength(5);
+    const again = new RateLimiter(app.get(DbService));
+    again.setClock({ now: () => now });
+    expect((await again.uploadHit(k, 200 * 1024, 100, 1024 * 1024)).allowed).toBe(false);
+  });
+
+  it('is reachable only through the six doors: row security forced, no table right for the application role, EXECUTE on the doors', async () => {
     const t = await sdb.query(`SELECT relrowsecurity, relforcerowsecurity FROM pg_class WHERE relname = 'rate_limit_events'`);
     expect(t.rows[0]).toEqual({ relrowsecurity: true, relforcerowsecurity: true });
     const has = await sdb.query(`SELECT rolname FROM pg_roles WHERE rolname = 'sham_app'`);
@@ -100,7 +134,7 @@ describe('rate limiter in the database', () => {
       const priv = await sdb.query(`SELECT has_table_privilege('sham_app', 'rate_limit_events', 'SELECT') AS s, has_table_privilege('sham_app', 'rate_limit_events', 'INSERT') AS i,
         has_table_privilege('sham_app', 'rate_limit_events', 'DELETE') AS d`);
       expect(priv.rows[0]).toEqual({ s: false, i: false, d: false });
-      for (const f of ['rl_hit(text,bigint,bigint,integer)', 'rl_fail_state(text,bigint,bigint)', 'rl_fail_add(text,bigint,bigint)', 'rl_reset()', 'rl_sweep(bigint)']) {
+      for (const f of ['rl_hit(text,bigint,bigint,integer)', 'rl_upload_hit(text,bigint,bigint,integer,bigint,bigint,bigint)', 'rl_fail_state(text,bigint,bigint)', 'rl_fail_add(text,bigint,bigint)', 'rl_reset()', 'rl_sweep(bigint)']) {
         expect((await sdb.query(`SELECT has_function_privilege('sham_app', $1, 'EXECUTE') AS x`, [f])).rows[0].x).toBe(true);
       }
     }

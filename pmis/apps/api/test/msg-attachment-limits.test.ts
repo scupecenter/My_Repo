@@ -64,6 +64,26 @@ describe('thread upload follows the messaging settings', () => {
     expect(over.status).toBe(413);
   });
 
+  it('the older uploads path follows the same settings size, type list and count (12245)', async () => {
+    await setFeatures({ max_attachments_per_message: 1 });
+    const t = await pair();
+    const up = (buf: Buffer, name: string, type: string) =>
+      t.empApi.call('post', '/messages/uploads').attach('file', buf, { filename: name, contentType: type });
+    expect((await up(TXT, 'notes.txt', 'text/plain')).status).toBe(422);
+    expect((await up(PDF(1024 * 1024 + 10), 'big.pdf', 'application/pdf')).status).toBe(413);
+    const one = await up(PDF(), 'one.pdf', 'application/pdf');
+    expect(one.status).toBe(201);
+    const two = await up(PDF(), 'two.pdf', 'application/pdf');
+    expect(two.status).toBe(201);
+    // The settings count (1) binds whichever path staged the files.
+    const over = await t.empApi.call('post', `/messages/threads/${t.threadId}/replies`,
+      { body: 'two files', attachment_ids: [one.body.id, two.body.id] });
+    expect(over.status).toBe(422);
+    const sent = await t.empApi.call('post', `/messages/threads/${t.threadId}/replies`,
+      { body: 'one file', attachment_ids: [one.body.id] });
+    expect(sent.status).toBe(201);
+  });
+
   it('while the messaging switch is off, the default of the chat upload stands (txt allowed, 25 MB)', async () => {
     await setFeatures({ enabled: false, max_attachment_size_mb: 1, allowed_attachment_types: ['png'] });
     const t = await pair();

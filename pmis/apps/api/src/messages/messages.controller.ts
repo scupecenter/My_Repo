@@ -9,8 +9,11 @@ import { problems } from '../common/problem';
 import { ExportAction } from '../security/export-lock';
 import { CHAT_MAX_FILE_BYTES, MessageAttachmentDto, MessageContactsDto, MessageTaskProposalDto, MessageThreadDto, MessageThreadSummaryDto, MessagesService } from './messages.service';
 import type { Query as QueryParams } from '../common/query';
+import { UploadSurfaceLimit } from '../common/upload-surface.interceptor';
 
-const attachmentUpload = () => FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: 100 * 1024 * 1024 + 1024, files: 1, fields: 2, parts: 4 } });
+// File protection item 4 (12245): both Connect attachment paths receive under the one chat ceiling;
+// the old 100 MB parser ceiling of POST /messages/uploads is gone.
+const attachmentUpload = () => FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: CHAT_MAX_FILE_BYTES, files: 1, fields: 2, parts: 4 } });
 const chatUpload = () => FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: CHAT_MAX_FILE_BYTES, files: 1, fields: 10, parts: 12 } });
 type Uploaded = { buffer: Buffer; originalname: string } | undefined;
 
@@ -26,7 +29,7 @@ export class MessagesController {
   /** FT-10: stage a file for the first message of a thread not yet started (no thread id yet). */
   @Post('attachments')
   @HttpCode(201)
-  @UseInterceptors(chatUpload())
+  @UseInterceptors(UploadSurfaceLimit('connect-attachments'), chatUpload())
   uploadStaged(@Auth() auth: AuthContext, @UploadedFile() file: Uploaded): Promise<MessageAttachmentDto> {
     return this.messages.uploadAttachment(auth, null, file);
   }
@@ -94,7 +97,7 @@ export class MessagesController {
 
   @Post('uploads')
   @HttpCode(201)
-  @UseInterceptors(attachmentUpload())
+  @UseInterceptors(UploadSurfaceLimit('connect-attachments'), attachmentUpload())
   upload(@Auth() auth: AuthContext, @UploadedFile() file: Uploaded): Promise<MessageAttachmentDto> {
     return this.messages.upload(auth, file);
   }
@@ -257,7 +260,7 @@ export class MessagesController {
   /** FT-10: upload a file for this thread; the reply or the first message then links it with attachment_ids. */
   @Post('threads/:id/attachments')
   @HttpCode(201)
-  @UseInterceptors(chatUpload())
+  @UseInterceptors(UploadSurfaceLimit('connect-attachments'), chatUpload())
   uploadAttachment(@Auth() auth: AuthContext, @Param('id') id: string, @UploadedFile() file: Uploaded): Promise<MessageAttachmentDto> {
     return this.messages.uploadAttachment(auth, id, file);
   }

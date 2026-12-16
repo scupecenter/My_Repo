@@ -19479,15 +19479,18 @@ export interface paths {
         };
         /**
          * The files and exports limits (0.15.2771)
-         * @description 0.15.2771. The setting `files.limits`: `company_file_max_mb` (1 to 200, default 25), `media_export_max_items` (10 to 5000, default 1000), `presence_minutes` (1 to 60, default 5) and
-         *     `finance_scan_max_rows` (50 to 5000, default 200). `ranges` repeats the default and range of each key. `environment` lists the import limits the server reads from its environment
-         *     (numbers only, read-only: a change needs the installer and a restart). `version` is 0 until the first save and moves on every save (the ETag). Reads need `admin.settings` view.
+         * @description 0.15.2771, migration 12245. The setting `files.limits`: `company_file_max_mb` (1 to 50, default 25; 50 MB is the hard in-memory ceiling), `media_export_max_items` (10 to 5000, default 1000),
+         *     `presence_minutes` (1 to 60, default 5), `finance_scan_max_rows` (50 to 5000, default 200), `upload_rate_per_minute` (1 to 600, default 30) and `upload_quota_mb_per_day` (10 to 102400,
+         *     default 1024), the per-person per-surface upload rate and daily quota, and `company_file_allowed_types`, the company-document type list inside the fixed choice set. `ranges` repeats
+         *     the default and range of each numeric key. `environment` lists the import limits the server reads from its environment (numbers only, read-only: a change needs the installer and a
+         *     restart). `version` is 0 until the first save and moves on every save (the ETag). Reads need `admin.settings` view.
          */
         get: operations["getFileLimits"];
         /**
          * Save the files and exports limits (reason, If-Match, audited)
-         * @description 0.15.2771. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). All four numbers are sent. Field errors (422 `validation_failed`,
-         *     code `invalid` or `unknown_key`) name the path. One audit row `file_limits_update` with before and after values and the reason. A saved value applies within 30 seconds.
+         * @description 0.15.2771, migration 12245. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). All six numbers and the type list are sent
+         *     (a caller that predates 12245 may omit the rate, quota and type list and keeps their current values). Field errors (422 `validation_failed`, code `invalid` or `unknown_key`) name
+         *     the path. One audit row `file_limits_update` with before and after values and the reason. A saved value applies within 30 seconds.
          */
         put: operations["setFileLimits"];
         post?: never;
@@ -47551,6 +47554,7 @@ export interface components {
         /** @description 0.15.8056. Every key optional in a write (merged); all present in a read. */
         MessagingFeatures: {
             /** @description Master switch; off = the direct-manager messaging of 0.4.0. */
+            retention_days?: number | null;
             enabled?: boolean;
             allow_edit?: boolean;
             edit_window_minutes?: number;
@@ -56571,6 +56575,9 @@ export interface components {
             media_export_max_items: number;
             presence_minutes: number;
             finance_scan_max_rows: number;
+            upload_rate_per_minute: number;
+            upload_quota_mb_per_day: number;
+            company_file_allowed_types: ("pdf" | "jpg" | "png" | "heic" | "gif" | "webp" | "tiff" | "xlsx" | "docx" | "pptx" | "eml" | "msg" | "svg" | "txt")[];
         };
         FileLimitRange: {
             default: number;
@@ -56593,6 +56600,8 @@ export interface components {
                 media_export_max_items: components["schemas"]["FileLimitRange"];
                 presence_minutes: components["schemas"]["FileLimitRange"];
                 finance_scan_max_rows: components["schemas"]["FileLimitRange"];
+                upload_rate_per_minute: components["schemas"]["FileLimitRange"];
+                upload_quota_mb_per_day: components["schemas"]["FileLimitRange"];
             };
             environment: components["schemas"]["FileLimitEnvironment"][];
         };

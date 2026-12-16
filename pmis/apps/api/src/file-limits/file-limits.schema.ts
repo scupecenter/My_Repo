@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { FILE_LIMIT_RANGES } from './file-limits';
+import { COMPANY_FILE_TYPE_CHOICES, FILE_LIMIT_RANGES } from './file-limits';
 
 const n = (k: keyof typeof FILE_LIMIT_RANGES) => z.number().int().min(FILE_LIMIT_RANGES[k][0]).max(FILE_LIMIT_RANGES[k][1]);
 
@@ -11,5 +11,8 @@ export const fileLimitsPutSchema = z
     media_export_max_items: n('media_export_max_items'),
     presence_minutes: n('presence_minutes'),
     finance_scan_max_rows: n('finance_scan_max_rows'),
+    upload_rate_per_minute: n('upload_rate_per_minute').optional(),
+    upload_quota_mb_per_day: n('upload_quota_mb_per_day').optional(),
+    company_file_allowed_types: z.array(z.enum(COMPANY_FILE_TYPE_CHOICES)).min(1).max(COMPANY_FILE_TYPE_CHOICES.length).optional(),
   })
   .strict();

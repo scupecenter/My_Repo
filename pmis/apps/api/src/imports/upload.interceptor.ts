@@ -7,6 +7,8 @@ import { SyslogService } from '../auth/syslog.service';
 import { ProblemException } from '../common/problem';
 import { limit } from '../common/ops-limits';
 import { readEnvWithFallback } from '../common/env-fallback';
+import { RateLimiter } from '../auth/rate-limiter';
+import { checkUploadSurface } from '../common/upload-surface-limits';
 
 export interface UploadedFile {
   originalname: string;
@@ -31,7 +33,7 @@ export const importMaxRows = (): number => limit('import.max_rows');
  */
 @Injectable()
 export class UploadInterceptor implements NestInterceptor {
-  constructor(private readonly syslog: SyslogService) {}
+  constructor(private readonly syslog: SyslogService, private readonly limiter: RateLimiter) {}
 
   async intercept(context: ExecutionContext, next: CallHandler): Promise<Observable<unknown>> {
     const http = context.switchToHttp();
@@ -53,6 +55,12 @@ export class UploadInterceptor implements NestInterceptor {
         extra: { reason: code === 'LIMIT_FILE_SIZE' ? 'size_or_rows_exceeded' : 'not_xlsx' },
         commit: true,
       });
+    }
+    // File protection item 5 (12247): every import route keeps its own durable rate and daily
+    // quota allowance per person (imports-<route>), checked before the file is parsed.
+    if (req.auth && req.file) {
+      const route = (req.path || '').split('/').filter(Boolean)[0]?.replace(/[^a-z0-9-]/gi, '-').toLowerCase() || 'file';
+      await checkUploadSurface(this.limiter, req.auth.user.id, `imports-${route}`, req.file.buffer.length);
     }
     return next.handle();
   }

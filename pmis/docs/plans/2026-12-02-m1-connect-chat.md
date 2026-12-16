@@ -21,7 +21,11 @@ New doors `msg_can_start`, `msg_attachment_register`, `msg_attachments_claim`, `
 
 ## Settings
 
-Settings > Connect > Messaging: every option of the shape is editable (master switch, read receipts, attachments count/size/types, links on/off and count, edit and delete windows, forwarding, body length, recipient display). Off hides the whole feature.
+Settings > Connect > Messaging: every option of the shape is editable (master switch, read receipts, attachments count/size/types, links on/off and count, edit and delete windows, forwarding, body length, recipient display, retention period). Off hides the whole feature.
+
+## Retention (GAP-7, migration 8065, contract 0.15.9860)
+
+Chat attachments follow message retention. The period is stated and editable in Settings (`retention_days`, default 365). Nothing is deleted automatically: the period is the stated policy, kept for the day a cleanup is decided. (MSG-1 umbrella GAP-7, `docs/plans/2026-12-02-msg1-integrated-communication.md`.)
 
 ## Routes and navigation
 

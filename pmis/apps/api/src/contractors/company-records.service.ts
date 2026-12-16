@@ -1,4 +1,4 @@
-import { fileLimit } from '../file-limits/file-limits';
+import { companyFileAllowedTypes, fileLimit } from '../file-limits/file-limits';
 import { canReadCompanies, canWriteCompanies, companyId } from './company-access';
 import { Injectable, StreamableFile } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
@@ -17,7 +17,7 @@ import { StorageService, newObjectKey } from '../documents/storage.service';
 
 type Json = Record<string, unknown>;
 /** The hard ceiling of the upload parser; the limit an admin sets (Settings > Data > Files and exports limits, default 25 MB) is checked in the service. */
-export const COMPANY_FILE_MAX_BYTES = 200 * 1024 * 1024;
+export const COMPANY_FILE_MAX_BYTES = 50 * 1024 * 1024;
 const flag = z.preprocess((v) => (v === 'true' || v === '1' ? true : v === 'false' || v === '0' ? false : v), z.boolean());
 const text = (n: number) => z.string().trim().max(n);
 const contactBody = z.object({
@@ -84,7 +84,7 @@ export class CompanyRecordsService {
     return { items: await this.door(Prisma.sql`SELECT company_documents_list(${this.id(party)}::uuid) AS r`) };
   }
 
-  async saveDocument(party: string, docId: string | null, ifMatch: string | undefined, raw: unknown, file: { buffer: Buffer; originalname: string } | undefined): Promise<Json> {
+  async saveDocument(auth: AuthContext, party: string, docId: string | null, ifMatch: string | undefined, raw: unknown, file: { buffer: Buffer; originalname: string } | undefined): Promise<Json> {
     await this.canWrite();
     const b = parse(docBody, raw ?? {});
     const payload: Json = { ...b };
@@ -94,6 +94,16 @@ export class CompanyRecordsService {
       if (file.buffer.length > Math.min(COMPANY_FILE_MAX_BYTES, maxMb * 1024 * 1024)) throw new ProblemException(413, 'file_too_large', { detail: `The file is larger than ${maxMb} MB.`, extra: { max_size_mb: maxMb } });
       const sn = sniff(file.buffer, file.originalname);
       if (!sn.ok) throw new ProblemException(422, 'file_rejected', { detail: sn.detail, extra: { reason: sn.reason }, errors: [{ path: '/file', code: sn.reason, message: sn.detail }] });
+      // File protection item 5 (12245): the company-document type list of the settings, then the
+      // per-surface rate and daily quota, both before the bytes reach the store.
+      if (!companyFileAllowedTypes().includes(sn.ext)) {
+        throw new ProblemException(422, 'file_rejected', {
+          detail: 'Files of this type are not allowed as company documents (Settings > Data > Files and exports limits).',
+          extra: { reason: 'type_not_allowed', allowed_types: [...companyFileAllowedTypes()] },
+          errors: [{ path: '/file', code: 'type_not_allowed', message: 'Files of this type are not allowed as company documents.' }],
+        });
+      }
+      // The per-surface rate and daily quota are checked durably at the route (UploadSurfaceLimit, 12247).
       key = newObjectKey('docs');
       await this.storage.store.put(key, file.buffer);
       payload.file = {

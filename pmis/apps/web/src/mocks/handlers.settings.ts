@@ -146,9 +146,10 @@ const scoreOf = () => {
   };
 };
 /** The files and exports limits (contract 0.15.2771): the setting files.limits; the defaults are the former code values. */
-const FL_RANGES = { company_file_max_mb: { default: 25, min: 1, max: 200 }, media_export_max_items: { default: 1000, min: 10, max: 5000 }, presence_minutes: { default: 5, min: 1, max: 60 }, finance_scan_max_rows: { default: 200, min: 50, max: 5000 } };
+const FL_RANGES = { company_file_max_mb: { default: 25, min: 1, max: 50 }, media_export_max_items: { default: 1000, min: 10, max: 5000 }, presence_minutes: { default: 5, min: 1, max: 60 }, finance_scan_max_rows: { default: 200, min: 50, max: 5000 }, upload_rate_per_minute: { default: 30, min: 1, max: 600 }, upload_quota_mb_per_day: { default: 1024, min: 10, max: 102400 } };
+const FL_TYPE_CHOICES = ['pdf', 'jpg', 'png', 'heic', 'gif', 'webp', 'tiff', 'xlsx', 'docx', 'pptx', 'eml', 'msg', 'svg', 'txt'];
 let enginesState = { import: { enabled: true, paste_max_rows: 5000, inbox_enabled: true }, export: { enabled: true, notify_on_done: true, retention_days: 7 }, templates: { enabled: true, render_preview: true, sanitize_html: true }, version: 0, can_edit: true };
-let flState = { company_file_max_mb: 25, media_export_max_items: 1000, presence_minutes: 5, finance_scan_max_rows: 200, version: 0, updated_at: null as string | null, updated_by: null };
+let flState = { company_file_max_mb: 25, media_export_max_items: 1000, presence_minutes: 5, finance_scan_max_rows: 200, upload_rate_per_minute: 30, upload_quota_mb_per_day: 1024, company_file_allowed_types: [...FL_TYPE_CHOICES], version: 0, updated_at: null as string | null, updated_by: null };
 let cmPushKeys = { apns_configured: false, fcm_configured: false, apns_env_configured: false, fcm_env_configured: false, updated_at: null as string | null, can_edit: true }; // 9732 push keys, write-only
 let cmState = { ...structuredClone(CONNECT_MOBILE_SEED), kill_switch: false, offline_enabled: true, offline_conflict_rule: { rule: 'manual_review', autoResolve: false, keepBothVersions: true, notifyOnConflict: true }, bearer_write_enabled: false, max_devices_per_user: 3, push_enabled: true, push_bundle_id: 'app.sham.connect', push_apns_enabled: false, push_fcm_enabled: false, push_apns_sandbox: false, push_apns_team_id: '', push_apns_key_id: '', push_fcm_project_id: '', version: 0, updated_at: null as string | null, updated_by: null as { id: string; display_name: string; employee_id: string | null } | null }; // 9732 Connect Mobile full contract
 let mcState = { enabled: false, version: 0, updated_at: null as string | null, updated_by: null as unknown };
@@ -3751,9 +3752,11 @@ export const settingsHandlers = [
     const b = (await request.json()) as Record<string, unknown> & { reason?: string };
     const errs: { path: string; code: string }[] = [];
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
-    for (const [k, r] of Object.entries(FL_RANGES)) { const v = b[k]; if (!Number.isInteger(v) || (v as number) < r.min || (v as number) > r.max) errs.push({ path: `/${k}`, code: 'invalid' }); }
+    for (const [k, r] of Object.entries(FL_RANGES)) { const v = b[k]; if (v === undefined && (k === 'upload_rate_per_minute' || k === 'upload_quota_mb_per_day')) continue; if (!Number.isInteger(v) || (v as number) < r.min || (v as number) > r.max) errs.push({ path: `/${k}`, code: 'invalid' }); }
+    const types = b.company_file_allowed_types;
+    if (types !== undefined && (!Array.isArray(types) || types.length < 1 || types.length > FL_TYPE_CHOICES.length || types.some((x) => typeof x !== 'string' || !FL_TYPE_CHOICES.includes(x)))) errs.push({ path: '/company_file_allowed_types', code: 'invalid' });
     if (errs.length) return fields(...errs);
-    flState = { ...flState, company_file_max_mb: b.company_file_max_mb as number, media_export_max_items: b.media_export_max_items as number, presence_minutes: b.presence_minutes as number, finance_scan_max_rows: b.finance_scan_max_rows as number, version: flState.version + 1, updated_at: new Date().toISOString() };
+    flState = { ...flState, company_file_max_mb: b.company_file_max_mb as number, media_export_max_items: b.media_export_max_items as number, presence_minutes: b.presence_minutes as number, finance_scan_max_rows: b.finance_scan_max_rows as number, upload_rate_per_minute: (b.upload_rate_per_minute as number | undefined) ?? flState.upload_rate_per_minute, upload_quota_mb_per_day: (b.upload_quota_mb_per_day as number | undefined) ?? flState.upload_quota_mb_per_day, company_file_allowed_types: types === undefined ? flState.company_file_allowed_types : [...new Set(types as string[])], version: flState.version + 1, updated_at: new Date().toISOString() };
     return HttpResponse.json({ ...flState, ranges: FL_RANGES, environment: flEnv }, tag(flState.version));
   }),
   // ------------------------------------------------------------------ unified engines settings (contract 0.15.10900)

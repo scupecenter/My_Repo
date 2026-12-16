@@ -1,20 +1,23 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { applyFileLimits, fileLimit, FILE_LIMIT_DEFAULTS, FILE_LIMIT_RANGES, resetFileLimits, type FileLimitKey } from '../src/file-limits/file-limits';
+import { applyFileLimits, COMPANY_FILE_TYPES_DEFAULT, fileLimit, FILE_LIMIT_DEFAULTS, FILE_LIMIT_RANGES, resetFileLimits, type FileLimitKey } from '../src/file-limits/file-limits';
 import { fileLimitsPutSchema } from '../src/file-limits/file-limits.schema';
 
 /** Settings review item 5 (migration 2771): the files and exports limits. Pure checks, no database. */
-const sql = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '2771_file_limits', 'migration.sql'), 'utf8');
+const sql = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '12245_upload_surface_limits', 'migration.sql'), 'utf8');
 const keys = Object.keys(FILE_LIMIT_DEFAULTS) as FileLimitKey[];
 
 describe('file limits', () => {
   afterEach(() => resetFileLimits());
 
   it('defaults are the former code values and the SQL defaults match the code', () => {
-    expect(FILE_LIMIT_DEFAULTS).toEqual({ company_file_max_mb: 25, media_export_max_items: 1000, presence_minutes: 5, finance_scan_max_rows: 200 });
+    expect(FILE_LIMIT_DEFAULTS).toEqual({
+      company_file_max_mb: 25, media_export_max_items: 1000, presence_minutes: 5, finance_scan_max_rows: 200,
+      upload_rate_per_minute: 30, upload_quota_mb_per_day: 1024,
+    });
     const json = /d jsonb := '(\{[^']+\})'::jsonb/.exec(sql)![1]!;
-    expect(JSON.parse(json)).toEqual(FILE_LIMIT_DEFAULTS);
+    expect(JSON.parse(json)).toEqual({ ...FILE_LIMIT_DEFAULTS, company_file_allowed_types: COMPANY_FILE_TYPES_DEFAULT });
   });
 
   it('the SQL ranges match the code ranges', () => {
@@ -39,9 +42,15 @@ describe('file limits', () => {
   });
 
   it('the PUT body is strict: every key, whole numbers inside the range, a reason', () => {
-    const ok = { reason: 'Because', company_file_max_mb: 25, media_export_max_items: 1000, presence_minutes: 5, finance_scan_max_rows: 200 };
+    const ok = {
+      reason: 'Because', company_file_max_mb: 25, media_export_max_items: 1000, presence_minutes: 5, finance_scan_max_rows: 200,
+      upload_rate_per_minute: 30, upload_quota_mb_per_day: 1024, company_file_allowed_types: ['pdf', 'png'],
+    };
     expect(fileLimitsPutSchema.safeParse(ok).success).toBe(true);
-    expect(fileLimitsPutSchema.safeParse({ ...ok, company_file_max_mb: 201 }).success).toBe(false);
+    // 12245: a company file never exceeds 50 MB in memory, and a type outside the provable set is refused.
+    expect(fileLimitsPutSchema.safeParse({ ...ok, company_file_max_mb: 51 }).success).toBe(false);
+    expect(fileLimitsPutSchema.safeParse({ ...ok, company_file_allowed_types: ['exe'] }).success).toBe(false);
+    expect(fileLimitsPutSchema.safeParse({ ...ok, company_file_allowed_types: [] }).success).toBe(false);
     expect(fileLimitsPutSchema.safeParse({ ...ok, presence_minutes: 0 }).success).toBe(false);
     expect(fileLimitsPutSchema.safeParse({ ...ok, extra: 1 }).success).toBe(false);
     const noReason: Record<string, unknown> = { ...ok };

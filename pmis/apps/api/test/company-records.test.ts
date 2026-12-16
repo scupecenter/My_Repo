@@ -104,3 +104,26 @@ describe('company document types', () => {
     await db.query(`UPDATE company_document_types SET is_active = false WHERE code = $1`, [code]);
   });
 });
+
+describe('company document file policy (12245)', () => {
+  const PDF = Buffer.from('%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\n');
+  // A minimal MP4 header: the sniffer proves mp4, which is outside the company type list.
+  const MP4 = Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from('ftypisom'), Buffer.alloc(32)]);
+
+  it('a type outside the company list is refused before storage; a listed type is stored and downloadable', async () => {
+    const id = await party();
+    const api = await loggedIn(app, await makeAdmin(db));
+    const bad = await api.call('post', `/companies/${id}/documents`)
+      .field('type_code', 'insurance')
+      .attach('file', MP4, { filename: 'clip.mp4', contentType: 'video/mp4' });
+    expect(bad.status).toBe(422);
+    const ok = await api.call('post', `/companies/${id}/documents`)
+      .field('type_code', 'insurance')
+      .attach('file', PDF, { filename: 'policy.pdf', contentType: 'application/pdf' });
+    expect(ok.status).toBe(201);
+    const list = (await api.call('get', `/companies/${id}/documents`)).body.items as { id: string; file_name?: string }[];
+    expect(list).toHaveLength(1);
+    const dl = await api.call('get', `/companies/${id}/documents/${ok.body.id}/file`);
+    expect(dl.status).toBe(200);
+  });
+});
