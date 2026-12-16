@@ -11,7 +11,7 @@ import { APP_CONFIG, AppConfig, ScanConfig } from '../config/config';
 import { ProblemException } from '../common/problem';
 import { SyslogService } from '../auth/syslog.service';
 import { DbService, type Tx } from '../db/db.service';
-import { applyContext, jobContext } from '../logs/context';
+import { applyContext, jobContext } from '../common/context';
 import { ClamdScanner, ScannerUnavailable, type Scanner } from './clamav';
 import { GcmEncryptor, MasterKeys, Sha256Tap, gcmDecryptStream, newDataKey, sha256Hex, unwrapDataKey, wrapDataKey } from './file-crypto';
 
