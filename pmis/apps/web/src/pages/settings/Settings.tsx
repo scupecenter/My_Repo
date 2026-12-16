@@ -119,6 +119,7 @@ import { SystemValues } from './SystemValues';
 import { PmoPathSettings } from './PmoPathSettings';
 import { RolloutPlanSettings } from './RolloutPlanSettings';
 import { PmoBaselineSettings } from './PmoBaselineSettings';
+import { PmoRiskSettings } from './PmoRiskSettings';
 import { EnginesSettings } from './EnginesSettings';
 import { SalesReadinessSettings } from './SalesReadinessSettings';
 import { PmoFeaturesSettings } from './PmoFeaturesSettings';
@@ -471,6 +472,7 @@ export function SettingsRoutes() {
           <Route path="login" element={<LoginPageSettings />} />
           <Route path="capacity" element={<CapacitySettings />} />
           <Route path="pmo-demand" element={<PmoDemandSettings />} />
+          <Route path="pmo-risk" element={<PmoRiskSettings />} />
           <Route path="interface" element={<><InterfaceSettings /><RowQuickSettings /></>} />
           <Route path="data-hub" element={<DataHubSettings />} />
           <Route path="field-mode" element={<FieldPwaSettings />} />

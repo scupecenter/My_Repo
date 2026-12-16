@@ -194,6 +194,10 @@ import { DashboardSettingsService } from './dashboard/dashboard-settings.service
 import { PortfolioInsightController } from './portfolio-insight/portfolio-insight.controller';
 import { PortfolioInsightService } from './portfolio-insight/portfolio-insight.service';
 import { IssuesTrendController } from './dashboard/issues-trend.controller';
+import { PmoRiskAppetiteController, PmoRiskController, PmoRiskResponseController } from './pmo-risk/pmo-risk.controller';
+import { PmoRiskService } from './pmo-risk/pmo-risk.service';
+import { PmoPredictiveController } from './pmo-predictive/pmo-predictive.controller';
+import { PmoPredictiveService } from './pmo-predictive/pmo-predictive.service';
 import { OnAirBoardController } from './dashboard/on-air-board.controller';
 import { DashboardUserWidgetsController } from './dashboard/dashboard-user-widgets.controller';
 import { DashboardUserWidgetsService } from './dashboard/dashboard-user-widgets.service';
@@ -560,6 +564,10 @@ GuestAccessController,
       SigninBlockController, // sign-in block (own line)
       DashboardFinanceController, // 0.15.206 (own line: the restricted financial summary)
       IssuesTrendController, // 0.15.869 (own line)
+      PmoRiskController, // 0.15.9905 PMO-05 (own line)
+      PmoRiskResponseController, // 0.15.9905 PMO-05 (own line)
+      PmoRiskAppetiteController, // 0.15.9924 risk appetite save (own line)
+      PmoPredictiveController, // 0.15.11721 predictive/health/control tower (own line)
       TaskChecklistController, // 0.15.887 (own line)
       TimeController, // 0.15.1452 (own line)
       WarehouseStockCardController, // 0.15.593 (own line)
@@ -678,6 +686,8 @@ TrainingModeService, DashboardService, DashboardSharesService, DashboardActivity
 CapacityService,
 OpsLimitsService, 
 StartChecklistService,
+      PmoRiskService, // 0.15.9905 PMO-05 (own line)
+      PmoPredictiveService, // 0.15.11721 predictive/health/control tower (own line)
       JobRegistryService, LinkFillsService, LinkDeriveService,
       WeeklyDraftService, 
 LinkTriggersService, 
