@@ -305,6 +305,26 @@ const tenders: RegisterDefinition = {
   ],
 };
 
+// FT2-09 (migration 8263): Look-Ahead Plan.
+export const lookAhead: RegisterDefinition = {
+  register_key: 'look_ahead', name_en: 'Look-Ahead Plan', name_ar: 'خطة التطلع القريب', module_key: 'look_ahead', site_scoped: true, multiple_per_site: true, approval_levels: 2,
+  fields: [
+    F('week_start', 'Week Starting', 'أسبوع يبدأ في', 'date', 'Plan', { required: true, in_list: true }),
+    F('horizon_weeks', 'Horizon', 'الأفق', 'list', 'Plan', { options: ['2', '3', '4', '6'] }),
+    F('activity', 'Activity', 'النشاط', 'text', 'Plan', { required: true, in_list: true }),
+    F('planned_start', 'Planned Start', 'البداية المخططة', 'date', 'Plan', { required: true, in_list: true }),
+    F('planned_end', 'Planned End', 'النهاية المخططة', 'date', 'Plan', { required: true, in_list: true }),
+    F('contractor_record_id', 'Contractor', 'المقاول', 'text', 'Plan', { in_list: true }),
+    F('readiness', 'Readiness', 'الجاهزية', 'list', 'Constraint', { required: true, in_list: true, options: ['Ready', 'AtRisk', 'Blocked'] }),
+    F('constraint_kind', 'Constraint', 'القيد', 'list', 'Constraint', { in_list: true, options: ['None', 'Material', 'Access', 'Permit', 'Design', 'Manpower', 'Equipment', 'Weather', 'Other'] }),
+    F('constraint_note', 'Constraint Note', 'تفاصيل القيد', 'text', 'Constraint'),
+    F('constraint_due', 'Constraint Cleared By', 'موعد رفع القيد', 'date', 'Constraint', { in_list: true }),
+    F('permit_record_id', 'Permit', 'التصريح', 'text', 'Links'),
+    F('procurement_record_id', 'Procurement Record', 'سجل المشتريات', 'text', 'Links'),
+    F('issue_record_id', 'Issue', 'المشكلة', 'text', 'Links'),
+  ],
+};
+
 // GR-4 (migration 1137): Warranty / DLP Tracker.
 const warrantyDlp: RegisterDefinition = {
   register_key: 'warranty_dlp', name_en: 'Warranty / DLP Tracker', name_ar: 'متابعة الضمان وفترة العيوب', module_key: 'warranty_dlp', site_scoped: true, multiple_per_site: true, approval_levels: 2,
@@ -579,7 +599,7 @@ export const REGISTER_DEFS: RegisterDefinition[] = [
   quality, more('issues', 'Issue Log', 'سجل المشاكل', 'issues', true), more('risks', 'Risk Register', 'سجل المخاطر', 'risks', false),
   more('change_control', 'Change Control', 'ضبط التغيير', 'change_control', true), more('readiness_handover', 'Readiness & Handover', 'الجاهزية والتسليم', 'readiness', true),
   more('as_built', 'As-Built', 'كما نُفّذ', 'as_built', true, ['cw_part', 'te_part']), meetings,
-  more('rf_design', 'RF Design', 'تصميم RF', 'rf_design', true), more('acquisition', 'Acquisition', 'الاستحواذ', 'acquisition', true), dismantle, carDispatcher, financialAdvances, incidents, lessonsLearned, acceptanceTests, contractBoq, warrantyDlp, hseIndicators, tenders, correctiveWorkOrders, invoices, deliverables, toolsEquipment, permitToWork, ehsCertificates, ppeIssues, smsConnectors, calendarConnectors, siteDailyReports,
+  more('rf_design', 'RF Design', 'تصميم RF', 'rf_design', true), more('acquisition', 'Acquisition', 'الاستحواذ', 'acquisition', true), dismantle, carDispatcher, financialAdvances, incidents, lessonsLearned, acceptanceTests, contractBoq, warrantyDlp, hseIndicators, tenders, lookAhead, correctiveWorkOrders, invoices, deliverables, toolsEquipment, permitToWork, ehsCertificates, ppeIssues, smsConnectors, calendarConnectors, siteDailyReports,
 ];
 /** The template of each register (contract 0.7.0: one `TPL-*` per register, issued by the database). Only these four have a sample upload in the mock. */
 // 0.15.240: intake triage on the Issue Log and the Change Control Log (RegisterDefinition.triage_enabled)
@@ -610,6 +630,7 @@ export const TEMPLATE_OF_REGISTER: Record<string, string> = {
   hse_indicators: 'TPL-HSE-INDICATORS',
   site_daily_reports: 'TPL-SITE-DAILY-REPORTS',
   tenders: 'TPL-TENDERS',
+  look_ahead: 'TPL-LOOK-AHEAD',
   corrective_work_orders: 'TPL-CORRECTIVE-WORK-ORDERS',
   acceptance_tests: 'TPL-ACCEPTANCE-TESTS',
 };
