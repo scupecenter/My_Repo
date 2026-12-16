@@ -30069,6 +30069,7 @@ paths:
       tags: [settings]
       operationId: rollbackPerfSettings
       summary: Roll one safe-performance settings layer back to a stored version
+      description: Restores one stored safe-performance settings layer to an earlier version and records the reason in the audit trail.
       x-db-path: perf_settings_rollback
       requestBody:
         required: true
@@ -30146,6 +30147,7 @@ paths:
       tags: [AI]
       operationId: getDesign48MobileSettings
       summary: The caller's effective Connect Mobile settings (migration 12231)
+      description: Returns the resolved Connect Mobile settings layers and the effective settings for the caller.
       parameters:
       - {name: project, in: query, required: false, schema: {type: string, minLength: 2, maxLength: 32}}
       responses:
@@ -30184,6 +30186,7 @@ paths:
       tags: [AI]
       operationId: rollbackDesign48MobileSettings
       summary: Roll one Connect Mobile settings layer back to a stored version (migration 12231)
+      description: Restores one stored Connect Mobile settings layer to an earlier version and records the reason in the audit trail.
       x-db-path: ai48_settings_rollback
       requestBody:
         required: true
