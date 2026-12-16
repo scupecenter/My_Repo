@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Regression check for migration-checksums.sh: backfill on first run, a match passes, a changed file stops,
-# a migration no longer shipped is skipped, verify-only writes nothing. Runs against fixture files and a stub
+# a migration no longer shipped is skipped, verify-only writes nothing, an allowlisted comment-only
+# header correction is re-recorded (and only reported in verify-only mode). Runs against fixture files and a stub
 # database; nothing is installed or applied. Run: tools/install/test-migration-checksums.sh
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
@@ -25,6 +26,9 @@ psql_su() {
       local n s; n=$(echo "$sql" | sed -E "s/.*VALUES \('([^']*)', '([0-9a-f]+)'.*/\1/"); s=$(echo "$sql" | sed -E "s/.*VALUES \('([^']*)', '([0-9a-f]+)'.*/\2/")
       echo "$sql" | sed -E "s/^INSERT INTO ([a-z_]+)\..*/\1/" >> "$SHAM_FX/db_schemas"
       grep -q "^$n " "$SHAM_FX/db_sums" || echo "$n $s" >> "$SHAM_FX/db_sums" ;;
+    "UPDATE "*".sham_migration_checksums SET sha256 = '"*)
+      local n s; n=$(echo "$sql" | sed -E "s/.*WHERE name = '([^']*)'.*/\1/"); s=$(echo "$sql" | sed -E "s/.*SET sha256 = '([0-9a-f]+)'.*/\1/")
+      grep -v "^$n " "$SHAM_FX/db_sums" > "$SHAM_FX/db_sums.tmp" || true; echo "$n $s" >> "$SHAM_FX/db_sums.tmp"; mv "$SHAM_FX/db_sums.tmp" "$SHAM_FX/db_sums" ;;
     "CREATE TABLE IF NOT EXISTS "*".sham_migration_checksums"*) : ;;
     *) echo "stub psql_su: unexpected SQL: $sql" >&2; exit 1 ;;
   esac
@@ -70,4 +74,21 @@ out=$(SHAM_BACKFILL=1 sham_verify) || fail "sham-schema run died: $out"
 [[ $(wc -l < "$fx/db_sums") == 3 ]] || fail "sham-schema run did not record 3 checksums: $(cat "$fx/db_sums")"
 [[ $(sort -u "$fx/db_schemas") == sham_admin ]] || fail "with sham_admin present they resolve to sham_admin: $(cat "$fx/db_schemas")"
 
-echo "ok: checksum backfill, match, mismatch stop, unshipped skip, verify-only and tracking-schema resolution all behave"
+# 7. an allowlisted comment-only header correction is re-recorded, not a stop; verify-only only reports it.
+# The real allowlist triples name real migrations, so the fixture stands in for the predicate here; the
+# predicate itself is exact-match on name + old + new checksum (see migration-checksums.sh).
+old_sum=$(printf 'select 2 old header;\n' | sha256sum | cut -d' ' -f1)
+new_sum=$(sha256sum "$fx/migrations/0002_beta/migration.sql" | cut -d' ' -f1)
+sed -i "s/^0002_beta .*/0002_beta $old_sum/" "$fx/db_sums"
+sham_known_comment_fix() { [[ $1 == 0002_beta && $2 == "$old_sum" && $3 == "$new_sum" ]]; }
+rc=0; out=$(SHAM_BACKFILL=0 sham_verify) || rc=$?
+[[ $rc == 2 ]] || fail "verify-only should exit 2 on a pending re-record, got $rc ($out)"
+[[ $out == *"pending re-record: 0002_beta"* ]] || fail "verify-only did not report the pending re-record: $out"
+grep -q "^0002_beta $old_sum$" "$fx/db_sums" || fail "verify-only re-recorded a checksum"
+out=$(SHAM_BACKFILL=1 sham_verify) || fail "re-record run died: $out"
+[[ $out == *"checksum re-recorded for a comment-only header correction: 0002_beta"* ]] || fail "re-record was not logged: $out"
+grep -q "^0002_beta $new_sum$" "$fx/db_sums" || fail "stored checksum was not re-recorded: $(cat "$fx/db_sums")"
+out=$(SHAM_BACKFILL=1 sham_verify) || fail "post-re-record run died: $out"
+[[ -z $out ]] || fail "post-re-record run should be quiet, got: $out"
+
+echo "ok: checksum backfill, match, mismatch stop, unshipped skip, verify-only, tracking-schema resolution and comment-fix re-record all behave"
