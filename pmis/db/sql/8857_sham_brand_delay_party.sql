@@ -99,7 +99,8 @@ BEGIN
   RETURN public.delay_period_json(r);
 END $$;
 
--- reg_validate_catalog_base message.
+-- reg_validate_catalog_base message: already Sham on a fresh install (0025/0169 write it so);
+-- renamed here on a database that ran the older migrations. Either way the Sham message must be present.
 DO $$
 DECLARE def text; patched text;
 BEGIN
@@ -107,8 +108,11 @@ BEGIN
   patched := replace(def,
     $a$'The issue needs an owner: an Aljeel person, a role or an external party (Q70).'$a$,
     $b$'The issue needs an owner: a Sham person, a role or an external party (Q70).'$b$);
-  IF patched = def THEN RAISE EXCEPTION '8857: the issue owner message was not found in reg_validate_catalog_base'; END IF;
-  EXECUTE patched;
+  IF patched <> def THEN
+    EXECUTE patched;
+  ELSIF position($b$'The issue needs an owner: a Sham person, a role or an external party (Q70).'$b$ in def) = 0 THEN
+    RAISE EXCEPTION '8857: the issue owner message was not found in reg_validate_catalog_base';
+  END IF;
 END $$;
 
 -- Column and table comments.
