@@ -40,7 +40,6 @@ const EXCLUDED: Record<string, string> = {
   'pages/settings/RecycleBin.tsx': 'row selector for a FormDialog',
   'components/VoiceNotes.tsx': 'a recording is a take the person keeps or discards with its own buttons, and the transcript is an inline field with its own Save and Cancel',
   'pages/settings/FinanceReadersPanel.tsx': 'the draft seeds a FormDialog, which guards its own typed input',
-  'pages/settings/PoReceiptCheckSettings.tsx': 'one switch flip, redone in one click; saving goes through a FormDialog with a reason',
   'pages/settings/SettingsRegistry.tsx': 'the edit state is typed into a FormDialog, which guards its own typed input; the search and scope fields are view state',
   'pages/settings/ScopedSettings.tsx': 'the edit state holds the row typed into a FormDialog, which guards its own typed input; nothing else is drafted on the page (the scope tab and owner field are view state)',
   'components/PmoExportDialog.tsx': 'the options draft lives inside a FormDialog, which guards its own typed input; the site-package format is a radio selection and the started job is server state; nothing typed is lost when the dialog closes',
