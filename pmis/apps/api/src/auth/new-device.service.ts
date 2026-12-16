@@ -17,7 +17,7 @@ import { DbService } from '../db/db.service';
 import { MailService } from '../mail/mail.service';
 
 /** The cookie that names this browser (random, 32 bytes; only its SHA-256 is stored, next to the account). */
-export const DEVICE_COOKIE = 'sham_dev';
+const DEVICE_COOKIE = 'sham_dev';
 const DEVICE_COOKIE_PATH = '/api/v1/auth/local';
 const DEVICE_COOKIE_MS = 400 * 24 * 3_600_000;
 const BYPASS_PER_MINUTE = 10;
@@ -35,10 +35,10 @@ export interface NewDeviceSettingDto {
 
 const sha256Hex = (s: string): string => createHash('sha256').update(s).digest('hex');
 /** What is stored for a browser: never the cookie value itself. */
-export const deviceHash = (id: string): string => sha256Hex(`device:${id}`);
+const deviceHash = (id: string): string => sha256Hex(`device:${id}`);
 /** What is stored for a code: bound to its pending sign-in, so a code cannot be tried against another one. */
-export const codeHash = (tokenHash: string, code: string): string => sha256Hex(`device-code:${tokenHash}:${code}`);
-export const tokenHashOf = (token: string): string => sha256Hex(token);
+const codeHash = (tokenHash: string, code: string): string => sha256Hex(`device-code:${tokenHash}:${code}`);
+const tokenHashOf = (token: string): string => sha256Hex(token);
 
 export type DeviceGate =
   | { kind: 'pass'; via: string }

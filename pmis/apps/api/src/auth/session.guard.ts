@@ -11,6 +11,7 @@ import { tokenMayCall } from './token-routes';
 import { SecurityLogService } from './security-log.service';
 import { contextFromRequest } from '../common/context';
 import { apiPath, guestMayCall } from './guest-routes';
+import { TrialGateService } from './trial-gate.service';
 
 /** The app route the screen reports in X-Sham-Screen (Online now, current screen). Anything else is ignored. */
 const SCREEN_RE = /^\/[A-Za-z0-9/_\-.?=&%]{0,199}$/;
@@ -25,6 +26,7 @@ const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 @Injectable()
 export class SessionGuard implements CanActivate {
   constructor(
+    private readonly trial: TrialGateService,
     private readonly reflector: Reflector,
     private readonly sessions: SessionService,
     private readonly states: UserStateService,
@@ -72,6 +74,7 @@ export class SessionGuard implements CanActivate {
       }
     }
 
+    await this.trialGate(req, user.id, state.isAdmin);
     if (!incompleteOk) {
       if (session.authMethod === 'local' && state.mustChange) {
         throw new ProblemException(403, 'password_change_required', { detail: 'Change your password first (POST /auth/local/password).' });
@@ -81,6 +84,24 @@ export class SessionGuard implements CanActivate {
       }
     }
     return true;
+  }
+  /**
+   * 10860: an expired trial is enforced, not only stored. read_only refuses every write except sign-out,
+   * the own password change, step-up and the presence heartbeat; block_signin refuses everything except
+   * sign-out and the trial status read. A System Admin is always exempt (the function also exempts them),
+   * so the trial setting stays reachable and can be extended or switched off.
+   */
+  private async trialGate(req: Request, userId: string, isAdmin: boolean): Promise<void> {
+    const behaviour = await this.trial.behaviour(userId, isAdmin);
+    if (!behaviour) return;
+    const path = apiPath(req.originalUrl);
+    if (behaviour === 'block_signin') {
+      if ((req.method === 'POST' && path === '/auth/logout') || (req.method === 'GET' && path === '/settings/client-setup/trial/status')) return;
+      throw new ProblemException(403, 'trial_expired', { detail: 'The trial period has ended. A System Admin can still sign in.' });
+    }
+    if (SAFE_METHODS.has(req.method)) return;
+    if (path === '/auth/logout' || path === '/auth/local/password' || path === '/auth/local/step-up' || /^\/me\/presence(\/|$)/.test(path)) return;
+    throw new ProblemException(403, 'trial_read_only', { detail: 'The trial period has ended; the system is read only. A System Admin can extend the trial.' });
   }
   /**
    * A personal API token (migration 0890) instead of a session: read only, on the scopes of the token, as its owner. No cookie, no CSRF, no session is made,
@@ -97,6 +118,7 @@ export class SessionGuard implements CanActivate {
     const owner = await this.sessions.loadUser(id.userId);
     if (!owner || owner.status !== 'active') throw problems.unauthenticated('The API token is not valid.');
     const state = await this.states.get(owner.id, owner.email, owner.status);
+    await this.trialGate(req, owner.id, state.isAdmin);
     if (state.mustChange && !incompleteOk) throw new ProblemException(403, 'password_change_required', { detail: 'The owner of this token must change the password first.' });
     if (state.pending && !incompleteOk) throw new ProblemException(403, 'pending_assignment', { detail: 'The owner of this token is waiting for an assignment by an administrator.' });
     const now = new Date();

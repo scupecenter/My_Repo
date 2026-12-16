@@ -1,8 +1,7 @@
 import { Injectable, Logger, StreamableFile } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
-import { Zip, ZipPassThrough } from 'fflate';
 import { createHash } from 'node:crypto';
-import { createReadStream, createWriteStream, promises as fs } from 'node:fs';
+import { createReadStream, promises as fs } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { AuthContext } from '../auth/auth.types';
@@ -15,6 +14,7 @@ import { attachmentHeader } from '../documents/naming';
 import { newObjectKey, StorageService } from '../documents/storage.service';
 import { MasterExportService } from '../exports/master-export.service';
 import { applyContext, type RequestContext } from '../common/context';
+import { addZipStream, addZipText, openZipFile } from '../common/zip-file';
 
 type Json = Record<string, unknown>;
 interface Sel { records: { id: string; entity_id: string; register_key: string }[]; files: { storage_key: string; name: string }[] }
@@ -73,18 +73,8 @@ export class DataResetArchiveService {
         byRegister.get(r.register_key)?.add(String(r.entity_id));
       }
       const counts = await this.side(rc, () => this.master.archiveRegisters(auth, xlsx, byRegister), 600_000);
-      const out = createWriteStream(zipPath, { mode: 0o600 });
-      const done = new Promise<void>((res, rej) => { out.on('finish', res); out.on('error', rej); });
-      let zipError: Error | null = null;
-      const zip = new Zip((err, chunk, final) => {
-        if (err) { zipError = err; return; }
-        out.write(Buffer.from(chunk));
-        if (final) out.end();
-      });
-      const sheet = new ZipPassThrough('records.xlsx');
-      zip.add(sheet);
-      for await (const chunk of createReadStream(xlsx)) sheet.push(new Uint8Array(chunk as Buffer));
-      sheet.push(new Uint8Array(0), true);
+      const { zip, finish } = openZipFile(zipPath);
+      await addZipStream(zip, 'records.xlsx', createReadStream(xlsx));
       const used = new Set<string>();
       const manifest = ['path,original_name,storage_key,state'];
       const q = (s: string) => `"${s.replace(/"/g, '""')}"`;
@@ -97,21 +87,14 @@ export class DataResetArchiveService {
         used.add(path.toLowerCase());
         try {
           const stream = await this.storage.store.get(f.storage_key);
-          const entry = new ZipPassThrough(path);
-          zip.add(entry);
-          for await (const chunk of stream) { bytesFiles += (chunk as Buffer).length; entry.push(new Uint8Array(chunk as Buffer)); }
-          entry.push(new Uint8Array(0), true);
+          await addZipStream(zip, path, stream, (chunk) => { bytesFiles += chunk.length; });
           manifest.push([q(path), q(f.name), q(f.storage_key), 'included'].join(','));
         } catch (e) {
           manifest.push([q(''), q(f.name), q(f.storage_key), q(`missing: ${e instanceof Error ? e.message.slice(0, 80) : 'unreadable'}`)].join(','));
         }
       }
-      const m = new ZipPassThrough('manifest.csv');
-      zip.add(m);
-      m.push(new Uint8Array(Buffer.from('\ufeff' + manifest.join('\r\n') + '\r\n', 'utf8')), true);
-      zip.end();
-      await done;
-      if (zipError) throw zipError;
+      addZipText(zip, 'manifest.csv', manifest);
+      await finish();
       const size = (await fs.stat(zipPath)).size;
       const hash = createHash('sha256');
       for await (const chunk of createReadStream(zipPath)) hash.update(chunk as Buffer);

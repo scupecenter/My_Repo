@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
  *  (inline-start, so RTL mirrors) search mark and an optional clear button. It reports
  *  typing exactly like the input it replaces; filtering stays with the caller, so the
  *  advanced collective filter and every existing search behaviour are untouched. */
-export interface SearchInputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> {
+interface SearchInputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> {
   onClear?: () => void;
   clearLabel?: string;
 }

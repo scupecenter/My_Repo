@@ -7,7 +7,7 @@
  * the stored snapshot.
  */
 
-export interface LineageColumn {
+interface LineageColumn {
   /** The column name as shown in the report. */
   name: string;
   /** The register the column came from (source key src_<register_key>). */
@@ -23,7 +23,7 @@ export interface LineageDefinition {
   columns: LineageColumn[];
 }
 
-export interface LineageNode {
+interface LineageNode {
   id: string;
   kind: 'source' | 'column' | 'transform' | 'report';
   label: string;

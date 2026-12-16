@@ -50,10 +50,10 @@ const round2 = (v: number): number => Math.round(v * 100) / 100;
 
 // ------------------------------------------------------------------ AI-06 contracts
 
-export type ClauseKind =
+type ClauseKind =
   | "party" | "value" | "date" | "obligation" | "penalty" | "renewal" | "termination";
 
-export interface ClauseCitation { document_id: string; page: number; paragraph: string }
+interface ClauseCitation { document_id: string; page: number; paragraph: string }
 
 export interface ExtractedClause {
   key: string;

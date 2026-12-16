@@ -702,6 +702,13 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | site_weather | The weather forecast cache per site (migrations 2770, 5067): a copy of public forecast data, deleted with the sites part. |
 | site_drafts | Proposed sites. |
 | baseline_versions | Baseline plan versions (the project plan; no seed). |
+| pmo_risk_appetite | Deleted with the sites part | The risk appetite levels and limits (9924). |
+| pmo_risk_reserves | Deleted with the sites part | The contingency and management reserves (9924). |
+| plc_risk_links | Deleted with the sites part | PLC risk links (9924). |
+| plc_risk_exceptions | Deleted with the sites part | PLC risk exceptions (9924). |
+| plc_risk_events | Deleted with the sites part | PLC risk events (9924). |
+| pmo_control_tower_exceptions | Deleted with the sites part | Control-tower exceptions (11721). |
+| pmo_risk_reserve_draws | Deleted with the sites part | The reserve draws (9924). |
 | pmo_evm_control_accounts | Deleted with the sites part | The EVM control accounts (9923). |
 | pmo_evm_periods | Deleted with the sites part | The EVM periods per control account (9923). |
 | pmo_baseline_costs | Planned costs per baseline version, site and currency; deleted with the sites part. |
@@ -720,6 +727,21 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | attachments | Attachment records; deleted with the sites part. |
 | attachment_downloads | Attachment download register; deleted with the sites part. |
 | label_drafts | Arabic label draft queue (migration 10970); deleted with the sites part. |
+| vendor_support_contracts | Deleted with the sites part | The vendor support contracts (9966). |
+| diagnostics_packages | Deleted with the sites part | The diagnostics package manifests (9966). |
+| offline_packages | Deleted with the sites part | The signed offline install/upgrade packages (9966). |
+| protection_events | KEEP | The protection rejection/tamper log (9968). |
+| installation | KEEP | The installation record (one row): the installed version and the default SLA plan. |
+| installer_runs | Deleted with the sites part | The journal of upgrades and rollbacks. |
+| installation_licenses | KEEP | The license fingerprint and state (the key itself is never stored). |
+| installation_setup_steps | KEEP | The setup wizard steps. |
+| installation_backups | Deleted with the sites part | The journal of backup runs. |
+| installation_restores | Deleted with the sites part | The journal of restore drills and restore requests. |
+| installation_audit_exports | KEEP | The sealed audit exports. |
+| installation_audit_seals | KEEP | The periodic audit seals. |
+| support_sla_policies | KEEP | The two SLA plans. |
+| support_cases | Deleted with the sites part | The support cases. |
+| support_case_events | Deleted with the sites part | The events of the support cases. |
 | pmo_demands | Deleted with the sites part | The demands, one open per site/requester/title. |
 | pmo_demand_scores | Deleted with the sites part | The criterion scores of the demands. |
 | pmo_funding_scenarios | Deleted with the sites part | The funding scenarios of the demands. |
@@ -926,6 +948,7 @@ The approval does not open the run at once. Settings > Data > Data reset has a s
 ## Custom registers (migration 0592)
 
 The records of the custom registers (keys `custom_...`) are one part, `custom_registers`. Their definitions and columns are settings and stay.
+- pmo_control_tower_exceptions (11721) are records: DELETE with project data; pmo.predictive_control setting KEEP.
 - pmo_business_cases, pmo_readiness_assessments, pmo_workforce_plan and pmo_reprioritization_proposals (11720) are records: DELETE with project data; pmo.governance setting KEEP.
 
 - `plc22_initiation_packages`, `plc22_initiation_assignments`,

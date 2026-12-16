@@ -115,7 +115,7 @@ export function analyseGraph(nodes: GraphNode[], edges: GraphEdge[]): GraphResul
   return { ok: true, cycle: null, order, criticalPath: sched.path, criticalLength: sched.finish, errors: [] };
 }
 
-export interface GraphScheduleRow { id: string; es: number; ef: number; ls: number; lf: number; totalFloat: number; freeFloat: number; critical: boolean }
+interface GraphScheduleRow { id: string; es: number; ef: number; ls: number; lf: number; totalFloat: number; freeFloat: number; critical: boolean }
 export interface GraphSchedule { rows: Record<string, GraphScheduleRow>; order: string[]; finish: number; deadline: number; path: string[] }
 
 /**

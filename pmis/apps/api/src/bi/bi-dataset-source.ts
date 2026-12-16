@@ -31,14 +31,6 @@ export interface BiDatasetSource {
 
 export const BI_DATASET_SOURCE = Symbol('BI_DATASET_SOURCE');
 
-/** The default source: no datasets. */
-export class EmptyBiDatasetSource implements BiDatasetSource {
-  async list(): Promise<BiDatasetInfo[]> { return []; }
-  async read(): Promise<BiDatasetRead | null> { return null; }
-  async describe(): Promise<BiColumn[] | null> { return null; }
-  async allowed(): Promise<boolean> { return true; }
-}
-
 /** Several sources as one: lists in order, reads from the first that answers, and describes and allows through the source that owns the key. */
 export class CompositeBiDatasetSource implements BiDatasetSource {
   constructor(private readonly sources: BiDatasetSource[]) {}

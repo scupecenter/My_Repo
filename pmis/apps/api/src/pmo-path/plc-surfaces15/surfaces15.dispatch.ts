@@ -1,4 +1,5 @@
 import type { Plc15Ctx, Plc15Field, Plc15Op, Plc15Store } from './persisted';
+import { listText as list, numOrZero as n, opt as s, strictBool as bool } from '../../ai-design48/dispatch-helpers';
 
 /**
  * PLC-126..PLC-140 typed operations: one operation per item with real
@@ -106,13 +107,6 @@ export const PLC15_OPS: Plc15Op[] = [
     f('idempotencyKey', 'Idempotency key', 'مفتاح عدم التكرار')] },
 ];
 
-const s = (b: Record<string, unknown>, k: string): string =>
-  typeof b[k] === 'string' ? (b[k] as string).trim() : '';
-const n = (b: Record<string, unknown>, k: string): number =>
-  typeof b[k] === 'number' && Number.isFinite(b[k] as number) ? (b[k] as number) : 0;
-const bool = (b: Record<string, unknown>, k: string): boolean => b[k] === true;
-const list = (b: Record<string, unknown>, k: string): string[] =>
-  s(b, k).split(/[,\n]/).map((x) => x.trim()).filter(Boolean);
 
 async function save(store: Plc15Store, ctx: Plc15Ctx, item: string, kind: string,
   title: string, payload: Record<string, unknown>, status = 'open',

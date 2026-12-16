@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import {
   FOUNDATION_DEFAULTS, ToolRegistry, aiBackupPlan, backupDue, quarantineRecord,
   scanUntrusted, toolCallAllowed, trainingDataAllowed, trainingPath,
@@ -6,6 +5,7 @@ import {
 } from './foundation';
 import type { FoundationSettings, ToneProfile, ToolContract } from './foundation';
 import type { Ai48Ctx, Ai48Field, Ai48Op, Ai48Store } from './persisted';
+import { hash, type Body, str, optStr } from './dispatch-helpers';
 
 const f = (name: string, label_en: string, label_ar: string, type: Ai48Field['type'] = 'text', options?: string[]): Ai48Field =>
   ({ name, label_en, label_ar, type, options });
@@ -26,7 +26,7 @@ export const FOUNDATION_OPS: Ai48Op[] = [
 ];
 
 /** Server tool catalogue (SYS-03): one contract per real capability, permission = real grid grant. */
-export const AI48_TOOLS: ToolContract[] = [
+const AI48_TOOLS: ToolContract[] = [
   { name: 'ai48.record.save', capability: 'Save a scoped AI record', effect: 'write', reversible: true, permission: 'ai.edit', maxRecords: 1, maxCostUnits: 1, requiresApproval: false },
   { name: 'ai48.record.transition', capability: 'Approve or close a scoped AI record', effect: 'write', reversible: true, permission: 'ai.approve', maxRecords: 1, maxCostUnits: 1, requiresApproval: true },
   { name: 'ai48.notify', capability: 'Notify a user through the unified centre', effect: 'write', reversible: false, permission: 'ai.edit', maxRecords: 1, maxCostUnits: 1, requiresApproval: true },
@@ -34,13 +34,6 @@ export const AI48_TOOLS: ToolContract[] = [
   { name: 'ai48.sites.aggregate', capability: 'RLS-scoped site aggregation', effect: 'read', reversible: true, permission: 'sites.view', maxRecords: 10000, maxCostUnits: 1, requiresApproval: false },
 ];
 
-type Body = Record<string, unknown>;
-const str = (b: Body, k: string): string => {
-  const v = b[k];
-  if (typeof v !== 'string' || !v.trim()) throw new Error(`missing field ${k}`);
-  return v.trim();
-};
-const optStr = (b: Body, k: string): string | undefined => (typeof b[k] === 'string' && (b[k] as string).trim() ? (b[k] as string).trim() : undefined);
 
 export async function runFoundation(store: Ai48Store, ctx: Ai48Ctx, op: string, body: Body, settings: Record<string, unknown>): Promise<unknown> {
   const cfg = { ...FOUNDATION_DEFAULTS, ...settings } as FoundationSettings & Record<string, unknown>;
@@ -51,7 +44,7 @@ export async function runFoundation(store: Ai48Store, ctx: Ai48Ctx, op: string, 
     case 'scan-untrusted': {
       const result = scanUntrusted({ source: str(body, 'source') as never, text: str(body, 'text') });
       const record = await store.saveRecord({ item: 'AI-01.05', kind: 'untrusted-scan', title: `Scan ${str(body, 'source')}`,
-        payload: { ...result, textHash: createHash('sha256').update(str(body, 'text')).digest('hex') },
+        payload: { ...result, textHash: hash(str(body, 'text')) },
         status: result.injectionSuspected ? 'quarantined' : 'closed' });
       return { ...result, record };
     }
@@ -106,7 +99,7 @@ export async function runFoundation(store: Ai48Store, ctx: Ai48Ctx, op: string, 
       const glossary = (cfg.glossary as Record<string, string>) ?? {};
       const result = translationPreserves(str(body, 'source'), str(body, 'translated'), glossary);
       const record = await store.saveRecord({ item: 'AI-13.04', kind: 'translation-check', title: 'Translation check',
-        payload: { ...result, sourceHash: createHash('sha256').update(str(body, 'source')).digest('hex') },
+        payload: { ...result, sourceHash: hash(str(body, 'source')) },
         status: result.ok ? 'done' : 'pending' });
       return { ...result, record };
     }
@@ -123,7 +116,7 @@ export async function runFoundation(store: Ai48Store, ctx: Ai48Ctx, op: string, 
       const exported = await store.settings('ai48.foundation');
       const snapshot = JSON.stringify(exported);
       const record = await store.saveRecord({ item: 'SEC-06', kind: 'backup', title: 'AI settings/audit backup',
-        payload: { plan: aiBackupPlan(cfg), sha256: createHash('sha256').update(snapshot).digest('hex'),
+        payload: { plan: aiBackupPlan(cfg), sha256: hash(snapshot),
           bytes: Buffer.byteLength(snapshot), reason: str(body, 'reason'), encryption: cfg.backupEncryption },
         status: 'done' });
       return { record, plan: aiBackupPlan(cfg) };

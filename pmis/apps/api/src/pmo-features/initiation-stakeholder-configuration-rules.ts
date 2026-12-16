@@ -39,19 +39,12 @@ import {
   PLC_CHANGE_IMPACT_DIMENSIONS,
   type PlcChangeImpactDimension,
 } from './plc-change-feasibility-rules';
+import { makeRuleGuards } from '../pmo-wbs/rules-helpers';
 
-function fail(message: string): never {
-  throw new Error(`initiation stakeholder/configuration: ${message}`);
-}
-function req(value: string | null | undefined, label: string): string {
-  if (!value || !value.trim()) fail(`${label} is required`);
-  return value.trim();
-}
-function reqList(values: string[], label: string): string[] {
-  const clean = values.map((v) => v.trim()).filter(Boolean);
-  if (!clean.length) fail(`${label} needs at least one entry`);
-  return clean;
-}
+const guards = makeRuleGuards('initiation stakeholder/configuration');
+const fail: (message: string) => never = guards.fail;
+const req = guards.reqTrim;
+const reqList = guards.reqList;
 
 /* ------------------------------------------------------------------ */
 /* 1. Stakeholder / communications initiation context                  */
@@ -59,7 +52,7 @@ function reqList(values: string[], label: string): string[] {
 
 export type EngagementStrategy =
   | 'manage-closely' | 'keep-satisfied' | 'keep-informed' | 'monitor';
-export type CommunicationChannel = 'in-app' | 'email' | 'sms' | 'whatsapp';
+type CommunicationChannel = 'in-app' | 'email' | 'sms' | 'whatsapp';
 
 export function engagementStrategy(influence: number, interest: number): EngagementStrategy {
   for (const [label, v] of [['influence', influence], ['interest', interest]] as const) {
@@ -88,7 +81,7 @@ export interface InitiationStakeholder {
   decisionRights: string[];
 }
 
-export function assertInitiationStakeholder(
+function assertInitiationStakeholder(
   input: InitiationStakeholder,
 ): InitiationStakeholder & { strategy: EngagementStrategy } {
   req(input.id, 'stakeholder id');
@@ -117,7 +110,7 @@ export interface InitiationCommunication {
   releasedBy?: string;
 }
 
-export function assertInitiationCommunication(
+function assertInitiationCommunication(
   input: InitiationCommunication,
   knownStakeholderIds: string[],
 ): InitiationCommunication {
@@ -170,7 +163,7 @@ export interface ConfigurationItem {
   approvedBy?: string;
 }
 
-export function assertConfigurationItem(input: ConfigurationItem): ConfigurationItem {
+function assertConfigurationItem(input: ConfigurationItem): ConfigurationItem {
   req(input.id, 'configuration item id');
   req(input.projectCode, 'configuration item project');
   req(input.name, 'configuration item name');

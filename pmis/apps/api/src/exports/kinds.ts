@@ -9,7 +9,7 @@ import type { AuthContext } from '../auth/auth.types';
  * and handler here instead of building its own export service and routes; the door dispatches to the handler, so
  * every check a kind has (permission, region, owner, disable_export lock, audit, expiry) stays exactly where it is.
  */
-export type ExportKindMode = 'async' | 'sync';
+type ExportKindMode = 'async' | 'sync';
 
 /** The `scope.kind` values async jobs carry in `document_export_jobs`. */
 export type ExportJobKind = 'master_export' | 'zip_export' | 'media_export' | 'audit_export' | 'security_export' | 'pmo_export';
@@ -62,7 +62,7 @@ export function exportCsvCell(v: unknown): string {
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
-export const EXPORT_KIND_MAP: ReadonlyMap<string, ExportKind> = new Map(EXPORT_KINDS.map((k) => [k.key, k]));
+const EXPORT_KIND_MAP: ReadonlyMap<string, ExportKind> = new Map(EXPORT_KINDS.map((k) => [k.key, k]));
 
 /** The door key of a job row: the stored `scope.kind`, with the Master pack kinds and the PMO kinds told apart by their scope fields. */
 export function doorKindOf(scope: { kind?: string; export_kind?: string | null; pmo_kind?: string | null } | null | undefined): string {

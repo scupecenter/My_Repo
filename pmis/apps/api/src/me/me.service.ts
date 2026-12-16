@@ -171,7 +171,7 @@ export class MeService {
     // 0163: a role can hide Messages and Inbox from the menu (menu only: the pages and the API are unchanged) and limit the Dashboard tabs.
     const access = await this.db.tx.$queryRaw<{ tabs: string[]; hidden: boolean }[]>(Prisma.sql`SELECT app_dashboard_tabs(${auth.user.id}::uuid) AS tabs, app_nav_hidden(${auth.user.id}::uuid) AS hidden`);
     if (access[0]?.hidden) { nav.delete('messages'); nav.delete('inbox'); }
-    return { grants: effGrants, nav: [...nav].sort(), dashboard_tabs: access[0]?.tabs ?? ['cw', 'pmo', 'te'], matrix_levels: [...levels.values()] };
+    return { grants: effGrants, nav: [...nav].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)), dashboard_tabs: access[0]?.tabs ?? ['cw', 'pmo', 'te'], matrix_levels: [...levels.values()] };
   }
 
   /** D4 (0.15.460, migration 0600): the caller's own calendar feed. The secret is shown once, when it is made; only its SHA-256 hash is stored. */

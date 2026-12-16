@@ -36,8 +36,8 @@ export class P4cService {
     return this.registers.get(auth, 'hlc', id);
   }
 
-  /** GET /registers/dismantle/order-options?site_id=&record_type= : the approved, active orders of the site for the part (CW Dismantle / TE Dismantle). */
-  async dismantleOrderOptions(auth: AuthContext, q: Record<string, unknown>): Promise<{ items: unknown[] }> {
+  /** The dismantle options query: dismantle view, a site uuid and the part (cw or te). */
+  private async dismantleQuery(q: Record<string, unknown>): Promise<{ site: string; part: string }> {
     await this.access.requireRegions('dismantle', 'view');
     const site = oneParam(q, 'site_id');
     const part = oneParam(q, 'record_type');
@@ -45,19 +45,19 @@ export class P4cService {
     if (!site || !uuidSchema.safeParse(site).success) errs.push({ path: '/site_id', code: 'invalid', message: 'site_id is a uuid.' });
     if (part !== 'cw' && part !== 'te') errs.push({ path: '/record_type', code: 'invalid', message: 'record_type is cw or te.' });
     if (errs.length) throw problems.validation(errs);
+    return { site: site as string, part: part as string };
+  }
+
+  /** GET /registers/dismantle/order-options?site_id=&record_type= : the approved, active orders of the site for the part (CW Dismantle / TE Dismantle). */
+  async dismantleOrderOptions(auth: AuthContext, q: Record<string, unknown>): Promise<{ items: unknown[] }> {
+    const { site, part } = await this.dismantleQuery(q);
     const items = await this.registers.call<unknown[]>(auth, Prisma.sql`SELECT dismantle_order_options(${site}::uuid, ${part}::text) AS r`);
     return { items };
   }
 
   /** GET /registers/dismantle/rn-options?site_id=&record_type= : the received Warehouse RNs of the part (CW / TE) on the site that close a Dismantle part (0321). */
   async dismantleRnOptions(auth: AuthContext, q: Record<string, unknown>): Promise<{ items: unknown[] }> {
-    await this.access.requireRegions('dismantle', 'view');
-    const site = oneParam(q, 'site_id');
-    const part = oneParam(q, 'record_type');
-    const errs: FieldError[] = [];
-    if (!site || !uuidSchema.safeParse(site).success) errs.push({ path: '/site_id', code: 'invalid', message: 'site_id is a uuid.' });
-    if (part !== 'cw' && part !== 'te') errs.push({ path: '/record_type', code: 'invalid', message: 'record_type is cw or te.' });
-    if (errs.length) throw problems.validation(errs);
+    const { site, part } = await this.dismantleQuery(q);
     const items = await this.registers.call<unknown[]>(auth, Prisma.sql`SELECT dismantle_rn_options(${site}::uuid, ${part}::text) AS r`);
     return { items };
   }

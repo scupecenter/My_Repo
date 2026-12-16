@@ -26,6 +26,17 @@ export class RegistersController {
     return this.registers.contractorCompanies(auth);
   }
 
+  @Get('corrective_work_orders/summary')
+  workOrderSummary(@Auth() auth: AuthContext) {
+    return this.registers.workOrderSummary(auth);
+  }
+
+  @Post('corrective_work_orders/records/:id/ai-draft')
+  @HttpCode(200)
+  workOrderAiDraft(@Auth() auth: AuthContext, @Param('id') id: string) {
+    return this.registers.workOrderAiDraft(auth, id);
+  }
+
   @Get(':key/duplicate-check')
   duplicateCheck(@Auth() auth: AuthContext, @Param('key') key: string, @Query() q: Record<string, unknown>) {
     return this.registers.duplicateCheck(auth, key, q);

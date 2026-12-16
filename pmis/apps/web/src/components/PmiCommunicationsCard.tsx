@@ -16,11 +16,8 @@ export function PmiCommunicationsCard() {
   return <Card key={q.data.version} s={q.data} />;
 }
 
-function Card({ s }: { s: PmiCommunicationsState }) {
-  const { i18n } = useTranslation();
-  const ar = i18n.language === 'ar';
-  const save = useSetPmiCommunications();
-  const [d, setD] = useState({
+function draftOf(s: PmiCommunicationsState) {
+  return {
     enabled: s.enabled, channels: s.channels, cadence_days: s.cadence_days,
     ack_required_quadrants: s.ack_required_quadrants,
     escalation_sla_hours: s.escalation_sla_hours,
@@ -31,18 +28,16 @@ function Card({ s }: { s: PmiCommunicationsState }) {
     initiation: s.initiation ?? { enabled: true, plan_required: true, min_stakeholders: 1,
       require_stakeholder_owner: true, require_manage_closely_ack: true,
       ai_draft_enabled: false, notify_on_blocked: true },
-  });
+  };
+}
+
+function Card({ s }: { s: PmiCommunicationsState }) {
+  const { i18n } = useTranslation();
+  const ar = i18n.language === 'ar';
+  const save = useSetPmiCommunications();
+  const [d, setD] = useState(() => draftOf(s));
   const [reason, setReason] = useState('');
-  const dirty = JSON.stringify(d) !== JSON.stringify({
-    enabled: s.enabled, channels: s.channels, cadence_days: s.cadence_days,
-    ack_required_quadrants: s.ack_required_quadrants, escalation_sla_hours: s.escalation_sla_hours,
-    quiet_hours_respected: s.quiet_hours_respected, fatigue_cap_per_day: s.fatigue_cap_per_day,
-    connect_thread_enabled: s.connect_thread_enabled, ask_context_enabled: s.ask_context_enabled,
-    mobile_enabled: s.mobile_enabled,
-    initiation: s.initiation ?? { enabled: true, plan_required: true, min_stakeholders: 1,
-      require_stakeholder_owner: true, require_manage_closely_ack: true,
-      ai_draft_enabled: false, notify_on_blocked: true },
-  });
+  const dirty = JSON.stringify(d) !== JSON.stringify(draftOf(s));
   return (
     <section className="card space-y-3 p-4" data-testid="pmi-communications">
       <h2 className="font-bold">{ar ? 'اتصالات وإشراك أصحاب المصلحة PMI/PRINCE2' : 'PMI/PRINCE2 communications & engagement'}</h2>

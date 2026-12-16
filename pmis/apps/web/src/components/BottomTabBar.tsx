@@ -6,7 +6,7 @@ import { ICONS } from '@/lib/icons';
 import type { NavItem } from './navItems';
 
 /** The screens the bar offers, in order. Only the ones the person's menu already shows are used, so no screen becomes reachable that was not. */
-export const TAB_KEYS = ['my_work', 'approvals', 'inbox', 'sites'] as const;
+const TAB_KEYS = ['my_work', 'approvals', 'inbox', 'sites'] as const;
 
 /**
  * UX-5: on a phone, the main screens in a bar at the bottom, in reach of a thumb, and a "More" button that opens the usual menu. With `middle` (the one-hand option)

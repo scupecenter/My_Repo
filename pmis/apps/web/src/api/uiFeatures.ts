@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './client';
 import type { components } from './schema';
+import { QUALITY_CAPA_SEED } from '../../../../packages/contracts/src/shared/quality-capa.rules';
 
 /** Contract 0.15.185 (migration 0280): the interface features, a general setting (Administration > Settings > Screens > Interface). */
 export type UiFeaturesSetting = components['schemas']['UiFeaturesSetting'];
@@ -47,7 +48,7 @@ export const UI_FEATURES_SEED: UiFeatures = {
   contract_lifecycle: { enabled: true, expiry_warn_days: 30, renewal_warn_days: 45, critical_days: 14, default_currency: 'LYD', amendment_approval_levels: 1, require_reason: true },
   triage: { keys: true, later: 'tomorrow', group: 'none', bulk_confirm: 20 },
   // 0.15.11990: quality failure -> NCR -> root cause -> CAPA -> retest -> independent verification.
-  quality_capa: { enabled: true, ncr_severities: ['Critical', 'Major'], sla_days: { Critical: 7, Major: 14, Minor: 30 }, critical_blocks_acceptance: true, independent_reviewer: true, effectiveness_days: 30, recheck_required: true, overdue_escalation_days: 7, recurrence_escalation_count: 3, ai_draft_enabled: false, initiation: { enabled: true, plan_required: true, min_acceptance_criteria: 1, min_qc_checkpoints: 1, require_measurable_criteria: true, require_independent_effectiveness_reviewer: true, ai_draft_enabled: false, notify_on_blocked: true } },
+  quality_capa: QUALITY_CAPA_SEED,
 };
 
 export const useUiFeaturesSetting = (enabled = true) =>

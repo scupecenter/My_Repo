@@ -42,7 +42,7 @@ let current: Partial<Record<OpsLimitKey, number>> = {};
 function defaultFor(key: OpsLimitKey): number {
   if (key === 'import.max_rows') {
     const raw = readEnvWithFallback('SHAM_IMPORT_MAX_ROWS', 'PMIS_IMPORT_MAX_ROWS');
-    const v = raw === undefined ? NaN : Number(raw);
+    const v = raw === undefined ? Number.NaN : Number(raw);
     if (Number.isFinite(v) && v > 0) return Math.floor(v);
   }
   return OPS_LIMIT_DEFAULTS[key];

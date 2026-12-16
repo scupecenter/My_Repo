@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { listText as list, numOrZero as n, opt as s, strictBool as bool } from '../../ai-design48/dispatch-helpers';
 import type { Plc22Ctx, Plc22Field, Plc22Op, Plc22Store } from './persisted';
 import {
   INITIATION_ENTRY_POINTS, INITIATION_FIRST_SAVE_FIELDS, INITIATION_FORM_ROUTE,
@@ -6,7 +7,6 @@ import {
   assessInitiationCard, assessInitiationRoleAction, assessSteeringCommittee,
   assessSteeringDecision, buildInitiationContext, buildInitiationGeneratedViews,
 } from './project-initiation';
-export { INITIATION_OPS } from './project-initiation';
 
 /**
  * PLC-041..PLC-062 typed operations: one operation per item with real
@@ -206,22 +206,15 @@ export const PLC22_OPS: Plc22Op[] = [
     f('callerPermitted', 'Caller permitted for this classification', 'مصرح لهذا التصنيف', 'boolean')] },
 ];
 
-const s = (b: Record<string, unknown>, k: string): string =>
-  typeof b[k] === 'string' ? (b[k] as string).trim() : '';
-const n = (b: Record<string, unknown>, k: string): number =>
-  typeof b[k] === 'number' && Number.isFinite(b[k] as number) ? (b[k] as number) : 0;
-const bool = (b: Record<string, unknown>, k: string): boolean => b[k] === true;
-const list = (b: Record<string, unknown>, k: string): string[] =>
-  s(b, k).split(/[,\n]/).map((x) => x.trim()).filter(Boolean);
 const pairs = (b: Record<string, unknown>, k: string): Array<[string, string]> =>
   list(b, k).map((line) => {
     const i = line.indexOf('=');
     return i < 0 ? [line, ''] : [line.slice(0, i).trim(), line.slice(i + 1).trim()];
   });
 
-export const PLC22_LEVELS = ['system', 'organization', 'portfolio', 'project-type',
+const PLC22_LEVELS = ['system', 'organization', 'portfolio', 'project-type',
   'project', 'stage', 'package', 'record-type'] as const;
-export const PLC22_STATES = ['draft', 'review', 'returned', 'approved-inactive',
+const PLC22_STATES = ['draft', 'review', 'returned', 'approved-inactive',
   'active', 'suspended', 'cancelled', 'closed', 'benefits'] as const;
 const TRANSITIONS: Record<string, string[]> = {
   draft: ['review', 'cancelled'],

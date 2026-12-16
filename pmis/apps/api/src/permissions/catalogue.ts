@@ -65,6 +65,7 @@ export const MODULES: ModuleDef[] = [
   { key: 'warranty_dlp', name_en: 'Warranty / DLP Tracker', actions: OPERATIONAL },
   { key: 'site_daily_reports', name_en: 'Site Daily Report', actions: OPERATIONAL },
   { key: 'tenders', name_en: 'Bids & Tenders', actions: OPERATIONAL },
+  { key: 'corrective_work_orders', name_en: 'Field Work Orders', actions: OPERATIONAL },
   // PMO-11 (9628): Benefits Realization Management (BRM).
   { key: 'benefits_realization', name_en: 'Benefits Realization', actions: OPERATIONAL },
   { key: 'benefit_reviews', name_en: 'Benefit Realization Reviews', actions: OPERATIONAL },
@@ -147,7 +148,7 @@ const override = (right: string): Grant[] => [[`overrides.${right}`, 'administer
  * create, edit and delete separately. The admin overrides and reassign are stored as "overrides.<right>" with the action
  * `administer`, which the engine (P1-BE-14) will check.
  */
-export const RIGHT_GRANTS: Record<string, Grant[]> = {
+const RIGHT_GRANTS: Record<string, Grant[]> = {
   unlock: override('unlock'),
   skip: override('skip'),
   mark_na: override('mark_na'),

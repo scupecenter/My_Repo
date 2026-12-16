@@ -5,7 +5,7 @@
  * so no centre grows its own variant.
  */
 
-export interface AskReturnContext {
+interface AskReturnContext {
   centre: string;
   screen: string;
   recordId?: string;

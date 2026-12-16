@@ -18,9 +18,7 @@ import { applyContext, jobContext } from '../common/context';
 
 export type LogName = 'audit' | 'security';
 /** Positions checked per step (one transaction each), so a large chain never holds one long transaction. */
-export const STEP_ROWS = 20_000;
-/** The nightly check runs at 03:00 project time (after the daily job at 02:00). */
-export const INTEGRITY_HOUR = 3;
+const STEP_ROWS = 20_000;
 
 interface RunRow {
   id: string; job_run_id: string | null; log: LogName; trigger: 'nightly' | 'manual'; requested_by: string | null; started_text: string; finished_text: string | null;

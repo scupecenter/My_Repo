@@ -1,14 +1,12 @@
 import { z } from "zod";
-import { uuidSchema } from "../common/zod";
+import {
+  codeSchema as code, dateStringSchema as dateString, nameArSchema as nameAr,
+  nameEnSchema as nameEn, reasonSchema as reason, uuidSchema,
+} from "../common/zod";
 
 /** PMO foundation (contract 0.15.9643, migrations 9643-9646). The database checks the same rules again, so a delegate gets exactly what was delegated. */
 
-const reason = z.string().trim().min(3).max(1000);
-const nameEn = z.string().trim().min(1).max(200);
-const nameAr = z.string().trim().min(1).max(200).nullable().optional();
-const code = z.string().trim().min(1).max(40);
 const projectCode = z.string().trim().min(3).max(30);
-const dateString = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
 export const portfolioCreateSchema = z
   .object({

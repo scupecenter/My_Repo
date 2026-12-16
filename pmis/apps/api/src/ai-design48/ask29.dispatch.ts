@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Ai48Ctx, Ai48Field, Ai48Op, Ai48Store } from './persisted';
+import { type Body, str, opt, csv, bool, num, numbersIn, dispatchHead } from './dispatch-helpers';
 
 /**
  * Ask29 persisted operations: PLATREV-08, AI-11.02, AI-13.01/02/03/06/07/08/09/10,
@@ -45,14 +46,7 @@ export const ASK29_OPS: Ai48Op[] = [
   { op: 'observability', item: 'INT-08', write: true, fields: [f('requestId', 'Request id', 'معرف الطلب'), f('toolRefs', 'Tool refs (csv)', 'مراجع الأدوات'), f('citationRefs', 'Citation refs (csv)', 'مراجع الاستشهادات')] },
 ];
 
-type Body = Record<string, unknown>;
-const str = (b: Body, k: string): string => { const v = b[k]; if (typeof v !== 'string' || !v.trim()) throw new Error(`missing field ${k}`); return v.trim(); };
-const opt = (b: Body, k: string): string => (typeof b[k] === 'string' ? (b[k] as string).trim() : '');
-const csv = (b: Body, k: string): string[] => opt(b, k).split(',').map((x) => x.trim()).filter(Boolean);
-const bool = (b: Body, k: string): boolean => b[k] === true || b[k] === 'true';
-const num = (b: Body, k: string): number => { const v = Number(b[k]); if (!Number.isFinite(v)) throw new Error(`field ${k} must be a number`); return v; };
 const sentences = (text: string): string[] => text.split(/(?<=[.!؟?])\s+|\n+/).map((s) => s.trim()).filter(Boolean);
-const numbersIn = (text: string): string[] => text.match(/\d+(?:[.,]\d+)?%?/g) ?? [];
 
 const ERRORS: Record<string, { ar: string; en: string; next: string }> = {
   unknown: { ar: 'لا توجد أدلة كافية للإجابة.', en: 'There is not enough evidence to answer.', next: 'add-sources-or-narrow-question' },
@@ -67,12 +61,7 @@ const ERRORS: Record<string, { ar: string; en: string; next: string }> = {
 export async function runAsk29(
   store: Ai48Store, ctx: Ai48Ctx, op: string, body: Body, settings: Record<string, unknown>,
 ): Promise<unknown> {
-  const spec = ASK29_OPS.find((o) => o.op === op);
-  if (!spec) throw new Error(`unknown operation ${op}`);
-  store.require(ctx, spec.item, spec.write ? 'edit' : 'view');
-  const save = (kind: string, title: string, payload: Record<string, unknown>, status = 'awaiting-approval',
-    links: Array<Record<string, unknown>> = [], dueAt: string | null = null) =>
-    store.saveRecord({ item: spec.item, kind, title, payload, status, links, dueAt });
+  const { save } = dispatchHead(ASK29_OPS, op, store as never, ctx as never);
 
   switch (op) {
     case 'convert-answer': {

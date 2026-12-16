@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from "@nestjs/common";
+import { Inject, Injectable } from "@nestjs/common";
 import { Prisma } from "../generated/prisma/client";
 import { createHash, randomBytes } from "node:crypto";
 import { AccessService } from "../access/access.service";
@@ -7,6 +7,7 @@ import { parseIfMatch } from "../common/etag";
 import { parse } from "../common/zod";
 import { APP_CONFIG, AppConfig } from "../config/config";
 import { DbService } from "../db/db.service";
+import { TickingJobService } from "../platform/ticking-job.service";
 import { applyContext, jobContext } from "../common/context";
 import { JobRunsService } from "../jobs/job-runs.service";
 import { requestPinnedHttps, resolveWebhookUrl, signPayload } from "./outbound.service";
@@ -39,28 +40,15 @@ type J = Record<string, unknown>;
  * finished failed with connector_not_certified, never silently skipped.
  */
 @Injectable()
-export class ErpIntegrationService implements OnApplicationBootstrap, OnModuleDestroy {
-  private readonly log = new Logger("erp-integrations");
-  private timer: NodeJS.Timeout | undefined;
-  private busy: Promise<unknown> | null = null;
+export class ErpIntegrationService extends TickingJobService {
 
   constructor(
-    private readonly db: DbService,
+    db: DbService,
     private readonly access: AccessService,
     private readonly runs: JobRunsService,
-    @Inject(APP_CONFIG) private readonly config: AppConfig,
-  ) {}
-
-  onApplicationBootstrap(): void {
-    if (!this.config.jobsEnabled) return;
-    this.timer = setInterval(() => void this.tick(), TICK_MS);
-    this.timer.unref();
-  }
-
-  async onModuleDestroy(): Promise<void> {
-    if (this.timer) clearInterval(this.timer);
-    this.timer = undefined;
-    if (this.busy) await this.busy.catch(() => undefined);
+    @Inject(APP_CONFIG) config: AppConfig,
+  ) {
+    super(db, "erp-integrations", config, TICK_MS);
   }
 
   private key(): Buffer {
@@ -382,7 +370,7 @@ export class ErpIntegrationService implements OnApplicationBootstrap, OnModuleDe
   // ------------------------------------------------------------------ scheduler and sender
 
   /** The one-minute tick: due schedules, run execution, DLQ requeues, retries and purges are one database call; then the drain. */
-  private tick(): void {
+  protected tick(): void {
     this.busy ??= this.tickInner().catch((e) => this.log.warn(`tick failed: ${e instanceof Error ? e.message.split("\n")[0] : "unknown"}`))
       .finally(() => { this.busy = null; });
   }

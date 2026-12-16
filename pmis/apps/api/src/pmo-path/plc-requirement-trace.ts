@@ -26,7 +26,7 @@ const req = (value: unknown, field: string): string => {
   return (value as string).trim();
 };
 
-export const PLC_TRACE_TOPICS = {
+const PLC_TRACE_TOPICS = {
   '1-requirement-traceability': { items: ['PLC-029', 'PLC-072', 'PLC-076', 'PLC-077'], owner: '#3916 plc-requirement-trace (WBS #3873, change #3915 consumed)' },
   '3-handover-closure': { items: ['PLC-005', 'PLC-022', 'PLC-025', 'PLC-048'], owner: '#3916 plc-requirement-trace (closure decision #3915 consumed)' },
   '4-generated-charter': { items: ['PLC-023', 'PLC-044', 'PLC-073'], owner: '#3916 plc-requirement-trace (frozen decision pack PLC-023)' },
@@ -54,7 +54,7 @@ export interface PlcTraceSettings {
   mobileEvidenceCapture: boolean;
   aiAskReadOnlyProposal: boolean;
 }
-export const PLC_TRACE_SETTINGS_DEFAULTS: PlcTraceSettings = {
+const PLC_TRACE_SETTINGS_DEFAULTS: PlcTraceSettings = {
   enabled: true,
   requireApprovedRequirement: true,
   requireStageGateWbsTask: true,
@@ -84,7 +84,7 @@ export function plcTraceSettingsFromStored(stored: Record<string, unknown> | und
   return { ...s, ...PLC_TRACE_LOCKED };
 }
 
-export interface PlcTraceEvidence {
+interface PlcTraceEvidence {
   id: string;
   kind: 'test' | 'document' | 'inspection' | 'record';
   /** Requirement version this evidence was produced against. */
@@ -93,7 +93,7 @@ export interface PlcTraceEvidence {
   pinnedVersion: number;
   status: 'verified' | 'pending' | 'failed' | 'expired';
 }
-export interface PlcAcceptanceDecision {
+interface PlcAcceptanceDecision {
   id: string;
   requirementVersion: number;
   verdict: 'accepted' | 'accepted_with_conditions' | 'rejected';

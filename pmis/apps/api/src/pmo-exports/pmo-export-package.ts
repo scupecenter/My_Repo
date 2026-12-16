@@ -3,7 +3,7 @@ import { escapeHtml } from '../pdf/pdf.service';
 import { safeCell, type PmoSitePackageData } from './pmo-export-formats';
 
 /** The cover lines of a site package: what the file is, for which site, when, by whom, and what it holds. */
-export function packageCoverLines(data: PmoSitePackageData): [string, string][] {
+function packageCoverLines(data: PmoSitePackageData): [string, string][] {
   return [
     ['Site package', `${data.site_code}${data.region ? ` (${data.region})` : ''}`],
     ['As of', data.as_of],
@@ -21,7 +21,7 @@ export function packageCoverLines(data: PmoSitePackageData): [string, string][] 
  * (case-insensitive, and never the reserved Cover). Section labels are register names such as
  * "Procurement (PR / PO / WO)" — the slashes would make ExcelJS throw and fail the whole package, so they become dashes.
  */
-export function sitePackageSheetName(label: string, key: string, used: Set<string>): string {
+function sitePackageSheetName(label: string, key: string, used: Set<string>): string {
   const clean = (s: string): string => s.replace(/[*?:\\/[\]]/g, '-').replace(/\s+/g, ' ').trim().slice(0, 31).trim();
   let name = clean(label) || clean(key) || 'Section';
   if (used.has(name.toLowerCase())) {

@@ -44,7 +44,7 @@ const SELF_EDITABLE = ['display_name', 'locale', 'theme', 'ui_brand', 'ui_prefs'
 export const MOCK_EMAIL_CODE = 'ABCD-2345';
 const ADMIN_OWNED = ['email', 'phone', 'employee_id', 'status', 'team', 'teams', 'region', 'region_id', 'region_ids', 'regions', 'role', 'roles', 'role_ids', 'assignments', 'department', 'department_id', 'manager', 'manager_id', 'position', 'title', 'groups'];
 const E164 = /^\+[1-9][0-9]{7,14}$/;
-const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+const EMAIL = /^[^@\s]+@[^@\s.]+(?:\.[^@\s.]+)+$/;
 const iso = () => new Date().toISOString();
 
 const acct = () => db().session!.account;
@@ -84,7 +84,7 @@ function usedEmails(except: string): Set<string> {
   return out;
 }
 
-export function profileBody(): MyProfile {
+function profileBody(): MyProfile {
   const v = viewer()!, key = acct(), c = cred(key), o = over(key);
   const state = tfLabel(c), enforced = !!c?.tf?.on && !!c.tf.enforced, local = isLocal();
   const mine = changes().filter((x) => x.account === key).sort((a, b) => (a.requested_at < b.requested_at ? 1 : -1))[0];

@@ -3,12 +3,12 @@ import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
-import { mapDbError } from '../common/db-errors';
 import { parseIfMatch } from '../common/etag';
 import { ProblemException, problems } from '../common/problem';
 import { boolParam } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
+import { DoorService } from '../platform/db-door';
 import { FilterCatalogService } from './filter-catalog.service';
 
 /**
@@ -18,7 +18,7 @@ import { FilterCatalogService } from './filter-catalog.service';
  */
 
 /** Site 360 was renamed Site Master (0158): the old screen key `site360-<menu>` is read as `site-master-<menu>` for one release. */
-export const normScreen = (s: string): string => s.replace(/^site360-/, 'site-master-');
+const normScreen = (s: string): string => s.replace(/^site360-/, 'site-master-');
 const SCREEN = z.string().regex(/^[a-z][a-z0-9_-]{1,80}$/).transform(normScreen);
 const colId = z.string().max(100);
 const columnsSchema = z.object({
@@ -127,19 +127,11 @@ function stripTree(tree: { op?: unknown; items: unknown[] }, keys: Set<string>):
 }
 
 @Injectable()
-export class SavedViewsService {
-  constructor(private readonly db: DbService, private readonly access: AccessService, private readonly catalog: FilterCatalogService) {}
-
-  private async run<T>(sql: Prisma.Sql): Promise<T> {
-    try {
-      const rows = await this.db.tx.$queryRaw<{ r: T }[]>(sql);
-      return rows[0]?.r as T;
-    } catch (e) {
-      const p = mapDbError(e);
-      if (p) throw p;
-      throw e;
-    }
+export class SavedViewsService extends DoorService {
+  constructor(db: DbService, private readonly access: AccessService, private readonly catalog: FilterCatalogService) {
+    super(db);
   }
+
 
   /**
    * 0.15.49: a view of `site-master-<menu>` may hold a condition on a Master column (`m:<ord>`) that the reader may not use (a register the reader may not view, a

@@ -67,7 +67,7 @@ export const PLC_TEMPLATE_ITEMS = [
 ] as const;
 
 /** PLC-006: template states; approval and publishing are separate. */
-export const PLC_TEMPLATE_STATES: PlcTemplateState[] = [
+const PLC_TEMPLATE_STATES: PlcTemplateState[] = [
   'draft', 'in_review', 'approved_unpublished', 'published',
   'suspended_for_new', 'archived',
 ];
@@ -78,7 +78,7 @@ export const PLC_TEMPLATE_STATES: PlcTemplateState[] = [
  * or indicators, so each carries its own evidence key, decision and
  * indicator and a satisfied one never satisfies the other.
  */
-export const PLC_DISTINCT_MILESTONES = [
+const PLC_DISTINCT_MILESTONES = [
   {
     code: 'operational_go_live',
     nameEn: 'Operational go-live',

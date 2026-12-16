@@ -1,3 +1,4 @@
+import { useRequeueDelivery, useTestDestination } from "./outbound-delivery";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "./client";
 
@@ -147,21 +148,5 @@ export function useAddCustomChannel() {
   });
 }
 
-export function useTestOutboundDestination() {
-  const qc = useQueryClient();
-  return useMutation<{ delivery_id: string }, ApiError, { id: string; reason: string }>({
-    mutationFn: ({ id, reason }) => api.post(`${BASE}/destinations/${id}/test`, { body: { reason } }),
-    onSettled: () => void qc.invalidateQueries({ queryKey: ["outboundDeliveries"] }),
-  });
-}
-
-export function useRequeueOutboundDelivery() {
-  const qc = useQueryClient();
-  return useMutation<{ id: string; status: string }, ApiError, { id: string; reason: string }>({
-    mutationFn: ({ id, reason }) => api.post(`${BASE}/deliveries/${id}/requeue`, { body: { reason } }),
-    onSettled: () => {
-      void qc.invalidateQueries({ queryKey: ["outboundDeliveries"] });
-      void qc.invalidateQueries({ queryKey: ["outboundChannels"] });
-    },
-  });
-}
+export const useTestOutboundDestination = useTestDestination;
+export const useRequeueOutboundDelivery = () => useRequeueDelivery("outboundChannels");
