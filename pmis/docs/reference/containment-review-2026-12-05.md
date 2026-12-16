@@ -16,6 +16,11 @@
 >   `pmis/apps/api/prisma/migrations/` directory held **935 entries** at
 >   this check (934 migration directories plus `migration_lock.toml`).
 >   That count will change again; do not use either number as current.
+> - F5-88 carrier states below are expired: #2189 was **closed without
+>   merging on 2026-12-12** and #846 **merged on 2026-12-07**; the
+>   contract version/path/operationId counts below are the 2026-12-05
+>   snapshot only and are not current. #2140, described below as a
+>   do-not-merge item, **merged on 2026-12-12**.
 > - The evidence file cited in `committee-policy-mapping.md` as
 >   `docs/spec/claude-md-decisions-preserved.md` is **not present on
 >   `main`** (404); citations to it are historical only.
@@ -55,12 +60,12 @@ close F5-23 as contained with the two true duplicates above (#1500→#1821,
 - `contracts/openapi.yaml` on main: version `0.15.3150`, 766 paths, 980
   operationIds, **zero duplicate paths and zero duplicate operationIds**
   (checked programmatically 2026-12-05).
-- Cited carriers #2189 (messenger channels) and #846 (sign-in block, mig
+- **[Expired 2026-12-16]** Cited carriers #2189 (messenger channels) and #846 (sign-in block, mig
   0904) are both open/ready and based on contract `0.15.156`; neither
   collides with the other — they touch different paths. Their contract
   version is simply stale versus main and must be bumped at rebase time,
   which is the normal merge-time rule, not a collision to resolve now.
-- Verdict: no contract collision exists on main; the 88 historical
+- **[Expired verdict]** At the snapshot no contract collision existed on main; the 88 historical
   collisions are contained by the merge-time version-bump rule. Close after
   recording this check; reopen only if a duplicate path/operationId appears.
 
@@ -102,7 +107,7 @@ duplicate claims contained (F5-23), contract collisions none live (F5-88),
 migration collisions one stack (MIG-37), committee policies mapped, gallery
 below. Master state at check: 4,304 rows, 583 done,
 3,693 in progress. No new build item arises from R-2 itself; remaining work
-lives in its own rows. **Close R-2 as documented.**
+lives in its own rows. **[Expired verdict]** The snapshot recommendation was to close R-2 as documented; no current recommendation is made here.
 
 ## REVIEW-LEFT-23D — gallery piece (#421): [expired — #421 closed without merging 2026-12-09]
 
@@ -115,9 +120,9 @@ lives in its own rows. **Close R-2 as documented.**
   Media, filters, saved views, view modes, geo/panorama, export, compare,
   notices). #421 is the last "still to come" piece named in that spec
   (per-user thumbnail rate limit), so it completes the gallery rather than
-  duplicating it. #2140, also cited by the row, is a separate do-not-merge
-  item (legacy register projection retirement) and is not part of the
-  gallery decision.
+  duplicating it. **[Expired 2026-12-16]** #2140, also cited by the row, was then a separate do-not-merge
+  item (legacy register projection retirement); it merged on 2026-12-12
+  and is not part of the gallery decision.
 - **[Expired verdict]** The snapshot verdict was to keep #421 and close
   REVIEW-LEFT-23D when it merged. #421 closed without merging on
   2026-12-09, so that verdict is superseded; no current recommendation
