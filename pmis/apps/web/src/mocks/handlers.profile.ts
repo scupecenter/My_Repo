@@ -31,7 +31,7 @@ const navOk = (v: unknown): boolean => {
   }
   return true;
 };
-import { isBrand, normalizeBrand } from '@/lib/brands';
+import { normalizeBrand } from '@/lib/brands';
 import { checkCode, codeProblem, GENERIC, needAdmin, recordFailure, userByParam, whoOf } from './handlers.auth';
 import { guard, problem, stepUp } from './handlers';
 import { outboundRecipientChannels } from './handlers.settings';
