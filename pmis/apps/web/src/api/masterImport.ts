@@ -26,8 +26,6 @@ export type DiffFilters = { kind: string; reason: string; resolution: string; si
 /** Q1 / Q211 (contract 0.12.8): the legacy Master import runs (System Admin or a delegate of templates administer). */
 export const useMasterRuns = () => useQuery({ queryKey: ['master-runs'], retry: false, queryFn: () => api.get<Page<MasterImportRun>>('/master-import/runs', { query: { limit: 50 } }) });
 export type MasterImportRunProgress = S['MasterImportRunProgress'];
-export type MasterImportStagingProgress = S['MasterImportStagingProgress'];
-export type MasterImportApplyProgress = S['MasterImportApplyProgress'];
 /** 0.14.6: how often an applied run whose batches are sent in the background is read again. */
 export const RUN_POLL = { ms: 3000 };
 /** The run; while its batches are sent in the background (`progress.state` running) it is read again every 3 s, and the batch lists once more when it ends. */
@@ -122,8 +120,9 @@ export function useSaveAlias() {
 }
 
 /** DI-3: the review queue of the data intake. Staging and deciding both refresh the queue and the alias lists (an accepted row is an alias). */
-export const useIntakeQueue = (status: 'pending' | 'accepted' | 'rejected' | 'conflict') =>
-  useQuery({ queryKey: ['import-intake', status], retry: false, queryFn: () => api.get<IntakeQueue>('/import-intake', { query: { status } }) });
+/** DI-8 (10210): the review queue, optionally filtered to one kind (the Data quality report links here per kind). */
+export const useIntakeQueue = (status: 'pending' | 'accepted' | 'rejected' | 'conflict', kind?: string) =>
+  useQuery({ queryKey: ['import-intake', status, kind ?? ''], retry: false, queryFn: () => api.get<IntakeQueue>('/import-intake', { query: { status, ...(kind ? { kind } : {}) } }) });
 export function useStageIntake() {
   const qc = useQueryClient();
   return useMutation<IntakeStageResult, ApiError, IntakeStageInput>({

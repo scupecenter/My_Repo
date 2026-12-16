@@ -7,9 +7,9 @@ import { STAFF } from './staff';
 export type MockUser = { employee_id: string; status: 'pending_assignment' | 'active' | 'suspended' | 'disabled'; version: number; mfa: { exempt: boolean; until: string | null; reason: string | null; by: string | null };
   /** Account created in Sham PMIS with a password (employee_id is '' when none was given). */
   local?: { id: string; display_name: string; email: string; phone: string | null } };
-export type MockDeleted = { employee_id: string; name_en: string; email: string; status: MockUser['status']; deleted_at: string; deleted_by: string; reason: string; version: number };
+type MockDeleted = { employee_id: string; name_en: string; email: string; status: MockUser['status']; deleted_at: string; deleted_by: string; reason: string; version: number };
 export type MockProfile = { id: string; code: string; name_en: string; name_ar: string; description: string | null; is_active: boolean; grants: { module_key: string; action: string }[]; field_rules: { field_id: string; access: string }[]; version: number; assignment_count: number };
-export type MockExport = MasterExport & { polls: number; size: number };
+type MockExport = MasterExport & { polls: number; size: number };
 
 export const PROFILES: MockProfile[] = [
   { id: '93000000-0000-4000-8000-000000000001', code: 'ENTRY_STD', name_en: 'Data entry standard', name_ar: 'إدخال بيانات قياسي' },
@@ -19,7 +19,7 @@ export const PROFILES: MockProfile[] = [
   grants: [{ module_key: 'sites', action: 'view' }, { module_key: 'my_work', action: 'view' }, ...(i === 0 ? [{ module_key: 'sites', action: 'edit' }] : [{ module_key: 'approvals', action: 'approve' }])],
 }));
 
-export const PENDING_IDS = ['1210', '1211'];
+const PENDING_IDS = ['1210', '1211'];
 const at = '2026-10-01T08:00:00Z';
 
 const roleFor = (i: number): Role => ROLES[i % ROLES.length] as Role;
@@ -54,4 +54,3 @@ export function initAdmin() {
     ] as MockDeleted[],
   };
 }
-export type AdminDb = ReturnType<typeof initAdmin>;
