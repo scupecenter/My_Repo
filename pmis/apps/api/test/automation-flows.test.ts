@@ -5,7 +5,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { q } from './calc-helpers';
 import { beginAs, startApp, superDb } from './helpers';
 import { G } from './reg-helpers';
-import { type Actor, actor, plainAdmin } from './wf-helpers';
+import { type Actor, actor, makeSite, plainAdmin } from './wf-helpers';
 
 /**
  * Migration 4297 (I-1 stage 1, contract 0.15.4297, spec I-1 #3070): the HTTP surface of the automation rules Settings screen (trigger +
@@ -319,6 +319,193 @@ describe('automation-flows routes (4297)', () => {
         outbox_max_attempts: 5, outbox_retry_minutes: 15, outbox_batch: 100, reason: 'Restore orchestration OFF',
       });
       expect(restore.status).toBe(200);
+    }
+  });
+
+  it('six intake channels end-to-end: event gate plus the five daily-scan kinds, one gate, no side path (decision 335)', async () => {
+    // The six intake channels: (1) the one event gate automation_emit_event (pmo_event, engine_event,
+    // record_event, settings_changed) and (2-6) the daily pending scan (state_changed, date_reached,
+    // record_idle, weekly_status_missing, scheduled). gate_decided and settings_changed are proved in the
+    // two tests above; this test proves the remaining kinds and that neither side can enter through the
+    // other door: event rules have no pending rows, daily rules fire nothing when emitted, and only the
+    // signed automation_flows job (or the intake) can fire.
+    const notify = (kind: string) => [{
+      type: 'notify', audience: { type: 'system_admin' },
+      title_en: `${PREFIX} ${kind} {{record}}`, title_ar: `${PREFIX} ${kind} {{record}}`,
+      body_en: `${kind} fired for {{record}}`, body_ar: `${kind} fired for {{record}}`,
+    }];
+    const mk = async (suffix: string, trigger: Record<string, unknown>): Promise<string> => {
+      const made = await admin.api.call('post', PATH, {
+        code: `${PREFIX}-${suffix}`, name_en: `Six channels ${suffix}`, name_ar: `Six channels ${suffix}`,
+        trigger, conditions: null, actions: notify(suffix), enabled: true, reason: 'Six-channel end-to-end proof',
+      });
+      expect(made.status, JSON.stringify(made.body)).toBe(201);
+      return made.body.id as string;
+    };
+    // A sparse register with a date field, so the pending scan (500 per rule) certainly carries our records.
+    const reg = (await db.query(
+      `SELECT d.register_key, f.code AS date_field FROM register_definitions d
+       JOIN register_fields f ON f.register_key = d.register_key AND f.field_type = 'date'
+       WHERE d.is_active
+       ORDER BY (SELECT count(*) FROM register_records r WHERE r.register_key = d.register_key), d.register_key
+       LIMIT 1`)).rows[0] as { register_key: string; date_field: string };
+    const today = (await db.query('SELECT cal_today()::text AS d')).rows[0].d as string;
+    const site = await makeSite(db, 5, { prefix: 'AUTO6' });
+    const approved = (await db.query(
+      `INSERT INTO register_records (entity_id, version_no, register_key, site_id, region_id, is_global, state, is_current, data, approved_at)
+       VALUES (gen_random_uuid(), 1, $1, $2, 5, false, 'approved', true, $3::jsonb, now()) RETURNING id`,
+      [reg.register_key, site.id, JSON.stringify({ [reg.date_field]: today, title: `${PREFIX} approved` })])).rows[0].id as string;
+    const idle = (await db.query(
+      `INSERT INTO register_records (entity_id, version_no, register_key, site_id, region_id, is_global, state, is_current, data, created_at, updated_at)
+       VALUES (gen_random_uuid(), 1, $1, $2, 5, false, 'entry', false, $3::jsonb, now() - interval '3 days', now() - interval '2 days') RETURNING id`,
+      [reg.register_key, site.id, JSON.stringify({ title: `${PREFIX} idle` })])).rows[0].id as string;
+    // The weekly channel target is an existing region with no weekly status this week, taken
+    // from the pending scan itself below: inserting a private region would pollute the shared
+    // test database for every suite that lists the 7 contract regions.
+
+    const daily = {
+      state_changed: await mk('state', { kind: 'state_changed', register_key: reg.register_key, to: ['approved'] }),
+      date_reached: await mk('date', { kind: 'date_reached', register_key: reg.register_key, date_field: reg.date_field, days_before: 0, days_after: 0 }),
+      record_idle: await mk('idle', { kind: 'record_idle', register_key: reg.register_key, state: 'entry', days: 1 }),
+      weekly_status_missing: await mk('weekly6', { kind: 'weekly_status_missing' }),
+      scheduled: await mk('sched', { kind: 'scheduled', every_hours: 1 }),
+    };
+    const event = {
+      pmo_event: await mk('demand', { kind: 'pmo_event', event: 'demand_accepted' }),
+      engine_event: await mk('engine', { kind: 'engine_event', source: `${PREFIX}_engine`, event: `${PREFIX}_done` }),
+      record_event: await mk('record', { kind: 'record_event', register_key: reg.register_key, event: 'created' }),
+    };
+    const allIds = [...Object.values(daily), ...Object.values(event)];
+    const notes = async (suffix: string): Promise<number> =>
+      Number((await db.query(`SELECT count(*)::int AS n FROM notifications WHERE kind = 'alert_rule' AND title LIKE $1`, [`${PREFIX} ${suffix}%`])).rows[0].n);
+    const firesOf = async (id: string): Promise<number> =>
+      Number((await db.query('SELECT count(*)::int AS n FROM automation_flow_fires WHERE rule_id = $1', [id])).rows[0].n);
+
+    try {
+      // Channels 2-6, sender side: the daily scan lists each rule with its own target; the event rules
+      // list nothing there (they enter only through the gate).
+      await db.query('BEGIN');
+      try {
+        await beginAs(db, null, { via: 'job', jobName: 'automation_flows' });
+        const pending = (await db.query(
+          'SELECT rule_id, period_key, target FROM automation_flows_pending() WHERE rule_id = ANY($1::uuid[])', [allIds])).rows as
+          { rule_id: string; period_key: string; target: string }[];
+        const byRule = new Map<string, { period_key: string; target: string }[]>();
+        for (const p of pending) byRule.set(p.rule_id, [...(byRule.get(p.rule_id) ?? []), p]);
+        expect(byRule.get(daily.state_changed)?.some((p) => p.target === approved && p.period_key.startsWith('state:approved:'))).toBe(true);
+        expect(byRule.get(daily.date_reached)).toContainEqual({ rule_id: daily.date_reached, period_key: `due:${today}`, target: approved });
+        expect(byRule.get(daily.record_idle)?.some((p) => p.target === idle && p.period_key === `day:${today}`)).toBe(true);
+        const weeklyPending = (byRule.get(daily.weekly_status_missing) ?? [])
+          .filter((p) => p.period_key.startsWith('week:'));
+        expect(weeklyPending.length).toBeGreaterThan(0);
+        const weeklyRegion = weeklyPending[0]!.target;
+        expect(byRule.get(daily.scheduled)?.some((p) => p.target === 'schedule' && p.period_key.startsWith('sched:'))).toBe(true);
+        for (const id of Object.values(event)) expect(byRule.get(id) ?? []).toHaveLength(0);
+
+        // Consumer side: firing each pending target notifies once; the same fire again adds nothing.
+        const targets: Record<string, { period_key: string; target: string }> = {
+          state: byRule.get(daily.state_changed)!.find((p) => p.target === approved)!,
+          date: byRule.get(daily.date_reached)!.find((p) => p.target === approved)!,
+          idle: byRule.get(daily.record_idle)!.find((p) => p.target === idle)!,
+          weekly6: byRule.get(daily.weekly_status_missing)!.find((p) => p.target === weeklyRegion)!,
+          sched: byRule.get(daily.scheduled)![0]!,
+        };
+        const dailyIds: Record<string, string> = {
+          state: daily.state_changed, date: daily.date_reached, idle: daily.record_idle,
+          weekly6: daily.weekly_status_missing, sched: daily.scheduled,
+        };
+        for (const [suffix, t] of Object.entries(targets)) {
+          const first = await db.query('SELECT automation_flow_fire($1::uuid, $2, $3) AS n', [dailyIds[suffix], t.period_key, t.target]);
+          expect(Number(first.rows[0].n), suffix).toBeGreaterThan(0);
+          const second = await db.query('SELECT automation_flow_fire($1::uuid, $2, $3) AS n', [dailyIds[suffix], t.period_key, t.target]);
+          expect(Number(second.rows[0].n), suffix).toBe(0);
+        }
+        await db.query('COMMIT');
+      } catch (e) { await db.query('ROLLBACK'); throw e; }
+      for (const [suffix, id] of Object.entries({
+        state: daily.state_changed, date: daily.date_reached, idle: daily.record_idle,
+        weekly6: daily.weekly_status_missing, sched: daily.scheduled,
+      })) {
+        expect(await firesOf(id!), suffix).toBe(1);
+        expect(await notes(suffix), suffix).toBeGreaterThan(0);
+      }
+
+      // No side path: a plain signed-in user and another signed job are both refused the fire door.
+      for (const ctx of [{ user: plain.user.id, over: {} }, { user: null, over: { via: 'job', jobName: 'mail_send' } }]) {
+        await db.query('BEGIN');
+        try {
+          await beginAs(db, ctx.user, ctx.over as never);
+          await expect(db.query('SELECT automation_flow_fire($1::uuid, $2, $3)', [daily.scheduled, 'sched:side', 'schedule'])).rejects.toThrow();
+        } finally { await db.query('ROLLBACK'); }
+      }
+      expect(await firesOf(daily.scheduled!)).toBe(1);
+
+      // Channel 1, the one event gate: OFF intake is a no-op for every event kind.
+      const emits: [string, string, Record<string, unknown>, string][] = [
+        ['pmo', 'demand_accepted', { demand_id: `${PREFIX}-demand-1`, project_id: `${PREFIX}-prj` }, `${PREFIX}-demand-1`],
+        [`${PREFIX}_engine`, `${PREFIX}_done`, { subject_id: `${PREFIX}-engine-1` }, `${PREFIX}-engine-1`],
+        ['register', 'created', { register_key: reg.register_key, record_id: approved }, `${PREFIX}-record-1`],
+      ];
+      const emit = async (source: string, ev: string, subject: Record<string, unknown>, dedupe: string) => {
+        await db.query('BEGIN');
+        try {
+          await beginAs(db, admin.user.id, {});
+          const r = await db.query('SELECT automation_emit_event($1, $2, $3::jsonb, $4) AS j', [source, ev, JSON.stringify(subject), dedupe]);
+          await db.query('COMMIT');
+          return r.rows[0].j as { status: string; outbox?: { done?: number } };
+        } catch (e) { await db.query('ROLLBACK'); throw e; }
+      };
+      for (const [source, ev, subject, dedupe] of emits) {
+        expect((await emit(source, ev, subject, dedupe)).status).toBe('off');
+      }
+      for (const id of Object.values(event)) expect(await firesOf(id)).toBe(0);
+
+      const put = await admin.api.call('put', `${PATH}/orchestration-settings`, {
+        enabled: true, assign: false, transition: false, create: false, fill: false, comment: false,
+        escalate: false, email: false, webhook: false, event_intake: true, outbox: true,
+        outbox_max_attempts: 3, outbox_retry_minutes: 5, outbox_batch: 50, reason: 'Enable intake for six-channel proof',
+      });
+      expect(put.status, JSON.stringify(put.body)).toBe(200);
+      try {
+        // Each event kind fires once through the gate, a repeat is a canonical duplicate, and the same
+        // occurrence under other source/event words fires nothing again (one gate per occurrence).
+        for (const [source, ev, subject, dedupe] of emits) {
+          const first = await emit(source, ev, subject, dedupe);
+          expect(first.status, ev).toBe('queued');
+          expect(first.outbox?.done, ev).toBe(1);
+          expect((await emit(source, ev, subject, dedupe)).status, ev).toBe('duplicate');
+          expect((await emit('approval', ev, { ...subject, occurrence_key: dedupe }, `${dedupe}-other-layer`)).status, ev).toBe('duplicate');
+        }
+        // The daily kinds have no event door: emitting their words fires no daily rule again.
+        const dailyFiresBefore = await Promise.all(Object.values(daily).map(firesOf));
+        await emit('daily', 'state_changed', { register_key: reg.register_key, record_id: approved }, `${PREFIX}-daily-side-door`);
+        expect(await Promise.all(Object.values(daily).map(firesOf))).toEqual(dailyFiresBefore);
+      } finally {
+        const restore = await admin.api.call('put', `${PATH}/orchestration-settings`, {
+          enabled: false, assign: false, transition: false, create: false, fill: false, comment: false,
+          escalate: false, email: false, webhook: false, event_intake: false, outbox: false,
+          outbox_max_attempts: 5, outbox_retry_minutes: 15, outbox_batch: 100, reason: 'Restore orchestration OFF',
+        });
+        expect(restore.status).toBe(200);
+      }
+      for (const [suffix, id] of Object.entries({ demand: event.pmo_event, engine: event.engine_event, record: event.record_event })) {
+        expect(await firesOf(id!), suffix).toBe(1);
+        expect(await notes(suffix), suffix).toBeGreaterThan(0);
+        const log = await admin.api.call('get', `${PATH}/${id}/log`);
+        expect(log.status).toBe(200);
+        expect(log.body.fires).toHaveLength(1);
+      }
+    } finally {
+      // Leave no enabled proof rule behind for other suites.
+      const list = await admin.api.call('get', PATH);
+      type RuleRow = { id: string; code: string; name_en: string; name_ar: string; trigger: unknown; conditions: unknown; actions: unknown; version: number };
+      for (const rule of (list.body.rules as RuleRow[]).filter((r) => allIds.includes(r.id))) {
+        const off = await admin.api.call('put', `${PATH}/${rule.id}`,
+          { code: rule.code, name_en: rule.name_en, name_ar: rule.name_ar, trigger: rule.trigger,
+            conditions: rule.conditions, actions: rule.actions, enabled: false, reason: 'Disable six-channel proof rule' },
+          { 'If-Match': `"${rule.version}"` });
+        expect(off.status, JSON.stringify(off.body)).toBe(200);
+      }
     }
   });
 
