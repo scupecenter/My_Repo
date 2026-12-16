@@ -11,7 +11,7 @@ The register sheet writer (Master export, view export, site pack, the archive of
 - Every link column (a field with a declared active link in `register_links`) gets a sibling column **"<header> (label)"** right after it, with the label of the linked record built from the link's own label fields (the same text the picker shows).
 - The id column is untouched, so the sheet still pastes back into the Master import. The label column is not a template column; the import ignores it with the usual "extra column" note.
 - The label follows the caller's own rights, exactly as the Linked records view (0650): `export_link_label_map` is SECURITY INVOKER, the region read rule and the caller's view right of the target register decide. An id the caller may not read gets no label (the id itself was already on the sheet). The label falls back to the short id, as the pickers do.
-- The id may be the entity id or, for the HLC links, one of its version rows; both are recognized.
+- The id may be the entity id or, for the `hlc` register links, one of its version rows; both are recognized.
 
 ## How
 - Migration 4331: `export_link_defs(register)` (the active declared links of a register, definer) and `export_link_label_map(register, field, ids)` (invoker, id to label map of one sheet page). EXECUTE to pmis_definer and pmis_app by convention. Read only.

@@ -67,7 +67,7 @@ describe('export link labels against the database (4331)', () => {
     await db.query('ROLLBACK');
   });
 
-  it('the id may be a version row of the record (the HLC links), and the current version gives the label', async () => {
+  it('the id may be a version row of the record (the `hlc` register links), and the current version gives the label', async () => {
     await db.query('BEGIN');
     await beginAs(db, adminId);
     const site = await makeSite(db, REGION, { prefix: `${PREFIX}V`.toUpperCase() });

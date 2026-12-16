@@ -10,7 +10,7 @@
 --   * export_link_label_map(register, field, ids): id -> label for the ids a sheet page holds. SECURITY INVOKER, as the Linked records view (0650):
 --     row-level security applies, the region read rule and the caller's view right of the target register decide; an id the caller may not read gets
 --     no label (the id itself was already on the sheet). The label falls back to the short id, as the pickers do. The id may be the entity id or,
---     for the HLC links, one of its version rows.
+--     for the `hlc` register links, one of its version rows.
 -- Additive: two read-only functions. No table, no column, no settings key, no permission change.
 
 CREATE OR REPLACE FUNCTION export_link_defs(p_register text) RETURNS jsonb

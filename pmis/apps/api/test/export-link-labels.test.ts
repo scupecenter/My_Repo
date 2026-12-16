@@ -28,7 +28,7 @@ describe('export link labels (4331)', () => {
     expect(sql).toContain("wf_actor_regions(d.target_register, 'view')");
     expect(sql).toContain('register_link_label');
     expect(sql).toContain("x.state <> 'voided'");
-    expect(sql).toContain('e.id = i.id'); // the HLC links can hold a version row id: resolve the entity, then the current version
+    expect(sql).toContain('e.id = i.id'); // the `hlc` register links can hold a version row id: resolve the entity, then the current version
   });
 
   it('withLinkLabelColumns adds a (label) sibling after each link column and keeps the id column', () => {
