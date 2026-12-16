@@ -14,8 +14,9 @@ import { ProblemException } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { importMaxRows, type UploadedFile } from '../templates/upload.interceptor';
-import { guardXlsx, normalizeSpreadsheetPrefixes } from '../templates/xlsx-guard';
+import { normalizeSpreadsheetPrefixes } from '../templates/xlsx-guard';
 import { verifyTemplateIdentity } from '../imports/excel-identity';
+import { openWorkbook } from '../imports/import-runner';
 
 type Json = Record<string, unknown>;
 
@@ -335,18 +336,13 @@ export class StaffRegistryService {
         { reason: reasonCode, detail, template_id: 'TPL-STAFF', file_name: file.originalname.slice(0, 200), size: file.size }, auth.user.id, requestId, 'template-check');
       throw new ProblemException(422, 'template_rejected', { detail, extra: { reason: reasonCode }, commit: true });
     };
-    const guard = guardXlsx(file.originalname, file.buffer);
-    if (!guard.ok) return reject(guard.reason ?? 'not_xlsx', guard.detail ?? 'The file is not accepted.');
-    let wb = new ExcelJS.Workbook();
-    try {
-      await wb.xlsx.load(file.buffer as unknown as ExcelJS.Buffer);
-    } catch {
-      const repacked = normalizeSpreadsheetPrefixes(file.buffer);
-      const plain = repacked && guardXlsx(file.originalname, repacked).ok ? repacked : null;
-      if (!plain) return reject('not_xlsx', 'The file could not be read as an .xlsx workbook.');
-      try { wb = new ExcelJS.Workbook(); await wb.xlsx.load(plain as unknown as ExcelJS.Buffer); }
-      catch { return reject('not_xlsx', 'The file could not be read as an .xlsx workbook.'); }
-    }
+    // Item 9: through the one engine — gate (scan + rate), allowlist guard, isolated worker probe.
+    const wb = await openWorkbook(file, (code, detail) => reject(code, detail), {
+      guardFallback: 'The file is not accepted.',
+      gate: { userId: auth.user.id, source: 'staff-registry-import' },
+      repack: normalizeSpreadsheetPrefixes,
+      unreadable: 'The file could not be read as an .xlsx workbook.',
+    });
     const tplSheet = wb.worksheets.find((w) => w.name === '_tpl');
     if (!tplSheet) return reject('tpl_missing', 'This file is not an approved template: the hidden _tpl sheet is missing. Download TPL-STAFF from the staff registry.');
     const kv = new Map<string, string>();

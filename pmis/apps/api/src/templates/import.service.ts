@@ -26,8 +26,7 @@ import { verifyTemplateIdentity } from '../imports/excel-identity';
 
 export type RejectReason =
   | 'size_or_rows_exceeded' | 'tpl_missing' | 'template_unknown_or_inactive' | 'outdated_version' | 'wrong_template' | 'checksum_mismatch' | 'import_not_allowed'
-  | 'not_xlsx' | 'macros_not_allowed' | 'tpl_invalid' | 'identity_signature_invalid'
-  | 'malware' | 'malware_scan_unavailable' | 'rate_limited';
+  | 'not_xlsx' | 'macros_not_allowed' | 'tpl_invalid' | 'identity_signature_invalid';
 
 /** 0083: an upload is staged in the background above this many times imports.async_rows data rows (default 4 x 50 = 200). */
 export const UPLOAD_ASYNC_FACTOR = 4;
@@ -190,8 +189,8 @@ export class ImportService {
     const wb = await openWorkbook(file, (code, detail, extra) =>
       this.reject(auth, requestId, code as RejectReason, detail, { ...ctx, ...(extra ?? {}) }), {
       guardFallback: 'The file is not accepted.',
-      gate: { userId: auth.user.id, source: 'template-upload' },
-      onGateVerdict: (v) => { Object.assign(ctx, { scan_status: v.scan_status }); },
+      gate: { userId: auth.user.id, source: 'template-import' },
+      onGateVerdict: (v) => { ctx.scan_status = v.scan_status; },
       repack: normalizeSpreadsheetPrefixes,
       unreadableWith: (buffer, error) => {
         const why = explainUnreadable(buffer, error);

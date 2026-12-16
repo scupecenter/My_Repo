@@ -9,6 +9,9 @@ import { DbService } from '../db/db.service';
 import { parseDelimited, parseJsonRows, parseXlsxRows } from './client-setup-onboarding.parse';
 import { runStagedImport } from '../imports/import-runner';
 import { clientSetupImportProfile, type ClientSetupRunJson } from './client-setup-import.profile';
+import { ExcelGateError, runExcelUploadGate } from '../imports/excel-upload-gate';
+import { excelSecuritySettings } from '../imports/excel-security';
+import { ExcelWorkerError, probeWorkbookInWorker } from '../imports/excel-worker';
 
 const reason = z.string().trim().min(3).max(1000);
 const entity = z.enum(['sites', 'users', 'companies', 'document_types']);
@@ -168,7 +171,7 @@ export class ClientSetupOnboardingService {
   }
 
   /** POST /settings/client-setup/migration-import/runs (201): parse the file, stage the preview, write no target rows. */
-  async createRun(raw: unknown): Promise<RunJson> {
+  async createRun(raw: unknown, userId = 'settings-admin'): Promise<RunJson> {
     await this.access.requireAdmin('settings', 'edit');
     const b = parse(runCreateSchema, raw);
     if ((b.content_text === undefined) === (b.content_base64 === undefined)) {
@@ -201,6 +204,22 @@ export class ClientSetupOnboardingService {
       });
     }
     const maxRows = Number(cfg['max_rows'] ?? 5000);
+    if (b.format === 'xlsx') {
+      // Items 7+6+9: the migration file passes the same gate and isolated probe as every Excel surface.
+      try {
+        await runExcelUploadGate({ userId, source: 'client-setup-migration', buffer: buf });
+        const sec = excelSecuritySettings();
+        if (sec.enabled && sec.worker_enabled) await probeWorkbookInWorker(buf, sec);
+      } catch (e) {
+        if (e instanceof ExcelGateError) {
+          throw new ProblemException(e.code === 'rate_limited' ? 429 : e.code === 'malware' ? 422 : 503, e.code, { detail: e.message });
+        }
+        if (e instanceof ExcelWorkerError) {
+          throw new ProblemException(422, 'file_rejected', { detail: e.code === 'parse' ? 'The file could not be read as a spreadsheet workbook.' : e.message });
+        }
+        throw e;
+      }
+    }
     const parsed = b.format === 'xlsx'
       ? parseXlsxRows(b.file_name || 'import.xlsx', buf, maxRows)
       : b.format === 'json'

@@ -1,6 +1,8 @@
 import { Body, Controller, Get, Headers, HttpCode, Param, Patch, Post, Put, Query, Res, StreamableFile } from '@nestjs/common';
 import type { Response } from 'express';
 import { etagHeader } from '../common/etag';
+import type { AuthContext } from '../auth/auth.types';
+import { Auth } from '../auth/decorators';
 import { ClientSetupOnboardingService } from './client-setup-onboarding.service';
 
 /** Settings > Client Setup: migration/import and the commercial checklist (contract tag `settings`, 0.15.10870). Admin only, off by default. */
@@ -28,8 +30,8 @@ export class ClientSetupOnboardingController {
   }
 
   @Post('migration-import/runs')
-  async createRun(@Body() body: unknown, @Res({ passthrough: true }) res: Response) {
-    const r = await this.svc.createRun(body);
+  async createRun(@Auth() auth: AuthContext, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.createRun(body, auth.user.id);
     res.setHeader('ETag', etagHeader(r.version));
     return r;
   }
