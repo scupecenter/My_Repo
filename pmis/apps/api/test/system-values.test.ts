@@ -42,6 +42,8 @@ describe('system values', () => {
   it('the PUT body is strict: a reason and at least one key', () => {
     expect(systemValuesPutSchema.safeParse({ reason: 'Because', values: { 'drafts.retention_days': 20 } }).success).toBe(true);
     expect(systemValuesPutSchema.safeParse({ reason: 'Because', values: { 'mail.retry_minutes': [1, 2] } }).success).toBe(true);
+    expect(systemValuesPutSchema.safeParse({ reason: 'Because', values: { 'system.domain': 'example.com' } }).success).toBe(true); // 0.15.9615: the string kind
+    expect(systemValuesPutSchema.safeParse({ reason: 'Because', values: { 'system.domain': 'x'.repeat(254) } }).success).toBe(false);
     expect(systemValuesPutSchema.safeParse({ reason: 'Because', values: {} }).success).toBe(false);
     expect(systemValuesPutSchema.safeParse({ reason: '', values: { a: 1 } }).success).toBe(false);
     expect(systemValuesPutSchema.safeParse({ reason: 'Because', values: { a: 1 }, extra: 1 }).success).toBe(false);

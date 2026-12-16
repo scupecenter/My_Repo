@@ -1,6 +1,7 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import type { NextFunction, Request, Response } from 'express';
 import { DbService } from '../db/db.service';
+import { DomainService } from './domain.service';
 
 /** Routes answered while a project data reset runs: the runner follows the progress (contract 0.15.62, "Maintenance"). */
 const OPEN_DURING_RESET: RegExp[] = [
@@ -37,7 +38,7 @@ export class MaintenanceService {
   private cached: { at: number; on: boolean } = { at: 0, on: false };
   private inFlight = 0;
 
-  constructor(private readonly db: DbService) {}
+  constructor(private readonly db: DbService, @Optional() private readonly domain?: DomainService) {}
 
   begin(): void {
     this.own += 1;
@@ -77,11 +78,13 @@ export class MaintenanceService {
         next();
         return;
       }
-      void this.active().then((on) => {
+      void this.active().then(async (on) => {
         if (on) {
+          // 0.15.9615: the problem-type base is the configured domain, else the request host, else a neutral placeholder.
+          const base = this.domain ? await this.domain.baseForRequest(req.hostname) : 'https://example.invalid/problems/';
           res.status(503).setHeader('Retry-After', '30');
           res.type('application/problem+json').send(JSON.stringify({
-            type: 'https://pmis.aljeel.internal/problems/maintenance', title: 'A project data reset is running', status: 503, code: 'maintenance',
+            type: `${base}maintenance`, title: 'A project data reset is running', status: 503, code: 'maintenance',
             detail: 'A System Admin is resetting the project data. Try again in a few minutes.', request_id: req.id ?? null,
           }));
           return;

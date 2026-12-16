@@ -11868,11 +11868,11 @@
   },
   "brand": {
     "current": "Current (standard)",
-    "sham": "Sham",
+    "sapphire": "Sapphire",
     "executive": "Executive",
     "field": "Field (high contrast)",
     "current_desc": "The look of the system today. The default.",
-    "sham_desc": "The company brand: a navy sidebar with an orange marker and a blue accent.",
+    "sapphire_desc": "A navy sidebar with an orange marker and a blue accent.",
     "executive_desc": "A white sidebar and a light page, for reading and reviews.",
     "field_desc": "High contrast and larger type for site teams and bright light.",
     "obsidian": "Obsidian",
@@ -16139,6 +16139,10 @@
     "not_approved": "Not approved yet"
   },
   "systemValues": {
+    "group_system": "System",
+    "group_system_note": "Values the system itself uses. Nothing changes until you save.",
+    "key_system_domain": "Domain",
+    "hint_system_domain": "A domain name, at most {{max}} characters. Leave empty to use the address the browser used. Used in error links.",
     "group_search_engine": "Search engine",
     "group_search_engine_note": "One search for the whole system: global, list, chat, settings and mobile search read the same index and ranking. Nothing changes until you save.",
     "key_search_engine_enabled": "Search engine on",

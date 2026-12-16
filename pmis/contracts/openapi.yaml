@@ -4,6 +4,8 @@ info:
   version: 0.15.12234
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.9979 (2026-12-11): the visible UI design 'sapphire' (migration 9979, mirror `db/sql/9979_sapphire_brand.sql`). Non-additive. `UiBrand` is `current`, `sapphire`, `executive`, `field`, `obsidian`, `sahara`, `primer` (users.ui_brand, `ui.identity` default_brand, `PATCH /me/profile`); the design is a navy sidebar with an orange marker and a blue accent. The delay party, the register owner labels, the code identifiers, the storage keys and the migration names are unchanged.
+    - 0.15.9615 (2026-12-11): the domain of this installation is a setting (migration 9615, mirror `db/sql/9615_system_domain_value.sql`). Additive. New System values group `system` with `system.domain` (a domain name, at most 253 characters, default empty = unset). The API problem-type base and the maintenance answer read it and fall back to the request host, then to a neutral placeholder that never resolves; no company domain is hardcoded in code. The writer gains the kind `string` (a text value of at most `max` characters, and, when the catalogue row carries a `pattern`, one that matches it; an empty value is unset). Edited like every other system value (System Admin, reason, If-Match, audited).
     - 0.15.12234 (2026-12-15, migration 12234, ISDP-09): AI visual inspection as a human reviewer's assistant only. Feature `visual_inspection` (default off) drafts findings over quality photos with evidence, confidence, checklist diff and sources; a person approves or rejects the draft. No automatic acceptance, sending or deletion (`auto_accepted` always false). `PUT /settings/ai/visual` (scope/model/limits/confidence/retention/cost/external lock/emergency stop/auto-request/maker-checker/escalation; reason, If-Match, step-up, audit), `POST/GET /ai/visual-inspection`, `GET /ai/visual-inspection/stats`, `GET /ai/visual-inspection/{id}`, `POST /ai/visual-inspection/{id}/run`, `POST /ai/visual-inspection/{id}/decision`; region-membership scoped, quality photo/slot/site/task/KCP relations, central notifications, daily expiry/escalation/retention job, forced-RLS door table.
     - 0.15.9735 (2026-12-16, migration 9735): semantic index (embeddings ranking behind the reader gates; the index never answers, it only ranks, every hit re-read as the caller). Feature `semantic_index` default off; `PUT /settings/ai/semantic` per-source doors and chunking knobs, reason/If-Match/step-up/audit; ask gains `semantic: true`. Deploy prerequisite: pgvector on PostgreSQL 16.
     - 0.15.1510 (2026-12-15): KCP and Smart QC control points (ISDP-05, migration 1510, mirror `db/sql/1510_kcp_smart_qc.sql`), on the visit checklists of 0.15.1507 and the existing Quality register. Additive. A `check` field may carry `qc` {kind kcp|smart_qc, severity, on_fail none|snag|ncr|snag_ncr, blocking} and the form `quality` settings; a required control point is answered pass/fail with a mandatory photo (an optional non-critical point may be skipped; sampling and acceptance limits are form settings; measurement limits fail a point; the template version and snapshots are pinned per point), a failed point creates its Snag (configured active snag_type_code/snag_scope, System-raised, executor as finder) and/or its Quality NCR record (configured ncr_stage/ncr_target_days, entry state) at once in the submission transaction, linked from the point (unique links, replay creates nothing twice, an unusable follow-up configuration refuses the submission), approval/rejection/rework is per point by somebody other than the executor (`POST /field-forms/{id}/qc-decision`, Quality approve right), `GET /field-forms/{id}/qc`, `GET /sites/{site_id}/field-forms/qc-report`, `POST /field-forms/{id}/qc-ai-draft` (draft only). `FieldFormSubmit.links` links task/work order/acceptance. `DashboardOpsQuality.qc_points` shows the points live on the dashboard quality card (`field_form_qc_dashboard`, quality view); `NotificationKind` gains `quality_qc_submitted`, `quality_qc_decided`, `quality_qc_followup`. Forms without a qc point are unchanged.
@@ -72424,8 +72426,8 @@ components:
               - $ref: '#/components/schemas/NavSubHeading'
     UiBrand:
       type: string
-      enum: [current, sham, executive, field, obsidian, sahara, primer]
-      description: '0.15.9679 (9679): `primer` (GitHub Primer palette over the Primer foundation) added as the seventh design; visual only. 0.15.81 (0164): `obsidian` (near-black sidebar, gold accent) and `sahara` (sand page, emerald accent) added; visual only. 0.15.41. A UI design: `current` is the look of the system before 0.15.41 (the default); `sham` the company brand; `executive` a light sidebar; `field` high contrast with larger type for site teams. A design changes the sidebar, the accent, the page background, lines and type size only, never the status colours.'
+      enum: [current, sapphire, executive, field, obsidian, sahara, primer]
+      description: '0.15.9679 (9679): `primer` (GitHub Primer palette over the Primer foundation) added as the seventh design; visual only. 0.15.81 (0164): `obsidian` (near-black sidebar, gold accent) and `sahara` (sand page, emerald accent) added; visual only. 0.15.41. A UI design: `current` is the look of the system before 0.15.41 (the default); `sapphire` the company design; `executive` a light sidebar; `field` high contrast with larger type for site teams. A design changes the sidebar, the accent, the page background, lines and type size only, never the status colours.'
     UiPrefs:
       type: object
       description: '0.15.230 (0241): the appearance dimensions and their allowed values (the database list `ui_pref_options()` is the source). A subset may be sent; each key holds one of its values. `accent` `default` = the accent of the design.'
@@ -77081,18 +77083,20 @@ components:
             - {type: number}
             - {type: boolean}
             - {type: string, maxLength: 200}
+            - {type: string, maxLength: 253}
             - {type: array, maxItems: 200, items: {oneOf: [{type: number}, {type: string, maxLength: 200}]}}
     SystemValueItem:
       type: object
       required: [key, kind, value, default, is_set]
       properties:
         key: {type: string}
-        kind: {type: string, enum: [int, int_list, bool, text_list, enum]}
+        kind: {type: string, enum: [int, int_list, bool, text_list, enum, string]}
         min: {type: integer}
         max: {type: integer}
         min_items: {type: integer}
         max_items: {type: integer}
         values: {type: array, items: {type: string}}
+        pattern: {type: string, description: '0.15.9615. A regular expression a string value must match (an empty value is unset and skips it).'}
         default: {}
         value: {}
         is_set: {type: boolean}
