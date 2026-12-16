@@ -3141,7 +3141,7 @@ export const settingsHandlers = [
     const kind = fieldForms().forms.find((f) => f.code === r.form_code);
     const points = (kind?.fields ?? []).filter((f) => f.qc).map((f) => ({ key: f.key, kind: f.qc!.kind, severity: f.qc!.severity, blocking: f.qc!.blocking,
       result: r.answers[f.key] === true ? 'pass' : 'fail', status: 'pending', followup: r.answers[f.key] === true ? 'none' : f.qc!.on_fail, submitted_at: r.submitted_at }));
-    return HttpResponse.json({ id: r.id, form_code: r.form_code, site_id: r.site_id, executor_id: r.submitted_by.id, submitted_at: r.submitted_at, quality: kind?.quality ?? {}, points,
+    return HttpResponse.json({ id: r.id, form_code: r.form_code, site_id: r.site_id, executor_id: r.submitted_by?.id ?? null, submitted_at: r.submitted_at, quality: kind?.quality ?? {}, points,
       overall: { state: 'pending', acceptance_blocked: points.some((p) => p.blocking) } });
   }),
   http.post(`${B}/field-forms/:id/qc-decision`, async ({ request, params }) => {
@@ -3155,7 +3155,7 @@ export const settingsHandlers = [
     const points = (kind?.fields ?? []).filter((f) => f.qc).map((f) => ({ key: f.key, kind: f.qc!.kind, severity: f.qc!.severity, blocking: f.qc!.blocking,
       result: r.answers[f.key] === true ? 'pass' : 'fail', status: f.key === b.field_key ? (b.decision === 'approve' ? 'approved' : 'rejected') : 'pending',
       followup: r.answers[f.key] === true ? 'none' : f.qc!.on_fail, submitted_at: r.submitted_at }));
-    return HttpResponse.json({ id: r.id, form_code: r.form_code, site_id: r.site_id, executor_id: r.submitted_by.id, submitted_at: r.submitted_at, quality: kind?.quality ?? {}, points,
+    return HttpResponse.json({ id: r.id, form_code: r.form_code, site_id: r.site_id, executor_id: r.submitted_by?.id ?? null, submitted_at: r.submitted_at, quality: kind?.quality ?? {}, points,
       overall: { state: 'pending', acceptance_blocked: points.some((p) => p.blocking && p.status !== 'approved') } }, { status: 201 });
   }),
   http.get(`${B}/sites/:id/field-forms/qc-report`, ({ params }) => {
