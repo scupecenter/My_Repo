@@ -1,6 +1,6 @@
 {
-  "baselineNote": "Structural counts and ratchet baselines re-measured 2026-12-16 on this carrier merged with main 275133388a55 (#3931 milestone weight; the pmo-risk and pmo-predictive modules that arrived with main are declared in apiModules, api-folders.json and workspace.dsl); ratchets only shrink after this recording, never raise. The dbServiceFiles/rawQueryFiles ratchets shrank by converting pmo-risk, pmo-predictive, rollout-plan and pmo-governance to the platform DbDoorService (AS result door shape); fetchInPageFiles counts a direct fetch call (word-boundary fetch() only, never refetch()), re-measured 15. Counts re-measured again on #4018 rebased onto main 77ba54d5 (#3671): migrations 10570 and 9948 with mirrors, the milestone weight suggestion settings page, and one OpenAPI path with two operations.",
-  "totalFiles": 7953,
+  "baselineNote": "Structural counts and ratchet baselines re-measured 2026-12-16 on this carrier merged with main 275133388a55 (#3931 milestone weight; the pmo-risk and pmo-predictive modules that arrived with main are declared in apiModules, api-folders.json and workspace.dsl); ratchets only shrink after this recording, never raise. The dbServiceFiles/rawQueryFiles ratchets shrank by converting pmo-risk, pmo-predictive, rollout-plan and pmo-governance to the platform DbDoorService (AS result door shape); fetchInPageFiles counts a direct fetch call (word-boundary fetch() only, never refetch()), re-measured 15. Counts re-measured again on #4018 rebased onto main 77ba54d5 (#3671): migrations 10570 and 9948 with mirrors, the milestone weight suggestion settings page, and one OpenAPI path with two operations. Counts re-measured again on #4018 unioned with main 2307429633cb (#3994 safe package updates): the package-update changelog fragment adds one total and one docs file; all other structural counts and ratchets are unchanged.",
+  "totalFiles": 7954,
   "apiModules": [
     "acceptance",
     "access",
@@ -132,7 +132,7 @@
   "webPageFiles": 848,
   "webApiClientFiles": 187,
   "connectMobileFiles": 25,
-  "docsFiles": 1807,
+  "docsFiles": 1808,
   "prismaMigrations": 917,
   "dbSqlFiles": 917,
   "duplicateMigrationNumberGroups": 3,
