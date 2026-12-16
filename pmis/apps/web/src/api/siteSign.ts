@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type ApiError } from './client';
 
-/** ISDP-04 (migration 12231, contract 0.15.12231): Site Sign - the signed site receipt (POD) of a DN. */
+/** ISDP-04 (migration 12233, contract 0.15.12233): Site Sign - the signed site receipt (POD) of a DN. */
 export interface SiteSignConfig {
   enabled: boolean; geofence_radius_m: number; require_signature: boolean; require_photo: boolean; require_gps: boolean;
   allow_partial: boolean; allow_over_receipt: boolean; notify_discrepancy: boolean; notify_outside_geofence: boolean;

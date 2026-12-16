@@ -315,7 +315,6 @@ historical exceptions so the gate can run on any tree.
 | 12043 | ai48_domain_persisted | removed from #3915: duplicate ai48 core, sole owner is 12081 in #3916 (also seeds ai48.domain) |
 | 12044 | ai48_report_qal_persisted | #3800 (renamed from ai48_report-qal_persisted: registry names are [a-z0-9_]) |
 | 12045 | ai48_connect_persisted | #3889 |
-| 12046 | ai48_mobile_persisted | #2610 |
 | 12047 | ai48_ask29_persisted | #2014 |
 | 12048 | ai48_report22_persisted | #4015 |
 | 12060 | ai_governance52_persisted | #3799/#3800 |
@@ -328,7 +327,6 @@ historical exceptions so the gate can run on any tree.
 | 12079 | pmo14_persisted | #3864 |
 | 12086 | notification_intelligence_conflict | #3889 |
 | 12087 | ai_draft_sessions | #3873 (renumbered from 12074, ai48_plcask11_persisted keeper) |
-| 12088 | perf_ui_persisted | #2610 |
 | 12089 | engines_hub_persisted | #1941 (renumbered from 12085, plc_activation_relations_rollup keeper) |
 | 12111 | pmi_reporting | #4015 |
 | 12112 | pmi_communications | #3889 |
@@ -340,6 +338,7 @@ historical exceptions so the gate can run on any tree.
 | 12225 | notification_transport_settings | #3889 |
 | 12226 | pmo_competing_decision_rights | #3916 |
 | 12230 | system_footer | #4024 |
-| 12231 | site_sign_logistics | #2506 (renumbered from 12226; 12226 keeper is pmo_competing_decision_rights on main; coordinated with #3811) |
-| 12232 | ai_visual_inspection | #3811 (renumbered from 12226; 12226 keeper is pmo_competing_decision_rights on main; coordinated with #2506) |
+| 12231 | ai48_mobile_persisted | #2610 (renumbered from 12046 above main 12226; 12227 contract of 9799 and 12230 in #4024 skipped) |
+| 12232 | perf_ui_persisted | #2610 (renumbered from 12088) |
+| 12233 | site_sign_logistics | #2506 (renumbered 2026-12-16 from 12231 after #2610 landed 12231 ai48_mobile_persisted and 12232 perf_ui_persisted on main a63efae; #3811 ai_visual_inspection, formerly coordinated as 12232, must renumber above 12233 when it restacks) |
 | 9799 | rollout_one_plan | #3916 |

@@ -5,7 +5,7 @@ import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
 import { SiteSignService } from './site-sign.service';
 
-/** ISDP-04 (0.15.12231): Site Sign - signed site receipt (POD) of a DN, barcode/QR lines, photos, geofence, packaging. */
+/** ISDP-04 (0.15.12233): Site Sign - signed site receipt (POD) of a DN, barcode/QR lines, photos, geofence, packaging. */
 @Controller()
 export class SiteSignController {
   constructor(private readonly svc: SiteSignService) {}

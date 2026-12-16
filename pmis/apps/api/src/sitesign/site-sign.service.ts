@@ -53,7 +53,7 @@ const claimStatusBody = z.object({
 
 interface SettingJson { [k: string]: unknown; version: number; updated_at: string | null; updated_by: string | null }
 
-/** ISDP-04 (migration 12231, contract 0.15.12231): Site Sign POD of a DN at its site. The database door site_sign_create is the
+/** ISDP-04 (migration 12233, contract 0.15.12233): Site Sign POD of a DN at its site. The database door site_sign_create is the
  * authority (grant, DN check, quantities, geofence, audit, central notifications); this service validates shape and passes through. */
 @Injectable()
 export class SiteSignService {
