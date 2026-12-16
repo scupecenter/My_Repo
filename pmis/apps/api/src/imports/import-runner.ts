@@ -100,16 +100,17 @@ export async function openWorkbook(
   reject: (code: string, detail: string, ctx?: Record<string, unknown>) => Promise<never>,
   opts: {
     guardFallback: string; unreadable?: string; repack?: (buffer: Buffer) => Buffer | null;
-    /** Item 7: who is uploading, for the virus-scan + rate-limit gate; omit only for system-generated files. */
-    gate?: { userId: string; source: string; skipRateLimit?: boolean };
+    /** Item 3/7: who is uploading, for the virus-scan + rate-limit gate. Required: no caller may
+     * open an uploaded workbook without the scan running before the guard, worker or parser. */
+    gate: { userId: string; source: string; skipRateLimit?: boolean };
     onGateVerdict?: (verdict: ExcelGateVerdict) => void;
     /** Words the refusal for an unreadable file (the register batches explain strict OOXML and shared formulas). */
     unreadableWith?: (buffer: Buffer, error: unknown) => { detail: string; ctx?: Record<string, unknown> };
   },
 ): Promise<ExcelWorkbook> {
   const name = file.originalname ?? '';
-  // Item 7: rate limit + the existing virus scanner, before the guard, the worker or any parser.
-  if (opts.gate) await gateExcelUploadOrReject(file.buffer, opts.gate, reject, opts.onGateVerdict);
+  // Item 3/7: rate limit + the existing virus scanner, before the guard, the worker or any parser.
+  await gateExcelUploadOrReject(file.buffer, opts.gate, reject, opts.onGateVerdict);
   const guard = guardXlsx(name, file.buffer);
   if (!guard.ok) return reject(guard.reason ?? 'not_xlsx', guard.detail ?? opts.guardFallback);
   await probeOrReject(file.buffer, reject).catch(async (e: unknown) => {
@@ -442,11 +443,13 @@ export function inboxToStagedRows(input: InboxImportInput): StagedRow<Record<str
  */
 export async function guardedWorkbookSource(
   file: { originalname?: string; buffer: Buffer },
-  reject: (code: string, detail: string) => Promise<never>,
-  opts: { guardFallback: string; repack: (buffer: Buffer) => Buffer | null; gate?: { userId: string; source: string; skipRateLimit?: boolean }; onGateVerdict?: (verdict: ExcelGateVerdict) => void },
+  reject: (code: string, detail: string, ctx?: Record<string, unknown>) => Promise<never>,
+  opts: { guardFallback: string; repack: (buffer: Buffer) => Buffer | null; gate: { userId: string; source: string; skipRateLimit?: boolean }; onGateVerdict?: (verdict: ExcelGateVerdict) => void },
 ): Promise<Buffer> {
   const name = file.originalname ?? '';
-  if (opts.gate) await gateExcelUploadOrReject(file.buffer, opts.gate, reject, opts.onGateVerdict);
+  // Item 3/7: the virus scan runs before the guard, the worker probe or the caller's own reader,
+  // on every path that hands uploaded (or stored-upload) bytes to a workbook parser.
+  await gateExcelUploadOrReject(file.buffer, opts.gate, reject, opts.onGateVerdict);
   const guard = guardXlsx(name, file.buffer);
   if (!guard.ok) return reject(guard.reason ?? 'not_xlsx', guard.detail ?? opts.guardFallback);
   const repacked = opts.repack(file.buffer);
