@@ -1,4 +1,4 @@
-# FINAL-T5: digest, quiet hours, escalation (draft spec, nothing built)
+# FINAL-T5: digest, quiet hours, escalation
 
 Status: draft for the owner's review. This PR changes only this doc. Scope relayed on 2026-12-01: digest, quiet hours and escalation on top of the notification work (#1061 and the N-063 channels #1454 and #1459). Code checked first: three of the pieces already exist in part on main; this spec lists only what is missing.
 
@@ -30,3 +30,8 @@ Item 1 and 2 wait for #1459 (channel path). Item 3 and the personal frequency ca
 1. Which notice kinds can escalate first (approval waiting, failed result, issue)?
 2. Who is "next": a named role per rule, or the manager of the recipient (does a manager link exist in the data)?
 3. Should the summary after quiet time also cover email, or only the bell and channels?
+
+## Build status (2026-12-02)
+- Item 1, personal digest choice: on main (migration 1007). Item 3, notify-only escalation: on main (migration 1008, tested in `notification-escalation.test.ts`).
+- Item 2, summary at the end of quiet time, and the digest to a channel: this PR (#1512), migration 3815 on top of the N-063 channel path (3813, 3814). Both switches off by default (`notifications.quiet_summary`). The summary covers held channel deliveries (2 or more) and, for a person with no channel, the unread bell notices that arrived in their quiet time (2 or more); mandatory kinds are never counted; originals stay in the bell; the hourly tick `notif_quiet_tick` runs under the policy lock. Open question 3: mail written in quiet time stays unsent (0583), the summary is the bell notice.
+- #1478 (this spec) and the quiet-summary/channel-digest build are carried by #2819 migration 9652 on the one channel store (4038/4039/9651), with personal digest hour/weekday and per-step escalation channels/method + quiet-hours respect, all off by default. See `docs/specs/n063-notification-delivery.md`.
