@@ -13,18 +13,18 @@ import { parseIfMatch } from '../common/etag';
 import { ProblemException } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { importMaxRows, type UploadedFile } from '../templates/upload.interceptor';
-import { guardXlsx, normalizeSpreadsheetPrefixes } from '../templates/xlsx-guard';
+import { importMaxRows, type UploadedFile } from '../imports/upload.interceptor';
+import { guardXlsx, normalizeSpreadsheetPrefixes } from '../imports/xlsx-guard';
 
 type Json = Record<string, unknown>;
 
 const reason = z.string().trim().min(3).max(1000);
 const field = z.enum(['email', 'phone']);
-export const STAFF_PHONE_RE = /^\+218 9[0-9] [0-9]{3} [0-9]{4}$/;
+const STAFF_PHONE_RE = /^\+218 9[0-9] [0-9]{3} [0-9]{4}$/;
 const EMPLOYEE_ID = /^[0-9]{4}$/;
 
 /** TPL-STAFF (9103): the issued header row, in order. */
-export const STAFF_IMPORT_HEADERS = ['employee_id', 'name_en', 'name_ar', 'email', 'phone', 'position', 'team', 'main_role', 'region', 'status', 'notes'] as const;
+const STAFF_IMPORT_HEADERS = ['employee_id', 'name_en', 'name_ar', 'email', 'phone', 'position', 'team', 'main_role', 'region', 'status', 'notes'] as const;
 
 /** One spreadsheet cell as text; formulas and error cells read as empty so the row is reported, never evaluated. */
 function cellText(cell: ExcelJS.Cell): string | null {

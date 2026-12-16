@@ -28,8 +28,7 @@ describe("outbound more kinds (contract 0.15.1575)", () => {
 
   it("a destination may list the new kinds; an unknown kind is refused", async () => {
     const admin = await plainAdmin(app, db);
-    // An IP literal, not a hostname: saving a webhook resolves the host (SSRF check), and the isolated
-    // run has no reliable DNS; like f20-dashboard-settings, which posts https://8.8.8.8/hook.
+    // Literal public IP: the SSRF guard resolves hostnames at save time, and a sandboxed resolver may answer with a blocked benchmarking address; a literal needs no DNS.
     const base = { kind: "webhook", label: "SLA hook", target: "https://8.8.8.8/sla", secret: "s".repeat(20), active: true, reason: "Send SLA kinds" };
     expect((await admin.api.call("post", "/settings/integrations/outbound/destinations", { ...base, events: ["no_such_kind"] })).status).toBe(422);
     // 5066 (contract 0.15.2785) made sla_escalation (and approval_due) chat-only; a webhook lists every other new kind.
