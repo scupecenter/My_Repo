@@ -982,6 +982,8 @@ tags:
   - name: projects
     description: The project directory and the caller's default project.
 
+  - name: gis
+    description: "ISDP-08 GIS network layer (migration 12308) and Google Maps settings option (migration 9635): project, then network, then site; OpenStreetMap base, Google only with the admin write-only key."
 paths:
   /pmo-integration/connectors:
     get:
