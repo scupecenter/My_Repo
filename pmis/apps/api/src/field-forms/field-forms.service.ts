@@ -88,6 +88,14 @@ export function checkAnswers(form: FieldForm, answers: Record<string, unknown>):
     })),
   };
   errs.push(...validateAnswers(fieldFormToTemplateDef(adapted).fields, plain));
+  // A required plain check item must be ticked: adapted to yes/no above, an
+  // unticked false would otherwise read as an answered "no". A QC point is
+  // the opposite: false is its answered fail (handled in the loop below).
+  for (const f of form.fields) {
+    if (f.type === 'check' && !f.qc && f.required && answers[f.key] === false) {
+      errs.push({ path: `/answers/${f.key}`, code: 'required', message: 'Required.' });
+    }
+  }
   for (const f of form.fields) {
     if (!f.qc) continue;
     const mv = answers[`${f.key}__measurement`];
