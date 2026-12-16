@@ -12,11 +12,9 @@ import { initWarehouse } from './warehouseData';
 import { STAFF } from './staff';
 import { HYBRID } from '@/lib/hybrid';
 
-export { staffRef, uid };
-
 /** Accounts offered on the fake Microsoft page. `linked=false` = first sign-in (needs employee ID). */
 export const ACCOUNTS: Record<string, { employee_id: string | null; name: string; email: string; status: 'active' | 'pending_assignment'; nav: string[] }> = {
-  pm: { employee_id: '1001', name: 'Demo User 01', email: 'demo.user.01@example.com', status: 'active', nav: ['my_work', 'daily_plan', 'inbox', 'workload', 'acceptance_tests', 'tenders', 'capacity', 'status_updates', 'approvals', 'sites', 'dashboard', 'templates', 'admin.users', 'admin.roles', 'admin.groups', 'admin.delegation', 'absence', 'admin.matrix', 'admin.settings', 'admin.security_log', 'audit', 'messages', 'announcements', 'procurement', 'gecol', 'hlc', 'permits_hse', 'dismantle', 'contractors', 'warehouse', 'quality', 'issues', 'risks', 'change_control', 'readiness', 'as_built', 'meetings', 'rf_design', 'acquisition', 'car_dispatcher', 'financial_advances', 'incidents', 'lessons_learned', 'invoices', 'deliverables', 'tools_equipment', 'contract_boq', 'warranty_dlp'] },
+  pm: { employee_id: '1001', name: 'Demo User 01', email: 'demo.user.01@example.com', status: 'active', nav: ['my_work', 'daily_plan', 'inbox', 'workload', 'acceptance_tests', 'tenders', 'corrective_work_orders', 'capacity', 'status_updates', 'approvals', 'sites', 'dashboard', 'templates', 'ai', 'admin.users', 'admin.roles', 'admin.groups', 'admin.delegation', 'absence', 'admin.matrix', 'admin.settings', 'admin.security_log', 'audit', 'messages', 'announcements', 'ask', 'procurement', 'gecol', 'hlc', 'permits_hse', 'dismantle', 'contractors', 'warehouse', 'quality', 'issues', 'risks', 'change_control', 'readiness', 'as_built', 'meetings', 'rf_design', 'acquisition', 'car_dispatcher', 'financial_advances', 'incidents', 'lessons_learned', 'invoices', 'deliverables', 'tools_equipment', 'sms_connectors', 'calendar_connectors', 'site_daily_reports', 'contract_boq', 'warranty_dlp'] },
   reviewer: { employee_id: '1102', name: 'Demo User 02', email: 'demo.user.02@example.com', status: 'active', nav: ['my_work', 'daily_plan', 'inbox', 'workload', 'status_updates', 'approvals', 'sites', 'templates', 'absence', 'messages', 'procurement', 'gecol', 'hlc', 'permits_hse', 'dismantle', 'warehouse', 'as_built'] },
   auditor: { employee_id: '1103', name: 'Demo User 03', email: 'demo.user.03@example.com', status: 'active', nav: ['my_work', 'inbox', 'approvals', 'admin.security_log', 'messages'] },
   newbie: { employee_id: null, name: 'New Employee', email: 'new.employee@example.com', status: 'pending_assignment', nav: [] },
@@ -33,7 +31,7 @@ export const DEMO_PASSWORDS: Record<string, string> = {
 const MUST_CHANGE_DEMO = new Set(['newbie']);
 
 /** Two-factor of one account (mock): `on` = an admin turned it on; `secret` null = not enrolled yet. Codes are kept in clear here only. */
-export type TwoFactorMock = {
+type TwoFactorMock = {
   on: boolean; secret: string | null; pending: string | null; codes: string[]; lastStep: number | null; failures: number;
   /** The one-time enrolment code an admin hands over (contract 0.6.0), in clear here only; null once used. */
   enrolCode?: string | null; enrolExpires?: number | null;
@@ -122,6 +120,10 @@ const fresh = () => ({
   emailChanges: [] as { id: string; account: string; old_email: string; new_email: string; status: 'pending' | 'approved' | 'rejected' | 'cancelled'; requested_at: string; decided_at: string | null; decision_reason: string | null; decided_by: string | null;
     /** 0.12.6 (Q158): the code "mailed" to the new address (the mock has no mail: it is always the demo code), and the check made. */
     code?: string | null; attempts?: number; verify_sent_at?: string | null; verify_expires_at?: string | null; verified_at?: string | null; verified_via?: 'code' | 'admin_check' | null; identity_check?: string | null }[],
+  /** 0.15.1661: the AI connection and its per-use audit (filled lazily by aiConfig()/aiCalls(); older saved mock states have none). */
+  aiConfig: null as ReturnType<typeof initAi> | null,
+  aiCalls: null as AiCallRec[] | null,
+  aiAskSessions: null as AiAskSessionRec[] | null,
   /** 0.12.6 (D156): phone change requests (the phone is a sign-in identifier, changed only on an admin's approval). */
   phoneChanges: [] as { id: string; account: string; old_phone: string | null; new_phone: string | null; status: 'pending' | 'approved' | 'rejected' | 'cancelled'; requested_at: string; decided_at: string | null; decision_reason: string | null; decided_by: string | null }[],
 });
@@ -141,7 +143,7 @@ export function db(): Db {
 export const save = () => { lastRaw = JSON.stringify(mem); store()?.setItem(KEY, lastRaw); };
 export function resetDb() { mem = fresh(); lastRaw = null; attempts.length = 0; store()?.removeItem(KEY); }
 
-export const STEP_UP_SECONDS = 300;
+const STEP_UP_SECONDS = 300;
 export const stepUpValid = () => {
   if (HYBRID) return true; // hybrid: the real server decides for real endpoints; mocked ones must not loop
   const t = db().session?.stepupAt; return !!t && Date.now() - t < STEP_UP_SECONDS * 1000; };
@@ -208,7 +210,7 @@ export const fieldFormRows = () => (db().fieldFormRows ??= []);
 export const CARD_KEYS = ['show_remember', 'show_language_switch', 'show_theme_switch', 'show_help', 'welcome_title_en', 'welcome_title_ar', 'welcome_subtitle_en', 'welcome_subtitle_ar',
   // 0828: layout, info panel, background, overlay and the frozen notice
   'layout', 'panel_side', 'panel_title_en', 'panel_title_ar', 'panel_text_en', 'panel_text_ar', 'panel_bullets_en', 'panel_bullets_ar', 'bg_mode', 'bg_transition', 'bg_interval_s', 'overlay_color', 'overlay_opacity', 'frozen', 'frozen_until', 'frozen_contact_url'] as const;
-export function initLoginCard() {
+function initLoginCard() {
   return {
     show_remember: true, show_language_switch: true, show_theme_switch: true, show_help: true, welcome_title_en: '', welcome_title_ar: '', welcome_subtitle_en: '', welcome_subtitle_ar: '',
     layout: 'split' as 'single' | 'split', panel_side: 'start' as 'start' | 'end', panel_title_en: '', panel_title_ar: '', panel_text_en: '', panel_text_ar: '', panel_bullets_en: [] as string[], panel_bullets_ar: [] as string[],
@@ -224,6 +226,19 @@ function initCapacityPlan(): CapacityState {
 export const capacityPlan = () => (db().capacityPlan ??= initCapacityPlan());
 /** 0828: the background image slots (1 to 6) kept by the mock; the bytes stay in uiAssetBytes. */
 export const loginBgSlots = () => { const c = loginPage() as unknown as { bg_slots?: { slot: number; version: number; mime: string; enabled: boolean }[] }; return (c.bg_slots ??= []); }
+type AiProviderRec = { endpoint_url: string; models: string[]; default_model: string; timeout_ms: number };
+type AiCallRec = { id: string; feature: string; provider: 'local' | 'external'; model: string; status: string; error_code: string | null; request_bytes: number; response_bytes: number; created_at: string; finished_at: string | null; user: { id: string; display_name: string; employee_id: string | null } | null; prompt_text: string | null; response_text: string | null };
+function initAi() {
+  const prov = (): AiProviderRec => ({ endpoint_url: '', models: [], default_model: '', timeout_ms: 30000 });
+  return { access: 'off' as 'off' | 'read' | 'read_write', provider: 'local' as 'local' | 'external', providers: { local: prov(), external: prov() }, external_allowed: false, fallback: true, features: { draft_text: false, summarize: false, nl_search: false, data_quality: false, doc_reading: false, ask: false, ask_memory: false }, per_user_daily: 30, global_daily: 2000, keep_text: false, redact: [] as string[], retention_days: 365, ask: { max_records: 0, max_answer_chars: 8000, allow_unanchored: true, scope_kinds: [] as string[], temperature: 0.2, system_prompt_extra: '' }, governance: { evaluation: { enabled: false, min_pass_rate: 0.9, max_cases: 20, block_on_fail: false, gate_on_change: false, borderline_margin: 0.1, require_human_review: false, golden_sets: [] }, registry: { enabled: false, require_approved: false, approved_models: [] as string[], blocked_models: [] as string[], entries: [] }, versioning: { enabled: false, prompt_version: 'v1', agent_version: 'v1', prompt_versions: [] }, analytics: { enabled: false, group_by: 'feature' as const, alert_error_rate: 0, alert_daily_cost: 0, alert_latency_p95_ms: 0, alert_min_calls: 1 }, feedback: { enabled: false, require_reason_for_negative: true, min_rating_count: 1, allow_correction: true, feed_eval: true, retention_days: 365 }, observability: { enabled: false, sample_rate: 1, include_prompt_hash: false }, knowledge: { enabled: false, allowed_source_kinds: [] as string[], blocked_source_kinds: [] as string[], require_sources: false, require_approved_source: false, block_stale: false, deindex_on_expiry: true, citation_freshness: true, stale_after_days: 90, sources: [] }, routing: { enabled: false, strategy: 'configured' as const, fallback_chain: [] as ('local' | 'external')[], max_attempts: 2, sensitive_local_only: true, rules: [] } }, memory: { session_ttl_hours: 24, max_turns: 50, max_sessions: 20, context_turns: 10, context_chars: 6000, emergency_stop: false, context_max_selection: 100, clarification_enabled: true, proposals_enabled: true }, version: 1, updated_at: null as string | null, updated_by: null as null | { id: string; display_name: string; employee_id: string | null }, has_key: { local: false, external: false } };
+}
+/** 0.15.1661: the AI connection and its per-use audit (older saved mock states have none). */
+export const aiConfig = () => { const c = (db().aiConfig ??= initAi()); (c.features as Record<string, boolean>).ask ??= false; (c.features as Record<string, boolean>).ask_memory ??= false; c.ask ??= initAi().ask; c.governance ??= initAi().governance; c.memory ??= initAi().memory; return c; };
+export const aiCalls = () => (db().aiCalls ??= [] as AiCallRec[]);
+/** 0.15.9734: one mock ask session (ITEM-ASK-MEMORY; owner-only working memory, 24-hour expiry). */
+type AiAskTurnRec = { seq: number; question: string; answer: string; sources: { entity: string; id: string; display: string }[]; created_at: string };
+export type AiAskSessionRec = { id: string; title: string; created_at: string; updated_at: string; expires_at: string; state?: Record<string, unknown>; turns: AiAskTurnRec[] };
+export const aiAskSessions = () => (db().aiAskSessions ??= [] as AiAskSessionRec[]);
 /** 0.15.97: the login page settings (older saved mock states have none). */
 export const loginPage = () => { const c = (db().loginPage ??= initLoginPage()); for (const [k, v] of Object.entries(initLoginCard())) if (!(k in c)) (c as Record<string, unknown>)[k] = v; return c; };
 /** 0.15.97: the public door answers only what the signed-out pages render (login_page_public). */
@@ -271,7 +286,7 @@ export function meBody(): Me {
 /** Level the viewer may act at. PM does both, reviewer only review. */
 export const canAct = (kind: 'review' | 'approve') => { const v = viewer(); return !!v && (v.key === 'pm' || (v.key === 'reviewer' && kind === 'review')); };
 
-export const inbox = (t: MockTask) => t.state === 'in_review' || t.state === 'in_approval';
+const inbox = (t: MockTask) => t.state === 'in_review' || t.state === 'in_approval';
 export const approvalsFor = () => [...db().tasks, ...Object.values(db().ov)].filter((t) => inbox(t) && canAct(t.level_kind));
 
 /** B14 badge: deleted accounts and deactivated (suspended or disabled) ones keep their tasks. */
@@ -316,11 +331,11 @@ export function toSummary(t: MockTask): TaskSummary {
 }
 
 /** F2 (0.15.30): the stale idle limit of the mock (the default of the setting stale_idle_days). */
-export const MOCK_STALE_AFTER = 2;
+const MOCK_STALE_AFTER = 2;
 const OPEN_STATES = ['open', 'entry', 'in_review', 'in_approval'];
 
 /** F2 (0.15.30): ball since and its working days, the SLA overrun, and the stale flag, derived from the mock task as the API derives them. */
-export function timingOf(t: MockTask): { task: Pick<TaskSummary, 'sla' | 'idle_working_days' | 'last_activity_at' | 'stale' | 'stale_after_wd'>; ball: Pick<BallInCourt, 'since' | 'held_wd'> } {
+function timingOf(t: MockTask): { task: Pick<TaskSummary, 'sla' | 'idle_working_days' | 'last_activity_at' | 'stale' | 'stale_after_wd'>; ball: Pick<BallInCourt, 'since' | 'held_wd'> } {
   const open = OPEN_STATES.includes(t.state);
   const s = t.sla;
   const clock = !!s && s.measured !== false && s.elapsed_wd != null && s.max_wd != null;
@@ -391,5 +406,5 @@ export function toDetail(t: MockTask): TaskDetail {
   } as TaskDetail;
 }
 
-export { STAFF, byId };
+export { STAFF };
 export type { MockTask };

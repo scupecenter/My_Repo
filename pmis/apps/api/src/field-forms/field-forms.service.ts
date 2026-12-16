@@ -9,6 +9,7 @@ import { problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { evaluateQc, isQcPoint, qcAiDraft, qcDecisionErrors, qcFormSettings, qcLinkErrors, qcOverall, qcReport, qcTemplateErrors, type QcFormSettings, type QcPointSetting } from './kcp-smart-qc.rules';
+import { fieldFormToTemplateDef, validateAnswers } from '../template-engine/template-engine';
 
 const code = z.string().regex(/^[a-z0-9_]{2,30}$/);
 const qcDef = z.object({
@@ -69,12 +70,24 @@ export interface FieldFormsDto {
   forms: FieldForm[]; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null; version: number; can_edit: boolean;
 }
 
-/** The answers against the form kind: every key is a field of the kind, required ones are filled, a value has the type of its field. Returns the error list (empty = fine). */
+/** The answers against the form kind, through the one template/form engine (migration 10900) plus the KCP/Smart QC point rules (ISDP-05): a check item validates as yes/no, an optional QC point may be left unanswered, and measurement/comment companions are checked here. */
 export function checkAnswers(form: FieldForm, answers: Record<string, unknown>): { path: string; code: string; message: string }[] {
   const errs: { path: string; code: string; message: string }[] = [];
-  const keys = new Set(form.fields.map((f) => f.key));
-  for (const f of form.fields) if (f.qc) { keys.add(`${f.key}__measurement`); keys.add(`${f.key}__comment`); }
-  for (const k of Object.keys(answers)) if (!keys.has(k)) errs.push({ path: `/answers/${k}`, code: 'unknown_field', message: 'Not a field of this form.' });
+  const plain: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(answers)) {
+    if (form.fields.some((f) => f.qc && (k === `${f.key}__measurement` || k === `${f.key}__comment`))) continue;
+    plain[k] = v;
+  }
+  const adapted = {
+    ...form,
+    fields: form.fields.map((f) => ({
+      key: f.key, label_en: f.label_en, label_ar: f.label_ar,
+      type: (f.type === 'check' ? 'yesno' : f.type) as 'text' | 'longtext' | 'number' | 'yesno' | 'choice',
+      required: f.qc?.optional ? false : f.required,
+      options: f.options,
+    })),
+  };
+  errs.push(...validateAnswers(fieldFormToTemplateDef(adapted).fields, plain));
   for (const f of form.fields) {
     if (!f.qc) continue;
     const mv = answers[`${f.key}__measurement`];
@@ -85,19 +98,10 @@ export function checkAnswers(form: FieldForm, answers: Record<string, unknown>):
     if (cv !== undefined && cv !== null && (typeof cv !== 'string' || cv.length > 1000)) {
       errs.push({ path: `/answers/${f.key}__comment`, code: 'invalid', message: 'A comment up to 1000 characters.' });
     }
-  }
-  for (const f of form.fields) {
     const v = answers[f.key];
-    const empty = v === undefined || v === null || (typeof v === 'string' && v.trim() === '');
-    if (empty) { if (f.required && !f.qc?.optional) errs.push({ path: `/answers/${f.key}`, code: 'required', message: 'Required.' }); continue; }
-    if (f.type === 'check' && f.required && !f.qc && v !== true) { errs.push({ path: `/answers/${f.key}`, code: 'required', message: 'Required.' }); continue; }
-    const bad = (m: string) => errs.push({ path: `/answers/${f.key}`, code: 'invalid', message: m });
-    if (f.type === 'text') { if (typeof v !== 'string' || v.length > 200) bad('Text up to 200 characters.'); }
-    else if (f.type === 'longtext') { if (typeof v !== 'string' || v.length > 4000) bad('Text up to 4000 characters.'); }
-    else if (f.type === 'number') { if (typeof v !== 'number' || !Number.isFinite(v) || Math.abs(v) > 1e12) bad('A number.'); }
-    else if (f.type === 'yesno') { if (typeof v !== 'boolean') bad('Yes or no.'); }
-    else if (f.type === 'check') { if (typeof v !== 'boolean') bad('Ticked or not.'); }
-    else if (typeof v !== 'string' || !f.options.includes(v)) bad('One of the listed options.');
+    if (f.type === 'check' && f.required && !f.qc.optional && v !== true && v !== false) {
+      if (!errs.some((e) => e.path === `/answers/${f.key}`)) errs.push({ path: `/answers/${f.key}`, code: 'required', message: 'Required.' });
+    }
   }
   return errs;
 }
