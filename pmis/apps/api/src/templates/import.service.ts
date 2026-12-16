@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
-import ExcelJS from 'exceljs';
+import { createExcelWorkbook, writeExcelWorkbookBuffer, type ExcelCell, type ExcelRow, type ExcelWorkbook } from '../excel/excel-gateway';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { headersMatchWithAliases } from './header-aliases';
@@ -438,7 +438,7 @@ export class ImportService {
    * template, and answers one batch per part (they share `group_id`).
    */
   private async uploadMaster(
-    auth: AuthContext, requestId: string | undefined, ctx: Record<string, unknown>, wb: ExcelJS.Workbook, kv: Map<string, string>,
+    auth: AuthContext, requestId: string | undefined, ctx: Record<string, unknown>, wb: ExcelWorkbook, kv: Map<string, string>,
     issued: { columns: unknown; header_checksum: string }, templateId: string, version: number, fileName: string, mode: string,
   ): Promise<Record<string, unknown>> {
     const parts = issued.columns as TplPart[];
@@ -521,7 +521,7 @@ export class ImportService {
     return { ...(dtos[0] as Record<string, unknown>), group_id: result.group_id, parts: dtos, warnings };
   }
 
-  private readCell(cell: ExcelJS.Cell): { kind: 'empty' } | { kind: 'formula' } | { kind: 'error' } | { kind: 'value'; val: unknown } {
+  private readCell(cell: ExcelCell): { kind: 'empty' } | { kind: 'formula' } | { kind: 'error' } | { kind: 'value'; val: unknown } {
     const v = cell.value;
     if (v === null || v === undefined) return { kind: 'empty' };
     let val: unknown = v;
@@ -548,7 +548,7 @@ export class ImportService {
    * database compares it with what Sham PMIS holds and reports a difference, never reads it); a grey info column is only counted for the warning of the upload.
    */
   private parseStreamRow(
-    row: ExcelJS.Row, n: number, cols: TplColumn[], sheet: string, colAt: (i: number) => number | undefined,
+    row: ExcelRow, n: number, cols: TplColumn[], sheet: string, colAt: (i: number) => number | undefined,
     notes?: { ignored: Map<string, number>; prefilled: Set<string>; countDerived?: boolean },
   ): ParsedStreamRow | null {
     const out: ParsedStreamRow = { row_no: n, sheet, cells: {}, pre_errors: [] };
@@ -583,7 +583,7 @@ export class ImportService {
     return any ? out : null;
   }
 
-  private text(cell: ExcelJS.Cell): string | null {
+  private text(cell: ExcelCell): string | null {
     const v = cell.value;
     if (v === null || v === undefined) return null;
     if (typeof v === 'string') return v;
@@ -599,7 +599,7 @@ export class ImportService {
   }
 
   /** One data row. Blank cells are left out; a formula, an error value or text that starts with "=" is a cell error. A row with no values is skipped. */
-  private parseRow(row: ExcelJS.Row, n: number, cols: TplColumn[], colAt: (i: number) => number | undefined = (i) => i + 1, sheet = DATA_SHEET): ParsedRow | null {
+  private parseRow(row: ExcelRow, n: number, cols: TplColumn[], colAt: (i: number) => number | undefined = (i) => i + 1, sheet = DATA_SHEET): ParsedRow | null {
     const out: ParsedRow = { row_no: n, sheet, data: {}, custom: {}, pre_errors: [] };
     let any = false;
     const fail = (c: TplColumn, code: string, message: string) => out.pre_errors.push({ column: c.header, field: c.code, code, message });
@@ -899,7 +899,7 @@ export class ImportService {
     const rows = await this.db.tx.$queryRaw<ErrorReportRow[]>(Prisma.sql`
       SELECT r.sheet, r.row_no, r.row_key, r.site_code, r.record_type, r.payload, r.errors, r.task_code
       FROM v_import_rows r WHERE r.batch_id = ${id}::uuid AND r.action = 'error' ORDER BY r.ord, r.row_no, r.id LIMIT 5000`);
-    const errorsSheet = (wb: ExcelJS.Workbook) => {
+    const errorsSheet = (wb: ExcelWorkbook) => {
       const ws = wb.addWorksheet('Errors', { properties: { tabColor: { argb: 'FFB3261E' } } });
       ws.addRow(['Row in the file', 'Sheet', 'Key', 'Site ID', 'Task', 'Column', 'Reason code', 'Reason']);
       ws.getRow(1).font = { bold: true };
@@ -925,10 +925,10 @@ export class ImportService {
       const me = await this.db.tx.$queryRaw<{ employee_id: string | null }[]>(Prisma.sql`SELECT employee_id FROM users WHERE id = ${auth.user.id}::uuid`);
       buffer = await this.templates.build(t, t.columns, layout, { prefill: false, employeeId: me[0]?.employee_id?.trim() ?? null, issuedAt: new Date(), extra: errorsSheet });
     } else {
-      const wb = new ExcelJS.Workbook();
+      const wb = createExcelWorkbook('templates-import');
       wb.creator = 'Sham PMIS';
       errorsSheet(wb);
-      buffer = Buffer.from(await wb.xlsx.writeBuffer() as ArrayBuffer);
+      buffer = await writeExcelWorkbookBuffer('templates-import', wb);
     }
     await this.db.tx.$queryRaw(Prisma.sql`SELECT log_audit_write('import_batch.error_report', 'import_batch', ${id}::text, NULL, ${JSON.stringify({ template_id: b.template_id, rows: rows.length })}::jsonb, NULL)`);
     return { buffer, fileName: `${b.template_id}_errors_${new Date().toISOString().slice(0, 10)}.xlsx` };

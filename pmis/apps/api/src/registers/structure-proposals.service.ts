@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
-import ExcelJS from 'exceljs';
+import { createExcelWorkbook, writeExcelWorkbookBuffer } from '../excel/excel-gateway';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
@@ -153,9 +153,9 @@ export class StructureProposalsService {
   /** The differences of a proposal as an .xlsx, for the people who prefer to review in Excel. */
   async differences(id: string): Promise<{ buffer: Buffer; fileName: string }> {
     const p = (await this.get(id)) as unknown as { register_key: string; items: Parameters<typeof writeDifferences>[1] };
-    const wb = new ExcelJS.Workbook();
+    const wb = createExcelWorkbook('structure-proposals');
     wb.creator = 'Sham PMIS';
     writeDifferences(wb, p.items);
-    return { buffer: Buffer.from((await wb.xlsx.writeBuffer()) as ArrayBuffer), fileName: `structure-differences-${p.register_key}.xlsx` };
+    return { buffer: await writeExcelWorkbookBuffer('structure-proposals', wb), fileName: `structure-differences-${p.register_key}.xlsx` };
   }
 }

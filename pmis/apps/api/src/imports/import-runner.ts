@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
-import ExcelJS from 'exceljs';
+import { loadExcelWorkbook, type ExcelCell, type ExcelWorkbook } from '../excel/excel-gateway';
 import type { SyslogService } from '../auth/syslog.service';
 import { problems, ProblemException } from '../common/problem';
 import type { DbService } from '../db/db.service';
@@ -66,7 +66,7 @@ export interface ImportRunDeps { db: Pick<DbService, 'tx'>; syslog: Pick<SyslogS
 export interface ImportRunInput<Ctx> { file: UploadedFile | undefined; userId: string; requestId: string | undefined; ctx: Ctx }
 export interface ImportRunResult<Out> { out: Out; templateId: string; version: number; fileName: string; counts: { rows: number; create: number; update: number; unchanged: number } }
 
-export const cellText = (cell: ExcelJS.Cell, dates: boolean): string => {
+export const cellText = (cell: ExcelCell, dates: boolean): string => {
   if (dates) {
     const v = cell.value;
     if (v instanceof Date) return v.toISOString().slice(0, 10);
@@ -106,7 +106,7 @@ export async function openWorkbook(
     /** Words the refusal for an unreadable file (the register batches explain strict OOXML and shared formulas). */
     unreadableWith?: (buffer: Buffer, error: unknown) => { detail: string; ctx?: Record<string, unknown> };
   },
-): Promise<ExcelJS.Workbook> {
+): Promise<ExcelWorkbook> {
   const name = file.originalname ?? '';
   // Item 7: rate limit + the existing virus scanner, before the guard, the worker or any parser.
   if (opts.gate) await gateExcelUploadOrReject(file.buffer, opts.gate, reject, opts.onGateVerdict);
@@ -122,17 +122,16 @@ export async function openWorkbook(
     if (e instanceof ExcelWorkerError && e.code === 'parse') return undefined;
     throw e;
   });
-  let wb = new ExcelJS.Workbook();
+  let wb: ExcelWorkbook;
   try {
-    await wb.xlsx.load(file.buffer as unknown as ExcelJS.Buffer);
+    wb = await loadExcelWorkbook('import-runner', file.buffer);
   } catch (first) {
     if (opts.repack) {
       try {
         const repacked = opts.repack(file.buffer);
         if (!repacked || !guardXlsx(name, repacked).ok) throw first;
         await probeOrReject(repacked, reject);
-        wb = new ExcelJS.Workbook();
-        await wb.xlsx.load(repacked as unknown as ExcelJS.Buffer);
+        wb = await loadExcelWorkbook('import-runner', repacked);
         return wb;
       } catch (second) {
         if (opts.unreadableWith) { const w = opts.unreadableWith(file.buffer, second); return reject('not_xlsx', w.detail, w.ctx); }
@@ -166,7 +165,7 @@ export async function runTemplateImport<Row, Out, Ctx = undefined>(deps: ImportR
     gate: { userId: input.userId, source: profile.source },
     onGateVerdict: (v) => { gateVerdict = v; },
   });
-  const text = (c: ExcelJS.Cell) => cellText(c, profile.dateCells);
+  const text = (c: ExcelCell) => cellText(c, profile.dateCells);
   const tpl = wb.getWorksheet(TPL_SHEET);
   if (!tpl) return reject('tpl_missing', profile.messages.tplMissing);
   const kv = new Map<string, string>();

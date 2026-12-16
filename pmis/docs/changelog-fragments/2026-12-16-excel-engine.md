@@ -6,3 +6,8 @@
   formula. The reader is values only: formulas, macros, embedded objects, external links and unknown parts or
   elements are refused, with the legacy Master comparison as the one explicit exception. The legacy Master
   reader now delegates to the engine in its old shape. The previous library stays until every caller moves.
+- Excel surfaces and relations (item 9): the 15 template, import, export and report source surfaces are
+  registered once (`apps/api/src/excel/excel-surfaces.ts`) with their settings, permission, storage and
+  audit relations, and every one passes through the Excel gateway (`excel-gateway.ts`) alone — the only
+  module importing the previous library until each surface moves to the engine. A source-tree guard test
+  refuses any parallel path.

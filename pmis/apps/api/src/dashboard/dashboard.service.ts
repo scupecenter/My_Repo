@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
-import ExcelJS from 'exceljs';
+import { createExcelWorkbook, writeExcelWorkbookBuffer, type ExcelWorksheet } from '../excel/excel-gateway';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
 import { problems } from '../common/problem';
@@ -430,7 +430,7 @@ export const DETAIL_SHEETS = ['Late tasks', 'Delay attribution', 'Project Status
 const CONTRACT_VERSION = '0.12.7';
 
 /** Writes the rows of a sheet: text is always a text cell (number format @), never a formula, so "=..." stays text (no formula injection). */
-function fillSheet(ws: ExcelJS.Worksheet, rows: Cell[][], widths: number[]): void {
+function fillSheet(ws: ExcelWorksheet, rows: Cell[][], widths: number[]): void {
   ws.columns = widths.map((width) => ({ width }));
   for (const r of rows) {
     const row = ws.addRow(r.map((c) => (c === null ? null : typeof c === 'number' ? c : String(c))));
@@ -449,7 +449,7 @@ function fillSheet(ws: ExcelJS.Worksheet, rows: Cell[][], widths: number[]): voi
  * are those of GET /dashboard, the same calculation as the screen.
  */
 export async function exportWorkbook(d: Json, streams: { name: string; data: Json }[], filters: Query): Promise<Buffer> {
-  const wb = new ExcelJS.Workbook();
+  const wb = createExcelWorkbook('dashboard-export');
   wb.creator = 'Sham PMIS';
   wb.created = new Date();
   fillSheet(wb.addWorksheet('Project Overview'), exportRows(d), [24, 44, 24, 16]);
@@ -490,7 +490,7 @@ export async function exportWorkbook(d: Json, streams: { name: string; data: Jso
     ['definition: working days', 'Default work calendar: weekend Friday and Saturday, holidays table.'],
     ['sheets', `Project Overview, ${streams.map((x) => x.name).join(', ')}${streams.length ? ', ' : ''}${DETAIL_SHEETS.join(', ')}, About`]];
   fillSheet(wb.addWorksheet('About'), about, [36, 90]);
-  return Buffer.from(await wb.xlsx.writeBuffer());
+  return await writeExcelWorkbookBuffer('dashboard-export', wb);
 }
 
 /** One CSV cell. A text that a spreadsheet would read as a formula (=, +, -, @, tab, CR) gets a leading quote; numbers stay numbers. */

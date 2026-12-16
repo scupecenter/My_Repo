@@ -1,4 +1,4 @@
-import ExcelJS from 'exceljs';
+import { streamExcelWorkbookWriter, type ExcelCellValue, type ExcelWorksheet, type ExcelWorkbookWriter } from '../excel/excel-gateway';
 import { isPersonal, normHeader, type RegisterMap } from '../master-import/register-sheets';
 
 /**
@@ -135,8 +135,8 @@ export function registerLayout(key: PartKey, tpl: TplCol[], map: RegisterMap | u
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
-/** A value as an Excel cell: an ISO day is a date, text stays text (never a formula: exceljs writes a string cell), a list is joined. */
-export function cellValue(v: unknown): ExcelJS.CellValue {
+/** A value as an Excel cell: an ISO day is a date, text stays text (never a formula: the gateway writes a string cell), a list is joined. */
+export function cellValue(v: unknown): ExcelCellValue {
   if (v === undefined || v === null || v === '') return null;
   if (typeof v === 'string') {
     if (ISO_DAY.test(v)) {
@@ -156,7 +156,7 @@ export function cellValue(v: unknown): ExcelJS.CellValue {
 export class SheetWriter {
   private next = 1;
   rows = 0;
-  constructor(private readonly ws: ExcelJS.Worksheet) {}
+  constructor(private readonly ws: ExcelWorksheet) {}
 
   /** Writes the values at row `n` (1-based; skipped rows stay empty). */
   write(n: number, values: unknown[], data = true): void {
@@ -184,9 +184,9 @@ export class SheetWriter {
   }
 }
 
-/** The streaming writer of exceljs (already a dependency of apps/api): each committed row goes to the temporary file, nothing is kept in memory. */
-export function workbookWriter(filename: string): ExcelJS.stream.xlsx.WorkbookWriter {
-  const wb = new ExcelJS.stream.xlsx.WorkbookWriter({ filename, useStyles: true, useSharedStrings: false });
+/** The streaming writer of the Excel gateway (item 9): each committed row goes to the temporary file, nothing is kept in memory. */
+export function workbookWriter(filename: string): ExcelWorkbookWriter {
+  const wb = streamExcelWorkbookWriter('master-layout', filename);
   wb.creator = 'Sham PMIS';
   wb.created = new Date();
   return wb;

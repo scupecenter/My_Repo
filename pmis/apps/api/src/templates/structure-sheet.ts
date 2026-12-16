@@ -1,4 +1,4 @@
-import type ExcelJS from 'exceljs';
+import { type ExcelCellValue, type ExcelDataValidation, type ExcelWorkbook, type ExcelWorksheet } from '../excel/excel-gateway';
 
 /**
  * Data entry proposals S1 and S2 (migration 0560): the "Structure" sheet of a register template. One row per column of the register, written from the same
@@ -32,7 +32,7 @@ export const STRUCTURE_NOTES = [
 
 const yn = (b: boolean): string => (b ? 'Yes' : 'No');
 
-export function writeStructureSheet(wb: ExcelJS.Workbook, fields: StructureField[]): void {
+export function writeStructureSheet(wb: ExcelWorkbook, fields: StructureField[]): void {
   const ws = wb.addWorksheet(STRUCTURE_SHEET, { properties: { tabColor: { argb: 'FF6A5ACD' } }, views: [{ state: 'frozen', ySplit: 1, xSplit: 1 }] });
   const thin = { style: 'thin' as const, color: { argb: 'FFBDC8CC' } };
   const border = { top: thin, left: thin, bottom: thin, right: thin };
@@ -57,7 +57,7 @@ export function writeStructureSheet(wb: ExcelJS.Workbook, fields: StructureField
   });
   const total = fields.length + 1;
   // a Yes / No list on the flag columns; a free cell stays free (blank = unchanged)
-  const validations = (ws as unknown as { dataValidations: { add(range: string, v: ExcelJS.DataValidation): void } }).dataValidations;
+  const validations = (ws as unknown as { dataValidations: { add(range: string, v: ExcelDataValidation): void } }).dataValidations;
   for (const col of ['F', 'I', 'J', 'K', 'L', 'M']) {
     validations.add(`${col}2:${col}${total + 200}`, { type: 'list', allowBlank: true, formulae: ['"Yes,No"'], showErrorMessage: true, errorStyle: 'stop', errorTitle: 'Yes or No', error: 'Choose Yes or No.' });
   }
@@ -72,7 +72,7 @@ export function writeStructureSheet(wb: ExcelJS.Workbook, fields: StructureField
 
 export interface SheetRow { [k: string]: unknown }
 
-function cellText(v: ExcelJS.CellValue): string {
+function cellText(v: ExcelCellValue): string {
   if (v === null || v === undefined) return '';
   if (typeof v === 'object') {
     const o = v as { text?: unknown; richText?: { text: string }[]; result?: unknown };
@@ -89,7 +89,7 @@ export class StructureSheetError extends Error {
 }
 
 /** The rows of a Structure sheet: only the cells that have a value are sent (a blank cell means unchanged). The Code is the key. */
-export function readStructureSheet(ws: ExcelJS.Worksheet): SheetRow[] {
+export function readStructureSheet(ws: ExcelWorksheet): SheetRow[] {
   const head = new Map<string, number>();
   ws.getRow(1).eachCell((cell, col) => { head.set(cellText(cell.value).toLowerCase(), col); });
   const at = {} as Record<Key, number | undefined>;
@@ -129,7 +129,7 @@ export function readStructureSheet(ws: ExcelJS.Worksheet): SheetRow[] {
 }
 
 /** The differences of a proposal as rows for the "download the differences" file. */
-export function writeDifferences(wb: ExcelJS.Workbook, items: { code: string; create: boolean; changes: string[]; blocked: string | null; patch: Record<string, unknown>; from: Record<string, unknown> | null }[]): void {
+export function writeDifferences(wb: ExcelWorkbook, items: { code: string; create: boolean; changes: string[]; blocked: string | null; patch: Record<string, unknown>; from: Record<string, unknown> | null }[]): void {
   const ws = wb.addWorksheet('Differences', { views: [{ state: 'frozen', ySplit: 1 }] });
   const head = ['Code', 'Change', 'Field', 'From', 'To', 'Blocked'];
   head.forEach((h, i) => { const c = ws.getCell(1, i + 1); c.value = h; c.font = { bold: true }; ws.getColumn(i + 1).width = [24, 18, 18, 30, 30, 22][i] ?? 16; });

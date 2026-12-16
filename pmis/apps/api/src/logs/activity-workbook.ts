@@ -1,4 +1,4 @@
-import ExcelJS from 'exceljs';
+import { createExcelWorkbook, writeExcelWorkbookBuffer } from '../excel/excel-gateway';
 
 type Cell = string | number | null;
 type UserRef = { id: string; display_name: string; employee_id: string | null };
@@ -29,7 +29,7 @@ export interface WorkbookInput {
  * part of it (it is exported separately by whoever holds its rights).
  */
 export async function activityWorkbook(d: WorkbookInput): Promise<Buffer> {
-  const wb = new ExcelJS.Workbook();
+  const wb = createExcelWorkbook('activity-workbook');
   wb.creator = 'Sham PMIS';
   wb.created = d.generatedAt;
   const name = (id: string | null): string => (id ? d.people.get(id)?.display_name ?? id : '');
@@ -93,5 +93,5 @@ export async function activityWorkbook(d: WorkbookInput): Promise<Buffer> {
     ['Security log', 'Not included. Whoever holds its rights exports it separately from the security log screen.'],
     ['Limits', `Exports and Exceptions list at most 5000 rows each${d.exportsTruncated || d.exceptionsTruncated ? ' (this month reached the limit: narrow the period in the Audit Log screen for the rest)' : ''}.`],
   ]);
-  return Buffer.from(await wb.xlsx.writeBuffer());
+  return await writeExcelWorkbookBuffer('activity-workbook', wb);
 }

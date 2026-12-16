@@ -1,5 +1,5 @@
-import { createRequire } from 'node:module';
 import { Worker } from 'node:worker_threads';
+import { excelLibraryPath } from '../excel/excel-gateway';
 import { excelSecuritySettings, type ExcelSecuritySettings } from './excel-security';
 
 /**
@@ -41,21 +41,13 @@ function release(): void {
   if (next) next();
 }
 
-function excelJsPath(): string {
-  try {
-    return createRequire(__filename).resolve('exceljs');
-  } catch {
-    return createRequire(`${process.cwd()}/package.json`).resolve('exceljs');
-  }
-}
-
 /** The probe program: plain JS, evaluated in the worker so it runs the same from source and from dist. */
 const PROBE_SOURCE = `
 const { parentPort, workerData } = require('node:worker_threads');
 (async () => {
   try {
-    const ExcelJS = require(workerData.exceljsPath);
-    const wb = new ExcelJS.Workbook();
+    const WorkbookLib = require(workerData.exceljsPath);
+    const wb = new WorkbookLib.Workbook();
     await wb.xlsx.load(Buffer.from(workerData.buffer));
     const sheets = wb.worksheets.map((w) => ({
       name: w.name,
@@ -84,7 +76,7 @@ export async function probeWorkbookInWorker(
     return await new Promise<WorkbookProbe>((resolve, reject) => {
       const worker = new Worker(PROBE_SOURCE, {
         eval: true,
-        workerData: { buffer: new Uint8Array(buf), exceljsPath: excelJsPath() },
+        workerData: { buffer: new Uint8Array(buf), exceljsPath: excelLibraryPath() },
         resourceLimits: {
           maxOldGenerationSizeMb: settings.worker_memory_mb,
           maxYoungGenerationSizeMb: Math.max(16, Math.floor(settings.worker_memory_mb / 4)),

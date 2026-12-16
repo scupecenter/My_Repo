@@ -110,3 +110,17 @@ for Report Center formats, the documents grid and library output would add workb
 their own. Until every one of those surfaces moves and the move is proven, the previous library
 stays and no surface may claim the engine's guarantees (values-only reading, formula refusal,
 identity and protection defaults) for a workbook it produced or parsed outside the engine.
+
+## Surfaces and relations (item 9)
+
+Every template, import, export and report surface passes through the Excel gateway
+(`apps/api/src/excel/excel-gateway.ts`) alone; there is no parallel path. The gateway is the only
+module that imports the previous spreadsheet library, and only until each surface is rebuilt on the
+engine above. The 15 source surfaces are named once in `apps/api/src/excel/excel-surfaces.ts` with
+their relations: the guarded `imports.excel_security` setting (migration 10910) bounds every read
+and decides audit switches, the registry module/action is checked through the permissions engine,
+produced or staged workbooks are kept in object storage under the registry prefix (encrypted and
+scanned by ProtectedStorage), and outcomes are audited through the one `log_audit_write` door with
+size and SHA-256, never content. `test/excel-surfaces.test.ts` scans the source tree and fails on
+any direct import of the old library outside the gateway, any workbook touched outside it, or any
+registered surface that is not linked to the gateway or the engine.

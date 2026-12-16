@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
-import ExcelJS from 'exceljs';
+import { createExcelWorkbook, writeExcelWorkbookBuffer } from '../excel/excel-gateway';
 import type { AuthContext } from '../auth/auth.types';
 import { StepUpService } from '../auth/step-up.service';
 import { SyslogService } from '../auth/syslog.service';
@@ -231,7 +231,7 @@ const cellText = (row: J, key: string, n: number): string | number => {
 
 /** The workbook: the title row and the table of each day, one below the other, as in the owner's sheet. */
 export async function buildWorkbook(progress: J, tomorrow: J): Promise<Buffer> {
-  const wb = new ExcelJS.Workbook();
+  const wb = createExcelWorkbook('daily-plan');
   wb.creator = 'Sham PMIS';
   const ws = wb.addWorksheet('Daily Plan', { views: [{ state: 'frozen', ySplit: 0 }] });
   const block = (title: string, cols: [string, string][], rows: J[]) => {
@@ -258,5 +258,5 @@ export async function buildWorkbook(progress: J, tomorrow: J): Promise<Buffer> {
   block(`Tomorrow Plan ${String(tomorrow.date)}`, TOMORROW_EXPORT_COLUMNS, (tomorrow.rows as J[]) ?? []);
   const widths = [6, 14, 16, 14, 11, 11, 12, 12, 24, 24, 20, 36, 36, 30];
   widths.forEach((w, i) => { ws.getColumn(i + 1).width = w; });
-  return Buffer.from(await wb.xlsx.writeBuffer());
+  return await writeExcelWorkbookBuffer('daily-plan', wb);
 }

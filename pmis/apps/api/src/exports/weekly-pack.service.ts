@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
-import ExcelJS from 'exceljs';
+import { loadExcelWorkbook, writeExcelWorkbookBuffer } from '../excel/excel-gateway';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
 import { problems } from '../common/problem';
@@ -99,8 +99,7 @@ export class WeeklyPackService {
       return { buffer, rows, sheets: ['KPIs', ...tables.map((x) => x.name)], contentType: 'application/pdf' };
     }
     const base = await exportWorkbook(p.d, [], {});
-    const wb = new ExcelJS.Workbook();
-    await wb.xlsx.load(base as unknown as ArrayBuffer);
+    const wb = await loadExcelWorkbook('weekly-pack', base, { uploaded: false });
     for (const x of tables) {
       const ws = wb.addWorksheet(x.name);
       ws.addRow(x.head).font = { bold: true };
@@ -112,7 +111,7 @@ export class WeeklyPackService {
       ws.columns = x.head.map((h, i) => ({ width: i === 1 && x.name === 'Risks' ? 60 : Math.max(14, h.length + 2) }));
       ws.pageSetup = { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, paperSize: 9 };
     }
-    const buffer = Buffer.from(await wb.xlsx.writeBuffer());
+    const buffer = await writeExcelWorkbookBuffer('weekly-pack', wb);
     return { buffer, rows, sheets: ['Project Overview', ...tables.map((x) => x.name)], contentType: PACK_XLSX_TYPE };
   }
 

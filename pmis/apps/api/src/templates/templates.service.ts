@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
-import ExcelJS from 'exceljs';
+import { createExcelWorkbook, writeExcelWorkbookBuffer, type ExcelCellValue, type ExcelDataValidation, type ExcelWorkbook, type ExcelWorksheet } from '../excel/excel-gateway';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
 import { ProblemException, problems } from '../common/problem';
@@ -675,7 +675,7 @@ export class TemplatesService {
   }
 
   // ------------------------------------------------------------------ the workbook
-  private cellValue(c: TplColumn, v: unknown): ExcelJS.CellValue {
+  private cellValue(c: TplColumn, v: unknown): ExcelCellValue {
     if (v === undefined || v === null || v === '') return null;
     if (c.type === 'date' && typeof v === 'string' && ISO_DAY.test(v)) return isoToDate(v);
     if (c.type === 'number') return typeof v === 'number' ? v : Number.isFinite(Number(v)) ? Number(v) : String(v);
@@ -685,16 +685,16 @@ export class TemplatesService {
     return s;
   }
 
-  async build(t: TemplateRow, cols: TplColumn[], rows: Record<string, unknown>[], meta: { prefill: boolean; employeeId: string | null; issuedAt: Date; extra?: (wb: ExcelJS.Workbook) => void; structure?: StructureField[] }): Promise<Buffer> {
+  async build(t: TemplateRow, cols: TplColumn[], rows: Record<string, unknown>[], meta: { prefill: boolean; employeeId: string | null; issuedAt: Date; extra?: (wb: ExcelWorkbook) => void; structure?: StructureField[] }): Promise<Buffer> {
     return this.buildBook(t, [{ sheet: DATA_SHEET, cols, rows }], meta, []);
   }
 
   /** One sheet of the file: locked header row, grey locked columns for what is never read, drop-downs and date and number rules for the cells to type. */
-  private fillSheet(ws: ExcelJS.Worksheet, lists: ExcelJS.Worksheet, part: BookPart, state: { listCol: number; prefix: boolean }): void {
+  private fillSheet(ws: ExcelWorksheet, lists: ExcelWorksheet, part: BookPart, state: { listCol: number; prefix: boolean }): void {
     const { cols, rows } = part;
     const lastRow = 1 + Math.max(rows.length, 0) + BLANK_ROWS;
-    // exceljs writes a validation per range (sqref) but does not type the collection
-    const validations = (ws as unknown as { dataValidations: { add(range: string, v: ExcelJS.DataValidation): void } }).dataValidations;
+    // the gateway writes a validation per range (sqref) but does not type the collection
+    const validations = (ws as unknown as { dataValidations: { add(range: string, v: ExcelDataValidation): void } }).dataValidations;
     const thin = { style: 'thin' as const, color: { argb: 'FFBDC8CC' } };
     const border = { top: thin, left: thin, bottom: thin, right: thin };
     cols.forEach((c, i) => {
@@ -751,9 +751,9 @@ export class TemplatesService {
 
   /** The approved-template workbook: the data sheet(s), an instructions sheet, a Columns sheet for the Site Register templates, the hidden lists and the hidden `_tpl`. */
   async buildBook(
-    t: TemplateRow, parts: BookPart[], meta: { prefill: boolean; employeeId: string | null; issuedAt: Date; extra?: (wb: ExcelJS.Workbook) => void; structure?: StructureField[] }, extraKv: [string, string | number][],
+    t: TemplateRow, parts: BookPart[], meta: { prefill: boolean; employeeId: string | null; issuedAt: Date; extra?: (wb: ExcelWorkbook) => void; structure?: StructureField[] }, extraKv: [string, string | number][],
   ): Promise<Buffer> {
-    const wb = new ExcelJS.Workbook();
+    const wb = createExcelWorkbook('templates');
     wb.creator = 'Sham PMIS';
     wb.created = meta.issuedAt;
     wb.title = `${t.template_id} v${t.current_version}`;
@@ -770,7 +770,7 @@ export class TemplatesService {
     const tpl = wb.addWorksheet(TPL_SHEET);
 
     const state = { listCol: 0, prefix: parts.length > 1 };
-    parts.forEach((p, i) => this.fillSheet(sheets[i] as ExcelJS.Worksheet, lists, p, state));
+    parts.forEach((p, i) => this.fillSheet(sheets[i] as ExcelWorksheet, lists, p, state));
     for (const ws of sheets) {
       await ws.protect('', { selectLockedCells: true, selectUnlockedCells: true, formatColumns: true, formatRows: false, insertRows: true, deleteRows: false, sort: true, autoFilter: true });
     }
@@ -877,7 +877,6 @@ export class TemplatesService {
     wb.views = [{ x: 0, y: 0, width: 12000, height: 8000, firstSheet: 0, activeTab: 0, visibility: 'visible' }];
     meta.extra?.(wb);   // P4 (migration 0365): the error report adds its Errors sheet to the re-uploadable copy
 
-    const out = await wb.xlsx.writeBuffer();
-    return Buffer.from(out as ArrayBuffer);
+    return writeExcelWorkbookBuffer('templates', wb);
   }
 }

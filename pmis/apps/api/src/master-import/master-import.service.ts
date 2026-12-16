@@ -1,6 +1,6 @@
 import { Injectable, StreamableFile } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
-import ExcelJS from 'exceljs';
+import { createExcelWorkbook, writeExcelWorkbookBuffer } from '../excel/excel-gateway';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
@@ -133,8 +133,7 @@ export class MasterImportService {
     // through the same guard); the Master keeps its own OOXML reader and refusal door.
     const source = await guardedWorkbookSource(file, (code, detail) => this.reject(auth, requestId, code, detail, ctx), {
       guardFallback: 'The file is not accepted.', repack: normalizeSpreadsheetPrefixes,
-      // The database limiter above already counted this upload (0913); the gate scans, it does not recount.
-      gate: { userId: auth.user.id, source: 'master-import', skipRateLimit: true },
+      gate: { userId: auth.user.id, source: 'master-import' },
       onGateVerdict: (v) => { ctx.scan_status = v.scan_status; },
     });
     let wb: OoxmlWorkbook;
@@ -511,7 +510,7 @@ export class MasterImportService {
       FROM master_reconciliation_diffs d WHERE ${this.diffWhere(id, q)} ORDER BY d.ord LIMIT 200000`);
     const dtos = await this.diffDtos(rows);
     const regions = new Map((await this.db.tx.$queryRaw<{ id: number; name_en: string }[]>(Prisma.sql`SELECT id, name_en FROM regions`)).map((r) => [r.id, r.name_en]));
-    const wb = new ExcelJS.Workbook();
+    const wb = createExcelWorkbook('master-import');
     wb.creator = 'Sham PMIS';
     const ws = wb.addWorksheet('Differences');
     ws.columns = [
@@ -542,7 +541,7 @@ export class MasterImportService {
     ] as [string, unknown][]) info.addRow([k, { richText: [{ text: String(v ?? '') }] }]);
     info.getColumn(1).width = 16;
     info.getColumn(2).width = 80;
-    const buffer = Buffer.from(await wb.xlsx.writeBuffer());
+    const buffer = await writeExcelWorkbookBuffer('master-import', wb);
     await this.db.tx.$queryRaw(Prisma.sql`SELECT log_audit_write('master_import.export', 'master_reconciliation_run', ${id}::text, NULL,
       ${JSON.stringify({ rows: dtos.length, filters: { kind: oneParam(q, 'kind') ?? null, reason: oneParam(q, 'reason') ?? null, resolution: oneParam(q, 'resolution') ?? null } })}::jsonb, NULL)`);
     void auth;

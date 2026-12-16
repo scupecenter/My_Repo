@@ -1,0 +1,220 @@
+import { createHash } from 'node:crypto';
+import { createRequire } from 'node:module';
+import ExcelJS from 'exceljs';
+import { Prisma } from '../generated/prisma/client';
+import { ProblemException } from '../common/problem';
+import { newObjectKey } from '../documents/storage.service';
+import { excelSecuritySettings, type ExcelSecuritySettings } from '../imports/excel-security';
+import { excelSurface, type ExcelSurface } from './excel-surfaces';
+
+/**
+ * The Excel gateway (item 9, Ahmed 2026-12-16, Master 8740-8749): the one door every template,
+ * import, export and report surface passes through to touch a workbook. It is the only module in
+ * the product that imports the previous spreadsheet library, and it does so only until each surface
+ * is rebuilt on the internal engine (`excel-engine.ts`, whose reader the legacy Master import
+ * already uses); when the last surface moves, this file drops the import and nothing else changes,
+ * because every surface already speaks to the gateway, never to the library. There is no parallel
+ * path: `test/excel-surfaces.test.ts` scans the source tree and fails on any direct import of the
+ * old library outside this file.
+ *
+ * Relations enforced here, for every registered surface (see `excel-surfaces.ts`):
+ * - settings: the guarded `imports.excel_security` setting bounds every read (file size) and decides
+ *   whether acceptances and rejections are audited; a surface cannot widen its own limits.
+ * - permissions: `authorizeExcelSurface` checks the registry module/action through the permissions
+ *   engine (AccessService); the surface keeps its finer region/tab/scope checks on top.
+ * - storage: `storeExcelSurfaceWorkbook` keeps a produced workbook in object storage under the
+ *   registry prefix, encrypted and scanned by ProtectedStorage exactly like every other object.
+ * - audit: `auditExcelSurface` writes through the one audit door (`log_audit_write`) with the
+ *   surface id, outcome, byte size and SHA-256, never the workbook content.
+ */
+export type ExcelWorkbook = ExcelJS.Workbook;
+export type ExcelWorksheet = ExcelJS.Worksheet;
+export type ExcelCell = ExcelJS.Cell;
+export type ExcelRow = ExcelJS.Row;
+export type ExcelCellValue = ExcelJS.CellValue;
+export type ExcelDataValidation = ExcelJS.DataValidation;
+export type ExcelBuffer = ExcelJS.Buffer;
+export type ExcelWorkbookWriter = ExcelJS.stream.xlsx.WorkbookWriter;
+
+export class ExcelGatewayError extends Error {
+  constructor(public readonly code: 'unregistered_surface' | 'file_too_large' | 'wrong_direction', message: string) {
+    super(message);
+    this.name = 'ExcelGatewayError';
+  }
+}
+
+function surface(id: string, direction: 'read' | 'write' | 'stream-write'): ExcelSurface {
+  let found: ExcelSurface;
+  try {
+    found = excelSurface(id);
+  } catch {
+    throw new ExcelGatewayError('unregistered_surface', `Unregistered Excel surface "${id}": add it to src/excel/excel-surfaces.ts first.`);
+  }
+  const ok =
+    direction === 'read'
+      ? found.direction === 'read' || found.direction === 'read-write'
+      : direction === 'stream-write'
+        ? found.direction === 'stream-write' || found.direction === 'write' || found.direction === 'read-write'
+        : found.direction === 'write' || found.direction === 'read-write' || found.direction === 'stream-write';
+  if (!ok) {
+    throw new ExcelGatewayError('wrong_direction', `Excel surface "${id}" is registered as ${found.direction} and cannot ${direction} a workbook.`);
+  }
+  return found;
+}
+
+/** A new empty workbook for a writing surface (templates, exports, reports, error reports). */
+export function createExcelWorkbook(surfaceId: string): ExcelWorkbook {
+  surface(surfaceId, 'write');
+  return new ExcelJS.Workbook();
+}
+
+/**
+ * Parses an uploaded workbook for a reading surface. The settings file-size bound is enforced here,
+ * before any parser touches the bytes, so no surface can accept a larger file than an admin allowed.
+ * The upload gate (virus scan, rate limit), the package guard and the isolated worker probe run in
+ * the import engine before this; the gateway is the parse door itself.
+ */
+export async function loadExcelWorkbook(
+  surfaceId: string,
+  buffer: Buffer,
+  options: { uploaded?: boolean; settings?: ExcelSecuritySettings } = {},
+): Promise<ExcelWorkbook> {
+  surface(surfaceId, 'read');
+  const settings = options.settings ?? excelSecuritySettings();
+  // The size bound guards uploads. A workbook the product itself just generated (the weekly pack
+  // reopens its own base export) is not an upload and may legitimately be larger.
+  if (options.uploaded !== false && settings.enabled && buffer.length > settings.max_file_bytes) {
+    throw new ExcelGatewayError(
+      'file_too_large',
+      `The file is larger than ${Math.round(settings.max_file_bytes / 1024 / 1024)} MB (Settings > Data > Imports > Excel security).`,
+    );
+  }
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(buffer as unknown as ExcelJS.Buffer);
+  return wb;
+}
+
+/** Serialises a workbook a surface built. Exports are not bounded by the upload size setting. */
+export async function writeExcelWorkbookBuffer(surfaceId: string, wb: ExcelWorkbook): Promise<Buffer> {
+  surface(surfaceId, 'write');
+  return Buffer.from((await wb.xlsx.writeBuffer()) as ArrayBuffer);
+}
+
+/** The streaming writer for the large Master export: each committed row goes to the file, nothing is kept in memory. */
+export function streamExcelWorkbookWriter(surfaceId: string, filename: string): ExcelWorkbookWriter {
+  surface(surfaceId, 'stream-write');
+  return new ExcelJS.stream.xlsx.WorkbookWriter({ filename, useStyles: true, useSharedStrings: false });
+}
+
+/**
+ * Where the previous library lives on disk, for the isolated worker probe (item 6) which parses in a
+ * worker thread and therefore needs a path, not an import. Resolved here so the worker, like every
+ * surface, never names the library itself.
+ */
+export function excelLibraryPath(): string {
+  try {
+    return createRequire(__filename).resolve('exceljs');
+  } catch {
+    return createRequire(`${process.cwd()}/package.json`).resolve('exceljs');
+  }
+}
+
+/** The permissions-engine port the gateway needs; AccessService satisfies it as it stands. */
+export interface ExcelAccessPort {
+  hasGrant(auth: { user: { id: string } }, module: string, action: ExcelSurface['permission']['action']): Promise<boolean>;
+  requireAdmin(module: string, action: ExcelSurface['permission']['action']): Promise<void>;
+}
+
+/**
+ * The permission relation of a surface, checked through the permissions engine: edit surfaces are
+ * admin/delegate surfaces (the same test the database doors apply), the rest are grant surfaces.
+ * Refusal is the standard 403 `action_forbidden`, identical to every other door.
+ */
+export async function authorizeExcelSurface(
+  access: ExcelAccessPort,
+  auth: { user: { id: string } },
+  surfaceId: string,
+): Promise<ExcelSurface> {
+  const found = excelSurface(surfaceId);
+  const { module, action } = found.permission;
+  if (action === 'edit' || action === 'administer') {
+    await access.requireAdmin(module, action);
+    return found;
+  }
+  if (!(await access.hasGrant(auth, module, action))) {
+    throw new ProblemException(403, 'action_forbidden', { detail: `You need ${action} on ${module}.` });
+  }
+  return found;
+}
+
+/** The audit port: the request transaction of DbService, whose `log_audit_write` door is the one audit writer. */
+export interface ExcelAuditPort {
+  tx: { $queryRaw<T>(query: Prisma.Sql): Promise<T> };
+}
+
+/**
+ * One audit row for a surface outcome, through the one audit door, honouring the Excel security
+ * settings switches. Only metadata is recorded (surface, outcome, size, SHA-256, detail the caller
+ * supplies); workbook content never enters the audit log.
+ */
+export async function auditExcelSurface(
+  db: ExcelAuditPort,
+  surfaceId: string,
+  outcome: 'accepted' | 'rejected' | 'produced',
+  detail: Record<string, unknown> = {},
+  buffer?: Buffer,
+  settings: ExcelSecuritySettings = excelSecuritySettings(),
+): Promise<boolean> {
+  const found = excelSurface(surfaceId);
+  if (outcome === 'rejected' && !settings.audit_rejections) return false;
+  if (outcome !== 'rejected' && !settings.audit_acceptances) return false;
+  const meta: Record<string, unknown> = { surface: found.id, kind: found.kind, outcome, ...detail };
+  if (buffer) {
+    meta.size_bytes = buffer.length;
+    meta.sha256 = createHash('sha256').update(buffer).digest('hex');
+  }
+  await db.tx.$queryRaw(
+    Prisma.sql`SELECT log_audit_write(${`excel.${found.id}.${outcome}`}::text, ${'excel_workbook'}::text, NULL, NULL, ${JSON.stringify(meta)}::jsonb, NULL)`,
+  );
+  return true;
+}
+
+/** The storage port: ProtectedStorage as StorageService exposes it (`storage.store`). */
+export interface ExcelStoragePort {
+  putGenerated(key: string, body: Buffer): Promise<void>;
+  put(key: string, body: Buffer): Promise<void>;
+  get(key: string): Promise<NodeJS.ReadableStream>;
+  remove(key: string): Promise<void>;
+}
+
+/**
+ * Keeps a workbook in object storage under the surface's registry prefix. A workbook the product
+ * generated itself goes through `putGenerated` (encrypted, not virus-scanned, like every generated
+ * export); an uploaded workbook goes through `put` (scanned before anything is stored). A surface
+ * registered with no storage prefix is refused here instead of inventing a place to keep files.
+ */
+export async function storeExcelSurfaceWorkbook(
+  storage: ExcelStoragePort,
+  surfaceId: string,
+  buffer: Buffer,
+  origin: 'generated' | 'uploaded',
+): Promise<string> {
+  const found = excelSurface(surfaceId);
+  if (!found.storage.prefix) {
+    throw new ExcelGatewayError('wrong_direction', `Excel surface "${surfaceId}" is registered as streamed to the caller and is never stored.`);
+  }
+  const key = newObjectKey(found.storage.prefix);
+  if (origin === 'generated') await storage.putGenerated(key, buffer);
+  else await storage.put(key, buffer);
+  return key;
+}
+
+/** Reads a stored workbook back through object storage (decrypted by ProtectedStorage). */
+export async function readStoredExcelSurfaceWorkbook(storage: ExcelStoragePort, surfaceId: string, key: string): Promise<Buffer> {
+  excelSurface(surfaceId);
+  const chunks: Buffer[] = [];
+  for await (const chunk of await storage.get(key)) {
+    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk as unknown as Uint8Array));
+  }
+  return Buffer.concat(chunks);
+}

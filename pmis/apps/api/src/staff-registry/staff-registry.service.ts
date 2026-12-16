@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import ExcelJS from 'exceljs';
+import { createExcelWorkbook, loadExcelWorkbook, writeExcelWorkbookBuffer, type ExcelCell, type ExcelWorkbook } from '../excel/excel-gateway';
 import { randomUUID } from 'node:crypto';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
@@ -29,7 +29,7 @@ const EMPLOYEE_ID = /^[0-9]{4}$/;
 export const STAFF_IMPORT_HEADERS = ['employee_id', 'name_en', 'name_ar', 'email', 'phone', 'position', 'team', 'main_role', 'region', 'status', 'notes'] as const;
 
 /** One spreadsheet cell as text; formulas and error cells read as empty so the row is reported, never evaluated. */
-function cellText(cell: ExcelJS.Cell): string | null {
+function cellText(cell: ExcelCell): string | null {
   const v = cell.value;
   if (v === null || v === undefined) return null;
   if (typeof v === 'string') return v;
@@ -291,7 +291,7 @@ export class StaffRegistryService {
    * drop-downs for team/region/status, instructions). Administrators only, like every registry door. */
   async importTemplate(): Promise<{ buffer: Buffer; fileName: string }> {
     await this.requireAdmin();
-    const wb = new ExcelJS.Workbook();
+    const wb = createExcelWorkbook('staff-registry');
     const data = wb.addWorksheet('Data');
     data.addRow([...STAFF_IMPORT_HEADERS]);
     data.getRow(1).font = { bold: true };
@@ -317,7 +317,7 @@ export class StaffRegistryService {
     const tpl = wb.addWorksheet('_tpl');
     tpl.addRows([['template_id', 'TPL-STAFF'], ['version', '1']]);
     tpl.state = 'veryHidden';
-    const buffer = Buffer.from(await wb.xlsx.writeBuffer());
+    const buffer = await writeExcelWorkbookBuffer('staff-registry', wb);
     return { buffer, fileName: 'TPL-STAFF.xlsx' };
   }
 
@@ -331,13 +331,13 @@ export class StaffRegistryService {
     if (!file || file.size === 0) {
       throw new ProblemException(422, 'validation_failed', { detail: 'Send the filled TPL-STAFF template as the form field "file".', errors: [{ path: '/file', code: 'required', message: 'A file is required.' }] });
     }
-    const reject = async (reasonCode: string, detail: string, ctx: Record<string, unknown> = {}): Promise<never> => {
+    const reject = async (reasonCode: string, detail: string): Promise<never> => {
       await this.syslog.write('warn', `template upload rejected: ${reasonCode}`,
-        { reason: reasonCode, detail, template_id: 'TPL-STAFF', file_name: file.originalname.slice(0, 200), size: file.size, ...ctx }, auth.user.id, requestId, 'template-check');
+        { reason: reasonCode, detail, template_id: 'TPL-STAFF', file_name: file.originalname.slice(0, 200), size: file.size }, auth.user.id, requestId, 'template-check');
       throw new ProblemException(422, 'template_rejected', { detail, extra: { reason: reasonCode }, commit: true });
     };
     // Item 9: through the one engine — gate (scan + rate), allowlist guard, isolated worker probe.
-    const wb = await openWorkbook(file, (code, detail, ctx) => reject(code, detail, ctx), {
+    const wb = await openWorkbook(file, (code, detail) => reject(code, detail), {
       guardFallback: 'The file is not accepted.',
       gate: { userId: auth.user.id, source: 'staff-registry-import' },
       repack: normalizeSpreadsheetPrefixes,
