@@ -9,7 +9,8 @@ import { DbService } from '../db/db.service';
 import { parseDelimited, parseJsonRows, parseXlsxRows } from './client-setup-onboarding.parse';
 import { runStagedImport } from '../imports/import-runner';
 import { clientSetupImportProfile, type ClientSetupRunJson } from './client-setup-import.profile';
-import { ExcelGateError, runExcelUploadGate } from '../imports/excel-upload-gate';
+import { gateExcelUploadOrReject } from '../imports/excel-upload-gate';
+import { SyslogService } from '../auth/syslog.service';
 import { excelSecuritySettings } from '../imports/excel-security';
 import { ExcelWorkerError, probeWorkbookInWorker } from '../imports/excel-worker';
 
@@ -96,7 +97,7 @@ interface RunJson {
  */
 @Injectable()
 export class ClientSetupOnboardingService {
-  constructor(private readonly db: DbService, private readonly access: AccessService) {}
+  constructor(private readonly db: DbService, private readonly access: AccessService, private readonly syslog: SyslogService) {}
 
   private async who(id: string | null) {
     if (!id) return null;
@@ -205,15 +206,26 @@ export class ClientSetupOnboardingService {
     }
     const maxRows = Number(cfg['max_rows'] ?? 5000);
     if (b.format === 'xlsx') {
-      // Items 7+6+9: the migration file passes the same gate and isolated probe as every Excel surface.
+      // Items 7+6+9: the migration file passes the same gate and isolated probe as every Excel surface,
+      // through the one refusal door: audit row first, then 429/503/422 with the true code.
+      const reject = async (code: string, detail: string, gateCtx: Record<string, unknown> = {}): Promise<never> => {
+        if (excelSecuritySettings().audit_rejections) {
+          await this.syslog.write('warn', `client setup migration import rejected: ${code}`,
+            { reason: code, detail, file_name: (b.file_name || 'import.xlsx').slice(0, 200), size: buf.length, ...gateCtx },
+            userId, undefined, 'client-setup-import');
+        }
+        throw new ProblemException(422, 'template_rejected', { detail, extra: { reason: code }, commit: true });
+      };
+      const verdict = await gateExcelUploadOrReject(buf, { userId, source: 'client-setup-migration' }, reject);
+      if (excelSecuritySettings().audit_acceptances) {
+        await this.syslog.write('info', 'client setup migration import accepted by the Excel gate',
+          { scan_status: verdict.scan_status, file_name: (b.file_name || 'import.xlsx').slice(0, 200), size: buf.length },
+          userId, undefined, 'client-setup-import');
+      }
       try {
-        await runExcelUploadGate({ userId, source: 'client-setup-migration', buffer: buf });
         const sec = excelSecuritySettings();
         if (sec.enabled && sec.worker_enabled) await probeWorkbookInWorker(buf, sec);
       } catch (e) {
-        if (e instanceof ExcelGateError) {
-          throw new ProblemException(e.code === 'rate_limited' ? 429 : e.code === 'malware' ? 422 : 503, e.code, { detail: e.message });
-        }
         if (e instanceof ExcelWorkerError) {
           throw new ProblemException(422, 'file_rejected', { detail: e.code === 'parse' ? 'The file could not be read as a spreadsheet workbook.' : e.message });
         }
