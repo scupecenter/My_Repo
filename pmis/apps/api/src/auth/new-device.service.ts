@@ -18,6 +18,7 @@ import { MailService } from '../mail/mail.service';
 
 /** The cookie that names this browser (random, 32 bytes; only its SHA-256 is stored, next to the account). */
 const DEVICE_COOKIE = 'sham_dev';
+const LEGACY_DEVICE_COOKIE = 'pmis_dev';
 const DEVICE_COOKIE_PATH = '/api/v1/auth/local';
 const DEVICE_COOKIE_MS = 400 * 24 * 3_600_000;
 const BYPASS_PER_MINUTE = 10;
@@ -98,7 +99,7 @@ export class NewDeviceService {
 
   // ------------------------------------------------------------------ sign-in side
   deviceFrom(req: Request): string | undefined {
-    const t = parseCookie(req.headers.cookie, DEVICE_COOKIE);
+    const t = parseCookie(req.headers.cookie, DEVICE_COOKIE) ?? parseCookie(req.headers.cookie, LEGACY_DEVICE_COOKIE);
     return t && /^[A-Za-z0-9_-]{43}$/.test(t) ? t : undefined;
   }
 

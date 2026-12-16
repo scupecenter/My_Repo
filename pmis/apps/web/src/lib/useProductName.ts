@@ -3,7 +3,7 @@ import { useClientBrandingPublic, useClientSetup } from '@/api/clientSetup';
 import { brandedName } from '@/lib/clientBranding';
 
 /** The fallback product name until Settings > Identity is read (the migration 0920 default). */
-export const DEFAULT_PRODUCT_NAME = 'Sham PMIS';
+export const DEFAULT_PRODUCT_NAME = 'Telecom Site Delivery Workspace';
 
 /**
  * The name a surface shows: the client name while client branding (Settings > Client Setup, migration 10860) is on and

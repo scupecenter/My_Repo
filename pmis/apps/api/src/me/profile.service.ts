@@ -15,7 +15,7 @@ import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { MailMessage, MailPort } from '../mail/mail.port';
 import { sendQuietly } from '../mail/noop-mail';
-import { UI_BRANDS, UiBrand } from '../settings/ui-identity.service';
+import { UiBrand, uiBrandInput } from '../settings/ui-identity.service';
 import { profileUiPrefsSchema, ProfileUiPrefs, UiPrefs } from '../settings/ui-prefs';
 import { DepartmentRef, UserRef, UsersRepo } from './users.repo';
 
@@ -38,7 +38,7 @@ const profilePatchSchema = z.object({
   display_name: z.string().trim().min(1).max(200).optional(),
   locale: z.enum(['en', 'ar']).optional(),
   theme: z.enum(['light', 'dark']).optional(),
-  ui_brand: z.enum(UI_BRANDS).nullable().optional(),
+  ui_brand: uiBrandInput.nullable().optional(),
   /** 0241: a subset of the appearance dimensions (owner approval 2026-11-27, proposal items 1-3); each with one of ui_pref_options(). 0197 (item 4): the key `sidebar` (the personal side menu) sits next to them. */
   ui_prefs: profileUiPrefsSchema.optional(),
 }).strict();

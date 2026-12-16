@@ -346,3 +346,5 @@ historical exceptions so the gate can run on any tree.
 | 12232 | perf_ui_persisted | #2610 (renumbered from 12088) |
 | 9799 | rollout_one_plan | #3916 |
 | 12309 | system_identifier_footer | #4025 |
+| 9730 | product_name_default | #4025 (lexical order after 8623: ui.product_name display-name default, custom admin values kept) |
+| 9731 | ui_brand_sapphire | #4025 (lexical order after 8857/9667/9679: visible UI design list with sapphire, stored values moved) |

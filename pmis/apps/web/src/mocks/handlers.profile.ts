@@ -31,7 +31,7 @@ const navOk = (v: unknown): boolean => {
   }
   return true;
 };
-import { isBrand } from '@/lib/brands';
+import { isBrand, normalizeBrand } from '@/lib/brands';
 import { checkCode, codeProblem, GENERIC, needAdmin, recordFailure, userByParam, whoOf } from './handlers.auth';
 import { guard, problem, stepUp } from './handlers';
 import { outboundRecipientChannels } from './handlers.settings';
@@ -266,7 +266,7 @@ export const profileHandlers = [
     if ('display_name' in b && (typeof b.display_name !== 'string' || !b.display_name.trim() || b.display_name.trim().length > 200)) errors.push({ path: '/display_name', code: 'invalid' });
     if ('locale' in b && !['en', 'ar'].includes(b.locale as string)) errors.push({ path: '/locale', code: 'invalid' });
     if ('theme' in b && !['light', 'dark'].includes(b.theme as string)) errors.push({ path: '/theme', code: 'invalid' });
-    if ('ui_brand' in b && b.ui_brand !== null && !isBrand(b.ui_brand)) errors.push({ path: '/ui_brand', code: 'invalid' });
+    if ('ui_brand' in b && b.ui_brand !== null && !normalizeBrand(b.ui_brand)) errors.push({ path: '/ui_brand', code: 'invalid' });
     if ('ui_prefs' in b) {
       const p = b.ui_prefs;
       if (p === null || typeof p !== 'object' || Array.isArray(p)) errors.push({ path: '/ui_prefs', code: 'invalid' });
@@ -290,7 +290,7 @@ export const profileHandlers = [
     if (b.ui_prefs != null && Object.keys(b.ui_prefs).some((k) => k !== 'sidebar' && k !== 'connect') && !identity().allow_user_choice) {
       return problem(403, 'field_read_only', 'The administrator set one design for everyone', { errors: [{ path: '/ui_prefs', code: 'appearance_choice_locked' }] });
     }
-    if ('ui_brand' in b) o.ui_brand = isBrand(b.ui_brand) ? b.ui_brand : null;
+    if ('ui_brand' in b) o.ui_brand = normalizeBrand(b.ui_brand);
     // 0196 + 0197 (the door's rules): the dimensions are replaced when the body names one (or has no sidebar), a sidebar-only body
     // keeps them; the sidebar is replaced when the body carries it, kept otherwise.
     if (b.ui_prefs != null) {
