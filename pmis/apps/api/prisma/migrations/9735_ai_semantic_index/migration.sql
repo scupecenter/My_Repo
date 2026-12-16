@@ -421,22 +421,19 @@ BEGIN
   END IF;
 END $$;
 
--- data_reset_core has two overloads; only the one with the table list carries the delete order (9734/9120 pattern).
--- The index tables go before watches (chunks before state; the state rows are re-seeded by the tick on its next run).
+-- data_reset_core also refuses a delete table with no place in its delete order (ord). The index tables have
+-- no cascade parent, so they take an explicit place right before baseline_entries (chunks before state; the
+-- state rows are re-seeded by the tick on its next run), keeping the baseline_entries/baseline_versions marker
+-- that 9734/1181 anchor on intact (11722 pattern). Patched in place, idempotent, first match only.
 DO $$
-DECLARE r record; def text; marker text := '''notifications'', ''watches'', '; found boolean := false;
+DECLARE def text; anchor text := '''baseline_entries'', ''baseline_versions'',';
 BEGIN
-  FOR r IN SELECT oid FROM pg_proc WHERE proname = 'data_reset_core' AND pronamespace = 'public'::regnamespace LOOP
-    def := pg_get_functiondef(r.oid);
-    IF position('''ai_semantic_chunks''' IN def) > 0 THEN
-      found := true;
-    ELSIF position(marker IN def) > 0 THEN
-      EXECUTE replace(def, marker, '''notifications'', ''ai_semantic_chunks'', ''ai_semantic_state'', ''watches'', ');
-      found := true;
-    END IF;
-  END LOOP;
-  IF NOT found THEN
-    RAISE EXCEPTION 'data_reset_core: the delete-order anchor was not found'; END IF;
+  def := pg_get_functiondef('public.data_reset_core(boolean,text,jsonb,uuid,uuid,text[],uuid[])'::regprocedure);
+  IF position('''ai_semantic_chunks''' IN def) = 0 THEN
+    IF position(anchor IN def) = 0 THEN RAISE EXCEPTION 'data_reset_core: the baseline_entries delete-order anchor was not found'; END IF;
+    def := regexp_replace(def, anchor, '''ai_semantic_chunks'', ''ai_semantic_state'', ''baseline_entries'', ''baseline_versions'',');
+    EXECUTE def;
+  END IF;
 END $$;
 
 INSERT INTO public.ai_semantic_state (source_kind)
