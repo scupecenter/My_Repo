@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
@@ -7,7 +7,7 @@ import { StepUpService } from '../auth/step-up.service';
 import { parseIfMatch } from '../common/etag';
 import { ProblemException } from '../common/problem';
 import { parse } from '../common/zod';
-import { DbService } from '../db/db.service';
+import { DbCallService } from '../db/db-call.service';
 import { askDraft } from './site-sign.rules';
 
 const settingsBody = z.object({
@@ -57,74 +57,69 @@ interface SettingJson { [k: string]: unknown; version: number; updated_at: strin
  * authority (grant, DN check, quantities, geofence, audit, central notifications); this service validates shape and passes through. */
 @Injectable()
 export class SiteSignService {
-  constructor(private readonly db: DbService, private readonly access: AccessService, private readonly stepUp: StepUpService) {}
+  constructor(private readonly dbCall: DbCallService, private readonly access: AccessService, private readonly stepUp: StepUpService) {}
 
-  private async setting(): Promise<SettingJson> {
-    const r = await this.db.tx.$queryRaw<{ j: SettingJson }[]>(Prisma.sql`SELECT site_sign_settings_json() AS j`);
-    return r[0]!.j;
+  private async setting(auth: AuthContext): Promise<SettingJson> {
+    return this.dbCall.call<SettingJson>(auth, Prisma.sql`SELECT site_sign_settings_json() AS r`);
   }
-  async publicView() {
-    const { version: _v, updated_at: _a, updated_by: _b, ...pub } = await this.setting();
+  async publicView(auth: AuthContext) {
+    const { version: _v, updated_at: _a, updated_by: _b, ...pub } = await this.setting(auth);
     return pub;
   }
-  private async dto(j: SettingJson) {
+  private async dto(auth: AuthContext, j: SettingJson) {
     let updated_by: { id: string; display_name: string } | null = null;
     if (j.updated_by) {
-      const u = await this.db.tx.$queryRaw<{ display_name: string }[]>(Prisma.sql`SELECT display_name FROM users WHERE id = ${j.updated_by}::uuid`);
-      updated_by = { id: j.updated_by, display_name: u[0]?.display_name ?? '' };
+      const name = await this.dbCall.call<string | null>(auth, Prisma.sql`SELECT (SELECT display_name FROM users WHERE id = ${j.updated_by}::uuid) AS r`);
+      updated_by = { id: j.updated_by, display_name: name ?? '' };
     }
     return { ...j, updated_by };
   }
   private async requireSystemAdmin(): Promise<void> {
     if (!(await this.access.isSystemAdmin())) throw new ProblemException(403, 'action_forbidden', { detail: 'Only a System Admin sets Site Sign.' });
   }
-  async getSettings() { await this.requireSystemAdmin(); return this.dto(await this.setting()); }
+  async getSettings(auth: AuthContext) { await this.requireSystemAdmin(); return this.dto(auth, await this.setting(auth)); }
   async putSettings(auth: AuthContext, ifMatch: string | undefined, raw: unknown) {
     await this.requireSystemAdmin();
     await this.stepUp.require(auth);
     const version = parseIfMatch(ifMatch);
     const { reason, ...config } = parse(settingsBody, raw);
-    const r = await this.db.tx.$queryRaw<{ j: SettingJson }[]>(Prisma.sql`
-      SELECT admin_save_site_sign_settings(${JSON.stringify(config)}::jsonb, ${reason}::text, ${version}::int) AS j`);
-    return this.dto(r[0]!.j);
+    const j = await this.dbCall.call<SettingJson>(auth, Prisma.sql`
+      SELECT admin_save_site_sign_settings(${JSON.stringify(config)}::jsonb, ${reason}::text, ${version}::int) AS r`);
+    return this.dto(auth, j);
   }
-  async list(q: Record<string, unknown>) {
+  async list(auth: AuthContext, q: Record<string, unknown>) {
     const status = typeof q.status === 'string' && ['signed', 'partial', 'discrepancy'].includes(q.status) ? q.status : null;
     const site = typeof q.site_id === 'string' && z.guid().safeParse(q.site_id).success ? q.site_id : null;
-    const r = await this.db.tx.$queryRaw<{ j: unknown[] }[]>(Prisma.sql`SELECT site_sign_list(${status}::text, ${site}::uuid, 200) AS j`);
-    return { items: r[0]!.j };
+    const items = await this.dbCall.call<unknown[]>(auth, Prisma.sql`SELECT site_sign_list(${status}::text, ${site}::uuid, 200) AS r`);
+    return { items };
   }
-  async summary() {
-    const r = await this.db.tx.$queryRaw<{ j: Record<string, number> }[]>(Prisma.sql`SELECT site_sign_summary() AS j`);
-    return r[0]!.j;
+  async summary(auth: AuthContext) {
+    return this.dbCall.call<Record<string, number>>(auth, Prisma.sql`SELECT site_sign_summary() AS r`);
   }
-  async dn(movementId: string) {
+  async dn(auth: AuthContext, movementId: string) {
     if (!z.guid().safeParse(movementId).success) throw new ProblemException(404, 'not_found', { detail: 'Not a DN you can see.' });
-    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT site_sign_dn(${movementId}::uuid) AS j`);
-    if (!r[0]?.j) throw new ProblemException(404, 'not_found', { detail: 'Not a DN you can see.' });
-    return r[0].j;
+    const j = await this.dbCall.call<unknown>(auth, Prisma.sql`SELECT site_sign_dn(${movementId}::uuid) AS r`);
+    if (!j) throw new ProblemException(404, 'not_found', { detail: 'Not a DN you can see.' });
+    return j;
   }
-  async create(raw: unknown) {
+  async create(auth: AuthContext, raw: unknown) {
     const b = parse(createBody, raw);
-    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT site_sign_create(${JSON.stringify(b)}::jsonb) AS j`);
-    return r[0]!.j;
+    return this.dbCall.call<unknown>(auth, Prisma.sql`SELECT site_sign_create(${JSON.stringify(b)}::jsonb) AS r`);
   }
-  async claims(q: Record<string, unknown>) {
+  async claims(auth: AuthContext, q: Record<string, unknown>) {
     const status = typeof q.status === 'string' && ['open', 'acknowledged', 'resolved', 'rejected'].includes(q.status) ? q.status : null;
-    const r = await this.db.tx.$queryRaw<{ j: unknown[] }[]>(Prisma.sql`SELECT site_sign_claims_list(${status}::text, 200) AS j`);
-    return { items: r[0]!.j };
+    const items = await this.dbCall.call<unknown[]>(auth, Prisma.sql`SELECT site_sign_claims_list(${status}::text, 200) AS r`);
+    return { items };
   }
-  async createClaim(raw: unknown) {
+  async createClaim(auth: AuthContext, raw: unknown) {
     const b = parse(claimBody, raw);
-    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT site_sign_claim_create(${JSON.stringify(b)}::jsonb) AS j`);
-    return r[0]!.j;
+    return this.dbCall.call<unknown>(auth, Prisma.sql`SELECT site_sign_claim_create(${JSON.stringify(b)}::jsonb) AS r`);
   }
-  async claimStatus(id: string, raw: unknown) {
+  async claimStatus(auth: AuthContext, id: string, raw: unknown) {
     if (!z.guid().safeParse(id).success) throw new ProblemException(404, 'not_found', { detail: 'Not a claim you can see.' });
     const b = parse(claimStatusBody, raw);
-    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`
-      SELECT site_sign_claim_set_status(${id}::uuid, ${b.status}::text, ${b.note ?? null}::text, ${b.version ?? null}::int) AS j`);
-    return r[0]!.j;
+    return this.dbCall.call<unknown>(auth, Prisma.sql`
+      SELECT site_sign_claim_set_status(${id}::uuid, ${b.status}::text, ${b.note ?? null}::text, ${b.version ?? null}::int) AS r`);
   }
   /** AI/Ask draft only: parses the request into a signing draft; writing stays the signed screen action. */
   ask(raw: unknown) { return askDraft(parse(askBody, raw).text); }

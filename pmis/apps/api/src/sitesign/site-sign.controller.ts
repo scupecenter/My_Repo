@@ -11,11 +11,11 @@ export class SiteSignController {
   constructor(private readonly svc: SiteSignService) {}
 
   @Get('warehouse/site-sign/settings')
-  view() { return this.svc.publicView(); }
+  view(@Auth() auth: AuthContext) { return this.svc.publicView(auth); }
 
   @Get('settings/warehouse-site-sign')
-  async getSettings(@Res({ passthrough: true }) res: Response) {
-    const r = await this.svc.getSettings();
+  async getSettings(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.getSettings(auth);
     res.setHeader('ETag', etagHeader(r.version));
     return r;
   }
@@ -28,25 +28,25 @@ export class SiteSignController {
   }
 
   @Get('warehouse/site-sign')
-  list(@Query() q: Record<string, unknown>) { return this.svc.list(q); }
+  list(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) { return this.svc.list(auth, q); }
 
   @Get('warehouse/site-sign/summary')
-  summary() { return this.svc.summary(); }
+  summary(@Auth() auth: AuthContext) { return this.svc.summary(auth); }
 
   @Get('warehouse/site-sign/dn/:movementId')
-  dn(@Param('movementId') movementId: string) { return this.svc.dn(movementId); }
+  dn(@Auth() auth: AuthContext, @Param('movementId') movementId: string) { return this.svc.dn(auth, movementId); }
 
   @Post('warehouse/site-sign')
-  create(@Body() body: unknown) { return this.svc.create(body); }
+  create(@Auth() auth: AuthContext, @Body() body: unknown) { return this.svc.create(auth, body); }
 
   @Get('warehouse/site-sign/claims')
-  claims(@Query() q: Record<string, unknown>) { return this.svc.claims(q); }
+  claims(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) { return this.svc.claims(auth, q); }
 
   @Post('warehouse/site-sign/claims')
-  createClaim(@Body() body: unknown) { return this.svc.createClaim(body); }
+  createClaim(@Auth() auth: AuthContext, @Body() body: unknown) { return this.svc.createClaim(auth, body); }
 
   @Post('warehouse/site-sign/claims/:claimId/status')
-  claimStatus(@Param('claimId') claimId: string, @Body() body: unknown) { return this.svc.claimStatus(claimId, body); }
+  claimStatus(@Auth() auth: AuthContext, @Param('claimId') claimId: string, @Body() body: unknown) { return this.svc.claimStatus(auth, claimId, body); }
 
   @Post('warehouse/site-sign/ask-draft')
   ask(@Body() body: unknown) { return this.svc.ask(body); }

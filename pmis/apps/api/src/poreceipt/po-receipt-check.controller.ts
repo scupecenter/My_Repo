@@ -11,13 +11,13 @@ export class PoReceiptCheckController {
   constructor(private readonly svc: PoReceiptCheckService) {}
 
   @Get("warehouse/po-receipt-check-settings")
-  view() {
-    return this.svc.publicView();
+  view(@Auth() auth: AuthContext) {
+    return this.svc.publicView(auth);
   }
 
   @Get("settings/warehouse-po-receipt-check")
-  async getSettings(@Res({ passthrough: true }) res: Response) {
-    const r = await this.svc.getSettings();
+  async getSettings(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.getSettings(auth);
     res.setHeader("ETag", etagHeader(r.version));
     return r;
   }

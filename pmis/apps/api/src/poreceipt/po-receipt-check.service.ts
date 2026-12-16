@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import { Prisma } from "@prisma/client";
+import { Prisma } from "../generated/prisma/client";
 import { z } from "zod";
 import { AccessService } from "../access/access.service";
 import type { AuthContext } from "../auth/auth.types";
@@ -7,7 +7,7 @@ import { StepUpService } from "../auth/step-up.service";
 import { parseIfMatch } from "../common/etag";
 import { ProblemException } from "../common/problem";
 import { parse } from "../common/zod";
-import { DbService } from "../db/db.service";
+import { DbCallService } from "../db/db-call.service";
 
 const putSettings = z.object({ reason: z.string().trim().min(3).max(1000), enabled: z.boolean() }).strict();
 
@@ -21,27 +21,26 @@ interface SettingJson { enabled: boolean; version: number; updated_at: string | 
 @Injectable()
 export class PoReceiptCheckService {
   constructor(
-    private readonly db: DbService,
+    private readonly dbCall: DbCallService,
     private readonly access: AccessService,
     private readonly stepUp: StepUpService,
   ) {}
 
-  private async setting(): Promise<SettingJson> {
-    const r = await this.db.tx.$queryRaw<{ j: SettingJson }[]>(Prisma.sql`SELECT po_receipt_check_json() AS j`);
-    return r[0]!.j;
+  private async setting(auth: AuthContext): Promise<SettingJson> {
+    return this.dbCall.call<SettingJson>(auth, Prisma.sql`SELECT po_receipt_check_json() AS r`);
   }
 
   /** What the screens need (any signed-in user): the switch. No secret. */
-  async publicView() {
-    const j = await this.setting();
+  async publicView(auth: AuthContext) {
+    const j = await this.setting(auth);
     return { enabled: j.enabled };
   }
 
-  private async dto(j: SettingJson) {
+  private async dto(auth: AuthContext, j: SettingJson) {
     let updated_by: { id: string; display_name: string } | null = null;
     if (j.updated_by) {
-      const u = await this.db.tx.$queryRaw<{ display_name: string }[]>(Prisma.sql`SELECT display_name FROM users WHERE id = ${j.updated_by}::uuid`);
-      updated_by = { id: j.updated_by, display_name: u[0]?.display_name ?? "" };
+      const name = await this.dbCall.call<string | null>(auth, Prisma.sql`SELECT (SELECT display_name FROM users WHERE id = ${j.updated_by}::uuid) AS r`);
+      updated_by = { id: j.updated_by, display_name: name ?? "" };
     }
     return { enabled: j.enabled, version: j.version, updated_at: j.updated_at, updated_by };
   }
@@ -50,9 +49,9 @@ export class PoReceiptCheckService {
     if (!(await this.access.isSystemAdmin())) throw new ProblemException(403, "action_forbidden", { detail: "Only a System Admin sets the receipt check." });
   }
 
-  async getSettings() {
+  async getSettings(auth: AuthContext) {
     await this.requireSystemAdmin();
-    return this.dto(await this.setting());
+    return this.dto(auth, await this.setting(auth));
   }
 
   async putSettings(auth: AuthContext, ifMatch: string | undefined, raw: unknown) {
@@ -60,8 +59,8 @@ export class PoReceiptCheckService {
     await this.stepUp.require(auth);
     const version = parseIfMatch(ifMatch);
     const b = parse(putSettings, raw);
-    const r = await this.db.tx.$queryRaw<{ j: SettingJson }[]>(Prisma.sql`
-      SELECT admin_save_po_receipt_check(${JSON.stringify({ enabled: b.enabled })}::jsonb, ${b.reason}::text, ${version}::int) AS j`);
-    return this.dto(r[0]!.j);
+    const j = await this.dbCall.call<SettingJson>(auth, Prisma.sql`
+      SELECT admin_save_po_receipt_check(${JSON.stringify({ enabled: b.enabled })}::jsonb, ${b.reason}::text, ${version}::int) AS r`);
+    return this.dto(auth, j);
   }
 }

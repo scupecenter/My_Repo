@@ -171,9 +171,12 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON site_sign_receipts, site_sign_lines, sit
 GRANT USAGE, SELECT ON SEQUENCE site_sign_pod_seq, site_sign_claim_seq TO pmis_definer;
 GRANT SELECT ON wh_movements, wh_movement_lines, warehouse_items, sites, register_records TO pmis_definer;
 DO $$ BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON site_sign_receipts, site_sign_lines, site_sign_claims, site_sign_links FROM pmis_app;
-    GRANT SELECT ON site_sign_receipts, site_sign_lines, site_sign_claims, site_sign_links TO pmis_app;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON site_sign_receipts, site_sign_lines, site_sign_claims, site_sign_links FROM sham_app, pmis_app;
+    GRANT SELECT ON site_sign_receipts, site_sign_lines, site_sign_claims, site_sign_links TO sham_app;
+  ELSIF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON site_sign_receipts, site_sign_lines, site_sign_claims, site_sign_links FROM sham_app;
+    GRANT SELECT ON site_sign_receipts, site_sign_lines, site_sign_claims, site_sign_links TO sham_app;
   END IF;
 END $$;
 

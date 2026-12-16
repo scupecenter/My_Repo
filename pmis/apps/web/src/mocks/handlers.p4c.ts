@@ -62,6 +62,7 @@ const orderLineStatus = (o: MockRecord) => {
   });
   const status = rows.some((r) => r.open < 0) ? 'over_received' : rows.length > 0 && rows.every((r) => r.open <= 0) ? 'received' : rows.some((r) => r.received > 0) ? 'partially_received' : 'not_received';
   return { lines: rows, status, version: o.version, state: o.state };
+};
 const findOrder = (eid: unknown) => R().records.find((o: MockRecord) => o.register_key === 'procurement' && o.entity_id === eid && o.state !== 'voided');
 const readySeed = () => ({ version: 0, rules: [
   { key: 'procurement_hlc_ready', enabled: true, source_register: 'procurement', when: { field: 'scope', equals: 'HLC' }, target_register: 'hlc', message_key: 'hlc_ready' },
@@ -72,6 +73,7 @@ const readyJson = () => {
   const c = readyCfg();
   return { rules: c.rules, version: c.version, updated_at: null, updated_by: null,
     registers: REGISTER_DEFS.map((d) => ({ register_key: d.register_key, name_en: d.name_en, name_ar: d.name_ar ?? null, fields: d.fields.map((f) => ({ code: f.code, label_en: f.label_en, label_ar: f.label_ar ?? null })) })) };
+};
 
 export const p4cHandlers = [
   http.put(`${B}/registers/hlc/records/:id/purchase-requests`, async ({ params, request }) => {
