@@ -4,14 +4,14 @@
 --   1. New list catalogue ExecSource (Settings > Lists: the names are editable and more sources are addable there, Q104): internal and
 --      external. Internal is the default value; a record with no source behaves as internal, so every existing record is unchanged.
 --   2. Both registers gain the field `source` (a list of ExecSource, optional, shown in the list views). The template trigger issues new
---      TPL-GECOL / TPL-HLC versions with the column, so imports can carry it.
---   3. The guard (the only behaviour change): a gecol or hlc record submitted with source = external is recorded as executed by a provider
+--      power / fiber import-template versions with the column, so imports can carry it.
+--   3. The guard (the only behaviour change): a grid-power or optical-fiber record submitted with source = external is recorded as executed by a provider
 --      without workflow tasks: no review or approval level opens, nobody is notified, no step-up is asked. The record is approved at submit
 --      by the entry holder, audited as register_record_external_execution. An external record never refuses on a source task that is not
 --      open yet (it is recorded unlinked, audited as register_record_task_link_skipped). Everything else is unchanged: validation, the
 --      no-future-date rule, the mandatory documents of a linked task, and the automatic closing of the on-site task (C1 / C2 / C4) from
 --      the approved record's dates (Q43 / Q91) - on-site power and fiber work completes automatically either way.
---   4. The typed projections gecol_records.source and hlc_records.source carry the approved value for reads, counts and dashboards.
+--   4. The typed projections the typed power and fiber projection source columns carry the approved value for reads, counts and dashboards.
 --
 -- Ownership: owner, REVOKE and GRANT of both functions stay (CREATE OR REPLACE keeps them, 9465); no new door and no new grant.
 -- The migration is additive; existing records and workflows are untouched.
