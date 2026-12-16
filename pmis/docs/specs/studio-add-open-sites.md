@@ -1,7 +1,19 @@
 # Workflow Studio: add a task to the open sites (AUTO-GAP2-STUDIOADD)
 
-Gap: `StudioAdd.tsx` sent `add_to_open_sites: false` always, so a task added to a published version never reached the sites already open.
+Status on main (verified 2026-12-16): the checkbox already exists in
+`apps/web/src/pages/settings/studio/StudioAdd.tsx` (R-G2). On a published
+version it is shown and on by default; on a draft it is hidden. The submit
+sends `add_to_open_sites` from the box, and the API applies it to published
+versions only. No migration and no new setting are involved.
 
-Behaviour: when the insert preview reports `version_status = published` and `open_sites > 0`, the add screen shows a checkbox (off by default) with the text `wfe.add_open_sites` and the count. `add_to_open_sites` is sent as true only when it is ticked. A draft version, or a version with no open sites, shows no checkbox and sends false (a draft reaches sites at publish). No migration, no new setting: the API (`workflow-editor.service.ts`, `admin_wf_task_insert`) already accepts the flag and applies it to published versions only. Off by default keeps today's behaviour until the user chooses.
+This carrier originally added a second, preview-gated, off-by-default
+checkbox plus a test that mocked a published preview on a draft. That code
+was dropped in the wave5 repair: it duplicated the `studio-add-open-sites`
+testid, its submit line was corrupted, and its off-by-default semantics
+contradicted the behaviour already on main. The carrier is documentation
+only and changes no code or test.
 
-Tests: `studio.test.tsx` (draft shows no checkbox; published preview shows it, request carries the ticked value).
+Note: the Studio add-task entry is currently gated to draft versions, so
+the published-version checkbox is not reachable through that entry today.
+Enabling add-task on a published version is outside this carrier's paths
+and is not claimed here.
