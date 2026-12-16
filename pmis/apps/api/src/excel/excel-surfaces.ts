@@ -87,7 +87,7 @@ export const EXCEL_SURFACES: readonly ExcelSurface[] = [
     storage: { prefix: null, retention: 'none' }, audit: { action: 'master_import', viaGateway: false },
   },
   {
-    id: 'pmo-export-package', file: 'src/pmo-exports/pmo-export-package.ts', kind: 'export', direction: 'write', via: 'gateway',
+    id: 'pmo-export-package', file: 'src/pmo-exports/pmo-export-package.ts', kind: 'export', direction: 'write', via: 'engine',
     permission: { module: 'exports', action: 'export' }, settings: S(['rate.export_per_minute', 'export.max_rows']),
     storage: { prefix: 'exports', retention: 'export_expiry' }, audit: { action: 'pmo_export', viaGateway: true },
   },

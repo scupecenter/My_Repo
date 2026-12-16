@@ -209,8 +209,8 @@ function exceedsXmlBounds(buf: Buffer, entries: Entry[]): boolean {
     if (data === null) return true;
     const xml = strFromU8(data);
     if (xml.includes('__proto__')) return true;
-    for (const m of xml.matchAll(/<col\b[^>]*\b(?:min|max)\s*=\s*["\'](\d+)["\']/g)) if (Number(m[1]) > MAX_COLUMN) return true;
-    for (const m of xml.matchAll(/<row\b[^>]*\br\s*=\s*["\'](\d+)["\']/g)) if (Number(m[1]) > MAX_ROW) return true;
+    for (const m of xml.matchAll(/<col\b[^>]*\b(?:min|max)\s*=\s*["'](\d+)["']/g)) if (Number(m[1]) > MAX_COLUMN) return true;
+    for (const m of xml.matchAll(/<row\b[^>]*\br\s*=\s*["'](\d+)["']/g)) if (Number(m[1]) > MAX_ROW) return true;
     for (const m of xml.matchAll(/\bsheetId\s*=\s*["'](\d+)["']/g)) if (Number(m[1]) > MAX_SHEET_ID) return true;
     for (const m of xml.matchAll(/<(?:[A-Za-z_][\w.-]*:)?(?:col|row)>(\d+)<\//g)) {
       if (Number(m[1]) > MAX_ROW) return true;
@@ -353,7 +353,11 @@ function checkXmlParts(buf: Buffer, entries: Entry[], cfg: ExcelSecuritySettings
       // a part past the allowlist under a second name.
       for (const m of xml.matchAll(/<(?:[A-Za-z_][\w.-]*:)?Override\b[^>]*>/g)) {
         const partName = (attrVal(m[0], 'PartName') ?? '').replace(/^\//, '');
-        if (!partName || !isAllowedXlsxPart(partName) || !partNames.has(partName)) {
+        // A declaration for a part the package does not hold carries nothing: a workbook saved by
+        // another program after editing an engine template still declares xl/theme/theme1.xml
+        // although no theme part is written. Only an allowed part name may be declared absent;
+        // a present part is judged by the allowlist itself, so nothing enters under a declaration.
+        if (!partName || !isAllowedXlsxPart(partName)) {
           return { ok: false, reason: 'not_xlsx', detail: 'The workbook declares a part that is not allowed in an uploaded spreadsheet.' };
         }
       }
@@ -392,7 +396,11 @@ function checkXmlParts(buf: Buffer, entries: Entry[], cfg: ExcelSecuritySettings
         // An internal relationship must resolve, inside the package, to an allowlisted part that
         // exists: a sheet may not be pointed at a part the allowlist refused, nor outside the package.
         const resolved = resolveRelTarget(e.name, target);
-        if (resolved === null || !isAllowedXlsxPart(resolved) || !partNames.has(resolved)) {
+        // The one cosmetic exception: a theme relationship whose theme part was never written
+        // (another program re-saving an engine template) points at nothing and carries nothing.
+        // Every other relationship must still resolve to a present allowlisted part.
+        const absentTheme = resolved !== null && /^xl\/theme\/theme\d+\.xml$/.test(resolved) && !partNames.has(resolved);
+        if (!absentTheme && (resolved === null || !isAllowedXlsxPart(resolved) || !partNames.has(resolved))) {
           return { ok: false, reason: 'not_xlsx', detail: 'The workbook links to a part that is not allowed in an uploaded spreadsheet.' };
         }
       }

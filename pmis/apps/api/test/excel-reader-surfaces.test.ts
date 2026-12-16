@@ -168,7 +168,8 @@ describe('reader migration: client-setup parse and structure sheet', () => {
     ws.addRow(['code', 'amount']);
     ws.addRow(['XX001', { formula: '1+1', result: 2 }]);
     const attacked = Buffer.from(await wb.xlsx.writeBuffer());
-    expect(() => parseXlsxRows('sites.xlsx', attacked, 100)).toThrow(/could not be read/);
+    expect(() => parseXlsxRows('sites.xlsx', attacked, 100)).toThrow(
+      expect.objectContaining({ opts: expect.objectContaining({ detail: expect.stringMatching(/could not be read/) }) }));
   });
 
   it('reads the Structure sheet through the reader, formula cells blank', async () => {

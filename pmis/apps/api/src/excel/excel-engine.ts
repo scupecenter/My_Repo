@@ -633,7 +633,9 @@ interface PreparedSheet {
 
 /** A reference the writer may emit: a plain range, optionally qualified by a sheet of this workbook. Never external. */
 function checkLocalRef(ref: string, what: string): string {
-  if (/[\[\]]/.test(ref) || /^\s*(https?|file|ftp):/i.test(ref)) invalid(`${what} "${ref}" points outside this workbook`);
+  // An inline list literal ("cw,te,both,none") is a self-contained drop-down source, never a reference.
+  if (/^"[^"]*"$/.test(ref)) return ref;
+  if (/[[\]]/.test(ref) || /^\s*(https?|file|ftp):/i.test(ref)) invalid(`${what} "${ref}" points outside this workbook`);
   const bang = ref.lastIndexOf('!');
   const rangePart = bang >= 0 ? ref.slice(bang + 1) : ref;
   if (bang >= 0 && !ref.slice(0, bang).replace(/^'|'$/g, '').trim()) invalid(`${what} "${ref}" has no sheet name`);
@@ -709,7 +711,7 @@ function prepareSheets(input: ExcelWorkbookInput): PreparedSheet[] {
         if (cell && typeof cell === 'object' && !(cell instanceof Date) && cell.hyperlink) {
           const link = cell.hyperlink;
           if (link.startsWith('#')) {
-            if (/[\[\]]/.test(link)) invalid(`hyperlink "${link}" points outside this workbook`);
+            if (/[[\]]/.test(link)) invalid(`hyperlink "${link}" points outside this workbook`);
             hyperlinks.push({ ref: cellRef(rows.length + 1, i + 1), location: link.slice(1), tooltip: cell.tooltip });
           }
           else if (/^(https?|mailto|tel):/i.test(link)) hyperlinks.push({ ref: cellRef(rows.length + 1, i + 1), target: link, tooltip: cell.tooltip });

@@ -26,6 +26,7 @@ import { streamExcelWorkbookWriter } from '../src/excel/excel-gateway';
  */
 
 const SRC = join(__dirname, '..', 'src');
+const GATEWAY = join('excel', 'excel-gateway.ts');
 const ENGINE = join('excel', 'excel-engine.ts');
 
 function sourceFiles(dir: string, prefix = ''): string[] {
