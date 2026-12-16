@@ -1,0 +1,66 @@
+graph LR
+  linkStyle default fill:#ffffff
+
+  subgraph diagram ["Component View: Telecom PMO over PMIS - API"]
+    style diagram fill:#ffffff,stroke:#ffffff
+
+    10["<div style='font-weight: bold'>AI Provider</div><div style='font-size: 70%; margin-top: 0px'>[Software System]</div><div style='font-size: 80%; margin-top:10px'>ai/ai.client.ts, ask/*</div>"]
+    style 10 fill:#999999,stroke:#6b6b6b,color:#ffffff
+    6["<div style='font-weight: bold'>SMTP Mail Relay</div><div style='font-size: 70%; margin-top: 0px'>[Software System]</div><div style='font-size: 80%; margin-top:10px'>Outbound mail<br />(apps/api/src/mail/smtp.ts,<br />outbox-mail.ts)</div>"]
+    style 6 fill:#999999,stroke:#6b6b6b,color:#ffffff
+    7["<div style='font-weight: bold'>Notification Channels</div><div style='font-size: 70%; margin-top: 0px'>[Software System]</div><div style='font-size: 80%; margin-top:10px'>SMS, WhatsApp, Telegram, web<br />push, webhook, chat<br />(notifications/channel-registry.ts)</div>"]
+    style 7 fill:#999999,stroke:#6b6b6b,color:#ffffff
+    8["<div style='font-weight: bold'>ERP</div><div style='font-size: 70%; margin-top: 0px'>[Software System]</div><div style='font-size: 80%; margin-top:10px'>integrations/erp.*</div>"]
+    style 8 fill:#999999,stroke:#6b6b6b,color:#ffffff
+    9["<div style='font-weight: bold'>GitHub</div><div style='font-size: 70%; margin-top: 0px'>[Software System]</div><div style='font-size: 80%; margin-top:10px'>integrations/github.*</div>"]
+    style 9 fill:#999999,stroke:#6b6b6b,color:#ffffff
+
+    subgraph 13 ["Telecom PMO over PMIS"]
+      style 13 fill:#ffffff,stroke:#444444,color:#444444
+
+      subgraph 22 ["API"]
+        style 22 fill:#ffffff,stroke:#444444,color:#444444
+
+        23["<div style='font-weight: bold'>Identity & Access</div><div style='font-size: 70%; margin-top: 0px'>[Component: NestJS]</div><div style='font-size: 80%; margin-top:10px'>auth, users, roles,<br />permissions, matrix,<br />security, delegations (auth<br />27, security 22 files)</div>"]
+        style 23 fill:#ffffff,stroke:#444444,color:#444444
+        24["<div style='font-weight: bold'>PMO Layer</div><div style='font-size: 70%; margin-top: 0px'>[Component: NestJS]</div><div style='font-size: 80%; margin-top:10px'>pmo, pmo-foundation,<br />pmo-baseline, pmo-allocation,<br />pmo-benefits, pmo-demand,<br />pmo-wbs, pmo-wbs21, pmo14,<br />pmo-reports, pmo-exports,<br />pmo-features, pmo-governance,<br />pmo-integration, pmo-path,<br />pmo-risk, pmo-predictive,<br />rollout-plan,<br />sales-readiness, portfolios,<br />portfolio-insight, board-pack</div>"]
+        style 24 fill:#ffffff,stroke:#444444,color:#444444
+        25["<div style='font-weight: bold'>PMIS Execution</div><div style='font-size: 70%; margin-top: 0px'>[Component: NestJS]</div><div style='font-size: 80%; margin-top:10px'>sites, site-master, workflow<br />(17), registers (32),<br />contractors, warehouse, qc,<br />sla, schedules, templates,<br />master-import (15)</div>"]
+        style 25 fill:#ffffff,stroke:#444444,color:#444444
+        26["<div style='font-weight: bold'>Engines</div><div style='font-size: 70%; margin-top: 0px'>[Component: NestJS]</div><div style='font-size: 80%; margin-top:10px'>engines (10) + engines-hub<br />(4) + template-engine;<br />intended: 1 unified engine<br />per concern</div>"]
+        style 26 fill:#ffffff,stroke:#444444,color:#444444
+        27["<div style='font-weight: bold'>Settings Engine</div><div style='font-size: 70%; margin-top: 0px'>[Component: NestJS]</div><div style='font-size: 80%; margin-top:10px'>settings (76 files) +<br />scattered settings<br />controllers in<br />pmo-foundation/connect-mobile/messages/dashboard</div>"]
+        style 27 fill:#ffffff,stroke:#444444,color:#444444
+        28["<div style='font-weight: bold'>Central Notifications</div><div style='font-size: 70%; margin-top: 0px'>[Component: NestJS]</div><div style='font-size: 80%; margin-top:10px'>notifications (15):<br />notification-center.service<br />is the 1 writer;<br />channel-registry; escalation;<br />dedupe</div>"]
+        style 28 fill:#ffffff,stroke:#444444,color:#444444
+        29["<div style='font-weight: bold'>Report Center</div><div style='font-size: 70%; margin-top: 0px'>[Component: NestJS]</div><div style='font-size: 80%; margin-top:10px'>reports (12) + pmo-reports<br />(6) + bi (12) + dashboard<br />(80) + exports (12) +<br />insights</div>"]
+        style 29 fill:#ffffff,stroke:#444444,color:#444444
+        30["<div style='font-weight: bold'>AI / Ask</div><div style='font-size: 70%; margin-top: 0px'>[Component: NestJS]</div><div style='font-size: 80%; margin-top:10px'>ai (25) + ask (9) +<br />connect-ask (3) + ai-design48<br />(34) + ai-governance52 +<br />ai-qal22</div>"]
+        style 30 fill:#ffffff,stroke:#444444,color:#444444
+        31["<div style='font-weight: bold'>Documents & Media</div><div style='font-size: 70%; margin-top: 0px'>[Component: NestJS]</div><div style='font-size: 80%; margin-top:10px'>documents (27), library,<br />media, file-limits</div>"]
+        style 31 fill:#ffffff,stroke:#444444,color:#444444
+        32["<div style='font-weight: bold'>Integrations</div><div style='font-size: 70%; margin-top: 0px'>[Component: NestJS]</div><div style='font-size: 80%; margin-top:10px'>integrations (15): ERP,<br />GitHub, inbound/outbound,<br />channels</div>"]
+        style 32 fill:#ffffff,stroke:#444444,color:#444444
+        33["<div style='font-weight: bold'>Jobs & Automation</div><div style='font-size: 70%; margin-top: 0px'>[Component: NestJS]</div><div style='font-size: 80%; margin-top:10px'>jobs (10): in-process timers,<br />hourly policy tick; no<br />Redis/BullMQ on main</div>"]
+        style 33 fill:#ffffff,stroke:#444444,color:#444444
+        34["<div style='font-weight: bold'>DB Access</div><div style='font-size: 70%; margin-top: 0px'>[Component: Prisma, pg]</div><div style='font-size: 80%; margin-top:10px'>db (9): DbService ratchet<br />baseline 332 files<br />(sales-readiness, pmo-risk,<br />pmo-predictive, rollout-plan,<br />pmo-governance, client-setup<br />and the trial gate go through<br />the platform DbDoorService),<br />$queryRaw ratchet baseline<br />316 files, DbCallService<br />gateway in 5 files</div>"]
+        style 34 fill:#ffffff,stroke:#444444,color:#444444
+        35["<div style='font-weight: bold'>Connect Mobile API</div><div style='font-size: 70%; margin-top: 0px'>[Component: NestJS]</div><div style='font-size: 80%; margin-top:10px'>connect-mobile (6), push,<br />connect-advanced, connect-ask</div>"]
+        style 35 fill:#ffffff,stroke:#444444,color:#444444
+      end
+
+    end
+
+    28-. "<div>Mail channel</div><div style='font-size: 70%'></div>" .->6
+    28-. "<div>SMS/chat/push/webhook<br />channels</div><div style='font-size: 70%'></div>" .->7
+    32-. "<div>Sync</div><div style='font-size: 70%'></div>" .->8
+    32-. "<div>Sync</div><div style='font-size: 70%'></div>" .->9
+    30-. "<div>Completion/reading</div><div style='font-size: 70%'></div>" .->10
+    24-. "<div>Governs projects only;<br />portfolio may contain<br />projects; no programme layer</div><div style='font-size: 70%'></div>" .->25
+    24-. "<div>Through unified engines<br />(intended)</div><div style='font-size: 70%'></div>" .->26
+    25-. "<div>Through unified engines<br />(intended)</div><div style='font-size: 70%'></div>" .->26
+    29-. "<div>Reads (direct SQL today)</div><div style='font-size: 70%'></div>" .->34
+    28-. "<div>1 writer (intended and<br />largely actual)</div><div style='font-size: 70%'></div>" .->34
+    27-. "<div>PMO type changes governance<br />only, never feature set</div><div style='font-size: 70%'></div>" .->23
+
+  end

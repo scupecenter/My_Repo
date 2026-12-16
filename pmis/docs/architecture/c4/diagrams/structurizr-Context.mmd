@@ -1,0 +1,47 @@
+graph LR
+  linkStyle default fill:#ffffff
+
+  subgraph diagram ["System Context View: Telecom PMO over PMIS"]
+    style diagram fill:#ffffff,stroke:#ffffff
+
+    1["<div style='font-weight: bold'>System Administrator</div><div style='font-size: 70%; margin-top: 0px'>[Person]</div><div style='font-size: 80%; margin-top:10px'>Configures settings,<br />permissions, PMO type;<br />activates features</div>"]
+    style 1 fill:#ffffff,stroke:#444444,color:#444444
+    10["<div style='font-weight: bold'>AI Provider</div><div style='font-size: 70%; margin-top: 0px'>[Software System]</div><div style='font-size: 80%; margin-top:10px'>ai/ai.client.ts, ask/*</div>"]
+    style 10 fill:#999999,stroke:#6b6b6b,color:#ffffff
+    11["<div style='font-weight: bold'>Map Tiles</div><div style='font-size: 70%; margin-top: 0px'>[Software System]</div><div style='font-size: 80%; margin-top:10px'>infra/templates/nginx-tiles.location.tpl,<br />install-map-tiles.sh</div>"]
+    style 11 fill:#999999,stroke:#6b6b6b,color:#ffffff
+    12["<div style='font-weight: bold'>Weather Service</div><div style='font-size: 70%; margin-top: 0px'>[Software System]</div><div style='font-size: 80%; margin-top:10px'>apps/api/src/weather</div>"]
+    style 12 fill:#999999,stroke:#6b6b6b,color:#ffffff
+    13["<div style='font-weight: bold'>Telecom PMO over PMIS</div><div style='font-size: 70%; margin-top: 0px'>[Software System]</div><div style='font-size: 80%; margin-top:10px'>One product: PMO governance<br />over PMIS project/site<br />execution; settings-driven;<br />no mandatory programme layer</div>"]
+    style 13 fill:#ffffff,stroke:#444444,color:#444444
+    2["<div style='font-weight: bold'>PMO / Portfolio User</div><div style='font-size: 70%; margin-top: 0px'>[Person]</div><div style='font-size: 80%; margin-top:10px'>Governance, portfolio,<br />benefits, gates, reports</div>"]
+    style 2 fill:#ffffff,stroke:#444444,color:#444444
+    3["<div style='font-weight: bold'>PMIS Project / Site User</div><div style='font-size: 70%; margin-top: 0px'>[Person]</div><div style='font-size: 80%; margin-top:10px'>Project and telecom site<br />delivery execution</div>"]
+    style 3 fill:#ffffff,stroke:#444444,color:#444444
+    4["<div style='font-weight: bold'>Field User (Connect Mobile)</div><div style='font-size: 70%; margin-top: 0px'>[Person]</div><div style='font-size: 80%; margin-top:10px'>Site work, attendance,<br />photos; no PMO on mobile</div>"]
+    style 4 fill:#ffffff,stroke:#444444,color:#444444
+    5["<div style='font-weight: bold'>Microsoft Entra ID / M365</div><div style='font-size: 70%; margin-top: 0px'>[Software System]</div><div style='font-size: 80%; margin-top:10px'>OIDC sign-in and SCIM<br />provisioning (migration<br />8109_m365_sso_scim)</div>"]
+    style 5 fill:#999999,stroke:#6b6b6b,color:#ffffff
+    6["<div style='font-weight: bold'>SMTP Mail Relay</div><div style='font-size: 70%; margin-top: 0px'>[Software System]</div><div style='font-size: 80%; margin-top:10px'>Outbound mail<br />(apps/api/src/mail/smtp.ts,<br />outbox-mail.ts)</div>"]
+    style 6 fill:#999999,stroke:#6b6b6b,color:#ffffff
+    7["<div style='font-weight: bold'>Notification Channels</div><div style='font-size: 70%; margin-top: 0px'>[Software System]</div><div style='font-size: 80%; margin-top:10px'>SMS, WhatsApp, Telegram, web<br />push, webhook, chat<br />(notifications/channel-registry.ts)</div>"]
+    style 7 fill:#999999,stroke:#6b6b6b,color:#ffffff
+    8["<div style='font-weight: bold'>ERP</div><div style='font-size: 70%; margin-top: 0px'>[Software System]</div><div style='font-size: 80%; margin-top:10px'>integrations/erp.*</div>"]
+    style 8 fill:#999999,stroke:#6b6b6b,color:#ffffff
+    9["<div style='font-weight: bold'>GitHub</div><div style='font-size: 70%; margin-top: 0px'>[Software System]</div><div style='font-size: 80%; margin-top:10px'>integrations/github.*</div>"]
+    style 9 fill:#999999,stroke:#6b6b6b,color:#ffffff
+
+    1-. "<div>Configures</div><div style='font-size: 70%'></div>" .->13
+    2-. "<div>Governance and reporting</div><div style='font-size: 70%'></div>" .->13
+    3-. "<div>Project/site execution</div><div style='font-size: 70%'></div>" .->13
+    4-. "<div>Field work, offline-first</div><div style='font-size: 70%'></div>" .->13
+    13-. "<div>OIDC / SCIM</div><div style='font-size: 70%'></div>" .->5
+    13-. "<div>Mail channel</div><div style='font-size: 70%'></div>" .->6
+    13-. "<div>SMS/chat/push/webhook<br />channels</div><div style='font-size: 70%'></div>" .->7
+    13-. "<div>Sync</div><div style='font-size: 70%'></div>" .->8
+    13-. "<div>Sync</div><div style='font-size: 70%'></div>" .->9
+    13-. "<div>Completion/reading</div><div style='font-size: 70%'></div>" .->10
+    13-. "<div>Tiles via proxy</div><div style='font-size: 70%'></div>" .->11
+    13-. "<div>Forecast</div><div style='font-size: 70%'></div>" .->12
+
+  end

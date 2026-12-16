@@ -198,6 +198,19 @@ jobs:
             -format json -output /usr/local/structurizr/structurizr-c4-reports
           test -n "$(ls -A structurizr-c4-reports)"
 
+      # The generated diagram files are committed in docs
+      # (pmis/docs/architecture/c4/diagrams/, ARCHPLAN-20261214-08), not
+      # only in the run artifact: a model change that does not regenerate
+      # them in the same pull request fails here instead of leaving stale
+      # diagrams in the repository.
+      - name: Committed diagram exports in docs match the model
+        run: |
+          if ! diff -r pmis/docs/architecture/c4/diagrams structurizr-c4-reports; then
+            echo "::error::pmis/docs/architecture/c4/diagrams is stale: regenerate the Mermaid/JSON exports from workspace.dsl in this pull request (see pmis/docs/architecture/c4/README.md)"
+            exit 1
+          fi
+          echo "Committed C4 diagram exports match the fresh export."
+
       - name: Drift check against the recorded inventory
         working-directory: pmis/tools/quality
         run: npm run check:c4
