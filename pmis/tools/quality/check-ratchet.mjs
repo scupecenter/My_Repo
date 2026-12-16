@@ -84,11 +84,17 @@ if (mode === '--sonar') {
   }
   // A scan whose NVD update or analysis failed still writes a report; it
   // must never pass. The empty success this closes: dependencies=1, an
-  // NVD 429 analysis exception, and exceljs 0 of 12 because the lockfiles
+  // NVD 429 analysis exception, and exceljs 0 of its 10 CVSS >= 7 CVEs because the lockfiles
   // were scanned without node_modules and without NVD data.
-  const exceptions = report?.scanInfo?.analysisExceptions;
+  // The report serializer omits analysisExceptions entirely when it is
+  // empty (verified on the first real scan, run 49790965819), so absent
+  // means zero; a present-but-not-array value is still a failure. The
+  // empty-scan shape is caught by the data-source, enumeration and
+  // exceljs-presence checks below, and the tool's own exit code is no
+  // longer swallowed in the workflow.
+  const exceptions = report?.scanInfo?.analysisExceptions ?? [];
   if (!Array.isArray(exceptions)) {
-    problems.push('owasp.analysisExceptions: missing from scanInfo (cannot prove the analysis completed cleanly)');
+    problems.push('owasp.analysisExceptions: present in scanInfo but not an array (cannot prove the analysis completed cleanly)');
   } else if (exceptions.length > 0) {
     for (const entry of exceptions) {
       const message = entry?.exception?.message ?? JSON.stringify(entry);

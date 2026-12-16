@@ -177,7 +177,7 @@ function owaspReport(dir, dependencies, scanInfoOverrides = {}) {
   const scanInfo = {
     engineVersion: '13.1.0',
     dataSource: [{ name: 'NVD API Last Checked', timestamp: '2026-12-16T00:00:00Z' }],
-    analysisExceptions: [],
+    // analysisExceptions omitted, as the real serializer omits it when empty
     ...scanInfoOverrides,
   };
   writeFileSync(file, JSON.stringify({ scanInfo, dependencies: [...dependencies, ...filler] }));
@@ -193,7 +193,7 @@ const exceljsDep = (vulnerabilities) => ({
 test('OWASP real scan shape with known exceljs findings at allowance passes', () => {
   const dir = fixtureDir();
   const file = owaspReport(dir, [
-    exceljsDep(Array.from({ length: 12 }, (_, i) => vuln(`CVE-2026-1000${i}`, 7.5))),
+    exceljsDep(Array.from({ length: baseline.owasp.knownExceljsVulnerabilitiesAtOrAboveThreshold }, (_, i) => vuln(`CVE-2026-1000${i}`, 7.5))),
     { fileName: 'lodash:4.0.0', filePath: '/repo/pmis/apps/web/node_modules/lodash/package.json',
       packages: [{ id: 'pkg:npm/lodash@4.0.0' }], vulnerabilities: [vuln('CVE-TEST-LOW', 5.0)] },
   ]);
@@ -257,12 +257,12 @@ test('OWASP severity-only high finding without a CVSS score fails', () => {
 
 test('OWASP exceljs findings above the known allowance fail, duplicates by CVE count once', () => {
   const dir = fixtureDir();
-  const duplicated = Array.from({ length: 12 }, (_, i) => vuln(`CVE-2026-2000${i}`, 8.0));
+  const duplicated = Array.from({ length: baseline.owasp.knownExceljsVulnerabilitiesAtOrAboveThreshold }, (_, i) => vuln(`CVE-2026-2000${i}`, 8.0));
   const file = owaspReport(dir, [
-    // The same 12 CVEs reported twice (NVD + Node Audit) plus one new CVE.
+    // The same allowance CVEs reported twice (NVD + Node Audit) plus one new CVE.
     exceljsDep([...duplicated, ...duplicated, vuln('CVE-2026-29999', 8.0)]),
   ]);
   const { code, out } = run(dir, ['--owasp', file]);
   assert.equal(code, 1, out);
-  assert.match(out, /owasp\.exceljsKnownVulnerabilities: measured=13 baseline=12/);
+  assert.match(out, new RegExp(`owasp\\.exceljsKnownVulnerabilities: measured=${baseline.owasp.knownExceljsVulnerabilitiesAtOrAboveThreshold + 1} baseline=${baseline.owasp.knownExceljsVulnerabilitiesAtOrAboveThreshold}`));
 });

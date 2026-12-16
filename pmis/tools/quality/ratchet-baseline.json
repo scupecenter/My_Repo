@@ -24,9 +24,9 @@
   },
   "owasp": {
     "failCvssAtOrAbove": 7,
-    "knownExceljsVulnerabilitiesAtOrAboveThreshold": 12,
+    "knownExceljsVulnerabilitiesAtOrAboveThreshold": 10,
     "minimumDependencies": 500,
-    "note": "exceljs 4.4.0 carries 12 known CVEs at CVSS >= 7 with no fixed release; the expanded exceljs guard is in carrier #4025. Any other package at CVSS >= 7, or more than 12 such exceljs findings (deduplicated by CVE), fails. The scan must also enumerate at least minimumDependencies dependencies across both apps, report an NVD data source, and carry zero analysis exceptions, so an empty or failed scan can never pass. When #4025 merges and exceljs leaves the tree, lower the exceljs allowance to 0 in the same pull request."
+    "note": "exceljs 4.4.0 carries 12 known CVEs with no fixed release, 10 of them at CVSS >= 7 as measured by the first real Dependency-Check scan (run 49790965819: 887 dependencies enumerated, exceljs 10 at CVSS >= 7 plus 2 below threshold); the expanded exceljs guard is in carrier #4025. Any other package at CVSS >= 7, or more than 10 such exceljs findings (deduplicated by CVE), fails. The scan must also enumerate at least minimumDependencies dependencies across both apps, report an NVD data source, and carry zero analysis exceptions, so an empty or failed scan can never pass. When #4025 merges and exceljs leaves the tree, lower the exceljs allowance to 0 in the same pull request."
   },
   "recorded": "2026-12-16",
   "sonar": {

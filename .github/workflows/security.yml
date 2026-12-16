@@ -160,11 +160,12 @@ jobs:
 
   # OWASP Dependency-Check (wired 2026-12-16; previously not in CI at all):
   # weekly, manual dispatch, and on pull requests labeled security-owasp.
-  # Gate: any dependency vulnerability at CVSS >= 7 fails, except the 12
-  # known exceljs 4.4.0 CVEs with no fixed release (expanded guard in
-  # carrier #4025); see pmis/tools/quality/ratchet-baseline.json.
+  # Gate: any dependency vulnerability at CVSS >= 7 fails, except the 10
+  # known exceljs 4.4.0 CVEs at CVSS >= 7 (12 known in total, no fixed
+  # release; expanded guard in carrier #4025); see
+  # pmis/tools/quality/ratchet-baseline.json.
   #
-  # The first wiring passed empty (dependencies=1, exceljs 0 of 12): it
+  # The first wiring passed empty (dependencies=1, exceljs 0 of its 10 CVSS >= 7 CVEs): it
   # scanned the two lockfiles without node_modules, so the Node Package
   # Analyzer enumerated nothing ("node_modules directory does not exist.
   # Please run npm install"), and the NVD API update died on 429 without an
