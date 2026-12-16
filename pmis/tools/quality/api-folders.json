@@ -1,5 +1,5 @@
 {
-  "description": "Every top-level folder under pmis/apps/api/src, described for the C4 model. A new folder must be added here (and to the C4 workspace.dsl) in the same pull request; check-architecture-docs.mjs fails otherwise. Measured 2026-12-16 on the quality-tools carrier merged with main dbd271d26c78: 123 folders (pmo-risk and pmo-predictive declared).",
+  "description": "Every top-level folder under pmis/apps/api/src, described for the C4 model. A new folder must be added here (and to the C4 workspace.dsl) in the same pull request; check-architecture-docs.mjs fails otherwise. Measured 2026-12-16 on the quality-tools carrier merged with main 275133388a55: 123 folders (pmo-risk and pmo-predictive declared).",
   "folders": [
     "acceptance",
     "access",
