@@ -40018,762 +40018,229 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/reports/advanced/settings": {
+    "/me/attendance/field-options": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
+        get: operations["getAttendanceFieldOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/attendance/clock-in-field": {
+        get?: never;
+        post: operations["attendanceClockInField"];
+    "/me/attendance/entries/{id}/field-link": {
+        post: operations["linkAttendanceField"];
+    "/admin/attendance/field-link/config": {
+        get: operations["getAttendanceFieldLinkConfig"];
+        put: operations["setAttendanceFieldLinkConfig"];
+    "/admin/attendance/distance-report": {
+        get: operations["getAttendanceDistanceReport"];
+    "/admin/attendance/distance-report.csv": {
+        get: operations["getAttendanceDistanceReportCsv"];
+    "/admin/attendance/field-dashboard": {
+        get: operations["getAttendanceFieldDashboard"];
+    "/admin/attendance/field-ask-draft": {
+        post: operations["attendanceFieldAskDraft"];
+    "/dashboard/ehs-ptw": {
         /**
+         * EHS / Permit to Work live card, active permits, stop-work, expiring certificates and PPE inspection due (0.15.4136)
+         * @description 0.15.4136 (ISDP-06). Read only, live figures, no hand-written numbers: the latest version of each
+         *     `permit_to_work`, `ehs_certificates` and `ppe_issues` record (a voided latest version counts for nothing),
+         *     counted inside the caller's scope only: `dashboard.view` regions intersected with each register's view
+         *     regions, passed to `ehs_ptw_dashboard`. Needs `dashboard.view` (403 `module_forbidden`); a register the
+         *     caller cannot view answers null figures for its part, never counts from outside the scope. `available` is
+         *     false when the caller can view none of the three registers. The card code `ehs_ptw` joins the dashboard
+         *     settings catalogue, so the card is shown, hidden and ordered per tab like every other card.
+         */
+        get: operations["getDashboardEhsPtw"];
+    "/dashboard/ehs-ptw/ai-draft/{record_id}": {
+         * AI/Ask draft summary of one Permit to Work, read only, never an approval (0.15.4136)
+         * @description 0.15.4136 (ISDP-06). The read-only draft source for AI/Ask: a summary of one Permit to Work (number, work
+         *     type, hazard level, status, validity and the safety checks) for a person to review. It writes nothing and
+         *     never approves; `draft` is always true and the note says so. Needs `permit_to_work.view` (403
+         *     `module_forbidden`); a permit outside the caller's `permit_to_work` regions, a voided permit or an unknown
+         *     id answers 404 `not_found`, like every row outside the caller's regions.
+        get: operations["getEhsPtwAiDraft"];
+    "/reports/advanced/settings": {
          * Advanced report settings (0.15.11710)
          * @description 0.15.11710. Calculated fields, comparison, packs, layout consistency and performance analytics settings, with the version for If-Match.
-         */
         get: operations["getReportAdvancedSettings"];
-        /**
          * Save advanced report settings (0.15.11710)
          * @description 0.15.11710. System Admin only, with a reason and If-Match; before/after audit.
-         */
         put: operations["saveReportAdvancedSettings"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/reports/ask-presence": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
          * Ask presence in Report Center, tables and reports (0.15.11720)
          * @description Visible only with the reports read permission and a membership scope, and never on an excluded surface. Wide screens get a fixed header (or navigation) entry with a contextual panel; mobile, Connect and field get a restricted bottom or navigation entry with a bottom panel. The answer carries placement, panel, entry, contextual, size and shortcut from the Ask settings.
-         */
         get: operations["getReportAskPresence"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/reports/board-pack/settings": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
          * Board pack settings (0.15.11619)
          * @description Enabled, max sections and the required decisions/exceptions switches. Off by default; while off the board pack is neither offered nor runnable.
-         */
         get: operations["getReportBoardPackSettings"];
-        /**
          * Save board pack settings (0.15.11619)
          * @description Save board pack settings (0.15.11619). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
-         */
         put: operations["putReportBoardPackSettings"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/reports/cache/invalidate": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
          * Invalidate materialized report snapshots (0.15.11710)
          * @description 0.15.11710. Settings editors only, with a reason and audit. One report when report_key is given, otherwise all snapshots.
-         */
         post: operations["invalidateReportCache"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/reports/catalogue": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
          * Admin report catalogue entries (0.15.11010)
          * @description 0.15.11010. The admin-added catalogue entries over the same report_key. New entries are off by default (enabled false) and appear in the ready catalogue only once an admin enables them.
-         */
         get: operations["getReportCatalogue"];
-        /**
          * Add or change an admin report catalogue entry (0.15.11010)
          * @description 0.15.11010. Settings admin only. The key must not shadow a built-in report; enabled defaults to false. A reason is required and the change is audited.
-         */
         put: operations["saveReportCatalogueEntry"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/reports/catalogue/{key}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
          * Remove an admin report catalogue entry (0.15.11010)
          * @description 0.15.11010. Settings admin only. The entry is hidden and disabled; a reason is required and the change is audited.
-         */
         delete: operations["removeReportCatalogueEntry"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/reports/custom": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
          * My and shared customized reports (0.15.11720)
          * @description My and shared customized reports (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
-         */
         get: operations["listCustomReports"];
-        /**
          * Create a draft or edit a definition, as a new version (0.15.11720)
          * @description Create a draft or edit a definition, as a new version (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
-         */
         put: operations["saveCustomReport"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/reports/custom/ask-draft": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
          * One Ask round over one report draft definition by reference and version (0.15.11720)
          * @description The first round creates one draft definition; later rounds send draft_id with expected_version and a columns/filters/grouping patch, and that same draft is saved as its next version and re-previewed, so table, chart and narrative move together. The question goes to the one shared Ask with the draft as context; while Ask is off there is no fallback engine. Nothing is published and no source data is written. Read previews, draft creates, edit_definition edits; publish and data permissions are separate.
-         */
         post: operations["askDraftCustomReport"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/reports/custom/drill": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
          * Drill down to the records composing a cited total or group (0.15.11720)
          * @description Drill down to the records composing a cited total or group (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
-         */
         post: operations["drillCustomReport"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/reports/custom/export": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
          * Export with a citations appendix (0.15.11720)
          * @description Export with a citations appendix (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
-         */
         post: operations["exportCustomReport"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/reports/custom/plan": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
          * Visible query plan before execution (0.15.11720)
          * @description Visible query plan before execution (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
-         */
         post: operations["planCustomReport"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/reports/custom/preview": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
          * Preview a customized report with plan, citations and QC (0.15.11720)
          * @description Preview a customized report with plan, citations and QC (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
-         */
         post: operations["previewCustomReport"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/reports/custom/settings": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
          * Customized Reports settings (0.15.11720)
          * @description Customized Reports settings (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
-         */
         get: operations["getReportCustomSettings"];
-        /**
          * Save Customized Reports settings (0.15.11720)
          * @description Save Customized Reports settings (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
-         */
         put: operations["putReportCustomSettings"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/reports/custom/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
          * Hide a customized report definition (0.15.11720)
          * @description Hide a customized report definition (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
-         */
         delete: operations["removeCustomReport"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/reports/custom/{id}/diff": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
          * Diff two definition versions (0.15.11720)
          * @description Diff two definition versions (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
-         */
         get: operations["diffCustomReportVersions"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/reports/custom/{id}/publish": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
          * Publish a report definition (not a data approval) (0.15.11720)
          * @description Publish a report definition (not a data approval) (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
-         */
         post: operations["publishCustomReport"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/reports/custom/{id}/rollback": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
          * Roll back to a version as a new version (0.15.11720)
          * @description Roll back to a version as a new version (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
-         */
         post: operations["rollbackCustomReport"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/reports/custom/{id}/schedule": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
          * Store a schedule definition for the existing schedule carriers (0.15.11720)
          * @description Store a schedule definition for the existing schedule carriers (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
-         */
         put: operations["scheduleCustomReport"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/reports/custom/{id}/snapshot": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
          * Freeze a snapshot with citations (0.15.11720)
          * @description Freeze a snapshot with citations (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
-         */
         post: operations["snapshotCustomReport"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/reports/custom/{id}/versions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
          * Definition versions (0.15.11720)
          * @description Definition versions (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
-         */
         get: operations["listCustomReportVersions"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/reports/data-changes": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
          * Data-change proposals (0.15.11720)
          * @description Data-change proposals (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
-         */
         get: operations["listReportDataChanges"];
-        put?: never;
-        /**
          * Propose a data change with diff and QC, no execution (0.15.11720)
          * @description Propose a data change with diff and QC, no execution (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
-         */
         post: operations["proposeReportDataChange"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/reports/data-changes/{id}/decide": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
          * Approve and execute, reject, or roll back a data change (0.15.11720)
          * @description Approve and execute, reject, or roll back a data change (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
-         */
         post: operations["decideReportDataChange"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/reports/designs": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
          * The saved designs of a report (0.15.10810)
          * @description 0.15.10810. The caller's own designs and the shared ones of other people. Options only, no figures. Unknown report key is 404.
-         */
         get: operations["listReportDesigns"];
-        /**
          * Save a report design (0.15.10810)
          * @description 0.15.10810. Creates a design or changes one of the caller's own (id). At most 30 per owner; options are validated by the run schema. A design of another person answers 404.
-         */
         put: operations["saveReportDesign"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/reports/designs/from-view": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
          * Create a report design from a saved view in one click
          * @description 0.15.10980 (migration 10980): additive, off by default in Settings; bilingual labels; central-notification intent only when the admin enables it.
-         */
         post: operations["createReportDesignFromView"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/reports/designs/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
          * Hide a saved report design (0.15.10810)
          * @description 0.15.10810. Only the owner hides a design; the row stays (removed_at). A design of another person answers 404.
-         */
         delete: operations["removeReportDesign"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/reports/packs": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
          * Custom report packs (0.15.11710)
          * @description 0.15.11710. The caller's own packs and the shared ones of other people. Section definitions only, no figures.
-         */
         get: operations["listReportPacks"];
-        /**
          * Save a custom report pack (0.15.11710)
          * @description 0.15.11710. Creates a pack or changes one of the caller's own. Off by default in the advanced settings.
-         */
         put: operations["saveReportPack"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/reports/packs/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
          * Hide a custom report pack (0.15.11710)
          * @description 0.15.11710. Only the owner hides a pack; the row stays.
-         */
         delete: operations["removeReportPack"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/reports/packs/{id}/run": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
          * Run a custom report pack (0.15.11710)
          * @description 0.15.11710. Every section in order, each report read under the caller's own access with its saved layout; a required section that cannot be read is named missing.
-         */
         post: operations["runReportPack"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/reports/performance": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
          * Report performance analytics (0.15.11710)
          * @description 0.15.11710. Settings editors only. Runs, duration, failures and slow/unused flags from counts-and-durations telemetry.
-         */
         get: operations["getReportPerformance"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/reports/pmi/assemble": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
          * Assemble an official PMI/PRINCE2 report from live data (0.15.12111)
          * @description Exception reports require tolerance and decision references; checkpoint/end-stage require a stage reference; sustainability is assembled from the one business case named by business_case_ref (ESG metrics with unit/source/factor and the ethics register aggregates computed server-side; manual metrics/counts are refused while sustainability_requires_business_case is on, declaration/supplier thresholds judged from the register). Initiation reflection carries the upcoming gate, committee decision refs and quorum (judged server-side) and benefit planned/actual with unit+source (deviation computed and flagged by threshold); acceptance carries criteria total/met and sign-off ref, handover the receiving owner and asset refs, benefits-realisation sourced planned/actual lines. The dedupe key identifies template+project+period+source versions; a duplicate is refused as complete.
-         */
         post: operations["assembleReportPmi"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/reports/pmi/settings": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
          * PMI/PRINCE2 reporting settings and official template catalogue (0.15.12111)
          * @description Off by default; no template is offered until enabled. Templates assemble from live ready-report runs, never a parallel source.
-         */
         get: operations["getReportPmiSettings"];
-        /**
          * Save PMI/PRINCE2 reporting settings (0.15.12111)
          * @description Save PMI/PRINCE2 reporting settings (0.15.12111). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
-         */
         put: operations["putReportPmiSettings"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/reports/quality": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
          * Per-run report quality history (0.15.11710)
          * @description 0.15.11710. Settings editors only. Average and worst quality score, alert runs and last alerts per report.
-         */
         get: operations["getReportQuality"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/reports/ready": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
          * The ready reports the caller may run (0.15.10810)
          * @description 0.15.10810. Groups and the reports whose register the caller can view in at least one region. `GET /reports/library` is the folder-and-tag organisation of the library, not this catalogue.
-         */
         get: operations["getReadyReports"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/reports/ready/{key}/compare": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
          * Compare two runs of a ready report (0.15.11710)
          * @description 0.15.11710. Runs the report twice under the caller's own grants and answers added, removed and changed rows with totals and group deltas.
-         */
         post: operations["compareReport"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/reports/ready/{key}/consistency-check": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
          * Cross-format consistency check (0.15.11710)
          * @description 0.15.11710. Runs the report once and proves screen, print, PDF, XLSX, CSV and schedule carry the same columns, totals, direction and numerals from one rendering model.
-         */
         post: operations["checkReportConsistency"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/reports/ready/{key}/run": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
          * Run a ready report (0.15.10810)
          * @description 0.15.10810. Reads through the register list service, so the caller's grants, regions and row rules apply; an enabled admin catalogue key runs exactly like a built-in. Unknown or disabled key is 404. `join` joins a second ready report that reads a register; the ranking cannot be joined. `definition_version` must be the real current definition version. PMO metrics and the board pack intersect `region_id` with the membership scope, and a cached snapshot is served only after current grants and regions are re-checked. The board pack run accepts `narratives` for its narrative slots and answers `board_pack` sections with missing required sections named.
-         */
         post: operations["runReport"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -44529,7 +43996,7 @@ export interface components {
          * @description Part key. Every register key used by `/registers` (including `dismantle`), plus the four non-register parts.
          * @enum {string}
          */
-        ExportPartKey: "procurement" | "contractors" | "gecol" | "hlc" | "permits_hse" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "dismantle" | "car_dispatcher" | "financial_advances" | "incidents" | "lessons_learned" | "invoices" | "deliverables" | "tools_equipment" | "sms_connectors" | "calendar_connectors" | "site_daily_reports" | "contract_boq" | "acceptance_tests" | "warranty_dlp" | "tenders" | "corrective_work_orders" | "sites" | "milestones" | "tasks" | "project_status" | "rf_design" | "acquisition";
+        ExportPartKey: "procurement" | "contractors" | "gecol" | "hlc" | "permits_hse" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "dismantle" | "car_dispatcher" | "financial_advances" | "incidents" | "lessons_learned" | "invoices" | "deliverables" | "tools_equipment" | "sms_connectors" | "calendar_connectors" | "site_daily_reports" | "contract_boq" | "acceptance_tests" | "warranty_dlp" | "tenders" | "corrective_work_orders" | "sites" | "milestones" | "tasks" | "project_status" | "rf_design" | "acquisition" | "permit_to_work" | "ehs_certificates" | "ppe_issues";
         ExportPart: {
             key: components["schemas"]["ExportPartKey"];
             label_en: string;
@@ -53729,7 +53196,7 @@ export interface components {
             };
         };
         /** @enum {string} */
-        RegisterKey: "procurement" | "contractors" | "gecol" | "hlc" | "permits_hse" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "dismantle" | "car_dispatcher" | "financial_advances" | "incidents" | "lessons_learned" | "invoices" | "deliverables" | "tools_equipment" | "sms_connectors" | "calendar_connectors" | "site_daily_reports" | "contract_boq" | "acceptance_tests" | "warranty_dlp" | "tenders" | "corrective_work_orders";
+        RegisterKey: "procurement" | "contractors" | "gecol" | "hlc" | "permits_hse" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "dismantle" | "car_dispatcher" | "financial_advances" | "incidents" | "lessons_learned" | "invoices" | "deliverables" | "tools_equipment" | "sms_connectors" | "calendar_connectors" | "site_daily_reports" | "contract_boq" | "acceptance_tests" | "warranty_dlp" | "tenders" | "corrective_work_orders" | "permit_to_work" | "ehs_certificates" | "ppe_issues";
         RegisterField: {
             code: string;
             label_en: string;
@@ -69446,6 +68913,113 @@ export interface components {
             narratives?: {
                 [key: string]: string;
             };
+        };
+        AttendanceFieldLinkConfig: {
+            enabled: boolean; require_task: boolean; require_site: boolean; require_ptw: boolean;
+            require_ehs_photo: boolean; require_contractor_team: boolean; require_team_count: boolean;
+            require_ptw_valid_on_punch_date: boolean; require_team_active: boolean;
+            max_team_count: number; link_window_days: number; offline_enabled: boolean;
+            notify_on_link: boolean; notify_out_of_range: boolean; auto_flag_out_of_range: boolean;
+            distance_report_enabled: boolean; ai_draft_enabled: boolean;
+        };
+        AttendanceFieldLinkConfigState: { version: number; field_link: components["schemas"]["AttendanceFieldLinkConfig"] };
+        AttendanceFieldLinkConfigInput: {
+            enabled?: boolean; require_task?: boolean; require_site?: boolean; require_ptw?: boolean;
+            require_ehs_photo?: boolean; require_contractor_team?: boolean; require_team_count?: boolean;
+            require_ptw_valid_on_punch_date?: boolean; require_team_active?: boolean;
+            max_team_count?: number; link_window_days?: number; offline_enabled?: boolean;
+            notify_on_link?: boolean; notify_out_of_range?: boolean; auto_flag_out_of_range?: boolean;
+            distance_report_enabled?: boolean; ai_draft_enabled?: boolean; reason: string;
+        };
+        AttendanceFieldLinkInput: {
+            task_id?: string; ptw_record_id?: string; team_record_id?: string; ehs_attachment_id?: string;
+            team_count?: number; team_member_user_ids?: string[]; client_action_id?: string;
+            source?: "online" | "offline" | "mobile";
+        };
+        AttendanceClockInFieldInput: {
+            site_id?: string; latitude: number; longitude: number; accuracy_m: number;
+            reason?: string; captured_at?: string; client_action_id?: string;
+            task_id?: string; ptw_record_id?: string; team_record_id?: string; ehs_attachment_id?: string;
+            team_count?: number; team_member_user_ids?: string[]; link_client_action_id?: string;
+            source?: "online" | "offline" | "mobile";
+        };
+        AttendanceFieldLink: { [key: string]: unknown };
+        AttendanceFieldOptions: {
+            enabled: boolean; field_link: components["schemas"]["AttendanceFieldLinkConfig"]; site_id: string;
+            tasks: { [key: string]: unknown }[]; permits_to_work: { [key: string]: unknown }[];
+            contractor_teams: { [key: string]: unknown }[];
+        };
+        AttendanceDistanceReport: {
+            from: string; to: string; totals: { [key: string]: unknown };
+            by_site: { [key: string]: unknown }[]; by_day: { [key: string]: unknown }[];
+            by_task: { [key: string]: unknown }[]; by_ptw: { [key: string]: unknown }[];
+            by_team: { [key: string]: unknown }[]; rows: { [key: string]: unknown }[];
+        };
+        AttendanceFieldDashboard: {
+            date: string; enabled: boolean; punches: number; linked: number; open: number;
+            out_of_range: number; avg_distance_m: number | null; team_people: number; ehs_photos: number;
+            permits_to_work: number; contractor_teams: number; tasks: number;
+        };
+        DashboardEhsPtw: {
+            /** @description False when the caller can view none of permit_to_work, ehs_certificates and ppe_issues. */
+            available: boolean;
+            /** @description The caller dashboard.view regions; null means every region. */
+            scope_regions: number[] | null;
+            /** @description Permits to Work by status in scope; null without permit_to_work.view. */
+            ptw_by_status: {
+                status: string;
+                count: number;
+            }[] | null;
+            /** @description Active permits; null without permit_to_work.view. */
+            ptw_active: number | null;
+            /** @description Permits under stop-work and not closed; null without permit_to_work.view. */
+            ptw_stop_work: number | null;
+            /** @description Approved, active or suspended permits past their validity; null without permit_to_work.view. */
+            ptw_expired_open: number | null;
+            /** @description Total permit extensions in scope; null without permit_to_work.view. */
+            ptw_extensions: number | null;
+            /** @description Approved or active permits whose validity ends within 7 days; null without permit_to_work.view. */
+            ptw_expiring_7d: number | null;
+            /** @description EHS certificates expiring within 30 days; null without ehs_certificates.view. */
+            certificates_expiring_30d: number | null;
+            /** @description Expired EHS certificates; null without ehs_certificates.view. */
+            certificates_expired: number | null;
+            /** @description Issued PPE whose inspection falls due within 30 days; null without ppe_issues.view. */
+            ppe_inspection_due_30d: number | null;
+        };
+        EhsPtwAiDraft: {
+            /**
+             * @description Always true: a draft for a person to review, never an approval.
+             * @enum {boolean}
+             */
+            draft: true;
+            /** @enum {string} */
+            register_key: "permit_to_work";
+            /** Format: uuid */
+            record_id: string;
+            ptw_no: string | null;
+            work_type: string | null;
+            hazard_level: string | null;
+            status: string | null;
+            /** Format: date */
+            valid_from: string | null;
+            /** Format: date */
+            valid_to: string | null;
+            hazards: string | null;
+            controls: string | null;
+            /** @description The named executor user id. */
+            executor: string | null;
+            extension_count: string | null;
+            checks: {
+                jsa_tra: string | null;
+                toolbox_talk: string | null;
+                ppe_verified: string | null;
+                certificates_verified: string | null;
+                rescue_plan: string | null;
+                loto: string | null;
+            };
+            /** @description States that a person reviews and approves and the draft never approves. */
+            note: string;
         };
     };
     responses: {
@@ -138667,53 +138241,72 @@ export interface operations {
             410: components["responses"]["Gone"];
         };
     };
-    askDraftCustomReport: {
+    getAttendanceFieldOptions: {
+        parameters: { query: { site_id: string }; header?: never; path?: never; cookie?: never };
+        requestBody: never;
+        responses: { 200: { headers: { [name: string]: unknown }; content: { "application/json": components["schemas"]["AttendanceFieldOptions"] } }; 401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"]; 422: components["responses"]["Unprocessable"] };
+    attendanceClockInField: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        requestBody: { content: { "application/json": components["schemas"]["AttendanceClockInFieldInput"] } };
+        responses: { 201: { headers: { [name: string]: unknown }; content: { "application/json": components["schemas"]["AttendanceEntry"] } }; 401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"]; 409: components["responses"]["Conflict"]; 422: components["responses"]["Unprocessable"] };
+    linkAttendanceField: {
+        parameters: { query?: never; header?: never; path: { id: string }; cookie?: never };
+        requestBody: { content: { "application/json": components["schemas"]["AttendanceFieldLinkInput"] } };
+        responses: { 201: { headers: { [name: string]: unknown }; content: { "application/json": components["schemas"]["AttendanceFieldLink"] } }; 401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"]; 409: components["responses"]["Conflict"]; 422: components["responses"]["Unprocessable"] };
+    getAttendanceFieldLinkConfig: {
+        responses: { 200: { headers: { [name: string]: unknown }; content: { "application/json": components["schemas"]["AttendanceFieldLinkConfigState"] } }; 401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"]; 422: components["responses"]["Unprocessable"] };
+    setAttendanceFieldLinkConfig: {
+        parameters: { query?: never; header: { "If-Match": string }; path?: never; cookie?: never };
+        requestBody: { content: { "application/json": components["schemas"]["AttendanceFieldLinkConfigInput"] } };
+    getAttendanceDistanceReport: {
+        parameters: { query: { from: string; to: string; site_id?: string }; header?: never; path?: never; cookie?: never };
+        responses: { 200: { headers: { [name: string]: unknown }; content: { "application/json": components["schemas"]["AttendanceDistanceReport"] } }; 401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"]; 422: components["responses"]["Unprocessable"] };
+    getAttendanceDistanceReportCsv: {
+        responses: { 200: { headers: { [name: string]: unknown }; content: { "text/csv": string } }; 401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"]; 422: components["responses"]["Unprocessable"] };
+    getAttendanceFieldDashboard: {
+        responses: { 200: { headers: { [name: string]: unknown }; content: { "application/json": components["schemas"]["AttendanceFieldDashboard"] } }; 401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"]; 422: components["responses"]["Unprocessable"] };
+    attendanceFieldAskDraft: {
+        requestBody: { content: { "application/json": { from: string; to: string } } };
+        responses: { 200: { headers: { [name: string]: unknown }; content: { "application/json": { [key: string]: unknown } } }; 401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"]; 422: components["responses"]["Unprocessable"] };
+    getDashboardEhsPtw: {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
+        requestBody?: never;
         responses: {
-            /** @description OK. */
+            /** @description The live EHS / Permit to Work figures in the caller's scope. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
+                    "application/json": components["schemas"]["DashboardEhsPtw"];
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-            /** @description The draft version moved since the last round. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    assembleReportPmi: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
+    getEhsPtwAiDraft: {
+            path: {
+                /** @description The Permit to Work record id. */
+                record_id: string;
+            /** @description The draft summary. */
+                    "application/json": components["schemas"]["EhsPtwAiDraft"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+    askDraftCustomReport: {
         requestBody: {
             content: {
                 "application/json": {
+                    [key: string]: unknown;
+            /** @description OK. */
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+            /** @description The draft version moved since the last round. */
+            409: {
+                content?: never;
+    assembleReportPmi: {
                     template_key: string;
                     project_ref: string;
                     period: string;
@@ -138723,46 +138316,22 @@ export interface operations {
                     region_id?: number;
                     narratives?: {
                         [key: string]: string;
-                    };
                     /**
                      * Format: uuid
                      * @description PMI-08 single source: the business case whose ESG metrics and ethics register are read server-side under the caller read permission; manual metrics/ethics counts are refused while sustainability_requires_business_case is on.
                      */
                     business_case_ref?: string;
                     metrics?: {
-                        [key: string]: unknown;
                     }[];
                     /** @description Refused for sustainability while sustainability_requires_business_case is on (manual_sustainability_aggregates_refused). */
                     ethics?: {
-                        [key: string]: unknown;
-                    };
                     initiation?: {
-                        [key: string]: unknown;
-                    };
                     acceptance?: {
-                        [key: string]: unknown;
-                    };
                     handover?: {
-                        [key: string]: unknown;
-                    };
                     benefits?: {
-                        [key: string]: unknown;
-                    }[];
                     governance?: {
-                        [key: string]: unknown;
-                    };
                     issued_keys?: string[];
-                };
-            };
-        };
-        responses: {
             /** @description Assembly with sections, lineage, missing required and problems. Sustainability carries metrics with unit/source/factor/classification/period and deviation against baseline/target, plus sustainability_summary (declaration rate and supplier coverage in percent, overdue/escalation-due, code version, by-category, declarations due list and acceptance/closure/benefits links from the same case). */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
                         template_key?: string;
                         complete?: boolean;
                         problems?: string[];
@@ -138774,7 +138343,6 @@ export interface operations {
                             source_ref?: string;
                             /** @description Percent, same unit as the owning carrier. */
                             declaration_rate?: number | null;
-                            /** @description Percent, same unit as the owning carrier. */
                             supplier_coverage?: number | null;
                             declarations_overdue?: number;
                             conflicts_undeclared?: number;
@@ -138788,794 +138356,68 @@ export interface operations {
                             };
                             links?: {
                                 [key: string]: unknown;
-                            };
                         } & {
-                            [key: string]: unknown;
                         }) | null;
                     } & {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
     checkReportConsistency: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
                 key: string;
-            };
-            cookie?: never;
-        };
         requestBody?: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
-        responses: {
             /** @description The consistency result. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            404: components["responses"]["NotFound"];
-        };
-    };
     compareReport: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                key: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
-        responses: {
             /** @description The comparison. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
     createReportDesignFromView: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
-        responses: {
             /** @description The result. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
     decideReportDataChange: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
                 id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
-        responses: {
-            /** @description OK. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
     diffCustomReportVersions: {
-        parameters: {
             query?: {
                 from?: number;
                 to?: number;
-            };
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
     drillCustomReport: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
-        responses: {
-            /** @description OK. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
     exportCustomReport: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
-        responses: {
-            /** @description OK. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
     getReadyReports: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
             /** @description The ready reports. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
                     "application/json": components["schemas"]["ReadyReportLibrary"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
     getReportAdvancedSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
             /** @description The settings. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
     getReportAskPresence: {
-        parameters: {
-            query?: {
                 surface?: string;
                 form_factor?: "wide" | "mobile" | "connect" | "field";
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
                     "application/json": components["schemas"]["ReportAskPresence"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
     getReportBoardPackSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
     getReportCatalogue: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
             /** @description The catalogue entries. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
                         items: components["schemas"]["ReportCatalogueEntry"][];
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
     getReportCustomSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
     getReportPerformance: {
-        parameters: {
-            query?: {
                 days?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
             /** @description The analytics. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
     getReportPmiSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
     getReportQuality: {
-        parameters: {
-            query?: {
-                days?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
             /** @description The quality history. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
     invalidateReportCache: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
-        responses: {
             /** @description The removed count. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
     listCustomReportVersions: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
     listCustomReports: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
     listReportDataChanges: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
     listReportDesigns: {
-        parameters: {
-            query?: {
                 report_key?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
             /** @description The designs. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
                     "application/json": components["schemas"]["ReportDesigns"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            404: components["responses"]["NotFound"];
-        };
-    };
     listReportPacks: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
             /** @description The packs. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
     planCustomReport: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
-        responses: {
-            /** @description OK. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
     previewCustomReport: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
-        responses: {
-            /** @description OK. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
                     "application/json": components["schemas"]["ReportCustomPreview"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
     proposeReportDataChange: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
-        responses: {
             /** @description Proposal. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
     publishCustomReport: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
-        responses: {
-            /** @description OK. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
     putReportBoardPackSettings: {
-        parameters: {
-            query?: never;
             header?: {
                 "If-Match"?: string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
-        responses: {
             /** @description Settings. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
     putReportCustomSettings: {
-        parameters: {
-            query?: never;
-            header?: {
-                "If-Match"?: string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
-        responses: {
-            /** @description Settings. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
     putReportPmiSettings: {
-        parameters: {
-            query?: never;
-            header?: {
-                "If-Match"?: string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
                     enabled: boolean;
                     templates_enabled: string[];
                     /** @enum {string} */
@@ -139594,408 +138436,35 @@ export interface operations {
                     benefit_deviation_threshold_pct?: number;
                     acceptance_requires_signoff?: boolean;
                     reason: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Settings. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
     removeCustomReport: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
             /** @description Hidden. */
             204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
     removeReportCatalogueEntry: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                key: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
                 "application/json": components["schemas"]["ReportReasonInput"];
-            };
-        };
-        responses: {
             /** @description Removed. */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
     removeReportDesign: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Hidden. */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            401: components["responses"]["Unauthorized"];
-            404: components["responses"]["NotFound"];
-        };
-    };
     removeReportPack: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Hidden. */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            401: components["responses"]["Unauthorized"];
-            404: components["responses"]["NotFound"];
-        };
-    };
     rollbackCustomReport: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
-        responses: {
-            /** @description OK. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
     runReport: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                key: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
                 "application/json": components["schemas"]["ReportRunInput"];
-            };
-        };
-        responses: {
-            /** @description The result. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
                     "application/json": components["schemas"]["ReportRun"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
     runReportPack: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
             /** @description The pack run. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            404: components["responses"]["NotFound"];
-        };
-    };
     saveCustomReport: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
-        responses: {
             /** @description Definition. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
     saveReportAdvancedSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
-        responses: {
-            /** @description The settings. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
     saveReportCatalogueEntry: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
                 "application/json": components["schemas"]["ReportCatalogueEntryInput"];
-            };
-        };
-        responses: {
             /** @description The saved entry. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
                     "application/json": components["schemas"]["ReportCatalogueEntry"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
     saveReportDesign: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
                 "application/json": components["schemas"]["ReportDesignInput"];
-            };
-        };
-        responses: {
             /** @description The design. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
                     "application/json": components["schemas"]["ReportDesign"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
     saveReportPack: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
-        responses: {
             /** @description The pack. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
     scheduleCustomReport: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
-        responses: {
-            /** @description OK. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
     snapshotCustomReport: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
         };
     };
 }

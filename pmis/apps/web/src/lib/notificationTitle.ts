@@ -101,7 +101,12 @@ const EXACT: Record<string, string> = {
   "Allocation released": "t_allocation_released",
   "Allocation cancelled": "t_allocation_cancelled",
   "Allocation resolved": "t_allocation_resolved",
-  "External channel": "t_external_channel"
+  "External channel": "t_external_channel",
+  "Your Permit to Work is": "t_your_permit_to_work_is",
+  "A Permit to Work is": "t_a_permit_to_work_is",
+  "Your Permit to Work was extended": "t_your_permit_to_work_was_extended",
+  "A Permit to Work was extended": "t_a_permit_to_work_was_extended",
+  "Stop work on a Permit to Work": "t_stop_work_on_a_permit_to_work"
 };
 
 const PATTERNS: [RegExp, string][] = [
