@@ -3,8 +3,8 @@
 --       041:54) but nothing read them, so the seeds misled. v_purchase_requests (018:1269, replaced by 041:568-585) is the live
 --       purchase-request logic; this wires the view to the keys: the gecol and hlc branches each count only while that register's
 --       rules.counts_as_purchase_request is true. Seeded state: gecol true (branch unchanged), hlc false + purchase_request_in
---       "procurement" (041:54) - so the legacy-HLC branch, which listed HLC requests until the site had a scope-HLC procurement
---       order, drops out: HLC purchase requests live in procurement per the seeded rule. The keys now govern, so flipping them in
+--       "procurement" (041:54) - so the legacy `hlc` branch, which listed `hlc` register requests until the site had a scope-'HLC' procurement
+--       order, drops out: `hlc` register purchase requests live in procurement per the seeded rule. The keys now govern, so flipping them in
 --       SQL changes the view without a migration.
 -- G-C5: daily_plan rules matrix_only / l1 / l2 (148:114) are descriptive metadata with zero readers anywhere (grep apps/api,
 --       apps/web, db/sql; master_export on the same row IS read, 075:153, and stays). Truly dead, so removed.
@@ -27,7 +27,7 @@ CREATE OR REPLACE VIEW v_purchase_requests WITH (security_invoker = true) AS
   WHERE (h.request_no IS NOT NULL OR h.request_date IS NOT NULL)
     AND NOT EXISTS (SELECT 1 FROM procurement_records p WHERE p.site_id = h.site_id AND p.scope = 'HLC')
     AND coalesce((SELECT (d.rules ->> 'counts_as_purchase_request')::boolean FROM register_definitions d WHERE d.register_key = 'hlc'), false);
-COMMENT ON VIEW v_purchase_requests IS 'Q56: Procurement PRs, plus the GECOL or HLC request where the register rules counts_as_purchase_request say it counts (G-C3, 4202).';
+COMMENT ON VIEW v_purchase_requests IS 'Q56: Procurement PRs, plus the `gecol` or `hlc` register request where the register rules counts_as_purchase_request say it counts (G-C3, 4202).';
 
 -- G-C5: drop the three dead keys; master_export and every live key stay.
 UPDATE register_definitions

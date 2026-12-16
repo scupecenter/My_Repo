@@ -2,6 +2,7 @@ import { Camera, Check, Download, FileUp, Pencil, Plus, Trash2, Undo2 } from 'lu
 import { EntityRelatedButton } from './EntityRelated';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { ApiError } from '@/api/client';
 import { downloadDocument } from '@/api/documents';
 import { useDecideEvidence, useRaiseSnag, useSiteSnags, useSnagOp, useSnagPhoto, useSnagSeverities, useSnagTypes, useWithdrawSnagPhoto, type Snag } from '@/api/qc';
@@ -13,14 +14,17 @@ import { RecordVideo } from './RecordVideo';
 import { RejectDialog } from './RejectDialog';
 import { useTablePrefs } from './TableKit';
 import { displayAttrs, ExportCsvButton, SearchBox, TableCount, TableToolbar } from './TableStandard';
+import { LabelPicker } from './LabelPicker';
 import { useToast } from './Toast';
+import { VoiceNotes } from './VoiceNotes';
+import { LoadingSkeleton } from './States';
 
 const STATE_TONE: Record<string, string> = { open: 'bg-lateBg text-lateInk', fix_submitted: 'bg-openBg text-openInk', in_review: 'bg-waitBg text-waitInk', closed: 'bg-doneBg text-doneInk', cancelled: 'bg-lockBg text-lockInk' };
 const MB = 1024 * 1024;
 const SNAG_DEFS = [{ id: 'snag', w: 400 }];
 
 /** The words of a refused photo: the EXIF date before the raise, the format, the size, or the server's message. */
-export function snagError(t: (k: string, o?: Record<string, unknown>) => string, e: unknown): string {
+export function snagError(t: TFunction<'translation', undefined>, e: unknown): string {
   if (e instanceof ApiError) {
     const p = e.problem as unknown as { reason?: string; max_size_mb?: number; allowed?: string[]; errors?: { code: string }[] };
     if (e.code === 'file_rejected' && p.reason === 'before_snag_raised') return t('snags.err.before_raised');
@@ -30,7 +34,7 @@ export function snagError(t: (k: string, o?: Record<string, unknown>) => string,
     const first = p.errors?.[0]?.code;
     if (e.code === 'validation_failed' && first && ['min_count', 'shot_type_missing', 'unknown_shot_type'].includes(first)) return t(`snags.err.${first}`);
   }
-  return taskErrorMessage(t as never, e) || t('snags.err.failed');
+  return taskErrorMessage(t, e) || t('snags.err.failed');
 }
 
 function SnagCard({ snag, siteId, highlight }: { snag: Snag; siteId: string; highlight?: boolean }) {
@@ -73,6 +77,7 @@ function SnagCard({ snag, siteId, highlight }: { snag: Snag; siteId: string; hig
         {snag.severity_missing && <span className="chip bg-waitBg text-waitInk text-xs" data-testid={`snag-severity-missing-${snag.id}`}>{t('snags.severity_missing')}</span>}
         {snag.register_record && <span className="chip bg-card2 text-xs" data-testid={`snag-record-${snag.id}`}>{t('snags.from_record', { code: snag.register_record.record_code ?? '' })}</span>}
         {snag.self_approval && <span className="chip bg-waitBg text-waitInk text-xs" data-testid={`snag-self-${snag.id}`}>{t('drawer.self_approval')}</span>}
+        <LabelPicker kind="snag" refId={snag.id} />
         <span className={`chip ms-auto ${STATE_TONE[snag.state] ?? ''}`} data-testid={`snag-state-${snag.id}`}>{t(`snagState.${snag.state}`)}</span>
       </div>
       {snag.description && <p className="mt-1 text-sm text-mute">{snag.description}</p>}
@@ -96,16 +101,17 @@ function SnagCard({ snag, siteId, highlight }: { snag: Snag; siteId: string; hig
             <button type="button" className="text-link hover:underline" onClick={() => void downloadDocument(p.file_id)}><Download size={12} className="me-1 inline" />{p.shot_type ?? t('snags.photo')}</button>
             {p.unknown_capture_date && <span className="chip bg-waitBg text-waitInk" data-testid={`snag-photo-unknown-${p.id}`}>{t('docs.unknown_capture')}</span>}
             {p.captured_at && <span className="text-xs text-mute">{t('docs.captured', { date: p.captured_at.slice(0, 10) })}</span>}
+            {p.geofence_ok === false && <span className="chip bg-waitBg text-waitInk" title={t('snags.outside_geofence_hint', { radius: p.geofence_radius_m ?? 300 })} data-testid={`snag-photo-outside-${p.id}`}>{t('snags.outside_geofence', { m: Math.round(p.distance_m ?? 0) })}</span>}
             {p.status === 'rejected' && <span className="chip bg-lateBg text-lateInk" data-testid={`snag-photo-rejected-${p.id}`}>{t('slotStatus.rejected')}{p.reject_reason ? `: ${p.reject_reason}` : ''}</span>}
             {p.status === 'pending_evidence' && <span className="chip bg-waitBg text-waitInk" data-testid={`snag-photo-pending-${p.id}`}>{t('snags.pending_evidence')}</span>}
             {p.status === 'pending_evidence' && can('decide_evidence') && (
               <>
-                <button type="button" className="btn px-1 py-0.5 text-xs" data-testid={`snag-evidence-accept-${p.id}`} disabled={busy} onClick={() => setDeciding({ photoId: p.id, decision: 'accept' })}>{t('snags.evidence_accept')}</button>
-                <button type="button" className="btn btn-danger px-1 py-0.5 text-xs" data-testid={`snag-evidence-reject-${p.id}`} disabled={busy} onClick={() => setDeciding({ photoId: p.id, decision: 'reject' })}>{t('snags.evidence_reject')}</button>
+                <button type="button" className="btn min-h-6 min-w-6 px-2 py-1 text-xs" data-testid={`snag-evidence-accept-${p.id}`} disabled={busy} onClick={() => setDeciding({ photoId: p.id, decision: 'accept' })}>{t('snags.evidence_accept')}</button>
+                <button type="button" className="btn btn-danger min-h-6 min-w-6 px-2 py-1 text-xs" data-testid={`snag-evidence-reject-${p.id}`} disabled={busy} onClick={() => setDeciding({ photoId: p.id, decision: 'reject' })}>{t('snags.evidence_reject')}</button>
               </>
             )}
             {can('upload') && p.status !== 'rejected' && (
-              <button type="button" className="btn ms-auto px-1 py-0.5 text-xs" aria-label={t('docs.withdraw')} data-testid={`snag-photo-withdraw-${p.id}`} disabled={busy}
+              <button type="button" className="btn ms-auto min-h-6 min-w-6 px-2 py-1 text-xs" aria-label={t('docs.withdraw')} data-testid={`snag-photo-withdraw-${p.id}`} disabled={busy}
                 onClick={() => del.mutate({ snag, photoId: p.id }, { onError: (e) => toast(snagError(t, e), 'err') })}><Trash2 size={12} /></button>
             )}
           </li>
@@ -144,6 +150,7 @@ function SnagCard({ snag, siteId, highlight }: { snag: Snag; siteId: string; hig
         {can('submit') && <button className="btn btn-primary ms-auto" data-testid={`snag-submit-${snag.id}`} disabled={busy} onClick={() => run('submit')}><Check size={14} />{t('snags.submit')}</button>}
         {can('approve') && <button className="btn btn-primary ms-auto" data-testid={`snag-approve-${snag.id}`} disabled={busy} onClick={() => run('approve')}><Check size={14} />{t('snags.approve')}</button>}
       </div>
+      <VoiceNotes targetType="snag" targetId={snag.id} />
 
       <div className="mt-2"><EntityRelatedButton kind="snag" id={snag.id} testid={`snag-related-${snag.id}`} /></div>
 
@@ -236,7 +243,7 @@ export function SiteSnags({ siteId, highlightId }: { siteId: string; highlightId
           rows={() => items.map((s) => [s.title, s.scope, t(`snagState.${s.state}`), s.severity ?? ''])} />} />
       <p className="text-sm text-mute" data-testid="snag-open-count">{t('snags.open_count', { count: q.data?.open_count ?? 0 })}</p>
       {raising && <RaiseForm siteId={siteId} onDone={() => setRaising(false)} />}
-      {q.isLoading ? <p className="text-mute">{t('common.loading')}</p>
+      {q.isLoading ? <LoadingSkeleton rows={3} />
         : q.isError ? <p role="alert" className="text-lateInk" data-testid="snags-error">{t('snags.load_failed')}</p>
           : (
             <ul className="space-y-2" data-testid="snag-list" {...displayAttrs(tbl.display)}>

@@ -66,7 +66,7 @@ describe('company score history API', () => {
     expect(m.status).toBe(200);
     expect(m.body.items.some((r: { party_id: string }) => r.party_id === id)).toBe(true);
     expect((await api.call('get', '/reports/company-score/history?period=bad')).status).toBe(400);
-    await expect(db.query(`SET ROLE pmis_app; UPDATE company_score_history SET total = 1`)).rejects.toThrow();
+    await expect(db.query(`SET ROLE sham_app; UPDATE company_score_history SET total = 1`)).rejects.toThrow();
     await db.query('RESET ROLE');
     const au = await db.query(`SELECT count(*)::int AS n FROM audit_log WHERE action = 'company_score_freeze'`);
     expect(au.rows[0].n).toBeGreaterThanOrEqual(1);
