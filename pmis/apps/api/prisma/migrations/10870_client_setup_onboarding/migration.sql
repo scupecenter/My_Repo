@@ -1038,30 +1038,16 @@ BEGIN
   END IF;
 END $$;
 
--- Register the two kinds in the notification catalogue (governed types), wrapping the catalogue that exists.
+-- Register the two kinds in the notification catalogue by patching notif_catalogue() in place
+-- (the 9885 pattern): the VALUES shape and its ) AS t(ord, ...) anchor stay intact for the later
+-- catalogue patchers (9623, 12225 and the 9xxx kinds), which run after this migration in a fresh
+-- install. Ord 900/901 keep the Client Setup kinds after every existing kind.
 DO $$
+DECLARE def text; anchor text := E'\n  ) AS t(ord, code, category, label_en, label_ar, kind, recipients, admins_only, mandatory, immediate, email)';
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'notif_catalogue_base_10870' AND pronamespace = 'public'::regnamespace) THEN
-    ALTER FUNCTION public.notif_catalogue() RENAME TO notif_catalogue_base_10870;
+  def := pg_get_functiondef('public.notif_catalogue()'::regprocedure);
+  IF position('''client_setup_import_complete''' IN def) = 0 THEN
+    IF position(anchor IN def) = 0 THEN RAISE EXCEPTION '10870: notif_catalogue(): the end of the type list was not found'; END IF;
+    EXECUTE replace(def, anchor, E',\n    (900, ''client_setup_import_complete'', ''system'', ''Client data import complete'', ''اكتمل استيراد بيانات العميل'', ''client_setup_import'', ARRAY[''system_admins''], true, false, false, false),\n    (901, ''client_setup_checklist_overdue'', ''system'', ''Client setup step overdue'', ''تأخرت خطوة في إعداد العميل'', ''client_setup_checklist_overdue'', ARRAY[''affected_user''], false, false, false, false)' || anchor);
   END IF;
-END $$;
-CREATE OR REPLACE FUNCTION public.notif_catalogue() RETURNS jsonb
-LANGUAGE sql IMMUTABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  SELECT public.notif_catalogue_base_10870() || jsonb_build_array(
-    jsonb_build_object(
-      'code', 'client_setup_import_complete', 'category', 'system', 'label_en', 'Client data import complete',
-      'label_ar', 'اكتمل استيراد بيانات العميل', 'kind', 'client_setup_import', 'default_recipients', '["system_admins"]'::jsonb,
-      'eligible_roles', '"all"'::jsonb, 'system_admins_only', true, 'mandatory', false, 'immediate', false,
-      'default_channels', jsonb_build_object('in_app', true, 'email', false)),
-    jsonb_build_object(
-      'code', 'client_setup_checklist_overdue', 'category', 'system', 'label_en', 'Client setup step overdue',
-      'label_ar', 'تأخرت خطوة في إعداد العميل', 'kind', 'client_setup_checklist_overdue', 'default_recipients', '["affected_user"]'::jsonb,
-      'eligible_roles', '"all"'::jsonb, 'system_admins_only', false, 'mandatory', false, 'immediate', false,
-      'default_channels', jsonb_build_object('in_app', true, 'email', false)))
-$$;
-DO $$
-BEGIN
-  EXECUTE 'ALTER FUNCTION public.notif_catalogue() OWNER TO pmis_definer';
-  EXECUTE 'REVOKE ALL ON FUNCTION public.notif_catalogue() FROM PUBLIC';
-  EXECUTE 'GRANT EXECUTE ON FUNCTION public.notif_catalogue() TO pmis_definer';
 END $$;
