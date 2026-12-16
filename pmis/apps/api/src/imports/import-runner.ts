@@ -3,7 +3,7 @@ import { Prisma } from '../generated/prisma/client';
 import { ExcelGatewayError, loadExcelWorkbook, type ExcelCell, type ExcelWorkbook } from '../excel/excel-gateway';
 import type { SyslogService } from '../auth/syslog.service';
 import { problems, ProblemException } from '../common/problem';
-import type { DbService } from '../db/db.service';
+import type { Tx } from '../db/tx';
 import { DATA_SHEET, TPL_SHEET } from '../common/template-sheets';
 import { importMaxRows, type UploadedFile } from './upload.interceptor';
 import { verifyTemplateIdentity } from './excel-identity';
@@ -61,11 +61,16 @@ export interface ImportProfile<Row, Out, Ctx = undefined> {
   undo?: (out: Out, ctx: Ctx) => Promise<void>;
 }
 
-export interface ImportRunDeps { db: Pick<DbService, 'tx'>; syslog: Pick<SyslogService, 'write'> }
+export interface ImportRunDeps { db: { tx: Tx }; syslog: Pick<SyslogService, 'write'> }
 export interface ImportRunInput<Ctx> { file: UploadedFile | undefined; userId: string; requestId: string | undefined; ctx: Ctx }
 export interface ImportRunResult<Out> { out: Out; templateId: string; version: number; fileName: string; counts: { rows: number; create: number; update: number; unchanged: number } }
 
-const cellText = (cell: ExcelCell, dates: boolean): string => {
+export const cellText = (cell: ExcelCell, dates: boolean): string => {
+  const v = cell.value;
+  // A formula or error cell reads as empty: its cached value is never used (EXCEL-ROOT-03), so a
+  // profile row carrying one is refused by its own validation, never applied from the cache.
+  if (v !== null && typeof v === 'object' && !(v instanceof Date) && ('formula' in v || 'sharedFormula' in v || 'error' in v)) {
+    return '';
   }
   if (dates && v instanceof Date) return v.toISOString().slice(0, 10);
   return (cell.text ?? '').toString().trim();
@@ -227,7 +232,7 @@ export async function runTemplateImport<Row, Out, Ctx = undefined>(deps: ImportR
  * a profile's apply still runs through the door that enforced the caller's rights before.
  */
 type ImportSourceKind = 'template' | 'file' | 'staging' | 'inbox' | 'paste';
-type ImportRowAction = 'create' | 'update' | 'skip' | 'unchanged' | 'error';
+export type ImportRowAction = 'create' | 'update' | 'skip' | 'unchanged' | 'error';
 
 export interface ImportProfileDescriptor {
   /** Stable registry key, for example `holidays`. */

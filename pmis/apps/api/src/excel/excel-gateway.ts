@@ -162,9 +162,9 @@ export async function authorizeExcelSurface(
   return found;
 }
 
-/** The audit port: the request transaction of DbService, whose `log_audit_write` door is the one audit writer. */
+/** The audit port: the platform door service, whose `log_audit_write` call is the one audit writer. */
 export interface ExcelAuditPort {
-  tx: { $queryRaw<T>(query: Prisma.Sql): Promise<T> };
+  auditWrite(action: string, entity: string, meta: Record<string, unknown>): Promise<void>;
 }
 
 /**
@@ -188,9 +188,7 @@ export async function auditExcelSurface(
     meta.size_bytes = buffer.length;
     meta.sha256 = createHash('sha256').update(buffer).digest('hex');
   }
-  await db.tx.$queryRaw(
-    Prisma.sql`SELECT log_audit_write(${`excel.${found.id}.${outcome}`}::text, ${'excel_workbook'}::text, NULL, NULL, ${JSON.stringify(meta)}::jsonb, NULL)`,
-  );
+  await db.auditWrite(`excel.${found.id}.${outcome}`, 'excel_workbook', meta);
   return true;
 }
 

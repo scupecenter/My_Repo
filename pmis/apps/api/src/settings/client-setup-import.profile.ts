@@ -1,6 +1,5 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
-import type { Tx } from '../db/tx';
 import { IMPORT_PROFILES, ImportProfileRegistry, type ImportRowAction, type StagedRow, type StagingImportProfile } from '../imports/import-runner';
 import { exportCsvCell } from '../exports/kinds';
 
@@ -30,21 +29,21 @@ export interface ClientSetupPreviewInput {
 }
 
 export function clientSetupImportProfile(
-  db: { tx: Tx },
+  door: { doorJ<T>(sql: Prisma.Sql): Promise<T> },
   input: ClientSetupPreviewInput,
   applyCtx: { version?: number | null; reason?: string | null } = {},
 ): StagingImportProfile<{ row_no: number; values: Record<string, string> }, ClientSetupRunJson> {
   return {
     descriptor: IMPORT_PROFILES.find((p) => p.key === 'client_setup_migration')!,
     preview: async (rows) => {
-      const r = await db.tx.$queryRaw<{ j: ClientSetupRunJson }[]>(Prisma.sql`
+      const j = await door.doorJ<ClientSetupRunJson>(Prisma.sql`
         SELECT client_setup_preview_run(${input.entity}::text, ${input.source_name}::text, ${input.file_name}::text, ${input.format}::text,
           ${JSON.stringify(input.mapping)}::jsonb, ${JSON.stringify(rows)}::jsonb, ${input.reason}::text) AS j`);
-      const run = r[0]!.j;
+      const run = j;
       // Read the staged rows back in full so the runner counts every row, not only the first page of the DTO.
-      const full = await db.tx.$queryRaw<{ j: ClientSetupRunJson }[]>(Prisma.sql`
+      const fullJ = await door.doorJ<ClientSetupRunJson>(Prisma.sql`
         SELECT client_setup_run_json(${run.id}::uuid, ${Math.max(input.max_rows, rows.length)}::int, 0, NULL) AS j`);
-      const staged: StagedRow<{ row_no: number; values: Record<string, string> }>[] = (full[0]!.j.rows ?? []).map((row) => ({
+      const staged: StagedRow<{ row_no: number; values: Record<string, string> }>[] = (fullJ.rows ?? []).map((row) => ({
         row_no: row.row_no,
         action: (['create', 'update', 'skip', 'unchanged', 'error'].includes(row.action) ? row.action : 'error') as ImportRowAction,
         row: rows.find((x) => x.row_no === row.row_no) ?? { row_no: row.row_no, values: {} },
@@ -53,25 +52,25 @@ export function clientSetupImportProfile(
       return { run, staged };
     },
     apply: async (run) => {
-      const r = await db.tx.$queryRaw<{ j: ClientSetupRunJson }[]>(Prisma.sql`
+      const j = await door.doorJ<ClientSetupRunJson>(Prisma.sql`
         SELECT client_setup_apply_run(${run.id}::uuid, ${(applyCtx.version === undefined ? run.version : applyCtx.version)}::int, ${applyCtx.reason ?? null}::text) AS j`);
-      Object.assign(run, r[0]!.j);
-      const counts = (r[0]!.j.counts ?? {}) as Record<string, number>;
+      Object.assign(run, j);
+      const counts = (j.counts ?? {}) as Record<string, number>;
       return { applied: Number(counts['applied'] ?? 0), failed: Number(counts['error'] ?? 0) };
     },
     report: async (run) => {
-      const r = await db.tx.$queryRaw<{ j: { row_no: number; source_key: string | null; action: string; status: string; errors: unknown; target_id: string | null }[] }[]>(
+      const rows = await door.doorJ<{ row_no: number; source_key: string | null; action: string; status: string; errors: unknown; target_id: string | null }>(
         Prisma.sql`SELECT client_setup_report_rows(${run.id}::uuid) AS j`);
       const lines = ['row_no,source_key,action,status,errors,target_id'];
-      for (const row of r[0]!.j) {
+      for (const row of rows) {
         lines.push([row.row_no, row.source_key, row.action, row.status, JSON.stringify(row.errors ?? []), row.target_id].map(exportCsvCell).join(','));
       }
       return { name: `client-import-${run.id}.csv`, body: `${lines.join('\r\n')}\r\n` };
     },
     undo: async (run) => {
-      const r = await db.tx.$queryRaw<{ j: ClientSetupRunJson }[]>(Prisma.sql`
+      const j = await door.doorJ<ClientSetupRunJson>(Prisma.sql`
         SELECT client_setup_undo_run(${run.id}::uuid, ${applyCtx.reason ?? null}::text) AS j`);
-      Object.assign(run, r[0]!.j);
+      Object.assign(run, j);
     },
   };
 }

@@ -21,6 +21,7 @@ import { TPL_SHEET } from '../common/template-sheets';
 import type { UploadedFile } from '../imports/upload.interceptor';
 import { extractGuardedWorkbook } from '../imports/import-runner';
 import { OoxmlWorkbook, SheetCell, masterHeaders } from './ooxml-reader';
+import { readFreeLayout } from './free-layout';
 import { RegisterSheets, RegisterTemplate, loadRegisterMaps, withHeaderAliases, readRegisterSheets, registerSheetNames } from './register-sheets';
 import { limit } from '../common/ops-limits';
 
@@ -146,7 +147,7 @@ export class MasterImportService extends DoorService {
     if (!wb.sheetNames.includes('Master')) {
       // DI-6 free-layout reader: name the tables this file actually holds, so
       // the refusal tells the sender what was found instead of a bare no.
-      const free = readFreeLayout(file.originalname, file.buffer);
+      const free = await readFreeLayout(file.originalname, file.buffer);
       const found = free.ok
         ? free.sheets.flatMap((s) => s.tables.map((tb) => `${s.name} row ${tb.header_row} (${tb.columns.length} columns, ${tb.rows.length} rows)`))
         : [];

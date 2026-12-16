@@ -15,6 +15,7 @@ import { Query, isCalendarDate, oneParam } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { AccessService } from '../access/access.service';
 import { DbService } from '../db/db.service';
+import { DbDoorService } from '../platform/db-door';
 import { StorageService, newObjectKey } from '../documents/storage.service';
 import { attachmentHeader } from '../documents/naming';
 import { FilterCatalogService } from '../views/filter-catalog.service';
@@ -186,6 +187,7 @@ export class LogsService {
 
   constructor(
     private readonly db: DbService,
+    private readonly door: DbDoorService,
     private readonly stepUp: StepUpService,
     private readonly access: AccessService,
     private readonly sessions: SessionService,
@@ -709,7 +711,7 @@ export class LogsService {
       users: rep.users.map((u) => ({ user: u.user, actions: u.actions, field_changes: u.field_changes, approvals: u.approvals })),
       modules: j.modules, exports: j.exports, exceptions: j.exceptions, exportsTruncated: j.exports_truncated, exceptionsTruncated: j.exceptions_truncated, people,
     });
-    await auditExcelSurface(this.db, 'activity-workbook', 'produced', { month }, body);
+    await auditExcelSurface(this.door, 'activity-workbook', 'produced', { month }, body);
     return { filename: `PMIS_ActivityReport_${month}.xlsx`, body };
   }
 

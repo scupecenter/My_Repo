@@ -512,9 +512,6 @@ import { StaffRegistryController } from './staff-registry/staff-registry.control
 import { StaffRegistryService } from './staff-registry/staff-registry.service';
 import { DuplicateRowsSettingsController } from './settings/duplicate-rows-settings.controller';
 import { DuplicateRowsSettingsService } from './settings/duplicate-rows-settings.service';
-import { ClientSetupOnboardingController } from './settings/client-setup-onboarding.controller'; // 0.15.10870 (own line)
-import { ClientSetupOnboardingService } from './settings/client-setup-onboarding.service'; // 0.15.10870 (own line)
-import { ClientSetupImportProfileRegistration } from './settings/client-setup-import.profile'; // 0.15.10900 engine G
 import { EntityLocksController } from './entity-locks/entity-locks.controller';
 import { EntityLocksService } from './entity-locks/entity-locks.service';
 
@@ -619,7 +616,6 @@ GuestAccessController,
       Perf57MeasureController, // PERF-05/PERF-07 measurement at scale + N+1 limits
       SettingsCoverageController, // Report2 F5/F6/F7 coverage UI (SQL doors #3420)
       DuplicateRowsSettingsController,
-      ClientSetupOnboardingController, // 0.15.10870 (own line)
       ScenarioSettingsController, SiteApplicabilityController, // P1 (0052)
       PmoDemandSettingsController, PmoDemandsController, PmoFundingScenariosController, // PMO-02 (9612)
       PmoBusinessCaseSettingsController, PmoBusinessCasesController, Pmo14Controller, // business case/economics/PIR (11624)
@@ -737,7 +733,6 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       MeetingCarryService, // 0.15.6021 (own line)
       PasskeyService, // S4
       DuplicateRowsSettingsService,
-      ClientSetupOnboardingService, ClientSetupImportProfileRegistration, // 0.15.10870 (own line) // 0.15.10900
       TemplateNoticeSettingsService,
       ScenarioService, // P1 (0052)
       PmoDemandService, // PMO-02 (9612)

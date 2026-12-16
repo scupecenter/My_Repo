@@ -148,11 +148,8 @@ describe('excel gateway relations (item 9)', () => {
   it('audits through the one audit door, honouring the settings switches, without content', async () => {
     const rows: string[] = [];
     const db = {
-      tx: {
-        $queryRaw: async <T>(query: { strings: readonly string[]; values: unknown[] }): Promise<T> => {
-          rows.push(JSON.stringify(query.values));
-          return [] as T;
-        },
+      auditWrite: async (action: string, entity: string, meta: Record<string, unknown>): Promise<void> => {
+        rows.push(JSON.stringify([action, entity, meta]));
       },
     };
     const buffer = Buffer.from('workbook-bytes');

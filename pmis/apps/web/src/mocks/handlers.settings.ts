@@ -2374,7 +2374,7 @@ export const settingsHandlers = [
     const errs: { path: string; code: string }[] = [];
     if (typeof b.reason !== 'string' || b.reason.trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     if (errs.length) return fields(...errs);
-    const { reason: _reason, ...value } = b;
+    const value = { ...b }; delete value.reason;
     Object.assign(EXCEL_SEC, value, { version: EXCEL_SEC.version + 1, updated_at: new Date().toISOString() });
     const j = excelSecView();
     return HttpResponse.json(j, tag(j.version));
