@@ -2,8 +2,10 @@
 # GSDN Workspace: interactive installer and upgrader for Ubuntu 22.04 / 24.04.
 #
 # Installs what the repository can run today (see HANDOVER.md §2 and ADR 0012):
+
 #   - PostgreSQL 16 with the Sham PMIS database, the sham_app role and every migration not applied yet
 #   - the API (apps/api, NestJS) as the systemd service sham-api: local sign-in, users and groups
+
 #   - the first System Admin (asked here, only while none exists)
 #   - document storage: a directory on local disk (default) or, optionally, a MinIO server on this machine (installed here, with its bucket
 #     and a bucket-only user), see "Document storage" below
@@ -23,6 +25,9 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SHAM_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
 MIGRATIONS_DIR="$SHAM_DIR/apps/api/prisma/migrations"
 API_SRC="$SHAM_DIR/apps/api"
+TEMPLATES="$SHAM_DIR/infra/templates"
+# shellcheck source=lib-render.sh
+. "$SCRIPT_DIR/lib-render.sh"
 WEB_DIR="$SHAM_DIR/apps/web"
 API_ROOT=/opt/sham/api
 WEB_ROOT=/var/www/sham
@@ -411,8 +416,10 @@ Summary
   App URL:        $APP_URL
   HTTP port:      $HTTP_PORT (redirect)
   Certificate:    $( case $TLS_MODE in 0) echo "keep $PREV_CERT_PATH";; 1) echo "Let's Encrypt ($LE_EMAIL)";; 2) echo "$CERT_FILE";; 3) echo "self-signed";; 4) echo "existing Let's Encrypt $TLS_LE_NAME, in place ($LE_DIR/live/$TLS_LE_NAME)";; esac )
+
   Database:       $DB_NAME on 127.0.0.1:$DB_PORT, role sham_app
   API:            127.0.0.1:$API_PORT (service sham-api)
+
   Documents:      $( [[ $STORAGE_MODE == minio ]] && echo "MinIO on 127.0.0.1:$MINIO_PORT, data in $MINIO_DIR, bucket pmis" || echo "local disk, $STORAGE_DIR" )
   First admin:    $( (( NEED_ADMIN )) && echo "$ADMIN_NAME <$ADMIN_EMAIL>" || echo "already exists" )
   Firewall:       $( (( USE_UFW )) && echo "ufw on, SSH port $SSH_PORT" || echo "not changed" )
@@ -481,12 +488,17 @@ systemctl restart postgresql@16-main
 if [[ $(psql_su -c "SELECT 1 FROM pg_roles WHERE rolname = 'sham_app'") == 1 ]]; then
   printf 'ALTER ROLE sham_app WITH LOGIN PASSWORD %s;\n' "$(sql_lit "$DB_APP_PASSWORD")" | psql_su >/dev/null
 elif [[ $(psql_su -c "SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app'") == 1 ]]; then
+  # Compatibility (live update): a database with the legacy pmis_app role
+  # upgrades it in place to sham_app (the OID is kept, so every grant and
+  # object owner is preserved), and migration 8853 then only adds the
+  # NOLOGIN alias. The ALTER below resets the password.
+  printf 'ALTER ROLE pmis_app RENAME TO sham_app;\n' | psql_su >/dev/null
+  echo "Role sham_app ready."
   # The pmis_app role still holds every grant, so keep it as sham_app
   # instead of creating an empty sham_app. The role keeps its OID, hence
   # every grant and object owner, and migration 8853 then only adds the
   # NOLOGIN pmis_app role. The ALTER below resets the password (the
   # ALTER alone would carry the old password over).
-  printf 'ALTER ROLE pmis_app RENAME TO sham_app;\n' | psql_su >/dev/null
   echo "Role sham_app is in place."
   printf 'ALTER ROLE sham_app WITH LOGIN PASSWORD %s;\n' "$(sql_lit "$DB_APP_PASSWORD")" | psql_su >/dev/null
 else
@@ -517,6 +529,11 @@ if (( DB_EXISTED )) && [[ ${SHAM_SKIP_PRE_UPDATE_BACKUP:-0} != 1 ]]; then
 fi
 
 say "Applying migrations"
+# Official migration order is lexicographic (byte order), decided 2026-12-14:
+# pin collation so the folder glob below sorts exactly like CI's LC_ALL=C sort
+# and the API test setup, on any server locale. Numbers are reservations, not
+# a dependency order; migrations guard references to later-sorting objects.
+export LC_COLLATE=C
 # Applied migrations are recorded in <tracking schema>.migrations (outside the public schema, so the app role cannot see it).
 # The tracking schema is sham_admin when it exists, else pmis_admin.
 # It is looked up again for every migration, because the schema in use may differ after a migration runs. A schema is only created when neither exists.
@@ -539,6 +556,13 @@ if (( RECORDED == 0 && HAS_USERS == 1 )); then
   done
 fi
 SHAM_BACKFILL=1 sham_verify
+# pgvector preflight (migration 9735): stop before applying anything when the
+# semantic-index migration is present but the extension is not available on
+# this server, naming the remedy. The migration itself carries the same guard.
+if [[ -d "$MIGRATIONS_DIR/9735_ai_semantic_index" ]] \
+   && [[ $(psql_su -d "$DB_NAME" -c "SELECT 1 FROM pg_available_extensions WHERE name = 'vector'") != 1 ]]; then
+  die "Migration 9735_ai_semantic_index requires the pgvector extension, which is not available on this PostgreSQL server. Install it first (Debian/Ubuntu: postgresql-16-pgvector; Docker: pgvector/pgvector:pg16), then re-run. No migration was applied in this run."
+fi
 APPLIED=0
 APPLIED_NAMES=()
 for d in "$MIGRATIONS_DIR"/[0-9]*/; do
@@ -556,13 +580,17 @@ for d in "$MIGRATIONS_DIR"/[0-9]*/; do
 done
 (( APPLIED )) || echo "   Nothing new."
 # The level of the schema, kept as a database setting: GET /health compares it with the newest migration shipped with the code.
-LEVEL=$(find "$MIGRATIONS_DIR" -mindepth 1 -maxdepth 1 -type d -name '0*' -printf '%f\n' | sort | tail -1)
+# The level is the last migration in the official lexicographic order (every
+# numeric folder, not only 0* ones: a leading-0 glob froze the level at 0995).
+LEVEL=$(find "$MIGRATIONS_DIR" -mindepth 1 -maxdepth 1 -type d -name '[0-9]*' -printf '%f\n' | LC_ALL=C sort | tail -1)
 printf 'ALTER DATABASE "%s" SET sham.migration_level = %s;\n' "$DB_NAME" "$(sql_lit "$LEVEL")" | psql_su >/dev/null
 psql_su --single-transaction -d "$DB_NAME" -f - < "$SHAM_DIR/db/sql/app_grants.sql" >/dev/null
 echo "   Application role rights refreshed (db/sql/app_grants.sql)."
 
+
 # Session context key (migration 0069, ADR 0003 section 6): 32 random bytes. The API signs every transaction's context with it (PMIS_CONTEXT_KEY in sham.env);
 # the database keeps the same key in pmis_context_keys (readable only by sham_definer) and verifies. Created once; an update keeps it, and loads it again
+
 # (the call is idempotent, so a database restored from a backup gets it back). Never printed, never logged: it travels by stdin only.
 PMIS_CONTEXT_KEY=${PREV_PMIS_CONTEXT_KEY:-$(openssl rand -hex 32)}
 [[ $PMIS_CONTEXT_KEY =~ ^[0-9a-fA-F]{64}$ ]] || { echo "PMIS_CONTEXT_KEY in $CONF_DIR/sham.env is not 64 hex characters; fix or remove it and run again." >&2; exit 1; }
@@ -637,27 +665,8 @@ MINIO_OPTS=--address 127.0.0.1:$MINIO_PORT --console-address 127.0.0.1:$((MINIO_
 EOF
   umask 022
   chown root:sham-minio "$CONF_DIR/minio.env"; chmod 640 "$CONF_DIR/minio.env"
-  cat > /etc/systemd/system/sham-minio.service <<EOF
-[Unit]
-Description=GSDN Workspace MinIO object storage
-After=network.target
-
-[Service]
-User=sham-minio
-Group=sham-minio
-EnvironmentFile=$CONF_DIR/minio.env
-ExecStart=$MINIO_BIN server \$MINIO_OPTS \$MINIO_VOLUMES
-Restart=on-failure
-RestartSec=5
-NoNewPrivileges=true
-ProtectSystem=strict
-ProtectHome=true
-PrivateTmp=true
-ReadWritePaths=$MINIO_DIR
-
-[Install]
-WantedBy=multi-user.target
-EOF
+  render_template "$TEMPLATES/sham-minio.service.tpl" /etc/systemd/system/sham-minio.service CONF_DIR="$CONF_DIR" MINIO_BIN="$MINIO_BIN" \
+    MINIO_DIR="$MINIO_DIR" || die "Could not write the MinIO service."
   systemctl daemon-reload
   systemctl enable -q sham-minio
   systemctl restart sham-minio
@@ -772,29 +781,8 @@ EOF
 umask 022
 chown root:"$SERVICE_USER" "$CONF_DIR/sham.env"; chmod 640 "$CONF_DIR/sham.env"; chmod 600 "$CONF_DIR/install.conf"
 
-cat > /etc/systemd/system/sham-api.service <<EOF
-[Unit]
-Description=GSDN Workspace API
-After=network.target postgresql@16-main.service$API_AFTER
-Requires=postgresql@16-main.service
-
-[Service]
-User=$SERVICE_USER
-Group=$SERVICE_USER
-WorkingDirectory=$API_ROOT
-EnvironmentFile=$CONF_DIR/sham.env
-ExecStart=/usr/bin/node $API_ROOT/dist/main.js
-Restart=on-failure
-RestartSec=5
-NoNewPrivileges=true
-ProtectSystem=strict
-ProtectHome=true
-PrivateTmp=true
-ReadWritePaths=-$STORAGE_DIR -$ANCHOR_DIR
-
-[Install]
-WantedBy=multi-user.target
-EOF
+render_template "$TEMPLATES/sham-api.service.tpl" /etc/systemd/system/sham-api.service CONF_DIR="$CONF_DIR" SERVICE_USER="$SERVICE_USER" \
+  API_AFTER="$API_AFTER" API_ROOT="$API_ROOT" STORAGE_DIR="$STORAGE_DIR" ANCHOR_DIR="$ANCHOR_DIR" || die "Could not write the API service."
 systemctl daemon-reload
 systemctl enable -q sham-api
 systemctl restart sham-api
@@ -863,13 +851,8 @@ install -d "$TLS_DIR" "$ACME_ROOT"
 case $TLS_MODE in
   0) CERT_PATH=$PREV_CERT_PATH; KEY_PATH=$PREV_KEY_PATH ;;
   1) # Temporary HTTP server for the ACME challenge, then the real certificate.
-     cat > "$SITE" <<EOF
-server {
-  listen $HTTP_PORT;
-  server_name $SERVER_NAME;
-  location /.well-known/acme-challenge/ { root $ACME_ROOT; }
-}
-EOF
+     render_template "$TEMPLATES/nginx-acme.conf.tpl" "$SITE" HTTP_PORT="$HTTP_PORT" SERVER_NAME="$SERVER_NAME" ACME_ROOT="$ACME_ROOT" \
+       || die "Could not write the nginx site."
      ln -sf "$SITE" /etc/nginx/sites-enabled/sham
      rm -f /etc/nginx/sites-enabled/default
      nginx -t && systemctl reload nginx
@@ -898,7 +881,7 @@ say "Configuring nginx"
 # SEC-3: Content-Security-Policy (mode resolved above, before install.conf is written). Style elements may only
 # come from this server (style-src-elem); inline style attributes stay allowed (style-src-attr) because React
 # sets dynamic widths and colours as style attributes and a nonce or hash cannot cover those.
-CSP_POLICY="default-src 'self'; script-src 'self'; style-src 'self'; style-src-elem 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; frame-src 'self' blob:; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; report-uri /api/v1/csp-report"
+CSP_POLICY="default-src 'self'; script-src 'self'; style-src 'self'; style-src-elem 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self'; frame-src 'self' blob:; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; report-uri /api/v1/csp-report"
 case $CSP_MODE in
   report-only) CSP_DIRECTIVE="add_header Content-Security-Policy-Report-Only \"$CSP_POLICY\" always;" ;;
   enforce)     CSP_DIRECTIVE="add_header Content-Security-Policy \"$CSP_POLICY\" always;" ;;
@@ -916,157 +899,21 @@ fi
 # page security policy is unchanged). Put the tiles in TILES_DIR as {z}/{x}/{y}.png and set the address /tiles/{z}/{x}/{y}.png in Settings > Screens > Map.
 TILES_LOCATION=''
 if [[ -n "${TILES_DIR:-}" ]]; then
-  TILES_LOCATION=$(cat <<TILES_EOF
-  location /tiles/ {
-    alias ${TILES_DIR%/}/;
-    expires 7d;
-    add_header Cache-Control "public";
-    add_header X-Content-Type-Options nosniff always;
-    add_header X-Frame-Options DENY always;
-    add_header Referrer-Policy same-origin always;
-    add_header Strict-Transport-Security "$HSTS_VALUE" always;
-    $CSP_DIRECTIVE
-    try_files \$uri =404;
-  }
-TILES_EOF
-)
+  TILES_LOCATION=$(render_template "$TEMPLATES/nginx-tiles.location.tpl" - TILES_DIR="${TILES_DIR%/}" CSP_DIRECTIVE="$CSP_DIRECTIVE" HSTS_VALUE="$HSTS_VALUE") || die "Could not write the map tiles location."
 fi
 # the site as it is now, put back if nginx rejects the new one (nothing is reloaded in that case)
 SITE_BEFORE=$(mktemp)
 if [[ -f $SITE ]]; then cp -f "$SITE" "$SITE_BEFORE"; else rm -f "$SITE_BEFORE"; fi
-cat > "$SITE" <<EOF
-server {
-  listen $HTTP_PORT;
-  server_name $SERVER_NAME;
-  location /.well-known/acme-challenge/ { root $ACME_ROOT; }
-  location / { return 301 https://$REDIRECT_HOST\$request_uri; }
-}
-
-server {
-  listen $HTTPS_PORT ssl;
-  http2 on;
-  server_name $SERVER_NAME;
-
-  ssl_certificate     $CERT_PATH;
-  ssl_certificate_key $KEY_PATH;
-  ssl_protocols TLSv1.2 TLSv1.3;
-  # S-4: modern ciphers only, no session tickets, stapling when the certificate is public (below), and no version in error pages/headers.
-  ssl_ciphers 'ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305';
-  ssl_prefer_server_ciphers off;
-  ssl_session_timeout 1d;
-  ssl_session_cache shared:SHAMSSL:10m;
-  ssl_session_tickets off;
-  server_tokens off;
-  $STAPLING
-  root $WEB_ROOT;
-  index index.html;
-
-  add_header X-Content-Type-Options nosniff always;
-  add_header X-Frame-Options DENY always;
-  add_header Referrer-Policy same-origin always;
-  add_header Strict-Transport-Security "$HSTS_VALUE" always;
-  $CSP_DIRECTIVE
-
-  # S-3: sign-in, token and intake routes get the strict per-address limit (10/minute, burst 20); the API's own progressive
-  # sign-in limiter still applies inside. These locations set no add_header, so they inherit the server security headers.
-  location /api/v1/auth/ {
-    limit_req zone=gsdn_auth burst=20 nodelay;
-    proxy_pass http://127.0.0.1:$API_PORT;
-    proxy_http_version 1.1;
-    proxy_set_header Host \$host;
-    proxy_set_header X-Forwarded-For \$remote_addr;
-    proxy_set_header X-Forwarded-Proto https;
-    proxy_read_timeout 300s;
-    client_max_body_size 1m;
-  }
-  location /api/v1/email-in {
-    limit_req zone=gsdn_auth burst=20 nodelay;
-    proxy_pass http://127.0.0.1:$API_PORT;
-    proxy_http_version 1.1;
-    proxy_set_header Host \$host;
-    proxy_set_header X-Forwarded-For \$remote_addr;
-    proxy_set_header X-Forwarded-Proto https;
-    proxy_read_timeout 300s;
-    client_max_body_size 25m;
-  }
-  location /api/v1/public/ {
-    limit_req zone=gsdn_auth burst=20 nodelay;
-    proxy_pass http://127.0.0.1:$API_PORT;
-    proxy_http_version 1.1;
-    proxy_set_header Host \$host;
-    proxy_set_header X-Forwarded-For \$remote_addr;
-    proxy_set_header X-Forwarded-Proto https;
-    proxy_read_timeout 300s;
-    client_max_body_size 25m;
-  }
-  location /api/ {
-    limit_req zone=gsdn_api burst=60 nodelay;
-    limit_conn gsdn_conn 50;
-    proxy_pass http://127.0.0.1:$API_PORT;
-    proxy_http_version 1.1;
-    proxy_set_header Host \$host;
-    proxy_set_header X-Forwarded-For \$remote_addr;
-    proxy_set_header X-Forwarded-Proto https;
-    proxy_read_timeout 300s;   # 0074: long requests are not needed (big batches run in the background); the API ends a request transaction after 30 s
-    client_max_body_size 25m;
-  }
-  # SEC-5: nginx drops every server-level add_header in a location that sets its own add_header, so these locations repeat the four security headers
-  # (above). Without this the main document (index.html) and the assets went out without Strict-Transport-Security.
-  location /assets/ {
-    expires 1y;
-    add_header Cache-Control "public, immutable";
-    add_header X-Content-Type-Options nosniff always;
-    add_header X-Frame-Options DENY always;
-    add_header Referrer-Policy same-origin always;
-    add_header Strict-Transport-Security "$HSTS_VALUE" always;
-    $CSP_DIRECTIVE
-    try_files \$uri =404;
-  }
-  location = /sw.js {
-    add_header Cache-Control "no-cache";
-    add_header X-Content-Type-Options nosniff always;
-    add_header X-Frame-Options DENY always;
-    add_header Referrer-Policy same-origin always;
-    add_header Strict-Transport-Security "$HSTS_VALUE" always;
-    $CSP_DIRECTIVE
-    try_files \$uri =404;
-  }
-  location = /manifest.webmanifest {
-    add_header Cache-Control "no-cache";
-    add_header X-Content-Type-Options nosniff always;
-    add_header X-Frame-Options DENY always;
-    add_header Referrer-Policy same-origin always;
-    add_header Strict-Transport-Security "$HSTS_VALUE" always;
-    $CSP_DIRECTIVE
-    try_files \$uri =404;
-  }
-  location = /mockServiceWorker.js {
-    add_header Cache-Control "no-cache";
-    add_header X-Content-Type-Options nosniff always;
-    add_header X-Frame-Options DENY always;
-    add_header Referrer-Policy same-origin always;
-    add_header Strict-Transport-Security "$HSTS_VALUE" always;
-    $CSP_DIRECTIVE
-    try_files \$uri =404;
-  }
-  location = /index.html {
-    add_header Cache-Control "no-cache";
-    add_header X-Content-Type-Options nosniff always;
-    add_header X-Frame-Options DENY always;
-    add_header Referrer-Policy same-origin always;
-    add_header Strict-Transport-Security "$HSTS_VALUE" always;
-    $CSP_DIRECTIVE
-  }
-  location / { try_files \$uri /index.html; }
-}
-EOF
+render_template "$TEMPLATES/nginx-site.conf.tpl" "$SITE" HTTP_PORT="$HTTP_PORT" HTTPS_PORT="$HTTPS_PORT" SERVER_NAME="$SERVER_NAME" ACME_ROOT="$ACME_ROOT" \
+  REDIRECT_HOST="$REDIRECT_HOST" CERT_PATH="$CERT_PATH" KEY_PATH="$KEY_PATH" WEB_ROOT="$WEB_ROOT" API_PORT="$API_PORT" \
+  CSP_DIRECTIVE="$CSP_DIRECTIVE" HSTS_VALUE="$HSTS_VALUE" STAPLING="$STAPLING" TILES_LOCATION="$TILES_LOCATION" || die "Could not write the nginx site."
 # S-3: per-address request and connection limits. The zones live in conf.d (http context); the site below references them.
 # The API's own limiters (progressive sign-in, per-person heavy routes) stay the primary defence; nginx is the outer layer that
 # also covers a flooded address before the API spends work on it.
 cat > /etc/nginx/conf.d/sham-limits.conf <<EOF
-limit_req_zone \$binary_remote_addr zone=gsdn_api:10m rate=30r/s;
-limit_req_zone \$binary_remote_addr zone=gsdn_auth:10m rate=10r/m;
-limit_conn_zone \$binary_remote_addr zone=gsdn_conn:10m;
+limit_req_zone \$binary_remote_addr zone=sham_api:10m rate=30r/s;
+limit_req_zone \$binary_remote_addr zone=sham_auth:10m rate=10r/m;
+limit_conn_zone \$binary_remote_addr zone=sham_conn:10m;
 EOF
 ln -sf "$SITE" /etc/nginx/sites-enabled/sham
 rm -f /etc/nginx/sites-enabled/default
