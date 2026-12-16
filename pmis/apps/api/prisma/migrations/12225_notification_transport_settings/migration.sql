@@ -109,9 +109,13 @@ END $$;
 
 -- The catalogue gains the four types that had no matrix row. Patched in place, asserted, idempotent.
 DO $do$
-DECLARE def text; anchor text; repl text;
+DECLARE def text; anchor text; repl text; target text;
 BEGIN
-  def := pg_get_functiondef('public.notif_catalogue()'::regprocedure);
+  -- 10870 wraps the catalogue (notif_catalogue_base_10870 holds the VALUES list this patch anchors on);
+  -- on a database where 12225 ran first there is no wrapper and the catalogue itself is the target.
+  target := CASE WHEN EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'notif_catalogue_base_10870' AND pronamespace = 'public'::regnamespace)
+    THEN 'public.notif_catalogue_base_10870()' ELSE 'public.notif_catalogue()' END;
+  def := pg_get_functiondef(target::regprocedure);
   IF def IS NULL THEN RAISE EXCEPTION '12225: function notif_catalogue not found'; END IF;
   IF position('expiry_radar' IN def) > 0 THEN RETURN; END IF;
   anchor := $a$) AS t(ord, code, category, label_en, label_ar, kind, recipients, admins_only, mandatory, immediate, email)$a$;
