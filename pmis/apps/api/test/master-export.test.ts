@@ -85,7 +85,7 @@ describe('GET /exports/parts', () => {
     const names = PART_KEYS.map((k) => partSheet(k, undefined));
     for (const name of names) {
       expect(name.length, name).toBeLessThanOrEqual(31);
-      expect(name, name).not.toMatch(/[\[\]:*?/\\]/);
+      expect(name, name).not.toMatch(/[[\]:*?/\\]/);
     }
     const registerNames = PART_KEYS.filter((k) => !['sites', 'milestones', 'tasks'].includes(k)).map((k) => partSheet(k, undefined));
     expect(new Set(registerNames).size).toBe(registerNames.length);
