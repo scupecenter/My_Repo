@@ -38,7 +38,8 @@
 --
 -- DEPENDENCIES. 9643/9644 (projects, terminations), 9612 (demands), 9613
 -- (funding sources and disbursements), 9669 (allocations), 9670 (the
--- demand-project link and queue). The 9972 number is the late-binding range
+-- demand-project link and queue), 9676/9120 (the funding quorum check and
+-- engine, late-bound below). The 9972 number is the late-binding range
 -- (9970 precedent): in the official lexicographic migration order it sorts
 -- after every object it touches.
 
@@ -192,11 +193,40 @@ BEGIN
   RETURN public.pmo_termination_json(p_termination, public.app_actor());
 END $$;
 
+-- The funding quorum check, late-bound: 9972 sorts after 9676 (the check) and
+-- 9120 (the quorum engine), so this is the definition in force. It evaluates
+-- the pmo_demand policy directly through approval_quorum_evaluate with the
+-- same parameters the vote door passes (area, register_key, subject, round,
+-- value_amount), instead of the guarded dynamic call in 9676: a policy
+-- attached to the demand's amount is pending until the quorum approves, and
+-- may_fund is true only on approval or when no policy is attached. The
+-- amount is the funding amount once decided, else the requested amount; a
+-- zero funding amount never hides the requested amount from the band. The
+-- BEFORE UPDATE guard trigger from 9676 calls this same function, so the
+-- read door and the accept guard can never disagree.
+CREATE OR REPLACE FUNCTION public.pmo_funding_quorum_check(p_demand_id uuid) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE d public.pmo_demands%ROWTYPE; ev jsonb; state text; amount numeric;
+BEGIN
+  SELECT * INTO d FROM public.pmo_demands WHERE id = p_demand_id;
+  IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
+  amount := coalesce(nullif(d.funding_amount, 0), d.requested_amount);
+  ev := public.approval_quorum_evaluate(jsonb_build_object(
+    'area', 'pmo_demand', 'register_key', NULL,
+    'subject_type', 'pmo_demand', 'subject_id', p_demand_id::text,
+    'round', 1, 'value_amount', amount));
+  state := coalesce(ev ->> 'state', 'no_policy');
+  RETURN jsonb_build_object('demand_id', p_demand_id,
+    'may_fund', state IN ('approved', 'no_policy'),
+    'state', state, 'evaluation', ev);
+END $$;
+
 DO $$
 DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['pmo_termination_release(uuid,text)',
-                           'pmo_terminate_project(uuid,text)', 'pmo_termination_rerun(uuid,text)'] LOOP
+                           'pmo_terminate_project(uuid,text)', 'pmo_termination_rerun(uuid,text)',
+                           'pmo_funding_quorum_check(uuid)'] LOOP
     EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_definer', f);
@@ -204,6 +234,7 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION public.pmo_terminate_project(uuid, text) TO pmis_app;
     GRANT EXECUTE ON FUNCTION public.pmo_termination_rerun(uuid, text) TO pmis_app;
+    GRANT EXECUTE ON FUNCTION public.pmo_funding_quorum_check(uuid) TO pmis_app;
     REVOKE ALL ON FUNCTION public.pmo_termination_release(uuid, text) FROM pmis_app;
   END IF;
 END $$;

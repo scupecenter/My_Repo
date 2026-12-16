@@ -8,7 +8,7 @@ import { problems } from "../common/problem";
 import { ragColour } from "../common/rag";
 import { parse } from "../common/zod";
 import { DbService } from "../db/db.service";
-import { DashboardCacheService } from "./dashboard-cache.service";
+import { DashboardCacheService, decimalFigureOrNull } from "./dashboard-cache.service";
 import { portfolioAssignSchema, portfolioCreateSchema, portfolioPutSchema } from "./portfolio.schema";
 
 interface PortfolioRow {
@@ -27,8 +27,9 @@ type Json = Record<string, unknown>;
 const FIGURE_KEYS = new Set(["progress_pct", "planned_pct", "spi"]);
 
 /** One figure as the contract declares it: a finite number, or null when nothing was measured. The jsonb answer
- * can carry a figure as a Prisma Decimal or a numeric string depending on the path it took (direct read, cache);
- * both are the same figure and must reach the caller as a number, never as an object or a string. */
+ * can carry a figure as a Prisma Decimal, its stripped {d, e, s} shape, or a numeric string depending on the path
+ * it took (direct read, cache); all are the same figure and must reach the caller as a number, never as an object
+ * or a string. A measured figure is never turned into null by its shape. */
 function figureOrNull(value: unknown): number | null {
   if (value === null || value === undefined) return null;
   if (typeof value === "number") return Number.isFinite(value) ? value : null;
@@ -36,12 +37,7 @@ function figureOrNull(value: unknown): number | null {
     const n = Number(value);
     return value.trim() !== "" && Number.isFinite(n) ? n : null;
   }
-  if (typeof value === "object") {
-    const toNumber = (value as { toNumber?: unknown }).toNumber;
-    if (typeof toNumber === "function") return figureOrNull((toNumber as () => unknown).call(value));
-    return figureOrNull(String(value));
-  }
-  return null;
+  return decimalFigureOrNull(value);
 }
 
 /** Every figure field of a rollup answer (project, region, best/worst site, portfolio, best/worst project)

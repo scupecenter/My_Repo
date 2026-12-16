@@ -107,6 +107,21 @@ describe('DashboardCacheService', () => {
     expect((await c.getOrLoad('k', load)).value.n).toBe(2);
   });
 
+  it('carries Decimal figures as numbers, instance or stripped {d, e, s} shape alike (PMO item 8)', async () => {
+    const c = make('5000');
+    const load = async () => ({
+      progress_pct: { d: [123, 4560000], e: 2, s: 1 },
+      spi: { d: [85], e: -1, s: 1 },
+      planned_pct: { d: [0], e: 0, s: 1, toNumber: () => 0 },
+      nested: [{ progress_pct: { d: [5], e: 1, s: -1 } }],
+    });
+    const first = await c.getOrLoad('figures', load);
+    expect(first.value).toEqual({
+      progress_pct: 123.456, spi: 0.85, planned_pct: 0, nested: [{ progress_pct: -50 }],
+    });
+    expect((await c.getOrLoad('figures', load)).value).toEqual(first.value);
+  });
+
   it('runs one load for many concurrent callers of the same key, and one per key', async () => {
     const c = make('5000');
     let n = 0;

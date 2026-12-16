@@ -4,11 +4,37 @@ import { Observable, finalize } from 'rxjs';
 type Json = Record<string, unknown>;
 interface Entry { at: number; value: Json }
 
-/** Deep copy of a cached JSON answer. A JSON round trip, never structuredClone: the rollup figures arrive from Prisma
- * as Decimal instances inside the jsonb answer, and structuredClone strips their prototype, so progress_pct reached
- * the caller as a plain {d, e, s} object instead of a number (PMO item 8). JSON keeps every figure a JSON value. */
+/** One Decimal figure as a number, or null when the value is not a Decimal. Prisma can hand a jsonb figure over as a
+ * Decimal instance (toNumber on the prototype) or already stripped to its plain {d, e, s} shape (d = base-1e7 digit
+ * chunks, e = the exponent of the most significant digit, s = the sign); both are the same figure and must reach the
+ * caller as a number, never as an object (PMO item 8). */
+export function decimalFigureOrNull(value: unknown): number | null {
+  if (value === null || typeof value !== 'object') return null;
+  const toNumber = (value as { toNumber?: unknown }).toNumber;
+  if (typeof toNumber === 'function') {
+    const n = (toNumber as () => unknown).call(value);
+    return typeof n === 'number' && Number.isFinite(n) ? n : null;
+  }
+  const shape = value as { d?: unknown; e?: unknown; s?: unknown };
+  if (!Array.isArray(shape.d) || shape.d.length === 0
+    || !shape.d.every((chunk) => Number.isInteger(chunk) && (chunk as number) >= 0)
+    || !Number.isInteger(shape.e) || (shape.s !== 1 && shape.s !== -1)
+    || Object.keys(value).some((k) => k !== 'd' && k !== 'e' && k !== 's')) return null;
+  const digits = shape.d.map((chunk, i) => (i === 0 ? String(chunk) : String(chunk).padStart(7, '0'))).join('');
+  const n = Number(`${shape.s < 0 ? '-' : ''}${digits}e${(shape.e as number) - (digits.length - 1)}`);
+  return Number.isFinite(n) ? n : null;
+}
+
+/** Deep copy of a cached JSON answer. A JSON round trip, never structuredClone: structuredClone strips the Decimal
+ * prototype off the rollup figures, so progress_pct reached the caller as a plain {d, e, s} object instead of a
+ * number (PMO item 8). The replacer turns every Decimal figure (instance or stripped shape) into its number, so the
+ * cached copy and every caller copy carry plain JSON figures only. */
 function cloneJson(value: Json): Json {
-  return JSON.parse(JSON.stringify(value)) as Json;
+  // The replacer reads the original value through `this[key]`: JSON.stringify applies a Decimal's toJSON (a string)
+  // before the replacer sees it, and the figure must land in the cache as a number, not a string.
+  return JSON.parse(JSON.stringify(value, function (this: Record<string, unknown>, key: string, v: unknown) {
+    return decimalFigureOrNull(key === '' ? v : this[key]) ?? v;
+  })) as Json;
 }
 
 /**

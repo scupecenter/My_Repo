@@ -80,8 +80,16 @@ describe("pmo funding quorum, human gate and termination release", () => {
         quorum_n: 2, quorum_m: 2, reject_n: 2, value_min: 777001,
         eligible_user_ids: [voter1.user.id, voter2.user.id],
       });
-      expect(pol.status).toBe(200);
+      expect(pol.status, JSON.stringify(pol.body)).toBe(200);
+      expect(pol.body).toMatchObject({ area: "pmo_demand", is_active: true });
+      expect(Number(pol.body.value_min)).toBe(777001);
       policyId = pol.body.id as string;
+      const policyRow = (await db.query(
+        "SELECT area, register_key, value_min, value_max, is_active FROM approval_quorum_policies WHERE id = $1",
+        [policyId],
+      )).rows[0] as { area: string; register_key: string | null; value_min: string; value_max: string | null; is_active: boolean };
+      expect(policyRow).toMatchObject({ area: "pmo_demand", register_key: null, value_max: null, is_active: true });
+      expect(Number(policyRow.value_min)).toBe(777001);
 
       const demand = await db.query(
         `INSERT INTO pmo_demands (code, title, site_id, requested_by, requested_amount, status, total_score, scored_at)
@@ -97,10 +105,17 @@ describe("pmo funding quorum, human gate and termination release", () => {
       const decideBody = { decision: "accept", funding_amount: 800000, reason: REASON };
 
       // before any vote the quorum has not approved: may_fund is false and
-      // the human accept itself is refused by the database guard
+      // the human accept itself is refused by the database guard. The direct
+      // evaluation of the same policy, subject and amount is pending too, so
+      // the funding door and the quorum engine can never disagree here.
+      const direct = await admin.api.call("post", "/approval-quorum/evaluate", {
+        area: "pmo_demand", subject_type: "pmo_demand", subject_id: demandId, value_amount: 888000,
+      });
+      expect(direct.status, JSON.stringify(direct.body)).toBe(200);
+      expect(direct.body.state, JSON.stringify(direct.body)).toBe("pending");
       const q0 = await admin.api.call("get", `/pmo/demands/${demandId}/funding-quorum`);
-      expect(q0.status).toBe(200);
-      expect(q0.body).toMatchObject({ demand_id: demandId, may_fund: false, state: "pending" });
+      expect(q0.status, JSON.stringify(q0.body)).toBe(200);
+      expect(q0.body, JSON.stringify(q0.body)).toMatchObject({ demand_id: demandId, may_fund: false, state: "pending" });
       expect((await accept(admin)).status).toBeGreaterThanOrEqual(400);
       expect(await demandRow(demandId)).toMatchObject({ status: "scored", funding_amount: null });
 
@@ -158,7 +173,7 @@ describe("pmo funding quorum, human gate and termination release", () => {
       // never keeps this demand committed for the other suites
       if (projectId) {
         const term = await admin.api.call("post", `/pmo/projects/${projectId}/terminate`, { reason: REASON });
-        expect(term.status).toBe(201);
+        expect(term.status, JSON.stringify(term.body)).toBe(201);
         expect(term.body.status).toBe("complete");
       }
       if (policyId) {
@@ -184,20 +199,22 @@ describe("pmo funding quorum, human gate and termination release", () => {
     const pf = await admin.api.call("post", "/pmo/portfolios",
       { reason: REASON, code: `P-TERM-${uniq()}`, name_en: "Termination release portfolio" });
     expect(pf.status).toBe(201);
+    // creation is always a draft (the 12085 activation contract); a draft
+    // project terminates through the same pipeline, as in pmo-foundation
     const proj = await admin.api.call("post", "/pmo/projects",
-      { reason: REASON, code: `PRJ-TERM-${uniq()}`, name_en: "Termination release project", status: "active", portfolio_id: pf.body.id });
-    expect(proj.status).toBe(201);
+      { reason: REASON, code: `PRJ-TERM-${uniq()}`, name_en: "Termination release project", status: "draft", portfolio_id: pf.body.id });
+    expect(proj.status, JSON.stringify(proj.body)).toBe(201);
     const projectId = proj.body.id as string;
     expect((await admin.api.call("post", `/pmo/projects/${projectId}/sites`, { reason: REASON, site_id: site.id })).status).toBe(201);
 
     // funding: 5000 committed to the site, 2000 already disbursed
     const fund = await admin.api.call("post", "/pmo-finance/funding",
       { reason: REASON, name: `Termination grant ${uniq()}`, currency: "LYD", committed_amount: 5000, site_id: site.id });
-    expect(fund.status).toBe(200);
+    expect(fund.status, JSON.stringify(fund.body)).toBe(200);
     const sourceId = fund.body.id as string;
     const disb = await admin.api.call("post", `/pmo-finance/funding/${sourceId}/disbursements`,
       { reason: REASON, amount: 2000, currency: "LYD", received_date: "2026-12-01" });
-    expect(disb.status).toBe(200);
+    expect(disb.status, JSON.stringify(disb.body)).toBe(200);
     expect(disb.body.remaining).toBe(3000);
 
     // allocations: one committed by hours, one requested by percentage
@@ -237,7 +254,7 @@ describe("pmo funding quorum, human gate and termination release", () => {
     )).rows[0].s);
 
     const term = await admin.api.call("post", `/pmo/projects/${projectId}/terminate`, { reason: REASON });
-    expect(term.status).toBe(201);
+    expect(term.status, JSON.stringify(term.body)).toBe(201);
     expect(term.body).toMatchObject({ project_id: projectId, status: "complete" });
     const steps = term.body.steps as { step: string; status: string; detail: Record<string, unknown> }[];
     expect(steps.map((s) => [s.step, s.status]).sort()).toEqual([
@@ -295,8 +312,8 @@ describe("pmo funding quorum, human gate and termination release", () => {
     // a termination recorded blocked before migration 9972 completes on rerun
     const site2 = await makeSite(db, 6, { prefix: "PMOT" });
     const proj2 = await admin.api.call("post", "/pmo/projects",
-      { reason: REASON, code: `PRJ-TERM-${uniq()}`, name_en: "Blocked termination project", status: "active", portfolio_id: pf.body.id });
-    expect(proj2.status).toBe(201);
+      { reason: REASON, code: `PRJ-TERM-${uniq()}`, name_en: "Blocked termination project", status: "draft", portfolio_id: pf.body.id });
+    expect(proj2.status, JSON.stringify(proj2.body)).toBe(201);
     expect((await admin.api.call("post", `/pmo/projects/${proj2.body.id}/sites`, { reason: REASON, site_id: site2.id })).status).toBe(201);
     const alloc3 = await db.query(
       `INSERT INTO pmo_allocations (site_id, region_id, person_id, skill_code, mode, hours, start_date, end_date, status, requested_by, decided_by, decided_at)
