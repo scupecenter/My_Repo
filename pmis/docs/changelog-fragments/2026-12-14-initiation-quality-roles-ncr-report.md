@@ -1,0 +1,1 @@
+- INIT-05/PMI-02/INIT-AI: initiation Quality/Acceptance assessment and acceptance gate, region-scoped NCR open/overdue/repeat report with escalation settings, project role matrix (318-320) and governed AI draft door under the caller own permission/scope (quality_capa ai_draft_enabled, off by default). Draft only; AI never closes an NCR, accepts, approves, submits or sends.
