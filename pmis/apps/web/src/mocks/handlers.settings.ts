@@ -523,6 +523,17 @@ const importsView = () => {
 const MERGE = { templates_owner: false, version: 1, updated_at: null as string | null };
 const mergeView = () => ({ templates_owner: MERGE.templates_owner, default: false, updated_at: MERGE.updated_at, updated_by: null, version: MERGE.version, can_edit: isAdmin(), can_merge: isAdmin() });
 const MATCH = { auto: 90, review: 60, gap: 10, version: 1, updated_at: null as string | null };
+// 10910: Excel security settings (defaults mirror imports/excel-security.ts)
+const EXCEL_SEC = {
+  enabled: true, require_signed_template: false, allow_legacy_unsigned: true,
+  max_file_bytes: 5242880, max_uncompressed_bytes: 41943040, max_entries: 500, max_sheets: 128,
+  max_rows_per_sheet: 100000, max_columns_per_sheet: 512, max_cell_chars: 32767, max_cells_total: 2000000,
+  worker_enabled: true, worker_timeout_ms: 15000, worker_memory_mb: 256,
+  virus_scan_required: true, scan_failure: 'fail_closed' as 'fail_closed' | 'fail_open',
+  rate_limit_per_minute: 10, retention_days: 30, audit_rejections: true, audit_acceptances: true,
+  version: 1, updated_at: null as string | null,
+};
+const excelSecView = () => ({ ...EXCEL_SEC, updated_by: null, can_edit: isAdmin() });
 const matchView = () => ({ auto: MATCH.auto, review: MATCH.review, gap: MATCH.gap, defaults: { auto: 90, review: 60, gap: 10 }, updated_at: MATCH.updated_at, updated_by: null, version: MATCH.version, can_edit: isAdmin() });
 const policyView = () => {
   const c = IM();
@@ -1490,6 +1501,20 @@ export const settingsHandlers = [
   }),
 
   // ------------------------------------------------------------------ 0.15.931 (0931, DI-2): the thresholds of the match engine and a test of written names
+  http.get(`${B}/settings/imports/excel-security`, () => { const g = guard(); if (g) return g; const j = excelSecView(); return HttpResponse.json(j, tag(j.version)); }),
+  http.put(`${B}/settings/imports/excel-security`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, EXCEL_SEC.version); if (p) return p;
+    const b = await body<Record<string, unknown>>(request);
+    const errs: { path: string; code: string }[] = [];
+    if (typeof b.reason !== 'string' || b.reason.trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    const { reason: _reason, ...value } = b;
+    Object.assign(EXCEL_SEC, value, { version: EXCEL_SEC.version + 1, updated_at: new Date().toISOString() });
+    const j = excelSecView();
+    return HttpResponse.json(j, tag(j.version));
+  }),
   http.get(`${B}/settings/imports/match`, () => { const g = guard(); if (g) return g; return HttpResponse.json(matchView(), tag(MATCH.version)); }),
   http.put(`${B}/settings/imports/match`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
