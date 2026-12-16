@@ -525,15 +525,19 @@ describe('holidays import from the approved template', () => {
     const c = await upload(admin, csv, 'A CSV file', 'holidays.csv');
     expect(c.status).toBe(422);
     expect(c.body).toMatchObject({ code: 'template_rejected', reason: 'not_xlsx' });
+    // Item 4: the signed identity is verified before the template id or version in the hidden
+    // sheet is trusted, so editing either claim breaks the signature and is refused as such —
+    // never read as a genuine other template or a genuine older version.
     const other = await fill(tpl, [[D1, 'Revolution Day', '', 'national', 'no', '']], (wb) => { wb.getWorksheet('_tpl')!.eachRow((r) => { if (r.getCell(1).text === 'template_id') r.getCell(2).value = 'TPL-LISTVALUES'; }); });
-    expect((await upload(admin, other)).body).toMatchObject({ code: 'template_rejected', reason: 'wrong_template' });
+    expect((await upload(admin, other)).body).toMatchObject({ code: 'template_rejected', reason: 'identity_signature_invalid' });
     const old = await fill(tpl, [[D1, 'Revolution Day', '', 'national', 'no', '']], (wb) => { wb.getWorksheet('_tpl')!.eachRow((r) => { if (r.getCell(1).text === 'version') r.getCell(2).value = '99'; }); });
-    expect((await upload(admin, old)).body).toMatchObject({ code: 'template_rejected', reason: 'outdated_version' });
+    expect((await upload(admin, old)).body).toMatchObject({ code: 'template_rejected', reason: 'identity_signature_invalid' });
     const head = await fill(tpl, [[D1, 'Revolution Day', '', 'national', 'no', '']], (wb) => { wb.getWorksheet('Data')!.getRow(1).getCell(2).value = 'Holiday'; });
     expect((await upload(admin, head)).body).toMatchObject({ code: 'template_rejected', reason: 'checksum_mismatch' });
     const logged = await q<{ message: string }>(db, `SELECT message FROM system_log WHERE source = 'holidays-import' AND message LIKE 'holidays import rejected:%'`);
-    expect(logged.map((l) => l.message)).toEqual(expect.arrayContaining(['holidays import rejected: not_xlsx', 'holidays import rejected: wrong_template',
-      'holidays import rejected: outdated_version', 'holidays import rejected: checksum_mismatch']));
+    expect(logged.map((l) => l.message)).toEqual(expect.arrayContaining(['holidays import rejected: not_xlsx', 'holidays import rejected: identity_signature_invalid',
+      'holidays import rejected: checksum_mismatch']));
+    expect(logged.filter((l) => l.message === 'holidays import rejected: identity_signature_invalid')).toHaveLength(2);
     expect(await holidays([D1])).toHaveLength(0);
   });
 

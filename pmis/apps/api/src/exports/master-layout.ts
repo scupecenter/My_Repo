@@ -31,12 +31,12 @@ export const PART_LABELS: Partial<Record<PartKey, [string, string]>> = {
   project_status: ['Project Status', 'حالة المشروع'],
 };
 
-/** Sheet of a register part that has no register map (the maps name the sheet of the others). */
+/** Sheet of a register part that has no register map (the maps name the sheet of the others). Every name is a valid Excel sheet name: at most 31 characters and none of []:*?/\\ — the internal engine refuses anything else, so a display name longer than that is shortened here, never truncated silently at write time. */
 const DEFAULT_SHEETS: Partial<Record<PartKey, string>> = {
   quality: 'Quality Inspections', change_control: 'Change Control', readiness_handover: 'Readiness & Handover', warehouse: 'Warehouse', issues: 'Issue Log',
   meetings: 'Meetings', contractors: 'Contractors', dismantle: 'Dismantle', procurement: 'PR-PO', gecol: 'GECOL', hlc: 'HLC', permits_hse: 'Permits & HSE',
   risks: 'Risk Register', as_built: 'As-Built', rf_design: 'RF & Design', acquisition: 'Acquisition',
-  car_dispatcher: 'Car Dispatcher', financial_advances: 'Financial Advances', incidents: 'Incidents', lessons_learned: 'Lessons Learned', invoices: 'Invoices', deliverables: 'Deliverables', tools_equipment: 'Tools & Equipment', permit_to_work: 'Permit to Work', ehs_certificates: 'EHS Certificates', ppe_issues: 'PPE Issues', sms_connectors: 'SMS Connectors', calendar_connectors: 'Calendar Connectors', site_daily_reports: 'Site Daily Report', contract_boq: 'Contract Quantities (BOQ)', acceptance_tests: 'Acceptance Tests & Commissioning', warranty_dlp: 'Warranty / DLP Tracker', tenders: 'Bids & Tenders',
+  car_dispatcher: 'Car Dispatcher', financial_advances: 'Financial Advances', incidents: 'Incidents', lessons_learned: 'Lessons Learned', invoices: 'Invoices', deliverables: 'Deliverables', tools_equipment: 'Tools & Equipment', permit_to_work: 'Permit to Work', ehs_certificates: 'EHS Certificates', ppe_issues: 'PPE Issues', sms_connectors: 'SMS Connectors', calendar_connectors: 'Calendar Connectors', site_daily_reports: 'Site Daily Report', contract_boq: 'Contract Quantities (BOQ)', acceptance_tests: 'Acceptance & Commissioning', warranty_dlp: 'Warranty & DLP Tracker', tenders: 'Bids & Tenders',
 };
 
 export function partSheet(key: PartKey, map: RegisterMap | undefined): string {

@@ -25,13 +25,17 @@ describe('internal code identifier single source', () => {
     for (const file of [
       'apps/api/src/settings/client-setup.service.ts',
       'apps/web/src/lib/systemFooter.ts',
-      'apps/web/src/api/clientSetup.ts',
       'apps/web/src/mocks/handlers.settings.ts',
     ]) {
       const text = read(file);
       expect(text, file).toContain('SYSTEM_IDENTIFIER');
       expect(text, file).not.toContain("identifier: 'Sham'");
     }
+    // The web API client holds no identifier value of its own: it receives it from the API and
+    // types it with the one identifier type, so a literal there would not compile.
+    const clientSetup = read('apps/web/src/api/clientSetup.ts');
+    expect(clientSetup).toContain("import type { SystemIdentifier } from '@/lib/engines';");
+    expect(clientSetup).toContain('identifier: SystemIdentifier;');
     for (const file of [
       'apps/api/src/settings/client-setup.service.ts',
       'apps/web/src/lib/systemFooter.ts',

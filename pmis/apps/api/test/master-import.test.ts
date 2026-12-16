@@ -201,7 +201,7 @@ describe('legacy Master import: identification, preview and the comparison repor
       if (done && (done.status === 'done' || done.status === 'failed')) break;
       await sleep(100);
     }
-    expect(done).toMatchObject({ status: 'done' });
+    expect(done, `full Master export job: ${JSON.stringify(done)}`).toMatchObject({ status: 'done' });
     const dl = await getBinary(admin.api, `/exports/master/${start.body.id}/download`);
     expect(dl.status).toBe(200);
     expect(dl.headers['content-disposition']).toMatch(/PMIS_Site_Master_\d{8}\.xlsx/);

@@ -176,12 +176,11 @@ export function verifyTemplateIdentity(
   if (!claimed || parts.length !== 3 || parts[0] !== 'v1' || !parts[1] || !parts[2]) {
     return { status: 'invalid', detail: 'The signed identity of this template is not readable. Download the template again from the system.' };
   }
-  // Every signed sheet must still be there under its issued name; a sheet the user added beside
-  // them is not read by the importer (it is reported as an unknown-sheet warning), so it does not
-  // break the identity. Removing or renaming a signed sheet does.
+  // The signed sheet set is exact (item 4): adding, removing or renaming a sheet breaks the
+  // identity, so no unsigned sheet can ride beside the issued ones into the importer.
   const actual = new Set(actualSheets);
-  if (claimed.sheets.some((s) => !actual.has(s))) {
-    return { status: 'invalid', detail: 'A sheet of the issued template is missing or was renamed. Download the template again and fill it without removing or renaming its sheets.', key_id: parts[1] };
+  if (actual.size !== claimed.sheets.length || claimed.sheets.some((s) => !actual.has(s))) {
+    return { status: 'invalid', detail: 'The sheets of this file are not the issued template sheets. Download the template again and fill it without adding, removing or renaming its sheets.', key_id: parts[1] };
   }
   const claimedParts = [...kv.entries()].filter(([k]) => k.startsWith('part:')).map(([k, v]) => `${k.slice(5)}=${v}`).sort();
   const signedParts = [...(claimed.parts ?? [])].sort();

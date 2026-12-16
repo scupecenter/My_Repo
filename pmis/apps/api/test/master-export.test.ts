@@ -7,7 +7,7 @@ import { Api, sleep, startApp, superDb } from './helpers';
 import { G, GECOL, createRec, team } from './reg-helpers';
 import { actor, makeSite, makeTask, plainAdmin, type Site } from './wf-helpers';
 import { MasterExportService } from '../src/exports/master-export.service';
-import { masterHeaderRows } from '../src/exports/master-layout';
+import { PART_KEYS, masterHeaderRows, partSheet } from '../src/exports/master-layout';
 
 /**
  * Master-format export (contract 0.2.2, 0.2.3, 0.15.34): parts by export grant and region (B3), a background job that writes the Site Master layout
@@ -79,6 +79,18 @@ const siteRows = (ws: Xlsx.Worksheet, first: number): Map<string, number> => {
 };
 
 describe('GET /exports/parts', () => {
+  it('every part sheet name is a valid Excel sheet name, unique across the full export', () => {
+    // The internal Excel engine refuses a sheet name over 31 characters or holding []:*?/\;
+    // a full admin export writes every part, so one invalid name fails the whole job.
+    const names = PART_KEYS.map((k) => partSheet(k, undefined));
+    for (const name of names) {
+      expect(name.length, name).toBeLessThanOrEqual(31);
+      expect(name, name).not.toMatch(/[\[\]:*?/\\]/);
+    }
+    const registerNames = PART_KEYS.filter((k) => !['sites', 'milestones', 'tasks'].includes(k)).map((k) => partSheet(k, undefined));
+    expect(new Set(registerNames).size).toBe(registerNames.length);
+  });
+
   it('lists only the parts the caller may export (export grant); the five registers with no Master columns are parts too (0.15.310)', async () => {
     const a = await actor(app, db, { regions: [7], grants: EXPORTER });
     const res = await a.api.call('get', '/exports/parts');
