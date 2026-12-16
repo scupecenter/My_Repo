@@ -1,0 +1,1 @@
+Ask inside Connect Chat: an Ask panel in the chat thread and the `/ask <question>` composer command, both over the existing Connect Ask surface and engine bridge. Answers stay private to the asker; sharing into the chat is explicit and shows exactly what will be posted.
