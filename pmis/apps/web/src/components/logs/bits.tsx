@@ -12,7 +12,7 @@ export function DeviceIcon({ device, testid }: { device?: DeviceInfo | null; tes
   const Icon = device.type === 'mobile' ? Smartphone : device.type === 'tablet' ? Tablet : Laptop;
   return (
     <Tip text={deviceText(device)}>
-      <span tabIndex={0} role="img" aria-label={deviceText(device)} data-testid={testid} data-device={device.type} className="inline-flex"><Icon size={16} strokeWidth={1.75} aria-hidden /></span>
+      <button type="button" aria-label={deviceText(device)} data-testid={testid} data-device={device.type} className="inline-flex"><Icon size={16} strokeWidth={1.75} aria-hidden /></button>
     </Tip>
   );
 }
