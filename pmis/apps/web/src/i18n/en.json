@@ -292,10 +292,10 @@
     "values": "Is one of (comma separated)"
   },
   "app": {
-    "name": "Sham PMIS"
+    "name": "Sham EPM"
   },
   "title": {
-    "product": "Sham PMIS"
+    "product": "Sham EPM"
   },
   "hint": {
     "docs_edit": "Edit this document type: its name, where it applies, mandatory or not, formats and limits. Saved as a draft until you publish.",
@@ -12220,7 +12220,7 @@
   },
   "identity": {
     "product_title": "Product name",
-    "product_note": "Shown in the browser tab title (page name, then this name) and in the installed app. Default: Sham PMIS.",
+    "product_note": "Shown in the browser tab title (page name, then this name) and in the installed app. Default: Sham EPM.",
     "product_default": "Use the default name",
     "product_invalid": "Use 2 to 60 characters.",
     "product_confirm": "Change the product name to \"{{name}}\"? It shows in every browser tab and in the installed app.",
