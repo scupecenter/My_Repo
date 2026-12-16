@@ -99,7 +99,8 @@ export class MapsGoogleService {
 
   /** The encrypted key, decrypted in memory (server-side only). Null when no key was ever saved. */
   private async secret(auth: AuthContext): Promise<string | null> {
-    const enc = await this.dbCall.call<string | null>(auth, Prisma.sql`SELECT map_google_key_secret() AS r`);
+    // coalesce: DbCallService refuses a NULL result (500); no key is '' here, never an error.
+    const enc = await this.dbCall.call<string>(auth, Prisma.sql`SELECT coalesce(map_google_key_secret(), '') AS r`);
     if (!enc) return null;
     try {
       return decryptSecret(this.encKey(), "map-google", enc).toString("utf8");
@@ -135,6 +136,9 @@ export class MapsGoogleService {
   async saveKey(auth: AuthContext, raw: unknown): Promise<{ key_configured: boolean }> {
     const b = parse(mapGoogleKeyPutSchema, raw);
     await this.access.requireAdmin("admin.settings", "edit");
+    if (b.clear === true && b.key) {
+      throw problems.validation([{ path: "/key", code: "invalid", message: "Save a key, or clear it, not both." }]);
+    }
     if (b.clear === true) {
       return this.one<{ key_configured: boolean }>(
         auth, Prisma.sql`SELECT admin_set_map_google_key(NULL::text, TRUE, ${b.reason}::text) AS r`,

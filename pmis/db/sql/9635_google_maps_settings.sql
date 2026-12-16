@@ -211,3 +211,29 @@ BEGIN
     EXECUTE replace(replace(def, list_marker, list_add), block_marker, block_add || block_marker);
   END IF;
 END $$;
+
+-- Data reset classification (0152 coverage guard): map_google_key is a service
+-- credential with no site data, so a project data reset KEEPS it (as the
+-- header of this migration states). The plan stored text is patched in place
+-- (first occurrence only) and idempotently; docs/ops/data-reset.md carries
+-- the same decision row.
+DO $$
+DECLARE def text; anchor text; pos int;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''map_google_key''' IN def) = 0 THEN
+    anchor := CASE WHEN position('''import_column_mappings''' IN def) > 0
+                   THEN '''import_column_mappings''' ELSE '''region_aliases''' END;
+    pos := position(anchor IN def);
+    IF pos = 0 THEN RAISE EXCEPTION '9635: data_reset_plan keep anchor not found'; END IF;
+    def := substring(def, 1, pos + length(anchor) - 1) || ', ''map_google_key''' || substring(def, pos + length(anchor));
+    EXECUTE def;
+  END IF;
+END $$;
+
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
+    GRANT SELECT, UPDATE ON public.map_google_key TO pmis_reset_owner;
+  END IF;
+END $$;

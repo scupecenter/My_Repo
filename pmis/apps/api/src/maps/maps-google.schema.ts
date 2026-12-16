@@ -12,7 +12,12 @@ export const mapGoogleKeyPutSchema = z
       .optional(),
     clear: z.boolean().optional(),
   })
-  .strict();
+  .strict()
+  // Exactly one door per save: a new key, or clear to remove it. Both (or neither) is refused, never silently one of them.
+  .refine((v) => (v.key !== undefined) !== (v.clear === true), {
+    message: 'Save a key, or clear it, not both and not neither.',
+    path: ['key'],
+  });
 
 /** GET /maps/google/geocode query: the address to look up, 1 to 200 characters. */
 export const geocodeQuerySchema = z

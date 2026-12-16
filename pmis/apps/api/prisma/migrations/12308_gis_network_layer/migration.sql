@@ -610,3 +610,73 @@ BEGIN
       gis_ai_draft_decide(uuid,text), gis_report(text) TO sham_app;
   END IF;
 END $$;
+
+-- Data reset classification (0152 coverage guard): gis_layers is seeded layer
+-- configuration (KEEP, like the other configuration tables); networks,
+-- assignments, field collections and AI drafts are project/site data and go
+-- with the sites part (DELETE). Assignments are removed only through their
+-- parents (ON DELETE CASCADE from gis_networks and sites), so they join the
+-- cascaded list of data_reset_core; the other three join its delete order
+-- before sites. The plan/core stored text is patched in place (first
+-- occurrence only) and idempotently, never redefined from an old base;
+-- docs/ops/data-reset.md carries the same decision rows.
+DO $$
+DECLARE def text; anchor text; pos int; changed boolean := false;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''gis_layers''' IN def) = 0 THEN
+    anchor := CASE WHEN position('''import_column_mappings''' IN def) > 0
+                   THEN '''import_column_mappings''' ELSE '''region_aliases''' END;
+    pos := position(anchor IN def);
+    IF pos = 0 THEN RAISE EXCEPTION '12308: data_reset_plan keep anchor not found'; END IF;
+    def := substring(def, 1, pos + length(anchor) - 1) || ', ''gis_layers''' || substring(def, pos + length(anchor));
+    changed := true;
+  END IF;
+  IF position('''gis_networks''' IN def) = 0 THEN
+    anchor := '(''sites'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),';
+    pos := position(anchor IN def);
+    IF pos = 0 THEN RAISE EXCEPTION '12308: data_reset_plan sites row not found'; END IF;
+    def := substring(def, 1, pos - 1)
+      || '(''gis_networks'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), '
+      || '(''gis_site_assignments'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), '
+      || '(''gis_field_collections'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), '
+      || '(''gis_ai_drafts'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), '
+      || substring(def, pos);
+    changed := true;
+  END IF;
+  IF changed THEN EXECUTE def; END IF;
+END $$;
+
+DO $$
+DECLARE def text; anchor text; pos int; changed boolean := false;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_core(boolean,text,jsonb,uuid,uuid,text[],uuid[])'::regprocedure);
+  IF position('''gis_networks''' IN def) = 0 THEN
+    anchor := '''task_delay_periods'',';
+    pos := position(anchor IN def);
+    IF pos = 0 THEN RAISE EXCEPTION '12308: data_reset_core delete-order anchor not found'; END IF;
+    def := substring(def, 1, pos + length(anchor) - 1)
+      || ' ''gis_field_collections'', ''gis_ai_drafts'', ''gis_networks'','
+      || substring(def, pos + length(anchor));
+    changed := true;
+  END IF;
+  IF position('''gis_site_assignments''' IN def) = 0 THEN
+    anchor := '''register_steps'',';
+    pos := position(anchor IN def);
+    IF pos = 0 THEN RAISE EXCEPTION '12308: data_reset_core cascaded anchor not found'; END IF;
+    def := substring(def, 1, pos + length(anchor) - 1)
+      || ' ''gis_site_assignments'','
+      || substring(def, pos + length(anchor));
+    changed := true;
+  END IF;
+  IF changed THEN EXECUTE def; END IF;
+END $$;
+
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
+    GRANT SELECT, UPDATE ON public.gis_layers TO pmis_reset_owner;
+    GRANT SELECT, DELETE ON public.gis_networks, public.gis_site_assignments,
+      public.gis_field_collections, public.gis_ai_drafts TO pmis_reset_owner;
+  END IF;
+END $$;

@@ -1,7 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { delegate, startApp, superDb } from './helpers';
+import { delegate, releaseUiFeaturesLock, startApp, superDb, uiFeaturesLock } from './helpers';
 import { G } from './reg-helpers';
 import { Actor, actor, plainAdmin } from './wf-helpers';
 import { putUiFeatures } from './ui-features-write';
@@ -14,21 +14,25 @@ import { putUiFeatures } from './ui-features-write';
  */
 let app: NestExpressApplication;
 let db: PgClient;
+let uiLock: PgClient;
 let admin: Actor;
 let plain: Actor;
 let delegateAll: Actor;
 
 beforeAll(async () => {
+  // Serialise with the other suites that write the shared ui.features row (see helpers).
+  uiLock = await uiFeaturesLock();
   app = await startApp();
   db = await superDb();
   admin = await plainAdmin(app, db);
   plain = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [4], modules: null });
   delegateAll = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [4], modules: null });
   await delegate(db, delegateAll.user.id, [['admin.settings', 'edit']]);
-});
+}, 600_000);   // waiting for the ui.features lock can outlast the 120 s hook timeout
 afterAll(async () => {
   await db.end();
   await app.close();
+  await releaseUiFeaturesLock(uiLock);
 });
 
 const codes = (res: { body: any }): string[] => (res.body.errors ?? []).map((e: { path: string; code: string }) => `${e.path}:${e.code}`).sort();
@@ -108,6 +112,13 @@ describe('Google Maps settings (0.15.9635)', () => {
   it('geocoding and tiles answer 404 while Google is off or has no key (nothing of Google is called)', async () => {
     expect((await plain.api.call('get', '/maps/google/geocode?q=Tripoli')).status).toBe(404);
     expect((await plain.api.call('get', '/maps/google/tiles/roadmap/6/32/21')).status).toBe(404);
+    // Google on but no key stored: still 404, never a 500 and nothing of Google is called.
+    const on = await putUiFeatures(admin, { sections: { map: { ...SEED, enabled: true, google_enabled: true, tile_source: 'google', geocoding_provider: 'google' } }, reason: 'Google on without a key' });
+    expect(on.status).toBe(200);
+    expect((await plain.api.call('get', '/maps/google/geocode?q=Tripoli')).status).toBe(404);
+    expect((await plain.api.call('get', '/maps/google/tiles/roadmap/6/32/21')).status).toBe(404);
+    const back = await putUiFeatures(admin, { sections: { map: SEED }, reason: 'Google off again' });
+    expect(back.status).toBe(200);
     expect((await plain.api.call('get', '/maps/google/geocode?q=')).status).toBe(422);
     expect((await plain.api.call('get', '/maps/google/tiles/terrain/6/32/21')).status).toBe(422);
   });

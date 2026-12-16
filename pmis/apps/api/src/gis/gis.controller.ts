@@ -2,6 +2,7 @@ import { Body, Controller, Delete, Get, Header, HttpCode, Param, Post, Put, Quer
 import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
+import { downloadHeaders } from '../documents/naming';
 import { GisService } from './gis.service';
 
 /**
@@ -31,6 +32,7 @@ export class GisController {
   }
 
   @Post('gis/networks/:id/sites')
+  @HttpCode(200)
   assignSites(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
     return this.svc.assignSites(auth, id, body);
   }
@@ -64,6 +66,7 @@ export class GisController {
   }
 
   @Post('gis/field-collections/:id/review')
+  @HttpCode(200)
   review(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
     return this.svc.review(auth, id, body);
   }
@@ -77,8 +80,7 @@ export class GisController {
   ) {
     const rows = await this.svc.report(auth, projectCode || undefined);
     if (format === 'csv') {
-      res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-      res.setHeader('Content-Disposition', 'attachment; filename="gis-report.csv"');
+      downloadHeaders(res, { name: 'gis-report.csv', contentType: 'text/csv; charset=utf-8' });
       return GisService.toCsv(rows);
     }
     return { rows };
@@ -91,6 +93,7 @@ export class GisController {
   }
 
   @Post('gis/ai-drafts/:id/decide')
+  @HttpCode(200)
   aiDecide(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
     return this.svc.aiDecide(auth, id, body);
   }
