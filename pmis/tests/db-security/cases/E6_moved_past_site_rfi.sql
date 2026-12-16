@@ -1,8 +1,10 @@
 -- Site RFI the site moved past is approved automatically, on any site (migration 0136, owner decision 2026-11-22, contract 0.15.52). The rule is an admin
--- override made by Sham PMIS (kind manual_ms_moved_past, acted_by NULL), decided only by definer code: mmp_* are internal (owner pmis_definer, PUBLIC
--- revoked, nothing granted to pmis_app); the flags task_instances.manual_ms_moved_past (+ _at, _inferred) are written only under the definer AND its
+
+-- override made by Sham PMIS (kind manual_ms_moved_past, acted_by NULL), decided only by definer code: mmp_* are internal (owner sham_definer, PUBLIC
+-- revoked, nothing granted to sham_app); the flags task_instances.manual_ms_moved_past (+ _at, _inferred) are written only under the definer AND its
+
 -- definer-only marker row (guard mmp_guard_task; a GUC alone never passes); the markers (mmp_task, mmp_restore) are rows of hgd_marks written only through
--- hgd_mark; the hook stands aside only while a Master import apply job runs (mi_apply_jobs, unwritable by pmis_app); the override is taken back only through
+-- hgd_mark; the hook stands aside only while a Master import apply job runs (mi_apply_jobs, unwritable by sham_app); the override is taken back only through
 -- the existing door admin_override_revert. Alice: CW Team Lead in Tripoli, not a System Admin. ADMIN: the System Admin. Each case is rolled back.
 
 -- @case MMP-01
@@ -99,19 +101,19 @@ SELECT gmp_site_deferred('{{SITE_TRI}}'::uuid);
 -- @end
 
 -- @case MMP-11
--- @title The shape: the new functions (SECURITY DEFINER, search_path ending in pg_temp, owner pmis_definer, PUBLIC revoked, nothing for pmis_app), the guard (runs as its writer) and its triggers, the redefined functions kept internal and the revert door kept, the rule-actor and revert checks naming the new kind, the flag columns, the override table and the job table unwritable
+-- @title The shape: the new functions (SECURITY DEFINER, search_path ending in pg_temp, owner sham_definer, PUBLIC revoked, nothing for sham_app), the guard (runs as its writer) and its triggers, the redefined functions kept internal and the revert door kept, the rule-actor and revert checks naming the new kind, the flag columns, the override table and the job table unwritable
 -- @category moved-past-site-rfi
 -- @expect output ok
 WITH f AS (
   SELECT p.proname, p.prosecdef, coalesce(p.proconfig::text, '') AS cfg, pg_get_userbyid(p.proowner) AS owner,
-         has_function_privilege('public', p.oid, 'EXECUTE') AS pub, has_function_privilege('pmis_app', p.oid, 'EXECUTE') AS app
+         has_function_privilege('public', p.oid, 'EXECUTE') AS pub, has_function_privilege('sham_app', p.oid, 'EXECUTE') AS app
   FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
   WHERE n.nspname = 'public' AND p.proname IN ('mmp_approve_site', 'mmp_rules_site', 'mmp_restore_task', 'mmp_backfill')
 ), g AS (
-  SELECT p.prosecdef, coalesce(p.proconfig::text, '') AS cfg, has_function_privilege('pmis_app', p.oid, 'EXECUTE') AS app, pg_get_userbyid(p.proowner) AS owner
+  SELECT p.prosecdef, coalesce(p.proconfig::text, '') AS cfg, has_function_privilege('sham_app', p.oid, 'EXECUTE') AS app, pg_get_userbyid(p.proowner) AS owner
   FROM pg_proc p WHERE p.oid = 'public.mmp_guard_task()'::regprocedure
 ), r AS (
-  SELECT p.prosecdef, coalesce(p.proconfig::text, '') AS cfg, has_function_privilege('pmis_app', p.oid, 'EXECUTE') AS app, pg_get_userbyid(p.proowner) AS owner
+  SELECT p.prosecdef, coalesce(p.proconfig::text, '') AS cfg, has_function_privilege('sham_app', p.oid, 'EXECUTE') AS app, pg_get_userbyid(p.proowner) AS owner
   FROM pg_proc p WHERE p.oid IN ('public.gmp_site_deferred(uuid)'::regprocedure, 'public.gmp_apply_site(uuid)'::regprocedure,
                                  'public.hgd_settle_site(uuid,uuid,text,boolean)'::regprocedure, 'public.ao_current_matches(uuid)'::regprocedure)
 )
@@ -119,24 +121,24 @@ SELECT CASE
   WHEN (SELECT count(*) FROM f) <> 4 THEN 'functions: ' || (SELECT count(*) FROM f)::text
   WHEN EXISTS (SELECT 1 FROM f WHERE NOT prosecdef) THEN 'not SECURITY DEFINER'
   WHEN EXISTS (SELECT 1 FROM f WHERE cfg NOT ILIKE '%search_path=pg_catalog, public, pg_temp%') THEN 'search_path'
-  WHEN EXISTS (SELECT 1 FROM f WHERE owner <> 'pmis_definer') THEN 'owner'
+  WHEN EXISTS (SELECT 1 FROM f WHERE owner <> 'sham_definer') THEN 'owner'
   WHEN EXISTS (SELECT 1 FROM f WHERE pub) THEN 'PUBLIC'
-  WHEN EXISTS (SELECT 1 FROM f WHERE app) THEN 'granted to pmis_app'
+  WHEN EXISTS (SELECT 1 FROM f WHERE app) THEN 'granted to sham_app'
   WHEN (SELECT count(*) FROM g) <> 1
-    OR EXISTS (SELECT 1 FROM g WHERE prosecdef OR app OR owner <> 'pmis_definer' OR cfg NOT ILIKE '%search_path=pg_catalog, public, pg_temp%') THEN 'guard'
+    OR EXISTS (SELECT 1 FROM g WHERE prosecdef OR app OR owner <> 'sham_definer' OR cfg NOT ILIKE '%search_path=pg_catalog, public, pg_temp%') THEN 'guard'
   WHEN (SELECT count(*) FROM pg_trigger WHERE tgrelid = 'public.task_instances'::regclass AND tgname IN ('mmp_guard_task_ins', 'mmp_guard_task_upd')) <> 2 THEN 'guard triggers'
   WHEN (SELECT count(*) FROM r) <> 4
-    OR EXISTS (SELECT 1 FROM r WHERE NOT prosecdef OR app OR owner <> 'pmis_definer' OR cfg NOT ILIKE '%search_path=pg_catalog, public, pg_temp%') THEN 'redefined'
-  WHEN NOT has_function_privilege('pmis_app', 'public.admin_override_revert(uuid,text)', 'EXECUTE') THEN 'revert door'
+    OR EXISTS (SELECT 1 FROM r WHERE NOT prosecdef OR app OR owner <> 'sham_definer' OR cfg NOT ILIKE '%search_path=pg_catalog, public, pg_temp%') THEN 'redefined'
+  WHEN NOT has_function_privilege('sham_app', 'public.admin_override_revert(uuid,text)', 'EXECUTE') THEN 'revert door'
   WHEN NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'admin_overrides_rule_actor_check' AND conrelid = 'public.admin_overrides'::regclass
                    AND pg_get_constraintdef(oid) LIKE '%manual_ms_moved_past%')
     OR NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'admin_overrides_revert_check' AND conrelid = 'public.admin_overrides'::regclass
                    AND pg_get_constraintdef(oid) LIKE '%manual_ms_moved_past%') THEN 'override checks'
-  WHEN has_column_privilege('pmis_app', 'public.task_instances', 'manual_ms_moved_past', 'UPDATE')
-    OR has_column_privilege('pmis_app', 'public.task_instances', 'manual_ms_moved_past_at', 'UPDATE')
-    OR has_column_privilege('pmis_app', 'public.task_instances', 'manual_ms_moved_past_inferred', 'UPDATE')
-    OR has_column_privilege('pmis_app', 'public.task_instances', 'manual_ms_moved_past', 'INSERT') THEN 'flag writable'
-  WHEN has_table_privilege('pmis_app', 'public.admin_overrides', 'INSERT') OR has_table_privilege('pmis_app', 'public.hgd_marks', 'INSERT')
-    OR has_table_privilege('pmis_app', 'public.mi_apply_jobs', 'INSERT') OR has_table_privilege('pmis_app', 'public.mi_apply_jobs', 'SELECT') THEN 'tables writable'
+  WHEN has_column_privilege('sham_app', 'public.task_instances', 'manual_ms_moved_past', 'UPDATE')
+    OR has_column_privilege('sham_app', 'public.task_instances', 'manual_ms_moved_past_at', 'UPDATE')
+    OR has_column_privilege('sham_app', 'public.task_instances', 'manual_ms_moved_past_inferred', 'UPDATE')
+    OR has_column_privilege('sham_app', 'public.task_instances', 'manual_ms_moved_past', 'INSERT') THEN 'flag writable'
+  WHEN has_table_privilege('sham_app', 'public.admin_overrides', 'INSERT') OR has_table_privilege('sham_app', 'public.hgd_marks', 'INSERT')
+    OR has_table_privilege('sham_app', 'public.mi_apply_jobs', 'INSERT') OR has_table_privilege('sham_app', 'public.mi_apply_jobs', 'SELECT') THEN 'tables writable'
   ELSE 'ok' END;
 -- @end

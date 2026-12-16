@@ -21,7 +21,7 @@ describe('Settings > Interface', () => {
     server.events.on('request:start', async ({ request }) => { if (request.method === 'PUT' && request.url.endsWith('/settings/ui-features')) puts.push({ body: await request.clone().json(), ifMatch: request.headers.get('If-Match') }); });
     settings();
     expect(await screen.findByTestId('page-ui-settings')).toBeInTheDocument();
-    expect(screen.getByTestId('settings-section-screens-interface')).toHaveClass('btn-accent');
+    expect(screen.getByTestId('settings-section-screens-interface')).toHaveClass('sui-tab-link active');
     const preview = screen.getByTestId('ui-av-preview');
     expect(within(preview).getAllByTestId('avatar')[0]).toHaveAttribute('data-style', 'gradient');
     await u.click(screen.getByTestId('ui-av-style-geometric'));
@@ -125,7 +125,7 @@ describe('Settings > Interface > sections', () => {
     settings();
     await screen.findByTestId('page-ui-settings');
     const links = within(screen.getByTestId('ui-sections-nav')).getAllByRole('link');
-    expect(links).toHaveLength(14);
+    expect(links).toHaveLength(18);
     for (const a of links) {
       const id = (a.getAttribute('href') ?? '').slice(1);
       expect(id).not.toBe('');

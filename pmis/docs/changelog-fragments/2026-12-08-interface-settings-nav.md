@@ -4,4 +4,4 @@
 
 ## 2026-12-08: a jump bar on the Interface settings page
 **Changed**
-- Settings > Interface has an "On this page" bar with a link to each section (avatars, new badge, inbox, panel, guard, derived dates, triage, contractor watchlist, critical path, field first, gadgets, my day, calendar feed, behaviour). Each section has a stable anchor id. UI only: no migration, no contract change, no new setting, no permission change.
+- Settings > Interface has an "On this page" bar with a link to each section (avatars, new badge, inbox, panel, guard, view pills, derived dates, contractor watchlist, comment engine, triage, notification bundle, critical path, field first, gadgets, PMO WBS, my day, calendar feed, behaviour). Each section has a stable anchor id. UI only: no migration, no contract change, no new setting, no permission change.
