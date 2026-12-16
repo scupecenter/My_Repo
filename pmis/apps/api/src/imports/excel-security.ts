@@ -12,6 +12,10 @@ export interface ExcelSecuritySettings {
   require_signed_template: boolean;
   /** Accept templates issued before signing existed (only while require_signed_template is off). */
   allow_legacy_unsigned: boolean;
+  /** Accept an older template version whose columns are identical to the current version (compatible). */
+  accept_compatible_versions: boolean;
+  /** How many versions behind the current one a compatible template may be; 0 = current only. */
+  compatible_version_lag: number;
   max_file_bytes: number;
   max_uncompressed_bytes: number;
   max_entries: number;
@@ -39,6 +43,8 @@ export const EXCEL_SECURITY_DEFAULTS: ExcelSecuritySettings = {
   enabled: true,
   require_signed_template: false,
   allow_legacy_unsigned: true,
+  accept_compatible_versions: true,
+  compatible_version_lag: 5,
   max_file_bytes: 5 * 1024 * 1024,
   max_uncompressed_bytes: 40 * 1024 * 1024,
   max_entries: 500,
@@ -72,10 +78,11 @@ export const EXCEL_SECURITY_BOUNDS: Record<string, [number, number]> = {
   worker_memory_mb: [64, 2048],
   rate_limit_per_minute: [0, 600],
   retention_days: [1, 3650],
+  compatible_version_lag: [0, 100],
 };
 
 const BOOL_KEYS = [
-  'enabled', 'require_signed_template', 'allow_legacy_unsigned', 'worker_enabled',
+  'enabled', 'require_signed_template', 'allow_legacy_unsigned', 'accept_compatible_versions', 'worker_enabled',
   'virus_scan_required', 'audit_rejections', 'audit_acceptances',
 ] as const;
 

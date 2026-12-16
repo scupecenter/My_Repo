@@ -8678,6 +8678,8 @@
     "excel_enabled": "Excel security layer on",
     "excel_require_signed_template": "Require a signed template identity",
     "excel_allow_legacy_unsigned": "Accept templates issued before signing",
+    "excel_accept_compatible_versions": "Accept a compatible older template version",
+    "excel_compatible_version_lag": "Compatible versions behind current (most)",
     "excel_worker_enabled": "Check workbooks in an isolated worker first",
     "excel_virus_scan_required": "Virus-scan every Excel upload",
     "excel_audit_rejections": "Audit rejected uploads",

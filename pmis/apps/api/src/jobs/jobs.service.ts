@@ -42,6 +42,8 @@ export interface DailyJobResult {
   templateNotices?: number;
   /** 10870: commercial checklist overdue notices (in-app only) written by this run; only when the checklist and its notify_overdue setting are on */
   checklistOverdue?: number;
+  /** 10910 (item 8): Excel upload artefact log rows deleted past the retention_days setting */
+  excelRetentionPurged?: number;
 }
 
 /** The wall-clock parts of an instant in a time zone, and the zone's offset from UTC at that instant (milliseconds). */
@@ -171,6 +173,8 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
         if (changed > 0) result.templateNotices = changed;
         const overdue = await this.checklistOverdue();
         if (overdue > 0) result.checklistOverdue = overdue;
+        const purged = await this.excelRetentionPurge();
+        if (purged > 0) result.excelRetentionPurged = purged;
       }
       this.lastRun = { at: new Date(), result };
       await this.runs.finish(run, result ? 'ok' : 'skipped', result ? result.slaApplied + result.reminders + (result.snapshots ?? 0) + (result.contractorAlerts ?? 0) + (result.calendarReset ?? 0) : null, null,
@@ -245,6 +249,17 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     }
     return result;
   }
+  /** 10910 (item 8): delete Excel upload artefact log rows older than the retention_days setting; a failure leaves the other steps alone. */
+  private async excelRetentionPurge(): Promise<number> {
+    try {
+      const r = await this.db.client.$queryRaw<{ n: number }[]>`SELECT excel_retention_purge() AS n`;
+      return Number(r[0]?.n ?? 0);
+    } catch (e) {
+      this.log.warn(`excel retention purge failed: ${e instanceof Error ? e.message : 'failed'}`);
+      return 0;
+    }
+  }
+
   /** 0714 (item 12): the daily digest of what changed for each person, in-app only. Idempotent: a later run of the same day writes nothing twice. */
   private async dailyDigest(): Promise<number> {
     if (!(await this.jobEnabled('daily_digest'))) return 0;

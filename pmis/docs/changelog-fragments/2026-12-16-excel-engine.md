@@ -11,3 +11,4 @@
   audit relations, and every one passes through the Excel gateway (`excel-gateway.ts`) alone — the only
   module importing the previous library until each surface moves to the engine. A source-tree guard test
   refuses any parallel path.
+- Excel security settings completed (item 8): compatible older template versions accepted within the configured lag when header checksum and field set are identical, file-size and uncompressed limits enforced from the settings on every upload, audit switches and retention wired to the artefact log and the daily purge, EN/AR settings screen fields.

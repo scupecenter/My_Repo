@@ -51,6 +51,22 @@ describe('excel security settings (item 8 defaults and bounds)', () => {
     expect(s.rate_limit_per_minute).toBe(0);
     expect(normalizeExcelSecurity(null)).toEqual(EXCEL_SECURITY_DEFAULTS);
   });
+
+  it('compatible-version acceptance is on by default with a bounded lag (item 8)', () => {
+    expect(EXCEL_SECURITY_DEFAULTS.accept_compatible_versions).toBe(true);
+    expect(EXCEL_SECURITY_DEFAULTS.compatible_version_lag).toBe(5);
+    expect(normalizeExcelSecurity({ compatible_version_lag: 999 }).compatible_version_lag).toBe(100);
+    expect(normalizeExcelSecurity({ accept_compatible_versions: false }).accept_compatible_versions).toBe(false);
+  });
+
+  it('the file-size limit comes from the settings, not only from an explicit caller limit (item 8)', async () => {
+    const { applyExcelSecuritySettings, resetExcelSecuritySettings } = await import('../src/imports/excel-security');
+    applyExcelSecuritySettings({ max_file_bytes: 1024 });
+    try {
+      expect(guardXlsx('a.xlsx', zip(base))).toMatchObject({ ok: false, reason: 'size_or_rows_exceeded' });
+    } finally { resetExcelSecuritySettings(); }
+    expect(guardXlsx('a.xlsx', zip(base))).toEqual({ ok: true });
+  });
 });
 
 describe('xlsx guard allowlist, XXE, duplicates and limits (item 5)', () => {

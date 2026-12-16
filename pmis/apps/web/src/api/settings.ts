@@ -368,6 +368,7 @@ export const useSetImportsUploadPolicy = () => {
 /** 10910 (Excel security items 4-9): signed identity, allowlist/limits, worker, scan, rate, retention, audit. */
 export interface ExcelSecuritySettings {
   enabled: boolean; require_signed_template: boolean; allow_legacy_unsigned: boolean;
+  accept_compatible_versions: boolean; compatible_version_lag: number;
   max_file_bytes: number; max_uncompressed_bytes: number; max_entries: number; max_sheets: number;
   max_rows_per_sheet: number; max_columns_per_sheet: number; max_cell_chars: number; max_cells_total: number;
   worker_enabled: boolean; worker_timeout_ms: number; worker_memory_mb: number;

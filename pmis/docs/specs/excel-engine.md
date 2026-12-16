@@ -85,7 +85,7 @@ dashboard, daily plan and import error reports. The Report Center export kind is
 
 **Below the engine (foundations the callers enforce).** Settings: the guarded
 `imports.excel_security` shape (limits, signed-template acceptance, worker isolation, virus scan,
-rate limit, retention, audit switches) and the `engines` import/export switches. Permissions: each
+rate limit, retention, audit switches, compatible-template-version acceptance) and the `engines` import/export switches. The file-size limit is enforced from the setting at the upload interceptor and in the guard, the uncompressed budget from the setting in the guard (an environment value no longer widens either), a compatible older template version (identical header checksum and field set, within `compatible_version_lag`) is accepted by the import runner, the audit switches govern its artefact log rows, and `retention_days` purges those rows in the daily job (`excel_retention_purge`); settings changes are audited and the process cache re-reads the setting every 30 seconds. Permissions: each
 surface keeps its own rule (template view/edit by region, settings admin for the Excel security
 settings, the export module and owner rule per export kind, the report rights on every run).
 Storage: template definitions and versions, import batches and staged uploads, client import runs

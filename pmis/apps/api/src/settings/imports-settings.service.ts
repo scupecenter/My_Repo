@@ -65,6 +65,8 @@ const excelSecuritySchema = z.object({
   enabled: z.boolean(),
   require_signed_template: z.boolean(),
   allow_legacy_unsigned: z.boolean(),
+  accept_compatible_versions: z.boolean(),
+  compatible_version_lag: numIn('compatible_version_lag'),
   max_file_bytes: numIn('max_file_bytes'),
   max_uncompressed_bytes: numIn('max_uncompressed_bytes'),
   max_entries: numIn('max_entries'),
@@ -100,12 +102,19 @@ interface ExcelSecurityJson extends ExcelSecuritySettings {
 export class ImportsSettingsService implements OnModuleInit {
   constructor(private readonly db: DbService, private readonly access: AccessService) {}
 
-  /** The engine's process cache starts from the stored settings, not only the defaults. */
+  private refreshTimer: ReturnType<typeof setInterval> | undefined;
+
+  /** The engine's process cache starts from the stored settings and re-reads them every 30 seconds, so a change saved on another instance applies here too. */
   async onModuleInit(): Promise<void> {
-    try {
-      const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT excel_security_cfg() AS j`);
-      if (r[0]) applyExcelSecuritySettings(r[0].j);
-    } catch { /* before migration 10910 the defaults apply */ }
+    const refresh = async () => {
+      try {
+        const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT excel_security_cfg() AS j`);
+        if (r[0]) applyExcelSecuritySettings(r[0].j);
+      } catch { /* before migration 10910 the defaults apply */ }
+    };
+    await refresh();
+    this.refreshTimer = setInterval(() => { void refresh(); }, 30_000);
+    this.refreshTimer.unref?.();
   }
 
   private async who(id: string | null) {

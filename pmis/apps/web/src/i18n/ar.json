@@ -8742,6 +8742,8 @@
     "excel_enabled": "تفعيل طبقة أمن Excel",
     "excel_require_signed_template": "اشتراط هوية قالب موقّعة",
     "excel_allow_legacy_unsigned": "قبول القوالب الصادرة قبل التوقيع",
+    "excel_accept_compatible_versions": "قبول إصدار قالب أقدم متوافق",
+    "excel_compatible_version_lag": "أقصى إصدارات متوافقة خلف الحالي",
     "excel_worker_enabled": "فحص المصنفات أولًا في عامل معزول",
     "excel_virus_scan_required": "فحص فيروسات كل رفع Excel",
     "excel_audit_rejections": "تدقيق الرفع المرفوض",

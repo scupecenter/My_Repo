@@ -276,7 +276,7 @@ function MergeSettings() {
   );
 }
 
-const EXCEL_TOGGLES = ['enabled', 'require_signed_template', 'allow_legacy_unsigned', 'worker_enabled', 'virus_scan_required', 'audit_rejections', 'audit_acceptances'] as const;
+const EXCEL_TOGGLES = ['enabled', 'require_signed_template', 'allow_legacy_unsigned', 'accept_compatible_versions', 'worker_enabled', 'virus_scan_required', 'audit_rejections', 'audit_acceptances'] as const;
 const EXCEL_NUMBERS: { key: string; min: number; max: number }[] = [
   { key: 'max_file_bytes', min: 1024, max: 52428800 },
   { key: 'max_uncompressed_bytes', min: 1024, max: 209715200 },
@@ -290,6 +290,7 @@ const EXCEL_NUMBERS: { key: string; min: number; max: number }[] = [
   { key: 'worker_memory_mb', min: 64, max: 2048 },
   { key: 'rate_limit_per_minute', min: 0, max: 600 },
   { key: 'retention_days', min: 1, max: 3650 },
+  { key: 'compatible_version_lag', min: 0, max: 100 },
 ];
 
 /**

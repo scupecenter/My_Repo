@@ -1,3 +1,4 @@
+import { applyExcelSecuritySettings, resetExcelSecuritySettings } from '../src/imports/excel-security';
 import { createHash } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import ExcelJS from 'exceljs';
@@ -256,14 +257,14 @@ describe('upload: rejections are logged and make no batch', () => {
     const marked = await addZipEntry(withMacro, 'xl/vbaProject.bin', Buffer.from('MZ'));
     expect((await uploadFile(t.entry.api, marked, 'plain.xlsx')).body).toMatchObject({ reason: 'macros_not_allowed' });
     // oversize: 413 and a log row
-    process.env.SHAM_IMPORT_MAX_BYTES = '4096';
+    applyExcelSecuritySettings({ max_file_bytes: 4096 });
     try {
       const big = await uploadFile(t.entry.api, Buffer.alloc(9000, 1), 'big.xlsx');
       expect(big.status).toBe(413);
       expect(big.body).toMatchObject({ reason: 'size_or_rows_exceeded' });
       expect((await logRows('size_or_rows_exceeded'))[0]).toBeTruthy();
     } finally {
-      delete process.env.SHAM_IMPORT_MAX_BYTES;
+      resetExcelSecuritySettings();
     }
     // too many rows
     process.env.SHAM_IMPORT_MAX_ROWS = '2';

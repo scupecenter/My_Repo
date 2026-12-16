@@ -156,7 +156,11 @@ export async function runTemplateImport<Row, Out, Ctx = undefined>(deps: ImportR
   if (!file || file.size === 0) throw problems.validation([{ path: '/file', code: 'required', message: profile.messages.fileRequired }]);
   const fileName = (file.originalname ?? '').slice(0, 200);
   const reject = async (code: string, detail: string, ctx: Record<string, unknown> = {}): Promise<never> => {
-    await deps.syslog.write('warn', `${profile.label} rejected: ${code}`, { reason: code, detail, ...(profile.logContext ?? {}), file_name: fileName, ...ctx }, input.userId, input.requestId, profile.source);
+    // Item 8: audit switches and retention from the Excel security settings govern the artefact log row.
+    const sec = excelSecuritySettings();
+    if (sec.audit_rejections) {
+      await deps.syslog.write('warn', `${profile.label} rejected: ${code}`, { reason: code, detail, ...(profile.logContext ?? {}), file_name: fileName, excel_artefact: true, excel_retention_days: sec.retention_days, ...ctx }, input.userId, input.requestId, profile.source);
+    }
     throw new ProblemException(422, 'template_rejected', { detail, extra: { reason: code }, commit: true });
   };
   let gateVerdict: ExcelGateVerdict | undefined;
@@ -181,14 +185,27 @@ export async function runTemplateImport<Row, Out, Ctx = undefined>(deps: ImportR
   const templateId = (kv.get('template_id') ?? '').slice(0, 60);
   const versionText = (kv.get('version') ?? '').slice(0, 12);
   if (!profile.accepts(templateId) || !/^[0-9]{1,6}$/.test(versionText)) return reject('wrong_template', profile.messages.wrongTemplate(templateId), { template_id: templateId });
-  const cur = await deps.db.tx.$queryRaw<{ current_version: number; columns: TemplateColumn[] }[]>(Prisma.sql`
-    SELECT d.current_version, v.columns FROM template_definitions d
+  const cur = await deps.db.tx.$queryRaw<{ current_version: number; columns: TemplateColumn[]; header_checksum: string; field_set_hash: string }[]>(Prisma.sql`
+    SELECT d.current_version, v.columns, v.header_checksum, v.field_set_hash FROM template_definitions d
     JOIN template_versions v ON v.template_def_id = d.id AND v.is_current
     WHERE d.template_id = ${templateId} AND d.is_active`);
   if (!cur[0]) return reject('template_unknown_or_inactive', profile.messages.unknownOrInactive);
   const version = Number(versionText);
+  let compatibleVersion = false;
   if (version !== cur[0].current_version) {
-    return reject('outdated_version', profile.messages.outdated(version, cur[0].current_version, templateId), { version, current_version: cur[0].current_version });
+    // Item 8: a compatible older version (same header checksum and field set, within the lag the
+    // settings allow) is accepted; anything else is outdated exactly as before.
+    const sec = excelSecuritySettings();
+    if (sec.accept_compatible_versions && version < cur[0].current_version && cur[0].current_version - version <= sec.compatible_version_lag) {
+      const old = await deps.db.tx.$queryRaw<{ header_checksum: string; field_set_hash: string }[]>(Prisma.sql`
+        SELECT v.header_checksum, v.field_set_hash FROM template_definitions d
+        JOIN template_versions v ON v.template_def_id = d.id AND v.version = ${version}
+        WHERE d.template_id = ${templateId} AND d.is_active`);
+      compatibleVersion = !!old[0] && old[0].header_checksum === cur[0].header_checksum && old[0].field_set_hash === cur[0].field_set_hash;
+    }
+    if (!compatibleVersion) {
+      return reject('outdated_version', profile.messages.outdated(version, cur[0].current_version, templateId), { version, current_version: cur[0].current_version });
+    }
   }
   const data = wb.getWorksheet(DATA_SHEET);
   if (!data) return reject('checksum_mismatch', 'The Data sheet is missing.');
@@ -216,10 +233,15 @@ export async function runTemplateImport<Row, Out, Ctx = undefined>(deps: ImportR
   if (profile.diffRow) for (const row of rows) counts[profile.diffRow(row)] += 1;
   const meta = { file_name: fileName, template_version: version, template_id: templateId };
   const out = await profile.apply(rows, meta, input.ctx);
-  await deps.syslog.write('info', profile.successMessage, {
-    ...profile.successContext(out, { template_id: templateId, version }),
-    identity_status: identity.status, scan_status: gateVerdict?.scan_status ?? null,
-  }, input.userId, input.requestId, profile.source);
+  const sec = excelSecuritySettings();
+  if (sec.audit_acceptances) {
+    await deps.syslog.write('info', profile.successMessage, {
+      ...profile.successContext(out, { template_id: templateId, version }),
+      identity_status: identity.status, scan_status: gateVerdict?.scan_status ?? null,
+      compatible_version: compatibleVersion, current_version: cur[0].current_version,
+      excel_artefact: true, excel_retention_days: sec.retention_days,
+    }, input.userId, input.requestId, profile.source);
+  }
   if (profile.afterApply) await profile.afterApply(out, input.ctx);
   return { out, templateId, version, fileName, counts };
 }

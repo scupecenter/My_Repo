@@ -16,7 +16,7 @@
 
 INSERT INTO settings (key, value, description, updated_at)
 VALUES ('imports.excel_security',
-        '{"enabled": true, "require_signed_template": false, "allow_legacy_unsigned": true, "max_file_bytes": 5242880, "max_uncompressed_bytes": 41943040, "max_entries": 500, "max_sheets": 128, "max_rows_per_sheet": 100000, "max_columns_per_sheet": 512, "max_cell_chars": 32767, "max_cells_total": 2000000, "worker_enabled": true, "worker_timeout_ms": 15000, "worker_memory_mb": 256, "virus_scan_required": true, "scan_failure": "fail_closed", "rate_limit_per_minute": 10, "retention_days": 30, "audit_rejections": true, "audit_acceptances": true}'::jsonb,
+        '{"enabled": true, "require_signed_template": false, "allow_legacy_unsigned": true, "accept_compatible_versions": true, "compatible_version_lag": 5, "max_file_bytes": 5242880, "max_uncompressed_bytes": 41943040, "max_entries": 500, "max_sheets": 128, "max_rows_per_sheet": 100000, "max_columns_per_sheet": 512, "max_cell_chars": 32767, "max_cells_total": 2000000, "worker_enabled": true, "worker_timeout_ms": 15000, "worker_memory_mb": 256, "virus_scan_required": true, "scan_failure": "fail_closed", "rate_limit_per_minute": 10, "retention_days": 30, "audit_rejections": true, "audit_acceptances": true}'::jsonb,
         '10910: Excel security — signed template identity, xlsx allowlist/XXE/limits, isolated worker probe, virus scan and rate limit gate, retention and audit.',
         now())
 ON CONFLICT (key) DO NOTHING;
@@ -26,7 +26,7 @@ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, p
 DECLARE v jsonb;
 BEGIN
   SELECT value INTO v FROM public.settings WHERE key = 'imports.excel_security';
-  RETURN '{"enabled": true, "require_signed_template": false, "allow_legacy_unsigned": true, "max_file_bytes": 5242880, "max_uncompressed_bytes": 41943040, "max_entries": 500, "max_sheets": 128, "max_rows_per_sheet": 100000, "max_columns_per_sheet": 512, "max_cell_chars": 32767, "max_cells_total": 2000000, "worker_enabled": true, "worker_timeout_ms": 15000, "worker_memory_mb": 256, "virus_scan_required": true, "scan_failure": "fail_closed", "rate_limit_per_minute": 10, "retention_days": 30, "audit_rejections": true, "audit_acceptances": true}'::jsonb
+  RETURN '{"enabled": true, "require_signed_template": false, "allow_legacy_unsigned": true, "accept_compatible_versions": true, "compatible_version_lag": 5, "max_file_bytes": 5242880, "max_uncompressed_bytes": 41943040, "max_entries": 500, "max_sheets": 128, "max_rows_per_sheet": 100000, "max_columns_per_sheet": 512, "max_cell_chars": 32767, "max_cells_total": 2000000, "worker_enabled": true, "worker_timeout_ms": 15000, "worker_memory_mb": 256, "virus_scan_required": true, "scan_failure": "fail_closed", "rate_limit_per_minute": 10, "retention_days": 30, "audit_rejections": true, "audit_acceptances": true}'::jsonb
          || coalesce(v, '{}'::jsonb);
 END $$;
 
@@ -46,8 +46,8 @@ CREATE OR REPLACE FUNCTION admin_set_excel_security(p_value jsonb, p_reason text
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE
   cur jsonb; res jsonb; k text; lo integer; hi integer;
-  bool_keys text[] := ARRAY['enabled','require_signed_template','allow_legacy_unsigned','worker_enabled','virus_scan_required','audit_rejections','audit_acceptances'];
-  bounds jsonb := '{"max_file_bytes":[1024,52428800],"max_uncompressed_bytes":[1024,209715200],"max_entries":[10,2000],"max_sheets":[1,512],"max_rows_per_sheet":[100,1048576],"max_columns_per_sheet":[10,16384],"max_cell_chars":[100,32767],"max_cells_total":[1000,20000000],"worker_timeout_ms":[1000,120000],"worker_memory_mb":[64,2048],"rate_limit_per_minute":[0,600],"retention_days":[1,3650]}'::jsonb;
+  bool_keys text[] := ARRAY['enabled','require_signed_template','allow_legacy_unsigned','accept_compatible_versions','worker_enabled','virus_scan_required','audit_rejections','audit_acceptances'];
+  bounds jsonb := '{"max_file_bytes":[1024,52428800],"max_uncompressed_bytes":[1024,209715200],"max_entries":[10,2000],"max_sheets":[1,512],"max_rows_per_sheet":[100,1048576],"max_columns_per_sheet":[10,16384],"max_cell_chars":[100,32767],"max_cells_total":[1000,20000000],"worker_timeout_ms":[1000,120000],"worker_memory_mb":[64,2048],"rate_limit_per_minute":[0,600],"retention_days":[1,3650],"compatible_version_lag":[0,100]}'::jsonb;
 BEGIN
   PERFORM public.calc_require_admin('settings', true);
   PERFORM public.calc_require_reason(p_reason);
@@ -95,10 +95,25 @@ CREATE TRIGGER b_settings_excel_security_delete BEFORE DELETE ON settings FOR EA
 DO $$
 DECLARE f text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['excel_security_cfg()', 'excel_security_json()', 'admin_set_excel_security(jsonb, text, integer)'] LOOP
+  FOREACH f IN ARRAY ARRAY['excel_security_cfg()', 'excel_security_json()', 'admin_set_excel_security(jsonb, text, integer)', 'excel_retention_purge()'] LOOP
     EXECUTE 'ALTER FUNCTION ' || f || ' OWNER TO pmis_definer';
     EXECUTE 'REVOKE ALL ON FUNCTION ' || f || ' FROM PUBLIC';
     EXECUTE 'GRANT EXECUTE ON FUNCTION ' || f || ' TO pmis_definer';
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN EXECUTE 'GRANT EXECUTE ON FUNCTION ' || f || ' TO pmis_app'; END IF;
   END LOOP;
+END $$;
+
+-- Item 8 retention: Excel upload artefact log rows (stamped excel_artefact with the retention in
+-- force when written) are deleted once they are older than the retention_days setting. Audit rows
+-- (log_audit_write) are never touched. The daily job calls this; it returns the deleted count.
+CREATE OR REPLACE FUNCTION excel_retention_purge() RETURNS integer
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE days integer; n integer;
+BEGIN
+  days := greatest(1, coalesce((public.excel_security_cfg() ->> 'retention_days')::integer, 30));
+  DELETE FROM public.system_log
+   WHERE context ->> 'excel_artefact' = 'true'
+     AND created_at < now() - make_interval(days => days);
+  GET DIAGNOSTICS n = ROW_COUNT;
+  RETURN n;
 END $$;

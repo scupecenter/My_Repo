@@ -1,4 +1,3 @@
-import { readEnvWithFallback } from '../config/env-fallback';
 import { excelSecuritySettings, type ExcelSecuritySettings } from './excel-security';
 import { inflateRawSync } from 'node:zlib';
 import { strFromU8, strToU8, zipSync } from 'fflate';
@@ -31,14 +30,11 @@ interface Entry {
 }
 
 const MAX_ENTRIES = 500;
-/** The default budget of the unzipped workbook; SHAM_IMPORT_MAX_UNCOMPRESSED_BYTES (set by the installer from the server's env file) can raise it. */
+/** The default budget of the unzipped workbook; the Excel security setting raises or lowers it from the settings screen. */
 export const MAX_UNCOMPRESSED_BYTES = 40 * 1024 * 1024;
-export const maxUncompressedBytes = (setting?: number): number => {
-  const raw = readEnvWithFallback('SHAM_IMPORT_MAX_UNCOMPRESSED_BYTES', 'PMIS_IMPORT_MAX_UNCOMPRESSED_BYTES');
-  const v = raw === undefined ? Number.NaN : Number(raw);
-  if (Number.isFinite(v) && v > 0) return Math.floor(v);
-  return setting !== undefined && setting > 0 ? Math.floor(setting) : MAX_UNCOMPRESSED_BYTES;
-};
+/** The uncompressed budget is the Excel security setting (item 8): the settings screen governs it, an environment value no longer widens it past what an admin saved. */
+export const maxUncompressedBytes = (setting?: number): number =>
+  setting !== undefined && setting > 0 ? Math.floor(setting) : excelSecuritySettings().max_uncompressed_bytes;
 const MAX_RATIO = 200;
 
 function readDirectory(buf: Buffer, maxEntries: number = MAX_ENTRIES): Entry[] | null {

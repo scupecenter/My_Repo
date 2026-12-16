@@ -1,3 +1,4 @@
+import { applyExcelSecuritySettings, resetExcelSecuritySettings } from '../src/imports/excel-security';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import ExcelJS from 'exceljs';
 import { createHash } from 'node:crypto';
@@ -432,13 +433,13 @@ describe('upload: the xlsx guard of every template', () => {
     expect((await uploadFile(t.entry.api, dl.buffer, 'filled.csv')).body).toMatchObject({ reason: 'not_xlsx' });
     expect((await uploadFile(t.entry.api, Buffer.from('PK not really a zip'), 'filled.xlsx')).body).toMatchObject({ reason: 'not_xlsx' });
     expect((await logRows('macros_not_allowed'))[0]).toMatchObject({ source: 'template-check', user_id: t.entry.user.id });
-    process.env.SHAM_IMPORT_MAX_BYTES = '4096';
+    applyExcelSecuritySettings({ max_file_bytes: 4096 });
     try {
       const big = await uploadFile(t.entry.api, Buffer.alloc(9000, 1), 'big.xlsx');
       expect(big.status).toBe(413);
       expect(big.body).toMatchObject({ reason: 'size_or_rows_exceeded' });
     } finally {
-      delete process.env.SHAM_IMPORT_MAX_BYTES;
+      resetExcelSecuritySettings();
     }
     const two = await fillTemplate(dl.buffer, [
       { 'Site ID': t.site.code, 'B4 CW Survey Actual': day('2026-01-10') },
