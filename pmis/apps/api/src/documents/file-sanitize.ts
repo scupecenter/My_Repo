@@ -172,6 +172,13 @@ function sanitizeSvg(bytes: Buffer, s: FileSanitizeSettings): SanitizeResult {
   text = text.replace(/<desc[\s>][\s\S]*?<\/desc\s*>/gi, '');
   text = text.replace(/<!--[\s\S]*?-->/g, '');
   text = text.replace(/\s(?:sodipodi|inkscape|rdf|dc|cc):[a-zA-Z-]+="[^"]*"/g, '');
+  // External references phone home when the SVG is viewed: drop foreignObject and any href/src that is not a
+  // same-document fragment or an embedded raster data URI.
+  text = text.replace(/<foreignObject[\s>][\s\S]*?<\/foreignObject\s*>/gi, '');
+  text = text.replace(/\s(?:xlink:href|href|src)\s*=\s*("[^"]*"|'[^']*')/gi, (m, q: string) => {
+    const v = q.slice(1, -1).trim();
+    return v.startsWith('#') || /^data:image\/(png|jpeg|gif|webp);base64,/i.test(v) ? m : '';
+  });
   if (/<script[\s>]|\son[a-z]+\s*=|javascript:/i.test(text)) throw new SanitizeError('svg_active_content', 'The SVG carries active content: it was not stored.');
   return { bytes: Buffer.from(text, 'utf8'), actions: text === before ? ['unchanged'] : ['svg_stripped'], original_bytes: bytes.length };
 }
@@ -256,6 +263,11 @@ export function sanitizePdf(bytes: Buffer, s: FileSanitizeSettings): SanitizeRes
   if (!s.pdf_cdr) return { bytes, actions: ['unchanged'], original_bytes: bytes.length };
   const head = bytes.subarray(0, 1024).toString('latin1');
   if (!head.includes('%PDF-')) throw new SanitizeError('pdf_unreadable', 'The PDF could not be read: it was not stored.');
+  // An encrypted PDF cannot be inspected or disarmed: its streams and metadata stay hidden behind the
+  // password, so it is refused rather than stored with active content nobody could check.
+  if (/\/Encrypt(?=[\s/<>\[\](){}%])/.test(bytes.subarray(Math.max(0, bytes.length - 65536)).toString('latin1'))) {
+    throw new SanitizeError('pdf_encrypted', 'This PDF is password-protected and cannot be checked or disarmed safely: send an unprotected copy.');
+  }
   // Compressed object streams can hide the same keys from a byte scan: inflate each FlateDecode stream that
   // belongs to an object stream (or any stream, cheap at these sizes) and look inside before deciding.
   const latin = bytes.toString('latin1');
@@ -343,16 +355,36 @@ export function sanitizeOoxml(bytes: Buffer, ext: string, s: FileSanitizeSetting
   for (const name of names) {
     if (OOXML_DROP.some((re) => re.test(name)) && (s.ooxml_remove_doc_props || !/^docProps\//i.test(name))) { changed = true; continue; }
     let data = entries[name]!;
-    if (/\.rels$/i.test(name) && s.ooxml_remove_external_rels) {
+    if (/\.rels$/i.test(name)) {
+      // A relationship to a part CDR removed (docProps, embeddings, macros) would leave a corrupt package,
+      // and an external relationship phones home: both go, whatever the quote style or attribute order.
+      const baseDir = name.replace(/_rels\/[^/]*\.rels$/i, '');
       const xml = Buffer.from(data).toString('utf8');
-      const cleaned = xml.replace(/<Relationship\b[^>]*TargetMode="External"[^>]*\/>/gi, '');
+      const cleaned = xml.replace(/<Relationship\b[^>]*?(?:\/>|>[\s\S]*?<\/Relationship\s*>)/gi, (tag) => {
+        const attr = (k: string): string => tag.match(new RegExp(`${k}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, 'i'))?.slice(1).find((v) => v !== undefined) ?? '';
+        const target = attr('Target');
+        const type = attr('Type');
+        if (s.ooxml_remove_external_rels && /^external$/i.test(attr('TargetMode'))) return '';
+        if (/\/(oleObject|activeX|vbaProject|externalLink|attachedTemplate|customXml|core-properties|extended-properties|custom-properties)$/i.test(type)) return '';
+        if (target && !/^[a-z][a-z0-9+.-]*:/i.test(target)) {
+          const resolved = target.startsWith('/') ? target.slice(1) : baseDir + target;
+          const norm = resolved.split('/').reduce<string[]>((acc, seg) => (seg === '..' ? (acc.pop(), acc) : seg === '.' || seg === '' ? acc : [...acc, seg]), []).join('/');
+          if (OOXML_DROP.some((re) => re.test(norm)) && (s.ooxml_remove_doc_props || !/^docProps\//i.test(norm))) return '';
+          if (!names.includes(norm) && /\.(xml|bin|rels)$/i.test(norm) && OOXML_DROP.some((re) => re.test(norm))) return '';
+        }
+        return tag;
+      });
       if (cleaned !== xml) { data = new Uint8Array(Buffer.from(cleaned, 'utf8')); changed = true; }
     }
     if (name === '[Content_Types].xml') {
       const xml = Buffer.from(data).toString('utf8');
-      const cleaned = xml
-        .replace(/<Override\b[^>]*PartName="\/docProps\/(core|app|custom)\.xml"[^>]*\/>/gi, '')
-        .replace(/<Override\b[^>]*ContentType="[^"]*(vbaProject|oleObject|activeX)[^"]*"[^>]*\/>/gi, '');
+      const cleaned = xml.replace(/<Override\b[^>]*?(?:\/>|>[\s\S]*?<\/Override\s*>)/gi, (tag) => {
+        const part = (tag.match(/PartName\s*=\s*(?:"([^"]*)"|'([^']*)')/i)?.slice(1).find((v) => v !== undefined) ?? '').replace(/^\//, '');
+        const ctype = tag.match(/ContentType\s*=\s*(?:"([^"]*)"|'([^']*)')/i)?.slice(1).find((v) => v !== undefined) ?? '';
+        if (/(vbaProject|oleObject|activeX|customXml)/i.test(ctype)) return '';
+        if (part && OOXML_DROP.some((re) => re.test(part)) && (s.ooxml_remove_doc_props || !/^docProps\//i.test(part))) return '';
+        return tag;
+      });
       if (cleaned !== xml) { data = new Uint8Array(Buffer.from(cleaned, 'utf8')); changed = true; }
     }
     kept[name] = data;
@@ -378,8 +410,13 @@ const waiters: (() => void)[] = [];
 async function acquire(max: number, timeoutMs: number): Promise<void> {
   if (running < max) { running += 1; return; }
   await new Promise<void>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new SanitizeError('sanitize_busy', 'Too many files are being processed at once: try again in a moment.')), timeoutMs);
-    waiters.push(() => { clearTimeout(timer); resolve(); });
+    const wake = (): void => { clearTimeout(timer); resolve(); };
+    const timer = setTimeout(() => {
+      const i = waiters.indexOf(wake);
+      if (i >= 0) waiters.splice(i, 1); // a timed-out waiter must not later consume a release
+      reject(new SanitizeError('sanitize_busy', 'Too many files are being processed at once: try again in a moment.'));
+    }, timeoutMs);
+    waiters.push(wake);
   });
   running += 1;
 }
@@ -411,6 +448,7 @@ const { parentPort, workerData } = require('node:worker_threads');
 export async function sanitizeFile(bytes: Buffer, ext: string, rawSettings?: unknown): Promise<SanitizeResult> {
   const s = fileSanitizeSettings(rawSettings);
   if (!sanitizable(ext)) return { bytes, actions: ['unchanged'], original_bytes: bytes.length };
+  if (bytes.length > s.max_input_mb * 1024 * 1024) throw new SanitizeError('file_too_large_to_sanitize', 'The file is larger than the sanitising limit: it was not stored.');
   try {
     if (!s.worker_isolation) return await sanitizeFileInProcess(bytes, ext, s);
     await acquire(s.max_concurrent, s.worker_timeout_ms);

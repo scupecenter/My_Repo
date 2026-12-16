@@ -108,3 +108,35 @@ describe('file sanitising (item 6)', () => {
     expect(r.actions).toEqual(['unchanged']);
   });
 });
+
+describe('file sanitising hardening (item 6, extra worker)', () => {
+  it('removes dangling and single-quoted external OOXML relationships', async () => {
+    const docx = Buffer.from(zipSync({
+      '[Content_Types].xml': Buffer.from('<Types><Override PartName="/word/document.xml" ContentType="x"/><Override PartName="/docProps/core.xml" ContentType="y"/></Types>'),
+      '_rels/.rels': Buffer.from('<Relationships><Relationship Id="r1" Type="http://x/core-properties" Target="docProps/core.xml"/><Relationship Id="r2" Type="http://x/main" Target="word/document.xml"/></Relationships>'),
+      'word/document.xml': Buffer.from('<w/>'),
+      'docProps/core.xml': Buffer.from('<cp><creator>Jane</creator></cp>'),
+      'word/embeddings/oleObject1.bin': Buffer.from('MZ'),
+      'word/_rels/document.xml.rels': Buffer.from("<Relationships><Relationship Id='r3' Type='http://x/oleObject' Target='embeddings/oleObject1.bin'/><Relationship Id='r4' Type='http://x/hyperlink' Target='https://evil.example' TargetMode='External'/></Relationships>"),
+    }));
+    const r = await sanitizeFile(docx, 'docx');
+    const entries = unzipSync(new Uint8Array(r.bytes));
+    expect(Buffer.from(entries['_rels/.rels']!).toString()).not.toContain('docProps');
+    expect(Buffer.from(entries['_rels/.rels']!).toString()).toContain('word/document.xml');
+    expect(Buffer.from(entries['word/_rels/document.xml.rels']!).toString()).not.toContain('evil.example');
+    expect(Buffer.from(entries['word/_rels/document.xml.rels']!).toString()).not.toContain('oleObject1');
+  });
+
+  it('refuses an encrypted PDF it cannot inspect', async () => {
+    const pdf = Buffer.from('%PDF-1.7\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R/Encrypt 2 0 R>>\n%%EOF', 'latin1');
+    await expect(sanitizeFile(pdf, 'pdf')).rejects.toMatchObject({ code: 'pdf_encrypted' });
+  });
+
+  it('strips external SVG references and foreignObject, keeps fragments', async () => {
+    const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"><metadata>Jane GPS</metadata><image xlink:href="https://evil.example/x.png"/><use href="#shape"/><foreignObject><div>hi</div></foreignObject></svg>');
+    const r = await sanitizeFile(svg, 'svg');
+    expect(r.bytes.toString()).not.toContain('evil.example');
+    expect(r.bytes.toString()).not.toContain('foreignObject');
+    expect(r.bytes.toString()).toContain('href="#shape"');
+  });
+});
