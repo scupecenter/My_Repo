@@ -542,6 +542,8 @@
   },
   "field": {
     "photo_limits": "Photos only (JPG, PNG, HEIC), up to {{mb}} MB each.",
+    "too_large": "The photo is larger than {{max}} MB or its format is not accepted.",
+    "queue_full": "The waiting queue on this device is full. Connect and send the waiting actions first.",
     "nearest": "Nearest first",
     "nearest_busy": "Finding your position...",
     "nearest_denied": "Your position could not be read. Allow location for this page and try again.",
