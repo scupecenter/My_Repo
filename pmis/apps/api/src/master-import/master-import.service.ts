@@ -16,7 +16,7 @@ import { StorageService } from '../documents/storage.service';
 import { SiteLocksService } from '../sites/site-locks.service';
 import { TaskViewService } from '../documents/task-view.service';
 import { ImportJobsService } from '../templates/import-jobs.service';
-import { UPLOAD_ASYNC_FACTOR } from '../templates/import.service';
+import { uploadAsyncRows } from '../templates/import.service';
 import { TPL_SHEET } from '../common/template-sheets';
 import type { UploadedFile } from '../imports/upload.interceptor';
 import { extractGuardedWorkbook } from '../imports/import-runner';

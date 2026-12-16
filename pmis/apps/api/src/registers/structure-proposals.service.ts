@@ -37,7 +37,7 @@ const policyBody = z.object({
  */
 @Injectable()
 export class StructureProposalsService {
-  constructor(private readonly db: DbService, private readonly door: DbDoorService, private readonly access: AccessService, private readonly stepUp: StepUpService, private readonly syslog: SyslogService) {}
+  constructor(private readonly db: DbService, private readonly dbDoor: DbDoorService, private readonly access: AccessService, private readonly stepUp: StepUpService, private readonly syslog: SyslogService) {}
 
   private async door(sql: Prisma.Sql): Promise<Json> {
     await this.db.tx.$executeRaw`SAVEPOINT struct_prop`;
@@ -156,7 +156,7 @@ export class StructureProposalsService {
     wb.creator = 'Sham PMIS';
     writeDifferences(wb, p.items);
     const buffer = await writeExcelWorkbookBuffer('structure-proposals', wb);
-    await auditExcelSurface(this.door, 'structure-proposals', 'produced', { register_key: p.register_key }, buffer);
+    await auditExcelSurface(this.dbDoor, 'structure-proposals', 'produced', { register_key: p.register_key }, buffer);
     return { buffer, fileName: `structure-differences-${p.register_key}.xlsx` };
   }
 }

@@ -59,7 +59,7 @@ export function clientSetupImportProfile(
       return { applied: Number(counts['applied'] ?? 0), failed: Number(counts['error'] ?? 0) };
     },
     report: async (run) => {
-      const rows = await door.doorJ<{ row_no: number; source_key: string | null; action: string; status: string; errors: unknown; target_id: string | null }>(
+      const rows = await door.doorJ<{ row_no: number; source_key: string | null; action: string; status: string; errors: unknown; target_id: string | null }[]>(
         Prisma.sql`SELECT client_setup_report_rows(${run.id}::uuid) AS j`);
       const lines = ['row_no,source_key,action,status,errors,target_id'];
       for (const row of rows) {

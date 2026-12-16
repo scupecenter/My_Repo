@@ -279,7 +279,7 @@ export class ClientSetupOnboardingService {
     const runId = parse(uuidSchema, id);
     const version = parseIfMatch(ifMatch);
     const b = parse(reasonSchema, raw ?? {});
-    const run: ClientSetupRunJson = { id: runId, version };
+    const run: ClientSetupRunJson = { id: runId, version: version ?? 0 };
     const profile = clientSetupImportProfile(this.door,
       { entity: '', source_name: '', file_name: '', format: '', mapping: {}, reason: b.reason ?? null, max_rows: 0 },
       { version, reason: b.reason ?? null });

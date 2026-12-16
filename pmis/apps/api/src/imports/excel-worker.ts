@@ -350,7 +350,7 @@ function decodeModel(raw: unknown, settings: ExcelSecuritySettings, opts: Workbo
         if (cellsTotal > settings.max_cells_total) {
           throw overReply(`The workbook has more than ${settings.max_cells_total} filled cells (Settings > Data > Imports > Excel security).`);
         }
-        const cell = { ...(rawCell as Record<string, unknown>) } as ExcelReadCell & { value: unknown };
+        const cell = { ...(rawCell as Record<string, unknown>) } as unknown as ExcelReadCell & { value: unknown };
         const v = cell.value as { __excelDate?: unknown } | null;
         if (v && typeof v === 'object' && '__excelDate' in v) {
           const d = new Date(String(v.__excelDate));
