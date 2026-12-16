@@ -13,7 +13,7 @@ import { applyClientBranding } from '@/lib/clientBranding';
 import { ClientBrandingLine, SystemFooter } from './SystemFooter';
 
 /** The language and theme switches of the signed-out pages (same keys and functions as the signed-in shell). */
-function AuthToolbar() {
+export function AuthToolbar() {
   const { t } = useTranslation();
   const [theme, setTheme] = useState(currentTheme());
   const lang = currentLocale();

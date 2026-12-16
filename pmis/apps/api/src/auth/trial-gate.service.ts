@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
-import { DbService } from '../db/db.service';
+import { DbDoorService } from '../platform/db-door';
 
 /**
  * 10860: what an expired trial does to a user ('' | 'read_only' | 'block_signin'), read from
@@ -12,14 +12,13 @@ import { DbService } from '../db/db.service';
 export class TrialGateService {
   private readonly cache = new Map<string, { at: number; behaviour: string }>();
 
-  constructor(private readonly db: DbService) {}
+  constructor(private readonly door: DbDoorService) {}
 
   async behaviour(userId: string, isAdmin: boolean): Promise<string> {
     if (isAdmin) return '';
     const hit = this.cache.get(userId);
     if (hit && Date.now() - hit.at < 5_000) return hit.behaviour;
-    const rows = await this.db.client.$queryRaw<{ b: string }[]>(Prisma.sql`SELECT client_trial_enforcement(${userId}::uuid) AS b`);
-    const behaviour = rows[0]?.b ?? '';
+    const behaviour = (await this.door.rawDoorR<string | null>(Prisma.sql`SELECT client_trial_enforcement(${userId}::uuid) AS r`)) ?? '';
     this.cache.set(userId, { at: Date.now(), behaviour });
     return behaviour;
   }

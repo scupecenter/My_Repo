@@ -9,7 +9,7 @@ import { RateLimiter } from '../auth/rate-limiter';
 import { parseIfMatch } from '../common/etag';
 import { parse } from '../common/zod';
 import { problems } from '../common/problem';
-import { DbService } from '../db/db.service';
+import { DbDoorService } from '../platform/db-door';
 import type { UiAssetDto } from './ui-identity.service';
 import { SYSTEM_VERSION } from './login-page.service';
 
@@ -190,11 +190,10 @@ const PUBLIC_WINDOW_MS = 60_000;
 
 @Injectable()
 export class ClientSetupService {
-  constructor(private readonly db: DbService, private readonly access: AccessService, private readonly stepUp: StepUpService, private readonly limiter: RateLimiter, private readonly trialGate: TrialGateService) {}
+  constructor(private readonly door: DbDoorService, private readonly access: AccessService, private readonly stepUp: StepUpService, private readonly limiter: RateLimiter, private readonly trialGate: TrialGateService) {}
 
-  private async one(sql: Prisma.Sql): Promise<ClientSetupDto> {
-    const rows = await this.db.tx.$queryRaw<{ r: ClientSetupDto }[]>(sql);
-    return rows[0]!.r;
+  private one(sql: Prisma.Sql): Promise<ClientSetupDto> {
+    return this.door.rawDoorR<ClientSetupDto>(sql);
   }
 
   /** GET /settings/client-setup */
@@ -226,16 +225,14 @@ export class ClientSetupService {
 
   /** GET /settings/client-setup/trial/status: the light read behind the trial banner. */
   async trialStatus(): Promise<ClientTrialDto> {
-    const rows = await this.db.tx.$queryRaw<{ r: ClientTrialDto }[]>(Prisma.sql`SELECT client_trial_status() AS r`);
-    return rows[0]!.r;
+    return this.door.rawDoorR<ClientTrialDto>(Prisma.sql`SELECT client_trial_status() AS r`);
   }
 
   /** GET /ui/public/client-branding (no session): the client fingerprint for the sign-in page. */
   async publicBranding(ip: string | null): Promise<ClientBrandingPublicDto> {
     const wait = await this.limiter.hit(`ui-public:ip:${ip ?? 'unknown'}`, PUBLIC_LIMIT_PER_IP, PUBLIC_WINDOW_MS);
     if (wait) throw problems.rateLimited(wait);
-    const rows = await this.db.tx.$queryRaw<{ r: ClientBrandingPublicDto }[]>(Prisma.sql`SELECT client_branding_public() AS r`);
-    return rows[0]!.r;
+    return this.door.rawDoorR<ClientBrandingPublicDto>(Prisma.sql`SELECT client_branding_public() AS r`);
   }
   private footerDto(r: SystemFooterDto): SystemFooterDto {
     // Defence in depth: the fixed notice is rebuilt here, never trusted from stored settings.
@@ -245,8 +242,7 @@ export class ClientSetupService {
   /** GET /settings/client-setup/footer: the full settings read, including hidden links, is for footer editors only. */
   async footer(): Promise<SystemFooterDto> {
     await this.access.requireAdmin('settings', 'edit');
-    const rows = await this.db.tx.$queryRaw<{ r: SystemFooterDto }[]>(Prisma.sql`SELECT system_footer_state() AS r`);
-    return this.footerDto(rows[0]!.r);
+    return this.footerDto(await this.door.rawDoorR<SystemFooterDto>(Prisma.sql`SELECT system_footer_state() AS r`));
   }
 
   /** PUT /settings/client-setup/footer */
@@ -256,16 +252,14 @@ export class ClientSetupService {
     const etag = parseIfMatch(ifMatch);
     await this.stepUp.require(auth);
     const { reason, ...value } = b;
-    const rows = await this.db.tx.$queryRaw<{ r: SystemFooterDto }[]>(
-      Prisma.sql`SELECT admin_set_system_footer(${JSON.stringify(value)}::jsonb, ${reason}::text, ${etag}::int) AS r`);
-    return this.footerDto(rows[0]!.r);
+    return this.footerDto(await this.door.rawDoorR<SystemFooterDto>(
+      Prisma.sql`SELECT admin_set_system_footer(${JSON.stringify(value)}::jsonb, ${reason}::text, ${etag}::int) AS r`));
   }
 
   /** GET /ui/public/system-footer (no session): visible links and built-in page content only. */
   async publicFooter(ip: string | null): Promise<SystemFooterDto> {
     const wait = await this.limiter.hit(`ui-public-footer:ip:${ip ?? 'unknown'}`, PUBLIC_LIMIT_PER_IP, PUBLIC_WINDOW_MS);
     if (wait) throw problems.rateLimited(wait);
-    const rows = await this.db.tx.$queryRaw<{ r: SystemFooterDto }[]>(Prisma.sql`SELECT system_footer_public() AS r`);
-    return this.footerDto(rows[0]!.r);
+    return this.footerDto(await this.door.rawDoorR<SystemFooterDto>(Prisma.sql`SELECT system_footer_public() AS r`));
   }
 }
