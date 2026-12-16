@@ -129,6 +129,9 @@ export type FieldForms = S['FieldForms'];
 export type FieldFormKind = S['FieldFormKind'];
 export type FieldFormField = S['FieldFormField'];
 export type FieldFormSubmission = S['FieldFormSubmission'];
+export type FieldFormQcState = S['FieldFormQcState'];
+export type FieldFormQcPoint = FieldFormQcState['points'][number];
+export type FieldFormQcDecision = S['FieldFormQcDecision'];
 export type CapacityPlanSettings = S['CapacityPlanSettings'];
 export type CapacityPlan = S['CapacityPlan'];
 /** PMO-04 (0.15.9669, migration 9669): dated resource allocation, request-and-commit, conflicts and simulation. */
@@ -401,6 +404,7 @@ interface AiProviderCfg {
   models: string[];
   default_model: string;
   timeout_ms: number;
+  embeddings_model: string;
 }
 export interface AiConfig {
   access: 'off' | 'read' | 'read_write';
@@ -408,7 +412,7 @@ export interface AiConfig {
   providers: { local: AiProviderCfg; external: AiProviderCfg };
   external_allowed: boolean;
   fallback: boolean;
-  features: { draft_text: boolean; summarize: boolean; nl_search: boolean; data_quality: boolean; doc_reading: boolean; ask: boolean; ask_memory: boolean };
+  features: { draft_text: boolean; summarize: boolean; nl_search: boolean; data_quality: boolean; doc_reading: boolean; ask: boolean; ask_memory: boolean; semantic_index: boolean; visual_inspection: boolean };
   per_user_daily: number;
   global_daily: number;
   keep_text: boolean;
@@ -418,6 +422,19 @@ export interface AiConfig {
   ask: AiAskSettings;
   governance: AiGovernance;
 }
+/** 0.15.9735: the semantic settings (per-source doors, each off on its own; chunking knobs). */
+export interface AiSemanticSettings { sources: { documents: boolean; messages: boolean; mail: boolean; calendar: boolean; dashboards: boolean }; embedding_dim: number; chunk_chars: number; chunk_overlap: number; max_candidates: number; min_score?: number; emergency_stop?: boolean }
+/** 0.15.9735: one source kind's ingestion state. */
+export interface AiSemanticSourceState { indexed_count: number; last_seen_at: string | null; last_run_at: string | null; last_status: string }
+/** 0.15.9735: the semantic block the admin part of the AI state carries. */
+export interface AiSemanticState { settings: AiSemanticSettings; version: number; sources: Record<string, AiSemanticSourceState>; reindex_required?: boolean }
+export type AiVisualScopeKind = 'quality_photo' | 'site' | 'task' | 'kcp';
+export interface AiVisualSettings { scope_kinds: AiVisualScopeKind[]; model: string; max_images: number; max_image_mb: number; min_confidence: number; retention_days: number; draft_ttl_days: number; daily_cost_cap: number; cost_per_call: number; cost_unit: string; allow_external: boolean; emergency_stop: boolean; auto_request_on_photo: boolean; notify_reviewers: boolean; require_different_reviewer: boolean; escalation_hours: number }
+export interface AiVisualState { settings: AiVisualSettings; version: number; counts: Record<string, number> }
+export interface AiVisualFinding { code: string; status: 'pass' | 'fail' | 'unclear'; confidence: number; evidence: string; note: string }
+export interface AiVisualDiff { code: string; label: string; expected: string | null; observed: string; confidence: number | null; evidence: string }
+export interface AiVisualInspection { id: string; status: 'requested' | 'draft' | 'approved' | 'rejected' | 'expired'; region_id: number; site_id: string | null; task_id: string | null; slot_id: string | null; document_file_id: string | null; quality_ref: string | null; kcp_code: string | null; site_code: string | null; task_code: string | null; photo_name: string | null; checklist: { code: string; label: string; expected?: string }[]; summary: string | null; findings: AiVisualFinding[]; diff: AiVisualDiff[]; sources: { entity: string; id: string; display: string }[]; overall_confidence: number | null; low_confidence: string[]; human_decision_required: boolean; auto_accepted: false; created_at: string; expires_at: string }
+export interface AiVisualStats { counts: Record<string, number>; pending: number; avg_confidence: number | null; cost_today: number; by_site: { site_id: string | null; site_code: string | null; pending: number }[]; auto_accepted: false }
 export interface AiAskSettings {
   // Model tuning only: caps, citations, answer language and entry visibility live once in ask.features.
   max_records: number;
@@ -470,6 +487,8 @@ export interface AiState extends AiConfig {
   can_edit: boolean;
   has_key: { local: boolean; external: boolean };
   usage: { today: number; mine_today: number };
+  semantic?: AiSemanticState | null;
+  visual?: AiVisualState | null;
 }
 export interface AiCallRow {
   id: string; feature: string; provider: AiProviderKind; model: string; status: string; error_code: string | null;

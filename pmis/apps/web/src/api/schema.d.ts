@@ -17367,6 +17367,65 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/ai/semantic": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save the semantic index settings (0.15.9735)
+         * @description The five per-source doors (each off on its own) and the chunking knobs (embedding_dim 384..3072, chunk_chars 500..4000, chunk_overlap 0..400 below chunk_chars, max_candidates 1..100). Reason, If-Match and step-up, audited (ai_semantic_update). A dim change invalidates every stored vector; the answer carries reindex_required and the next ingestion ticks rebuild the index.
+         */
+        put: operations["putAiSemantic"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/ai/visual": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        get?: never;
+        /** Save the AI visual inspection settings (0.15.12234, ISDP-09) */
+        put: operations["putAiVisual"];
+        post?: never; delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+    };
+    "/ai/visual-inspection": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        /** List visual-inspection drafts in my regions (0.15.12234) */
+        get: operations["listAiVisualInspections"];
+        put?: never;
+        /** Draft an AI visual inspection for human review (0.15.12234, ISDP-09); no automatic acceptance. */
+        post: operations["postAiVisualInspection"];
+        delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+    };
+    "/ai/visual-inspection/stats": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        get: operations["getAiVisualStats"];
+        put?: never; post?: never; delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+    };
+    "/ai/visual-inspection/{id}": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        get: operations["getAiVisualInspection"];
+        put?: never; post?: never; delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+    };
+    "/ai/visual-inspection/{id}/run": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        get?: never; put?: never;
+        post: operations["runAiVisualInspection"];
+        delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+    };
+    "/ai/visual-inspection/{id}/decision": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        get?: never; put?: never;
+        /** Approve or reject the draft only; approving accepts no photo or task. */
+        post: operations["decideAiVisualInspection"];
+        delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+    };
     "/ai/ask/convert": {
         parameters: {
             query?: never;
@@ -40186,6 +40245,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/field-forms/{id}/photos/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The photo of one check item of a filled field form (0.15.1507)
+         * @description Needs the view right on `sites` in the region of the form (404 otherwise).
+         */
+        get: operations["getFieldFormPhoto"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/field-forms/{id}/qc": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The KCP/Smart QC control points of a filled field form (ISDP-05, 0.15.1510) */
+        get: operations["getFieldFormQc"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/field-forms/{id}/qc-decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve, reject or send back for rework one KCP/Smart QC control point (ISDP-05, 0.15.1510) */
+        post: operations["decideFieldFormQcPoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sites/{site_id}/field-forms/qc-report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Live KCP/Smart QC aggregate for a site (ISDP-05, 0.15.1510) */
+        get: operations["getFieldFormQcReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/field-forms/{id}/qc-ai-draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** AI/Ask draft summary of the control points (ISDP-05, 0.15.1510) */
+        post: operations["draftFieldFormQcAi"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/attendance/field-options": {
         parameters: {
             query?: never;
@@ -51725,6 +51872,10 @@ export interface components {
             /** @description 0.15.863. The map link of the route planner: empty (the built-in default) or an https address with {points}. Optional in a stored section. */
             route_link_url?: string;
         };
+        /** @description 0.15.845. Saved-view tabs as pills a person can reorder. `enabled` (default true); when off the tabs stay plain. */
+        UiViewPills: {
+            enabled: boolean;
+        };
         /** @description 0.15.262. The unsaved-changes guard: the master switch and one switch per area. */
         UiUnsavedGuard: {
             enabled: boolean;
@@ -51760,6 +51911,7 @@ export interface components {
             finance_hub: components["schemas"]["UiFinanceHub"];
             panel: components["schemas"]["UiPanel"];
             unsaved_guard: components["schemas"]["UiUnsavedGuard"];
+            view_pills: components["schemas"]["UiViewPills"];
             polling: components["schemas"]["UiPolling"];
             records: components["schemas"]["UiRecords"];
             charts: components["schemas"]["UiCharts"];
@@ -51796,6 +51948,7 @@ export interface components {
             finance_hub?: components["schemas"]["UiFinanceHub"];
             panel?: components["schemas"]["UiPanel"];
             unsaved_guard?: components["schemas"]["UiUnsavedGuard"];
+            view_pills?: components["schemas"]["UiViewPills"];
             polling?: components["schemas"]["UiPolling"];
             records?: components["schemas"]["UiRecords"];
             charts?: components["schemas"]["UiCharts"];
@@ -55308,8 +55461,15 @@ export interface components {
             label_en: string;
             label_ar: string;
             /** @enum {string} */
-            type: "text" | "longtext" | "number" | "yesno" | "choice";
+            type: "text" | "longtext" | "number" | "yesno" | "choice" | "check";
             required: boolean;
+            /**
+             * @description A `check` item only (0.15.1507): whether the item takes a photo. Absent means none.
+             * @enum {string}
+             */
+            photo?: "none" | "optional" | "required";
+            /** @description A KCP/Smart QC control point (ISDP-05). */
+            qc?: components["schemas"]["FieldFormQcPointSetting"];
             /** @description The choices of a `choice` field (2 to 20); empty for the other types. */
             options: string[];
         };
@@ -55321,6 +55481,7 @@ export interface components {
             /** @description The form is signed on the screen. */
             signature: boolean;
             fields: components["schemas"]["FieldFormField"][];
+            quality?: components["schemas"]["FieldFormQualitySettings"];
         };
         /** @description 0.15.1496. Setting `field.forms` (migration 1496). */
         FieldForms: {
@@ -55350,6 +55511,20 @@ export interface components {
              * @description The moment the form was signed or filled on the device.
              */
             captured_at: string;
+            /** @description Field key to a JPEG data URL (data:image/jpeg;base64,...), for the check items that take a photo (0.15.1507). */
+            photos?: {
+                [key: string]: string;
+            };
+            /** @description ISDP-05 relations: task, work order, acceptance record. */
+            links?: {
+                /** Format: uuid */
+                task_id?: string | null;
+                work_order_ref?: string | null;
+                /** Format: uuid */
+                acceptance_record_id?: string | null;
+                /** Format: uuid */
+                rework_of_submission_id?: string | null;
+            };
         };
         FieldFormSubmission: {
             /** Format: uuid */
@@ -55359,6 +55534,8 @@ export interface components {
                 [key: string]: unknown;
             };
             signed: boolean;
+            /** @description The check items that have a photo (0.15.1507); GET /field-forms/{id}/photos/{key} reads one. */
+            photo_keys?: string[];
             signer_name?: string | null;
             /** Format: date-time */
             captured_at: string;
@@ -57662,6 +57839,23 @@ export interface components {
             } | null;
             /** @description The share of the decided inspections (result Pass or Fail) whose result is Pass, one decimal; null when no inspection is decided. The data keeps no re-inspection marker, so this is the acceptance rate of all decided inspections. */
             first_pass_pct: number | null;
+            qc_points: {
+                total: number;
+                kcp: number;
+                smart_qc: number;
+                pass: number;
+                fail: number;
+                pending: number;
+                approved: number;
+                rejected: number;
+                rework: number;
+                skipped: number;
+                critical_failed: number;
+                blocking_open: number;
+                snags_created: number;
+                ncrs_created: number;
+                pass_rate: number | null;
+            } | null;
         };
         /** @description 0.15.202: the contractor and supplier scorecard (dashboard proposals item 5), the aggregate of the contractor performance report. No amounts. */
         DashboardOpsScorecard: {
@@ -61142,7 +61336,7 @@ export interface components {
         };
         CustomFieldPatch: components["schemas"]["CustomFieldFields"] & components["schemas"]["WithReason"] & Record<string, never>;
         /** @enum {string} */
-        NotificationTypeCode: "task_submitted_review" | "task_submitted_approval" | "task_rejected" | "approval_overdue_reminder" | "approval_overdue_escalation" | "task_idle" | "assignee_absent" | "holder_deactivated" | "sla_near_max" | "sla_exceeded" | "no_holder" | "batch_upload_pending" | "batch_upload_result" | "snag_opened" | "snag_closed" | "pac_blocked_by_snags" | "holiday_tentative_reminder" | "structural_freeze_lifted" | "mfa_exemption_granted" | "mfa_exemption_revoked" | "admin_override_used" | "repeated_failed_sign_in" | "callback_account_mismatch" | "audit_integrity_failure" | "retention_reduced" | "due_date" | "due_date_overdue" | "due_date_escalation" | "expiry_radar" | "daily_digest" | "weekly_digest" | "approval_digest";
+        NotificationTypeCode: "task_submitted_review" | "task_submitted_approval" | "task_rejected" | "approval_overdue_reminder" | "approval_overdue_escalation" | "task_idle" | "assignee_absent" | "holder_deactivated" | "sla_near_max" | "sla_exceeded" | "no_holder" | "batch_upload_pending" | "batch_upload_result" | "snag_opened" | "snag_closed" | "pac_blocked_by_snags" | "holiday_tentative_reminder" | "structural_freeze_lifted" | "mfa_exemption_granted" | "mfa_exemption_revoked" | "admin_override_used" | "repeated_failed_sign_in" | "callback_account_mismatch" | "audit_integrity_failure" | "retention_reduced" | "due_date" | "due_date_overdue" | "due_date_escalation" | "expiry_radar" | "daily_digest" | "weekly_digest" | "approval_digest" | "quality_qc_submitted" | "quality_qc_decided" | "quality_qc_followup";
         /** @enum {string} */
         NotificationCategory: "approvals" | "tasks" | "sla" | "registers" | "security" | "system";
         /**
@@ -68870,6 +69064,109 @@ export interface components {
                 [key: string]: number | string;
             };
         };
+        FieldFormQcPointSetting: {
+            /** @enum {string} */
+            kind: "kcp" | "smart_qc";
+            /** @enum {string} */
+            severity: "critical" | "major" | "minor";
+            /** @enum {string} */
+            on_fail: "none" | "snag" | "ncr" | "snag_ncr";
+            blocking: boolean;
+            optional?: boolean;
+            measurement?: {
+                unit: string;
+                min?: number | null;
+                max?: number | null;
+                required: boolean;
+            } | null;
+            comment_required_on_fail?: boolean;
+            snag_type_code?: string;
+            /** @enum {string} */
+            snag_scope?: "CW" | "TE";
+            /** @enum {string} */
+            ncr_stage?: "CW QC" | "TE QC" | "CW PAC" | "CW FAC" | "TE PAC" | "TE FAC";
+            ncr_target_days?: number;
+        };
+        FieldFormQualitySettings: {
+            enabled: boolean;
+            independent_approver: boolean;
+            require_task: boolean;
+            require_work_order: boolean;
+            require_acceptance: boolean;
+            decision_sla_days: number;
+            sample_rate_pct?: number;
+            min_pass_rate_pct?: number;
+            max_critical_failed?: number;
+            ai_draft_enabled: boolean;
+            notify_on_submit: boolean;
+            notify_on_decision: boolean;
+        };
+        FieldFormQcDecision: {
+            field_key: string;
+            /** @enum {string} */
+            decision: "approve" | "reject" | "rework";
+            note?: string | null;
+            /** Format: uuid */
+            snag_id?: string | null;
+            /** Format: uuid */
+            ncr_record_id?: string | null;
+        };
+        FieldFormQcState: {
+            /** Format: uuid */
+            id: string;
+            form_code: string;
+            /** Format: uuid */
+            site_id: string;
+            region_id?: number;
+            /** Format: uuid */
+            executor_id: string;
+            /** Format: date-time */
+            submitted_at?: string;
+            quality?: { [key: string]: unknown };
+            points: {
+                key: string;
+                /** @enum {string} */
+                kind: "kcp" | "smart_qc";
+                /** @enum {string} */
+                severity: "critical" | "major" | "minor";
+                blocking: boolean;
+                /** @enum {string} */
+                result: "pass" | "fail" | "skipped";
+                /** @enum {string} */
+                status: "pending" | "approved" | "rejected" | "rework" | "skipped";
+                /** @enum {string} */
+                followup: "none" | "snag" | "ncr" | "snag_ncr";
+                measurement?: number | null;
+                measurement_unit?: string | null;
+                comment?: string | null;
+                sampled?: boolean;
+                template_version?: number | null;
+                point_snapshot?: { [key: string]: unknown };
+                /** Format: uuid */
+                rework_of_submission_id?: string | null;
+                /** Format: uuid */
+                task_id?: string | null;
+                work_order_ref?: string | null;
+                /** Format: uuid */
+                acceptance_record_id?: string | null;
+                /** Format: uuid */
+                snag_id?: string | null;
+                /** Format: uuid */
+                ncr_record_id?: string | null;
+                /** Format: uuid */
+                decided_by?: string | null;
+                /** Format: date-time */
+                decided_at?: string | null;
+                decision_note?: string | null;
+                /** Format: date-time */
+                submitted_at?: string;
+            }[];
+            overall?: {
+                /** @enum {string} */
+                state?: "pending" | "approved" | "rejected" | "rework";
+                acceptance_blocked?: boolean;
+            };
+        };
         AttendanceFieldLinkConfig: {
             enabled: boolean; require_task: boolean; require_site: boolean; require_ptw: boolean;
             require_ehs_photo: boolean; require_contractor_team: boolean; require_team_count: boolean;
@@ -69100,6 +69397,159 @@ export interface components {
             content: {
                 "application/json": components["schemas"]["TransitionResult"];
             };
+        };
+        AiSemanticSources: {
+            documents: boolean;
+            messages: boolean;
+            mail: boolean;
+            calendar: boolean;
+            dashboards: boolean;
+        };
+        AiAskTurn: {
+            seq: number;
+            question: string;
+            answer: string;
+            sources: components["schemas"]["AiSource"][];
+            /** Format: date-time */
+            created_at: string;
+        };
+        AiAskSessionSummary: {
+            /** Format: uuid */
+            id: string;
+            /** @description The first question, trimmed to 120 characters. */
+            title: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            /**
+             * Format: date-time
+             * @description 24 hours after the last turn.
+             */
+            expires_at: string;
+            state?: {
+                [key: string]: unknown;
+            };
+        };
+        /** @description INT-02 unified result bundle: version, request_id, execution_status, answer, deterministic table/chart, openable citations, query plan, QC warnings, clarification, proposed actions, visible state. */
+        /** @description INT-02 unified result bundle: version, request_id, execution_status, answer, deterministic table/chart, openable citations, query plan, QC warnings, clarification, proposed actions, visible state. */
+        AiAskBundle: {
+            [key: string]: unknown;
+        };
+        /** @description The free-form ask answer with its unified bundle; id is null on a clarification. */
+        /** @description The free-form ask answer with its unified bundle; id is null on a clarification. */
+        AiAskAnswer: {
+            /** Format: uuid */
+            id: string | null;
+            text: string;
+            sources: components["schemas"]["AiSource"][];
+            bundle: components["schemas"]["AiAskBundle"];
+        };
+        AiAskSession: components["schemas"]["AiAskSessionSummary"] & {
+            turns: components["schemas"]["AiAskTurn"][];
+        };
+    };
+    responses: {
+        /** @description Malformed request. */
+        /** @description Not signed in, session expired, `mfa_required`, or `step_up_required` (with `step_up_url`). Carries the `WWW-Authenticate: Bearer` challenge (RFC 9110). */
+        /** @description Signed in but not allowed (`pending_assignment`, `module_forbidden`, `action_forbidden`, `field_read_only`, `self_beneficiary`, `delegate_forbidden`, `not_eligible_holder`). */
+        /** @description Not found, or outside the caller's visibility. */
+        /** @description State conflict (`already_claimed`, `invalid_transition`, `last_admin`, `already_assigned`, `override_not_revertible`, `migration_not_revertible`, `stale_preview`, `duplicate`, `freeze_active`, `role_in_use`, `legal_hold`). */
+        /** @description The resource existed but has expired (`export_expired`). */
+        /** @description `If-Match` does not match the current version (`precondition_failed`). Re-read and retry. */
+        /** @description `If-Match` is missing (`precondition_required`). */
+        /** @description File larger than the slot allows (`file_too_large`). */
+        /** @description Validation failed (`validation_failed`, `list_parent_mismatch`, `note_required`, `mandatory_slots_missing`, `mandatory_fields_missing`, `open_snags`, `empty_cell`, `workflow_invalid`, `master_impact_unconfirmed`, `file_rejected`, `template_rejected`, `insufficient_stock`, `confirmation_mismatch`). */
+        /** @description 0.15.62. A project data reset is running (`maintenance`); try again after `Retry-After` seconds. */
+        /** @description Rate limited or account locked (`rate_limited`, `account_locked`). */
+        /** @description Transition applied; the task after the transition and what happened. */
+        AiSemanticSettings: {
+            sources: components["schemas"]["AiSemanticSources"];
+            /** @description The embeddings dimension; a change invalidates every stored vector (reindex_required). */
+            embedding_dim: number;
+            chunk_chars: number;
+            /** @description Stays below chunk_chars. */
+            chunk_overlap: number;
+            /** @description The most index hits one ask may re-read. */
+            max_candidates: number;
+        };
+        AiSemanticSourceState: {
+            indexed_count?: number;
+            /** Format: date-time */
+            last_seen_at?: string | null;
+            /** Format: date-time */
+            last_run_at?: string | null;
+            /** @enum {string} */
+            last_status?: "never" | "ok" | "not_configured" | "error";
+        };
+        AiSemanticState: {
+            settings?: components["schemas"]["AiSemanticSettings"];
+            version?: number;
+            sources?: {
+                [key: string]: components["schemas"]["AiSemanticSourceState"];
+            };
+            /** @description Present on the save answer: true when the vector size changed and the index rebuilds on the next ticks. */
+            reindex_required?: boolean;
+        };
+        AiVisualSettings: {
+            scope_kinds: ("quality_photo" | "site" | "task" | "kcp")[];
+            /** @description Empty = provider default. */
+            model: string;
+            max_images: number;
+            max_image_mb: number;
+            min_confidence: number;
+            retention_days: number;
+            draft_ttl_days: number;
+            /** @description 0 = no cap. */
+            daily_cost_cap: number;
+            cost_per_call: number;
+            cost_unit: string;
+            /** @description Off removes the external provider before any model call, fallback included. */
+            allow_external: boolean;
+            emergency_stop: boolean;
+            /** @description Queues a requested row on photo upload only; never runs or settles. */
+            auto_request_on_photo: boolean;
+            notify_reviewers: boolean;
+            require_different_reviewer: boolean;
+            escalation_hours: number;
+        };
+        AiVisualState: {
+            settings?: components["schemas"]["AiVisualSettings"];
+            version?: number;
+            counts?: { [key: string]: number };
+        };
+        AiVisualImage: { filename: string; mime: "image/jpeg" | "image/png" | "image/webp"; content_base64: string };
+        AiVisualChecklistItem: { code: string; label: string; expected?: string };
+        AiVisualRequest: {
+            site_id?: string; task_id?: string; slot_id?: string; document_file_id?: string;
+            quality_ref?: string; kcp_code?: string; region_id?: number;
+            checklist: components["schemas"]["AiVisualChecklistItem"][];
+            instruction?: string;
+            images: components["schemas"]["AiVisualImage"][];
+        };
+        AiVisualFinding: { code?: string; status?: "pass" | "fail" | "unclear"; confidence?: number | null; evidence?: string; note?: string };
+        AiVisualDiff: { code?: string; label?: string; expected?: string | null; observed?: "pass" | "fail" | "unclear"; confidence?: number | null; evidence?: string };
+        AiVisualSource: { entity?: "quality_photo" | "site" | "task" | "kcp" | "upload"; id?: string; display?: string };
+        AiVisualInspection: {
+            id?: string; status?: "requested" | "draft" | "approved" | "rejected" | "expired";
+            region_id?: number | null; site_id?: string | null; task_id?: string | null; slot_id?: string | null;
+            document_file_id?: string | null; quality_ref?: string | null; kcp_code?: string | null;
+            site_code?: string | null; task_code?: string | null; photo_name?: string | null;
+            checklist?: components["schemas"]["AiVisualChecklistItem"][];
+            summary?: string | null;
+            findings?: components["schemas"]["AiVisualFinding"][];
+            diff?: components["schemas"]["AiVisualDiff"][];
+            sources?: components["schemas"]["AiVisualSource"][];
+            overall_confidence?: number | null; low_confidence?: string[];
+            provider?: string | null; model?: string | null; cost_estimate?: number | null;
+            human_decision_required?: boolean; auto_accepted?: false;
+            created_at?: string; expires_at?: string | null;
+        };
+        AiVisualStats: {
+            counts?: { [key: string]: number }; pending?: number; avg_confidence?: number | null;
+            cost_today?: number;
+            by_site?: { site_id?: string | null; site_code?: string | null; total?: number; pending?: number }[];
+            auto_accepted?: false;
         };
     };
     parameters: {
@@ -98629,6 +99079,100 @@ export interface operations {
                 };
                 content?: never;
             };
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    putAiSemantic: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag of the semantic settings (the version of the semantic block of GET /settings/ai). */
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiSemanticSettings"] & {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved; reindex_required is true when the vector size changed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiSemanticState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    putAiVisual: {
+        parameters: { query?: never; header: { "If-Match": string }; path?: never; cookie?: never };
+        requestBody: { content: { "application/json": components["schemas"]["AiVisualSettings"] & { reason: string } } };
+        responses: {
+            200: { headers: { [name: string]: unknown }; content: { "application/json": components["schemas"]["AiVisualState"] } };
+            401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"]; 412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    postAiVisualInspection: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        requestBody: { content: { "application/json": components["schemas"]["AiVisualRequest"] } };
+        responses: {
+            200: { headers: { [name: string]: unknown }; content: { "application/json": components["schemas"]["AiVisualInspection"] } };
+            401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"]; 422: components["responses"]["Unprocessable"];
+        };
+    };
+    listAiVisualInspections: {
+        parameters: { query?: { status?: "requested" | "draft" | "approved" | "rejected" | "expired" }; header?: never; path?: never; cookie?: never };
+        responses: {
+            200: { headers: { [name: string]: unknown }; content: { "application/json": { items?: components["schemas"]["AiVisualInspection"][] } } };
+            401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"];
+        };
+    };
+    getAiVisualStats: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        responses: {
+            200: { headers: { [name: string]: unknown }; content: { "application/json": components["schemas"]["AiVisualStats"] } };
+            401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"];
+        };
+    };
+    getAiVisualInspection: {
+        parameters: { query?: never; header?: never; path: { id: string }; cookie?: never };
+        responses: {
+            200: { headers: { [name: string]: unknown }; content: { "application/json": components["schemas"]["AiVisualInspection"] } };
+            401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    runAiVisualInspection: {
+        parameters: { query?: never; header?: never; path: { id: string }; cookie?: never };
+        requestBody: { content: { "application/json": { instruction?: string; images: components["schemas"]["AiVisualImage"][] } } };
+        responses: {
+            200: { headers: { [name: string]: unknown }; content: { "application/json": components["schemas"]["AiVisualInspection"] } };
+            401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"]; 422: components["responses"]["Unprocessable"];
+        };
+    };
+    decideAiVisualInspection: {
+        parameters: { query?: never; header?: never; path: { id: string }; cookie?: never };
+        requestBody: { content: { "application/json": { decision: "approved" | "rejected"; reason?: string } } };
+        responses: {
+            200: { headers: { [name: string]: unknown }; content: { "application/json": components["schemas"]["AiVisualInspection"] } };
+            401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"]; 409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
         };
     };
@@ -138464,6 +139008,140 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             410: components["responses"]["Gone"];
+        };
+    };
+    getFieldFormQc: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Points with result, status, follow-up, Snag/NCR links and the overall verdict. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldFormQcState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    decideFieldFormQcPoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FieldFormQcDecision"];
+            };
+        };
+        responses: {
+            /** @description The updated control-point state. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldFormQcState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getFieldFormQcReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Totals by kind/result/status, critical failures, blocking open, overdue pending and the points. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    draftFieldFormQcAi: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The draft text. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        draft: boolean;
+                        text: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getFieldFormPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The image as a JPEG data URL. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        photo: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
         };
     };
     getAttendanceFieldOptions: {

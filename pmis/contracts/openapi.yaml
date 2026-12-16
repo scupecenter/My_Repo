@@ -1,9 +1,13 @@
 openapi: 3.1.0
 info:
   title: Sham PMIS API
-  version: 0.15.12232
+  version: 0.15.12234
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.12234 (2026-12-15, migration 12234, ISDP-09): AI visual inspection as a human reviewer's assistant only. Feature `visual_inspection` (default off) drafts findings over quality photos with evidence, confidence, checklist diff and sources; a person approves or rejects the draft. No automatic acceptance, sending or deletion (`auto_accepted` always false). `PUT /settings/ai/visual` (scope/model/limits/confidence/retention/cost/external lock/emergency stop/auto-request/maker-checker/escalation; reason, If-Match, step-up, audit), `POST/GET /ai/visual-inspection`, `GET /ai/visual-inspection/stats`, `GET /ai/visual-inspection/{id}`, `POST /ai/visual-inspection/{id}/run`, `POST /ai/visual-inspection/{id}/decision`; region-membership scoped, quality photo/slot/site/task/KCP relations, central notifications, daily expiry/escalation/retention job, forced-RLS door table.
+    - 0.15.9735 (2026-12-16, migration 9735): semantic index (embeddings ranking behind the reader gates; the index never answers, it only ranks, every hit re-read as the caller). Feature `semantic_index` default off; `PUT /settings/ai/semantic` per-source doors and chunking knobs, reason/If-Match/step-up/audit; ask gains `semantic: true`. Deploy prerequisite: pgvector on PostgreSQL 16.
+    - 0.15.1510 (2026-12-15): KCP and Smart QC control points (ISDP-05, migration 1510, mirror `db/sql/1510_kcp_smart_qc.sql`), on the visit checklists of 0.15.1507 and the existing Quality register. Additive. A `check` field may carry `qc` {kind kcp|smart_qc, severity, on_fail none|snag|ncr|snag_ncr, blocking} and the form `quality` settings; a required control point is answered pass/fail with a mandatory photo (an optional non-critical point may be skipped; sampling and acceptance limits are form settings; measurement limits fail a point; the template version and snapshots are pinned per point), a failed point creates its Snag (configured active snag_type_code/snag_scope, System-raised, executor as finder) and/or its Quality NCR record (configured ncr_stage/ncr_target_days, entry state) at once in the submission transaction, linked from the point (unique links, replay creates nothing twice, an unusable follow-up configuration refuses the submission), approval/rejection/rework is per point by somebody other than the executor (`POST /field-forms/{id}/qc-decision`, Quality approve right), `GET /field-forms/{id}/qc`, `GET /sites/{site_id}/field-forms/qc-report`, `POST /field-forms/{id}/qc-ai-draft` (draft only). `FieldFormSubmit.links` links task/work order/acceptance. `DashboardOpsQuality.qc_points` shows the points live on the dashboard quality card (`field_form_qc_dashboard`, quality view); `NotificationKind` gains `quality_qc_submitted`, `quality_qc_decided`, `quality_qc_followup`. Forms without a qc point are unchanged.
+    - 0.15.1507 (2026-11-29): visit checklists with a photo per item (N-075, migration 1507, mirror `db/sql/1507_visit_checklists.sql`), on the field forms of 0.15.1496. Additive. `FieldFormField.type` takes `check` (ticked or not, answer boolean) and the optional `photo` (`none`, `optional`, `required`; check items only); `FieldFormSubmit.photos` (field key to JPEG data URL, check items that take a photo only; a ticked item whose photo is required needs one, else 422); `FieldFormSubmission.photo_keys`; new `GET /field-forms/{id}/photos/{key}`. Forms saved before are unchanged.
     - 0.15.12232 (2026-12-15, migrations 12231 and 12232, carrier #2610): Connect Mobile persisted surface (migration 12231, mirror `db/sql/12231_ai48_mobile_persisted.sql`) and stored `perf.ui` settings (migration 12232, mirror `db/sql/12232_perf_ui_persisted.sql`), numbered above main's 12226 so neither replays before 12089 on an existing database; `ai48_item_module` carries the union of main's 12089 mapping and the mobile items. Additive; no operation shape changes.
     - 0.15.9957 (2026-12-15, ISDP-07, migration 9957, mirror `db/sql/9957_attendance_field_link.sql`): field clock-in link inside the attendance owner (9416-9418), off by default (`attendance.config.field_link`). Explicit task choice, Approved/Active Permit to Work (4136) at the site covering the punch day, current active contractors team, EHS photo attachment, team count/members; options, atomic clock-in-field, link, config, aggregated distance report by site/day/task/PTW/team (JSON and CSV), field dashboard and AI/Ask draft doors. No new permission key; reports admin.settings or attendance.read region-scoped, distances and counts only.
     - 0.15.4136 (2026-12-15): EHS / Permit to Work completion (migration 4136, mirror `db/sql/4136_permits_hse_p1_fields.sql`). Additive. Three registers on the generic paths: `permit_to_work` (hazardous work: tower climb, electrical, work at height, lifting, confined space, hot work, excavation; requester/approver separation, validity cap and Done-checks enforced in the database, central notices on submit/approval/rejection/suspension/stop-work), `ehs_certificates` and `ppe_issues` (expiry/inspection on the expiry radar). `RegisterKey` and `ExportPartKey` gain the three keys. Settings: lists PTWWorkType, PTWHazardLevel, PTWStatus, CertificateType, PPEType, PPECondition and the `ehs.ptw` setting. Read-only wiring: `GET /dashboard/ehs-ptw` (the live EHS / Permit to Work card, card code `ehs_ptw`; `dashboard.view` regions intersected with each register's view regions, a register the caller cannot view answers null figures) and `GET /dashboard/ehs-ptw/ai-draft/{record_id}` (the AI/Ask draft summary of one permit, `permit_to_work.view`, 404 outside the caller's regions; it writes nothing and never approves). No new table; no grant widening (dashboard/AI-draft read functions for pmis_app only).
@@ -427,6 +431,7 @@ info:
     - 0.15.342 (2026-11-27): logistics depth, phase 3 (migration 0413, mirror `db/sql/412_logistics_rma.sql`). Additive. Reorder limits: `GET /warehouse/reorder-limits` (optional `below=true`) and `PUT /warehouse/reorder-limits/{item_id}` (System Admin or a delegate of warehouse.items.edit for all regions, a reason, audited; null level clears). Supplier returns (RMA): `GET /warehouse/rma`, `POST /warehouse/rma` (needs the warehouse create right) and `POST /warehouse/rma/{rma_id}/status`; tracking only, the stock still leaves quarantine through the existing returned-to-supplier exit. New schemas `ReorderLimit` and `WarehouseRma`. No permission change.
     - 0.15.340 (2026-11-27): field mode, phase 1 (migration 0411, mirror `db/sql/410_field_pwa.sql`). Additive: `UiFeatures` and `UiFeaturesPatch` gain `field_pwa` (`UiFieldPwa`: the switch, off by default, the read-cache hours, the queue size, the largest photo, the retry interval); `POST /snags/{snag_id}/photos` and `POST /snags/{snag_id}/submit` accept `Idempotency-Key` (a replay of a queued action returns the first answer; kept in the API process for 24 h). No permission change; the server checks the rights again when a queued action is sent.
     - 0.15.837 (2026-11-29): the weather and access note of the field screen (N-078; migration 0837, mirror `db/sql/837_weather_window.sql`). Additive: `UiMap` (in `UiFeatures` and `UiFeaturesPatch`) gains `weather_mode` (`off` default; `manual` = a note the office writes itself in English and Arabic, nothing leaves the server; `forecast` = the days of the chosen site from the server forecast cache of the weather overlay, `GET /weather/forecast`, shown only while `weather.config` is on) and `weather_note_en` and `weather_note_ar` (the manual note, at most 500 characters each). No endpoint, no permission change, no external account or key, no call from the browser to a weather host.
+    - 0.15.845 (2026-11-29): saved-view pills (N-079; migration 0845, mirror `db/sql/845_view_pills.sql`). Additive: `UiFeatures` and `UiFeaturesPatch` gain `view_pills` (`UiViewPills`: `enabled`, default true); a stored value without the section takes the seed. No endpoint, no permission change.
     - 0.15.341 (2026-11-27): the site map on real tiles, field mode phase 2 (migration 0412, mirror `db/sql/411_map_tiles.sql`; design note approved, option C). Additive: `UiFeatures` and `UiFeaturesPatch` gain `map` (`UiMap`: the switch, off by default; a same-origin tile URL template, empty by default; zoom range, attribution, start view). Only a path on this server is accepted, never another host, so the Content-Security-Policy is unchanged; tiles are served by the customer server. No endpoint, no permission change.
     - 0.15.244 (2026-11-27): list-value colours reach the register fields (item 15 of the improvement research, owner request 2026-11-27; no migration; CHANGELOG ListCellDisplay). Additive. `RegisterField.options[]` (and the child-list column options) gain the optional `colour` of the list value as set in Settings, Lists (#RRGGBB; absent when none). Display only: no permission, visibility, validation or stored-data change; a value keeps storing its code.
     - 0.15.242 (2026-11-27): generic if/then alert rules, notifications only (migration 0342, mirror `db/sql/341_alert_rules.sql`; CHANGELOG AlertRules; item 13 of the 2026-11-27 improvement research). Additive. A System Admin manages the rules in Settings: `GET /settings/alert-rules` (the rules plus the closed catalogues the form offers), `POST /settings/alert-rules`, `PUT /settings/alert-rules/{id}` (If-Match, a reason, audited `alert_rule_create`/`alert_rule_update`). A rule is a closed condition kind with closed params (`weekly_status_missing`: the regions without a Weekly status update of the current working week; `record_idle` `{register_key, state, days}`: the current records of the register in the state for at least days), a closed audience (`system_admin`, or `module` with a module key: the users whose assignment reaches the module) and a title/body template in English and Arabic with placeholders. The daily job fires the enabled rules: one in-app notification per recipient, deduped by (rule, period, target), in the recipient's language; a rule never changes a record, a state or a holder. `NotificationKind` gains `alert_rule` (in-app only).
@@ -10685,7 +10690,7 @@ paths:
               additionalProperties: false
               required: [decision, reason]
               properties:
-                decision: { type: string, enum: [approve, reject] }
+                decision: { type: string, enum: [approve, reject, rework] }
                 reason: { $ref: '#/components/schemas/Reason' }
                 identity_check: { type: string, minLength: 3, maxLength: 1000, description: '0.12.6: how the admin confirmed the address when it is not verified by code.' }
       responses:
@@ -57847,6 +57852,235 @@ paths:
         '409': {$ref: '#/components/responses/Conflict'}
         '410': {$ref: '#/components/responses/Gone'}
 
+  /field-forms/{id}/photos/{key}:
+    get:
+      tags: [sites]
+      operationId: getFieldFormPhoto
+      summary: The photo of one check item of a filled field form (0.15.1507)
+      description: Needs the view right on `sites` in the region of the form (404 otherwise).
+      x-db-path: field_form_photo
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      - name: key
+        in: path
+        required: true
+        schema: { type: string, pattern: '^[a-z0-9_]{2,30}$' }
+      responses:
+        '200':
+          description: The image as a JPEG data URL.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [photo]
+                properties:
+                  photo: { type: string }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /field-forms/{id}/qc:
+    get:
+      tags: [sites]
+      operationId: getFieldFormQc
+      summary: The KCP/Smart QC control points of a filled field form (ISDP-05, 0.15.1510)
+      description: Needs the view right on `sites` in the region of the form (404 otherwise).
+      x-db-path: field_form_qc_state
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Points with result, status, follow-up, Snag/NCR links and the overall verdict.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FieldFormQcState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /field-forms/{id}/qc-decision:
+    post:
+      tags: [sites]
+      operationId: decideFieldFormQcPoint
+      summary: Approve, reject or send back for rework one KCP/Smart QC control point (ISDP-05, 0.15.1510)
+      description: Needs the Quality approve right in the region; the approver differs from the executor; a failed point is never approved; a rejection needs a note; an existing Snag or Quality NCR record may be linked.
+      x-db-path: field_form_qc_decide
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/FieldFormQcDecision'}
+      responses:
+        '201':
+          description: The updated control-point state.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FieldFormQcState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /sites/{site_id}/field-forms/qc-report:
+    get:
+      tags: [sites]
+      operationId: getFieldFormQcReport
+      summary: Live KCP/Smart QC aggregate for a site (ISDP-05, 0.15.1510)
+      description: Needs the view right on `sites`, or the Quality view or approve right, in the region of the site. Each point carries `sla_days` from its pinned quality snapshot with its own `overdue`/`overdue_days`.
+      x-db-path: field_form_qc_report
+      parameters:
+      - name: site_id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Totals by kind/result/status, critical failures, blocking open, overdue pending and the points.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /field-forms/{id}/qc-ai-draft:
+    post:
+      tags: [sites]
+      operationId: draftFieldFormQcAi
+      summary: AI/Ask draft summary of the control points (ISDP-05, 0.15.1510)
+      description: Draft only when the form enables it; never approves, rejects or closes a Snag or NCR/CAPA.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      responses:
+        '201':
+          description: The draft text.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [draft, text]
+                properties:
+                  draft: { type: boolean }
+                  text: { type: string }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/ai/semantic:
+    put:
+      operationId: putAiSemantic
+      summary: Save the semantic index settings (0.15.9735)
+      description: The five per-source doors (each off on its own) and the chunking knobs (embedding_dim 384..3072, chunk_chars 500..4000, chunk_overlap 0..400 below chunk_chars, max_candidates 1..100). Reason, If-Match and step-up, audited (ai_semantic_update). A dim change invalidates every stored vector; the answer carries reindex_required and the next ingestion ticks rebuild the index.
+      tags: [Settings]
+      parameters:
+        - { name: If-Match, in: header, required: true, schema: { type: string }, description: 'The ETag of the semantic settings (the version of the semantic block of GET /settings/ai).' }
+      requestBody: { required: true, content: { application/json: { schema: { allOf: [ { $ref: '#/components/schemas/AiSemanticSettings' }, { type: object, required: [reason], properties: { reason: { type: string, minLength: 3, maxLength: 1000 } } } ] } } } }
+      responses:
+        '200': { description: Saved; reindex_required is true when the vector size changed., content: { application/json: { schema: { $ref: '#/components/schemas/AiSemanticState' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/ai/visual:
+    put:
+      operationId: putAiVisual
+      summary: Save the AI visual inspection settings (0.15.12234, ISDP-09)
+      description: Scope kinds (quality_photo|site|task|kcp), vision model (empty = provider default), image limits, minimum confidence, retention, draft TTL, daily cost cap and per-call cost, external-provider lock (enforced before any model call), emergency stop, auto-request on photo upload (queues only), reviewer notifications, maker-checker and escalation hours. Reason, If-Match and step-up, audited (ai_visual_update).
+      tags: [Settings]
+      parameters:
+        - { name: If-Match, in: header, required: true, schema: { type: string }, description: 'The ETag of the visual settings (the version of the visual block of GET /settings/ai).' }
+      requestBody: { required: true, content: { application/json: { schema: { allOf: [ { $ref: '#/components/schemas/AiVisualSettings' }, { type: object, required: [reason], properties: { reason: { type: string, minLength: 3, maxLength: 1000 } } } ] } } } }
+      responses:
+        '200': { description: Saved., content: { application/json: { schema: { $ref: '#/components/schemas/AiVisualState' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /ai/visual-inspection:
+    post:
+      operationId: postAiVisualInspection
+      summary: Draft an AI visual inspection for human review (0.15.12234, ISDP-09)
+      description: Human reviewer first; no automatic acceptance, sending or deletion. Needs ai view, sites view in the region, the visual_inspection switch on and no emergency stop. Relations (quality photo document_file/slot, site, work-order task, quality_ref, kcp_code) are validated against each other and the caller's region membership; outside scope is 404. Images (1..4 JPEG/PNG/WebP, magic-checked) are never stored. The draft carries findings, checklist diff, sources and confidence; auto_accepted is always false.
+      tags: [AI]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AiVisualRequest' } } } }
+      responses:
+        '200': { description: The draft awaiting a human decision., content: { application/json: { schema: { $ref: '#/components/schemas/AiVisualInspection' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    get:
+      operationId: listAiVisualInspections
+      summary: List visual-inspection drafts in my regions (0.15.12234)
+      description: Region-scoped visual-inspection review queue for the caller, optionally filtered by status; drafts never settle anything by themselves.
+      tags: [AI]
+      parameters:
+        - { name: status, in: query, required: false, schema: { type: string, enum: [requested, draft, approved, rejected, expired] } }
+      responses:
+        '200': { description: The region-scoped review queue., content: { application/json: { schema: { type: object, properties: { items: { type: array, items: { $ref: '#/components/schemas/AiVisualInspection' } } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /ai/visual-inspection/stats:
+    get:
+      operationId: getAiVisualStats
+      summary: Live visual-inspection dashboard counts (0.15.12234)
+      description: Live counts, pending, average confidence, cost today and by-site rows in the caller's regions; auto_accepted is always false. No hand-written numbers.
+      tags: [AI]
+      responses:
+        '200': { description: Live statistics., content: { application/json: { schema: { $ref: '#/components/schemas/AiVisualStats' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /ai/visual-inspection/{id}:
+    get:
+      operationId: getAiVisualInspection
+      summary: Read one visual-inspection draft in my regions (0.15.12234)
+      description: One visual-inspection draft with findings, diff, sources and confidence, visible only inside the caller's regions.
+      tags: [AI]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: 'The draft with findings, diff, sources and confidence.', content: { application/json: { schema: { $ref: '#/components/schemas/AiVisualInspection' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /ai/visual-inspection/{id}/run:
+    post:
+      operationId: runAiVisualInspection
+      summary: Run or re-run a requested visual inspection (0.15.12234)
+      description: For a requested row (for example queued by the photo-upload trigger) or a draft retry. Same gates as create; settles nothing.
+      tags: [AI]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [images], properties: { instruction: { type: string, maxLength: 500 }, images: { type: array, minItems: 1, maxItems: 4, items: { $ref: '#/components/schemas/AiVisualImage' } } } } } } }
+      responses:
+        '200': { description: The draft awaiting a human decision., content: { application/json: { schema: { $ref: '#/components/schemas/AiVisualInspection' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /ai/visual-inspection/{id}/decision:
+    post:
+      operationId: decideAiVisualInspection
+      summary: Approve or reject the visual-inspection draft only (0.15.12234)
+      description: A person settles the draft; rejection needs a reason; maker-checker applies while the setting is on. Approving changes no photo, slot, site or task and sends or deletes nothing.
+      tags: [AI]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [decision], properties: { decision: { type: string, enum: [approved, rejected] }, reason: { type: string, maxLength: 1000 } } } } } }
+      responses:
+        '200': { description: The settled draft; auto_accepted stays false., content: { application/json: { schema: { $ref: '#/components/schemas/AiVisualInspection' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /me/attendance/field-options:
     get:
       tags: [attendance]
@@ -58436,6 +58670,160 @@ components:
           required: [turns]
           properties:
             turns: { type: array, items: { $ref: '#/components/schemas/AiAskTurn' } }
+    AiSemanticSources:
+      type: object
+      required: [documents, messages, mail, calendar, dashboards]
+      description: '0.15.9735. The five semantic-index source doors, each off on its own.'
+      properties:
+        documents: { type: boolean }
+        messages: { type: boolean }
+        mail: { type: boolean }
+        calendar: { type: boolean }
+        dashboards: { type: boolean }
+    AiSemanticSettings:
+      type: object
+      required: [sources, embedding_dim, chunk_chars, chunk_overlap, max_candidates]
+      description: '0.15.9735. The semantic index settings (PUT /settings/ai/semantic).'
+      properties:
+        sources: { $ref: '#/components/schemas/AiSemanticSources' }
+        embedding_dim: { type: integer, description: 'The embeddings dimension; a change invalidates every stored vector (reindex_required).' }
+        chunk_chars: { type: integer }
+        chunk_overlap: { type: integer, description: 'Stays below chunk_chars.' }
+        max_candidates: { type: integer, description: 'The most index hits one ask may re-read.' }
+    AiSemanticSourceState:
+      type: object
+      description: '0.15.9735. The ingestion state of one semantic source.'
+      properties:
+        indexed_count: { type: integer }
+        last_seen_at: { type: [string, 'null'], format: date-time }
+        last_run_at: { type: [string, 'null'], format: date-time }
+        last_status: { type: string, enum: [never, ok, not_configured, error] }
+    AiVisualSettings:
+      type: object
+      required: [scope_kinds, model, max_images, max_image_mb, min_confidence, retention_days, draft_ttl_days, daily_cost_cap, cost_per_call, cost_unit, allow_external, emergency_stop, auto_request_on_photo, notify_reviewers, require_different_reviewer, escalation_hours]
+      description: '0.15.12234 (ISDP-09). The visual-inspection settings (PUT /settings/ai/visual); all automation off by default.'
+      properties:
+        scope_kinds: { type: array, items: { type: string, enum: [quality_photo, site, task, kcp] } }
+        model: { type: string, maxLength: 120, description: 'Empty = provider default.' }
+        max_images: { type: integer, minimum: 1, maximum: 4 }
+        max_image_mb: { type: integer, minimum: 1, maximum: 10 }
+        min_confidence: { type: number, minimum: 0, maximum: 1 }
+        retention_days: { type: integer, minimum: 7, maximum: 3650 }
+        draft_ttl_days: { type: integer, minimum: 1, maximum: 365 }
+        daily_cost_cap: { type: number, minimum: 0, description: '0 = no cap.' }
+        cost_per_call: { type: number, minimum: 0 }
+        cost_unit: { type: string, maxLength: 10 }
+        allow_external: { type: boolean, description: 'Off removes the external provider before any model call, fallback included.' }
+        emergency_stop: { type: boolean }
+        auto_request_on_photo: { type: boolean, description: 'Queues a requested row on photo upload only; never runs or settles.' }
+        notify_reviewers: { type: boolean }
+        require_different_reviewer: { type: boolean }
+        escalation_hours: { type: integer, minimum: 1, maximum: 720 }
+    AiVisualState:
+      type: object
+      description: '0.15.12234. The visual settings block of GET /settings/ai (admin only).'
+      properties:
+        settings: { $ref: '#/components/schemas/AiVisualSettings' }
+        version: { type: integer }
+        counts: { type: object, additionalProperties: { type: integer } }
+    AiVisualImage:
+      type: object
+      required: [filename, mime, content_base64]
+      properties:
+        filename: { type: string, minLength: 1, maxLength: 200 }
+        mime: { type: string, enum: [image/jpeg, image/png, image/webp] }
+        content_base64: { type: string, minLength: 8, maxLength: 14000000 }
+    AiVisualChecklistItem:
+      type: object
+      required: [code, label]
+      properties:
+        code: { type: string, minLength: 1, maxLength: 60 }
+        label: { type: string, minLength: 1, maxLength: 300 }
+        expected: { type: string, maxLength: 500 }
+    AiVisualRequest:
+      type: object
+      required: [checklist, images]
+      properties:
+        site_id: { type: string, format: uuid }
+        task_id: { type: string, format: uuid }
+        slot_id: { type: string, format: uuid }
+        document_file_id: { type: string, format: uuid }
+        quality_ref: { type: string, maxLength: 200 }
+        kcp_code: { type: string, maxLength: 120 }
+        region_id: { type: integer, minimum: 1 }
+        checklist: { type: array, minItems: 1, maxItems: 100, items: { $ref: '#/components/schemas/AiVisualChecklistItem' } }
+        instruction: { type: string, maxLength: 500 }
+        images: { type: array, minItems: 1, maxItems: 4, items: { $ref: '#/components/schemas/AiVisualImage' } }
+    AiVisualFinding:
+      type: object
+      properties:
+        code: { type: string }
+        status: { type: string, enum: [pass, fail, unclear] }
+        confidence: { type: [number, 'null'] }
+        evidence: { type: string }
+        note: { type: string }
+    AiVisualDiff:
+      type: object
+      properties:
+        code: { type: string }
+        label: { type: string }
+        expected: { type: [string, 'null'] }
+        observed: { type: string, enum: [pass, fail, unclear] }
+        confidence: { type: [number, 'null'] }
+        evidence: { type: string }
+    AiVisualSource:
+      type: object
+      properties:
+        entity: { type: string, enum: [quality_photo, site, task, kcp, upload] }
+        id: { type: string }
+        display: { type: string }
+    AiVisualInspection:
+      type: object
+      description: '0.15.12234. A draft for human review; auto_accepted is always false.'
+      properties:
+        id: { type: string, format: uuid }
+        status: { type: string, enum: [requested, draft, approved, rejected, expired] }
+        region_id: { type: [integer, 'null'] }
+        site_id: { type: [string, 'null'], format: uuid }
+        task_id: { type: [string, 'null'], format: uuid }
+        slot_id: { type: [string, 'null'], format: uuid }
+        document_file_id: { type: [string, 'null'], format: uuid }
+        quality_ref: { type: [string, 'null'] }
+        kcp_code: { type: [string, 'null'] }
+        site_code: { type: [string, 'null'] }
+        task_code: { type: [string, 'null'] }
+        photo_name: { type: [string, 'null'] }
+        checklist: { type: array, items: { $ref: '#/components/schemas/AiVisualChecklistItem' } }
+        summary: { type: [string, 'null'] }
+        findings: { type: array, items: { $ref: '#/components/schemas/AiVisualFinding' } }
+        diff: { type: array, items: { $ref: '#/components/schemas/AiVisualDiff' } }
+        sources: { type: array, items: { $ref: '#/components/schemas/AiVisualSource' } }
+        overall_confidence: { type: [number, 'null'] }
+        low_confidence: { type: array, items: { type: string } }
+        provider: { type: [string, 'null'] }
+        model: { type: [string, 'null'] }
+        cost_estimate: { type: [number, 'null'] }
+        human_decision_required: { type: boolean }
+        auto_accepted: { type: boolean, enum: [false] }
+        created_at: { type: string, format: date-time }
+        expires_at: { type: [string, 'null'], format: date-time }
+    AiVisualStats:
+      type: object
+      properties:
+        counts: { type: object, additionalProperties: { type: integer } }
+        pending: { type: integer }
+        avg_confidence: { type: [number, 'null'] }
+        cost_today: { type: number }
+        by_site: { type: array, items: { type: object, properties: { site_id: { type: [string, 'null'] }, site_code: { type: [string, 'null'] }, total: { type: integer }, pending: { type: integer } } } }
+        auto_accepted: { type: boolean, enum: [false] }
+    AiSemanticState:
+      type: object
+      description: '0.15.9735. The semantic settings and per-source state; the save answer carries reindex_required when the vector size changed.'
+      properties:
+        settings: { $ref: '#/components/schemas/AiSemanticSettings' }
+        version: { type: integer }
+        sources: { type: object, additionalProperties: { $ref: '#/components/schemas/AiSemanticSourceState' } }
+        reindex_required: { type: boolean, description: 'Present on the save answer: true when the vector size changed and the index rebuilds on the next ticks.' }
     AssetLifecyclePicture:
       type: object
       required: [warranty_alert_days, maintenance_alert_days, assets]
@@ -69373,6 +69761,13 @@ components:
         weather_note_en: { type: string, maxLength: 500, description: 'The manual weather and access note in English (mode manual).' }
         weather_note_ar: { type: string, maxLength: 500, description: 'The manual weather and access note in Arabic (mode manual).' }
         route_link_url: { type: string, maxLength: 200, description: '0.15.863. The map link of the route planner: empty (the built-in default) or an https address with {points}. Optional in a stored section.' }
+    UiViewPills:
+      type: object
+      description: '0.15.845. Saved-view tabs as pills a person can reorder. `enabled` (default true); when off the tabs stay plain.'
+      additionalProperties: false
+      required: [enabled]
+      properties:
+        enabled: { type: boolean }
     UiUnsavedGuard:
       type: object
       description: '0.15.262. The unsaved-changes guard: the master switch and one switch per area.'
@@ -69390,7 +69785,7 @@ components:
     UiFeatures:
       type: object
       description: '0.15.185. The sections of the interface features setting; every section is complete.'
-      required: [avatars, new_badge, inbox, panel, data_hub, row_quick, dash_number_format, field_pwa, field_registers, map, unsaved_guard, finance_hub, polling, records, charts, my_day, field_first, triage, notify_bundle, cpm, contractor_watch, contract_lifecycle, pmo_wbs]
+      required: [avatars, new_badge, inbox, panel, data_hub, row_quick, dash_number_format, field_pwa, field_registers, map, unsaved_guard, finance_hub, polling, records, charts, my_day, field_first, triage, notify_bundle, cpm, contractor_watch, contract_lifecycle, pmo_wbs, view_pills]
       properties:
         avatars: { $ref: '#/components/schemas/UiAvatars' }
         new_badge: { $ref: '#/components/schemas/UiNewBadge' }
@@ -69414,6 +69809,7 @@ components:
         finance_hub: { $ref: '#/components/schemas/UiFinanceHub' }
         panel: { $ref: '#/components/schemas/UiPanel' }
         unsaved_guard: { $ref: '#/components/schemas/UiUnsavedGuard' }
+        view_pills: { $ref: '#/components/schemas/UiViewPills' }
         polling: { $ref: '#/components/schemas/UiPolling' }
         records: { $ref: '#/components/schemas/UiRecords' }
         charts: { $ref: '#/components/schemas/UiCharts' }
@@ -69452,6 +69848,7 @@ components:
         finance_hub: { $ref: '#/components/schemas/UiFinanceHub' }
         panel: { $ref: '#/components/schemas/UiPanel' }
         unsaved_guard: { $ref: '#/components/schemas/UiUnsavedGuard' }
+        view_pills: { $ref: '#/components/schemas/UiViewPills' }
         polling: { $ref: '#/components/schemas/UiPolling' }
         records: { $ref: '#/components/schemas/UiRecords' }
         charts: { $ref: '#/components/schemas/UiCharts' }
@@ -72922,8 +73319,10 @@ components:
         key: { type: string, pattern: '^[a-z0-9_]{2,30}$' }
         label_en: { type: string, minLength: 1, maxLength: 80 }
         label_ar: { type: string, maxLength: 80 }
-        type: { type: string, enum: [text, longtext, number, yesno, choice] }
+        type: { type: string, enum: [text, longtext, number, yesno, choice, check] }
         required: { type: boolean }
+        photo: { type: string, enum: [none, optional, required], description: 'A `check` item only (0.15.1507): whether the item takes a photo. Absent means none.' }
+        qc: {$ref: '#/components/schemas/FieldFormQcPointSetting', description: 'A KCP/Smart QC control point (ISDP-05): a check item with a mandatory photo, answered pass/fail; only a non-critical point may be optional.'}
         options: { type: array, maxItems: 20, items: { type: string, minLength: 1, maxLength: 60 }, description: 'The choices of a `choice` field (2 to 20); empty for the other types.' }
     FieldFormKind:
       type: object
@@ -72935,6 +73334,7 @@ components:
         enabled: { type: boolean }
         signature: { type: boolean, description: 'The form is signed on the screen.' }
         fields: { type: array, maxItems: 30, items: { $ref: '#/components/schemas/FieldFormField' } }
+        quality: {$ref: '#/components/schemas/FieldFormQualitySettings'}
     FieldForms:
       type: object
       description: '0.15.1496. Setting `field.forms` (migration 1496).'
@@ -72962,6 +73362,15 @@ components:
         signature: { type: [string, 'null'], maxLength: 300000, description: 'A PNG data URL (data:image/png;base64,...).' }
         signer_name: { type: [string, 'null'], minLength: 1, maxLength: 120 }
         captured_at: { type: string, format: date-time, description: The moment the form was signed or filled on the device. }
+        photos: { type: object, additionalProperties: { type: string, maxLength: 400000 }, description: 'Field key to a JPEG data URL (data:image/jpeg;base64,...), for the check items that take a photo (0.15.1507). Every answered KCP/Smart QC point needs its photo, pass or fail (ISDP-05). Answers may carry `<key>__measurement` and `<key>__comment` for a control point.' }
+        links:
+          type: object
+          description: 'ISDP-05 relations of a quality submission: the task, work order and acceptance record it belongs to.'
+          properties:
+            task_id: { type: [string, 'null'], format: uuid }
+            work_order_ref: { type: [string, 'null'], maxLength: 80 }
+            acceptance_record_id: { type: [string, 'null'], format: uuid }
+            rework_of_submission_id: { type: [string, 'null'], format: uuid, description: 'The earlier submission this one reworks.' }
     FieldFormSubmission:
       type: object
       required: [id, form_code, answers, signed, captured_at, submitted_at]
@@ -72970,6 +73379,7 @@ components:
         form_code: { type: string }
         answers: { type: object, additionalProperties: true }
         signed: { type: boolean }
+        photo_keys: { type: array, items: { type: string }, description: 'The check items that have a photo (0.15.1507); GET /field-forms/{id}/photos/{key} reads one.' }
         signer_name: { type: [string, 'null'] }
         captured_at: { type: string, format: date-time }
         submitted_at: { type: string, format: date-time }
@@ -75315,7 +75725,7 @@ components:
     DashboardOpsQuality:
       type: object
       description: "0.15.203 (item 6): the open snags and NCRs of the in-scope sites, the average closure age of each and the first-time acceptance rate."
-      required: [available, snags, ncrs, first_pass_pct]
+      required: [available, snags, ncrs, first_pass_pct, qc_points]
       properties:
         available: {type: boolean, description: "False when the caller lacks the quality view; every figure is then null."}
         snags:
@@ -75334,6 +75744,26 @@ components:
             closed: {type: integer, description: "Quality records of record type ncr with a closed_date."}
             avg_close_days: {type: [number, 'null'], description: "The mean days from raised_date to closed_date over the closed NCRs, one decimal; null when none closed."}
         first_pass_pct: {type: [number, 'null'], description: "The share of the decided inspections (result Pass or Fail) whose result is Pass, one decimal; null when no inspection is decided. The data keeps no re-inspection marker, so this is the acceptance rate of all decided inspections."}
+        qc_points:
+          type: [object, 'null']
+          description: "0.15.1510 (ISDP-05): the KCP/Smart QC control points of the in-scope sites, live; null without the quality view. Skipped points never block and are outside the pass-rate denominator."
+          required: [total, kcp, smart_qc, pass, fail, pending, approved, rejected, rework, skipped, critical_failed, blocking_open, snags_created, ncrs_created, pass_rate]
+          properties:
+            total: {type: integer}
+            kcp: {type: integer}
+            smart_qc: {type: integer}
+            pass: {type: integer}
+            fail: {type: integer}
+            pending: {type: integer, description: "Points waiting for the independent decision."}
+            approved: {type: integer}
+            rejected: {type: integer}
+            rework: {type: integer}
+            skipped: {type: integer}
+            critical_failed: {type: integer}
+            blocking_open: {type: integer, description: "Blocking points not approved and not skipped."}
+            snags_created: {type: integer, description: "Snags created automatically at a failed point and linked from it."}
+            ncrs_created: {type: integer, description: "Quality NCR records created automatically at a failed point and linked from it."}
+            pass_rate: {type: [number, 'null'], description: "Pass over inspected (non-skipped) points, one decimal; null when none inspected."}
     DashboardOpsScorecard:
       type: object
       description: '0.15.202: the contractor and supplier scorecard (dashboard proposals item 5), the aggregate of the contractor performance report. No amounts.'
@@ -79622,7 +80052,7 @@ components:
     # ---------------------------------------------------------- notifications and logs
     NotificationKind:
       type: string
-      enum: [task_assigned, task_returned, task_approved, approval_due, reassigned, absence_alert, idle_task_alert, no_holder, holiday_tentative, delegation, mfa_exemption, template_updated, import_batch, system, mention, followed_change, task_rejected, no_eligible_holder, register_assigned, register_rejected, gate_closed_again, sla_negative_duration, email_change_requested, email_change_decided, security_alert, snag_raised, snag_review, snag_rejected, snag_closed, levels_converted, permit_transferred, phone_change_requested, phone_change_decided, security_notice, site_region_moved, assignment_request, data_reset_request, triage_decision, alert_rule, message_received, meeting_invite, meeting_rsvp, message_reaction, expiry_radar, daily_digest, weekly_digest, approval_digest]
+      enum: [task_assigned, task_returned, task_approved, approval_due, reassigned, absence_alert, idle_task_alert, no_holder, holiday_tentative, delegation, mfa_exemption, template_updated, import_batch, system, mention, followed_change, task_rejected, no_eligible_holder, register_assigned, register_rejected, gate_closed_again, sla_negative_duration, email_change_requested, email_change_decided, security_alert, snag_raised, snag_review, snag_rejected, snag_closed, levels_converted, permit_transferred, phone_change_requested, phone_change_decided, security_notice, site_region_moved, assignment_request, data_reset_request, triage_decision, alert_rule, message_received, meeting_invite, meeting_rsvp, message_reaction, expiry_radar, daily_digest, weekly_digest, approval_digest, quality_qc_submitted, quality_qc_decided, quality_qc_followup]
     Notification:
       type: object
       required: [id, kind, title, created_at, read_at]
@@ -90232,6 +90662,100 @@ components:
             decidedAt: {type: string}
         changeRequestId: {type: string}
         configurationBaseline: {type: object, additionalProperties: {type: [number, string]}}
+    FieldFormQcPointSetting:
+      type: object
+      required: [kind, severity, on_fail, blocking]
+      properties:
+        kind: { type: string, enum: [kcp, smart_qc] }
+        severity: { type: string, enum: [critical, major, minor] }
+        on_fail: { type: string, enum: [none, snag, ncr, snag_ncr], description: 'The follow-up a failed point opens in the existing Quality register.' }
+        blocking: { type: boolean, description: 'A failed or pending blocking point blocks acceptance.' }
+        optional: { type: boolean, description: 'May be left unanswered; never for a critical point. An answered point still needs its photo.' }
+        measurement:
+          oneOf:
+          - type: object
+            required: [unit, required]
+            properties:
+              unit: { type: string, minLength: 1, maxLength: 20 }
+              min: { type: [number, 'null'], description: 'Lower acceptance limit.' }
+              max: { type: [number, 'null'], description: 'Upper acceptance limit.' }
+              required: { type: boolean }
+          - { type: 'null' }
+        comment_required_on_fail: { type: boolean, description: 'Default true.' }
+        snag_type_code: { type: string, pattern: '^[A-Z][A-Z0-9_]{1,30}$', description: 'Required when on_fail creates a Snag: the code of an active snag type; the failed point creates that Snag at once.' }
+        snag_scope: { type: string, enum: [CW, TE], description: 'Required with snag_type_code; the type must allow this stream.' }
+        ncr_stage: { type: string, enum: [CW QC, TE QC, CW PAC, CW FAC, TE PAC, TE FAC], description: 'Required when on_fail creates an NCR: the stage of the Quality NCR record created at the failure.' }
+        ncr_target_days: { type: integer, minimum: 0, maximum: 365, description: 'Required with ncr_stage: target date is the failure date plus this many days.' }
+    FieldFormQualitySettings:
+      type: object
+      required: [enabled, independent_approver, require_task, require_work_order, require_acceptance, decision_sla_days, ai_draft_enabled, notify_on_submit, notify_on_decision]
+      properties:
+        enabled: { type: boolean }
+        independent_approver: { type: boolean }
+        require_task: { type: boolean }
+        require_work_order: { type: boolean }
+        require_acceptance: { type: boolean }
+        decision_sla_days: { type: integer, minimum: 0, maximum: 365 }
+        sample_rate_pct: { type: integer, minimum: 0, maximum: 100, description: 'Share of non-critical, non-blocking points inspected; sampled-out points are recorded skipped. Default 100.' }
+        min_pass_rate_pct: { type: integer, minimum: 0, maximum: 100, description: 'Acceptance limit for the submission pass rate. Default 0.' }
+        max_critical_failed: { type: integer, minimum: 0, maximum: 100, description: 'Acceptance limit for failed critical points. Default 0.' }
+        ai_draft_enabled: { type: boolean }
+        notify_on_submit: { type: boolean }
+        notify_on_decision: { type: boolean }
+    FieldFormQcDecision:
+      type: object
+      required: [field_key, decision]
+      properties:
+        field_key: { type: string, pattern: '^[a-z0-9_]{2,30}$' }
+        decision: { type: string, enum: [approve, reject, rework] }
+        note: { type: [string, 'null'], maxLength: 1000, description: 'Required for a rejection or rework decision.' }
+        snag_id: { type: [string, 'null'], format: uuid }
+        ncr_record_id: { type: [string, 'null'], format: uuid }
+    FieldFormQcState:
+      type: object
+      required: [id, form_code, site_id, executor_id, points]
+      properties:
+        id: { type: string, format: uuid }
+        form_code: { type: string }
+        site_id: { type: string, format: uuid }
+        region_id: { type: integer }
+        executor_id: { type: string, format: uuid }
+        submitted_at: { type: string, format: date-time }
+        quality: { type: object, additionalProperties: true }
+        points:
+          type: array
+          items:
+            type: object
+            required: [key, kind, severity, blocking, result, status, followup]
+            properties:
+              key: { type: string }
+              kind: { type: string, enum: [kcp, smart_qc] }
+              severity: { type: string, enum: [critical, major, minor] }
+              blocking: { type: boolean }
+              result: { type: string, enum: [pass, fail, skipped] }
+              status: { type: string, enum: [pending, approved, rejected, rework, skipped] }
+              followup: { type: string, enum: [none, snag, ncr, snag_ncr] }
+              measurement: { type: [number, 'null'] }
+              measurement_unit: { type: [string, 'null'] }
+              comment: { type: [string, 'null'] }
+              sampled: { type: boolean }
+              template_version: { type: [integer, 'null'], description: 'The pinned field-forms template version of this point.' }
+              point_snapshot: { type: object, additionalProperties: true }
+              rework_of_submission_id: { type: [string, 'null'], format: uuid }
+              task_id: { type: [string, 'null'], format: uuid }
+              work_order_ref: { type: [string, 'null'] }
+              acceptance_record_id: { type: [string, 'null'], format: uuid }
+              snag_id: { type: [string, 'null'], format: uuid }
+              ncr_record_id: { type: [string, 'null'], format: uuid }
+              decided_by: { type: [string, 'null'], format: uuid }
+              decided_at: { type: [string, 'null'], format: date-time }
+              decision_note: { type: [string, 'null'], description: 'Only for a reader with the Quality view or approve right in the region; null otherwise.' }
+              submitted_at: { type: string, format: date-time }
+        overall:
+          type: object
+          properties:
+            state: { type: string, enum: [pending, approved, rejected, rework] }
+            acceptance_blocked: { type: boolean }
     AttendanceFieldLinkConfig:
       type: object
       additionalProperties: false

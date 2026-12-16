@@ -907,6 +907,12 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/sites/:id/field-forms'],
   ['get', '/sites/:id/field-forms'],
   ['get', '/field-forms/:id/signature'],
+  ['get', '/field-forms/:id/photos/:key'],
+  // ISDP-05: KCP / Smart QC points (migration 1510).
+  ['get', '/field-forms/:id/qc'],
+  ['post', '/field-forms/:id/qc-decision'],
+  ['get', '/sites/:id/field-forms/qc-report'],
+  ['post', '/field-forms/:id/qc-ai-draft'],
   // Contract 0.15.97 (migration 0197; apps/api: settings): the sign-in page settings and its public read (Settings, Screens, Login page).
   ['get', '/settings/login-page'],
   ['put', '/settings/login-page'],
@@ -1240,6 +1246,8 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/ai'],
   ['put', '/settings/ai/key'],
   ['get', '/settings/ai/calls'],
+  ['put', '/settings/ai/semantic'], // 0.15.9735: semantic index settings
+  ['put', '/settings/ai/visual'], ['post', '/ai/visual-inspection'], ['get', '/ai/visual-inspection'], ['get', '/ai/visual-inspection/stats'], ['post', '/ai/visual-inspection/:id/decision'], ['post', '/ai/visual-inspection/:id/run'], ['get', '/ai/visual-inspection/:id'],
   ['get', '/ai/write'],
   ['put', '/settings/ai/write'],
   ['put', '/settings/ai/write/key'],
@@ -1256,12 +1264,13 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/ai/write/ops-plan'],
   ['get', '/ai/write/plc-external/settings'],
   ['post', '/ai/write/plc-external/assess'],
+  ['post', '/ai/write/meeting-mail/assess'],
+  ['post', '/ai/write/writing/assess'],
   ['post', '/ai/draft-text'],
   ['post', '/ai/search'],
   ['post', '/ai/data-quality'],
   ['post', '/ai/doc-reading'],
   ['post', '/ai/summarize'],
-  // Contract 0.15.9586/0.15.9587 (apps/api: ai reader): the AI record reader and its multi-record paths.
   // Contract 0.15.9588 (apps/api: ai ask): the free-form ask over the reader.
   ['post', '/ai/ask'],
   // Contract 0.15.9734 (migration 9734; apps/api: ai ask memory): the ask sessions (owner-only, 24-hour expiry).
