@@ -20,6 +20,7 @@ Database:
 ## Tests
 - `apps/api/test/dash-tasks-analyze-behaviour.test.ts`
 - `apps/api/test/dash-tasks-analyze.test.ts`
+- `apps/api/test/dashboard-perf.test.ts` — A/B log test: dashboard time with and without `ANALYZE _dtask` (4381), interleaved in one job, logs only, function restored (ported from #1833, its sole unique content)
 
 ## Docs
 - `docs/changelog-fragments/2026-12-03-dash-tasks-analyze.md`
