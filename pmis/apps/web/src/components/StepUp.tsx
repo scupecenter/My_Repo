@@ -7,7 +7,7 @@ import { CodeField, codeComplete, digitsOnly, codeErrorText } from './TwoFactor'
 import type { Problem } from '@/api/types';
 
 /** Step-up in a popup so the SPA (and the pending request) survives; the popup lands on /step-up-done and posts back. */
-export const STEP_UP_DONE = '/step-up-done';
+const STEP_UP_DONE = '/step-up-done';
 
 /** Step-up of a local session: ask for the password; a wrong one stays here with an inline message. */
 function PasswordStep({ onDone, onCancel, withCode = false }: { onDone: () => void; onCancel: () => void; withCode?: boolean }) {
@@ -34,7 +34,7 @@ function PasswordStep({ onDone, onCancel, withCode = false }: { onDone: () => vo
   return (
     <form onSubmit={(e) => void submit(e)} className="mt-3 space-y-3" data-testid="stepup-password-form">
       <label className="block text-sm font-semibold" htmlFor="stepup-password">{t('stepUp.password')}</label>
-      <input id="stepup-password" data-testid="stepup-password" type="password" className="input" dir="ltr" autoComplete="current-password" autoFocus value={pw} onChange={(e) => setPw(e.target.value)} aria-invalid={!!err} />
+      <input id="stepup-password" data-testid="stepup-password" type="password" className="input" dir="ltr" autoComplete="current-password" ref={(el) => { if (el && !el.dataset.focused) { el.dataset.focused = '1'; el.focus(); } }} value={pw} onChange={(e) => setPw(e.target.value)} aria-invalid={!!err} />
       {withCode && (recovery
         ? <div>
             <label className="block text-sm font-semibold" htmlFor="stepup-recovery">{t('twoFactor.recovery_label')}</label>
@@ -67,10 +67,10 @@ export function StepUpProvider({ children }: { children: ReactNode }) {
     if (!problem?.step_up_url) return finish(false);
     const u = new URL(problem.step_up_url, window.location.origin);
     if (!u.searchParams.has('return_to')) u.searchParams.set('return_to', STEP_UP_DONE);
-    const popup = window.open(u.toString(), 'pmis-stepup', 'popup,width=520,height=680');
+    const popup = window.open(u.toString(), 'sham-stepup', 'popup,width=520,height=680');
     if (!popup) { window.location.assign(u.toString()); return; }
     const onMsg = (e: MessageEvent) => {
-      if (e.origin === window.location.origin && e.data?.type === 'pmis-step-up-ok') cleanup(true);
+      if (e.origin === window.location.origin && e.data?.type === 'sham-step-up-ok') cleanup(true);
     };
     const poll = window.setInterval(() => { if (popup.closed) cleanup(false); }, 500);
     const cleanup = (ok: boolean) => { window.removeEventListener('message', onMsg); clearInterval(poll); finish(ok); };
