@@ -11,7 +11,7 @@
  * `<input capture>` photo is not marked, so `qc.require_in_app_camera` means
  * the native app, honestly.
  */
-export interface CameraPermissionState {
+interface CameraPermissionState {
   camera: string;
   photos?: string;
 }

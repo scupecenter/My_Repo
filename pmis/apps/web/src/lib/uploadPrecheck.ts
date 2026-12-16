@@ -6,21 +6,21 @@
  * the same words everywhere. The server still checks the bytes themselves
  * (magic bytes, virus scan); this check never replaces it.
  */
-export interface UploadLimits {
+interface UploadLimits {
   /** Largest accepted size in megabytes; undefined or 0 means no client cap. */
   maxMb?: number | null;
   /** Accepted extensions (with or without dot, any case); empty means any. */
   formats?: readonly string[] | null;
 }
 
-export type UploadPrecheckResult =
+type UploadPrecheckResult =
   | { ok: true }
   | { ok: false; code: 'too_large' | 'empty' | 'format_not_allowed'; maxMb?: number; formats?: string[] };
 
 const MB = 1024 * 1024;
 
 /** jpeg and jpg are one format; tif and tiff are one format. */
-export const canonicalUploadExt = (ext: string): string => {
+const canonicalUploadExt = (ext: string): string => {
   const e = ext.toLowerCase().replace(/^\./, '');
   return e === 'jpeg' ? 'jpg' : e === 'tif' ? 'tiff' : e;
 };
