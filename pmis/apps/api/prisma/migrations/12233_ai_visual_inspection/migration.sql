@@ -335,7 +335,7 @@ CREATE OR REPLACE FUNCTION public.ai_visual_row_json(r public.ai_visual_inspecti
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
   SELECT to_jsonb(r) || jsonb_build_object(
     'site_code', (SELECT s.site_code FROM public.sites s WHERE s.id = r.site_id),
-    'task_code', (SELECT t.task_code FROM public.task_instances t WHERE t.id = r.task_id),
+    'task_code', (SELECT td.code FROM public.task_instances t JOIN public.task_definitions td ON td.id = t.task_def_id WHERE t.id = r.task_id),
     'photo_name', (SELECT f.original_name FROM public.document_files f WHERE f.id = r.document_file_id),
     'human_decision_required', r.status IN ('requested', 'draft'),
     'auto_accepted', false)
