@@ -11,7 +11,7 @@ import type { ContractorRulesInput, Holiday, NotificationPolicyInput, SecurityLo
 import { tripoliToday } from '@/lib/today';
 import { weightIssues } from '@/lib/weights';
 import { NAV_SIDE } from '@/lib/navLayout';
-import { accountKeyOf, capacityPlan, fieldFormRows, fieldForms, CARD_KEYS, cred, db, identity, loginBgSlots, loginPage, loginPagePublic, putUiAssetBytes, save, stepUpValid, uiAssetBytesOf, viewer, aiConfig, aiCalls, aiAskSessions, type AiAskSessionRec } from './db';
+import { accountKeyOf, capacityPlan, fieldFormRows, fieldForms, CARD_KEYS, cred, db, identity, loginBgSlots, loginPage, loginPagePublic, putUiAssetBytes, save, stepUpValid, uiAssetBytesOf, viewer, aiConfig, aiCalls, aiAskSessions, aiSemantic, aiSemanticState, aiVisual, aiVisualRows, type AiAskSessionRec } from './db';
 import { BRANDS, isBrand } from '@/lib/brands';
 import { APPEARANCE_OPTIONS } from '../lib/appearance';
 import { guard, page, problem, stepUp } from './handlers';
@@ -2549,7 +2549,7 @@ export const settingsHandlers = [
     const g = guard(); if (g) return g;
     const c = aiConfig();
     if (!isAdmin()) return HttpResponse.json({ enabled: c.access !== 'off', access: c.access, features: c.features, can_edit: false });
-    const j = { ...c, enabled: c.access !== 'off', can_edit: true, usage: { today: aiCalls().length, mine_today: aiCalls().length } };
+    const j = { ...c, enabled: c.access !== 'off', can_edit: true, usage: { today: aiCalls().length, mine_today: aiCalls().length }, semantic: { settings: { sources: aiSemantic().sources, embedding_dim: aiSemantic().embedding_dim, chunk_chars: aiSemantic().chunk_chars, chunk_overlap: aiSemantic().chunk_overlap, max_candidates: aiSemantic().max_candidates }, version: aiSemantic().version, sources: aiSemanticState() }, visual: { settings: aiVisual().settings, version: aiVisual().version, counts: {} } };
     return HttpResponse.json(j, tag(c.version));
   }),
   http.put(`${B}/settings/ai`, async ({ request }) => {
@@ -2557,13 +2557,14 @@ export const settingsHandlers = [
     const b = await body<Record<string, unknown> & { reason?: string; features?: Record<string, unknown>; providers?: Record<string, Record<string, unknown>> }>(request);
     const known = ['access', 'provider', 'providers', 'external_allowed', 'fallback', 'features', 'per_user_daily', 'global_daily', 'keep_text', 'redact', 'retention_days', 'memory', 'ask', 'governance', 'reason'];
     const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !known.includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
-    const FEATS = ['draft_text', 'summarize', 'nl_search', 'data_quality', 'doc_reading', 'ask', 'ask_memory'];
-    const provBad = (kind: string, p: Record<string, unknown> | undefined) => !p || typeof p !== 'object' || Object.keys(p).some((k) => !['endpoint_url', 'models', 'default_model', 'timeout_ms'].includes(k))
+    const FEATS = ['draft_text', 'summarize', 'nl_search', 'data_quality', 'doc_reading', 'ask', 'ask_memory', 'semantic_index', 'visual_inspection'];
+    const provBad = (kind: string, p: Record<string, unknown> | undefined) => !p || typeof p !== 'object' || Object.keys(p).some((k) => !['endpoint_url', 'models', 'default_model', 'timeout_ms', 'embeddings_model'].includes(k))
       || typeof p.endpoint_url !== 'string' || String(p.endpoint_url).length > 200
       || (String(p.endpoint_url) !== '' && !/^https?:\/\/\S+$/.test(String(p.endpoint_url)))
       || (kind === 'external' && String(p.endpoint_url) !== '' && !String(p.endpoint_url).startsWith('https://'))
       || !Array.isArray(p.models) || p.models.length > 20 || p.models.some((m) => typeof m !== 'string' || (m as string).length < 1 || (m as string).length > 120)
       || typeof p.default_model !== 'string' || (String(p.default_model) !== '' && !(p.models as string[]).includes(String(p.default_model)))
+      || typeof p.embeddings_model !== 'string' || (p.embeddings_model as string).length > 120
       || typeof p.timeout_ms !== 'number' || p.timeout_ms < 3000 || p.timeout_ms > 120000;
     if (!['off', 'read', 'read_write'].includes(String(b.access)) || !['local', 'external'].includes(String(b.provider))
       || !b.providers || typeof b.providers !== 'object' || Object.keys(b.providers).some((k) => !['local', 'external'].includes(k))
@@ -2588,6 +2589,73 @@ export const settingsHandlers = [
     save();
     const j = { ...cur, enabled: cur.access !== 'off', can_edit: true, usage: { today: aiCalls().length, mine_today: aiCalls().length } };
     return HttpResponse.json(j, tag(j.version));
+  }),
+  http.put(`${B}/settings/ai/semantic`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ sources?: Record<string, unknown>; embedding_dim?: number; chunk_chars?: number; chunk_overlap?: number; max_candidates?: number; reason?: string }>(request);
+    const KINDS = ['documents', 'messages', 'mail', 'calendar', 'dashboards'];
+    const errs: { path: string; code: string }[] = [];
+    if (!b.sources || typeof b.sources !== 'object' || Object.keys(b.sources).some((k) => !KINDS.includes(k)) || Object.values(b.sources).some((v) => typeof v !== 'boolean')
+      || typeof b.embedding_dim !== 'number' || b.embedding_dim < 384 || b.embedding_dim > 3072
+      || typeof b.chunk_chars !== 'number' || b.chunk_chars < 500 || b.chunk_chars > 4000
+      || typeof b.chunk_overlap !== 'number' || b.chunk_overlap < 0 || b.chunk_overlap > 400 || b.chunk_overlap >= b.chunk_chars
+      || typeof b.max_candidates !== 'number' || b.max_candidates < 1 || b.max_candidates > 100) errs.push({ path: '/semantic', code: 'invalid' });
+    if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, aiSemantic().version); if (p) return p;
+    if (!stepUpValid()) return stepUp();
+    const cur = aiSemantic();
+    const next = { sources: b.sources, embedding_dim: b.embedding_dim, chunk_chars: b.chunk_chars, chunk_overlap: b.chunk_overlap, max_candidates: b.max_candidates };
+    if (JSON.stringify(next) === JSON.stringify({ sources: cur.sources, embedding_dim: cur.embedding_dim, chunk_chars: cur.chunk_chars, chunk_overlap: cur.chunk_overlap, max_candidates: cur.max_candidates })) return problem(409, 'invalid_transition', 'This is already the semantic configuration.');
+    const reindex = cur.embedding_dim !== b.embedding_dim;
+    const v = viewer()!;
+    Object.assign(cur, next, { version: cur.version + 1, updated_at: new Date().toISOString(), updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id ?? null } });
+    save();
+    return HttpResponse.json({ settings: { sources: cur.sources, embedding_dim: cur.embedding_dim, chunk_chars: cur.chunk_chars, chunk_overlap: cur.chunk_overlap, max_candidates: cur.max_candidates }, version: cur.version, sources: aiSemanticState(), reindex_required: reindex }, tag(cur.version));
+  }),
+  http.put(`${B}/settings/ai/visual`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<Record<string, unknown> & { reason?: string }>(request);
+    const { reason, ...settings } = b;
+    if (!Array.isArray(settings.scope_kinds) || !settings.scope_kinds.length || typeof settings.max_images !== 'number' || settings.max_images < 1 || settings.max_images > 4) return fields({ path: '/visual', code: 'invalid' });
+    if ((reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, aiVisual().version); if (p) return p;
+    if (!stepUpValid()) return stepUp();
+    if (JSON.stringify(settings) === JSON.stringify(aiVisual().settings)) return problem(409, 'invalid_transition', 'This is already the visual configuration.');
+    aiVisual().settings = settings; aiVisual().version += 1; save();
+    return HttpResponse.json({ settings: aiVisual().settings, version: aiVisual().version, counts: {} }, tag(aiVisual().version));
+  }),
+  http.post(`${B}/ai/visual-inspection`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const c = aiConfig();
+    if (c.access === 'off' || !(c.features as Record<string, boolean>).visual_inspection) return problem(403, 'forbidden', 'Visual inspection is off.');
+    const b = await body<{ checklist?: { code: string; label: string; expected?: string }[]; images?: { filename: string }[]; site_id?: string; task_id?: string; document_file_id?: string; kcp_code?: string; quality_ref?: string; region_id?: number }>(request);
+    if (!b.checklist?.length || !b.images?.length) return problem(422, 'validation_failed', 'A checklist and at least one image are needed.');
+    const now = new Date().toISOString();
+    const row: Record<string, unknown> = { id: `b1000000-0000-4000-8000-${String(aiVisualRows().length + 1).padStart(12, '0')}`, status: 'draft', region_id: b.region_id ?? 5,
+      site_id: b.site_id ?? null, task_id: b.task_id ?? null, slot_id: null, document_file_id: b.document_file_id ?? null,
+      quality_ref: b.quality_ref ?? null, kcp_code: b.kcp_code ?? null, site_code: null, task_code: null, photo_name: null,
+      checklist: b.checklist, summary: 'Mock visual draft for human review.', overall_confidence: 0.8, low_confidence: [],
+      findings: b.checklist.map((x) => ({ code: x.code, status: 'unclear', confidence: 0.8, evidence: 'mock evidence', note: 'reviewer to confirm' })),
+      diff: b.checklist.map((x) => ({ code: x.code, label: x.label, expected: x.expected ?? null, observed: 'unclear', confidence: 0.8, evidence: 'mock evidence' })),
+      sources: b.images.map((i) => ({ entity: 'upload', id: i.filename, display: i.filename })),
+      human_decision_required: true, auto_accepted: false, created_at: now, expires_at: now };
+    aiVisualRows().push(row); save();
+    return HttpResponse.json(row);
+  }),
+  http.get(`${B}/ai/visual-inspection`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: [...aiVisualRows()].reverse() }); }),
+  http.get(`${B}/ai/visual-inspection/stats`, () => { const g = guard(); if (g) return g; const rows = aiVisualRows(); return HttpResponse.json({ counts: { draft: rows.filter((r) => r.status === 'draft').length }, pending: rows.filter((r) => r.status === 'draft' || r.status === 'requested').length, avg_confidence: rows.length ? 0.8 : null, cost_today: 0, by_site: [], auto_accepted: false }); }),
+  http.post(`${B}/ai/visual-inspection/:id/decision`, async ({ request, params }) => {
+    const g = guard(); if (g) return g;
+    const b = await body<{ decision?: string; reason?: string }>(request);
+    const row = aiVisualRows().find((r) => r.id === params.id);
+    if (!row) return problem(404, 'not_found', 'Not found');
+    if (row.status !== 'draft') return problem(409, 'invalid_transition', 'Only a draft can be decided.');
+    if (b.decision === 'rejected' && (b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    row.status = b.decision; row.human_decision_required = false; save();
+    return HttpResponse.json(row);
   }),
   http.put(`${B}/settings/ai/key`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
@@ -2789,6 +2857,157 @@ export const settingsHandlers = [
     const rec = { id: `a1000000-0000-4000-8000-${String(aiCalls().length + 1).padStart(12, '0')}`, feature: 'summarize', provider: c.provider, model: c.providers[c.provider].default_model || 'mock-model', status: 'ok', error_code: null, request_bytes: 80, response_bytes: text.length, created_at: now, finished_at: now, user: null, prompt_text: null, response_text: c.keep_text ? text : null };
     aiCalls().push(rec);
     return HttpResponse.json({ id: rec.id, text, sources: [{ entity: 'site', id: m.id, display: `${m.code} ${m.name}` }] });
+  }),
+
+  // ------------------------------------------------------------------ GET /ai/records/:kind/:id (0.15.9586: the AI record reader; caller RLS, masked fields omitted, hidden record = 404)
+  http.get(`${B}/ai/records/:kind/:id`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const c = aiConfig();
+    if (c.access === 'off') return problem(403, 'action_forbidden', 'AI access is off.');
+    const kind = String(params.kind);
+    const id = String(params.id);
+    if (!['register-record', 'task', 'document', 'company', 'warehouse-item'].includes(kind)) return problem(400, 'validation_failed', 'Unknown record kind.');
+    const i = siteIndex(id);
+    if (i < 0 || i >= SITE_COUNT) return problem(404, 'not_found', 'The resource does not exist or is not visible to you.');
+    const m = siteMeta(i);
+    return HttpResponse.json({ kind, id, display: `${m.code} ${m.name}`, fields: [{ code: 'site_code', value: m.code }, { code: 'name', value: m.name }, { code: 'status', value: m.status }] });
+  }),
+
+  // ------------------------------------------------------------------ POST /ai/records/list|open|aggregate (0.15.9587: the multi-record path over the reader, capped per call from Settings)
+  http.post(`${B}/ai/records/list`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const c = aiConfig();
+    if (c.access === 'off') return problem(403, 'action_forbidden', 'AI access is off.');
+    const b = (await request.json()) as { kind: string; q?: string; cursor?: number; limit?: number };
+    const cap = 20;
+    const all = Array.from({ length: SITE_COUNT }, (_, i) => ({ id: siteIdOf(i), display: `${siteMeta(i).code} ${siteMeta(i).name}` }))
+      .filter((x) => !b.q || x.display.toLowerCase().includes(b.q.toLowerCase()));
+    const take = Math.max(1, Math.min(b.limit ?? cap, cap));
+    const skip = Math.max(0, b.cursor ?? 0);
+    const items = all.slice(skip, skip + take);
+    return HttpResponse.json({ kind: b.kind, items, total: all.length, next_cursor: skip + items.length < all.length ? skip + items.length : null, max_records: cap });
+  }),
+  http.post(`${B}/ai/records/open`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const c = aiConfig();
+    if (c.access === 'off') return problem(403, 'action_forbidden', 'AI access is off.');
+    const b = (await request.json()) as { items: { kind: string; id: string }[] };
+    const cap = 20;
+    if (b.items.length > cap) return problem(422, 'validation_failed', `One call opens at most ${cap} records.`);
+    const records = b.items
+      .filter((it) => siteIndex(it.id) >= 0 && siteIndex(it.id) < SITE_COUNT)
+      .map((it) => { const m = siteMeta(siteIndex(it.id)); return { kind: it.kind, id: it.id, display: `${m.code} ${m.name}`, fields: [{ code: 'site_code', value: m.code }, { code: 'name', value: m.name }] }; });
+    return HttpResponse.json({ records, max_records: cap });
+  }),
+  http.post(`${B}/ai/records/aggregate`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const c = aiConfig();
+    if (c.access === 'off') return problem(403, 'action_forbidden', 'AI access is off.');
+    const b = (await request.json()) as { kind: string; q?: string };
+    const cap = 20;
+    const all = Array.from({ length: SITE_COUNT }, (_, i) => `${siteMeta(i).code} ${siteMeta(i).name}`)
+      .filter((x) => !b.q || x.toLowerCase().includes(b.q.toLowerCase()));
+    return HttpResponse.json({ kind: b.kind, total: all.length, max_records: cap });
+  }),
+
+  // ------------------------------------------------------------------ POST /ai/ask (0.15.9588: the free-form ask over the reader; the answer cites the records read; audited ai_calls)
+  http.post(`${B}/ai/ask`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const c = aiConfig();
+    if (c.access === 'off') return problem(403, 'action_forbidden', 'AI access is off.');
+    if (!(c as { features?: Record<string, boolean> }).features?.ask) return problem(403, 'action_forbidden', 'This AI feature is switched off.');
+    const b = (await request.json()) as { question: string; records?: { kind: string; id: string }[]; session_id?: string; context?: Record<string, unknown>; clarification_answer?: string };
+    const cap = 20;
+    if (b.records && b.records.length > cap) return problem(422, 'validation_failed', `One call reads at most ${cap} records.`);
+    let session: AiAskSessionRec | undefined;
+    if (b.session_id) {
+      if (!(c as { features?: Record<string, boolean> }).features?.ask_memory) return problem(403, 'action_forbidden', 'This AI feature is switched off.');
+      session = aiAskSessions().find((s) => s.id === b.session_id && s.expires_at > new Date().toISOString());
+      if (!session) return problem(404, 'not_found', 'No such session.');
+    }
+    const state: Record<string, unknown> = { ...(session?.state ?? {}), ...(b.context ? { context: b.context } : {}), ...(b.clarification_answer ? { clarification_answer: b.clarification_answer } : {}) };
+    if (!b.clarification_answer && /(fix|correct)/i.test(b.question) && /(number|value)/i.test(b.question)) {
+      const clarification = { code: 'ambiguous_correction', question_en: 'Do you mean correcting the report definition, or the source data itself?', question_ar: 'هل تقصد تصحيح تعريف التقرير أم البيانات المصدر نفسها؟', options: [
+        { id: 'report_definition', label_en: 'Report definition', label_ar: 'تعريف التقرير', effect_en: 'No data changes.', effect_ar: 'لا تتغير أي بيانات.' },
+        { id: 'source_data', label_en: 'Source data', label_ar: 'البيانات المصدر', effect_en: 'Only a proposal is prepared.', effect_ar: 'يُجهَّز مقترح فقط.' } ] };
+      if (session) { session.state = state; save(); }
+      return HttpResponse.json({ id: null, text: clarification.question_en, sources: [], bundle: { version: 1, request_id: null, execution_status: 'needs_clarification', answer: clarification.question_en, table: { columns: [], rows: [], truncated: false }, chart: { type: 'bar', title_en: 'Records read by kind', title_ar: 'السجلات المقروءة حسب النوع', series: [] }, citations: [], plan: { intent: 'clarify', entities: [], filters: {}, period: null, grain: 'record', limit: 0, records_read: 0, semantic: false, as_of: new Date().toISOString() }, qc_warnings: [], clarification, proposed_actions: [], state } });
+    }
+    const sources = (b.records ?? [])
+      .filter((it) => siteIndex(it.id) >= 0 && siteIndex(it.id) < SITE_COUNT)
+      .map((it) => { const m = siteMeta(siteIndex(it.id)); return { entity: it.kind, id: it.id, display: `${m.code} ${m.name}` }; });
+    const now = new Date().toISOString();
+    const text = sources.length ? 'From the records: all in order.' : 'General wording, no records used.';
+    const rec = { id: `a1000000-0000-4000-8000-${String(aiCalls().length + 1).padStart(12, '0')}`, feature: 'ask', provider: c.provider, model: c.providers[c.provider].default_model || 'mock-model', status: 'ok', error_code: null, request_bytes: b.question.length, response_bytes: text.length, created_at: now, finished_at: now, user: null, prompt_text: null, response_text: c.keep_text ? text : null };
+    aiCalls().push(rec);
+    if (session) {
+      session.state = { ...state, turn_count: session.turns.length + 1, last_question: b.question.slice(0, 500), last_sources: sources };
+      session.turns.push({ seq: session.turns.length + 1, question: b.question, answer: text, sources, created_at: now });
+      if (session.title === '') session.title = b.question.slice(0, 120);
+      session.updated_at = now;
+      session.expires_at = new Date(Date.now() + 24 * 3600 * 1000).toISOString();
+      save();
+    }
+    const citations = sources.map((s) => ({ ...s, citation_id: `${s.entity}:${s.id}`, open: { api: `/ai/records/${s.entity}/${s.id}`, web: s.entity === 'company' ? `/companies/${s.id}` : null }, as_of: now }));
+    const byKind = new Map<string, string[]>();
+    for (const c of citations) byKind.set(c.entity, [...(byKind.get(c.entity) ?? []), c.citation_id]);
+    const bundle = { version: 1, request_id: rec.id, execution_status: sources.length ? 'answered' : 'no_evidence', answer: text,
+      table: { columns: ['kind', 'display', 'field', 'value', 'citation_id'], rows: sources.map((s) => ({ kind: s.entity, display: s.display, field: 'display', value: s.display, citation_id: `${s.entity}:${s.id}` })), truncated: false },
+      chart: { type: 'bar', title_en: 'Records read by kind', title_ar: 'السجلات المقروءة حسب النوع', series: [...byKind.entries()].map(([label, ids]) => ({ label, value: ids.length, citation_ids: ids })) },
+      citations, plan: { intent: 'answer_from_permitted_records', entities: [...byKind.keys()], filters: ((b.context?.filters as Record<string, unknown>) ?? {}), period: (b.context?.period as { from: string; to: string } | undefined) ?? null, grain: 'record', limit: cap, records_read: sources.length, semantic: false, as_of: now },
+      qc_warnings: sources.length ? [] : [{ code: 'no_evidence', detail_en: 'No permitted records support an answer; nothing was invented.', detail_ar: 'لا سجلات مصرح بها تدعم إجابة؛ لم يُختلق شيء.' }],
+      clarification: null,
+      proposed_actions: session ? ['task', 'report', 'decision'].map((kind) => ({ kind, status: 'proposed', endpoint: '/ai/ask/convert', requires_session: true })) : [],
+      state: session?.state ?? state };
+    return HttpResponse.json({ id: rec.id, text, sources, bundle });
+  }),
+  // ------------------------------------------------------------------ 0.15.9734: ask memory sessions (ITEM-ASK-MEMORY; owner-only, 24-hour expiry, switch off by default)
+  http.post(`${B}/ai/ask/convert`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const c = aiConfig();
+    if (!(c as { features?: Record<string, boolean> }).features?.ask_memory) return problem(403, 'action_forbidden', 'This AI feature is switched off.');
+    const b = (await request.json()) as { session_id: string; kind: string; title: string; note?: string };
+    const session = aiAskSessions().find((s) => s.id === b.session_id && s.expires_at > new Date().toISOString());
+    if (!session) return problem(404, 'not_found', 'No such session.');
+    const proposal = { id: `a3000000-0000-4000-8000-${String(((session.state?.proposals as unknown[]) ?? []).length + 1).padStart(12, '0')}`, kind: b.kind, title: b.title, note: b.note ?? '', status: 'proposed', created_at: new Date().toISOString() };
+    session.state = { ...(session.state ?? {}), proposals: [...(((session.state?.proposals as unknown[]) ?? [])), proposal] };
+    save();
+    return HttpResponse.json({ proposal, execution_status: 'proposed' });
+  }),
+  http.post(`${B}/ai/ask/sessions`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const c = aiConfig();
+    if (c.access === 'off') return problem(403, 'action_forbidden', 'AI access is off.');
+    if (!(c as { features?: Record<string, boolean> }).features?.ask || !(c as { features?: Record<string, boolean> }).features?.ask_memory) return problem(403, 'action_forbidden', 'This AI feature is switched off.');
+    const now = new Date().toISOString();
+    const live = aiAskSessions().filter((s) => s.expires_at > now);
+    if (live.length >= 20) { const oldest = live[0]; if (oldest) oldest.expires_at = now; }
+    const reqBody = (await request.json().catch(() => ({}))) as { context?: Record<string, unknown> };
+    const s: AiAskSessionRec = { id: `a2000000-0000-4000-8000-${String(aiAskSessions().length + 1).padStart(12, '0')}`, title: '', created_at: now, updated_at: now, expires_at: new Date(Date.now() + 24 * 3600 * 1000).toISOString(), state: reqBody.context ? { context: reqBody.context } : {}, turns: [] };
+    aiAskSessions().push(s); save();
+    const pub = { ...s, turns: undefined };
+    return HttpResponse.json(pub);
+  }),
+  http.get(`${B}/ai/ask/sessions`, () => {
+    const g = guard(); if (g) return g;
+    const c = aiConfig();
+    if (!(c as { features?: Record<string, boolean> }).features?.ask_memory) return problem(403, 'action_forbidden', 'This AI feature is switched off.');
+    const now = new Date().toISOString();
+    return HttpResponse.json(aiAskSessions().filter((s) => s.expires_at > now).sort((a, b2) => b2.updated_at.localeCompare(a.updated_at)).slice(0, 20).map((s) => ({ ...s, turns: undefined })));
+  }),
+  http.get(`${B}/ai/ask/sessions/:session_id`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const now = new Date().toISOString();
+    const s = aiAskSessions().find((x) => x.id === params.session_id && x.expires_at > now);
+    if (!s) return problem(404, 'not_found', 'No such session.');
+    return HttpResponse.json(s);
+  }),
+  http.delete(`${B}/ai/ask/sessions/:session_id`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const i = aiAskSessions().findIndex((x) => x.id === params.session_id);
+    if (i < 0) return problem(404, 'not_found', 'No such session.');
+    aiAskSessions().splice(i, 1); save();
+    return HttpResponse.json({ ok: true });
   }),
 
   // ------------------------------------------------------------------ GET /ai/records/:kind/:id (0.15.9586: the AI record reader; caller RLS, masked fields omitted, hidden record = 404)

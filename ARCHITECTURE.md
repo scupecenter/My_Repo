@@ -117,17 +117,17 @@ The checks GitHub requires for `main` are listed in [Contributing](CONTRIBUTING.
 
 ## 8. Numbers and how to recount them
 
-<!-- architecture-snapshot: {"migrations": 928, "mirrors": 927, "models": 231, "enums": 35, "paths": 1846, "operations": 2326, "apiDirs": 125, "webPages": 440, "apiTests": 755, "webTests": 672} -->
+<!-- architecture-snapshot: {"migrations": 932, "mirrors": 931, "models": 231, "enums": 35, "paths": 1853, "operations": 2334, "apiDirs": 125, "webPages": 440, "apiTests": 760, "webTests": 674} -->
 | Fact | Value on 2026-12-16 | Recount |
 |---|---|---|
-| Prisma migrations | 928 folders, highest `12233` | `ls pmis/apps/api/prisma/migrations \| grep -c '^[0-9]'` |
-| SQL mirrors | 927 files, highest `12233` | `ls pmis/db/sql \| grep -c '^[0-9]'` |
+| Prisma migrations | 932 folders, highest `12234` | `ls pmis/apps/api/prisma/migrations \| grep -c '^[0-9]'` |
+| SQL mirrors | 931 files, highest `12234` | `ls pmis/db/sql \| grep -c '^[0-9]'` |
 | Prisma models and enums | 231 and 35 | `grep -c '^model ' pmis/apps/api/prisma/schema.prisma` |
-| API paths and operations | 1846 and 2326 | `grep -cE '^  /' pmis/contracts/openapi.yaml` (paths), `grep -cE '^    (get\|post\|put\|patch\|delete):' pmis/contracts/openapi.yaml` (operations) |
+| API paths and operations | 1853 and 2334 | `grep -cE '^  /' pmis/contracts/openapi.yaml` (paths), `grep -cE '^    (get\|post\|put\|patch\|delete):' pmis/contracts/openapi.yaml` (operations) |
 | API module folders | 125 | `ls -d pmis/apps/api/src/*/ \| wc -l` |
 | Web pages | 440 entries in `pmis/apps/web/src/pages` | `ls pmis/apps/web/src/pages \| wc -l` |
-| API test files | 755 | `find pmis/apps/api/test -name '*test.ts' \| wc -l` |
-| Web test files | 672 | `find pmis/apps/web/src -name '*.test.ts*' \| wc -l` |
+| API test files | 760 | `find pmis/apps/api/test -name '*test.ts' \| wc -l` |
+| Web test files | 674 | `find pmis/apps/web/src -name '*.test.ts*' \| wc -l` |
 
 These numbers are recounted by the architecture gate
 (`pmis/tools/quality/architecture/check-architecture.mjs`, C4-20261215-02);
