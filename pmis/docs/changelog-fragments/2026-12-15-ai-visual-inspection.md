@@ -1,4 +1,4 @@
-# AI visual inspection (ISDP-09, migration 12232, contract 0.15.12232)
+# AI visual inspection (ISDP-09, migration 12232 + 9970 late binding, contract 0.15.12232)
 
 - New AI feature `visual_inspection` (default off): the vision model drafts findings over quality
   photos with evidence, confidence, a checklist diff and sources; a human approves or rejects the

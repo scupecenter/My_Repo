@@ -1,4 +1,4 @@
-# AI visual inspection (ISDP-09, migration 12232, contract 0.15.12232)
+# AI visual inspection (ISDP-09, migration 12232 + 9970 late binding, contract 0.15.12232)
 
 AI visual inspection is a human reviewer's assistant, first and only. The vision model drafts
 findings over quality photos; a person decides. It never accepts a photo, a slot or a work-order
@@ -36,3 +36,8 @@ when a person opens it), reviewer notifications, maker-checker, escalation hours
 A trigger on `document_files` queues requests while `auto_request_on_photo` is on (uploads never
 fail because of it). The daily `ai_visual_retention` job expires stale drafts, escalates pending
 drafts once (`ai_visual_escalated`) and purges settled drafts past retention. Photos are untouched.
+
+Migration order: 12232 replays before 1661 (`ai_calls`) and 9639 (`settings_registry`) in
+lexicographic order, so its references to those objects are guarded and late-bound in
+9970_ai_visual_late_binding, which also re-applies the union shared AI functions after the
+later definers. A fresh install and an existing install end in the same state.

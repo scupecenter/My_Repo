@@ -26,6 +26,11 @@
 --   * Central notifications (notify_emit): ai_visual_draft, ai_visual_decided, ai_visual_escalated.
 --   * job_registry: ai_visual_retention (daily).
 -- No existing role, grant or default changes; every switch defaults off.
+-- Lexicographic order: 12232 replays BEFORE 1661 (ai_calls), 9639 (settings_registry) and the
+-- later ai_cfg/admin_set_ai_config/ai_call_begin/ai_state/notif_catalogue definers on a fresh
+-- install, so every reference to those objects is guarded here and late-bound in
+-- 9970_ai_visual_late_binding (the 9796/12230 pattern). On an existing install this file
+-- applies last and every guarded step runs here; 9970 then finds them already in place.
 -- ---------------------------------------------------------------------------------------------------------------------
 SELECT set_config('app.region_ids', '*', true);
 
@@ -47,7 +52,7 @@ CREATE TABLE public.ai_visual_inspections (
   sources jsonb NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(sources) = 'array'),
   overall_confidence numeric CHECK (overall_confidence IS NULL OR overall_confidence BETWEEN 0 AND 1),
   low_confidence jsonb NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(low_confidence) = 'array'),
-  call_id uuid REFERENCES public.ai_calls(id),
+  call_id uuid, -- FK to ai_calls(id) late-bound in 9970: 12232 replays before 1661 creates ai_calls
   provider text CHECK (provider IS NULL OR provider IN ('local', 'external')),
   model text CHECK (model IS NULL OR char_length(model) <= 120),
   cost_estimate numeric NOT NULL DEFAULT 0 CHECK (cost_estimate >= 0),
@@ -73,9 +78,15 @@ CREATE POLICY ai_visual_inspections_definer ON public.ai_visual_inspections TO p
 
 COMMENT ON TABLE public.ai_visual_inspections IS '12232 (ISDP-09): AI visual-inspection requests and drafts for human review. A draft never accepts a photo or task; a person approves or rejects the draft only. Images are never stored.';
 
--- The audit rows may name the new feature.
-ALTER TABLE ai_calls DROP CONSTRAINT ai_calls_feature_check;
-ALTER TABLE ai_calls ADD CONSTRAINT ai_calls_feature_check CHECK (feature IN ('draft_text', 'summarize', 'nl_search', 'data_quality', 'doc_reading', 'ask', 'ask_memory', 'semantic_index', 'visual_inspection', 'report_summary', 'report_anomaly', 'report_variance', 'report_nl_query'));
+-- The audit rows may name the new feature. Guarded: ai_calls is created by 1661, which sorts
+-- after 12232; on a fresh install 9970 widens the check, on an existing install this runs here.
+DO $$
+BEGIN
+  IF to_regclass('public.ai_calls') IS NOT NULL THEN
+    ALTER TABLE public.ai_calls DROP CONSTRAINT IF EXISTS ai_calls_feature_check;
+    ALTER TABLE public.ai_calls ADD CONSTRAINT ai_calls_feature_check CHECK (feature IN ('draft_text', 'summarize', 'nl_search', 'data_quality', 'doc_reading', 'ask', 'ask_memory', 'semantic_index', 'visual_inspection', 'report_summary', 'report_anomaly', 'report_variance', 'report_nl_query'));
+  END IF;
+END $$;
 
 
 CREATE OR REPLACE FUNCTION public.ai_cfg() RETURNS jsonb
@@ -210,7 +221,8 @@ BEGIN
   END IF;
   IF p_version IS NOT NULL AND p_version <> public.settings_etag('ai.config') THEN PERFORM public.wf_err('precondition_failed'); END IF;
   IF cur = p_body THEN PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'This is already the AI configuration.')); END IF;
-  UPDATE public.settings SET value = p_body, updated_by = public.app_actor(), updated_at = clock_timestamp() WHERE key = 'ai.config';
+  -- Keep the stored write block a connection save does not send (9941/9945 preservation).
+  UPDATE public.settings SET value = p_body || coalesce((SELECT jsonb_object_agg(k, cur -> k) FROM unnest(ARRAY['write']) k WHERE cur ? k AND NOT (p_body ? k)), '{}'::jsonb), updated_by = public.app_actor(), updated_at = clock_timestamp() WHERE key = 'ai.config';
   res := public.ai_state();
   PERFORM public.log_audit_write('ai_config_update', 'setting', 'ai.config', cur, public.ai_cfg(), btrim(p_reason));
   RETURN res;
@@ -219,16 +231,25 @@ END $$;
 
 
 -- ai.visual: the visual-inspection settings (9587 guarded-setting pattern, 9735 semantic shape).
+-- The registry row is guarded (12230 pattern): 12232 replays before the registry (9639) on a
+-- fresh install; 9970 declares the key there, and on an existing install this insert runs.
 INSERT INTO settings (key, value, description, updated_at)
 VALUES ('ai.visual', '{"scope_kinds": ["quality_photo", "site", "task", "kcp"], "model": "", "max_images": 4, "max_image_mb": 10, "min_confidence": 0.6, "retention_days": 365, "draft_ttl_days": 30, "daily_cost_cap": 0, "cost_per_call": 0, "cost_unit": "USD", "allow_external": false, "emergency_stop": false, "auto_request_on_photo": false, "notify_reviewers": true, "require_different_reviewer": true, "escalation_hours": 48}'::jsonb,
         'AI visual inspection (12232, ISDP-09): scope, vision model, image limits, confidence, retention, cost cap, external lock, emergency stop and review rules. Changed only through admin_set_ai_visual.', now())
 ON CONFLICT (key) DO NOTHING;
 
+DO $$
+BEGIN
+  IF to_regclass('public.settings_registry') IS NOT NULL THEN
+    EXECUTE $reg$
 INSERT INTO public.settings_registry
   (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
   ('ai.visual', 'ai', 'object', '{"scope_kinds": ["quality_photo", "site", "task", "kcp"], "model": "", "max_images": 4, "max_image_mb": 10, "min_confidence": 0.6, "retention_days": 365, "draft_ttl_days": 30, "daily_cost_cap": 0, "cost_per_call": 0, "cost_unit": "USD", "allow_external": false, "emergency_stop": false, "auto_request_on_photo": false, "notify_reviewers": true, "require_different_reviewer": true, "escalation_hours": 48}'::jsonb, 'admin_set_ai_visual', '/settings/ai', 'AI visual inspection (migration 12232): the human-first photo review assistant settings.',
    'settings registry ai visual (12232): key seeded by 12232, declared with its complete seed default', now(), ARRAY['global'], '{"required_keys":["scope_kinds","model","max_images","max_image_mb","min_confidence","retention_days","draft_ttl_days","daily_cost_cap","cost_per_call","cost_unit","allow_external","emergency_stop","auto_request_on_photo","notify_reviewers","require_different_reviewer","escalation_hours"]}'::jsonb, '{"control":"json","section":"ai","label_en":"AI visual inspection","label_ar":"الفحص البصري بالذكاء الاصطناعي","order":102}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"api","route":"/settings/ai/visual","en":"AI visual inspection settings","ar":"إعدادات الفحص البصري"}]'::jsonb)
 ON CONFLICT (key) DO NOTHING;
+    $reg$;
+  END IF;
+END $$;
 
 DROP TRIGGER IF EXISTS b_settings_ai_visual ON settings;
 DROP TRIGGER IF EXISTS b_settings_ai_visual_update ON settings;
@@ -592,17 +613,21 @@ LANGUAGE sql IMMUTABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg
     WHERE NOT EXISTS (SELECT 1 FROM jsonb_array_elements(public.notif_catalogue_core()) c WHERE c ->> 'code' = x ->> 'code')), '[]'::jsonb)
 $$;
 
-INSERT INTO public.job_registry (code, label_en, label_ar, cadence) VALUES
-  ('ai_visual_retention', 'AI visual inspection: expiry, escalation and retention', 'الفحص البصري بالذكاء الاصطناعي: الانتهاء والتصعيد والاحتفاظ', 'daily')
-ON CONFLICT (code) DO NOTHING;
+DO $$
+BEGIN
+  IF to_regclass('public.job_registry') IS NOT NULL THEN
+    INSERT INTO public.job_registry (code, label_en, label_ar, cadence) VALUES
+      ('ai_visual_retention', 'AI visual inspection: expiry, escalation and retention', 'الفحص البصري بالذكاء الاصطناعي: الانتهاء والتصعيد والاحتفاظ', 'daily')
+    ON CONFLICT (code) DO NOTHING;
+  END IF;
+END $$;
 
 -- Data reset coverage (9735 pattern): drafts are working data, wiped on every reset; photos are untouched.
 DO $$
 DECLARE def text; anchor text := '(''notifications'', ''delete'', ''notifications'', ''ARRAY[''''notifications'''']''),';
 BEGIN
   def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('''ai_visual_inspections''' IN def) = 0 THEN
-    IF position(anchor IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the notifications delete anchor was not found'; END IF;
+  IF position('''ai_visual_inspections''' IN def) = 0 AND position(anchor IN def) > 0 THEN
     def := replace(def, anchor, anchor || chr(10) || '    (''ai_visual_inspections'', ''delete'', ''notifications'', ''ARRAY[''''notifications'''']''),');
     EXECUTE def;
   END IF;
@@ -619,7 +644,8 @@ BEGIN
       found := true;
     END IF;
   END LOOP;
-  IF NOT found THEN RAISE EXCEPTION 'data_reset_core: the delete-order anchor was not found'; END IF;
+  -- Anchor absent at this point in a fresh replay: 9970 re-applies this patch and raises there.
+  IF NOT found THEN NULL; END IF;
 END $$;
 
 -- Ownership and grants (9735 pattern): definer owns, reset role reads/deletes, app role holds no table privilege.

@@ -342,4 +342,5 @@ historical exceptions so the gate can run on any tree.
 | 12230 | system_footer | #4024 |
 | 12231 | site_sign_logistics | #2506 (renumbered from 12226; 12226 keeper is pmo_competing_decision_rights on main; coordinated with #3811) |
 | 12232 | ai_visual_inspection | #3811 (renumbered from 12226; 12226 keeper is pmo_competing_decision_rights on main; coordinated with #2506) |
+| 9970 | ai_visual_late_binding | #3811 (late binding for 12232: ai_calls FK, feature check, registry rows, union shared functions) |
 | 9799 | rollout_one_plan | #3916 |
