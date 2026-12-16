@@ -1,5 +1,5 @@
 import { GeoService } from '../media/geo.service';
-import { readMediaGeo } from '../media/geo';
+import { readMediaGeo } from '../common/geo';
 import { Inject, Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { createHash } from 'node:crypto';
