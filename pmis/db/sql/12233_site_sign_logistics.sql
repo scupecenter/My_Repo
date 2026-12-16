@@ -19,7 +19,9 @@
 --      (`site_sign_create`). The after-insert trigger is the automation: central notifications on discrepancy / outside geofence /
 --      signed POD, to the DN creator and the system admins, deduped by title.
 --   4. Reads: site_sign_list(status, site) and site_sign_dn(movement) and site_sign_summary() (dashboard/report counts: pending
---      DNs, signed today, partial, discrepancy, outside geofence), SECURITY INVOKER so RLS and region rules apply to the caller.
+--      DNs, signed today, partial, discrepancy, outside geofence) and site_sign_claims_list(status) need the warehouse view
+--      grant (reg_require_grant, repeated in the API service), SECURITY INVOKER so RLS and region rules also apply to the caller.
+--      Table SELECT and door EXECUTE are granted to both application roles (sham_app and pmis_app) alike.
 --   5. Completion (same carrier): BOQ matching per line against the contract_boq register (warehouse_item_id + contract_ref),
 --      explicit claims (site_sign_claims: auto-opened on short/damaged/over/BOQ-over when the setting is on, or raised by hand;
 --      status door with warehouse edit right, central notification, due date from settings), and typed logistics links
@@ -170,14 +172,16 @@ CREATE POLICY rls_seed_write ON site_sign_links FOR ALL USING (app_is_seeding())
 GRANT SELECT, INSERT, UPDATE, DELETE ON site_sign_receipts, site_sign_lines, site_sign_claims, site_sign_links TO pmis_definer;
 GRANT USAGE, SELECT ON SEQUENCE site_sign_pod_seq, site_sign_claim_seq TO pmis_definer;
 GRANT SELECT ON wh_movements, wh_movement_lines, warehouse_items, sites, register_records TO pmis_definer;
-DO $$ BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON site_sign_receipts, site_sign_lines, site_sign_claims, site_sign_links FROM sham_app, pmis_app;
-    GRANT SELECT ON site_sign_receipts, site_sign_lines, site_sign_claims, site_sign_links TO sham_app;
-  ELSIF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
-    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON site_sign_receipts, site_sign_lines, site_sign_claims, site_sign_links FROM sham_app;
-    GRANT SELECT ON site_sign_receipts, site_sign_lines, site_sign_claims, site_sign_links TO sham_app;
-  END IF;
+DO $$
+DECLARE r text;
+BEGIN
+  -- Both application roles alike (the GIS doors precedent): read-only tables, writes only through the definer doors.
+  FOREACH r IN ARRAY ARRAY['sham_app', 'pmis_app'] LOOP
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
+      EXECUTE format('REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON site_sign_receipts, site_sign_lines, site_sign_claims, site_sign_links FROM %I', r);
+      EXECUTE format('GRANT SELECT ON site_sign_receipts, site_sign_lines, site_sign_claims, site_sign_links TO %I', r);
+    END IF;
+  END LOOP;
 END $$;
 
 CREATE OR REPLACE FUNCTION site_sign_settings_json() RETURNS jsonb
@@ -293,15 +297,21 @@ CREATE TRIGGER a_site_sign_after_insert AFTER INSERT ON site_sign_receipts
 -- BOQ contract quantity for one warehouse item: latest version of each contract_boq register record naming the item
 -- (and the contract reference, when the POD carries one). NULL when no BOQ line names the item.
 CREATE OR REPLACE FUNCTION site_sign_boq_qty(p_item uuid, p_contract_ref text) RETURNS numeric
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-  SELECT sum((x.data ->> 'contract_qty')::numeric) FROM (
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  -- A read door: warehouse view, or warehouse create for the signing that matches BOQ while it writes.
+  IF public.wf_actor_regions('warehouse', 'view') IS NOT NULL AND cardinality(public.wf_actor_regions('warehouse', 'view')) = 0
+     AND public.wf_actor_regions('warehouse', 'create') IS NOT NULL AND cardinality(public.wf_actor_regions('warehouse', 'create')) = 0 THEN
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'You need view on warehouse in this region.'));
+  END IF;
+  RETURN (SELECT sum((x.data ->> 'contract_qty')::numeric) FROM (
     SELECT DISTINCT ON (rr.entity_id) rr.data FROM public.register_records rr
     WHERE rr.register_key = 'contract_boq' AND rr.state <> 'voided'
       AND rr.data ->> 'warehouse_item_id' = p_item::text
       AND (nullif(btrim(coalesce(p_contract_ref, '')), '') IS NULL OR rr.data ->> 'contract_ref' = btrim(p_contract_ref))
       AND (rr.data ->> 'contract_qty') ~ '^[0-9]+(\.[0-9]+)?$'
-    ORDER BY rr.entity_id, rr.version_no DESC) x
-$$;
+    ORDER BY rr.entity_id, rr.version_no DESC) x);
+END $$;
 
 -- Sign the receipt of one DN at its site. Payload: movement_id, signer_name, signer_role?, signature_hash?, signed_at?, gps_lat?,
 -- gps_lon?, packaging_condition?, packaging_note?, vehicle?, driver?, contract_ref?, project_ref?, work_order_ref?, photos?
@@ -515,8 +525,12 @@ BEGIN
 END $$;
 
 CREATE OR REPLACE FUNCTION site_sign_receipt_json(p_id uuid) RETURNS jsonb
-LANGUAGE sql STABLE SECURITY INVOKER SET search_path = pg_catalog, public AS $$
-  SELECT to_jsonb(r) || jsonb_build_object(
+LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path = pg_catalog, public AS $$
+BEGIN
+  -- Direct reads need warehouse view; site_sign_create (SECURITY DEFINER, owner pmis_definer) returns the POD it just
+  -- signed to its warehouse-create caller without a second view check.
+  IF current_user <> 'pmis_definer' THEN PERFORM public.reg_require_grant('warehouse', NULL, 'view'); END IF;
+  RETURN (SELECT to_jsonb(r) || jsonb_build_object(
     'site_code', (SELECT s.site_code FROM public.sites s WHERE s.id = r.site_id),
     'lines', coalesce((SELECT jsonb_agg(jsonb_build_object(
         'item_id', l.item_id, 'item_code', wi.item_code, 'item_name', wi.name,
@@ -526,12 +540,14 @@ LANGUAGE sql STABLE SECURITY INVOKER SET search_path = pg_catalog, public AS $$
       FROM public.site_sign_lines l JOIN public.warehouse_items wi ON wi.id = l.item_id WHERE l.receipt_id = r.id), '[]'::jsonb),
     'claims', coalesce((SELECT jsonb_agg(to_jsonb(c) ORDER BY c.created_at) FROM public.site_sign_claims c WHERE c.receipt_id = r.id), '[]'::jsonb),
     'links', coalesce((SELECT jsonb_agg(to_jsonb(k) ORDER BY k.link_type, k.created_at) FROM public.site_sign_links k WHERE k.receipt_id = r.id), '[]'::jsonb))
-  FROM public.site_sign_receipts r WHERE r.id = p_id
-$$;
+  FROM public.site_sign_receipts r WHERE r.id = p_id);
+END $$;
 
 CREATE OR REPLACE FUNCTION site_sign_list(p_status text DEFAULT NULL, p_site uuid DEFAULT NULL, p_limit integer DEFAULT 100) RETURNS jsonb
-LANGUAGE sql STABLE SECURITY INVOKER SET search_path = pg_catalog, public AS $$
-  SELECT coalesce(jsonb_agg(x ORDER BY x.signed_at DESC), '[]'::jsonb) FROM (
+LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path = pg_catalog, public AS $$
+BEGIN
+  PERFORM public.reg_require_grant('warehouse', NULL, 'view');
+  RETURN (SELECT coalesce(jsonb_agg(x ORDER BY x.signed_at DESC), '[]'::jsonb) FROM (
     SELECT r.id, r.pod_no, r.movement_id, r.site_id, s.site_code, r.dn_no, r.status, r.signer_name, r.signed_at,
            r.geofence_result, r.distance_m, r.packaging_condition, r.contract_ref, r.project_ref, r.work_order_ref,
            r.shipment_ref, r.task_ref, r.boq_status,
@@ -539,8 +555,8 @@ LANGUAGE sql STABLE SECURITY INVOKER SET search_path = pg_catalog, public AS $$
            jsonb_array_length(r.photos) AS photo_count
     FROM public.site_sign_receipts r JOIN public.sites s ON s.id = r.site_id
     WHERE (p_status IS NULL OR r.status = p_status) AND (p_site IS NULL OR r.site_id = p_site)
-    ORDER BY r.signed_at DESC LIMIT greatest(1, least(500, coalesce(p_limit, 100)))) x
-$$;
+    ORDER BY r.signed_at DESC LIMIT greatest(1, least(500, coalesce(p_limit, 100)))) x);
+END $$;
 
 -- What the signing screen needs for one DN: header, expected lines (with the item code the barcode/QR scan matches), and the
 -- PODs already signed against it, so a second delivery against the same DN is visible before signing again.
@@ -548,6 +564,7 @@ CREATE OR REPLACE FUNCTION site_sign_dn(p_movement uuid) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path = pg_catalog, public AS $$
 DECLARE m public.wh_movements%ROWTYPE;
 BEGIN
+  PERFORM public.reg_require_grant('warehouse', NULL, 'view');
   SELECT * INTO m FROM public.wh_movements x WHERE x.id = p_movement AND x.record_type IN ('te_dn', 'cw_dn');
   IF NOT FOUND THEN RETURN NULL; END IF;
   RETURN jsonb_build_object(
@@ -575,8 +592,10 @@ END $$;
 
 -- Dashboard / report card: live counts only, under the caller's regions (RLS on both tables).
 CREATE OR REPLACE FUNCTION site_sign_summary() RETURNS jsonb
-LANGUAGE sql STABLE SECURITY INVOKER SET search_path = pg_catalog, public AS $$
-  SELECT jsonb_build_object(
+LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path = pg_catalog, public AS $$
+BEGIN
+  PERFORM public.reg_require_grant('warehouse', NULL, 'view');
+  RETURN (SELECT jsonb_build_object(
     'pending_dns', (SELECT count(*) FROM public.wh_movements m WHERE m.record_type IN ('te_dn', 'cw_dn') AND m.status = 'posted'
         AND NOT EXISTS (SELECT 1 FROM public.site_sign_receipts r WHERE r.movement_id = m.id AND r.status = 'signed')),
     'signed_today', (SELECT count(*) FROM public.site_sign_receipts r WHERE r.signed_at >= date_trunc('day', now())),
@@ -585,8 +604,8 @@ LANGUAGE sql STABLE SECURITY INVOKER SET search_path = pg_catalog, public AS $$
     'outside_geofence', (SELECT count(*) FROM public.site_sign_receipts r WHERE r.geofence_result = 'outside'),
     'no_gps', (SELECT count(*) FROM public.site_sign_receipts r WHERE r.geofence_result = 'no_gps'),
     'open_claims', (SELECT count(*) FROM public.site_sign_claims c WHERE c.status IN ('open', 'acknowledged')),
-    'boq_over', (SELECT count(*) FROM public.site_sign_receipts r WHERE r.boq_status = 'over'))
-$$;
+    'boq_over', (SELECT count(*) FROM public.site_sign_receipts r WHERE r.boq_status = 'over')));
+END $$;
 
 -- Explicit claim: raised by hand against a signed POD (the auto-opened claim from site_sign_create is the same table).
 CREATE OR REPLACE FUNCTION site_sign_claim_create(p jsonb) RETURNS jsonb
@@ -650,13 +669,15 @@ BEGIN
 END $$;
 
 CREATE OR REPLACE FUNCTION site_sign_claims_list(p_status text DEFAULT NULL, p_limit integer DEFAULT 100) RETURNS jsonb
-LANGUAGE sql STABLE SECURITY INVOKER SET search_path = pg_catalog, public AS $$
-  SELECT coalesce(jsonb_agg(x ORDER BY x.created_at DESC), '[]'::jsonb) FROM (
+LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path = pg_catalog, public AS $$
+BEGIN
+  PERFORM public.reg_require_grant('warehouse', NULL, 'view');
+  RETURN (SELECT coalesce(jsonb_agg(x ORDER BY x.created_at DESC), '[]'::jsonb) FROM (
     SELECT c.*, r.pod_no, r.dn_no, s.site_code FROM public.site_sign_claims c
     JOIN public.site_sign_receipts r ON r.id = c.receipt_id JOIN public.sites s ON s.id = c.site_id
     WHERE (p_status IS NULL OR c.status = p_status)
-    ORDER BY c.created_at DESC LIMIT greatest(1, least(500, coalesce(p_limit, 100)))) x
-$$;
+    ORDER BY c.created_at DESC LIMIT greatest(1, least(500, coalesce(p_limit, 100)))) x);
+END $$;
 
 CREATE OR REPLACE FUNCTION site_sign_claim_after_insert() RETURNS trigger
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
@@ -692,10 +713,13 @@ BEGIN
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
   END LOOP;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    GRANT EXECUTE ON FUNCTION site_sign_settings_json(), admin_save_site_sign_settings(jsonb, text, integer),
-      site_sign_create(jsonb), site_sign_receipt_json(uuid), site_sign_list(text, uuid, integer),
-      site_sign_dn(uuid), site_sign_summary(), site_sign_boq_qty(uuid, text), site_sign_claim_create(jsonb),
-      site_sign_claim_set_status(uuid, text, text, integer), site_sign_claims_list(text, integer) TO pmis_app;
-  END IF;
+  -- Both application roles alike (the GIS doors precedent in migration 12308).
+  FOREACH f IN ARRAY ARRAY['sham_app', 'pmis_app'] LOOP
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = f) THEN
+      EXECUTE format('GRANT EXECUTE ON FUNCTION site_sign_settings_json(), admin_save_site_sign_settings(jsonb, text, integer), '
+        || 'site_sign_create(jsonb), site_sign_receipt_json(uuid), site_sign_list(text, uuid, integer), '
+        || 'site_sign_dn(uuid), site_sign_summary(), site_sign_boq_qty(uuid, text), site_sign_claim_create(jsonb), '
+        || 'site_sign_claim_set_status(uuid, text, text, integer), site_sign_claims_list(text, integer) TO %I', f);
+    END IF;
+  END LOOP;
 END $$;

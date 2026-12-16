@@ -74,6 +74,8 @@ export class SiteSignService {
     }
     return { ...j, updated_by };
   }
+  /** Reads need the warehouse view grant (the database doors repeat the same check, migration 12233). */
+  private async requireView(auth: AuthContext): Promise<void> { await this.access.requireModuleView(auth, 'warehouse'); }
   private async requireSystemAdmin(): Promise<void> {
     if (!(await this.access.isSystemAdmin())) throw new ProblemException(403, 'action_forbidden', { detail: 'Only a System Admin sets Site Sign.' });
   }
@@ -88,15 +90,18 @@ export class SiteSignService {
     return this.dto(auth, j);
   }
   async list(auth: AuthContext, q: Record<string, unknown>) {
+    await this.requireView(auth);
     const status = typeof q.status === 'string' && ['signed', 'partial', 'discrepancy'].includes(q.status) ? q.status : null;
     const site = typeof q.site_id === 'string' && z.guid().safeParse(q.site_id).success ? q.site_id : null;
     const items = await this.dbCall.call<unknown[]>(auth, Prisma.sql`SELECT site_sign_list(${status}::text, ${site}::uuid, 200) AS r`);
     return { items };
   }
   async summary(auth: AuthContext) {
+    await this.requireView(auth);
     return this.dbCall.call<Record<string, number>>(auth, Prisma.sql`SELECT site_sign_summary() AS r`);
   }
   async dn(auth: AuthContext, movementId: string) {
+    await this.requireView(auth);
     if (!z.guid().safeParse(movementId).success) throw new ProblemException(404, 'not_found', { detail: 'Not a DN you can see.' });
     const j = await this.dbCall.call<unknown>(auth, Prisma.sql`SELECT site_sign_dn(${movementId}::uuid) AS r`);
     if (!j) throw new ProblemException(404, 'not_found', { detail: 'Not a DN you can see.' });
@@ -107,6 +112,7 @@ export class SiteSignService {
     return this.dbCall.call<unknown>(auth, Prisma.sql`SELECT site_sign_create(${JSON.stringify(b)}::jsonb) AS r`);
   }
   async claims(auth: AuthContext, q: Record<string, unknown>) {
+    await this.requireView(auth);
     const status = typeof q.status === 'string' && ['open', 'acknowledged', 'resolved', 'rejected'].includes(q.status) ? q.status : null;
     const items = await this.dbCall.call<unknown[]>(auth, Prisma.sql`SELECT site_sign_claims_list(${status}::text, 200) AS r`);
     return { items };

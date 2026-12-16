@@ -90,7 +90,9 @@ BEGIN
   SELECT * INTO r FROM public.register_records x
     WHERE x.register_key = 'procurement' AND x.entity_id = p_entity AND x.is_current AND x.state <> 'voided' AND public.app_region_read(x.is_global, x.region_id);
   IF NOT FOUND THEN PERFORM public.wf_err('not_found', jsonb_build_object('errors', jsonb_build_array(public.reg_err_item('/', 'not_found', 'Not a Procurement order you can see.')))); END IF;
-  IF regs IS NOT NULL AND NOT (r.region_id = ANY (regs)) THEN RAISE EXCEPTION 'order lines: the Procurement edit right is needed' USING ERRCODE = 'insufficient_privilege'; END IF;
+  -- NULL-safe: a global order (region_id NULL) is editable only by an all-regions procurement editor (regs NULL);
+  -- a scoped or grant-less editor is refused explicitly instead of the comparison collapsing to NULL.
+  IF regs IS NOT NULL AND (r.region_id IS NULL OR NOT (r.region_id = ANY (regs))) THEN RAISE EXCEPTION 'order lines: the Procurement edit right is needed' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF r.state <> 'entry' THEN PERFORM public.wf_err('invalid_transition', jsonb_build_object('errors', jsonb_build_array(public.reg_err_item('/', 'order_approved', 'The lines of an approved order are history and cannot change.')))); END IF;
   IF p_version IS NOT NULL AND p_version <> r.version THEN PERFORM public.wf_err('precondition_failed'); END IF;
   IF p_lines IS NULL OR jsonb_typeof(p_lines) <> 'array' OR jsonb_array_length(p_lines) > 40 THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(public.reg_err_item('/lines', 'invalid', 'A list of up to 40 order lines.')))); END IF;
@@ -157,7 +159,9 @@ BEGIN
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
   END LOOP;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    GRANT EXECUTE ON FUNCTION po_receipt_check_json(), admin_save_po_receipt_check(jsonb, text, integer), proc_save_order_lines(uuid, jsonb, integer, text), proc_order_line_status(uuid) TO pmis_app;
-  END IF;
+  FOREACH f IN ARRAY ARRAY['sham_app', 'pmis_app'] LOOP
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = f) THEN
+      EXECUTE format('GRANT EXECUTE ON FUNCTION po_receipt_check_json(), admin_save_po_receipt_check(jsonb, text, integer), proc_save_order_lines(uuid, jsonb, integer, text), proc_order_line_status(uuid) TO %I', f);
+    END IF;
+  END LOOP;
 END $$;
