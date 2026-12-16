@@ -368,6 +368,28 @@ BEGIN
 END
 $$;
 
+-- The notification catalogue wrapper (9970, merged from main after this
+-- carrier's PUBLIC-execute gate was measured): 9970 renames the catalogue
+-- (owner pmis_definer, PUBLIC revoked in 0145) to notif_catalogue_core_9970
+-- and creates a new SECURITY DEFINER wrapper, which is born EXECUTE-able by
+-- PUBLIC. Restore the catalogue's original rights on the wrapper here, where
+-- 9972 sorts after 9970: definer-owned (so it can call the core and the
+-- 12234 extra rows, both pmis_definer-owned), PUBLIC revoked, and EXECUTE
+-- only for the app and definer roles that call it (the API reads the
+-- catalogue directly; definer doors call it as their owner). No allowlist
+-- entry is added: the gate stays a ratchet.
+DO $$
+DECLARE r text;
+BEGIN
+  ALTER FUNCTION public.notif_catalogue() OWNER TO pmis_definer;
+  REVOKE ALL ON FUNCTION public.notif_catalogue() FROM PUBLIC;
+  FOREACH r IN ARRAY ARRAY['pmis_definer', 'sham_definer', 'pmis_app', 'sham_app'] LOOP
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
+      EXECUTE format('GRANT EXECUTE ON FUNCTION public.notif_catalogue() TO %I', r);
+    END IF;
+  END LOOP;
+END $$;
+
 DO $$
 DECLARE f text;
 BEGIN

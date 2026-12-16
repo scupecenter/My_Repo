@@ -176,7 +176,11 @@ describe('portfolio rollup (N-133)', () => {
     expect(after.progress_pct).toBeGreaterThanOrEqual(Math.min(region1.progress_pct, region5.progress_pct));
     expect(after.progress_pct).toBeLessThanOrEqual(Math.max(region1.progress_pct, region5.progress_pct));
     expect(after.best_site?.site_code).toBe('DASH-T4');
-    expect(after.worst_site?.site_code).toBe('DASH-B3');
+    // B2 and B3 both measure 0: B2's one done milestone (MS1) is not a
+    // weighted item, and the weighted milestones (MS4/MS6/MS7/MS8/MS9) are
+    // done at neither site, so the worst-site tie is broken
+    // deterministically by site_code and names DASH-B2 at 0.
+    expect(after.worst_site).toEqual({ site_code: 'DASH-B2', progress_pct: 0 });
 
     // the portfolio layer itself returns the same live figure: it moves by
     // the execution, its nested project row is the drill-down row verbatim,
