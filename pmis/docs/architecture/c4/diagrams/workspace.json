@@ -1,6 +1,6 @@
 {
   "configuration" : { },
-  "description" : "C4 model extracted statically from main 275133388a55c54944156fc66691a3a390e511a3 merged into the quality-tools carrier (2026-12-16); approved for continuous checking. Known problems C4-20261215-01..22 are tracked in the Master; this model describes the actual structure, not the target. Inventory re-measured 2026-12-16 on main fb6947cf8a97 (#4047 merged): 8017 files; ratchet/OWASP/lcov carrier (#4048) adds 3 quality-tool files: 8020 files; container/component counts below are the #2610/#4047 counts.",
+  "description" : "C4 model extracted statically from main 275133388a55c54944156fc66691a3a390e511a3 merged into the quality-tools carrier (2026-12-16); approved for continuous checking. Known problems C4-20261215-01..22 are tracked in the Master; this model describes the actual structure, not the target. Inventory re-measured 2026-12-16 on main 42d3f5063e76 (#3030 merged): 8037 files; ratchet/OWASP/lcov carrier (#4048) adds 3 quality-tool files: 8040 files; container/component counts below are the #3030 counts.",
   "documentation" : { },
   "id" : 0,
   "model" : {
@@ -164,7 +164,7 @@
     }, {
       "containers" : [ {
         "components" : [ {
-          "description" : "src/pages (853 files)",
+          "description" : "src/pages (855 files)",
           "documentation" : { },
           "id" : "15",
           "name" : "Pages",
@@ -174,7 +174,7 @@
           "tags" : "Element,Component",
           "technology" : "React"
         }, {
-          "description" : "src/api (191 files) + generated schema.d.ts from OpenAPI",
+          "description" : "src/api (192 files) + generated schema.d.ts from OpenAPI",
           "documentation" : { },
           "id" : "16",
           "name" : "API Clients",
@@ -194,7 +194,7 @@
           "tags" : "Element,Component",
           "technology" : "MSW"
         } ],
-        "description" : "853 page files, 191 API client files, EN/AR RTL; Capacitor shell for Android/iOS",
+        "description" : "855 page files, 192 API client files, EN/AR RTL; Capacitor shell for Android/iOS",
         "documentation" : { },
         "id" : "14",
         "name" : "Web App",
@@ -248,7 +248,7 @@
           "tags" : "Element,Component",
           "technology" : "TypeScript"
         } ],
-        "description" : "26 files: offline, sync, push, attendance, marketplace, ai-mobile; no PMO",
+        "description" : "28 files: offline, sync, push, attendance, marketplace, ai-mobile; no PMO",
         "documentation" : { },
         "id" : "18",
         "name" : "Connect Mobile Library",
@@ -469,7 +469,7 @@
           "tags" : "Element,Component",
           "technology" : "NestJS"
         } ],
-        "description" : "255 controllers, 311 services, 123 module folders, 1 app.module.ts (521 imports)",
+        "description" : "257 controllers, 312 services, 123 module folders, 1 app.module.ts (519 imports)",
         "documentation" : { },
         "id" : "22",
         "name" : "API",
@@ -569,7 +569,7 @@
         "tags" : "Element,Container",
         "technology" : "NestJS"
       }, {
-        "description" : "PostgreSQL 16, RLS, definer functions, audit; 231 Prisma models, 35 enums; 923 migrations + 922 numbered db/sql mirrors",
+        "description" : "PostgreSQL 16, RLS, definer functions, audit; 231 Prisma models, 35 enums; 925 migrations + 924 numbered db/sql mirrors",
         "documentation" : { },
         "id" : "37",
         "name" : "Database",
@@ -589,7 +589,7 @@
         "tags" : "Element,Container,Database",
         "technology" : "S3 / MinIO"
       }, {
-        "description" : "pmis/contracts/openapi.yaml: 1825 paths, 2299 operations, 4.94 MB",
+        "description" : "pmis/contracts/openapi.yaml: 1835 paths, 2310 operations, 4.97 MB",
         "documentation" : { },
         "id" : "39",
         "name" : "OpenAPI Contract",
