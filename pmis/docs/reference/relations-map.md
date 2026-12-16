@@ -286,6 +286,8 @@ Team overlay: the Sites calendar reads task_instances (planned date, claimant) t
 
 **Engine unification G (10900).** No new table or relation: import profiles link to template definitions/versions and their target doors, staged runs to staging rows and target records, export kinds to `document_export_jobs` (owner, `scope.kind`) and the stored file, template kinds to their stored definitions and rendered output. Only the guarded `engines` settings row and its guard triggers are new. Spec `docs/specs/engine-unification-g.md`.
 
+**Excel engine.** No new table or relation: the one internal workbook reader/writer (`apps/api/src/excel/`) sits below templates, import profiles and the export door kinds, and above the foundations its callers enforce — the guarded `imports.excel_security` settings, each surface's permission and region rule, template/import/export storage (`template_definitions`, `import_batches`, `client_import_runs`, `document_export_jobs` with encrypted object storage) and the existing audit rows. Spec `docs/specs/excel-engine.md`.
+
 **Report builder (`/reports`).** No new relations; a report is a saved view (`register-<key>`) run through `POST /exports/master` (`view` block) or scheduled through `PUT /exports/schedules` (`spec.view`); the Data hub links to it. Export grant, regions and field rules are re-checked on every run.
 
 
