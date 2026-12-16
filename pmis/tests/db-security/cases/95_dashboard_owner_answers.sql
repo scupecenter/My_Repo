@@ -73,7 +73,7 @@ SELECT t.id, t.site_id, t.region_id, cal_today() - 5, cal_today(), 'gecol', 'pla
 -- @actor ALICE
 -- @region 1
 -- @expect error 42501 permission denied
-UPDATE task_delay_periods SET party = 'aljeel';
+UPDATE task_delay_periods SET party = 'sham';
 -- @end
 
 -- @case DA-09
@@ -155,4 +155,13 @@ SELECT dash_core(cal_today(), NULL, NULL, NULL, NULL, NULL, true, NULL, ARRAY['h
 -- @region 1
 -- @expect output >= 0
 SELECT (SELECT count(*) FROM ps_manual_values) + (SELECT count(*) FROM dash_snapshot_runs);
+-- @end
+
+-- @case PF-22
+-- @title Alice, who holds no portfolio grant, calls the portfolio rollup and names every region as the scope herself
+-- @category dashboard
+-- @actor ALICE
+-- @region 1
+-- @expect error 42501 portfolio: you cannot view the portfolios
+SELECT portfolios_rollup_run(NULL, NULL);
 -- @end
