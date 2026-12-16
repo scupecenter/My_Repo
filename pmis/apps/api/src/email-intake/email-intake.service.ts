@@ -8,6 +8,8 @@ import { parseIfMatch } from '../common/etag';
 import { problems } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
+import { AttachmentIntakeGate, AttachmentRejected } from '../documents/attachment-intake';
+import { StorageService } from '../documents/storage.service';
 import { readFreeLayout } from '../master-import/free-layout';
 import { guardXlsx } from '../templates/xlsx-guard';
 import type { UploadedFile } from '../templates/upload.interceptor';
@@ -65,6 +67,8 @@ const REPLY_REASONS: Record<string, string> = {
   file_too_large: 'the attachment is larger than the allowed size',
   unreadable: 'the workbook could not be read',
   no_usable_tables: 'no table in the workbook could be used (no classified table and no single column of names)',
+  malware: 'the attachment contains malware and was not stored',
+  scan_unavailable: 'the virus scanner is not available, try again later',
 };
 
 /**
@@ -77,7 +81,7 @@ const REPLY_REASONS: Record<string, string> = {
  */
 @Injectable()
 export class EmailIntakeService {
-  constructor(private readonly db: DbService, private readonly stepUp: StepUpService) {}
+  constructor(private readonly db: DbService, private readonly stepUp: StepUpService, private readonly storage: StorageService) {}
 
   getSettings(): Promise<EmailInboxSettingsDto> {
     return this.state(Prisma.sql`SELECT imports_email_inbox_state() AS r`);
@@ -128,6 +132,28 @@ export class EmailIntakeService {
     if (!file) return reject('not_xlsx', true);
     if (!/\.xlsx$/i.test(filename)) return reject('not_xlsx', true);
     if (file.buffer.length > cfg.max_attachment_mb * 1024 * 1024) return reject('file_too_large', true);
+    // File protection item 10: the mail attachment passes the one unified gate before any parsing —
+    // magic bytes, the xlsx allowlist at the mailbox size limit, then ProtectedStorage.put (the ClamAV
+    // scan point). A refused file is never parsed and never stored; the stored copy is the evidence
+    // object of the intake, cleaned by the storage retention purge when it ages out unreferenced.
+    let storedKey: string;
+    try {
+      const accepted = await new AttachmentIntakeGate(this.storage.store).accept({
+        source: 'mail', filename, bytes: file.buffer,
+        policy: { max_mb: cfg.max_attachment_mb, formats: ['xlsx'] },
+      });
+      storedKey = accepted.storage_key;
+    } catch (e) {
+      if (e instanceof AttachmentRejected) {
+        const reason = e.reason === 'malware' ? 'malware'
+          : e.reason === 'scan_unavailable' ? 'scan_unavailable'
+          : e.reason === 'file_too_large' ? 'file_too_large'
+          : e.reason === 'source_disabled' ? 'email_inbox_disabled' : 'not_xlsx';
+        return reject(reason, true);
+      }
+      throw e;
+    }
+    void storedKey;
     const guard = guardXlsx(filename, file.buffer);
     if (!guard.ok) return reject(guard.reason ?? 'not_xlsx', true);
     const layout = readFreeLayout(filename, file.buffer);
