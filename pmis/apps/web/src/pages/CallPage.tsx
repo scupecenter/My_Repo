@@ -37,7 +37,7 @@ export function CallPage() {
       const host = tilesRef.current;
       if (!host) return;
       const el = track.attach();
-      el.setAttribute('data-track', track.sid);
+      el.setAttribute('data-track', track.sid ?? '');
       if (track.kind === Track.Kind.Video) el.className = 'max-h-64 rounded-md bg-black';
       else el.className = 'hidden';
       host.appendChild(el);

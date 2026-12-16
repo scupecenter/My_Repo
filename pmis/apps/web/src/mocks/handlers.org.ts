@@ -142,8 +142,8 @@ const msgFeaturesDefault = { enabled: false, allow_edit: true, edit_window_minut
 const meetingsFeaturesDefault: Record<string, unknown> = { enabled: false, allow_join_links: true, allow_maybe: true, minutes_edit: 'organizer' };
 /** 8064: calls are OFF until a System Admin turns them on; tests enable them with server.use. */
 const callsFeaturesDefault: Record<string, unknown> = { enabled: false, video: true, direct: true, channels: true, meetings: true };
-const callsFeaturesState = () => ({ ...callsFeaturesDefault, ...(O().callsFeatures ?? {}), version: O().callsFeaturesVersion ?? 1, can_edit: isAdmin(), updated_at: O().callsFeaturesUpdated?.at ?? null, updated_by: O().callsFeaturesUpdated ? refOf(O().callsFeaturesUpdated!.by) : null });
-const callsConfigState = () => { const c = O().callsConfig ?? {}; return { configured: !!(c.url && c.api_key && c.has_secret), url: c.url ?? null, api_key: c.api_key ?? null, has_secret: !!c.has_secret, version: O().callsConfigVersion ?? 1, updated_at: O().callsConfigUpdated?.at ?? null, updated_by: O().callsConfigUpdated ? refOf(O().callsConfigUpdated!.by) : null }; };
+const callsFeaturesState = (): Record<string, unknown> => ({ ...callsFeaturesDefault, ...(O().callsFeatures ?? {}), version: O().callsFeaturesVersion ?? 1, can_edit: isAdmin(), updated_at: O().callsFeaturesUpdated?.at ?? null, updated_by: O().callsFeaturesUpdated ? refOf(O().callsFeaturesUpdated!.by) : null });
+const callsConfigState = () => { const c = O().callsConfig ?? { url: null, api_key: null, has_secret: false }; return { configured: !!(c.url && c.api_key && c.has_secret), url: c.url ?? null, api_key: c.api_key ?? null, has_secret: !!c.has_secret, version: O().callsConfigVersion ?? 1, updated_at: O().callsConfigUpdated?.at ?? null, updated_by: O().callsConfigUpdated ? refOf(O().callsConfigUpdated!.by) : null }; };
 const callState = (c: { id: string; kind: string; ref_id: string; room: string; started_by: string; started_at: string; ended_at: string | null }) => ({ id: c.id, kind: c.kind, ref_id: c.ref_id, room: c.room, started_by: refOf(c.started_by), started_at: c.started_at, ended_by: c.ended_at ? refOf(c.started_by) : null, ended_at: c.ended_at, live: !c.ended_at });
 const meetingsFeaturesState = () => ({ ...meetingsFeaturesDefault, ...(O().meetingsFeatures ?? {}), version: O().meetingsFeaturesVersion ?? 1, can_edit: isAdmin(), updated_at: O().meetingsFeaturesUpdated?.at ?? null, updated_by: O().meetingsFeaturesUpdated ? refOf(O().meetingsFeaturesUpdated!.by) : null }) as { enabled: boolean; allow_join_links: boolean; allow_maybe: boolean; minutes_edit: string; version: number; can_edit: boolean; updated_at: string | null; updated_by: ReturnType<typeof refOf> | null };
 const siteCodeOf = (id: string | null) => { if (!id) return null; const st = ((A() as unknown as { sites?: { id: string; site_code?: string; code?: string }[] }).sites)?.find((x) => x.id === id); return st?.site_code ?? st?.code ?? null; };
@@ -740,7 +740,7 @@ export const orgHandlers = [
     if ((b.reason ?? '').trim().length < 3) return bad('/reason', 'required', 'A reason is required');
     const want = Number((request.headers.get('if-match') ?? '').replace(/"/g, ''));
     if (want !== (O().callsConfigVersion ?? 1)) return problem(412, 'version_conflict', 'The settings changed since you opened them');
-    const c = O().callsConfig ?? {};
+    const c = O().callsConfig ?? { url: null, api_key: null, has_secret: false };
     O().callsConfig = { url: b.url ?? c.url ?? null, api_key: b.api_key ?? c.api_key ?? null, has_secret: b.clear_secret ? false : (b.secret ? true : (c.has_secret ?? false)) };
     O().callsConfigVersion = (O().callsConfigVersion ?? 1) + 1;
     O().callsConfigUpdated = { by: meId(), at: now() }; save();
