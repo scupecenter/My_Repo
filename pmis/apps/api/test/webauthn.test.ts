@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { authenticator as makeAuthenticator } from './webauthn-authenticator';
-import { authenticationOptions, finishAuthentication, finishRegistration, registrationOptions, type RpConfig } from '../src/security/webauthn';
+import { authenticationOptions, finishAuthentication, finishRegistration, registrationOptions, type RpConfig } from '../src/auth/webauthn';
 
 /** Vector tests for the thin WebAuthn module, with a software authenticator built here (ES256, attestation none). */
 const rp: RpConfig = { rpId: 'sham.example.test', rpName: 'Sham', origins: ['https://sham.example.test'] };

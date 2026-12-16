@@ -1,10 +1,7 @@
 # Spec: CI skips the heavy steps on docs-only pull requests
 
-Problem: every pull request runs the PostgreSQL API suite and the Playwright browser suite, also when it changes only documents. Most open PRs are spec, plan and HANDOVER changes, so the runners spend the most time on changes that cannot break them.
+Problem: every pull request runs the PostgreSQL API suite and the Playwright browser suite, also when it changes only documents.
 
-Rule: a pull request is docs-only when every changed file is one of `pmis/docs/**`, `pmis/HANDOVER.md`, `pmis/CHANGELOG.md`, a root-level `*.md`, or `.github/PULL_REQUEST_TEMPLATE.md`. A new job `changes` computes this from the merge commit (`git diff HEAD^1 HEAD`). Pushes to main are never docs-only. An empty diff is not docs-only.
+Rule as built on main (`.github/workflows/ci.yml`, `changes` job, fail-open on push, error or unknown file): the api job runs unless every changed file is under `pmis/apps/web` or `pmis/docs` (except `pmis/docs/ops`, which a test reads); the web job runs unless every changed file is under `pmis/apps/api/test`, `pmis/db`, `pmis/infra` or `pmis/docs`. A job skipped by its `if:` counts as passed for its required check, so merges are not blocked.
 
-Effect: in the `api` and `web` jobs every step after checkout carries `if: needs.changes.outputs.docs_only != 'true'`. The jobs still run and report success, so the required checks "API ..." and "Web ..." are never left pending and merges are not blocked. The cheap jobs (contract, rls-coverage with the mirror check, installer with the neutral-docs check) always run. `security.yml` is not changed.
-
-Not covered: a docs-only PR that edits a file a test reads (none of the tests read `pmis/docs`) would not run that test; the next non-docs PR or the push to main runs everything.
-Test: open a PR that changes only `pmis/docs/**` and check that api and web finish green in about a minute with their steps skipped; open one that touches `apps/` and check that all steps run.
+This carrier is documents only (plan, spec, changelog fragment); it changes no workflow, code or permission.

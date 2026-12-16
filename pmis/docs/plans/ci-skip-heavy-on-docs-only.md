@@ -2,9 +2,4 @@
 
 Spec: `docs/plans/specs/ci-skip-heavy-on-docs-only.md`.
 
-1. Add the `changes` job to `.github/workflows/ci.yml` (docs-only detection).
-2. Make `api` and `web` depend on it and gate their steps after checkout on `docs_only != 'true'`.
-3. Keep the job names, so the required checks keep reporting.
-4. No change to `security.yml`, to the PR template or to any other workflow file.
-
-State: built. Intentional `.github` delta: `ci.yml` only (+51 lines, 1 line changed: the Playwright report upload condition).
+State (wave5 restack): documents only. Main's `.github/workflows/ci.yml` already carries a `changes` job (outputs `api`/`web`, fail-open): the api job is skipped when every changed file is under `pmis/apps/web` or `pmis/docs` (except `pmis/docs/ops`), and the web job is skipped when every changed file is under `pmis/apps/api/test`, `pmis/db`, `pmis/infra` or `pmis/docs`. A skipped job counts as passed for its required check. This carrier changes no workflow file.
