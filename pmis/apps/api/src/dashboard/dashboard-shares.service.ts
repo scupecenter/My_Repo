@@ -9,7 +9,7 @@ import { mapDbError } from '../common/db-errors';
 import { ProblemException, problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { limit as opsLimit } from '../ops/ops-limits';
+import { limit as opsLimit } from '../common/ops-limits';
 import { SecurityLocksService } from '../security/security-locks.service';
 
 type Json = Record<string, unknown>;

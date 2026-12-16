@@ -2,7 +2,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as Pg } from 'pg';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { grantProfile, loggedIn, makeUser, startApp, superDb, Api } from './helpers';
-import { applyLimits, resetLimits } from '../src/ops/ops-limits';
+import { applyLimits, resetLimits } from '../src/common/ops-limits';
 
 /** Migration 9509: opening a dashboard share link is rate limited per address and per link, and its audit rows are deduplicated. */
 let app: NestExpressApplication;
