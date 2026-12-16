@@ -489,6 +489,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | announcement_responses | KEEP | Answers (append-only). |
 | email_in_drafts | KEEP | Inbound mail staged for review (0901). Discarding one is a review decision, not a reset. |
 | saved_views | KEEP | Saved views (user preferences). |
+| report_designs | KEEP | Saved Report Center designs (8626): the options of one report, kept like saved views. |
+| report_shares | KEEP | Report Center public links (8628): the saved snapshot and the expiring link of a report; evidence of what was shared, never deleted by a reset. |
 | intake_forms | KEEP | Public intake forms (configuration, token stored as a hash; 0730). |
 | intake_submissions | KEEP | Public intake submissions log (sender hash, reporter name and contact; 0730). |
 | home_view_pins | KEEP | Saved views pinned as home dashboard cards (personal display preference, 0344). |

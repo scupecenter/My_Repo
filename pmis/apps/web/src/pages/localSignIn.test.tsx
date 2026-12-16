@@ -467,19 +467,7 @@ describe('hybrid mode list', () => {
       'PATCH /warehouse/items/:id', 'DELETE /warehouse/items/:id', 'GET /warehouse/stock', 'GET /warehouse/gate-log', 'POST /warehouse/gate-log', 'GET /warehouse/demand',
       'GET /warehouse/movements', 'POST /warehouse/movements', 'GET /warehouse/movements/:id', 'POST /warehouse/movements/:id/cancel', 'GET /as-built/items', 'POST /as-built/items',
       'GET /as-built/items/:id', 'PATCH /as-built/items/:id', 'POST /tasks/:id/overrides', 'POST /overrides/:override_id/revert', 'GET /me/tasks',  'GET /me/menu-counts','GET /me/day', 'GET /me/tasks.ics',
-      'GET /settings/comment-threads', 'PUT /settings/comment-threads', 'GET /exports/parts', 'POST /exports/master', 'GET /exports/master', 'GET /exports/master/:id/download',
-      // contract 0.15.598: Report Center library, run and PDF
-      'GET /reports/library', 'POST /reports/:key/run', 'POST /reports/:key/pdf',
-      // contract 0.15.8401 (migration 8401): Report Center send by email and the delivery log
-      'POST /reports/:key/send', 'GET /reports/deliveries', 'GET /reports/deliveries/:id/snapshot',
-      // contract 0.15.8402 (migration 8402): Report Center schedules
-      'GET /reports/schedules', 'PUT /reports/schedules', 'DELETE /reports/schedules/:id',
-      // contract 0.15.8403 (migration 8403): Report Center settings
-      'GET /settings/reports', 'PUT /settings/reports',
-      // contract 0.15.8404 (migration 8404): Report Center notice to company contacts
-      'GET /settings/reports/company-contacts', 'PUT /settings/reports/company-contacts', 'POST /reports/:key/send-contacts',
-      // contract 0.15.8405 (migration 8405): a file on the notice to company contacts
-      'GET /reports/company-contacts/options', 'POST /reports/:key/send-contacts/preview', 'POST /reports/:key/send-contacts/preview-file',
+      'GET /settings/comment-threads', 'PUT /settings/comment-threads', 'GET /exports/parts', 'POST /exports/master', 'GET /exports/master', 'GET /exports/master/:id/download', 'GET /reports/library', 'POST /reports/:key/run', 'POST /reports/:key/pdf', 'POST /reports/:key/xlsx', 'POST /reports/:key/docx', 'POST /reports/:key/png', 'POST /reports/:key/send', 'GET /reports/deliveries', 'GET /reports/deliveries/:id/snapshot', 'GET /reports/schedules', 'PUT /reports/schedules', 'DELETE /reports/schedules/:id', 'GET /reports/designs', 'PUT /reports/designs', 'DELETE /reports/designs/:id', 'GET /settings/reports/public-share', 'PUT /settings/reports/public-share', 'GET /reports/shares', 'DELETE /reports/shares/:id', 'POST /reports/:key/share', 'GET /public/reports/:token', 'GET /settings/reports', 'PUT /settings/reports', 'GET /settings/reports/company-contacts', 'PUT /settings/reports/company-contacts', 'POST /reports/:key/send-contacts', 'GET /reports/company-contacts/options', 'POST /reports/:key/send-contacts/preview', 'POST /reports/:key/send-contacts/preview-file',
       'GET /exports/schedules', 'PUT /exports/schedules', 'DELETE /exports/schedules/:id', 'GET /exports/unattended', 'PUT /exports/unattended', 'GET /settings/dlp',
       'POST /settings/dlp/versions', 'GET /settings/table-display', 'PUT /settings/table-display', 'GET /settings/ui-features', 'PUT /settings/ui-features',
       'GET /mailbox/module', 'PUT /mailbox/module', 'GET /mailbox/account', 'PUT /mailbox/account', 'DELETE /mailbox/account', 'POST /mailbox/sync', 'GET /mailbox/messages', 'GET /mailbox/messages/:id', 'POST /mailbox/messages/:id/read', 'POST /mailbox/send', 'GET /mailbox/sync-log', 'GET /mailbox/shared', 'PUT /mailbox/shared', 'GET /mailbox/shared/:id/items', 'POST /mailbox/shared/:id/items', 'POST /mailbox/shared/items/:id/claim', 'POST /mailbox/shared/items/:id/done',
