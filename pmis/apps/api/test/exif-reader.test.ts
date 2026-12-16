@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { exifWallToInstant, readExifDate } from '../src/documents/exif';
 import { readExif } from '../src/media/exif-reader';
-import { readMediaGeo, type GeoCfg } from '../src/media/geo';
+import { readMediaGeo, type GeoCfg } from '../src/common/geo';
 import { jpegWithExif } from './doc-helpers';
 import { exif, jpeg } from './geo-fixtures';
 
