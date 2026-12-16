@@ -729,7 +729,7 @@ function ThreadPanel({ id, features, meId, targets, onClose }: { id: string; fea
   };
   return (
     <aside ref={ref} tabIndex={-1} role="complementary" aria-label={t('cth.panel')} data-testid="cth-panel"
-      className="card space-y-2 border-accent p-3 outline-none focus:ring-2 focus:ring-accent"
+      className="card space-y-2 border-accent p-3 outline-hidden focus:ring-2 focus:ring-accent"
       onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } }}>
       <div className="flex items-center gap-2">
         <h3 className="flex items-center gap-1 text-sm font-bold"><MessagesSquare size={12} aria-hidden />{t('cth.panel')}</h3>
