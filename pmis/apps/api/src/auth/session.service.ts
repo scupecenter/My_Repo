@@ -6,7 +6,7 @@ import { isIP } from 'node:net';
 import type { Request, Response } from 'express';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
-import { applyContext, jobContext } from '../logs/context';
+import { applyContext, jobContext } from '../common/context';
 import type { AuthMethod, SessionRow, UserRow, UserStatus } from './auth.types';
 
 export const COOKIE_NAME = 'sham_session';
