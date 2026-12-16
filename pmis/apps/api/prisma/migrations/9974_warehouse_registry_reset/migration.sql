@@ -1,16 +1,16 @@
--- 9974_warehouse_registry_reset (contract 0.15.12233): the warehouse settings keys of
+-- 9974_warehouse_registry_reset (contract 0.15.12235): the warehouse settings keys of
 -- this carrier declared in the central registry, and the Site Sign tables classified
 -- for the project data reset.
 -- Mirror: db/sql/9974_warehouse_registry_reset.sql (kept byte-identical).
 --
 -- This carrier seeds warehouse.po_receipt_check (1484, off by default) and
--- warehouse.site_sign (12233, on by default) while the central settings registry
+-- warehouse.site_sign (12235, on by default) while the central settings registry
 -- (9639) does not declare them, so the completeness check flags both keys in
 -- in_settings_missing and an admin cannot see them in one place. Each key is
 -- declared once with the complete default its seed carries, global scope only
 -- (every reader reads the settings table), an editor with Arabic and English
 -- labels, its owner door, its screen, its audit policy and its where-used
--- consumers. In lexical migration order 1484 and 12233 run before the registry
+-- consumers. In lexical migration order 1484 and 12235 run before the registry
 -- (9639), so the declaration lives here, after the registry exists (the
 -- 9953/9679 guard pattern). No default value changes and an admin-set value is
 -- never touched. No permission, role or grant change beyond the reset grant
@@ -34,8 +34,8 @@ INSERT INTO public.settings_registry
   (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
   ('warehouse.po_receipt_check', 'warehouse', 'object', '{"version": 0, "enabled": false}'::jsonb, 'admin_save_po_receipt_check', '/settings/registers/receipt-check', 'Receipt vs Procurement order check (migration 1484): while enabled, a goods receipt naming a Procurement order is checked against the order lines and an over-receipt is confirmed and recorded, never blocked. Off by default.',
    'warehouse registry reset (9974): key seeded by this carrier (1484), declared with its complete seed default', now(), ARRAY['global'], '{"required_keys":["version","enabled"]}'::jsonb, '{"control":"json","section":"registers/receipt-check","label_en":"Receipt check against the order","label_ar":"فحص الاستلام مقابل الأمر","order":100}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/registers/receipt-check","en":"Receipt check settings screen","ar":"شاشة إعدادات فحص الاستلام"}]'::jsonb),
-  ('warehouse.site_sign', 'warehouse', 'object', '{"version": 0, "enabled": true, "geofence_radius_m": 300, "require_signature": true, "require_photo": false, "require_gps": false, "allow_partial": true, "allow_over_receipt": false, "notify_discrepancy": true, "notify_outside_geofence": true, "packaging_required": false, "boq_check": true, "auto_claim": true, "notify_claim": true, "claim_due_days": 7}'::jsonb, 'admin_save_site_sign_settings', '/settings/registers/site-sign', 'Site Sign (migration 12233): the signed site receipt (POD) of a delivery note - geofence radius, signature, photo and GPS requirements, partial and over receipt policy, discrepancy and outside-geofence notification, BOQ check and automatic claims. On by default.',
-   'warehouse registry reset (9974): key seeded by this carrier (12233), declared with its complete seed default', now(), ARRAY['global'], '{"required_keys":["version","enabled","geofence_radius_m"]}'::jsonb, '{"control":"json","section":"registers/site-sign","label_en":"Site Sign","label_ar":"توقيع الموقع","order":101}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/registers/site-sign","en":"Site Sign settings screen","ar":"شاشة إعدادات توقيع الموقع"}]'::jsonb)
+  ('warehouse.site_sign', 'warehouse', 'object', '{"version": 0, "enabled": true, "geofence_radius_m": 300, "require_signature": true, "require_photo": false, "require_gps": false, "allow_partial": true, "allow_over_receipt": false, "notify_discrepancy": true, "notify_outside_geofence": true, "packaging_required": false, "boq_check": true, "auto_claim": true, "notify_claim": true, "claim_due_days": 7}'::jsonb, 'admin_save_site_sign_settings', '/settings/registers/site-sign', 'Site Sign (migration 12235): the signed site receipt (POD) of a delivery note - geofence radius, signature, photo and GPS requirements, partial and over receipt policy, discrepancy and outside-geofence notification, BOQ check and automatic claims. On by default.',
+   'warehouse registry reset (9974): key seeded by this carrier (12235), declared with its complete seed default', now(), ARRAY['global'], '{"required_keys":["version","enabled","geofence_radius_m"]}'::jsonb, '{"control":"json","section":"registers/site-sign","label_en":"Site Sign","label_ar":"توقيع الموقع","order":101}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/registers/site-sign","en":"Site Sign settings screen","ar":"شاشة إعدادات توقيع الموقع"}]'::jsonb)
 ON CONFLICT (key) DO NOTHING;
 
 DO $$

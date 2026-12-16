@@ -524,7 +524,7 @@ import { AttendanceService } from './attendance/attendance.service';
 export function appModuleFor(config: AppConfig) {
   @Module({
     controllers: [
-      ...WAREHOUSE_AREA_CONTROLLERS, // 1484 + 12233 ISDP-04 + 3822 lots (warehouse-area.providers)
+      ...WAREHOUSE_AREA_CONTROLLERS, // 1484 + 12235 ISDP-04 + 3822 lots (warehouse-area.providers)
       ...PERF_UI_CONTROLLERS, // perf ui + ai-design48 mobile wiring (perf-ui.providers)
       Design48ConnectController, // ai-design48 connect wiring
       Design48FoundationController, // ai-design48 foundation wiring
@@ -665,7 +665,7 @@ GuestAccessController,
       ...PMO_REPORTS_PROVIDERS, // 0.15.9649 (own line)
       CustomWidgetsService, // 0.15.594 (own line)
       MailboxService, // 2200 (0.15.75, M5): the Mail section (own line)
-      ...WAREHOUSE_AREA_PROVIDERS, // 1484 + 12233 + 3822 (warehouse-area.providers)
+      ...WAREHOUSE_AREA_PROVIDERS, // 1484 + 12235 + 3822 (warehouse-area.providers)
       CustomRegistersService,
       IntakeFormsService,
       PublicIntakeService,

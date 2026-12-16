@@ -1,6 +1,6 @@
 /**
  * Migration 9974: the warehouse settings keys seeded by this carrier
- * (warehouse.po_receipt_check from 1484, warehouse.site_sign from 12233)
+ * (warehouse.po_receipt_check from 1484, warehouse.site_sign from 12235)
  * declared in the central registry with their seed defaults, owner doors,
  * screens and consumers, so completeness is empty overall; and the four Site
  * Sign tables classified delete with the warehouse part in data_reset_plan(),

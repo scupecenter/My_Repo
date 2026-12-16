@@ -1,5 +1,5 @@
 /** ISDP-04 pure rules (no database): geofence distance, scan-code normalising, receipt status, Ask draft parsing. The database
- * (migration 12233) is the authority when a POD is written; these mirror it for the screen and the draft assistant. */
+ * (migration 12235) is the authority when a POD is written; these mirror it for the screen and the draft assistant. */
 export function haversineM(lat1: number, lon1: number, lat2: number, lon2: number): number {
   const r = (d: number) => (d * Math.PI) / 180;
   const a = Math.sin(r(lat2 - lat1) / 2) ** 2 + Math.cos(r(lat1)) * Math.cos(r(lat2)) * Math.sin(r(lon2 - lon1) / 2) ** 2;

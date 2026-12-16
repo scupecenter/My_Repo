@@ -1,11 +1,11 @@
 openapi: 3.1.0
 info:
   title: Sham PMIS API
-  version: 0.15.12233
+  version: 0.15.12235
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
     - 0.15.1484 (2026-12-01): goods receipt checked against the Procurement order (WH-2; migration 1484, mirror `db/sql/1484_po_receipt_check.sql`; spec `docs/plans/specs/po-receipt-check.md`, ops `docs/ops/po-receipt-check.md`). Additive; a draft: the switch (`warehouse.po_receipt_check`) is off by default and while it is off the receipt and the order show nothing new. No table and no constraint change: the order lines are a `register_fields` row (`procurement.order_lines`, a JSON array string in the record data, at most 40 lines; a line is `item_code`, `qty`, optional `unit` and `name`; extra keys are kept so a later unit cost joins additively). Lines are written only while the order is in entry and only through `proc_save_order_lines` (Procurement edit, reason, If-Match, audited); an approved order is never rewritten. The received status is derived and read-only (`not_received`, `partially_received`, `received`, `over_received`); `order_status` is never written. New operations: `GET /warehouse/po-receipt-check-settings` (every signed-in user), `GET`/`PUT /settings/warehouse-po-receipt-check` (System Admin, reason, step-up, If-Match; audited `po_receipt_check_update`), `GET`/`PUT /registers/procurement/{entity_id}/order-lines` (the line status; the writer replaces draft lines). New schemas `PoReceiptCheckView`, `PoReceiptCheckConfig`, `PoReceiptCheckSetting`, `OrderLineInput`, `OrderLineStatus`, `OrderLineStatusLine`, `OrderLinesPut`.
-    - 0.15.12233 (2026-12-15): Site Sign and site logistics (ISDP-04; migration 12233, mirror `db/sql/12233_site_sign_logistics.sql`; spec `docs/plans/specs/site-sign-logistics.md`). Additive. The signed site receipt (POD) of a delivery note (warehouse movement te_dn/cw_dn): barcode/QR lines, received/damaged quantities, photos, GPS geofence result against the site point, packaging condition, contract/project/work-order references, signer and signature; status derived signed/partial/discrepancy; central notifications on partial, discrepancy and outside-geofence; offline `client_op_id` idempotency; summary counts; Ask draft (never writes). Setting `warehouse.site_sign` (enabled, geofence_radius_m, require_signature/photo/gps, allow_partial/over_receipt, notify switches, packaging_required) via `GET`/`PUT /settings/warehouse-site-sign` (System Admin, reason, step-up, If-Match, audited). New tables `site_sign_receipts`/`site_sign_lines` (RLS forced, app read-only); no stock effect and no new permission key (warehouse grant). New operations: `GET /warehouse/site-sign/settings`, `GET`/`POST /warehouse/site-sign`, `GET /warehouse/site-sign/summary`, `GET /warehouse/site-sign/dn/{movement_id}`, `POST /warehouse/site-sign/ask-draft`. New schemas `SiteSignConfig`, `SiteSignSetting`, `SiteSignRow`, `SiteSignCreate`, `SiteSignSummary`, `SiteSignAskDraft`. Completion in the same carrier: BOQ matching per line against the `contract_boq` register, explicit claims (`site_sign_claims`, auto-opened on short/damaged/over/BOQ-over or raised by hand, `GET`/`POST /warehouse/site-sign/claims`, `POST /warehouse/site-sign/claims/{claim_id}/status`), typed logistics links (`site_sign_links`: shipment, reservation consumed, task consumption, return RN), settings `boq_check`/`auto_claim`/`notify_claim`/`claim_due_days`.
+    - 0.15.12235 (2026-12-15): Site Sign and site logistics (ISDP-04; migration 12235, mirror `db/sql/12233_site_sign_logistics.sql`; spec `docs/plans/specs/site-sign-logistics.md`). Additive. The signed site receipt (POD) of a delivery note (warehouse movement te_dn/cw_dn): barcode/QR lines, received/damaged quantities, photos, GPS geofence result against the site point, packaging condition, contract/project/work-order references, signer and signature; status derived signed/partial/discrepancy; central notifications on partial, discrepancy and outside-geofence; offline `client_op_id` idempotency; summary counts; Ask draft (never writes). Setting `warehouse.site_sign` (enabled, geofence_radius_m, require_signature/photo/gps, allow_partial/over_receipt, notify switches, packaging_required) via `GET`/`PUT /settings/warehouse-site-sign` (System Admin, reason, step-up, If-Match, audited). New tables `site_sign_receipts`/`site_sign_lines` (RLS forced, app read-only); no stock effect and no new permission key (warehouse grant). New operations: `GET /warehouse/site-sign/settings`, `GET`/`POST /warehouse/site-sign`, `GET /warehouse/site-sign/summary`, `GET /warehouse/site-sign/dn/{movement_id}`, `POST /warehouse/site-sign/ask-draft`. New schemas `SiteSignConfig`, `SiteSignSetting`, `SiteSignRow`, `SiteSignCreate`, `SiteSignSummary`, `SiteSignAskDraft`. Completion in the same carrier: BOQ matching per line against the `contract_boq` register, explicit claims (`site_sign_claims`, auto-opened on short/damaged/over/BOQ-over or raised by hand, `GET`/`POST /warehouse/site-sign/claims`, `POST /warehouse/site-sign/claims/{claim_id}/status`), typed logistics links (`site_sign_links`: shipment, reservation consumed, task consumption, return RN), settings `boq_check`/`auto_claim`/`notify_claim`/`claim_due_days`.
     - 0.15.12232 (2026-12-15, migrations 12231 and 12232, carrier #2610): Connect Mobile persisted surface (migration 12231, mirror `db/sql/12231_ai48_mobile_persisted.sql`) and stored `perf.ui` settings (migration 12232, mirror `db/sql/12232_perf_ui_persisted.sql`), numbered above main's 12226 so neither replays before 12089 on an existing database; `ai48_item_module` carries the union of main's 12089 mapping and the mobile items. Additive; no operation shape changes.
     - 0.15.12230 (2026-12-15): standard system footer (migration 12230, mirror `db/sql/12230_system_footer.sql`). Additive. The footer always reads © {current year} Sham; Sham is fixed and the year is derived, neither is a setting or accepted input. Beside it are Terms, Privacy, Security, Support, Documentation, System status, Cookie preferences, Do not share my personal information, and the system version, shown on sign-in, Settings, and reports/print. Each link opens a complete built-in bilingual page by default; Settings > Client Setup > System footer controls the responsible entity, contact details, jurisdiction, effective date, surfaces, link visibility, external https URLs, and bilingual titles/texts through setting `system.footer`, registered in the central settings registry. `GET /settings/client-setup/footer`, `PUT /settings/client-setup/footer` (`admin_set_system_footer`: System Admin or an all-regions delegate of `settings` edit, reason, step-up, If-Match, audited), and public rate-limited `GET /ui/public/system-footer` (visible links only, no internal status detail).
     - 0.15.10930 (2026-12-12): five governance automations (migration 10930, mirror `db/sql/10930_governance_automations.sql`). Additive, all OFF by default. `GET /settings/automation-flows` gains `governance`; `PUT /settings/automation-flows/governance-settings` saves complete settings with reason/audit; `GET /settings/automation-flows/governance-preview` counts candidates and writes nothing. Daily automation job runs approval escalation/auto-approval, duplicate merge, data-quality repair, quarantine release and permission renewal under thresholds, journal, audit and central notifications.
@@ -57759,7 +57759,7 @@ paths:
       tags: [warehouse]
       operationId: getSiteSignConfig
       summary: Site Sign policy for the signing screen (ISDP-04)
-      description: '0.15.12233 (migration 12231). Every signed-in user; switches only, no secret.'
+      description: '0.15.12235 (migration 12231). Every signed-in user; switches only, no secret.'
       responses:
         '200':
           description: The Site Sign policy.
@@ -57770,7 +57770,7 @@ paths:
       tags: [settings]
       operationId: getSiteSignSetting
       summary: Settings > Registers > Site Sign
-      description: '0.15.12233. System Admin.'
+      description: '0.15.12235. System Admin.'
       responses:
         '200':
           description: Setting.
@@ -57782,7 +57782,7 @@ paths:
       tags: [settings]
       operationId: setSiteSignSetting
       summary: Save the Site Sign policy
-      description: '0.15.12233: System Admin, a reason, a password step-up and If-Match. Partial config; unknown keys refused. Audited (`site_sign_settings_update`).'
+      description: '0.15.12235: System Admin, a reason, a password step-up and If-Match. Partial config; unknown keys refused. Audited (`site_sign_settings_update`).'
       x-db-path: admin_save_site_sign_settings
       parameters: [{ $ref: '#/components/parameters/IfMatch' }]
       requestBody:
@@ -57808,7 +57808,7 @@ paths:
       tags: [warehouse]
       operationId: listSiteSign
       summary: Signed site receipts (PODs), newest first
-      description: '0.15.12233. Optional status (signed|partial|discrepancy) and site_id filters; region read applies.'
+      description: '0.15.12235. Optional status (signed|partial|discrepancy) and site_id filters; region read applies.'
       parameters:
       - { name: status, in: query, schema: { type: string, enum: [signed, partial, discrepancy] } }
       - { name: site_id, in: query, schema: { type: string, format: uuid } }
@@ -57826,7 +57826,7 @@ paths:
       tags: [warehouse]
       operationId: createSiteSign
       summary: Sign the receipt of a DN at its site (POD)
-      description: '0.15.12233. Warehouse create right. The movement must be a posted DN; lines by item_id or scanned barcode (item code); geofence result and status are derived; discrepancy and outside-area signings are recorded and notified centrally. client_op_id makes an offline re-send return the same POD.'
+      description: '0.15.12235. Warehouse create right. The movement must be a posted DN; lines by item_id or scanned barcode (item code); geofence result and status are derived; discrepancy and outside-area signings are recorded and notified centrally. client_op_id makes an offline re-send return the same POD.'
       x-db-path: site_sign_create
       requestBody:
         required: true
@@ -57843,7 +57843,7 @@ paths:
       tags: [warehouse]
       operationId: getSiteSignSummary
       summary: Site Sign dashboard counts (live)
-      description: '0.15.12233. Live counts by status, geofence result and claims; region read applies.'
+      description: '0.15.12235. Live counts by status, geofence result and claims; region read applies.'
       responses:
         '200':
           description: Counts.
@@ -57856,7 +57856,7 @@ paths:
       tags: [warehouse]
       operationId: getSiteSignDn
       summary: One DN for the signing screen (expected lines and PODs already signed)
-      description: '0.15.12233. The delivery note with its expected lines and any PODs already signed against it; region read applies.'
+      description: '0.15.12235. The delivery note with its expected lines and any PODs already signed against it; region read applies.'
       responses:
         '200':
           description: The DN.
@@ -57868,7 +57868,7 @@ paths:
       tags: [warehouse]
       operationId: askSiteSignDraft
       summary: AI/Ask draft of a site signing (never writes)
-      description: '0.15.12233. Draft only: returns what was understood and what is still needed; never writes.'
+      description: '0.15.12235. Draft only: returns what was understood and what is still needed; never writes.'
       requestBody:
         required: true
         content:
@@ -57887,7 +57887,7 @@ paths:
       tags: [warehouse]
       operationId: listSiteSignClaims
       summary: Site receipt claims (short, damaged, over, BOQ-over), newest first
-      description: '0.15.12233. Optional status filter; region read applies. Claims are auto-opened on a signing difference when the setting is on, or raised by hand.'
+      description: '0.15.12235. Optional status filter; region read applies. Claims are auto-opened on a signing difference when the setting is on, or raised by hand.'
       parameters:
       - { name: status, in: query, schema: { type: string, enum: [open, acknowledged, resolved, rejected] } }
       responses:
@@ -57904,7 +57904,7 @@ paths:
       tags: [warehouse]
       operationId: createSiteSignClaim
       summary: Raise an explicit claim against a signed POD
-      description: '0.15.12233. Warehouse create right; client_op_id makes a re-send return the same claim; central notification to the DN creator and admins.'
+      description: '0.15.12235. Warehouse create right; client_op_id makes a re-send return the same claim; central notification to the DN creator and admins.'
       x-db-path: site_sign_claim_create
       requestBody:
         required: true
@@ -57924,7 +57924,7 @@ paths:
       tags: [warehouse]
       operationId: setSiteSignClaimStatus
       summary: Move a claim open -> acknowledged -> resolved/rejected
-      description: '0.15.12233. Warehouse edit right; optional version guards a stale write; audited.'
+      description: '0.15.12235. Warehouse edit right; optional version guards a stale write; audited.'
       x-db-path: site_sign_claim_set_status
       requestBody:
         required: true

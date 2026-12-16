@@ -831,7 +831,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | wh_movements | Warehouse movements (DN, RN, PL, adjustments). |
 | wh_movement_lines | Movement lines. |
 | wh_movement_lots | Movement lots (lot number, expiry and quantity per line; FEFO option, off by default). |
-| site_sign_receipts | Signed site receipts (POD) of delivery notes (migration 12233, classified by 9974); deleted with the warehouse part, before the movements and sites they name. |
+| site_sign_receipts | Signed site receipts (POD) of delivery notes (migration 12235, classified by 9974); deleted with the warehouse part, before the movements and sites they name. |
 | site_sign_lines | The signed lines of a site receipt; they follow their receipt. |
 | site_sign_claims | Site-receipt claims (short, damaged, over, BOQ-over); deleted before their receipt. |
 | site_sign_links | Typed logistics links of a site receipt (shipment, reservation, task consumption, return, BOQ); they follow their receipt. |

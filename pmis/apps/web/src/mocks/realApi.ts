@@ -1991,7 +1991,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/warehouse/po-receipt-check-settings'],
   ['get', '/settings/warehouse-po-receipt-check'],
   ['put', '/settings/warehouse-po-receipt-check'],
-  // ISDP-04: Site Sign and site logistics (migration 12233).
+  // ISDP-04: Site Sign and site logistics (migration 12235).
   ['get', '/warehouse/site-sign/settings'],
   ['get', '/settings/warehouse-site-sign'],
   ['put', '/settings/warehouse-site-sign'],
