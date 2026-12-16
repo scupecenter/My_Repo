@@ -275,7 +275,8 @@ BEGIN
                            WHERE n.is_active AND (p_project_code IS NULL OR n.project_code = p_project_code)
                              AND (regions IS NULL OR n.region_id IS NULL OR n.region_id = ANY (regions))), '[]'::jsonb),
     'summary', jsonb_build_object(
-      'networks', (SELECT count(*) FROM public.gis_networks n WHERE n.is_active AND (p_project_code IS NULL OR n.project_code = p_project_code)),
+      'networks', (SELECT count(*) FROM public.gis_networks n WHERE n.is_active AND (p_project_code IS NULL OR n.project_code = p_project_code)
+                    AND (regions IS NULL OR n.region_id IS NULL OR n.region_id = ANY (regions))),
       'assigned_sites', (SELECT count(DISTINCT a.site_id) FROM public.gis_site_assignments a JOIN public.sites s ON s.id = a.site_id
                           WHERE s.is_active AND (regions IS NULL OR s.region_id = ANY (regions))),
       'unassigned_sites', (SELECT count(*) FROM public.sites s WHERE s.is_active
@@ -299,9 +300,19 @@ CREATE OR REPLACE FUNCTION public.gis_network_save(p jsonb) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE
   actor uuid := public.gis_require('edit');
+  regions integer[] := public.wf_actor_regions('sites', 'edit'::"PermissionAction");
   n public.gis_networks;
   errs jsonb := '[]'::jsonb;
 BEGIN
+  -- Region scope: a network of a region is edited only from that region (a NULL
+  -- region is a global network, shown to every viewer in the overview).
+  IF regions IS NOT NULL AND (
+       EXISTS (SELECT 1 FROM public.gis_networks x WHERE x.id = nullif(p ->> 'id', '')::uuid
+                AND x.region_id IS NOT NULL AND NOT (x.region_id = ANY (regions)))
+       OR (nullif(p ->> 'region_id', '') IS NOT NULL
+           AND NOT (nullif(p ->> 'region_id', '')::integer = ANY (regions)))) THEN
+    RAISE EXCEPTION 'gis: that network is outside your regions' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   IF coalesce(p ->> 'code', '') !~ '^[A-Za-z0-9][A-Za-z0-9_-]{0,59}$' THEN errs := errs || public.reg_err_item('/code', 'invalid', 'A code of letters, digits, dash or underscore.'); END IF;
   IF char_length(btrim(coalesce(p ->> 'name_en', ''))) NOT BETWEEN 1 AND 160 THEN errs := errs || public.reg_err_item('/name_en', 'required', 'A name.'); END IF;
   IF coalesce(p ->> 'kind', 'network') NOT IN ('network', 'coverage', 'backhaul', 'access', 'custom') THEN errs := errs || public.reg_err_item('/kind', 'invalid', 'network, coverage, backhaul, access or custom.'); END IF;
@@ -344,6 +355,9 @@ DECLARE
 BEGIN
   SELECT * INTO n FROM public.gis_networks WHERE id = p_network;
   IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
+  IF regions IS NOT NULL AND n.region_id IS NOT NULL AND NOT (n.region_id = ANY (regions)) THEN
+    RAISE EXCEPTION 'gis: that network is outside your regions' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   IF coalesce(p_role, 'node') NOT IN ('hub', 'node', 'leaf', 'gateway') THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/role', 'invalid', 'hub, node, leaf or gateway.'))); END IF;
   SELECT count(*) INTO bad FROM unnest(coalesce(p_site_ids, ARRAY[]::uuid[])) sid
@@ -371,8 +385,18 @@ END $$;
 
 CREATE OR REPLACE FUNCTION public.gis_unassign_site(p_network uuid, p_site uuid) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-DECLARE actor uuid := public.gis_require('edit');
+DECLARE
+  actor uuid := public.gis_require('edit');
+  regions integer[] := public.wf_actor_regions('sites', 'edit'::"PermissionAction");
+  n public.gis_networks;
 BEGIN
+  SELECT * INTO n FROM public.gis_networks WHERE id = p_network;
+  IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
+  IF regions IS NOT NULL AND (
+       (n.region_id IS NOT NULL AND NOT (n.region_id = ANY (regions)))
+       OR NOT EXISTS (SELECT 1 FROM public.sites s WHERE s.id = p_site AND s.region_id = ANY (regions))) THEN
+    RAISE EXCEPTION 'gis: that site is outside your regions' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   DELETE FROM public.gis_site_assignments WHERE network_id = p_network AND site_id = p_site;
   UPDATE public.gis_networks SET updated_at = clock_timestamp(), row_version = row_version + 1 WHERE id = p_network;
   PERFORM public.log_audit_write('gis_unassign_site', 'gis_network', p_network::text, NULL,
@@ -431,6 +455,18 @@ BEGIN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/gis', 'invalid', 'Field collection is off in the map settings.'))); END IF;
   SELECT * INTO s FROM public.sites WHERE id = nullif(p ->> 'site_id', '')::uuid AND is_active;
   IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
+  -- Region scope: collect at a site of your sites-view regions, or at the site
+  -- of a task that is yours (the my_work field path); never at any site at all.
+  IF NOT (public.wf_actor_regions('sites', 'view'::"PermissionAction") IS NULL
+          OR s.region_id = ANY (public.wf_actor_regions('sites', 'view'::"PermissionAction"))
+          OR EXISTS (SELECT 1 FROM public.task_instances t
+                      WHERE t.id = nullif(p ->> 'task_id', '')::uuid AND t.site_id = s.id
+                        AND (t.ball_in_court_user_id = actor
+                             OR EXISTS (SELECT 1 FROM public.task_level_voters v WHERE v.task_id = t.id
+                                         AND v.level = t.current_level AND v.round = t.level_round
+                                         AND v.user_id = actor AND v.voted_at IS NULL)))) THEN
+    RAISE EXCEPTION 'gis: that site is outside your regions' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   IF (p ->> 'task_id') IS NOT NULL AND NOT EXISTS (
       SELECT 1 FROM public.task_instances t WHERE t.id = (p ->> 'task_id')::uuid AND t.site_id = s.id) THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/task_id', 'invalid', 'The task does not belong to this site.'))); END IF;
@@ -487,13 +523,19 @@ END $$;
 
 CREATE OR REPLACE FUNCTION public.gis_field_review(p_id uuid, p_state text, p_note text DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-DECLARE actor uuid := public.gis_require('approve'); c public.gis_field_collections;
+DECLARE
+  actor uuid := public.gis_require('approve');
+  regions integer[] := public.wf_actor_regions('sites', 'approve'::"PermissionAction");
+  c public.gis_field_collections;
 BEGIN
   IF p_state NOT IN ('reviewed', 'accepted', 'rejected') THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/state', 'invalid', 'reviewed, accepted or rejected.'))); END IF;
   UPDATE public.gis_field_collections SET state = p_state, reviewed_by = actor,
          reviewed_at = clock_timestamp(), review_note = nullif(p_note, '')
-   WHERE id = p_id RETURNING * INTO c;
+   WHERE id = p_id
+     AND (regions IS NULL OR EXISTS (SELECT 1 FROM public.sites s
+                                      WHERE s.id = gis_field_collections.site_id AND s.region_id = ANY (regions)))
+   RETURNING * INTO c;
   IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
   PERFORM public.notify_emit(ARRAY[c.collector_id], 'gis_field_collection',
     'Field collection ' || p_state, coalesce(p_note, ''), '/field', c.task_id, NULL, 'sites', 'none', NULL);
@@ -502,8 +544,18 @@ END $$;
 
 CREATE OR REPLACE FUNCTION public.gis_ai_draft_create(p jsonb) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-DECLARE actor uuid := public.gis_require('view'); d public.gis_ai_drafts;
+DECLARE
+  actor uuid := public.gis_require('view');
+  regions integer[] := public.wf_actor_regions('sites', 'view'::"PermissionAction");
+  d public.gis_ai_drafts;
 BEGIN
+  IF regions IS NOT NULL AND (
+       EXISTS (SELECT 1 FROM public.sites s WHERE s.id = nullif(p ->> 'site_id', '')::uuid
+                AND NOT (s.region_id = ANY (regions)))
+       OR EXISTS (SELECT 1 FROM public.gis_networks n WHERE n.id = nullif(p ->> 'network_id', '')::uuid
+                   AND n.region_id IS NOT NULL AND NOT (n.region_id = ANY (regions)))) THEN
+    RAISE EXCEPTION 'gis: that site or network is outside your regions' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   IF NOT coalesce((public.gis_settings() ->> 'gis_ai_draft_enabled')::boolean, false) THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/gis_ai_draft_enabled', 'invalid', 'AI drafts are off in the map settings.'))); END IF;
   INSERT INTO public.gis_ai_drafts (project_code, network_id, site_id, requested_by, prompt, draft)
@@ -515,13 +567,22 @@ END $$;
 
 CREATE OR REPLACE FUNCTION public.gis_ai_draft_decide(p_id uuid, p_state text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-DECLARE actor uuid := public.gis_require('approve'); d public.gis_ai_drafts;
+DECLARE
+  actor uuid := public.gis_require('approve');
+  regions integer[] := public.wf_actor_regions('sites', 'approve'::"PermissionAction");
+  d public.gis_ai_drafts;
 BEGIN
   IF p_state NOT IN ('approved', 'rejected') THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/state', 'invalid', 'approved or rejected.'))); END IF;
   -- A decision records the human verdict only; nothing is applied by this door.
   UPDATE public.gis_ai_drafts SET state = p_state, decided_by = actor, decided_at = clock_timestamp()
-   WHERE id = p_id AND state = 'draft' RETURNING * INTO d;
+   WHERE id = p_id AND state = 'draft'
+     AND (regions IS NULL
+          OR (site_id IS NULL AND network_id IS NULL)
+          OR EXISTS (SELECT 1 FROM public.sites s WHERE s.id = gis_ai_drafts.site_id AND s.region_id = ANY (regions))
+          OR EXISTS (SELECT 1 FROM public.gis_networks n WHERE n.id = gis_ai_drafts.network_id
+                      AND (n.region_id IS NULL OR n.region_id = ANY (regions))))
+   RETURNING * INTO d;
   IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
   RETURN to_jsonb(d);
 END $$;
@@ -530,7 +591,7 @@ CREATE OR REPLACE FUNCTION public.gis_report(p_project_code text DEFAULT NULL) R
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE
   actor uuid := public.gis_require('export');
-  regions integer[] := public.wf_actor_regions('sites', 'view'::"PermissionAction");
+  regions integer[] := public.wf_actor_regions('sites', 'export'::"PermissionAction");
 BEGIN
   RETURN coalesce((SELECT jsonb_agg(x ORDER BY x ->> 'project_code', x ->> 'network_code', x ->> 'site_code') FROM (
     SELECT jsonb_build_object(
