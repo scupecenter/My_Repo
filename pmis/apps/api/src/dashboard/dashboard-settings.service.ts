@@ -7,6 +7,7 @@ import {
   dashboardSettingsPutSchema,
   healthBandsPutSchema,
   portfolioExceptionsPutSchema,
+  milestoneWeightSuggestionPutSchema,
 } from "./dashboard-settings.schema";
 import { VersionedSettingService } from "./versioned-setting.service";
 
@@ -32,6 +33,16 @@ interface PortfolioExceptionsJson {
   include_unassigned: boolean;
   freshness_warn_days: number;
   perf_p95_budget_ms: number;
+  version: number;
+  updated_at: string | null;
+  updated_by: string | null;
+}
+
+interface MilestoneWeightSuggestionJson {
+  enabled: boolean;
+  show_difference: boolean;
+  warn_over_100: boolean;
+  allow_apply: boolean;
   version: number;
   updated_at: string | null;
   updated_by: string | null;
@@ -110,5 +121,20 @@ export class DashboardSettingsService extends VersionedSettingService<SettingsJs
           SELECT admin_save_portfolio_exceptions(${JSON.stringify(config)}::jsonb, ${reason}::text, ${version}::int) AS j`))[0]!.j;
       });
     return { ...j, updated_by: await this.resolveUpdatedBy(j) };
+  }
+
+  /** GET /settings/dashboard/milestone-weight-suggestion (0.15.10570, C5-2): the suggestion switches, advice only. */
+  async getMilestoneWeightSuggestion(auth: AuthContext) {
+    return this.readSetting(auth, "dashboard",
+      async (db) => (await db.tx.$queryRaw<{ j: MilestoneWeightSuggestionJson }[]>`SELECT milestone_weight_suggestion_setting_json() AS j`)[0]!.j,
+      (j) => ({ enabled: j.enabled, show_difference: j.show_difference, warn_over_100: j.warn_over_100, allow_apply: j.allow_apply }));
+  }
+
+  /** PUT /settings/dashboard/milestone-weight-suggestion (0.15.10570, C5-2): admin.settings edit, reason, If-Match, audited in the database. */
+  async putMilestoneWeightSuggestion(_auth: AuthContext, ifMatch: string | undefined, raw: unknown) {
+    return this.writeSetting(ifMatch, raw, milestoneWeightSuggestionPutSchema,
+      async (db, b, version) => (await db.tx.$queryRaw<{ j: MilestoneWeightSuggestionJson }[]>(Prisma.sql`
+        SELECT admin_save_milestone_weight_suggestion(${b.enabled}::boolean, ${b.show_difference}::boolean, ${b.warn_over_100}::boolean, ${b.allow_apply}::boolean, ${b.reason}::text, ${version}::int) AS j`))[0]!.j,
+      (j) => ({ enabled: j.enabled, show_difference: j.show_difference, warn_over_100: j.warn_over_100, allow_apply: j.allow_apply }));
   }
 }

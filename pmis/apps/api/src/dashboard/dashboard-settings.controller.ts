@@ -22,6 +22,16 @@ export class DashboardSettingsController extends EtagController<DashboardSetting
     return this.withEtag(res, this.svc.put(auth, ifMatch, body));
   }
 
+  @Get("dashboard/milestone-weight-suggestion")
+  async getMilestoneWeightSuggestion(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response) {
+    return this.withEtag(res, this.svc.getMilestoneWeightSuggestion(auth));
+  }
+
+  @Put("dashboard/milestone-weight-suggestion")
+  async putMilestoneWeightSuggestion(@Auth() auth: AuthContext, @Headers("if-match") ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    return this.withEtag(res, this.svc.putMilestoneWeightSuggestion(auth, ifMatch, body));
+  }
+
   @Get("dashboard/health-bands")
   async getBands(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response) {
     return this.withEtag(res, this.svc.getHealthBands(auth));
