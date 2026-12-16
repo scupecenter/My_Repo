@@ -121,10 +121,28 @@ jobs:
           npm run spectral
           test -s quality-reports/spectral.json
 
+      # Always publish, even when an architecture gate above failed before
+      # any report was generated: summarize.mjs names missing reports in the
+      # summary instead of throwing, and still exits non-zero for them.
       - name: Publish the counts on the run page
         if: always()
         working-directory: pmis/tools/quality
         run: npm run summary >> "$GITHUB_STEP_SUMMARY"
+
+      # Guarantee the artifact below always has a summary file to upload,
+      # even if the summary step itself crashed before writing one. An
+      # existing non-empty summary is never overwritten.
+      - name: Ensure the quality reports summary exists
+        if: always()
+        run: |
+          mkdir -p pmis/tools/quality/quality-reports
+          if [ ! -s pmis/tools/quality/quality-reports/summary.md ]; then
+            printf '%s\n' \
+              '## Code quality tools (advisory measurement)' \
+              '' \
+              'Summary was not generated: an earlier step failed before the quality reports were produced. See the failed step above for the cause.' \
+              > pmis/tools/quality/quality-reports/summary.md
+          fi
 
       - name: Upload the full reports
         if: always()
