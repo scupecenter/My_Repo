@@ -6,7 +6,7 @@ import { useExpiryRadar } from '@/api/expiryRadar';
  * Settings > Alerts > Overview (REN-1). One card per alert area with what it does and where it is set. Each card links to the section that already holds the setting, so nothing is
  * copied here; only the Expiry card reads live counts (the sources switched on). A card whose section does not exist yet (Due dates, SLA) is not shown.
  */
-export const ALERT_AREAS: readonly { key: string; section: string }[] = [
+const ALERT_AREAS: readonly { key: string; section: string }[] = [
   { key: 'expiry', section: 'expiry' },
   { key: 'due', section: 'due-dates' },
   { key: 'sla', section: 'sla' },
