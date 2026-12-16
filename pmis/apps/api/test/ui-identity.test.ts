@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -569,5 +571,26 @@ describe('the product name (0920): PUT /settings/identity/product-name, GET /ui/
     const tag = String((await pub()).body.version);
     expect((await putName(allDelegate, { name: NAME, reason: 'Back to the default' }, tag)).status).toBe(200);
     expect((await pub()).body).toMatchObject({ name: NAME, is_default: true });
+  });
+
+  it('migration 9730 ends the registry default at Sham EPM from either old seed and keeps a custom default', async () => {
+    const root = join(__dirname, '..', '..', '..');
+    const mig = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '9730_product_name_default', 'migration.sql'), 'utf8');
+    const mirror = readFileSync(join(root, 'db', 'sql', '9730_product_name_default.sql'), 'utf8');
+    expect(mig).toBe(mirror);
+    const start = mig.indexOf('DO $$');
+    const block = mig.slice(start, mig.indexOf('END $$;', start) + 'END $$;'.length);
+    const before = (await db.query(`SELECT default_value FROM settings_registry WHERE key = 'ui.product_name'`)).rows[0];
+    expect(before).toBeDefined();
+    try {
+      for (const old of ['Telecom Site Delivery Workspace', 'Sham PMIS', 'Acme Custom']) {
+        await db.query(`UPDATE settings_registry SET default_value = $1::jsonb WHERE key = 'ui.product_name'`, [JSON.stringify({ name: old })]);
+        await db.query(block);
+        const row = (await db.query(`SELECT default_value FROM settings_registry WHERE key = 'ui.product_name'`)).rows[0];
+        expect(row.default_value).toEqual({ name: old === 'Acme Custom' ? old : NAME });
+      }
+    } finally {
+      await db.query(`UPDATE settings_registry SET default_value = $1::jsonb WHERE key = 'ui.product_name'`, [JSON.stringify(before.default_value)]);
+    }
   });
 });

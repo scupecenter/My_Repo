@@ -10,7 +10,11 @@
 -- migration drops the three guards, updates the value, then recreates the
 -- guards verbatim (same names, same WHEN clauses, same function). Only a row
 -- still carrying the 'Sham PMIS' value is updated; a custom value an admin set
--- is kept exactly as it is. ui_product_name_public() is recreated with the
+-- is kept exactly as it is. The settings registry (9639) seeded its
+-- ui.product_name default as 'Telecom Site Delivery Workspace', so the
+-- registry default below is updated from either old seed ('Telecom Site
+-- Delivery Workspace' or 'Sham PMIS'); a custom registry default is kept
+-- exactly as it is. ui_product_name_public() is recreated with the
 -- display-name default; its owner, grants and the write door
 -- admin_set_ui_product_name are unchanged. One audit row records the
 -- application. Numbered 9730 so lexical migration order runs it after 8623.
@@ -47,7 +51,8 @@ BEGIN
   IF to_regclass('public.settings_registry') IS NOT NULL THEN
     UPDATE public.settings_registry
     SET default_value = '{"name": "Sham EPM"}'::jsonb, updated_at = now()
-    WHERE key = 'ui.product_name' AND default_value ->> 'name' = 'Sham PMIS';
+    WHERE key = 'ui.product_name'
+      AND default_value ->> 'name' IN ('Sham PMIS', 'Telecom Site Delivery Workspace');
   END IF;
 END $$;
 
