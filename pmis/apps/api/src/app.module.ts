@@ -1,5 +1,3 @@
-import { Design48AutomationController } from './ai-design48/automation.controller';
-import { Design48AutomationService } from './ai-design48/automation.service';
 import { Design48ConnectController } from './ai-design48/connect.controller';
 import { Design48ConnectService } from './ai-design48/connect.service';
 import { Design48DomainController } from './ai-design48/domain.controller';
@@ -77,8 +75,6 @@ import { TaskSourceRulesController } from './registers/task-source-rules.control
 import { TaskSourceRulesService } from './registers/task-source-rules.service';
 import { RegisterLinksController } from './registers/register-links.controller';
 import { JobRegistryController } from './jobs/job-registry.controller';
-import { ApprovalEngineController } from './approvals-engine/approval-engine.controller';
-import { ApprovalEngineService } from './approvals-engine/approval-engine.service';
 import { JobRegistryService } from './jobs/job-registry.service';
 import { SiteMergeController } from './sites/site-merge.controller';
 import { SiteMergeService } from './sites/site-merge.service';
@@ -176,7 +172,8 @@ import { LibraryMenuController } from './library/library.controller';
 import { LibraryMenuService } from './library/library.service';
 import { DbService } from './db/db.service';
 import { DbCallService } from './db/db-call.service';
-import { DbDoorService } from './platform/db-door';
+import { APPROVAL_ENGINE_CONTROLLERS, APPROVAL_ENGINE_PROVIDERS, DESIGN48_AUTOMATION_CONTROLLERS, DESIGN48_AUTOMATION_PROVIDERS } from './approvals-engine/approval-engine.providers';
+import { EsignController, ExternalSettingsController, ReleasesController, ScimController, SyncWebhookController, TeamsSettingsController, TeamsWebhookController } from './integrations/external-integrations.controller';
 import { SnagsController } from './qc/snags.controller';
 import { WarehouseStockCardController } from './dashboard/warehouse-stock-card.controller';
 import { SnagsService } from './qc/snags.service';
@@ -219,8 +216,6 @@ import { RagThresholdsService } from './settings/rag-thresholds.service';
 import { ChangeLogController } from './dashboard/change-log.controller';
 import { ChangeLogService } from './dashboard/change-log.service';
 import { OutboundController } from './integrations/outbound.controller';
-import { EsignController, ExternalSettingsController, ReleasesController, ScimController, SyncWebhookController } from './integrations/external-integrations.controller';
-import { TeamsSettingsController, TeamsWebhookController } from './integrations/external-integrations.controller';
 import { ExternalIntegrationsService } from './integrations/external-integrations.service';
 import { GithubAdminController, GithubController } from './integrations/github.controller'; // FT-14 (4263: GitHub inbound)
 import { OutboundService } from './integrations/outbound.service';
@@ -530,7 +525,7 @@ import { AttendanceService } from './attendance/attendance.service';
 export function appModuleFor(config: AppConfig) {
   @Module({
     controllers: [
-      Design48AutomationController, // ai-design48 automation wiring
+      ...DESIGN48_AUTOMATION_CONTROLLERS, // ai-design48 automation wiring
       Design48ConnectController, // ai-design48 connect wiring
       Design48FoundationController, // ai-design48 foundation wiring
       Design48DomainController, // ai-design48 domain wiring
@@ -555,7 +550,7 @@ TrainingModeController, DashboardController, DashboardSharesController, Dashboar
 CapacityController,
 OpsLimitsController, 
 StartChecklistController,
-      JobRegistryController, LinkFillsController, ApprovalEngineController, LinkDeriveController,
+      JobRegistryController, LinkFillsController, ...APPROVAL_ENGINE_CONTROLLERS, LinkDeriveController,
       WeeklyDraftController, 
 LinkTriggersController, 
 GuestAccessController,
@@ -662,7 +657,7 @@ GuestAccessController,
       PmoFinanceController, // 0.15.9613 (9613): PMO finance (funding, currencies, CapEx/OpEx, ledger reconciliation)
     ],
     providers: [
-      Design48AutomationService, // ai-design48 automation wiring
+      ...DESIGN48_AUTOMATION_PROVIDERS, // ai-design48 automation wiring
       Design48ConnectService, // ai-design48 connect wiring
       Design48DomainService, // ai-design48 domain wiring
       AiService, AiFeaturesService, AiReaderService, AiAskService, AiAnswersService, Design48ReportQalService, AiQal22Service, AiGovernance52Service, AiSearch14Service, AiPlcAsk11Service, MaskedFieldsService, // 1661/1843/9586 (own line)
@@ -677,7 +672,7 @@ GuestAccessController,
       PublicIntakeService,
       { provide: APP_CONFIG, useValue: config },
       DbService,
-    DbCallService, DbDoorService, SyslogService, LogHmacService, TwoFactorService, PasswordService, PasswordResetService, RateLimiter, SessionService, ApiTokenAuthService, UserStateService, StepUpService,
+    DbCallService, SyslogService, LogHmacService, TwoFactorService, PasswordService, PasswordResetService, RateLimiter, SessionService, ApiTokenAuthService, UserStateService, StepUpService,
       InvitationsService, // 0091
       AccessService, AuthService, UsersRepo, MeService, NotifyAdminsService, MySessionsService, ProfileService, EmailChangesService, PhoneChangesService, UsersService, GroupsService,
 KnowledgeBaseService,       DepartmentsService, MessagesService, ConnectAskService, ConnectAdvancedService, MeetingsService, ConnectMobileService, MobilePushService, AnnouncementsService, IdempotencyService, RegionsService, RolesService, PermissionsService, Design48Ask29Service,
@@ -688,7 +683,7 @@ CapacityService,
 OpsLimitsService, 
 StartChecklistService,
       ...PMO_RISK_PROVIDERS, // PMO risk + predictive (pmo-area.providers)
-      JobRegistryService, LinkFillsService, ApprovalEngineService, LinkDeriveService,
+      JobRegistryService, LinkFillsService, ...APPROVAL_ENGINE_PROVIDERS, LinkDeriveService,
       WeeklyDraftService, 
 LinkTriggersService, 
 GuestAccessService, PmoAllocationService, HealthChecks,
