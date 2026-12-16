@@ -1,6 +1,6 @@
 # AUTO-MATRIX-HOLDERS-8REG: matrix holders per register (proposal only)
 
-Status: PROPOSAL for Ahmed's decision. Nothing is seeded. Holders are authority (who enters, reviews and approves a record), and matrix cells have no disabled flag, so a seed would be live. This document changes no data.
+Status: PROPOSAL for Ahmed's decision. Register and role names are shown neutrally; the exact seeded codes are in migrations 0019/0020. This carrier contains no task-source seed (AUTO-G12): that seed is not in this diff and remains a separate decision. Nothing is seeded. Holders are authority (who enters, reviews and approves a record), and matrix cells have no disabled flag, so a seed would be live. This document changes no data.
 
 ## Holders in force (migration 0020, Q85), by role code, editable in the Matrix screen
 Level 1 = Entry, 2 = Review, 3 = Approve. Global cells, rule any_one.
@@ -25,8 +25,8 @@ Level 1 = Entry, 2 = Review, 3 = Approve. Global cells, rule any_one.
 | Register | L1 Entry now | L2 Review now | L3 Approve now |
 |---|---|---|---|
 | procurement | PROC_TEAM | empty | empty |
-| gecol | GECOL_TEAM | empty | empty |
-| hlc | HLC_TEAM | empty | empty |
+| power requests | power team role | empty | empty |
+| fiber requests | fiber team role | empty | empty |
 | permits_hse | none (no owner in the owner's answers) | none | none |
 
 Empty review and approve cells send the level to the System Admins' inbox (B10), so nothing is stuck, but no business holder reviews or approves.
@@ -36,8 +36,8 @@ Follow the 0020 pattern: review = the Team Lead of the stream, approve = PM.
 | Register | L1 | L2 | L3 | Open question |
 |---|---|---|---|---|
 | procurement | PROC_TEAM (as is) | CW_TL, TE_TL | PM | Does Procurement review per scope (CW to CW_TL, TE to TE_TL) rather than both? |
-| gecol | GECOL_TEAM (as is) | TE_TL | PM | Is TE_TL the right reviewer for power requests? |
-| hlc | HLC_TEAM (as is) | TE_TL | PM | Same question for fiber requests. |
+| power requests | power team role (as is) | TE_TL | PM | Is TE_TL the right reviewer for power requests? |
+| fiber requests | fiber team role (as is) | TE_TL | PM | Same question for fiber requests. |
 | permits_hse | CW_TL, TE_TL? | none or a safety role | PM | Who owns permits? The owner's answers name no team. |
 
 ## How to apply after the decision
