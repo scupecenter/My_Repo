@@ -199,9 +199,9 @@ const targetPolicy: { manual_override: boolean; version: number; updated_at: str
   { manual_override: false, version: 1, updated_at: null, updated_by: null };
 const targetPolicyView = () => ({ ...targetPolicy, can_edit: isAdmin() });
 // WH-2: the receipt-vs-order check switch (in memory, reset with the module).
-const PC = { enabled: false, version: 0 };
-const pcPublic = () => ({ enabled: PC.enabled });
-const pcJson = () => ({ ...pcPublic(), version: PC.version, updated_at: null, updated_by: null });
+const PRC = { enabled: false, version: 0 };
+const pcPublic = () => ({ enabled: PRC.enabled });
+const pcJson = () => ({ ...pcPublic(), version: PRC.version, updated_at: null, updated_by: null });
 type FieldFormsBody = { code: string; name_en: string; name_ar: string; enabled: boolean; signature: boolean; fields: { key: string; label_en: string; label_ar: string; type: string; required: boolean; options: string[] }[] }[];
 const formKindOk = (f: FieldFormsBody[number]): boolean => /^[a-z0-9_]{2,30}$/.test(f.code) && !!f.name_en?.trim() && typeof f.enabled === 'boolean' && typeof f.signature === 'boolean' && Array.isArray(f.fields) && f.fields.length <= 30
   && new Set(f.fields.map((x) => x.key)).size === f.fields.length
@@ -4262,7 +4262,7 @@ export const settingsHandlers = [
 
   // ------------------------------------------------- WH-2: receipt check against the Procurement order (migration 1484, contract 0.15.1484)
   http.get(`${B}/warehouse/po-receipt-check-settings`, () => { const g = guard(); if (g) return g; return HttpResponse.json(pcPublic()); }),
-  http.get(`${B}/settings/warehouse-po-receipt-check`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(pcJson(), tag(PC.version)); }),
+  http.get(`${B}/settings/warehouse-po-receipt-check`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(pcJson(), tag(PRC.version)); }),
   http.put(`${B}/settings/warehouse-po-receipt-check`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     if (!stepUpValid()) return stepUp();

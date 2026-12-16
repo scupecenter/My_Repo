@@ -8,7 +8,6 @@ import { parseIfMatch } from '../common/etag';
 import { problems, type FieldError } from '../common/problem';
 import { oneParam } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
-import { DbService } from '../db/db.service';
 import { RegistersService } from './registers.service';
 
 const linksSchema = z.object({ procurement_entity_ids: z.array(z.guid()).max(20) }).strict();
@@ -24,7 +23,6 @@ const orderLinesSchema = z.object({ reason: z.string().trim().min(3).max(1000), 
 @Injectable()
 export class P4cService {
   constructor(
-    private readonly db: DbService,
     private readonly access: AccessService,
     private readonly stepUp: StepUpService,
     private readonly registers: RegistersService,
@@ -196,11 +194,11 @@ export class P4cService {
     await this.access.requireRegions('procurement', 'view');
     await this.access.requireRegions('warehouse', 'view');
     if (!uuidSchema.safeParse(entityId).success) throw problems.validation([{ path: '/entity_id', code: 'invalid', message: 'entity_id is a uuid.' }]);
-    const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> | null }[]>(Prisma.sql`SELECT proc_order_line_status(${entityId}::uuid) AS j`);
-    if (!r[0]?.j) throw problems.notFound('The order does not exist or is not visible to you.');
-    const meta = await this.db.tx.$queryRaw<{ version: number; state: string }[]>(Prisma.sql`
-      SELECT version, state FROM register_records WHERE register_key = 'procurement' AND entity_id = ${entityId}::uuid AND is_current AND state <> 'voided'`);
-    return { ...r[0].j, version: meta[0]?.version ?? 0, state: meta[0]?.state ?? 'entry' };
+    const j = await this.registers.call<Record<string, unknown> | null>(auth, Prisma.sql`SELECT proc_order_line_status(${entityId}::uuid) AS r`);
+    if (!j) throw problems.notFound('The order does not exist or is not visible to you.');
+    const meta = await this.registers.call<{ version: number; state: string } | null>(auth, Prisma.sql`
+      SELECT (SELECT jsonb_build_object('version', version, 'state', state) FROM register_records WHERE register_key = 'procurement' AND entity_id = ${entityId}::uuid AND is_current AND state <> 'voided') AS r`);
+    return { ...j, version: meta?.version ?? 0, state: meta?.state ?? 'entry' };
   }
 
   /** PUT /registers/procurement/{entity_id}/order-lines (If-Match): replaces the lines of a draft order; an approved order is never rewritten. */

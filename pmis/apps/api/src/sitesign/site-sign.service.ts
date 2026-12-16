@@ -63,8 +63,8 @@ export class SiteSignService {
     return this.dbCall.call<SettingJson>(auth, Prisma.sql`SELECT site_sign_settings_json() AS r`);
   }
   async publicView(auth: AuthContext) {
-    const { version: _v, updated_at: _a, updated_by: _b, ...pub } = await this.setting(auth);
-    return pub;
+    const s = await this.setting(auth);
+    return Object.fromEntries(Object.entries(s).filter(([k]) => !['version', 'updated_at', 'updated_by'].includes(k)));
   }
   private async dto(auth: AuthContext, j: SettingJson) {
     let updated_by: { id: string; display_name: string } | null = null;

@@ -7,17 +7,17 @@ export interface SiteSignConfig {
   allow_partial: boolean; allow_over_receipt: boolean; notify_discrepancy: boolean; notify_outside_geofence: boolean;
   packaging_required: boolean; boq_check: boolean; auto_claim: boolean; notify_claim: boolean; claim_due_days: number;
 }
-export interface SiteSignSetting extends SiteSignConfig { version: number; updated_at: string | null; updated_by: { id: string; display_name: string } | null }
-export type SiteSignStatus = 'signed' | 'partial' | 'discrepancy';
-export interface SiteSignRow {
+interface SiteSignSetting extends SiteSignConfig { version: number; updated_at: string | null; updated_by: { id: string; display_name: string } | null }
+type SiteSignStatus = 'signed' | 'partial' | 'discrepancy';
+interface SiteSignRow {
   id: string; pod_no: string; movement_id: string; site_id: string; site_code: string; dn_no: string | null;
   status: SiteSignStatus; signer_name: string; signed_at: string; geofence_result: 'inside' | 'outside' | 'no_gps';
   distance_m: number | null; packaging_condition: string | null; contract_ref: string | null;
   project_ref: string | null; work_order_ref: string | null; photo_count: number;
   shipment_ref?: string | null; task_ref?: string | null; boq_status?: string; open_claims?: number;
 }
-export interface SiteSignDnLine { item_id: string; item_code: string; item_name: string; expected_qty: number; serials: string[]; boq_contract_qty?: number | null; boq_received_before?: number }
-export interface SiteSignClaim { id: string; claim_no: string; receipt_id: string; kind: string; status: string; qty_claimed: number; description: string; due_at: string | null; auto_opened: boolean; pod_no?: string; dn_no?: string | null; site_code?: string }
+interface SiteSignDnLine { item_id: string; item_code: string; item_name: string; expected_qty: number; serials: string[]; boq_contract_qty?: number | null; boq_received_before?: number }
+interface SiteSignClaim { id: string; claim_no: string; receipt_id: string; kind: string; status: string; qty_claimed: number; description: string; due_at: string | null; auto_opened: boolean; pod_no?: string; dn_no?: string | null; site_code?: string }
 export interface SiteSignDn {
   movement_id: string; record_type: string; status: string; site_id: string; site_code: string; dn_no: string | null;
   procurement_order_id: string | null; lines: SiteSignDnLine[];
@@ -31,7 +31,7 @@ export interface SiteSignCreate {
   photos?: { name: string; hash?: string }[]; note?: string; client_op_id: string; offline_captured?: boolean;
   lines: { item_id?: string; barcode?: string; received_qty: number; damaged_qty?: number; serials?: string[]; condition?: string }[];
 }
-export interface SiteSignSummary { pending_dns: number; signed_today: number; partial: number; discrepancy: number; outside_geofence: number; no_gps: number; open_claims: number; boq_over: number }
+interface SiteSignSummary { pending_dns: number; signed_today: number; partial: number; discrepancy: number; outside_geofence: number; no_gps: number; open_claims: number; boq_over: number }
 
 export const useSiteSignConfig = () => useQuery({ queryKey: ['site-sign-config'], retry: false, staleTime: 60_000, queryFn: () => api.get<SiteSignConfig>('/warehouse/site-sign/settings') });
 export const useSiteSignSetting = () => useQuery({ queryKey: ['site-sign-setting'], retry: false, queryFn: () => api.get<SiteSignSetting>('/settings/warehouse-site-sign') });
@@ -45,7 +45,7 @@ export const useSaveSiteSignSetting = () => {
 export const useSiteSignList = (status: string) => useQuery({ queryKey: ['site-sign', status], queryFn: () => api.get<{ items: SiteSignRow[] }>('/warehouse/site-sign', { query: status ? { status } : {} }) });
 export const useSiteSignSummary = () => useQuery({ queryKey: ['site-sign-summary'], queryFn: () => api.get<SiteSignSummary>('/warehouse/site-sign/summary') });
 export const fetchSiteSignDn = (movementId: string) => api.get<SiteSignDn>(`/warehouse/site-sign/dn/${movementId}`);
-export const postSiteSign = (body: SiteSignCreate) => api.post<SiteSignRow & { lines: unknown[] }>('/warehouse/site-sign', { body });
+const postSiteSign = (body: SiteSignCreate) => api.post<SiteSignRow & { lines: unknown[] }>('/warehouse/site-sign', { body });
 export const useCreateSiteSign = () => {
   const qc = useQueryClient();
   return useMutation<unknown, ApiError, SiteSignCreate>({

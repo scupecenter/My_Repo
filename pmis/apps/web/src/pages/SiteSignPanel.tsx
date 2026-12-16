@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMovements } from '@/api/warehouse';
 import {
-  askSiteSignDraft, fetchSiteSignDn, newClientOpId, queueSigning, queuedSignings, syncQueuedSignings,
+  askSiteSignDraft, fetchSiteSignDn, newClientOpId, postSiteSignClaim, postSiteSignClaimStatus, queueSigning, queuedSignings, syncQueuedSignings,
   useCreateSiteSign, useSiteSignClaims, useSiteSignConfig, useSiteSignList, useSiteSignSummary, type SiteSignCreate, type SiteSignDn,
 } from '@/api/siteSign';
 import { errText } from '@/components/FormDialog';
@@ -202,6 +202,7 @@ export function SiteSignPanel() {
               <td className="px-3 py-2">{r.signer_name}</td>
               <td className={`px-3 py-2 ${r.geofence_result === 'outside' ? 'text-lateInk' : ''}`}>{t(`siteSign.geo_${r.geofence_result}`)}{r.distance_m !== null ? ` (${r.distance_m} m)` : ''}</td>
               <td className="px-3 py-2">{new Date(r.signed_at).toLocaleString()}</td>
+              <td className="px-3 py-2"><button type="button" className="btn" data-testid={`site-sign-raise-claim-${r.pod_no}`} onClick={() => { void postSiteSignClaim({ receipt_id: r.id, description: t('siteSign.claim_manual'), client_op_id: newClientOpId() }).then(() => claims.refetch()).catch((e: unknown) => setErr(errText(e))); }}>{t('siteSign.claim_raise')}</button></td>
             </tr>
           ))}
         </tbody></table>
@@ -217,6 +218,8 @@ export function SiteSignPanel() {
               <td className="mono px-3 py-2 font-bold">{c.claim_no}</td><td className="mono px-3 py-2">{c.pod_no ?? '-'}</td>
               <td className="px-3 py-2">{c.site_code ?? '-'}</td><td className="px-3 py-2">{t(`siteSign.claim_${c.kind}`)}</td>
               <td className="px-3 py-2">{c.qty_claimed}</td><td className="px-3 py-2">{t(`siteSign.claim_st_${c.status}`)}</td>
+              <td className="px-3 py-2">{c.status === 'open' && <button type="button" className="btn" data-testid={`site-sign-claim-ack-${c.claim_no}`} onClick={() => { void postSiteSignClaimStatus(c.id, { status: 'acknowledged' }).then(() => claims.refetch()).catch((e: unknown) => setErr(errText(e))); }}>{t('siteSign.claim_ack')}</button>}
+              {(c.status === 'open' || c.status === 'acknowledged') && <button type="button" className="btn" data-testid={`site-sign-claim-resolve-${c.claim_no}`} onClick={() => { void postSiteSignClaimStatus(c.id, { status: 'resolved' }).then(() => claims.refetch()).catch((e: unknown) => setErr(errText(e))); }}>{t('siteSign.claim_resolve')}</button>}</td>
             </tr>))}</tbody></table></div>
       )}
     </div>
