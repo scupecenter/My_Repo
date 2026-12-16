@@ -1222,7 +1222,7 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/ai/key'],
   ['get', '/settings/ai/calls'],
   ['put', '/settings/ai/semantic'], // 0.15.9735: semantic index settings
-  ['put', '/settings/ai/visual'], ['post', '/ai/visual-inspection'], ['get', '/ai/visual-inspection'], ['get', '/ai/visual-inspection/stats'], ['get', '/ai/visual-inspection/:id'], ['post', '/ai/visual-inspection/:id/run'], ['post', '/ai/visual-inspection/:id/decision'],
+  ['put', '/settings/ai/visual'], ['post', '/ai/visual-inspection'], ['get', '/ai/visual-inspection'], ['get', '/ai/visual-inspection/stats'], ['post', '/ai/visual-inspection/:id/decision'], ['post', '/ai/visual-inspection/:id/run'], ['get', '/ai/visual-inspection/:id'],
   ['get', '/ai/write'],
   ['put', '/settings/ai/write'],
   ['put', '/settings/ai/write/key'],
@@ -1239,19 +1239,13 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/ai/write/ops-plan'],
   ['get', '/ai/write/plc-external/settings'],
   ['post', '/ai/write/plc-external/assess'],
+  ['post', '/ai/write/meeting-mail/assess'],
+  ['post', '/ai/write/writing/assess'],
   ['post', '/ai/draft-text'],
   ['post', '/ai/search'],
   ['post', '/ai/data-quality'],
   ['post', '/ai/doc-reading'],
   ['post', '/ai/summarize'],
-  // Contract 0.15.9586/0.15.9587 (apps/api: ai reader): the AI record reader and its multi-record paths.
-  ['get', '/ai/records/:kind/:id'],
-  ['post', '/ai/records/list'],
-  ['post', '/ai/records/open'],
-  ['post', '/ai/records/aggregate'],
-  ['get', '/settings/ai/platform'],
-  ['put', '/settings/ai/platform'],
-  ['post', '/settings/ai/platform/simulate'],
   // Contract 0.15.9588 (apps/api: ai ask): the free-form ask over the reader.
   ['post', '/ai/ask'],
   // Contract 0.15.9734 (migration 9734; apps/api: ai ask memory): the ask sessions (owner-only, 24-hour expiry).
@@ -1262,8 +1256,6 @@ export const REAL_API_AUTH_USERS = [
   ['patch', '/ai/ask/sessions/:session_id'], ['delete', '/ai/ask/sessions/:session_id'],
   ['get', '/ai/records/:kind/:id'], // 0.15.9586: the AI record reader (ai right + ai_read scope 9592, caller RLS)
   ['post', '/ai/records/list'], ['post', '/ai/records/open'], ['post', '/ai/records/aggregate'], // 0.15.9587: the multi-record path over the reader (ai right + ai_read scope 9592, capped per call)
-  ['delete', '/ai/ask/sessions/:session_id'],
-  ['patch', '/ai/ask/sessions/:session_id'],
   ['get', '/ai/ask/availability'], // Ask visibility gate: no entry while the Ask module is absent
   ['post', '/ai/ask/connect-thread'],
   ['get', '/ai/training/modules'], ['post', '/ai/training/grade'],
@@ -1277,6 +1269,9 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/ai/feedback/candidates'],
   ['post', '/settings/ai/routing/simulate'],
   ['post', '/settings/ai/prompt-diff'], // 0.15.9588/0.15.9937: free-form ask, feedback and AI governance settings routes
+  ['get', '/settings/ai/platform'],
+  ['put', '/settings/ai/platform'],
+  ['post', '/settings/ai/platform/simulate'],
   ['post', '/settings/ai/automation/simulate'],
   ['get', '/ai/design48/foundation/records'],
   ['get', '/ai/design48/foundation/settings'],

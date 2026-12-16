@@ -555,7 +555,7 @@ describe('hybrid mode list', () => {
       'POST /ai/write/propose', 'POST /ai/write/qc', 'POST /ai/write/preview', 'POST /ai/write/requests/:id/rollback-preview',
       'POST /ai/write/requests/:id/approve', 'POST /ai/write/requests/:id/second', 'POST /ai/write/requests/:id/reject',
       'POST /settings/ai/write/confirm', 'POST /settings/ai/write/review', 'POST /ai/write/ops-plan', 'GET /ai/write/plc-external/settings',
-      'POST /ai/write/plc-external/assess', 'POST /ai/draft-text', 'POST /ai/search', 'POST /ai/data-quality', 'POST /ai/doc-reading',
+      'POST /ai/write/plc-external/assess', 'POST /ai/write/meeting-mail/assess', 'POST /ai/write/writing/assess', 'POST /ai/draft-text', 'POST /ai/search', 'POST /ai/data-quality', 'POST /ai/doc-reading',
       'POST /ai/summarize', 'POST /ai/ask', 'POST /ai/ask/convert', 'POST /ai/ask/sessions', 'GET /ai/ask/sessions',
       'GET /ai/ask/sessions/:session_id', 'PATCH /ai/ask/sessions/:session_id', 'DELETE /ai/ask/sessions/:session_id', 'GET /ai/records/:kind/:id',
       'POST /ai/records/list', 'POST /ai/records/open', 'POST /ai/records/aggregate', 'GET /ai/ask/availability', 'POST /ai/ask/connect-thread',
