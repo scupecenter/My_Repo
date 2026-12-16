@@ -1,5 +1,5 @@
 import { Body, Controller, Delete, Get, Param, Post } from '@nestjs/common';
-import { Auth } from '../auth/auth.decorator';
+import { Auth } from '../auth/decorators';
 import type { AuthContext } from '../auth/auth.types';
 import { PasteTemplatesService } from './paste-templates.service';
 
