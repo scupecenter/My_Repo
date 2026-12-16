@@ -10,8 +10,8 @@ import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { AccessService } from '../access/access.service';
 import { newObjectKey, StorageService } from '../documents/storage.service';
-import { distanceM } from './geo';
-import { burnStamp, stampTexts, type StampCfg, type StampCorner, type StampLine } from './photo-stamp';
+import { distanceM } from '../common/geo';
+import { burnStamp, stampTexts, type StampCfg, type StampCorner, type StampLine } from '../common/photo-stamp';
 
 /**
  * The photo stamp and the in-app camera record (N-132, contract 0.15.2570, migration 2570). Off by default. When on, an uploaded photo gets text burned into
