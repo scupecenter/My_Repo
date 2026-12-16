@@ -2,6 +2,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { monthGrid, type DayItem } from '@/lib/monthGrid';
+import { useViewChoice } from './ViewOptions';
 
 const TONES = ['bg-openBg text-openInk', 'bg-waitBg text-waitInk', 'bg-doneBg text-doneInk', 'bg-lockBg text-lockInk'];
 export type CalView = 'month' | 'week' | 'day' | 'agenda';
@@ -15,7 +16,7 @@ const iso = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.ge
  * N-061: the same items can be shown as month (default), week, day or agenda. With `onMove` an item can be dragged to another day (the screen decides what a
  * move does and whether the caller may); without it nothing is draggable.
  */
-export function CalendarGrid({ testid, items, onOpen, head, onMove }: {
+export function CalendarGrid({ testid, items, onOpen, head, onMove, screen: screenName }: {
   testid: string;
   items: DayItem[];
   onOpen: (id: string) => void;
@@ -23,10 +24,15 @@ export function CalendarGrid({ testid, items, onOpen, head, onMove }: {
   head?: ReactNode;
   /** drag an item to another day (YYYY-MM-DD); the screen saves it. Left out = no drag. */
   onMove?: (id: string, date: string) => void;
+  /** the screen's key: the month/week/day/agenda choice is kept for it on this device (Unification 2). Left out = the choice resets, as before. */
+  screen?: string;
 }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language === 'ar' ? 'ar' : 'en';
-  const [view, setView] = useState<CalView>('month');
+  const [keptView, pickView] = useViewChoice('cal', screenName, VIEWS, 'month');
+  const [viewState, setViewState] = useState<CalView>('month');
+  const view = keptView ?? viewState;
+  const setView = (v: CalView) => { if (pickView) pickView(v); else setViewState(v); };
   const [anchor, setAnchor] = useState(() => { const n = new Date(); return new Date(n.getFullYear(), n.getMonth(), n.getDate()); });
   const ym = { y: anchor.getFullYear(), m: anchor.getMonth() + 1 };
   const g = monthGrid(ym.y, ym.m, items, 6);

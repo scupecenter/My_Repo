@@ -13,7 +13,7 @@ export function MyWorkCalendar({ late, doNow, onOpen }: { late: TaskSummary[]; d
     <details className="card p-3" data-testid="my-work-calendar">
       <summary className="cursor-pointer text-sm font-semibold">{t('myWorkCal.title')}</summary>
       <div className="mt-2">
-        <CalendarGrid testid="cal" items={items} onOpen={onOpen} />
+        <CalendarGrid testid="cal" items={items} onOpen={onOpen} screen="my-work" />
       </div>
     </details>
   );
