@@ -57391,6 +57391,7 @@ paths:
     get:
       operationId: listAiVisualInspections
       summary: List visual-inspection drafts in my regions (0.15.12232)
+      description: Region-scoped visual-inspection review queue for the caller, optionally filtered by status; drafts never settle anything by themselves.
       tags: [AI]
       parameters:
         - { name: status, in: query, required: false, schema: { type: string, enum: [requested, draft, approved, rejected, expired] } }
@@ -57412,6 +57413,7 @@ paths:
     get:
       operationId: getAiVisualInspection
       summary: Read one visual-inspection draft in my regions (0.15.12232)
+      description: One visual-inspection draft with findings, diff, sources and confidence, visible only inside the caller's regions.
       tags: [AI]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
