@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMapSettings } from '@/api/mapSettings';
 import type { GisCollectionInput } from '@/lib/gis';
+import { gisCollect } from '@/api/gis';
 
 /**
  * ISDP-08 mobile field collection: capture the device point (with accuracy) for the chosen
@@ -62,6 +63,15 @@ export function GisFieldCollect({ siteId, onQueue }: {
         <button type="button" className="btn btn-accent px-3 py-1" disabled={busy || !siteId} onClick={capture} data-testid="gis-capture">
           {busy ? t('gis.capturing') : t('gis.capture')}
         </button>
+        <button type="button" className="btn px-3 py-1" disabled={busy || !siteId} data-testid="gis-capture-online"
+          onClick={() => {
+            if (!siteId || !navigator.geolocation) { setMsg(t('gis.no_geolocation')); return; }
+            setBusy(true);
+            navigator.geolocation.getCurrentPosition(
+              (p) => { void gisCollect({ client_id: crypto.randomUUID(), site_id: siteId, kind, latitude: p.coords.latitude, longitude: p.coords.longitude, accuracy_m: p.coords.accuracy ?? null, payload: note.trim() ? { note: note.trim() } : {}, captured_at: new Date(p.timestamp || Date.now()).toISOString() }).then(() => { setBusy(false); setMsg(t('gis.queued')); }).catch(() => { setBusy(false); setMsg(t('gis.queue_failed')); }); },
+              () => { setBusy(false); setMsg(t('gis.no_geolocation')); },
+              { timeout: 8000, maximumAge: 30_000, enableHighAccuracy: true });
+          }}>{t('gis.capture_online')}</button>
       </div>
       {msg && <p role="status" className="text-sm" data-testid="gis-collect-msg">{msg}</p>}
     </section>

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { gisAiDecide, gisAiDraft, gisRoute, useAssignGisSites, useGisOverview, useSaveGisNetwork, type GisAiDraft, type GisRoute } from '@/api/gis';
+import { gisAiDecide, gisAiDraft, gisRoute, useAssignGisSites, useGisCollections, useGisOverview, useReviewGisCollection, useSaveGisLayers, useSaveGisNetwork, type GisAiDraft, type GisRoute } from '@/api/gis';
 import { gisOn, useMapSettings } from '@/api/mapSettings';
 import { useSites } from '@/api/sites';
 import { API_BASE } from '@/api/client';
@@ -27,6 +27,9 @@ export function GisNetworkPanel() {
   const [siteQ, setSiteQ] = useState('');
   const [assignNetwork, setAssignNetwork] = useState('');
   const saveNetwork = useSaveGisNetwork();
+  const collections = useGisCollections();
+  const reviewCollection = useReviewGisCollection();
+  const saveLayers = useSaveGisLayers();
   const assign = useAssignGisSites();
   const sites = useSites({ q: siteQ, region_id: '', scenario: '', overall_status: '', stage_code: '' }, siteQ.trim().length >= 2);
   const siteItems = useMemo(() => sites.data?.pages.flatMap((p) => p.items) ?? [], [sites.data]);
@@ -160,6 +163,27 @@ export function GisNetworkPanel() {
             </button>
           ))}
         </div>
+      </div>
+
+      <div className="border-t border-line pt-3" data-testid="gis-collections">
+        <div className="flex flex-wrap items-center gap-2">
+          <h3 className="font-semibold">{t('gis.collections_title')}</h3>
+          <button type="button" className="btn px-2 py-0.5 text-xs" disabled={saveLayers.isPending}
+            data-testid="gis-save-layers"
+            onClick={() => saveLayers.mutate({ layers: d.layers, reason: t('gis.layers_save_reason') })}>{t('gis.layers_save')}</button>
+        </div>
+        {(collections.data ?? []).slice(0, 10).map((c) => (
+          <div key={c.id} className="mt-1 flex flex-wrap items-center gap-2 text-sm" data-testid={`gis-collection-${c.id}`}>
+            <span className="mono">{c.site_code ?? c.site_id}</span>
+            <span>{t(`gis.geofence_${c.geofence_status}`)}</span>
+            <span className="text-mute">{c.state}</span>
+            {c.state === 'pending' && (['reviewed', 'accepted', 'rejected'] as const).map((st) => (
+              <button key={st} type="button" className="btn px-2 py-0.5 text-xs" disabled={reviewCollection.isPending}
+                data-testid={`gis-collection-${st}-${c.id}`}
+                onClick={() => reviewCollection.mutate({ id: c.id, state: st })}>{t(`gis.collection_${st}`)}</button>
+            ))}
+          </div>
+        ))}
       </div>
 
       {cfg.gis_ai_draft_enabled && (

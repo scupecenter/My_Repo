@@ -9,7 +9,7 @@ import { outcomeOfError, registerFieldSender, type Sender } from './fieldSync';
  */
 export const GIS_COLLECTION_KIND = 'gis_collection';
 
-export const gisCollectionSender: Sender = async (a) => {
+const gisCollectionSender: Sender = async (a) => {
   if (!isCollectionPayload(a.payload)) return { kind: 'refused', reason: 'invalid_payload', message: a.kind };
   try {
     await api.post('/gis/field-collections', { body: a.payload, idempotencyKey: a.id });

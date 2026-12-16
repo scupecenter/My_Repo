@@ -51,7 +51,7 @@ export function useSaveGisLayers() {
   });
 }
 
-export interface GisCollection {
+interface GisCollection {
   id: string;
   client_id: string;
   site_id: string;

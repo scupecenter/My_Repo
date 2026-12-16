@@ -123,7 +123,7 @@ export class GisService {
   /** GET /gis/report?project_code=&format=json|csv — Report Center rows, sites.export in the door. */
   async report(auth: AuthContext, projectCode?: string) {
     await this.access.requireModuleView(auth, 'sites');
-    return this.one<Record<string, unknown>[]>(Prisma.sql`SELECT gis_report(${projectCode ?? null}::text) AS r`);
+    return this.one<Record<string, unknown>[]>(auth, Prisma.sql`SELECT gis_report(${projectCode ?? null}::text) AS r`);
   }
 
   static toCsv(rows: Record<string, unknown>[]): string {

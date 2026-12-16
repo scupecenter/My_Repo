@@ -2,10 +2,10 @@ import { useUiFeatures, type UiFeatures } from './uiFeatures';
 
 /** Contract 0.15.341 (migration 0412): the site map on real tiles, a section of the interface features (Settings > Screens > Map). Off by default. */
 /** Contract 0.15.9635 (migration 9635, audit gap #11): Google Maps as a settings option next to the self-hosted tiles. */
-export type GoogleTileSource = 'self_hosted' | 'google';
+type GoogleTileSource = 'self_hosted' | 'google';
 export type GoogleLayer = 'roadmap' | 'satellite';
-export type GeocodingProvider = 'none' | 'google';
-export type GisProvider = 'osm' | 'google';
+type GeocodingProvider = 'none' | 'google';
+type GisProvider = 'osm' | 'google';
 export type UiMap = UiFeatures['map'] & {
   tile_source: GoogleTileSource;
   google_enabled: boolean;
@@ -43,5 +43,3 @@ export const googleTilesOn = (m: UiMap, s: { available: boolean }) => m.enabled 
 /** True when the GIS network layer may draw: its switch is on (provider OSM by default). */
 export const gisOn = (m: UiMap) => m.gis_enabled !== false;
 
-/** True when an address can be looked up through Google: the switch is on, Google is the chosen geocoding provider, and the server says Google is available. */
-export const geocodingOn = (m: UiMap, s: { available: boolean }) => m.enabled && m.geocoding_provider === 'google' && s.available;

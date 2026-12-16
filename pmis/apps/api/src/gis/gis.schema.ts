@@ -38,7 +38,7 @@ export const gisLayersSchema = z.object({
     opacity: z.number().min(0).max(1).optional(),
     color: z.string().regex(/^#[0-9A-Fa-f]{6}$/).optional(),
     sort_order: z.number().int().min(-1000).max(1000).optional(),
-    settings: z.record(z.unknown()).optional(),
+    settings: z.record(z.string(), z.unknown()).optional(),
     is_active: z.boolean().optional(),
   }).strict()).max(50),
 }).strict();
@@ -52,7 +52,7 @@ export const gisFieldCollectSchema = z.object({
   latitude: z.number().min(-90).max(90),
   longitude: z.number().min(-180).max(180),
   accuracy_m: z.number().min(0).max(100000).nullable().optional(),
-  payload: z.record(z.unknown()).optional(),
+  payload: z.record(z.string(), z.unknown()).optional(),
   captured_at: z.string().datetime().optional(),
 }).strict();
 

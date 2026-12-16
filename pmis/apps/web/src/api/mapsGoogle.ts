@@ -3,14 +3,14 @@ import { api } from './client';
 import type { LatLon } from '@/lib/googleMaps';
 
 /** Audit gap #11 (contract 0.15.9635): everything goes through this server; the key never reaches the browser. */
-export interface GoogleStatus {
+interface GoogleStatus {
   available: boolean; enabled: boolean; key_configured: boolean;
   tile_source: 'self_hosted' | 'google'; google_layer: 'roadmap' | 'satellite'; geocoding: boolean; region: string;
 }
 export interface GooglePlace extends LatLon { label: string; place_id?: string }
-export interface MapGoogleKey { key_configured: boolean }
+interface MapGoogleKey { key_configured: boolean }
 
-export const GOOGLE_OFF: GoogleStatus = {
+const GOOGLE_OFF: GoogleStatus = {
   available: false, enabled: false, key_configured: false, tile_source: 'self_hosted', google_layer: 'roadmap', geocoding: false, region: '',
 };
 
@@ -30,7 +30,7 @@ export function useSaveMapGoogleKey() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (v: { key?: string; clear?: boolean; reason: string }) =>
-      api.put<MapGoogleKey>('/settings/map-google-key', { key: v.key, clear: v.clear, reason: v.reason }),
+      api.put<MapGoogleKey>('/settings/map-google-key', { body: { key: v.key, clear: v.clear, reason: v.reason } }),
     onSuccess: (r) => {
       qc.setQueryData(['mapGoogleKey'], r);
       void qc.invalidateQueries({ queryKey: ['googleMapsStatus'] });

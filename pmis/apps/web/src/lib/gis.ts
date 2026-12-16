@@ -17,7 +17,7 @@ export interface GisLayerDef {
   is_active: boolean;
 }
 
-export interface GisSite {
+interface GisSite {
   id: string;
   site_code: string;
   name: string;
@@ -73,13 +73,13 @@ export function visibleLayers(layers: GisLayerDef[], zoom: number, toggled: Reco
 }
 
 const rad = (d: number) => (d * Math.PI) / 180;
-export function distanceM(a: { lat: number; lon: number }, b: { lat: number; lon: number }): number {
+function distanceM(a: { lat: number; lon: number }, b: { lat: number; lon: number }): number {
   const h = Math.sin(rad(b.lat - a.lat) / 2) ** 2
     + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(rad(b.lon - a.lon) / 2) ** 2;
   return 6371000 * 2 * Math.asin(Math.sqrt(h));
 }
 
-export type GeofenceStatus = 'inside' | 'outside' | 'unknown';
+type GeofenceStatus = 'inside' | 'outside' | 'unknown';
 export function geofenceOf(site: Pick<GisSite, 'latitude' | 'longitude'>, at: { lat: number; lon: number }, radiusM: number): GeofenceStatus {
   if (site.latitude === null || site.longitude === null) return 'unknown';
   return distanceM({ lat: site.latitude, lon: site.longitude }, at) <= radiusM ? 'inside' : 'outside';
@@ -98,10 +98,6 @@ export interface GisCollectionInput {
   captured_at: string;
 }
 
-/** The outbox payload of one field collection; client_id is the idempotency key on replay. */
-export function collectionPayload(input: GisCollectionInput): Record<string, unknown> {
-  return { ...input };
-}
 
 export function isCollectionPayload(p: Record<string, unknown> | undefined): p is Record<string, unknown> & GisCollectionInput {
   return !!p && typeof p.client_id === 'string' && typeof p.site_id === 'string'
