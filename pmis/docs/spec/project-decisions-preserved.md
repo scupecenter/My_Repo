@@ -128,7 +128,9 @@ Read before any work:
   - The sender and the System Admins see the results (counts, answers, notes, who has not answered) and can export them.
 <!-- the decision file line 74 -->
 - The UI is in English by default, with Arabic (RTL) available as an instant switch. It has light and dark themes and uses the Cairo font, with ERPNext (frappe-ui) colors.
+<!-- CLAUDE.md line 76 -->
 <!-- the decision file line 76 -->
+- **Review backlog (2026-11-28, historical snapshot `docs/plans/2026-11-28-review-backlog.md`).** Preserved as the record of that date: items N-001 to N-109 were in build scope except those marked hold, with the reuse-first rule (Lists, existing settings pages, the shared image store) recorded then. The snapshot's statuses are stale; it is not a current work list, it is not checked before starting work, and its rows are not updated.
 ## Decisions agreed with the product owner (2026-10-24)
 <!-- the decision file line 77 -->
 Stack and platform
@@ -345,7 +347,7 @@ Non-functional requirements
 <!-- the decision file line 205 -->
 Brand and UI
 <!-- the decision file line 206 -->
-- Colour tokens follow ERPNext (layout no longer does, see the next rule). Tokens are taken from the official frappe-ui design tokens (`frappe-ui/tailwind/tokens`, MIT, version 1.0.2), never from memory. We take the tokens and layout patterns, not the Vue components, the ERPNext logo or the ERPNext name. The font is Cairo. All tokens live in one file so a later Company brand changes nothing in the screens.
+- Colour tokens follow ERPNext (layout no longer does, see the next rule). Tokens are taken from the official frappe-ui design tokens (`frappe-ui/tailwind/tokens`, MIT, version 1.0.2), never from memory. We take the tokens and layout patterns, not the Vue components, the ERPNext logo or the ERPNext name. The font is Cairo. All tokens live in one file.
 <!-- the decision file line 207 -->
 - **Visual direction (owner decision 2026-11-01).** A calm layout with tabbed, chip-based navigation and interaction (collapsible sidebar, favourites, saved views, filters, column control, drawers, Board/Calendar). ERPNext/frappe-ui supplies the colour tokens and form conventions only, not the overall layout. The accent is the existing petrol `--accent`; green `--done` is reserved for "completed". Cairo and Lucide stay. No visual change may alter permissions, the approval path, SLA, gates, the source of truth, templates or the Master export.
 <!-- the decision file line 208 -->
@@ -365,9 +367,7 @@ Brand and UI
 <!-- the decision file line 221 -->
 - The documents for stages 4 to 10: seeded, to be reviewed in the Document Library.
 <!-- the decision file line 222 -->
-- Real names per role: entered after go-live.
 <!-- the decision file line 223 -->
-- The final Company brand.
 <!-- the decision file line 225 -->
 ## Default stack (change only through an ADR by tech-lead)
 <!-- the decision file line 227 -->
