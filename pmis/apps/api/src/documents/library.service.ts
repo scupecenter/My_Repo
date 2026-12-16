@@ -11,7 +11,7 @@ import { ProblemException, problems } from '../common/problem';
 import { boolParam, oneParam, Query } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { TaskViewService } from '../workflow/task-view.service';
+import { TaskViewService } from './task-view.service';
 import { createHash } from 'node:crypto';
 import { cleanOriginalName } from './naming';
 import { sniff } from './sniff';
@@ -45,6 +45,7 @@ const f = {
   photo_rules: photoRules.nullable(),
   expiry_tracked: z.boolean(),
   is_active: z.boolean(),
+  classification: z.enum(['public', 'internal', 'restricted']).optional(),
 };
 const createBody = z
   .object({ code: z.string().regex(/^[A-Z][A-Z0-9_]{0,30}$/), ...f, reason })
@@ -120,6 +121,7 @@ export class LibraryService {
       expiry_tracked: s.expiry_tracked,
       blank_form_file_id: s.blank_form_file_id ?? null,
       is_active: s.is_active,
+      classification: s.classification ?? 'internal',
       ...extra,
     };
   }
@@ -248,7 +250,7 @@ export class LibraryService {
     const sn = sniff(file.buffer, file.originalname);
     if (!sn.ok) throw new ProblemException(422, 'file_rejected', { detail: sn.detail, extra: { reason: sn.reason }, errors: [{ path: '/file', code: sn.reason, message: sn.detail }] });
     if (!['pdf', 'jpg', 'png', 'docx', 'xlsx'].includes(sn.ext)) {
-      throw new ProblemException(422, 'file_rejected', { detail: 'A blank form is a PDF, an image, a Word or an Excel file.', extra: { reason: 'format_not_allowed' }, errors: [{ path: '/file', code: 'format_not_allowed', message: 'Not allowed.' }] });
+      throw new ProblemException(422, 'file_rejected', { detail: 'A blank form is a PDF, an image, a word-processor or a spreadsheet file.', extra: { reason: 'format_not_allowed' }, errors: [{ path: '/file', code: 'format_not_allowed', message: 'Not allowed.' }] });
     }
     const key = newObjectKey('forms');
     await this.storage.store.put(key, file.buffer);

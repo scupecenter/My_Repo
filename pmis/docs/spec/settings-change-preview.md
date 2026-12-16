@@ -1,6 +1,6 @@
 # Settings: change preview before save
 
-Status: built in this PR. Product: Telecom Site Delivery Workspace. Non-AI, additive, web only (no migration, no endpoint).
+Status: built in this PR. Product: Sham PMIS. Non-AI, additive, web only (no migration, no endpoint).
 
 ## What it does
 Every save of a setting (`PUT /settings/...`) first shows a "Review the change" dialog: each value that changes, as "Now" and "After saving", with Back and "Save the change". Back sends nothing and the form keeps the person's edit with the message "Not saved." Confirm sends the save as before (reason, If-Match and the audit row are unchanged).

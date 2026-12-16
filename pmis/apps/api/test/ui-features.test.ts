@@ -1,7 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { delegate, startApp, superDb } from './helpers';
+import { delegate, releaseUiFeaturesLock, startApp, superDb, uiFeaturesLock } from './helpers';
 import { G } from './reg-helpers';
 import { Actor, actor, plainAdmin } from './wf-helpers';
 import { putUiFeatures } from './ui-features-write';
@@ -12,12 +12,15 @@ import { putUiFeatures } from './ui-features-write';
  */
 let app: NestExpressApplication;
 let db: PgClient;
+let uiLock: PgClient;
 let admin: Actor;
 let plain: Actor;
 let delegateAll: Actor;
 let delegateReg: Actor;
 
 beforeAll(async () => {
+  // Serialise with the other suites that write the shared ui.features row (see helpers).
+  uiLock = await uiFeaturesLock();
   app = await startApp();
   db = await superDb();
   admin = await plainAdmin(app, db);
@@ -26,10 +29,11 @@ beforeAll(async () => {
   await delegate(db, delegateAll.user.id, [['admin.settings', 'edit']]);
   delegateReg = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [4], modules: null });
   await delegate(db, delegateReg.user.id, [['admin.settings', 'edit']], [4]);
-});
+}, 600_000);   // waiting for the ui.features lock can outlast the 120 s hook timeout
 afterAll(async () => {
   await db.end();
   await app.close();
+  await releaseUiFeaturesLock(uiLock);
 });
 
 const etag = (res: { headers: Record<string, unknown> }): string => String(res.headers.etag);
@@ -43,20 +47,31 @@ const DASH_EMPTY_STATE_SEED = { na_label: false, empty_actions: false };
 const DASH_DEFAULT_FILTER_SEED = { enabled: false, banner: true };
 const DASH_COMPARE_ALL_SEED = { all_cards: false, remember: false };
 const DASH_KEYBOARD_SEED = { card_keys: false, still: false };
+const DUE_DATES_SEED = { enabled: false, lead_days: [7, 3, 1, 0], snag: true, issue: true, risk: true, meeting_action: true, document: true };
 const DASH_PRINT_SEED = { filter_header: false, card_csv: false };
 const CALENDAR_FEED_SEED = { dlp_end: false, tool_calibration: false, meeting: false, field_trip: false, vehicle_due: false, pm_due: false };
+const COMMENT_ENGINE_SEED = { enabled: false };
 const DERIVED_SEED = { warranty_end: false, equipment_next_due: false, equipment_interval_months: 12, template_tokens: false };
+const ACCEPTANCE_SEED = { fail_opens_snag: false, snag_type_id: '', snag_severity: '', snag_scope: 'TE', gate_requires_pass: false, gate_codes: [], pass_rate_in_report: false, pass_rate_amber: 90, pass_rate_red: 75 };
 const ROW_QUICK_SEED = { hover_actions: false, add_key: false };
-const FIELD_SEED = { enabled: false, cache_hours: 24, max_queue: 50, max_photo_mb: 8, sync_seconds: 60, show_distance: true, distance_unit: 'km' };
+const FIELD_SEED = { enabled: false, cache_hours: 24, max_queue: 50, max_photo_mb: 8, sync_seconds: 60, show_distance: true, distance_unit: 'km', conflict_enabled: false, conflict_auto_merge: false, conflict_manual_fields: [], conflict_attachment_fields: [], conflict_keep_both: true, conflict_notify_owner: true, conflict_max_retries: 5, conflict_backoff_base_seconds: 30, conflict_backoff_cap_seconds: 1800 };
 const HUB_SEED = { widgets: { quick_bar: true, batches: true, template_changes: true, recent: true, health: true, admin: true }, badge: true, default_view: { templates: 'cards', uploads: 'table', exports: 'table', master_import: 'table' }, change_days: 45 };
 const MAP_SEED = { enabled: false, tile_url: '', min_zoom: 0, max_zoom: 18, attribution: '', center_lat: 32.9, center_lon: 13.2, default_zoom: 6, weather_mode: 'off', weather_note_en: '', weather_note_ar: '', route_link_url: '' };
 const FIN_SEED = { widgets: { advances: true, invoices: true, quick_links: true, templates: true, controls: true, outstanding: true }, settle_warn_days: 30, aging_days: [30, 60], block_payment: false, match_tolerance_pct: 5 };
-const GUARD_SEED = { enabled: true, settings: true, dialogs: true, drawers: true, inline: true, composers: true, navigation: true };
+const FREG_SEED = { keys: [] as string[] };
+const GUARD_SEED = { enabled: true, settings: true, dialogs: true, drawers: true, inline: true, composers: true, navigation: true, pages: true };
 const POLL_SEED = { menu_seconds: 60, presence_seconds: 30, data_hub_seconds: 60 };
 const RECORDS_SEED = { recent_max: 6 };
 const CHARTS_SEED = { tones: ['#0f766e', '#b45309', '#1d4ed8', '#9333ea', '#be123c', '#4d7c0f', '#0e7490', '#a16207'] };
+const VIEW_SEED = { enabled: true };
 const PANEL_SEED = { mode: 'popover', width: 'medium', show_tabs: true };
 const MYDAY_SEED = { enabled: true, change_days: 3 };
+const CPM_SEED = { enabled: true, show_float: true, near_days: 5, deadline: 'baseline', deadline_offset_days: 0, min_duration_days: 0 }; const NOTIFY_BUNDLE_SEED = { enabled: false, min_count: 3, window_hours: 24, mark_all_on_open: true };
+const QUALITY_CAPA_SEED = { enabled: true, ncr_severities: ['Critical', 'Major'], sla_days: { Critical: 7, Major: 14, Minor: 30 }, critical_blocks_acceptance: true, independent_reviewer: true, effectiveness_days: 30, recheck_required: true, overdue_escalation_days: 7, recurrence_escalation_count: 3, ai_draft_enabled: false, initiation: { enabled: true, plan_required: true, min_acceptance_criteria: 1, min_qc_checkpoints: 1, require_measurable_criteria: true, require_independent_effectiveness_reviewer: true, ai_draft_enabled: false, notify_on_blocked: true } };
+const PMO_WBS_SEED = { enabled: false, levelling_enabled: true, near_days: 5, max_moves: 20, horizon_weeks: 12 };
+const CONTRACT_LIFECYCLE_SEED = { enabled: true, expiry_warn_days: 30, renewal_warn_days: 45, critical_days: 14, default_currency: 'LYD', amendment_approval_levels: 1, require_reason: true };
+const TRIAGE_SEED = { keys: true, later: 'tomorrow', group: 'none', bulk_confirm: 20 };
+const CONTRACTOR_WATCH_SEED = { enabled: true, include_expiring: true, include_missing: true, min_score: 60, min_late_tasks: 3, show_ok: false };
 const TIME_SEED = { enabled: false, allow_timer: false, billable_flag: false, require_note: false, max_hours_per_day: 12, week_start: 'sat', lock_days: 7 };
 const FIRST_SEED = { tab_bar: false, pull_refresh: false, one_hand: false };
 const INBOX = { tabs_enabled: true, default_tab: 'priority', priority_kinds: ['mention', 'system'] };
@@ -69,9 +84,18 @@ describe('Settings > Screens > Interface (ui.features)', () => {
       avatars: { style: 'gradient', shape: 'circle', palette: 'varied', in_lists: true },
       new_badge: { enabled: true, days: 14 },
       inbox: INBOX_SEED,
-      data_hub: HUB_SEED, row_quick: ROW_QUICK_SEED, dash_number_format: DASH_NUMBER_FORMAT_SEED, dash_empty_state: DASH_EMPTY_STATE_SEED, dash_default_filter: DASH_DEFAULT_FILTER_SEED, dash_compare_all: DASH_COMPARE_ALL_SEED, dash_keyboard: DASH_KEYBOARD_SEED, dash_print: DASH_PRINT_SEED, calendar_feed: CALENDAR_FEED_SEED, derived_dates: DERIVED_SEED, field_pwa: FIELD_SEED, map: MAP_SEED, my_day: MYDAY_SEED, time_tracking: TIME_SEED, field_first: FIRST_SEED,
+      data_hub: HUB_SEED, row_quick: ROW_QUICK_SEED, dash_number_format: DASH_NUMBER_FORMAT_SEED,
+      dash_empty_state: DASH_EMPTY_STATE_SEED, dash_default_filter: DASH_DEFAULT_FILTER_SEED,
+      dash_compare_all: DASH_COMPARE_ALL_SEED, field_registers: FREG_SEED,
+      dash_keyboard: DASH_KEYBOARD_SEED, dash_print: DASH_PRINT_SEED,
+      calendar_feed: CALENDAR_FEED_SEED, acceptance: ACCEPTANCE_SEED, derived_dates: DERIVED_SEED,
+      field_pwa: FIELD_SEED, map: MAP_SEED, my_day: MYDAY_SEED, time_tracking: TIME_SEED,
+      due_dates: DUE_DATES_SEED, field_first: FIRST_SEED, triage: TRIAGE_SEED,
+      pmo_wbs: PMO_WBS_SEED, contract_lifecycle: CONTRACT_LIFECYCLE_SEED, quality_capa: QUALITY_CAPA_SEED, notify_bundle: NOTIFY_BUNDLE_SEED,
+      contractor_watch: CONTRACTOR_WATCH_SEED, cpm: CPM_SEED, comment_engine: COMMENT_ENGINE_SEED,
+
       panel: PANEL_SEED,
-      unsaved_guard: GUARD_SEED,
+      unsaved_guard: GUARD_SEED, view_pills: VIEW_SEED,
       finance_hub: FIN_SEED,
       polling: POLL_SEED, records: RECORDS_SEED, charts: CHARTS_SEED,
     });
@@ -110,11 +134,14 @@ describe('Settings > Screens > Interface (ui.features)', () => {
     expect((await put(admin, { sections: { new_badge: NB }, reason: 'Stale' }, etag(cur))).status).toBe(412);
     const both = await putUiFeatures(admin, { sections: { avatars: AV, new_badge: NB }, reason: 'Both sections' });
     expect(both.status).toBe(200);
-    expect(both.body.sections).toEqual({ avatars: AV, new_badge: NB, inbox: INBOX_SEED, panel: PANEL_SEED, data_hub: HUB_SEED, row_quick: ROW_QUICK_SEED, dash_number_format: DASH_NUMBER_FORMAT_SEED, dash_empty_state: DASH_EMPTY_STATE_SEED, dash_default_filter: DASH_DEFAULT_FILTER_SEED, dash_compare_all: DASH_COMPARE_ALL_SEED, dash_keyboard: DASH_KEYBOARD_SEED, dash_print: DASH_PRINT_SEED, calendar_feed: CALENDAR_FEED_SEED, derived_dates: DERIVED_SEED, field_pwa: FIELD_SEED, map: MAP_SEED, my_day: MYDAY_SEED, field_first: FIRST_SEED, time_tracking: TIME_SEED, unsaved_guard: GUARD_SEED, finance_hub: FIN_SEED, polling: POLL_SEED, records: RECORDS_SEED, charts: CHARTS_SEED });
+    expect(both.body.sections).toEqual({ avatars: AV, new_badge: NB, inbox: INBOX_SEED, panel: PANEL_SEED, data_hub: HUB_SEED, row_quick: ROW_QUICK_SEED, dash_number_format: DASH_NUMBER_FORMAT_SEED, dash_empty_state: DASH_EMPTY_STATE_SEED, dash_default_filter: DASH_DEFAULT_FILTER_SEED, dash_compare_all: DASH_COMPARE_ALL_SEED, field_registers: FREG_SEED, dash_keyboard: DASH_KEYBOARD_SEED, dash_print: DASH_PRINT_SEED, calendar_feed: CALENDAR_FEED_SEED, acceptance: ACCEPTANCE_SEED, derived_dates: DERIVED_SEED, field_pwa: FIELD_SEED, map: MAP_SEED, my_day: MYDAY_SEED, field_first: FIRST_SEED, triage: TRIAGE_SEED, pmo_wbs: PMO_WBS_SEED, contract_lifecycle: CONTRACT_LIFECYCLE_SEED, quality_capa: QUALITY_CAPA_SEED, notify_bundle: NOTIFY_BUNDLE_SEED, contractor_watch: CONTRACTOR_WATCH_SEED, cpm: CPM_SEED, time_tracking: TIME_SEED, due_dates: DUE_DATES_SEED, unsaved_guard: GUARD_SEED, finance_hub: FIN_SEED, polling: POLL_SEED, records: RECORDS_SEED, charts: CHARTS_SEED, comment_engine: COMMENT_ENGINE_SEED, view_pills: VIEW_SEED });
+
     const rows = await db.query("SELECT entity_id, before, after, reason FROM audit_log WHERE action = 'ui_features_update' ORDER BY id DESC LIMIT 1");
-    expect(rows.rows[0]).toMatchObject({ entity_id: 'ui.features', reason: 'Both sections', after: { avatars: AV, new_badge: NB, inbox: INBOX_SEED, panel: PANEL_SEED, data_hub: HUB_SEED, row_quick: ROW_QUICK_SEED, dash_number_format: DASH_NUMBER_FORMAT_SEED, dash_empty_state: DASH_EMPTY_STATE_SEED, dash_default_filter: DASH_DEFAULT_FILTER_SEED, dash_compare_all: DASH_COMPARE_ALL_SEED, dash_keyboard: DASH_KEYBOARD_SEED, dash_print: DASH_PRINT_SEED, calendar_feed: CALENDAR_FEED_SEED, derived_dates: DERIVED_SEED, field_pwa: FIELD_SEED, map: MAP_SEED, my_day: MYDAY_SEED, field_first: FIRST_SEED, time_tracking: TIME_SEED, unsaved_guard: GUARD_SEED, finance_hub: FIN_SEED, polling: POLL_SEED, records: RECORDS_SEED, charts: CHARTS_SEED } });
+    expect(rows.rows[0]).toMatchObject({ entity_id: 'ui.features', reason: 'Both sections', after: {avatars: AV, new_badge: NB, inbox: INBOX_SEED, panel: PANEL_SEED, data_hub: HUB_SEED, row_quick: ROW_QUICK_SEED, dash_number_format: DASH_NUMBER_FORMAT_SEED, dash_empty_state: DASH_EMPTY_STATE_SEED, dash_default_filter: DASH_DEFAULT_FILTER_SEED, dash_compare_all: DASH_COMPARE_ALL_SEED, field_registers: FREG_SEED, dash_keyboard: DASH_KEYBOARD_SEED, dash_print: DASH_PRINT_SEED, calendar_feed: CALENDAR_FEED_SEED, acceptance: ACCEPTANCE_SEED, derived_dates: DERIVED_SEED, field_pwa: FIELD_SEED, map: MAP_SEED, my_day: MYDAY_SEED, field_first: FIRST_SEED, triage: TRIAGE_SEED, pmo_wbs: PMO_WBS_SEED, contract_lifecycle: CONTRACT_LIFECYCLE_SEED, quality_capa: QUALITY_CAPA_SEED, notify_bundle: NOTIFY_BUNDLE_SEED, contractor_watch: CONTRACTOR_WATCH_SEED, cpm: CPM_SEED, time_tracking: TIME_SEED, due_dates: DUE_DATES_SEED, unsaved_guard: GUARD_SEED, finance_hub: FIN_SEED, polling: POLL_SEED, records: RECORDS_SEED, charts: CHARTS_SEED, comment_engine: COMMENT_ENGINE_SEED, view_pills: VIEW_SEED } });
+
     expect(rows.rows[0].before.avatars).toEqual(AV);
-    expect((await plain.api.call('get', '/settings/ui-features')).body.sections).toEqual({ avatars: AV, new_badge: NB, inbox: INBOX_SEED, panel: PANEL_SEED, data_hub: HUB_SEED, row_quick: ROW_QUICK_SEED, dash_number_format: DASH_NUMBER_FORMAT_SEED, dash_empty_state: DASH_EMPTY_STATE_SEED, dash_default_filter: DASH_DEFAULT_FILTER_SEED, dash_compare_all: DASH_COMPARE_ALL_SEED, dash_keyboard: DASH_KEYBOARD_SEED, dash_print: DASH_PRINT_SEED, calendar_feed: CALENDAR_FEED_SEED, derived_dates: DERIVED_SEED, field_pwa: FIELD_SEED, map: MAP_SEED, my_day: MYDAY_SEED, field_first: FIRST_SEED, time_tracking: TIME_SEED, unsaved_guard: GUARD_SEED, finance_hub: FIN_SEED, polling: POLL_SEED, records: RECORDS_SEED, charts: CHARTS_SEED });
+    expect((await plain.api.call('get', '/settings/ui-features')).body.sections).toEqual({ avatars: AV, new_badge: NB, inbox: INBOX_SEED, panel: PANEL_SEED, data_hub: HUB_SEED, row_quick: ROW_QUICK_SEED, dash_number_format: DASH_NUMBER_FORMAT_SEED, dash_empty_state: DASH_EMPTY_STATE_SEED, dash_default_filter: DASH_DEFAULT_FILTER_SEED, dash_compare_all: DASH_COMPARE_ALL_SEED, field_registers: FREG_SEED, dash_keyboard: DASH_KEYBOARD_SEED, dash_print: DASH_PRINT_SEED, calendar_feed: CALENDAR_FEED_SEED, acceptance: ACCEPTANCE_SEED, derived_dates: DERIVED_SEED, field_pwa: FIELD_SEED, map: MAP_SEED, my_day: MYDAY_SEED, field_first: FIRST_SEED, triage: TRIAGE_SEED, pmo_wbs: PMO_WBS_SEED, contract_lifecycle: CONTRACT_LIFECYCLE_SEED, quality_capa: QUALITY_CAPA_SEED, notify_bundle: NOTIFY_BUNDLE_SEED, contractor_watch: CONTRACTOR_WATCH_SEED, cpm: CPM_SEED, time_tracking: TIME_SEED, due_dates: DUE_DATES_SEED, unsaved_guard: GUARD_SEED, finance_hub: FIN_SEED, polling: POLL_SEED, records: RECORDS_SEED, charts: CHARTS_SEED, comment_engine: COMMENT_ENGINE_SEED, view_pills: VIEW_SEED });
+
     const back = await putUiFeatures(admin, {
       sections: { avatars: { style: 'gradient', shape: 'circle', palette: 'varied', in_lists: true }, new_badge: { enabled: true, days: 14 } }, reason: 'Back to the default',
     });
@@ -137,7 +164,7 @@ describe('Settings > Screens > Interface (ui.features)', () => {
 
 
 
-    const back = await putUiFeatures(admin, { sections: { inbox: INBOX_SEED, panel: PANEL_SEED, data_hub: HUB_SEED, row_quick: ROW_QUICK_SEED, dash_number_format: DASH_NUMBER_FORMAT_SEED, dash_empty_state: DASH_EMPTY_STATE_SEED, dash_default_filter: DASH_DEFAULT_FILTER_SEED, dash_compare_all: DASH_COMPARE_ALL_SEED, dash_keyboard: DASH_KEYBOARD_SEED, dash_print: DASH_PRINT_SEED, calendar_feed: CALENDAR_FEED_SEED, derived_dates: DERIVED_SEED, field_pwa: FIELD_SEED, map: MAP_SEED, unsaved_guard: GUARD_SEED, finance_hub: FIN_SEED, polling: POLL_SEED, records: RECORDS_SEED, charts: CHARTS_SEED }, reason: 'Back to the default' });
+    const back = await putUiFeatures(admin, { sections: { inbox: INBOX_SEED, panel: PANEL_SEED, data_hub: HUB_SEED, row_quick: ROW_QUICK_SEED, dash_number_format: DASH_NUMBER_FORMAT_SEED, dash_empty_state: DASH_EMPTY_STATE_SEED, dash_default_filter: DASH_DEFAULT_FILTER_SEED, dash_compare_all: DASH_COMPARE_ALL_SEED, field_registers: FREG_SEED, dash_keyboard: DASH_KEYBOARD_SEED, dash_print: DASH_PRINT_SEED, calendar_feed: CALENDAR_FEED_SEED, acceptance: ACCEPTANCE_SEED, derived_dates: DERIVED_SEED, comment_engine: COMMENT_ENGINE_SEED, field_pwa: FIELD_SEED, map: MAP_SEED, unsaved_guard: GUARD_SEED, finance_hub: FIN_SEED, polling: POLL_SEED, records: RECORDS_SEED, charts: CHARTS_SEED }, reason: 'Back to the default' });
     expect(back.status).toBe(200);
   });
 
@@ -194,7 +221,7 @@ describe('Settings > Screens > Interface (ui.features)', () => {
       const c = await db.query('SELECT critical FROM list_catalogues WHERE code = $1', [code]);
       expect(c.rows[0].critical).toBe(true);
       // as the app role, never the migration superuser (the guard lets migrations write)
-      await db.query('SET ROLE pmis_app');
+      await db.query('SET ROLE sham_app');
       await expect(db.query('DELETE FROM list_values WHERE catalogue_code = $1', [code])).rejects.toThrow();
       await expect(db.query("INSERT INTO list_values (catalogue_code, code, label_en) VALUES ($1, 'Zzz', 'Zzz')", [code])).rejects.toThrow();
       await expect(db.query('UPDATE list_values SET is_active = false WHERE catalogue_code = $1', [code])).rejects.toThrow();
@@ -204,11 +231,59 @@ describe('Settings > Screens > Interface (ui.features)', () => {
 
   it('the setting cannot be written around its door (the app role changes nothing; the guard trigger refuses)', async () => {
     const before = (await db.query("SELECT value FROM settings WHERE key = 'ui.features'")).rows[0]?.value;
-    try { await db.query("SET ROLE pmis_app; UPDATE settings SET value = '{}' WHERE key = 'ui.features'"); } catch { /* refused */ }
+    try { await db.query("SET ROLE sham_app; UPDATE settings SET value = '{}' WHERE key = 'ui.features'"); } catch { /* refused */ }
     await db.query('RESET ROLE');
     expect((await db.query("SELECT value FROM settings WHERE key = 'ui.features'")).rows[0]?.value).toEqual(before);
-    try { await db.query("SET ROLE pmis_app; DELETE FROM settings WHERE key = 'ui.features'"); } catch { /* refused */ }
+    try { await db.query("SET ROLE sham_app; DELETE FROM settings WHERE key = 'ui.features'"); } catch { /* refused */ }
     await db.query('RESET ROLE');
     expect((await db.query("SELECT count(*)::int AS n FROM settings WHERE key = 'ui.features'")).rows[0].n).toBe(before === undefined ? 0 : 1);
+  });
+
+  it('the due_dates section (9885): seeded off, checked, closed, saved on its own and put back; the function does nothing while it is off', async () => {
+    const cur = await admin.api.call('get', '/settings/ui-features');
+    expect(cur.body.sections.due_dates).toEqual(DUE_DATES_SEED);
+    const bad = await putUiFeatures(admin, { sections: { due_dates: { enabled: 'yes', lead_days: [1, 2, 3, 4, 5, 6, 7], snag: 1, extra: 1 } }, reason: 'Bad values' });
+    expect(bad.status).toBe(422);
+    expect(codes(bad)).toEqual(expect.arrayContaining(['/sections/due_dates/enabled:invalid', '/sections/due_dates/lead_days:invalid', '/sections/due_dates/snag:invalid', '/sections/due_dates/extra:unknown_key']));
+    expect((await db.query('SELECT due_date_alerts() AS n')).rows[0].n).toBe(0);
+    const ON = { ...DUE_DATES_SEED, enabled: true, lead_days: [5, 0] };
+    const ok = await putUiFeatures(admin, { sections: { due_dates: ON }, reason: 'Turn on the due date reminders' });
+    expect(ok.status).toBe(200);
+    expect(ok.body.sections.due_dates).toEqual(ON);
+    const back = await putUiFeatures(admin, { sections: { due_dates: DUE_DATES_SEED }, reason: 'Back to the default' });
+    expect(back.status).toBe(200);
+    expect(back.body.sections.due_dates).toEqual(DUE_DATES_SEED);
+  });
+
+  it('the acceptance section (1421): seeded off, checked, closed, saved on its own and put back', async () => {
+    const cur = await admin.api.call('get', '/settings/ui-features');
+    expect(cur.body.sections.acceptance).toEqual(ACCEPTANCE_SEED);
+    const bad = await putUiFeatures(admin, { sections: { acceptance: { fail_opens_snag: 'yes', snag_type_id: 'x', snag_severity: 'low', snag_scope: 'XX', gate_codes: ['G 1'], pass_rate_amber: 101, pass_rate_red: 'a', extra: 1 } }, reason: 'Bad values' });
+    expect(bad.status).toBe(422);
+    expect(codes(bad)).toEqual(expect.arrayContaining(['/sections/acceptance/fail_opens_snag:invalid', '/sections/acceptance/snag_type_id:invalid', '/sections/acceptance/snag_severity:invalid', '/sections/acceptance/snag_scope:invalid',
+      '/sections/acceptance/gate_codes:invalid', '/sections/acceptance/pass_rate_amber:out_of_range', '/sections/acceptance/pass_rate_red:invalid', '/sections/acceptance/extra:unknown_key']));
+    const crossed = await putUiFeatures(admin, { sections: { acceptance: { ...ACCEPTANCE_SEED, pass_rate_amber: 70, pass_rate_red: 80 } }, reason: 'Red above amber' });
+    expect(crossed.status).toBe(422);
+    // A gate code no workflow has: the setting is global, so naming G3 here would block the CW Readiness gate of calc-gates.test.ts while it runs at the same time (CI flake).
+    const ON = { ...ACCEPTANCE_SEED, gate_requires_pass: true, gate_codes: ['ZZ_UIF_TEST'], pass_rate_in_report: true, pass_rate_amber: 85, pass_rate_red: 60 };
+    const ok = await putUiFeatures(admin, { sections: { acceptance: ON }, reason: 'Turn on the gate and the rate' });
+    expect(ok.status).toBe(200);
+    expect(ok.body.sections.acceptance).toEqual(ON);
+    expect(ok.body.sections.panel).toEqual(cur.body.sections.panel);
+    const back = await putUiFeatures(admin, { sections: { acceptance: ACCEPTANCE_SEED }, reason: 'Back to the default' });
+    expect(back.status).toBe(200);
+    expect(back.body.sections.acceptance).toEqual(ACCEPTANCE_SEED);
+  });
+  it('the view_pills section (0845): saved on its own, closed, a boolean, and the other sections keep their value', async () => {
+    const cur = await admin.api.call('get', '/settings/ui-features');
+    const bad = await putUiFeatures(admin, { sections: { view_pills: { enabled: 'yes', extra: 1 } }, reason: 'Bad pills' });
+    expect(bad.status).toBe(422);
+    expect(codes(bad)).toEqual(['/sections/view_pills/enabled:invalid', '/sections/view_pills/extra:unknown_key']);
+    const ok = await putUiFeatures(admin, { sections: { view_pills: { enabled: false } }, reason: 'Plain tabs' });
+    expect(ok.status).toBe(200);
+    expect(ok.body.sections.view_pills).toEqual({ enabled: false });
+    expect(ok.body.sections.panel).toEqual(cur.body.sections.panel);
+    const back = await putUiFeatures(admin, { sections: { view_pills: VIEW_SEED }, reason: 'Back to the default' });
+    expect(back.status).toBe(200);
   });
 });
