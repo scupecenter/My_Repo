@@ -83,6 +83,7 @@ import { PinnedViewsCard } from "./dashboardPins";
 import { CardPinToggle, PinnedCardsCard } from "./dashboardCardPins";
 import { OpsScurveCard } from "./dashboardScurve";
 import { OpsPermitsCard } from "./dashboardPermits";
+import { EhsPtwCard } from "./dashboardEhsPtw";
 import { OpsReadinessCard } from "./dashboardReadiness";
 import { KpiDisciplinesCard } from "./dashboardKpis";
 import { OpsScorecardCard } from "./dashboardScorecard";
@@ -1673,6 +1674,13 @@ export function Dashboard() {
                 <>
                   {/* 0.15.200 (owner approval 2026-11-26, item 3): permit status mix, validity pressure, stop-work and the PTW check gaps */}
                   <OpsPermitsCard ops={ops.data} />
+                </>
+              ),
+
+              ehs_ptw: (
+                <>
+                  {/* 0.15.4136 (ISDP-06): live Permit to Work, certificates and PPE figures in the caller's scope */}
+                  <EhsPtwCard />
                 </>
               ),
 

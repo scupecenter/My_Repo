@@ -689,6 +689,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | task_level_voters | Task level votes. |
 | task_checklist_items | Checklist items of a task; they go with their task (0887). |
 | attendance_entries, attendance_adjustments | Clock-in and clock-out punches with GPS and their audited adjustments (M4, migration 9416); they go with their site. |
+| attendance_field_links | The explicit task/site/Permit-to-Work/team link of a clock-in (ISDP-07, migration 9957); deleted with the sites part, before the entries it cascades from. |
 | voice_notes | Voice notes on a site, a task or a snag, with their stored audio objects (M-voice, migration 2520); they go with their site. |
 | time_entries | Timesheet minutes per person, task and day (migration 1452); they go with their task. |
 | timesheet_weeks | Submitted timesheet weeks (migration 1452); deleted with the sites part. |

@@ -266,6 +266,29 @@ export const dashboardHandlers = [
     const sum = (f: 'received' | 'issued' | 'returned' | 'on_hand' | 'reserved' | 'available') => groups.reduce((n, x) => n + x[f], 0);
     return HttpResponse.json({ from, to, totals: { received: sum('received'), issued: sum('issued'), returned: sum('returned'), on_hand: sum('on_hand'), reserved: sum('reserved'), available: sum('available') }, groups });
   }),
+  // 0.15.4136 (ISDP-06): EHS / Permit to Work live card, a fixed demo set in the caller's scope
+  http.get(`${B}/dashboard/ehs-ptw`, () => {
+    const g = guard(); if (g) return g;
+    if (!canUse()) return problem(403, 'module_forbidden', 'You cannot use dashboard');
+    return HttpResponse.json({
+      available: true, scope_regions: null,
+      ptw_by_status: [{ status: 'Active', count: 6 }, { status: 'Approved', count: 3 }, { status: 'Requested', count: 4 }],
+      ptw_active: 6, ptw_stop_work: 1, ptw_expired_open: 1, ptw_extensions: 3, ptw_expiring_7d: 2,
+      certificates_expiring_30d: 5, certificates_expired: 2, ppe_inspection_due_30d: 7,
+    });
+  }),
+  // 0.15.4136 (ISDP-06): the AI/Ask draft summary of one Permit to Work; read only, never an approval
+  http.get(`${B}/dashboard/ehs-ptw/ai-draft/:record_id`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    if (!canUse()) return problem(403, 'module_forbidden', 'You cannot use dashboard');
+    return HttpResponse.json({
+      draft: true, register_key: 'permit_to_work', record_id: String(params.record_id),
+      ptw_no: 'PTW-001', work_type: 'TowerClimb', hazard_level: 'High', status: 'Requested',
+      valid_from: tripoliToday(), valid_to: tripoliToday(), hazards: 'Fall from height', controls: 'Harness and rescue plan', executor: null, extension_count: '0',
+      checks: { jsa_tra: 'Done', toolbox_talk: 'Done', ppe_verified: 'Done', certificates_verified: 'Done', rescue_plan: 'Done', loto: 'N/A' },
+      note: 'Draft summary for AI/Ask; a person reviews and approves, the draft never approves.',
+    });
+  }),
   // 0.15.96: the follow-up sections (procurement and materials), synthetic figures
   // 0.15.594: a custom metric widget, a fixed demo value; the real value is read from the register by the API
   http.get(`${B}/dashboard/custom-widgets/:code`, ({ params }) => {
