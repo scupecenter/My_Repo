@@ -55,6 +55,19 @@ export class AiAskController {
     return { ok: true };
   }
 
+  /** GET /ai/training/modules: AI-11.01 approved simulation training catalogue (ask gate; no correct options). */
+  @Get("ai/training/modules")
+  async trainingModules() {
+    return this.svc.trainingModules();
+  }
+
+  /** POST /ai/training/grade: server-side grading of one simulation quiz for the caller. */
+  @Post("ai/training/grade")
+  @HttpCode(200)
+  async gradeTraining(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.gradeTraining(auth, body);
+  }
+
   /** GET /ai/ask/availability: whether the independent Ask module is present in this installation,
    * so no Ask entry is ever shown for a door that would only answer 503. Never fails for absence. */
   @Get("ai/ask/availability")

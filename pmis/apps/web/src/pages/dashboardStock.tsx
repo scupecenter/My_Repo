@@ -72,7 +72,7 @@ export function WarehouseStockCard() {
               );
             })}
           </div>
-          <div className="overflow-x-auto" tabIndex={0} role="group" aria-label={t("dash.stock.title")}>
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={t("dash.stock.title")}>
             <table className="w-full text-sm" data-testid="dash-stock-table">
               <thead>
                 <tr className="text-xs text-mute">

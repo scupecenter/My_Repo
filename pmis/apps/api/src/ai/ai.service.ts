@@ -5,7 +5,7 @@ import { z } from "zod";
 import { AccessService } from "../access/access.service";
 import type { AuthContext } from "../auth/auth.types";
 import { StepUpService } from "../auth/step-up.service";
-import { decryptSecret, encryptSecret, parseEncKey } from "../auth/totp";
+import { decryptSecret, encryptSecret, parseEncKey } from "../common/totp";
 import { parseIfMatch } from "../common/etag";
 import { problems } from "../common/problem";
 import { parse } from "../common/zod";
@@ -16,7 +16,7 @@ import { runEvalCases } from "./ai-eval";
 import {
   AI_GOVERNANCE_DEFAULTS, activePrompt, candidateFingerprint, citationFreshness, detectLanguage,
   evalByCategory, evalGate, feedbackEvalCandidates, feedbackSummary, knowledgeRefusal, knowledgeStatus,
-  automationDecision, capabilityRefusal, normalizeGovernance, promptDiff, registryRefusal, routingDecision, traceFor, usageAnalytics,
+  automationDecision, capabilityRefusal, normalizeGovernance, promptDiff, registryRefusal, retrievedContentRefusal, routingDecision, traceFor, usageAnalytics,
   validateGovernance, type AiGovernance, type AiSensitivity, type AiTrace,
 } from "./ai-governance";
 import {
@@ -31,7 +31,7 @@ import { visualSettingsBody } from "./ai-visual";
 const FEATURES = ["draft_text", "summarize", "nl_search", "data_quality", "doc_reading", "ask", "ask_memory", "semantic_index", "visual_inspection", "report_summary", "report_anomaly", "report_variance", "report_nl_query"] as const;
 
 /** The AI Ask settings defaults (9937): today's behaviour until an admin changes them in Settings > AI. */
-export const AI_ASK_DEFAULTS = {
+const AI_ASK_DEFAULTS = {
   // AI-side model tuning only. The Ask caps, citation requirement and answer language are the Ask
   // module's single settings set (ask.features, 3210/3240); they are not duplicated here.
   max_records: 0, max_answer_chars: 8000,
@@ -42,18 +42,18 @@ export const AI_ASK_DEFAULTS = {
   // one Ask entry, panel and shortcut.
 };
 /** The Ask memory settings defaults (9734): today's behaviour until an admin changes them in Settings > AI. */
-export const AI_MEMORY_DEFAULTS = {
+const AI_MEMORY_DEFAULTS = {
   session_ttl_hours: 24, max_turns: 50, max_sessions: 20,
   context_turns: 10, context_chars: 6000, emergency_stop: false,
   context_max_selection: 100, clarification_enabled: true, proposals_enabled: true,
 };
-export type AiMemorySettings = typeof AI_MEMORY_DEFAULTS;
-export { AI_GOVERNANCE_DEFAULTS, type AiGovernance };
+type AiMemorySettings = typeof AI_MEMORY_DEFAULTS;
+export { type AiGovernance };
 export type AiAskSettings = typeof AI_ASK_DEFAULTS;
 export type AiFeature = (typeof FEATURES)[number];
 
 const providerBody = z.object({
-  endpoint_url: z.string().max(200).regex(/^(|https?:\/\/\S+)$/),
+  endpoint_url: z.string().max(200).regex(/^(https?:\/\/\S+)?$/),
   models: z.array(z.string().min(1).max(120)).max(20),
   default_model: z.string().max(120),
   timeout_ms: z.number().int().min(3000).max(120000),
@@ -630,6 +630,8 @@ export class AiService {
     if (!gate.allowed) throw new ProblemException(403, "action_forbidden", { detail: gate.reason ?? "AI platform gate refused the call." });
     const knowledge = knowledgeRefusal(gov, sourceKinds);
     if (knowledge) throw new ProblemException(403, "action_forbidden", { detail: knowledge });
+    const injection = retrievedContentRefusal(gov, sourceKinds, prompt);
+    if (injection) throw new ProblemException(403, "action_forbidden", { detail: injection });
     const capRefused = capabilityRefusal(gov, feature);
     if (capRefused) throw new ProblemException(403, "action_forbidden", { detail: capRefused });
     const language = opts.language ?? detectLanguage(prompt);

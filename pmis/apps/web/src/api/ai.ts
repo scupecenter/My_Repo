@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type ApiError } from './client';
-import type { AiCallRow, AiConfig, AiSemanticSettings, AiSemanticState, AiState, AiVisualInspection, AiVisualSettings, AiVisualState, AiVisualStats } from './types';
+import type { AiSemanticSettings, AiSemanticState, AiVisualInspection, AiVisualSettings, AiVisualState, AiVisualStats, AiCallRow, AiConfig, AiState } from './types';
 
 /** 0.15.1661 (migration 1661): the AI connection (Settings > AI), access off by default; a provider key is write-only; the calls page is the per-use audit. */
 export const useAiState = () => useQuery({ queryKey: ['ai-config'], queryFn: () => api.get<AiState>('/settings/ai') });
@@ -25,7 +25,7 @@ export const useAiCalls = (enabled: boolean) => useQuery({
 });
 
 /** The citations spec: one record an answer used. */
-export interface AiSource { entity: string; id: string; display: string; href?: string }
+interface AiSource { entity: string; id: string; display: string; href?: string }
 /** A feature answer: the call id (the audit row), the draft text and its sources. */
 export interface AiAnswer { id: string; text: string; sources: AiSource[] }
 
@@ -127,22 +127,6 @@ export const useAiRecord = (kind: AiRecordKind | null, id: string | null) => use
 });
 
 /** Contract 0.15.9587: the multi-record path over the AI record reader - list one kind page by page, open several records at once, count one kind; every call is capped by the record cap kept in Settings (ai.reader.max_records). */
-/** AI platform (AI-02/SYS-04/05): the citation and visible query plan every deterministic number carries. */
-export interface AiNumberCitation { value: number; unit: string; metric: string; metric_version: string; definition: string; source: string; filters: Record<string, unknown>; as_of: string; record_count: number; formula: string; query_id: string; drilldown: string }
-export interface AiQueryPlan { intent: string; metric: string; metric_version: string; entities: string[]; joins: string[]; grain: string; filters: Record<string, unknown>; aggregations: string[]; order: string; limit: number; estimated_rows: number; estimated_cost: number; requires_confirmation: boolean; explanation: string }
-export interface AiRecordListItem { id: string; display: string }
-export interface AiRecordList { kind: AiRecordKind; items: AiRecordListItem[]; total: number; next_cursor: number | null; max_records: number; citation: AiNumberCitation; query_plan: AiQueryPlan }
-export interface AiRecordOpenResult { records: AiRecordView[]; max_records: number; citation: AiNumberCitation; query_plan: AiQueryPlan }
-export interface AiRecordAggregate { kind: AiRecordKind; total: number; max_records: number; citation: AiNumberCitation; query_plan: AiQueryPlan }
-export const useAiRecordList = () => useMutation<AiRecordList, ApiError, { kind: AiRecordKind; q?: string; cursor?: number; limit?: number }>({
-  mutationFn: (body) => api.post('/ai/records/list', { body }),
-});
-export const useAiRecordOpen = () => useMutation<AiRecordOpenResult, ApiError, { items: { kind: AiRecordKind; id: string }[] }>({
-  mutationFn: (body) => api.post('/ai/records/open', { body }),
-});
-export const useAiRecordAggregate = () => useMutation<AiRecordAggregate, ApiError, { kind: AiRecordKind; q?: string }>({
-  mutationFn: (body) => api.post('/ai/records/aggregate', { body }),
-});
 /** AI-02/ASK/QAL-03: the structured context envelope; the server validates it and re-reads the selection as the caller. */
 export interface AiAskContext {
   surface: 'record' | 'register' | 'task' | 'document' | 'company' | 'warehouse' | 'dashboard' | 'report' | 'connect' | 'mobile' | 'global';
@@ -152,7 +136,7 @@ export interface AiAskContext {
   language?: 'ar' | 'en';
 }
 /** INT-02: the one unified result bundle every surface renders without re-computing anything. */
-export interface AiAskBundle {
+interface AiAskBundle {
   version: 1;
   request_id: string | null;
   execution_status: 'answered' | 'needs_clarification' | 'no_evidence';
@@ -211,8 +195,6 @@ export const useAiVisualDecide = () => {
  *  its owner alone, lives 24 hours from its last turn (the daily sweep and any data reset wipe it) and needs the
  *  ask_memory feature switch (default off) next to ask. */
 export interface AiAskSessionSummary { id: string; title: string; created_at: string; updated_at: string; expires_at: string; state?: Record<string, unknown> }
-export interface AiAskTurn { seq: number; question: string; answer: string; sources: AiSource[]; created_at: string }
-export interface AiAskSession extends AiAskSessionSummary { turns: AiAskTurn[] }
 export const useAiAskSessions = (enabled: boolean) => useQuery({
   queryKey: ['ai-ask-sessions'], enabled, queryFn: () => api.get<AiAskSessionSummary[]>('/ai/ask/sessions'),
 });
@@ -238,10 +220,30 @@ export const useAiAskDeleteSession = () => {
     mutationFn: (id) => api.del(`/ai/ask/sessions/${id}`), onSettled: () => { void qc.invalidateQueries({ queryKey: ['ai-ask-sessions'] }); },
   });
 };
+/** AI-11.01 training on simulation data only: approved catalogue (no correct
+ * options leave the server) and server-side quiz grading for the caller. */
+export interface AiTrainingModule {
+  module_id: string; title_ar: string; title_en: string; content_version: number;
+  data_source: 'simulation'; simulation_badge_ar?: string; simulation_badge_en?: string;
+  pass_score_percent: number;
+  quiz: { question_id: string; prompt_ar: string; prompt_en: string; options: { id: string; labelAr: string; labelEn: string }[] }[];
+}
+export interface AiTrainingGrade {
+  module_id: string; content_version: number; answered: number; correct: number;
+  score_percent: number; passed: boolean; completed_module_ids: string[];
+}
+export const useAiTrainingModules = (enabled: boolean) => useQuery({
+  queryKey: ['ai-training-modules'], enabled,
+  queryFn: () => api.get<{ items: AiTrainingModule[] }>('/ai/training/modules'),
+});
+export const useAiTrainingGrade = () => useMutation<AiTrainingGrade, ApiError, { module_id: string; answers: Record<string, string> }>({
+  mutationFn: (body) => api.post('/ai/training/grade', { body }),
+});
+
 /** GET /ai/ask/availability: the independent Ask module is present in this installation. While it is
  * absent the one Ask entry is not shown at all, so a shown entry never fails with the delegation
  * 503. Questions themselves go through the one Ask panel and POST /ask (context/history/threads);
- * there is no parallel POST /ai/ask answer door. */
+ * POST /ai/ask is the memory carrier door (9734). */
 export const useAiAskAvailability = () => useQuery({
   queryKey: ['ai-ask-availability'], staleTime: 30_000,
   queryFn: () => api.get<{ available: boolean }>('/ai/ask/availability'),
@@ -261,3 +263,13 @@ export const useSetAiPlatform = () => {
 export const useAiPlatformSimulate = () => useMutation<Record<string, unknown>, ApiError, Record<string, unknown>>({
   mutationFn: (body) => api.post('/settings/ai/platform/simulate', { body }),
 });
+
+/** Contract 0.15.9589: save an AI answer as a report (owner only; needs the AI mode read_write), list, delete, export (Markdown or CSV). */
+export interface AiSavedAnswer { id: string; title: string; question: string; answer: string; sources: { entity: string; id: string; display: string }[]; ai_call_id: string | null; created_at: string }
+export const useAiSaveAnswer = () => {
+  const qc = useQueryClient();
+  return useMutation<AiSavedAnswer, ApiError, { title: string; question: string; answer: string; sources: { entity: string; id: string; display: string }[]; ai_call_id?: string | null }>({
+    mutationFn: (body) => api.post('/ai/answers', { body }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['ai-answers'] }); },
+  });
+};

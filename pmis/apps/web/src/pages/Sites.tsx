@@ -1,3 +1,4 @@
+import { makeSetParams } from "@/lib/searchParams";
 import type { SiteListItem, SitesExportColumnCode } from '@/api/types';
 import { errText } from '@/components/FormDialog';
 import { SiteMasterGrid, type SiteMasterGridRow } from '@/components/SiteMasterGrid';
@@ -154,7 +155,7 @@ export function Sites() {
   const [srcCell, setSrcCell] = useState<{ siteId: string; siteCode: string; ord: number } | null>(null);
   const sel = sp.get('sel') ?? '';
   const activeFilters = Object.values(f).filter(Boolean).length + (bucket ? 1 : 0) + (coordinates ? 1 : 0) + (locks ? 1 : 0) + (gaps ? 1 : 0) + (advTree ? 1 : 0) + (dashStatus ? 1 : 0) + (reached ? 1 : 0) + (cluster ? 1 : 0);
-  const setParams = (kv: Record<string, string>) => setSp((p) => { const n = new URLSearchParams(p); for (const [k, v] of Object.entries(kv)) { if (v) n.set(k, v); else n.delete(k); } return n; }, { replace: true });
+  const setParams = makeSetParams(setSp);
   const set = (k: keyof typeof f) => (v: string) => setParams({ [k]: v, sel: '' });
   // One View menu replaces the row of layout buttons (list, wide table, grid, board, map); the choice is kept per user on the server.
   const viewOptions: ViewOption[] = [

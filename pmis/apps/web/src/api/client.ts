@@ -1,17 +1,7 @@
-import { diffLeaves, type Change } from '@/lib/changeDiff';
+import { diffLeaves, type Change } from './changeDiff';
 import type { Problem } from './types';
 
 const RUNTIME_SERVER_KEY = 'connect-mobile.serverUrl';
-/** On-device runtime server override (native first launch / deep link): https origin only, stored locally. */
-export function setRuntimeServerUrl(url: string | null): boolean {
-  try {
-    if (!url) { localStorage.removeItem(RUNTIME_SERVER_KEY); return true; }
-    const u = new URL(url.trim());
-    if (u.protocol !== 'https:') return false;
-    localStorage.setItem(RUNTIME_SERVER_KEY, u.origin);
-    return true;
-  } catch { return false; }
-}
 function runtimeApiBase(): string | null {
   try {
     const v = localStorage.getItem(RUNTIME_SERVER_KEY);
@@ -93,7 +83,7 @@ async function toProblem(res: Response): Promise<Problem> {
   return { type: 'about:blank', title: res.statusText || 'Error', status: res.status, code: 'unknown' } as unknown as Problem;
 }
 
-export async function request<T>(method: string, path: string, opts: RequestOptions = {}, retried = false): Promise<T> {
+async function request<T>(method: string, path: string, opts: RequestOptions = {}, retried = false): Promise<T> {
   // Settings change preview: a save of a setting first shows what changes (the saved value against the new one) and waits for the person to confirm.
   if (method === 'PUT' && !retried && changePreviewHandler && path.startsWith('/settings/') && opts.body && typeof opts.body === 'object') {
     let before: unknown;

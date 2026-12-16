@@ -1,4 +1,4 @@
-import type { PendingChange } from '@/components/SaveBar';
+import type { PendingChange } from './pendingChange';
 
 /**
  * Records what a person changed in the controls of a Settings page (old and new value, with the name of the control) for the save bar's Review list.
@@ -11,7 +11,7 @@ const CONTROL = 'input:not([type=password]):not([type=file]):not([type=hidden]),
 
 const textOf = (el: Element | null | undefined): string => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
 
-export function labelOf(el: Element): string {
+function labelOf(el: Element): string {
   const own = el.getAttribute('aria-label');
   if (own) return own;
   const by = el.getAttribute('aria-labelledby');

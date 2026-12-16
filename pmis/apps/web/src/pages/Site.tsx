@@ -2,7 +2,7 @@ import { useUiFeatures } from '@/api/uiFeatures';
 import { MapPinOff } from 'lucide-react';
 import { validCoords } from '@/lib/libya';
 import { LabelPicker } from '@/components/LabelPicker';
-import { AttendanceClockCard } from '@/pages/Attendance';
+import { AttendanceClockCard } from '@/components/AttendanceClockCard';
 import { EntityRelated } from '@/components/EntityRelated';
 import { OnAirCelebration } from '@/components/OnAirCelebration';
 import { SiteActivity } from '@/components/SiteActivity';

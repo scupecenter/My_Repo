@@ -3,7 +3,7 @@
  * engine; nothing here generates a query, and an unmatched question answers 'none' (the honest "no reliable answer"
  * path renders the capability hints). Patterns are English and Arabic; the resolver is pure so the unit tests pin it.
  */
-export interface CountCondition { field: 'region_id' | 'overall_status'; operator: 'is'; value: string }
+interface CountCondition { field: 'region_id' | 'overall_status'; operator: 'is'; value: string }
 
 export type AskIntent =
   | { engine: 'kpi' }

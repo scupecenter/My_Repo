@@ -78,17 +78,50 @@ export class PortfolioService {
     return this.settingDto(r[0]!.j);
   }
 
+  /**
+   * The explicit aggregation contract (12085): reference date and metric
+   * definition version are resolved once, named in the answer, and passed
+   * to the rollup door as values (never NULL). A caller-supplied version
+   * that is not the version in force is not silently honoured: the answer
+   * declares the difference reason, so board and detail for the same user,
+   * membership, date and version always reconcile.
+   */
+  private async rollupContract(refDate?: string, definitionVersion?: number) {
+    if (refDate !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(refDate)) {
+      throw problems.validation([{ path: "/ref_date", code: "invalid", message: "ref_date is YYYY-MM-DD." }]);
+    }
+    if (definitionVersion !== undefined
+      && (!Number.isInteger(definitionVersion) || definitionVersion < 1)) {
+      throw problems.validation([{ path: "/definition_version", code: "invalid", message: "definition_version is a positive integer." }]);
+    }
+    const rows = await this.db.tx.$queryRaw<{ ref_date: string; definition_version: number }[]>(
+      Prisma.sql`SELECT coalesce(${refDate ?? null}::date, public.cal_today())::text AS ref_date,
+                        public.pmo_metric_definition_version() AS definition_version`,
+    );
+    const current = rows[0]!.definition_version;
+    return {
+      refDate: rows[0]!.ref_date,
+      definitionVersion: current,
+      requestedDefinitionVersion: definitionVersion ?? current,
+      differenceReason: definitionVersion !== undefined && definitionVersion !== current
+        ? `definition_version_mismatch: requested ${definitionVersion}, in force ${current}`
+        : null,
+    };
+  }
+
   /** GET /portfolio/rollup */
-  async rollup() {
+  async rollup(refDate?: string, definitionVersion?: number) {
     const regions = await this.access.requireRegions("dashboard", "view");
     await this.requireEnabled();
+    const contract = await this.rollupContract(refDate, definitionVersion);
     const key = createHash("sha256")
-      .update(JSON.stringify(["portfolio", regions, await this.memberProjectIds()]))
+      .update(JSON.stringify(["portfolio", regions, await this.memberProjectIds(),
+        contract.refDate, contract.definitionVersion]))
       .digest("hex");
     const { value } = await this.cache.getOrLoad(key, async () => {
       // portfolio_rollup_run builds the dashboard temp tables for the caller's regions, then rolls up (the application role cannot call the builders itself)
       const rows = await this.db.tx.$queryRaw<{ r: Json }[]>(
-        Prisma.sql`SELECT portfolio_rollup_run(NULL::date, ${regions}::int[]) AS r`,
+        Prisma.sql`SELECT portfolio_rollup_run(${contract.refDate}::date, ${regions}::int[]) AS r`,
       );
       return rows[0]!.r;
     });
@@ -107,7 +140,18 @@ export class PortfolioService {
         go_live_date: a?.go_live_date ?? null,
       };
     });
-    return { ...value, projects };
+    return {
+      ...value, projects,
+      ref_date: contract.refDate,
+      definition_version: contract.definitionVersion,
+      reconciliation: {
+        ref_date: contract.refDate,
+        definition_version: contract.definitionVersion,
+        requested_definition_version: contract.requestedDefinitionVersion,
+        difference_reason: contract.differenceReason,
+        excluded_projects: value.excluded_projects ?? [],
+      },
+    };
   }
 
   /** Owner/team/go-live per project the caller may see (the projects read policy scopes the rows). Read fresh, outside the rollup cache. */
@@ -152,16 +196,18 @@ export class PortfolioService {
   }
 
   /** GET /project-portfolios/rollup: the same figures rolled one layer up, per portfolio (P-03, contract 0.15.9343). */
-  async portfoliosRollup() {
+  async portfoliosRollup(refDate?: string, definitionVersion?: number) {
     const regions = await this.access.requireRegions("portfolio", "view");
     await this.requireEnabled();
+    const contract = await this.rollupContract(refDate, definitionVersion);
     const key = createHash("sha256")
-      .update(JSON.stringify(["portfolios", regions, await this.memberProjectIds()]))
+      .update(JSON.stringify(["portfolios", regions, await this.memberProjectIds(),
+        contract.refDate, contract.definitionVersion]))
       .digest("hex");
     const { value } = await this.cache.getOrLoad(key, async () => {
       // portfolios_rollup_run builds the dashboard temp tables for the caller's regions (taken in the database, P-L22), then rolls up (pmis_app cannot call the builders itself)
       const rows = await this.db.tx.$queryRaw<{ r: Json }[]>(
-        Prisma.sql`SELECT portfolios_rollup_run(NULL::date, NULL::int[]) AS r`,
+        Prisma.sql`SELECT portfolios_rollup_run(${contract.refDate}::date, ${regions}::int[]) AS r`,
       );
       return rows[0]!.r;
     });
@@ -170,7 +216,18 @@ export class PortfolioService {
       ...p,
       rag: this.ragFor(p.spi as number | null, rag),
     }));
-    return { ...value, portfolios };
+    return {
+      ...value, portfolios,
+      ref_date: contract.refDate,
+      definition_version: contract.definitionVersion,
+      reconciliation: {
+        ref_date: contract.refDate,
+        definition_version: contract.definitionVersion,
+        requested_definition_version: contract.requestedDefinitionVersion,
+        difference_reason: contract.differenceReason,
+        excluded_projects: (value as Json).excluded_projects ?? [],
+      },
+    };
   }
 
   /** POST /project-portfolios: make a portfolio (P-03, contract 0.15.9343). */

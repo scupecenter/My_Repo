@@ -1,8 +1,8 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Query, Res } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Post, Put, Query, Res } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import type { Response } from 'express';
-import type { AuthContext } from '../auth/auth.types';
-import { Auth, Public } from '../auth/decorators';
+import type { AuthContext } from '../common/auth.types';
+import { Auth, Public } from '../common/decorators';
 import { DbService } from '../db/db.service';
 import { HealthChecks } from '../health/health-checks';
 import { MailService } from './mail.service';
@@ -15,6 +15,16 @@ export class MailController {
   @Get('status')
   status() {
     return this.mail.status();
+  }
+
+  @Get('transport')
+  transport() {
+    return this.mail.transport();
+  }
+
+  @Put('transport')
+  saveTransport(@Body() body: unknown) {
+    return this.mail.saveTransport(body);
   }
 
   @Post('test')

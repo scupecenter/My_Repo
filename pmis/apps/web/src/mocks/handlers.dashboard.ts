@@ -30,7 +30,6 @@ const COUNTERS_MOCK = {
   sites_total: 120,
 };
 
-
 /** The mock accounts see every region; the module comes from their navigation list (the real API checks `dashboard.view`). */
 const canUse = (): boolean => !!viewer()?.nav.includes('dashboard');
 /** In the mock the Project Manager account (`pm`, a System Admin) enters manual values and decides delay periods; the real API decides by role, grant and matrix. */
@@ -67,7 +66,7 @@ const S = (): State => {
 export const pipelineVariant = (): PipelineVariant => S().variant;
 
 /** The value of an item in force on a date (latest effective date on or before it, then the highest version). */
-export function manualInForce(code: string, on: string): Value | undefined {
+function manualInForce(code: string, on: string): Value | undefined {
   return S().values.filter((v) => v.item_code === code && v.effective_date <= on).sort((a, b) => (b.effective_date.localeCompare(a.effective_date)) || b.version - a.version)[0];
 }
 
@@ -167,6 +166,8 @@ const widgetHandlers = [
 ];
 
 export const dashboardHandlers = [
+  // 0.15.402 (0561): dashboard share links (M9: the GET handler was missing; the list starts empty).
+  http.get(`${B}/dashboard/share-links`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: [] }); }),
   http.get(`${B}/dashboard`, ({ request }) => {
     const g = guard(); if (g) return g;
     if (!canUse()) return problem(403, 'module_forbidden', 'You cannot use dashboard');

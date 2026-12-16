@@ -145,7 +145,7 @@ export function AiSettings() {
           </select>
         </label>
         <label className="block space-y-1 text-sm"><span>{t('aiset.endpoint')}</span>
-          <input className="input" dir="ltr" maxLength={200} placeholder={kind === 'local' ? 'http://gpu-box:11434/v1' : 'https://api.example.com/v1'} data-testid={`aiset-endpoint-${kind}`} value={p.endpoint_url} onChange={(e) => setP(kind, { endpoint_url: e.target.value })} />
+          <input className="input" dir="ltr" maxLength={200} placeholder={kind === 'local' ? 'http://localhost:11434/v1' : 'https://api.example.com/v1'} data-testid={`aiset-endpoint-${kind}`} value={p.endpoint_url} onChange={(e) => setP(kind, { endpoint_url: e.target.value })} />
         </label>
         <label className="block space-y-1 text-sm"><span>{t('aiset.models')}</span>
           <textarea className="input" dir="ltr" rows={2} data-testid={`aiset-models-${kind}`} value={p.models.join('\n')} onChange={(e) => setP(kind, { models: e.target.value.split('\n').map((m) => m.trim()).filter(Boolean), default_model: p.default_model })} />

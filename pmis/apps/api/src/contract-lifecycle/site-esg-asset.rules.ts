@@ -12,7 +12,7 @@ export const esgScore = (v: { gridKwh: number; solarKwh: number; wasteKg: number
   const community = Math.max(0, 10 - 2 * v.communityIncidents);
   return Math.round(Math.min(100, renewable + recycling + permit + community) * 10) / 10;
 };
-export const addDays = (iso: string, days: number): string => {
+const addDays = (iso: string, days: number): string => {
   const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10);
 };
 export const nextMaintenance = (lastIso: string | null, intervalDays: number | null): string | null =>

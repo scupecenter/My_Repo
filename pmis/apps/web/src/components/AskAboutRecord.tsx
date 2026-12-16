@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router-dom';
 import { openAsk, useAskGate } from './AskPanel';
-import { useAiAsk, useAiAskConvert, useAiAskCreateSession, useAiAskDeleteSession, useAiAskRenameSession, useAiAskSessions, useAiState, type AiAskAnswer, type AiAskContext, type AiRecordKind } from '@/api/ai';
+import { useAiAsk, useAiAskConvert, useAiAskCreateSession, useAiAskDeleteSession, useAiAskRenameSession, useAiAskSessions, useAiState, useAiTrainingGrade, useAiTrainingModules, type AiAskAnswer, type AiAskContext, type AiRecordKind, type AiTrainingGrade, type AiTrainingModule } from '@/api/ai';
 import { useToast } from '@/components/Toast';
 
 /**
@@ -21,6 +21,75 @@ import { useToast } from '@/components/Toast';
  * table, chart, openable citations, query plan, QC warnings, execution status), asks clarification options
  * instead of guessing, and converts an answer to a proposed task / report / decision (proposal only).
  */
+/** AI-11.01 training on simulation data only, inside the Ask panel: approved
+ * modules from GET /ai/training/modules, answers graded server-side by
+ * POST /ai/training/grade. No production record is read or shown here. */
+function TrainingSection({ tid, ar }: { tid: string; ar: boolean }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const [show, setShow] = useState(false);
+  const modules = useAiTrainingModules(show);
+  const grade = useAiTrainingGrade();
+  const [answers, setAnswers] = useState<Record<string, Record<string, string>>>({});
+  const [results, setResults] = useState<Record<string, AiTrainingGrade>>({});
+  const renderModule = (m: AiTrainingModule) => {
+    const mine = answers[m.module_id] ?? {};
+    const result = results[m.module_id];
+    return (
+      <fieldset key={m.module_id} className="space-y-2 rounded border border-line p-2" data-testid={`${tid}-training-${m.module_id}`}>
+        <legend className="px-1 text-sm font-medium">{ar ? m.title_ar : m.title_en}</legend>
+        <p className="text-xs text-mute">{ar ? m.simulation_badge_ar : m.simulation_badge_en}</p>
+        {m.quiz.map((q) => (
+          <div key={q.question_id} className="space-y-1">
+            <p className="text-sm">{ar ? q.prompt_ar : q.prompt_en}</p>
+            <div className="flex flex-wrap gap-2">
+              {q.options.map((o) => (
+                <button
+                  key={o.id}
+                  type="button"
+                  className={mine[q.question_id] === o.id ? 'btn btn-accent' : 'btn'}
+                  data-testid={`${tid}-training-${m.module_id}-${q.question_id}-${o.id}`}
+                  onClick={() => setAnswers((prev) => ({ ...prev, [m.module_id]: { ...(prev[m.module_id] ?? {}), [q.question_id]: o.id } }))}
+                >
+                  {ar ? o.labelAr : o.labelEn}
+                </button>
+              ))}
+            </div>
+          </div>
+        ))}
+        <button
+          type="button"
+          className="btn"
+          data-testid={`${tid}-training-${m.module_id}-grade`}
+          disabled={grade.isPending || Object.keys(mine).length < m.quiz.length}
+          onClick={() => grade.mutate(
+            { module_id: m.module_id, answers: mine },
+            {
+              onSuccess: (r) => setResults((prev) => ({ ...prev, [m.module_id]: r })),
+              onError: (e) => toast(e.problem.detail ?? e.problem.title, 'err'),
+            },
+          )}
+        >
+          {t('ai.training.grade')}
+        </button>
+        {result && (
+          <p className="text-sm" data-testid={`${tid}-training-${m.module_id}-result`}>
+            {t(result.passed ? 'ai.training.passed' : 'ai.training.failed', { score: result.score_percent })}
+          </p>
+        )}
+      </fieldset>
+    );
+  };
+  return (
+    <div className="space-y-2" data-testid={`${tid}-training`}>
+      <button type="button" className="btn" data-testid={`${tid}-training-open`} onClick={() => setShow((v) => !v)}>
+        {t('ai.training.title')}
+      </button>
+      {show && (modules.data?.items ?? []).map(renderModule)}
+    </div>
+  );
+}
+
 export function AskAboutRecordButton({ kind, id, testid }: { kind: AiRecordKind; id: string; testid?: string }) {
   const { t, i18n } = useTranslation();
   const toast = useToast();
@@ -133,6 +202,7 @@ export function AskAboutRecordButton({ kind, id, testid }: { kind: AiRecordKind;
               <button className="btn" data-testid={`${tid}-session-delete`} disabled={deleteSession.isPending} onClick={dropSession}>{t('ai.ask.session_delete')}</button>
             </div>
           )}
+          <TrainingSection tid={tid} ar={!!ar} />
           {contextOn && (
             <div className="flex flex-wrap items-center gap-2 text-xs text-mute" data-testid={`${tid}-state`}>
               <span className="font-medium">{t('ai.ask.state')}</span>

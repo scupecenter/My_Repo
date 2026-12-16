@@ -16,11 +16,11 @@ import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { MailMessage, MailPort } from '../mail/mail.port';
 import { MailService } from '../mail/mail.service';
-import { SecurityLogService } from '../logs/security-log.service';
+import { SecurityLogService } from '../auth/security-log.service';
 import { FilterCatalogService } from '../views/filter-catalog.service';
 import { EffectiveDto, MeService } from '../me/me.service';
 import { notifyByMail, PROFILE_MAIL } from '../me/profile.service';
-import { AssignmentDto, GroupRef, PickerItem, PurgedUserDto, UserDto, UsersRepo } from './users.repo';
+import { AssignmentDto, GroupRef, PickerItem, PurgedUserDto, UserDto, UsersRepo } from '../me/users.repo';
 
 const reason = z.string().trim().min(3).max(1000);
 const employeeId = z.string().regex(/^[0-9]{4}$/);
@@ -146,7 +146,7 @@ export class UsersService {
     const regionRaw = one(q, 'region_id');
     let regionId: number | undefined;
     if (regionRaw !== undefined) {
-      regionId = /^([1-9]|[1-9][0-9])$/.test(regionRaw) ? Number(regionRaw) : NaN;
+      regionId = /^([1-9]|[1-9][0-9])$/.test(regionRaw) ? Number(regionRaw) : Number.NaN;
       if (Number.isNaN(regionId)) throw problems.validation([{ path: '/region_id', code: 'invalid', message: 'Region is 1 to 99.' }]);
     }
     const adv = await this.filters.fromQuery('users', q); // the + Filter tree of the screen users (the module view grant is checked above)

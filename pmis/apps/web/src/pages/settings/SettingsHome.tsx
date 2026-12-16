@@ -7,7 +7,7 @@ import { useSettingChanges } from '@/api/logs';
 import { useSettingsStars } from '@/lib/settingsStars';
 import { fmtDateTime } from '@/lib/time';
 import { SETTINGS_GOALS } from './settingsGroups';
-import { SETTINGS_TABS } from './Settings';
+import { SETTINGS_TABS } from './settingsTabs';
 import { SettingsSearch } from './SettingsSearch';
 
 const WEEK_MS = 7 * 86_400_000;

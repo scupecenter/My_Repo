@@ -1,9 +1,10 @@
 import { execFile } from 'node:child_process';
+import { accessSync, constants } from 'node:fs';
 import { createCipheriv, createDecipheriv, hkdfSync, randomBytes, X509Certificate } from 'node:crypto';
 import { chmod, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { parseEncKey } from '../auth/totp';
+import { parseEncKey } from '../common/totp';
 
 // Android release signing key (Connect Mobile, 9732): the admin enters the signing key ONCE from
 // Settings > Connect > Mobile — generated here, or an existing PKCS#12 keystore imported — and it persists
@@ -46,11 +47,21 @@ export interface InspectedKeystore {
 }
 
 /** The alias form the settings contract and the record door accept: letters, digits, dot, dash, underscore. */
-export const SIGNING_KEY_ALIAS = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
+const SIGNING_KEY_ALIAS = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
+
+/** Fixed absolute locations only: openssl is never resolved through PATH (a writable PATH entry must not choose the binary that handles signing keys). OPENSSL_BIN may override with an absolute path. */
+function opensslBin(): string {
+  const override = process.env.OPENSSL_BIN?.trim();
+  if (override && override.startsWith('/')) return override;
+  for (const candidate of ['/usr/bin/openssl', '/usr/local/bin/openssl', '/opt/homebrew/bin/openssl']) {
+    try { accessSync(candidate, constants.X_OK); return candidate; } catch { /* try the next fixed location */ }
+  }
+  return '/usr/bin/openssl';
+}
 
 function runOpenssl(args: string[], stdin?: string): Promise<string> {
   return new Promise((resolve, reject) => {
-    const child = execFile('openssl', args, { shell: false, timeout: 120_000, maxBuffer: 4 * 1024 * 1024 }, (err, stdout) => {
+    const child = execFile(opensslBin(), args, { shell: false, timeout: 120_000, maxBuffer: 4 * 1024 * 1024 }, (err, stdout) => {
       if (err) {
         const code = (err as NodeJS.ErrnoException).code;
         if (code === 'ENOENT') {
@@ -145,12 +156,12 @@ export async function inspectKeystore(buffer: Buffer, password: string): Promise
       out = await runOpenssl(['pkcs12', '-in', p12Path, '-passin', 'stdin', '-nokeys', '-clcerts'], password);
     } catch (e) {
       if (e instanceof Error && e.message.includes('openssl is not installed')) throw e;
-      throw new Error('The keystore could not be opened: the password is wrong or the file is not a PKCS#12 (.p12) keystore.');
+      throw new Error('The keystore could not be opened: the password is wrong or the file is not a PKCS#12 (.p12) keystore.', { cause: e });
     }
     const pem = out.match(/-----BEGIN CERTIFICATE-----[\s\S]*?-----END CERTIFICATE-----/)?.[0];
     if (!pem) throw new Error('The keystore holds no signing certificate.');
     const cert = new X509Certificate(pem);
-    const friendly = out.match(/^\s*friendlyName:\s*(.+?)\s*$/m)?.[1] ?? null;
+    const friendly = out.split('\n').map((l) => l.trim()).find((l) => l.startsWith('friendlyName:'))?.slice('friendlyName:'.length).trim() || null;
     return {
       fingerprint: cert.fingerprint256,
       serialNumber: cert.serialNumber,

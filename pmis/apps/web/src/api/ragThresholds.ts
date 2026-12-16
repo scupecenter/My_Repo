@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "./client";
-import type { RagContext } from "../lib/rag";
+import type { RagContext } from "./rag";
 
 /**
  * ENG-19 (contract 0.15.4918): Settings > RAG thresholds — the one store every red/amber/green threshold lives in

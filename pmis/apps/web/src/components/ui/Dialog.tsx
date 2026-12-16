@@ -7,7 +7,7 @@ import { Button } from './Button';
  *  Presentation only: it does not replace FormDialog or any existing dialog, and saving,
  *  permissions and validation stay with the caller. Escape and the close button ask the
  *  caller to close through onClose; focus starts on the panel. */
-export interface DialogProps {
+interface DialogProps {
   open: boolean;
   title: ReactNode;
   onClose: () => void;
@@ -23,7 +23,7 @@ export function Dialog({ open, title, onClose, children, footer, closeLabel, tes
   useEffect(() => { if (open) panel.current?.focus(); }, [open]);
   if (!open) return null;
   return (
-    <div className="ui-dialog-overlay" data-testid={testid} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className="ui-dialog-overlay" role="presentation" data-testid={testid} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div ref={panel} role="dialog" aria-modal="true" aria-labelledby={uid} tabIndex={-1} className="ui-dialog card pop"
         onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); onClose(); } }}>
         <div className="ui-dialog-head">

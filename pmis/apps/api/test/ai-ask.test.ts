@@ -27,7 +27,7 @@ let server: Server;
 let askPresent = false;
 
 const OFF_CFG = { access: 'off', provider: 'local', providers: { local: { endpoint_url: '', models: [], default_model: '', timeout_ms: 30000 }, external: { endpoint_url: '', models: [], default_model: '', timeout_ms: 30000 } }, external_allowed: false, fallback: true, features: { draft_text: false, summarize: false, nl_search: false, data_quality: false, doc_reading: false, ask: false, ask_memory: false, semantic_index: false }, per_user_daily: 30, global_daily: 2000, keep_text: false, redact: [], retention_days: 365 };
-const ASK_ON = '{\"enabled\":true,\"tier\":\"deterministic\",\"audit_all\":true,\"confirm_query\":true,\"max_question_chars\":2000,\"daily_questions_per_user\":0,\"require_citations\":true,\"answer_language\":\"auto\"}';
+const ASK_ON = '{"enabled":true,"tier":"deterministic","audit_all":true,"confirm_query":true,"max_question_chars":2000,"daily_questions_per_user":0,"require_citations":true,"answer_language":"auto"}';
 const MISSING = '00000000-0000-4000-8000-000000000000';
 
 interface Row { id: string }
@@ -152,8 +152,11 @@ describe('POST /ai/ask', () => {
     const noRight = await ask(viewer, { question: 'Anything?', records: [{ kind: 'company', id: f.company.id }] });
     expect(noRight.status).toBe(403);
     const bad = await ask(aiUser, { question: '' });
+    expect(bad.status).toBe(422);
+  });
 });
 
+describe('the one Ask answer path (union with the memory carrier)', () => {
 describe('the one Ask answer path (union with the memory/semantic carrier)', () => {
   it('availability answers 200 and matches the Ask module presence (no 503 entry is ever shown)', async () => {
     const r = await aiUser.api.call('get', '/ai/ask/availability');

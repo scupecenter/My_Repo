@@ -157,7 +157,12 @@ jobs:
       # the tests that post after a run meet 503 instead of their expected status.
       # The real error of a failing migration is hidden when global-setup throws (vitest prints "No test files found" and a
       # source-map TypeError instead). Apply every migration to an empty database first so the failing file and line print here.
-      - name: Migrations apply on an empty database
+      # Fresh gate (official lexicographic order, decided 2026-12-14): every
+      # migration in LC_ALL=C name order, then app_grants.sql, on an empty
+      # database. A migration that only works on an already-built database,
+      # or that references an object a later-sorting migration creates
+      # without a guard, fails here before merge.
+      - name: Migrations apply on an empty database (lexicographic order, fresh gate)
         env:
           PGPASSWORD: ${{ env.CI_PG_SUPERUSER_PASSWORD }}
         run: |
@@ -166,6 +171,7 @@ jobs:
             f="pmis/apps/api/prisma/migrations/$d/migration.sql"; [ -f "$f" ] || continue
             psql -h 127.0.0.1 -U postgres -d mig_probe -q -1 -v ON_ERROR_STOP=1 -f "$f" >/dev/null || { echo "::error::migration $d failed"; exit 1; }
           done
+          psql -h 127.0.0.1 -U postgres -d mig_probe -q -1 -v ON_ERROR_STOP=1 -f pmis/db/sql/app_grants.sql >/dev/null || { echo "::error::app_grants.sql failed on the fresh database"; exit 1; }
       - name: Test (suite, dashboard-perf and data-reset excluded)
         working-directory: pmis/apps/api
         env:
@@ -316,6 +322,8 @@ jobs:
         run: node tools/checks/check-dead-web-exports.mjs
       - name: Migration mirrors (number and bytes, migrations 1291 and up)
         run: bash pmis/tools/checks/check-mirrors.sh
+      - name: Migration reservations (one number one owner, canonical PMO settings)
+        run: node pmis/tools/checks/check-migration-reservations.mjs
 
   installer:
     name: Installer scripts (syntax and shellcheck)
@@ -356,6 +364,15 @@ jobs:
       - name: Register read-visibility report (report only)
         working-directory: pmis
         run: node tools/check-register-visibility.mjs
+
+      # The generator itself lands with #848; until then this step is a no-op
+      # and it arms itself once pmis/tools/docs/gen-docs.py exists.
+      - name: Generated ERD and API docs are up to date
+        if: hashFiles('pmis/tools/docs/gen-docs.py') != ''
+        working-directory: pmis
+        run: |
+          python3 -m pip install --quiet pyyaml
+          python3 tools/docs/gen-docs.py --check
 
       - name: File backup copies the integrity anchors (fake restic)
         working-directory: pmis

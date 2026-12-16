@@ -307,7 +307,7 @@ describe('notification policy', () => {
     expect((await new Api(app).raw('get', '/settings/notification-policy')).status).toBe(401);
     const cat = await delegateReg.api.call('get', '/settings/notification-policy/catalogue');
     expect(cat.status).toBe(200);                                                               // reading: a delegate of any region
-    expect(cat.body.items).toHaveLength(31); // main 30 (incl. pmo_allocation_decided 9669) + wbs_assignment (9921)
+    expect(cat.body.items).toHaveLength(44); // main 31 (incl. wbs_assignment 9921) + four catalogue types (12225) + pmo_rollout_plan (9799) + eight sales types (9966-9968)
     expect(cat.body.items.find((t: any) => t.code === 'wbs_assignment')).toMatchObject({ category: 'tasks', mandatory: false });
     const sec = cat.body.items.filter((t: any) => t.category === 'security');
     expect(sec.every((t: any) => t.mandatory && t.system_admins_only && t.default_channels.email && t.immediate)).toBe(true);
@@ -319,7 +319,7 @@ describe('notification policy', () => {
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({ enabled: true, timezone: 'Africa/Tripoli', digest_hour: 8, work_days_follow_calendar: true, work_days: [0, 1, 2, 3, 4],
       thresholds: { approval_remind_hours: 48, approval_escalate_days: 5, sla_warning_days_before_max: 2, rate_cap_per_hour: 50, retention_days: 180 } });
-    expect(res.body.matrix).toHaveLength(31); // main 30 + wbs_assignment (9921)
+    expect(res.body.matrix).toHaveLength(44); // main 31 + four catalogue types (12225) + pmo_rollout_plan (9799) + eight sales types (9966-9968)
     expect(res.body.columns.map((c: any) => c.id)).toContain(await sa());
     expect(row(res.body, 'audit_integrity_failure').cells).toEqual([{ kind: 'group', id: await sa(), on: true }]);   // System Admins only
     expect(etag(res)).toBe(`"${res.body.version}"`);
@@ -330,11 +330,11 @@ describe('notification policy', () => {
     const b: any = bodyOf(p, 'Unknown keys', { colour: 'red' });
     b.thresholds.reminder_minutes = 5;
     b.matrix[0].priority = 'high';
-    b.matrix[0].channels.sms = true;
+    b.matrix[0].channels.fax = true;   // sms is a known matrix channel now (9623)
     b.matrix[0].cells[0].weight = 1;
     const res = await put(admin, b, etag(await get(admin)));
     expect(res.status).toBe(422);
-    expect(codes(res).sort()).toEqual(['/colour:unknown_key', '/matrix/0/cells/0/weight:unknown_key', '/matrix/0/channels/sms:unknown_key', '/matrix/0/priority:unknown_key',
+    expect(codes(res).sort()).toEqual(['/colour:unknown_key', '/matrix/0/cells/0/weight:unknown_key', '/matrix/0/channels/fax:unknown_key', '/matrix/0/priority:unknown_key',
       '/thresholds/reminder_minutes:unknown_key']);
   });
 
@@ -374,8 +374,8 @@ describe('notification policy', () => {
     const res = await put(delegateAll, b, etag(cur));
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({ digest_hour: 8, version: cur.body.version + 1, updated_by: { id: delegateAll.user.id } });
-    expect(row(res.body, 'task_rejected').channels).toEqual({ in_app: true, email: true });
-    expect(row(res.body, 'sla_near_max').channels).toEqual({ in_app: true, email: false });   // catalogue default
+    expect(row(res.body, 'task_rejected').channels).toEqual({ in_app: true, email: true, sms: false, whatsapp: false, telegram: false, chat: false, web_push: false, webhook: false });
+    expect(row(res.body, 'sla_near_max').channels).toEqual({ in_app: true, email: false, sms: false, whatsapp: false, telegram: false, chat: false, web_push: false, webhook: false });   // catalogue default
     const rows = await audit('notification_policy_update');
     expect(rows).toHaveLength(1);
     expect(row(rows[0]!.before, 'task_rejected').channels.email).toBe(false);

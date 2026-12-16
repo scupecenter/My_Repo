@@ -2,7 +2,7 @@ import { CallHandler, ExecutionContext, Injectable, NestInterceptor } from '@nes
 import { Observable, from, lastValueFrom } from 'rxjs';
 import type { Request, Response } from 'express';
 import { ApiPerfService } from './api-perf.service';
-import { PerfBudgetError } from './api-perf';
+import { PerfBudgetError } from '../common/api-perf';
 import { ProblemException } from '../common/problem';
 
 /**

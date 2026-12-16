@@ -2,6 +2,7 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { api, ApiError } from './client';
 import type { Meeting, MeetingFeatures, MeetingFeaturesState, MeetingSummary, Page, PresenceEntry } from './types';
+import type { SiteMeetingSummary, SiteMeetingView } from '../../../../packages/contracts/src/shared/meetings.types';
 
 export type MeetingUpsert = {
   title: string; body?: string; site_id?: string | null; starts_at: string; ends_at: string;
@@ -14,9 +15,8 @@ const refreshMeetings = (qc: QueryClient) => { void qc.invalidateQueries({ query
 
 export const useMeetingsFeatures = (enabled = true) => useQuery({ queryKey: ['meetings-features'], enabled, queryFn: () => api.get<MeetingFeatures>('/meetings/features') });
 
-/** 2121: the site-level minutes list for the Site page (any site viewer; every read is audited server-side). */
-export interface SiteMeetingSummary { id: string; title: string; starts_at: string; ends_at: string; status: string; has_minutes: boolean; minutes_at: string | null; mine: boolean }
-export interface SiteMeetingView { id: string; title: string; body: string; site_id: string | null; starts_at: string; ends_at: string; status: string; minutes: string | null; minutes_at: string | null; minutes_by: { id: string; name: string } | null }
+/** 2121: site-level minutes shapes, one owner in the API service (jscpd wave 3). */
+export type { SiteMeetingSummary, SiteMeetingView };
 export const useSiteMinutes = (siteId: string, enabled = true) =>
   useQuery({ queryKey: ['site-minutes', siteId], enabled, queryFn: () => api.get<{ items: SiteMeetingSummary[] }>(`/meetings/site/${siteId}/minutes`) });
 export const useSiteMeetingView = (id: string | null) =>
@@ -30,13 +30,6 @@ export const useMeeting = (id: string | undefined) => useQuery({ queryKey: ['mee
 export function useCreateMeeting() {
   const qc = useQueryClient();
   return useMutation<Meeting, ApiError, MeetingCreate>({ mutationFn: (body) => api.post('/meetings', { body }), onSettled: () => refreshMeetings(qc) });
-}
-
-export function useUpdateMeeting(id: string) {
-  const qc = useQueryClient();
-  return useMutation<Meeting, ApiError, { version: number; body: MeetingUpsert }>({
-    mutationFn: ({ version, body }) => api.patch(`/meetings/${id}`, { version, body }), onSettled: () => refreshMeetings(qc),
-  });
 }
 
 export function useCancelMeeting(id: string) {
@@ -72,7 +65,7 @@ export function useLinkDecisionTask() {
 export const useSetMyPresence = () => useMutation<void, ApiError, PresenceInput>({ mutationFn: (body) => api.put<void>('/me/presence', { body }) });
 
 export const usePresenceOf = (ids: string[]) =>
-  useQuery({ queryKey: ['presence', ids.slice().sort().join(',')], enabled: ids.length > 0, staleTime: 30_000, queryFn: () => api.get<Record<string, PresenceEntry>>('/meetings/presence', { query: { users: ids.join(',') } }) });
+  useQuery({ queryKey: ['presence', ids.slice().sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)).join(',')], enabled: ids.length > 0, staleTime: 30_000, queryFn: () => api.get<Record<string, PresenceEntry>>('/meetings/presence', { query: { users: ids.join(',') } }) });
 
 // Settings > Connect > Meetings.
 export const useMeetingsSettings = (enabled = true) => useQuery({ queryKey: ['meetings-settings'], enabled, queryFn: () => api.get<MeetingFeaturesState>('/settings/meetings-features'), staleTime: 30_000 });

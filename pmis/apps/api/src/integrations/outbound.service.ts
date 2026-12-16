@@ -8,14 +8,14 @@ import type { Readable } from "node:stream";
 import { createBrotliDecompress, createGunzip, createInflate } from "node:zlib";
 import { AccessService } from "../access/access.service";
 import type { AuthContext } from "../auth/auth.types";
-import { decryptSecret, encryptSecret, parseEncKey } from "../auth/totp";
+import { decryptSecret, encryptSecret, parseEncKey } from "../common/totp";
 import { parseIfMatch } from "../common/etag";
 import { problems } from "../common/problem";
 import { parse, uuidSchema } from "../common/zod";
 import { APP_CONFIG, AppConfig } from "../config/config";
 import { DbService } from "../db/db.service";
-import { applyContext, jobContext } from "../logs/context";
-import { JobRunsService } from "../logs/job-runs.service";
+import { applyContext, jobContext } from "../common/context";
+import { JobRunsService } from "../jobs/job-runs.service";
 import { gated } from "../jobs/job-gate";
 import { AdapterRegistry, createAdapters, CUSTOM_KEY, registerAdaptersIntoCenter } from "./channels";
 import { classify, recipientOk, renderMessage, type MessengerChannelKey } from "../notifications/channel-registry";
@@ -75,7 +75,7 @@ function parseIpv6(addr: string): number[] | null {
     const out: number[] = [];
     for (const g of part.split(":")) {
       if (!/^[0-9a-f]{1,4}$/.test(g)) return null;
-      out.push(parseInt(g, 16));
+      out.push(Number.parseInt(g, 16));
     }
     return out;
   };

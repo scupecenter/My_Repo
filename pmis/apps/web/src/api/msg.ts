@@ -3,14 +3,9 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClie
 import { api, ApiError, downloadFile, viewFile } from './client';
 import { usePollMs } from './uiFeatures';
 import { useEffect, useRef } from 'react';
-import type {
-  AnnouncementDetail, AnnouncementInput, AnnouncementResponse, AnnouncementSummary, ChannelFeatures, ChannelFeaturesState, Department, DepartmentInput, MessageAttachment, MessageContacts, MessageItem, MessageLinkInput, ChannelThreadRootList, ConnectChannelThreads, ConnectChannelThreadsState, ConnectPins, ConnectPinsState, ConnectAdvanced, ConnectAdvancedState, ConnectSearch, ConnectSearchState, ConnectDrafts, ConnectDraftsState, ConnectExternalChannels, ConnectExternalChannelsState, ExternalChannelGuests, ExternalAcceptResult, ConnectLinkPreviews, ConnectLinkPreviewsState, ConnectPresence, ConnectPresenceState, PresenceRef, MessageSearchPage, MessageThread, MessageThreadSummary,
-  MessagingFeatures, MessagingFeaturesState, MessagingReactions, MessagingReactionsState, Page, PendingAnnouncement, UserDetail, UserRef,
-} from './types';
+import type { AnnouncementDetail, AnnouncementInput, AnnouncementResponse, AnnouncementSummary, ChannelFeatures, ChannelFeaturesState, Department, DepartmentInput, MessageAttachment, MessageContacts, MessageLinkInput, ChannelThreadRootList, ConnectChannelThreads, ConnectChannelThreadsState, ConnectPins, ConnectPinsState, ConnectAdvanced, ConnectAdvancedState, ConnectSearch, ConnectSearchState, ConnectDrafts, ConnectDraftsState, ConnectExternalChannels, ConnectExternalChannelsState, ExternalChannelGuests, ExternalAcceptResult, ConnectLinkPreviews, ConnectLinkPreviewsState, ConnectPresence, ConnectPresenceState, PresenceRef, MessageSearchPage, MessageThread, MessageThreadSummary, MessagingFeatures, MessagingFeaturesState, MessagingReactions, MessagingReactionsState, Page, PendingAnnouncement, TaskProposal, UserDetail, UserRef } from './types';
 
 const LIVE = { 'X-Sham-Live': '1' };
-/** Fallback of the menu polling interval (the setting ui.features polling.menu_seconds, 0.15.849). Timer-driven polls never count as user activity. */
-export const POLL_MS = 60_000;
 type Snap = { rollback: () => void };
 
 // ------------------------------------------------------------------ messages
@@ -579,8 +574,6 @@ export function useSetOrg(userId: string) {
   });
 }
 
-export type { MessageItem };
-
 /** 0161: the admin edits the display name and the employee number of a user (`PATCH /users/{id}`; step-up by the client). E-mail and phone stay on the verified request flow. */
 export function useSetIdentity(user: UserDetail) {
   const qc = useQueryClient();
@@ -612,6 +605,34 @@ export function useSetConnectAdvancedSettings() {
     onSettled: () => { void qc.invalidateQueries({ queryKey: ['connect-advanced-settings'] }); },
   });
 }
+
+// ------------------------------------------------------------------ MSG-1 GAP-3 (2895): propose a task from a message
+export const useTaskProposals = (threadId: string, enabled = true) =>
+  useQuery({ queryKey: ['task-proposals', threadId], enabled, queryFn: () => api.get<TaskProposal[]>(`/messages/threads/${threadId}/task-proposals`) });
+
+export const useProposeTask = (threadId: string) => {
+  const qc = useQueryClient();
+  return useMutation<TaskProposal, ApiError, { id: string; title?: string }>({
+    mutationFn: (b) => api.post<TaskProposal>(`/messages/actions/${b.id}/task-proposals`, { body: { title: b.title } }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['task-proposals', threadId] }); },
+  });
+};
+
+export const useWithdrawTaskProposal = (threadId: string) => {
+  const qc = useQueryClient();
+  return useMutation<void, ApiError, string>({
+    mutationFn: (id) => api.post<void>(`/messages/task-proposals/${id}/withdraw`),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['task-proposals', threadId] }); },
+  });
+};
+
+export const useLinkTaskProposal = (threadId: string) => {
+  const qc = useQueryClient();
+  return useMutation<void, ApiError, { id: string; task_id: string }>({
+    mutationFn: (b) => api.post<void>(`/messages/task-proposals/${b.id}/link-task`, { body: { task_id: b.task_id } }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['task-proposals', threadId] }); },
+  });
+};
 
 /**
  * Connect advanced operational doors (PLATREV-20261213-12/13/15/16/18/19):

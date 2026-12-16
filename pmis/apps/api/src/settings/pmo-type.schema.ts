@@ -5,7 +5,7 @@ const band = z.number().min(0).max(1_000_000_000_000);
 const approver = z.enum(["programme_manager", "pmo", "portfolio_board"]);
 
 /** Governance limits (arch P5): delegation bands, exception tolerances, risk appetite/reserve. All OFF by default. */
-export const pmoGovernanceLimitsSchema = z
+const pmoGovernanceLimitsSchema = z
   .object({
     version: z.number().int().min(0).optional(),
     enabled: z.boolean(),

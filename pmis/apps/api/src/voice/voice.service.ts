@@ -2,10 +2,10 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
-import { mapDbError } from '../common/db-errors';
 import { ProblemException } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
+import { DoorService } from '../platform/db-door';
 import { StorageService, newObjectKey } from '../documents/storage.service';
 import { sniffAudio } from './voice-sniff';
 import { APPROVED_VOICES, clampSpeechRate, generatedSpeechLabel, voiceUseGate } from './approved-voices';
@@ -38,20 +38,9 @@ const reasonSchema = z.object({ reason: z.string().min(3).max(500) }).strict();
 
 /** Voice notes (migration 2520, contract 0.15.2520). The database decides every rule (setting, region, right, size, length); this carries the call and the audio. */
 @Injectable()
-export class VoiceService {
-  constructor(private readonly db: DbService, private readonly storage: StorageService) {}
-
-  private async run<T>(sql: Prisma.Sql): Promise<T> {
-    try {
-      const rows = await this.db.tx.$queryRaw<{ r: T }[]>(sql);
-      return rows[0]?.r as T;
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : '';
-      if (/precondition_failed/.test(msg)) throw new ProblemException(412, 'precondition_failed', { detail: 'The settings changed since you read them. Reload and try again.' });
-      const p = mapDbError(e);
-      if (p) throw p;
-      throw e;
-    }
+export class VoiceService extends DoorService {
+  constructor(db: DbService, private readonly storage: StorageService) {
+    super(db, { preconditionDetail: 'The settings changed since you read them. Reload and try again.' });
   }
 
   /** AI-14.06: the config carries the approved system-voice catalogue only (no cloning), the

@@ -3,7 +3,7 @@ import { Button } from './Button';
 /** Adapted Primer foundation: pagination. Page numbers with a window around the current
  *  page and ellipses; previous/next labels come from the caller (i18n). Choosing a page
  *  only reports to the caller; the caller keeps owning the data. */
-export interface PaginationProps {
+interface PaginationProps {
   label: string;
   page: number;
   pageCount: number;

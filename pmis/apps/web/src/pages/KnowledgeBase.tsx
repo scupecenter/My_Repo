@@ -24,7 +24,7 @@ const fmtSize = (n: number) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` 
 interface Form { slug: string; category: string; route: string; sort: string; roles: string[]; title_en: string; title_ar: string; summary_en: string; summary_ar: string; body_en: string; body_ar: string }
 const emptyForm: Form = { slug: '', category: 'general', route: '', sort: '0', roles: [], title_en: '', title_ar: '', summary_en: '', summary_ar: '', body_en: '', body_ar: '' };
 const formOf = (a: KbArticle): Form => ({ slug: a.slug, category: a.category, route: a.route ?? '', sort: String(a.sort), roles: [...a.roles], title_en: a.title_en, title_ar: a.title_ar ?? '', summary_en: a.summary_en ?? '', summary_ar: a.summary_ar ?? '', body_en: a.body_en, body_ar: a.body_ar ?? '' });
-const slugOf = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80);
+const slugOf = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').split('-').filter(Boolean).join('-').slice(0, 80);
 
 /** The editor of one page: titles, summary and body in English and Arabic (with a preview), the screen it explains, the audience roles. */
 function Editor({ article, onClose, onSaved }: { article: KbArticle | null; onClose: () => void; onSaved: (a: KbArticle) => void }) {

@@ -58,12 +58,14 @@ const DEFS: Def[] = [
   ['retention_reduced', 'security', 'Retention reduced', 'تقليص مدة الاحتفاظ', true, true],
   ['due_date', 'sla', 'Due date approaching', 'اقتراب موعد استحقاق', false, false], ['due_date_overdue', 'sla', 'Due date overdue', 'تجاوز موعد الاستحقاق', false, false],
   ['due_date_escalation', 'sla', 'Due date overdue escalation', 'تصعيد تجاوز موعد الاستحقاق', false, false],
+  ['expiry_radar', 'registers', 'Expiry radar', 'رادار انتهاء الصلاحية', false, false], ['daily_digest', 'system', 'Daily digest', 'الملخص اليومي', false, false],
+  ['weekly_digest', 'system', 'Weekly digest', 'الملخص الأسبوعي', false, false], ['approval_digest', 'approvals', 'Approval digest', 'ملخص الاعتمادات', false, false],
 ];
 export const CATALOGUE: NotificationTypeDef[] = DEFS.map(([code, category, label_en, label_ar, mandatory, admins]) => ({
   code, category, label_en, label_ar, kind: 'system', default_recipients: [admins ? 'system_admins' : 'holder'], eligible_roles: admins ? [] : 'all', system_admins_only: admins, mandatory: mandatory || category === 'security', immediate: mandatory,
-  default_channels: { in_app: true, email: mandatory || category === 'approvals' },
+  default_channels: { in_app: true, email: mandatory || category === 'approvals', sms: false, whatsapp: false, telegram: false, web_push: false, webhook: false, chat: false },
 }));
-export const COLUMNS = [
+const COLUMNS = [
   { kind: 'role' as const, id: '91000000-0000-4000-8000-000000000001', name: 'Project Manager' }, { kind: 'role' as const, id: '91000000-0000-4000-8000-000000000002', name: 'CW Team Lead' },
   { kind: 'group' as const, id: '92000000-0000-4000-8000-000000000001', name: 'System Admins' },
 ];
@@ -171,7 +173,6 @@ export function initCfg() {
     weightSets: initWeights(),
   };
 }
-export type CfgDb = ReturnType<typeof initCfg>;
 
 // ---- workflow catalogue for the SLA start-event picker (milestones, gates, tasks of the version in force)
 const MS: [string, string, string][] = [

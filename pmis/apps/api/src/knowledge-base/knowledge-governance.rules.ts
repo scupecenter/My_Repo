@@ -51,7 +51,7 @@ export interface GovernedSource {
   status?: string | null;
 }
 
-export type GovernanceStatus = "fresh" | "stale" | "expiring" | "expired" | "conflicted" | "unapproved" | "no_owner" | "revoked" | "review_due" | "unpublished";
+type GovernanceStatus = "fresh" | "stale" | "expiring" | "expired" | "conflicted" | "unapproved" | "no_owner" | "revoked" | "review_due" | "unpublished";
 
 export interface GovernanceVerdict {
   id: string;

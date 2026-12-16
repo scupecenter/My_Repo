@@ -13,7 +13,7 @@ export type MigrationsWord = 'ok' | 'behind' | 'unmanaged';
 export type PdfWord = 'ok' | 'missing';
 
 /** The binaries the PDF engine looks for, in order (the same list the Report Center uses). */
-export const PDF_CHROMIUM_CANDIDATES = ['/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable'];
+const PDF_CHROMIUM_CANDIDATES = ['/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable'];
 
 /** Fallback only: the admin setting storage_timeout_ms (9373) governs; this is its default. */
 const S3_TIMEOUT_MS = 3000;
