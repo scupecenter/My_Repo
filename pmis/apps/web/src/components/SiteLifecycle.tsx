@@ -4,7 +4,7 @@ import { StateChip } from '@/components/TableKit';
 
 /** The lifecycle status chip and the per-site document lifecycle, shared by the Library archive page and a site's Documents tab. Owned in components so components never import from pages; the archive page re-exports them. */
 /** The colour of a lifecycle status (green is kept for "approved", the completed state). */
-export const STATUS_TONE: Record<LibraryDocStatus, string> = {
+const STATUS_TONE: Record<LibraryDocStatus, string> = {
   due: 'bg-waitBg text-waitInk', generated: 'bg-openBg text-openInk', signed_uploaded: 'bg-accentSoft text-accentText', in_review: 'bg-openBg text-openInk',
   approved: 'bg-doneBg text-doneInk', rejected: 'bg-lateBg text-lateInk', superseded: 'bg-lockBg text-lockInk',
 };

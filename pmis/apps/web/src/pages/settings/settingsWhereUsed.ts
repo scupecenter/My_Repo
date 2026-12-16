@@ -185,25 +185,3 @@ export const WHERE_USED: Readonly<Record<string, WhereUsed>> = {
   'client-setup/footer': { en: 'The standard system footer: fixed footer notice with the current year, legal and support links, built-in pages, and where it shows.', ar: 'تذييل النظام القياسي: إشعار التذييل الثابت مع السنة الحالية وروابط قانونية ودعم وصفحات مدمجة ومواضع الظهور.' },
 };
 
-/** One generated where-used row of GET /settings/engine/where-used (9640). */
-interface RegistryWhereUsedRow {
-  key: string;
-  group: string;
-  section: string | null;
-  screen: string | null;
-  consumers: { surface: string; route: string | null; en: string | null; ar: string | null }[];
-}
-
-/** Build the section where-used map from the registry-generated rows, overriding the static seed per section. */
-export function whereUsedFromRegistry(rows: readonly RegistryWhereUsedRow[]): Readonly<Record<string, WhereUsed>> {
-  const out: Record<string, WhereUsed> = { ...WHERE_USED };
-  for (const row of rows) {
-    if (!row.section) continue;
-    const en = row.consumers.map((c) => c.en).filter(Boolean).join(' ');
-    const ar = row.consumers.map((c) => c.ar).filter(Boolean).join(' ');
-    if (!en && !ar) continue;
-    const to = row.consumers.find((c) => c.route)?.route ?? undefined;
-    out[row.section] = { en: en || out[row.section]?.en || '', ar: ar || out[row.section]?.ar || '', ...(to ? { to } : {}) };
-  }
-  return out;
-}

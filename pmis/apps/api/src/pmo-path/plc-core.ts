@@ -41,7 +41,7 @@ function fail(message: string): never {
 /* ------------------------------------------------------------------ */
 
 /** Hierarchy, highest first. A lower level never loosens a locked higher one. */
-export const PLC_SETTING_LEVELS = [
+const PLC_SETTING_LEVELS = [
   'system',
   'organisation',
   'portfolio',
@@ -51,7 +51,7 @@ export const PLC_SETTING_LEVELS = [
   'wbs_package',
   'record_type',
 ] as const;
-export type PlcSettingLevel = (typeof PLC_SETTING_LEVELS)[number];
+type PlcSettingLevel = (typeof PLC_SETTING_LEVELS)[number];
 
 /**
  * How a category combines levels:
@@ -65,7 +65,7 @@ export type PlcSettingLevel = (typeof PLC_SETTING_LEVELS)[number];
  * - system_only: numbering/identity, no lower override at all;
  * - strictest: the strictest masking wins on every surface.
  */
-export type PlcPrecedenceMode =
+type PlcPrecedenceMode =
   | 'most_specific'
   | 'any_mandatory'
   | 'narrowest'
@@ -74,7 +74,7 @@ export type PlcPrecedenceMode =
   | 'system_only'
   | 'strictest';
 
-export const PLC_SETTING_CATEGORIES: Record<string, PlcPrecedenceMode> = {
+const PLC_SETTING_CATEGORIES: Record<string, PlcPrecedenceMode> = {
   plc_activation_and_default_template: 'most_specific',
   stage_gate_milestone_mandatory: 'any_mandatory',
   overlap_repeat_skip: 'most_specific',

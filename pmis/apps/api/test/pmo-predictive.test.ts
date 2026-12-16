@@ -30,19 +30,19 @@ describe("predictive warning, health and control tower (11721)", () => {
     const calls: Array<{ text: string; values: unknown[] }> = [];
     const today = new Date().toISOString().slice(0, 10);
     const svc = new PmoPredictiveService(
-      { tx: { $queryRaw: async (sql: { strings: string[]; values: unknown[] }) => {
+      { rawDoorResult: async (sql: { strings: string[]; values: unknown[] }) => {
           const text = sql.strings.join("?"); calls.push({ text, values: sql.values });
-          if (text.includes("pmo_predictive_settings_json")) return [{ j: { settings: { enabled: true, forecast_weeks: 4,
+          if (text.includes("pmo_predictive_settings_json")) return { settings: { enabled: true, forecast_weeks: 4,
             warn_slope_pct: 5, critical_slope_pct: 15,
-            health_weights: { spi: 30, risk_exposure: 25, overdue_responses: 20, exceptions: 15, freshness: 10 } }, version: 1 } }];
-          if (text.includes("pmo_risk_exposure_trend")) return [{ j: { items: [
+            health_weights: { spi: 30, risk_exposure: 25, overdue_responses: 20, exceptions: 15, freshness: 10 } }, version: 1 };
+          if (text.includes("pmo_risk_exposure_trend")) return { items: [
             { week_start: "w1", exposure: 100, snapshot_date: today }, { week_start: "w2", exposure: null, snapshot_date: null },
-            { week_start: "w3", exposure: 120, snapshot_date: today }] } }];
-          if (text.includes("pmo_risk_aggregation")) return [{ j: { portfolio: { open_total: 10, by_band: { critical: 1 } },
-            responses: { open_total: 4, overdue_total: 1 } } }];
-          if (text.includes("pmo_control_tower_json")) return [{ j: [] }];
+            { week_start: "w3", exposure: 120, snapshot_date: today }] };
+          if (text.includes("pmo_risk_aggregation")) return { portfolio: { open_total: 10, by_band: { critical: 1 } },
+            responses: { open_total: 4, overdue_total: 1 } };
+          if (text.includes("pmo_control_tower_json")) return [];
           throw new Error(text);
-        } } } as never,
+        } } as never,
       { requireModuleView: async () => undefined, requireAdmin: async () => undefined,
         isAdmin: async () => false, regions: async () => [7] } as never);
     const r = await svc.predictive({ user: { id: "x" } } as never);
@@ -63,14 +63,14 @@ describe("predictive warning, health and control tower (11721)", () => {
   it("gives a caller with no risks regions an empty tower scope and no health index", async () => {
     const calls: Array<{ text: string; values: unknown[] }> = [];
     const svc = new PmoPredictiveService(
-      { tx: { $queryRaw: async (sql: { strings: string[]; values: unknown[] }) => {
+      { rawDoorResult: async (sql: { strings: string[]; values: unknown[] }) => {
           const text = sql.strings.join("?"); calls.push({ text, values: sql.values });
-          if (text.includes("pmo_predictive_settings_json")) return [{ j: { settings: { enabled: true, forecast_weeks: 4,
-            health_weights: { spi: 30, risk_exposure: 25, overdue_responses: 20, exceptions: 15, freshness: 10 } }, version: 1 } }];
-          if (text.includes("pmo_control_tower_json")) return [{ j: [] }];
-          if (text.includes("app_actor_region_filter")) return [{ j: false }];
+          if (text.includes("pmo_predictive_settings_json")) return { settings: { enabled: true, forecast_weeks: 4,
+            health_weights: { spi: 30, risk_exposure: 25, overdue_responses: 20, exceptions: 15, freshness: 10 } }, version: 1 };
+          if (text.includes("pmo_control_tower_json")) return [];
+          if (text.includes("app_actor_region_filter")) return false;
           throw new Error(text);
-        } } } as never,
+        } } as never,
       { requireModuleView: async () => undefined, requireAdmin: async () => undefined,
         isAdmin: async () => false, regions: async () => [] } as never);
     const r = await svc.predictive({ user: { id: "x" } } as never);
@@ -82,16 +82,16 @@ describe("predictive warning, health and control tower (11721)", () => {
     const run = async (globalAdmin: boolean) => {
       const calls: Array<{ text: string; values: unknown[] }> = [];
       const svc = new PmoPredictiveService(
-        { tx: { $queryRaw: async (sql: { strings: string[]; values: unknown[] }) => {
+        { rawDoorResult: async (sql: { strings: string[]; values: unknown[] }) => {
             const text = sql.strings.join("?"); calls.push({ text, values: sql.values });
-            if (text.includes("pmo_predictive_settings_json")) return [{ j: { settings: { enabled: true, forecast_weeks: 4,
-              health_weights: { spi: 30, risk_exposure: 25, overdue_responses: 20, exceptions: 15, freshness: 10 } }, version: 1 } }];
-            if (text.includes("pmo_control_tower_json")) return [{ j: [{ id: "1", owner: "o", status: "open",
+            if (text.includes("pmo_predictive_settings_json")) return { settings: { enabled: true, forecast_weeks: 4,
+              health_weights: { spi: 30, risk_exposure: 25, overdue_responses: 20, exceptions: 15, freshness: 10 } }, version: 1 };
+            if (text.includes("pmo_control_tower_json")) return [{ id: "1", owner: "o", status: "open",
               severity: "high", created_at: new Date().toISOString(), acknowledged_at: null,
-              escalation_level: 0, sla_due_at: null }] }];
-            if (text.includes("app_actor_region_filter")) return [{ j: globalAdmin }];
+              escalation_level: 0, sla_due_at: null }];
+            if (text.includes("app_actor_region_filter")) return globalAdmin;
             throw new Error(text);
-          } } } as never,
+          } } as never,
         { requireModuleView: async () => undefined, requireAdmin: async () => undefined,
           isAdmin: async () => true, regions: async () => [] } as never);
       const r = await svc.predictive({ user: { id: "x" } } as never);
@@ -130,17 +130,17 @@ describe("predictive warning, health and control tower (11721)", () => {
   });
   it("tower() applies the stored control_tower settings end to end", async () => {
     const svc = new PmoPredictiveService(
-      { tx: { $queryRaw: async (sql: { strings: string[] }) => {
+      { rawDoorResult: async (sql: { strings: string[] }) => {
           const text = sql.strings.join("?");
-          if (text.includes("pmo_predictive_settings_json")) return [{ j: { settings: { enabled: true,
+          if (text.includes("pmo_predictive_settings_json")) return { settings: { enabled: true,
             forecast_weeks: 4, health_weights: { spi: 30, risk_exposure: 25, overdue_responses: 20, exceptions: 15, freshness: 10 },
             control_tower: { ack_sla_hours: 1, escalation_sla_hours: 2, max_escalation_level: 1,
-              notify_channels: ["whatsapp"] } }, version: 1 } }];
-          if (text.includes("pmo_control_tower_json")) return [{ j: [{ id: "1", owner: "o", status: "open",
+              notify_channels: ["whatsapp"] } }, version: 1 };
+          if (text.includes("pmo_control_tower_json")) return [{ id: "1", owner: "o", status: "open",
             severity: "high", created_at: new Date(Date.now() - 3 * 3_600_000).toISOString(),
-            acknowledged_at: null, escalation_level: 0, sla_due_at: null }] }];
+            acknowledged_at: null, escalation_level: 0, sla_due_at: null }];
           throw new Error(text);
-        } } } as never,
+        } } as never,
       { requireModuleView: async () => undefined, requireAdmin: async () => undefined,
         regions: async () => null } as never);
     const r = await svc.tower({ user: { id: "x" } } as never);
@@ -153,7 +153,7 @@ describe("predictive warning, health and control tower (11721)", () => {
   it("reading settings needs admin.settings view, never dashboard alone", async () => {
     const seen: string[] = [];
     const svc = new PmoPredictiveService(
-      { tx: { $queryRaw: async () => [{ j: { settings: { enabled: false }, version: 0 } }] } } as never,
+      { rawDoorResult: async () => ({ settings: { enabled: false }, version: 0 }) } as never,
       { requireModuleView: async (_a: unknown, module: string) => { seen.push(module); },
         requireAdmin: async () => undefined, regions: async () => null } as never);
     await svc.getSettings({ user: { id: "x" } } as never);
@@ -162,17 +162,17 @@ describe("predictive warning, health and control tower (11721)", () => {
   it("a manual escalation at the stored maximum is refused before the SQL door", async () => {
     const calls: string[] = [];
     const svc = new PmoPredictiveService(
-      { tx: { $queryRaw: async (sql: { strings: string[] }) => {
+      { rawDoorResult: async (sql: { strings: string[] }) => {
           const text = sql.strings.join("?"); calls.push(text);
-          if (text.includes("pmo_predictive_settings_json")) return [{ j: { settings: { enabled: true,
+          if (text.includes("pmo_predictive_settings_json")) return { settings: { enabled: true,
             forecast_weeks: 4, health_weights: { spi: 30, risk_exposure: 25, overdue_responses: 20, exceptions: 15, freshness: 10 },
             control_tower: { ack_sla_hours: 24, escalation_sla_hours: 72, max_escalation_level: 2,
-              notify_channels: ["in_app"] } }, version: 1 } }];
-          if (text.includes("pmo_control_tower_json")) return [{ j: [{ id: "11111111-1111-4111-8111-111111111111",
+              notify_channels: ["in_app"] } }, version: 1 };
+          if (text.includes("pmo_control_tower_json")) return [{ id: "11111111-1111-4111-8111-111111111111",
             owner: "o", status: "escalated", severity: "high", created_at: "2026-12-01T00:00:00Z",
-            acknowledged_at: null, escalation_level: 2, sla_due_at: null }] }];
+            acknowledged_at: null, escalation_level: 2, sla_due_at: null }];
           throw new Error(text);
-        } } } as never,
+        } } as never,
       { requireModuleView: async () => undefined, requireAdmin: async () => undefined,
         regions: async () => null } as never);
     await expect(svc.actException({ user: { id: "x" } } as never,
@@ -182,7 +182,7 @@ describe("predictive warning, health and control tower (11721)", () => {
   });
   it("stays off by default", async () => {
     const svc = new PmoPredictiveService(
-      { tx: { $queryRaw: async () => [{ j: { settings: { enabled: false }, version: 0 } }] } } as never,
+      { rawDoorResult: async () => ({ settings: { enabled: false }, version: 0 }) } as never,
       { requireModuleView: async () => undefined, requireAdmin: async () => undefined, regions: async () => null } as never);
     await expect(svc.tower({ user: { id: "x" } } as never)).rejects.toMatchObject({ status: 404 });
   });

@@ -6,7 +6,7 @@ import { trackRealJob } from './hybrid';
 import type { Job, UserPickerItem } from './types';
 import type { components } from './schema';
 
-export type AuditEntry = components['schemas']['AuditEntry'];
+type AuditEntry = components['schemas']['AuditEntry'];
 
 export type Via = 'manual' | 'template' | 'bulk' | 'api' | 'job';
 export const VIAS: Via[] = ['manual', 'template', 'bulk', 'api', 'job'];
@@ -46,7 +46,7 @@ export type LogFilter = {
 export const EMPTY_FILTER: LogFilter = { actor: null, site: null, region: '', entity_type: '', entity_id: '', action: '', field: '', from: '', to: '', via: '', ip: '', q: '' };
 
 /** Query parameters of one screen; empty values are dropped by the client. `kind` decides which of the filters the path knows. */
-export function filterQuery(f: LogFilter, kind: 'audit' | 'field') {
+function filterQuery(f: LogFilter, kind: 'audit' | 'field') {
   return {
     actor_id: f.actor?.id, site_id: f.site?.id, region_id: f.region, entity_type: f.entity_type, entity_id: f.entity_id,
     from: f.from ? `${f.from}T00:00:00Z` : '', to: f.to ? `${f.to}T23:59:59Z` : '', via: f.via, ip: f.ip,
@@ -82,7 +82,7 @@ export const useEntityChanges = (entityType: string, entityId: string | null | u
   });
 
 /** Starts a CSV export job and polls it; resolves with the downloaded file name. */
-export async function runExport(path: string, body: Record<string, unknown>) {
+async function runExport(path: string, body: Record<string, unknown>) {
   const job = await api.post<Job>(path, { idempotencyKey: crypto.randomUUID(), body });
   trackRealJob(job.id);
   for (let i = 0; i < 30; i++) {
@@ -179,7 +179,7 @@ export function useRetryMail() {
 }
 
 /** Polls every 2 s while a run of the list is still running. */
-export const INTEGRITY_POLL_MS = 2_000;
+const INTEGRITY_POLL_MS = 2_000;
 export const useIntegrityRuns = () =>
   useQuery({
     queryKey: ['integrity-runs'],

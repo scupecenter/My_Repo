@@ -262,6 +262,7 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.10030 (2026-12-12): M5-2, milestone weight, display only (spec migration 1962 renumbered to 10030, wave-0 block 10030-10039; migration 10030, mirror `db/sql/10030_milestone_weight.sql`). Additive. `stage_definitions` gains `counts_in_weight`, `weight_value` (0-100) and `weight_group`; new `PUT /workflow/versions/{version}/milestones/{milestone}/weight` (`admin_wf_milestone_weight`, draft only, weights.edit, step-up, If-Match, audited as `workflow_milestone_weight`) and `GET /workflow/versions/{version}/milestone-weights` (`wf_milestone_weight_items`). The version JSON lists each milestone's weight next to the sum of the weights of its counting tasks. Display only: the weight never enters progress math; PMO progress and EVM keep using task weights until the computational version lands (deferred to a later stage, see `docs/spec/milestone-weight-display-only.md`). The publish gate reads task weights alone. The draft cloner copies the weight columns.
     - 0.15.9649 (2026-12-11): PMO reports (migration 9649, mirror `db/sql/9649_pmo_reports.sql`). Additive. The metrics dictionary (8 seeded metrics, each with definition, formula, inputs and coverage ratio; a direct count matches its drill-down count), the portfolio aggregation over the shared report scope (region, as-of and row security applied before aggregation), three OData v4 datasets (`pmo_metrics`, `pmo_portfolio`, `pmo_report_runs`) over the BI feed gate and the `odata.datasets` allowlist seam, and scheduled reports (due schedules run when the owner opens them; an hourly unattended pass runs while the `pmo.reports` switch is on). New paths: `GET/PUT/DELETE /pmo-reports/metrics/{key}`, `GET /pmo-reports/metrics/{key}/value`, `GET /pmo-reports/metrics/{key}/drill`, `GET /pmo-reports/portfolio`, `GET/PUT /pmo-reports/settings`, `GET/PUT /pmo-reports/schedules`, `DELETE /pmo-reports/schedules/{id}`, `POST /pmo-reports/schedules/{id}/run`, `GET /pmo-reports/runs/{id}`. The three datasets are served by the existing BI OData door; no OData path is added here. New schemas PmoMetric, PmoMetricInputRef, PmoMetricInput, PmoDictionary, PmoMetricValue, PmoDrill, PmoPortfolio, PmoReportSettings, PmoReportSettingsInput, PmoReportSchedule, PmoReportScheduleInput, PmoReportRun. Report outputs only; no mail, no file, no export format. Spec `docs/specs/pmo-09-reports.md`. The dictionary and the full `pmo.reports` settings are administered at Settings > Data > PMO metrics; one value door (`pmo_metric_value_unified`) serves live-computable metrics live and stored-value metrics from the dictionary tables, naming `value_source` and answering unavailable as null with a reason; `PmoDictionary` gains `stored_items`, `source` and `value_door`, `PmoMetricValue` gains `value_source`, `status`, `unavailable_reason` and `ref_date`, and kind gains `derived`.
     - 0.15.8022 (2026-11-30): the rest of the default auto-fill rules (FINAL-S2; migration 8022, mirror `db/sql/8022_autofill_rule_seeds.sql`). Additive. The setting `registers.link_derive` (0.15.8020, first defaults in 0.15.8021) gains the remaining agreed rules, ON and editable in Settings: an extension booking starts with the engineer, the driver and the guard of the booking it continues (`car_dispatcher.parent_booking_id` -> `engineer_user_id`, `driver_user_id`, `guard_user_id`), a top-up advance starts with the custodian and the engineer of the advance it continues (`financial_advances.parent_advance_id` -> `custodian_user_id`, `engineer_user_id`), and an HLC record starts with the team of its order (`hlc.procurement_record_id` -> procurement `team_id` -> `team_id`). Three optional fields are added (`car_dispatcher.guard_user_id`, `financial_advances.engineer_user_id`, `hlc.team_id`); templates pick them up. Idempotent append: rules a site wrote or edited are kept. No route, table, grant, role or permission change.
     - 0.15.8021 (2026-11-30): the default auto-read rules (FINAL-R2; migration 8021, mirror `db/sql/8021_auto_read_rule_seeds.sql`). Additive. The setting `registers.link_derive` (0.15.8020) ships empty and now gets its default set: an invoice reads PO/WO No. and PR No. of its order (`order_po_wo_no`, `order_pr_no`), a warehouse document reads PO/WO No. and PR No. of its order, a quality point reads the Team of its order, and a dismantle reads the RN number of its closing return note (`closing_rn_ref` from the warehouse `doc_no`). gecol, hlc, car_dispatcher and financial_advances keep the SHOW derive rules (0.15.363, 0.15.1090) instead, so nothing is typed twice. `ON CONFLICT DO NOTHING`: a site that already wrote rules keeps them. No route, table, grant, role or permission change.
@@ -868,6 +869,8 @@ tags:
     description: Versioned workflow definition and site migration (ADR 0010).
   - name: pmo
     description: "PMO stage gates, decision rights and the maturity ladder (PMO-03, migration 9795); PMO demand intake, scoring, funding decisions and funding scenarios (PMO-02, 0.15.9612)."
+  - name: pmo-risk
+    description: "PMO portfolio risk (0.15.9905): Risks register roll-up, responses, exposure snapshots and pmo.risk settings in the caller's risks regions."
   - name: audit
     description: Read-only Audit Log (ADR 0006). Append-only hash chain; `GET /audit-log/integrity` verifies it.
   - name: mailbox
@@ -4801,7 +4804,7 @@ paths:
         - name: return_to
           in: query
           description: 'App-relative path to open after sign-in or step-up. Server allowlist: `/my-work` (default after login, also used when the value is missing or rejected), `/step-up-done` (the step-up popup), and any other same-origin app route that matches the pattern. The server decodes it, rejects any scheme, host, `//`, backslash or encoded slash, matches it against the server allowlist, and stores the validated value in the server-side OIDC state; the callback never reads it from the URL again. The `step_up_url` of a 401 `step_up_required` already includes `return_to`; clients must not append another.'
-          schema: { type: string, maxLength: 512, pattern: '^/(?![/\\\\])[A-Za-z0-9/_?=&.~%-]*$' }
+          schema: { type: string, maxLength: 512, pattern: '^/(?![/\\])[A-Za-z0-9/_?=&.~%-]*$' }
       responses:
         '302':
           description: Redirect to the Entra authorize endpoint.
@@ -4896,7 +4899,7 @@ paths:
           in: query
           required: true
           description: 'App-relative path to open after sign-in or step-up. Server allowlist: `/my-work` (default after login, also used when the value is missing or rejected), `/step-up-done` (the step-up popup), and any other same-origin app route that matches the pattern. The server decodes it, rejects any scheme, host, `//`, backslash or encoded slash, matches it against the server allowlist, and stores the validated value in the server-side OIDC state; the callback never reads it from the URL again. The `step_up_url` of a 401 `step_up_required` already includes `return_to`; clients must not append another.'
-          schema: { type: string, maxLength: 512, pattern: '^/(?![/\\\\])[A-Za-z0-9/_?=&.~%-]*$' }
+          schema: { type: string, maxLength: 512, pattern: '^/(?![/\\])[A-Za-z0-9/_?=&.~%-]*$' }
       responses:
         '302':
           description: Redirect to Entra.
@@ -15067,6 +15070,18 @@ paths:
       responses:
         '200': { description: 'The items, sorted by task code' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /workflow/versions/{version}/milestone-weights:
+    get:
+      operationId: getMilestoneWeights
+      tags: [workflow]
+      summary: Weight of every milestone of a workflow version (display only)
+      description: 'Migration 10030 (M5-2). Per milestone: counts_in_weight, weight_value, weight_group and the sum of the weights of its counting tasks (task_weight_sum) with their count. Display only: no progress math reads it. Drafts included.'
+      x-db-path: wf_milestone_weight_items
+      parameters:
+        - { name: version, in: path, required: true, schema: { type: integer, minimum: 1 } }
+      responses:
+        '200': { description: 'The items, sorted by milestone sequence' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /workflow/versions/{version}/weight-totals:
     get:
       operationId: getWorkflowWeightTotals
@@ -15168,6 +15183,39 @@ paths:
                 reason: { type: string, minLength: 3 }
       responses:
         '200': { description: 'The version and the weight totals' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+  /workflow/versions/{version}/milestones/{milestone}/weight:
+    put:
+      operationId: putMilestoneWeight
+      tags: [workflow]
+      summary: Counts in weight, weight value and weight group of a milestone (draft, display only)
+      description: 'Migration 10030 (admin_wf_milestone_weight). Needs weights.edit, a step-up and If-Match. A draft only. Display only: the weight never enters progress math and the publish gate reads task weights alone.'
+      x-db-path: admin_wf_milestone_weight (app_actor_is_admin('weights', 'edit'))
+      parameters:
+        - { name: version, in: path, required: true, schema: { type: integer, minimum: 1 } }
+        - { name: milestone, in: path, required: true, schema: { type: string } }
+        - { name: If-Match, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [counts_in_weight, reason]
+              properties:
+                counts_in_weight: { type: boolean }
+                weight_value: { type: number, minimum: 0, maximum: 100 }
+                weight_group: { type: [string, "null"], maxLength: 20, pattern: '^[A-Z0-9_-]{1,20}$' }
+                reason: { type: string, minLength: 3 }
+      responses:
+        '200': { description: 'The version and the milestone weight items' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -36210,6 +36258,8 @@ paths:
       tags: [settings]
       operationId: salesEntitlementsSettings
       summary: Entitlement settings
+      description: |
+        Reads the entitlement settings state for this installation, including the current values and their layers.
       x-db-path: sales_entitlements_settings_state
       responses:
         '200':
@@ -36225,6 +36275,8 @@ paths:
       tags: [settings]
       operationId: salesEntitlementsSettingsSave
       summary: Save entitlement settings (audited, step-up)
+      description: |
+        Saves the entitlement settings for this installation; the write is audited and requires step-up confirmation.
       x-db-path: admin_set_sales_entitlements_settings
       requestBody:
         required: true
@@ -36246,6 +36298,8 @@ paths:
       tags: [settings]
       operationId: licenseEntitlements
       summary: Seat/module/expiry entitlements, support contracts and offline packages
+      description: |
+        Reads seat, module and expiry entitlements together with support contracts and offline packages for this installation.
       x-db-path: license_entitlements_json
       responses:
         '200':
@@ -36262,6 +36316,8 @@ paths:
       tags: [settings]
       operationId: salesEntitlementsSave
       summary: Save entitlements, a support contract, a diagnostics or offline package (audited, step-up)
+      description: |
+        Saves entitlements, a support contract, a diagnostics package or an offline package, by kind; the write is audited and requires step-up confirmation.
       x-db-path: sales_entitlements_save
       parameters:
       - {name: kind, in: path, required: true, schema: {type: string, enum: [license_entitlements, support_contract, diagnostics_package, offline_package, support_case_vendor]}}
@@ -36285,6 +36341,8 @@ paths:
       tags: [settings]
       operationId: licenseModuleAllowed
       summary: Whether a module is licensed
+      description: |
+        Reports whether the named module is licensed for this installation under the current signed license.
       x-db-path: license_module_allowed
       parameters:
       - {name: module, in: path, required: true, schema: {type: string}}
@@ -36303,6 +36361,8 @@ paths:
       tags: [settings]
       operationId: salesUpdateTrustSettings
       summary: Signed-update trust settings
+      description: |
+        Reads the signed-update trust settings state for this installation, including the current values and their layers.
       x-db-path: sales_update_trust_settings_state
       responses:
         '200':
@@ -36318,6 +36378,8 @@ paths:
       tags: [settings]
       operationId: salesUpdateTrustSettingsSave
       summary: Save signed-update trust settings (audited, step-up)
+      description: |
+        Saves the signed-update trust settings for this installation; the write is audited and requires step-up confirmation.
       x-db-path: admin_set_sales_update_trust_settings
       requestBody:
         required: true
@@ -36339,6 +36401,8 @@ paths:
       tags: [settings]
       operationId: salesProtection
       summary: Protection screen state (version, key fingerprint, license, integrity, log)
+      description: |
+        Reads the protection screen state, covering version, key fingerprint, license, integrity and the protection log.
       x-db-path: protection_status_json
       responses:
         '200':
@@ -36355,6 +36419,8 @@ paths:
       tags: [settings]
       operationId: salesProtectionSettings
       summary: Signed-license protection settings
+      description: |
+        Reads the signed-license protection settings state for this installation, including the current values and their layers.
       x-db-path: sales_protection_settings_state
       responses:
         '200':
@@ -36370,6 +36436,8 @@ paths:
       tags: [settings]
       operationId: salesProtectionSettingsSave
       summary: Save signed-license protection settings (audited, step-up)
+      description: |
+        Saves the signed-license protection settings for this installation; the write is audited and requires step-up confirmation.
       x-db-path: admin_set_sales_protection_settings
       requestBody:
         required: true
@@ -36391,6 +36459,8 @@ paths:
       tags: [settings]
       operationId: salesLicenseImportSigned
       summary: Import a vendor-signed license (Ed25519 verified offline, audited, step-up)
+      description: |
+        Imports a vendor-signed license, verified offline with Ed25519 before it is stored; the write is audited and requires step-up confirmation.
       x-db-path: license_import_signed
       requestBody:
         required: true
@@ -36513,7 +36583,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: {$ref: '#/components/schemas/WithReason'}
+            schema: {$ref: '#/components/schemas/SalesReadinessReasonInput'}
       responses:
         '200':
           description: The revoked license.
@@ -36575,7 +36645,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: {$ref: '#/components/schemas/WithReason'}
+            schema: {$ref: '#/components/schemas/SalesReadinessReasonInput'}
       responses:
         '200':
           description: The setup state.
@@ -36667,7 +36737,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: {$ref: '#/components/schemas/WithReason'}
+            schema: {$ref: '#/components/schemas/SalesReadinessReasonInput'}
       responses:
         '200':
           description: The recorded restore request.
@@ -36732,7 +36802,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: {$ref: '#/components/schemas/WithReason'}
+            schema: {$ref: '#/components/schemas/SalesReadinessReasonInput'}
       responses:
         '200':
           description: The verification result.
@@ -36755,7 +36825,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: {$ref: '#/components/schemas/WithReason'}
+            schema: {$ref: '#/components/schemas/SalesReadinessReasonInput'}
       responses:
         '200':
           description: The seal.
@@ -45912,8 +45982,8 @@ paths:
     get:
       tags: [pmo]
       operationId: listPmoAiDrafts
+      description: Lists AI drafts for business cases, plans and documents. A draft is a proposal only and commits, sends and approves nothing.
       summary: List AI drafts for business cases, plans and documents (proposal only)
-      description: List AI drafts for business cases, plans and documents (proposal only)
       responses:
         '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -45921,8 +45991,8 @@ paths:
     post:
       tags: [pmo]
       operationId: createPmoAiDraft
+      description: Creates an AI draft from authorised context only, naming its exact place, values, attributes, relations, owner, dates, evidence, sources and field-level diff. Creation is idempotent and commits, sends and approves nothing.
       summary: Create an AI draft (authorised context, place, values, attributes, relations, owner, dates, evidence, sources, diff; idempotent; no commitment, sending or approval)
-      description: Create an AI draft (authorised context, place, values, attributes, relations, owner, dates, evidence, sources, diff; idempotent; no commitment, sending or approval)
       x-db-path: pmo_ai_draft_create
       requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
       responses:
@@ -45934,8 +46004,8 @@ paths:
     post:
       tags: [pmo]
       operationId: decidePmoAiDraft
+      description: Reviews, approves, rejects, applies after approval, or undoes an AI draft. The approver is never the creator.
       summary: Review, approve (never the creator), reject, apply after approval, or undo an AI draft
-      description: Review, approve (never the creator), reject, apply after approval, or undo an AI draft
       x-db-path: pmo_ai_draft_decide
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -45950,8 +46020,8 @@ paths:
     get:
       tags: [pmo]
       operationId: pmoBenefitDashboard
+      description: Returns the PMO benefit dashboard with expected, realised and deviation per business case and benefit.
       summary: PMO benefit dashboard (expected, realised and deviation per case and benefit)
-      description: PMO benefit dashboard (expected, realised and deviation per case and benefit)
       responses:
         '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -45979,8 +46049,8 @@ paths:
     get:
       tags: [pmo]
       operationId: getPmoBusinessCase
+      description: Returns one PMO business case with its benefits, economics and governance state.
       summary: One business case with economics, leakage, PIR and completeness errors (11624)
-      description: One business case with economics, leakage, PIR and completeness errors (11624)
       responses:
         '200':
           description: The case.
@@ -45995,8 +46065,8 @@ paths:
     put:
       tags: [pmo]
       operationId: updatePmoBusinessCase
+      description: Updates one PMO business case under optimistic concurrency, with the change assessed before it is stored.
       summary: Edit a draft or rejected business case (step-up, reason, If-Match, audited)
-      description: Edit a draft or rejected business case (step-up, reason, If-Match, audited)
       x-step-up: true
       x-db-path: pmo_business_case_save
       parameters:
@@ -49343,8 +49413,8 @@ paths:
     get:
       tags: [pmo]
       operationId: getPmo14Surface
+      description: Returns the PMO14 surface with stored settings, server-derived scope, grants and typed operations.
       summary: PMO14 surface with stored settings, scope, grants and typed operations
-      description: PMO14 surface with stored settings, scope, grants and typed operations
       parameters:
         - { name: project, in: query, required: false, schema: { type: string } }
       responses:
@@ -49355,8 +49425,8 @@ paths:
     get:
       tags: [pmo]
       operationId: getPmo14Settings
+      description: Resolves the stored hierarchical PMO14 settings layers for the caller.
       summary: Resolve stored hierarchical pmo14 settings
-      description: Resolve stored hierarchical pmo14 settings
       parameters:
         - { name: project, in: query, required: false, schema: { type: string } }
       responses:
@@ -49366,8 +49436,8 @@ paths:
     put:
       tags: [pmo]
       operationId: savePmo14Settings
+      description: Saves one PMO14 settings layer with a recorded reason.
       summary: Save a pmo14 settings layer with reason
-      description: Save a pmo14 settings layer with reason
       requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
       responses:
         '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
@@ -49378,8 +49448,8 @@ paths:
     post:
       tags: [pmo]
       operationId: rollbackPmo14Settings
+      description: Rolls back a PMO14 settings layer to a stored version.
       summary: Roll back a pmo14 settings layer
-      description: Roll back a pmo14 settings layer
       requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
       responses:
         '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
@@ -49390,8 +49460,8 @@ paths:
     get:
       tags: [pmo]
       operationId: exportPmo14Settings
+      description: Exports the resolved PMO14 settings with their layers.
       summary: Export pmo14 settings
-      description: Export pmo14 settings
       parameters:
         - { name: project, in: query, required: false, schema: { type: string } }
       responses:
@@ -49402,8 +49472,8 @@ paths:
     get:
       tags: [pmo]
       operationId: listPmo14Records
+      description: Lists scoped PMO14 records for an item, optionally filtered by kind and status.
       summary: List scoped pmo14 records for an item
-      description: List scoped pmo14 records for an item
       parameters:
         - { name: item, in: query, required: false, schema: { type: string } }
         - { name: kind, in: query, required: false, schema: { type: string } }
@@ -49415,8 +49485,8 @@ paths:
     post:
       tags: [pmo]
       operationId: createPmo14Record
+      description: Creates a scoped PMO14 record with typed links, events and audit.
       summary: Create a scoped pmo14 record with links
-      description: Create a scoped pmo14 record with links
       requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
       responses:
         '201': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
@@ -49427,8 +49497,8 @@ paths:
     post:
       tags: [pmo]
       operationId: transitionPmo14Record
+      description: Transitions a PMO14 record to a new status with a recorded reason.
       summary: Transition a pmo14 record with reason
-      description: Transition a pmo14 record with reason
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
@@ -49442,8 +49512,8 @@ paths:
     post:
       tags: [pmo]
       operationId: tickPmo14
+      description: Runs the PMO14 trigger tick; administrators or ai.edit holders only.
       summary: Run the pmo14 background trigger tick
-      description: Run the pmo14 background trigger tick
       responses:
         '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -49452,8 +49522,8 @@ paths:
     post:
       tags: [pmo]
       operationId: runPmo14Operation
+      description: Runs one typed PMO14 operation over the stored settings; scope and permissions are server-derived.
       summary: Run one typed pmo14 operation
-      description: Run one typed pmo14 operation
       requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
       responses:
         '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
@@ -53126,6 +53196,7 @@ paths:
                           - object
                           - array
                           - 'null'
+                          items: {}
                   triggers:
                     type: array
                     items:
@@ -53250,6 +53321,7 @@ paths:
                     - object
                     - array
                     - 'null'
+                    items: {}
                 proposed:
                   type: object
                   additionalProperties:
@@ -53260,6 +53332,7 @@ paths:
                     - object
                     - array
                     - 'null'
+                    items: {}
                 attributes:
                   type: object
                   additionalProperties:
@@ -53270,6 +53343,7 @@ paths:
                     - object
                     - array
                     - 'null'
+                    items: {}
                 relations:
                   type: object
                   additionalProperties:
@@ -53337,6 +53411,7 @@ paths:
                       - object
                       - array
                       - 'null'
+                      items: {}
                   review_roles:
                     type: array
                     items:
@@ -53420,6 +53495,7 @@ paths:
                     - object
                     - array
                     - 'null'
+                    items: {}
                 proposed:
                   type: object
                   additionalProperties:
@@ -53430,6 +53506,7 @@ paths:
                     - object
                     - array
                     - 'null'
+                    items: {}
                 attributes:
                   type: object
                   additionalProperties:
@@ -53440,6 +53517,7 @@ paths:
                     - object
                     - array
                     - 'null'
+                    items: {}
                 relations:
                   type: object
                   additionalProperties:
@@ -53545,6 +53623,7 @@ paths:
                           - object
                           - array
                           - 'null'
+                          items: {}
                       diff:
                         type: array
                         items:
@@ -53557,6 +53636,7 @@ paths:
                             - object
                             - array
                             - 'null'
+                            items: {}
                       revert_patch:
                         type:
                         - object
@@ -53569,6 +53649,7 @@ paths:
                           - object
                           - array
                           - 'null'
+                          items: {}
                       base_version:
                         type: integer
                       row_version:
@@ -53670,6 +53751,7 @@ paths:
       - pmo
       operationId: listInitiationRiskDrafts
       summary: List saved initiation risk AI drafts (12221)
+      description: "Saved initiation risk AI drafts visible to the caller (own drafts, or the review/approve scope); approval is a separate human door."
       parameters:
       - name: initiation_card_ref
         in: query
@@ -53746,6 +53828,7 @@ paths:
                             - object
                             - array
                             - 'null'
+                            items: {}
                         diff:
                           type: array
                           items:
@@ -53758,6 +53841,7 @@ paths:
                               - object
                               - array
                               - 'null'
+                              items: {}
                         revert_patch:
                           type:
                           - object
@@ -53770,6 +53854,7 @@ paths:
                             - object
                             - array
                             - 'null'
+                            items: {}
                         base_version:
                           type: integer
                         row_version:
@@ -53848,6 +53933,7 @@ paths:
       - pmo
       operationId: getInitiationRiskDraft
       summary: One saved initiation risk AI draft (12221)
+      description: "One saved initiation risk AI draft, visible only within the caller's risks view or admin.settings scope."
       parameters:
       - name: id
         in: path
@@ -53908,6 +53994,7 @@ paths:
                       - object
                       - array
                       - 'null'
+                      items: {}
                   diff:
                     type: array
                     items:
@@ -53920,6 +54007,7 @@ paths:
                         - object
                         - array
                         - 'null'
+                        items: {}
                   revert_patch:
                     type:
                     - object
@@ -53932,6 +54020,7 @@ paths:
                       - object
                       - array
                       - 'null'
+                      items: {}
                   base_version:
                     type: integer
                   row_version:
@@ -54095,6 +54184,7 @@ paths:
                       - object
                       - array
                       - 'null'
+                      items: {}
                   diff:
                     type: array
                     items:
@@ -54107,6 +54197,7 @@ paths:
                         - object
                         - array
                         - 'null'
+                        items: {}
                   revert_patch:
                     type:
                     - object
@@ -54119,6 +54210,7 @@ paths:
                       - object
                       - array
                       - 'null'
+                      items: {}
                   base_version:
                     type: integer
                   row_version:
@@ -54348,6 +54440,7 @@ paths:
                       - object
                       - array
                       - 'null'
+                      items: {}
                   holders:
                     type: object
                     additionalProperties:
@@ -54358,6 +54451,7 @@ paths:
                       - object
                       - array
                       - 'null'
+                      items: {}
                   verdict:
                     type:
                     - object
@@ -54370,6 +54464,7 @@ paths:
                       - object
                       - array
                       - 'null'
+                      items: {}
                 required:
                 - matrix
                 - holders
@@ -55335,6 +55430,7 @@ paths:
       - settings
       operationId: pmoRiskAppetiteSettings
       summary: Risk appetite settings
+      description: "The stored risk appetite and reserve settings with their version; reading needs admin.settings view."
       x-db-path: pmo_risk_appetite_settings_state
       responses:
         '200':
@@ -55402,6 +55498,7 @@ paths:
       - settings
       operationId: pmoRiskAppetiteSettingsSave
       summary: Save risk appetite settings (audited)
+      description: "Save the risk appetite and reserve settings; admin.settings edit, a reason and the If-Match version are required, audited in the database door."
       x-db-path: admin_set_pmo_risk_appetite_settings
       requestBody:
         required: true
@@ -55528,6 +55625,7 @@ paths:
       - settings
       operationId: pmoRiskAppetite
       summary: Risk appetite and reserves
+      description: "Risk appetite, reserve and reserve-draw records for callers with risks view regions or admin.settings view."
       x-db-path: pmo_risk_appetite_json
       responses:
         '200':
@@ -55720,6 +55818,7 @@ paths:
       - settings
       operationId: pmoRiskAppetiteSave
       summary: Save appetite, reserve or a reserve draw (audited)
+      description: "Save one appetite, reserve or reserve-draw record; admin.settings edit and a reason are required, audited in the database door."
       x-db-path: pmo_risk_appetite_save
       parameters:
       - name: kind
@@ -55922,6 +56021,7 @@ paths:
       - settings
       operationId: pmoRiskAppetiteCheck
       summary: Check exposure against appetite and reserve adequacy
+      description: "Check a scope's exposure and critical-risk count against the stored appetite limits and reserve adequacy."
       x-db-path: pmo_risk_appetite_check
       parameters:
       - name: scope_kind
@@ -56003,6 +56103,7 @@ paths:
       - pmo-risk
       operationId: getPmoRiskAggregation
       summary: Portfolio roll-up of the Risks register
+      description: "Portfolio roll-up of the Risks register in the caller's risks view regions, with band counts, exposure, top risks and response totals."
       parameters:
       - name: portfolio_id
         in: query
@@ -56040,6 +56141,7 @@ paths:
       - pmo-risk
       operationId: getPmoRiskExposureTrend
       summary: Weekly exposure trend from snapshots plus the live reading
+      description: "Weekly risk exposure trend from stored snapshots plus the live reading, scoped to the caller's risks view regions."
       parameters:
       - name: portfolio_id
         in: query
@@ -56077,6 +56179,7 @@ paths:
       - pmo-risk
       operationId: capturePmoRiskExposureSnapshot
       summary: Freeze today's exposure as one snapshot row
+      description: "Freeze today's scoped risk exposure as one snapshot row; risks edit regions are required."
       requestBody:
         required: true
         content:
@@ -56102,6 +56205,7 @@ paths:
       - pmo-risk
       operationId: getPmoRiskSettings
       summary: Effective pmo.risk settings plus the PMO type
+      description: "The effective pmo.risk settings (stored values over the catalogue defaults) plus the PMO type; admin.settings view."
       responses:
         '200':
           description: The effective settings.
@@ -56118,6 +56222,7 @@ paths:
       - pmo-risk
       operationId: savePmoRiskSettings
       summary: Save the pmo.risk settings (admin.settings, reason, audited)
+      description: "Save the pmo.risk settings; admin.settings edit, a reason and the If-Match version are required, audited in the database door."
       requestBody:
         required: true
         content:
@@ -56145,6 +56250,7 @@ paths:
       - pmo-risk
       operationId: listPmoRiskResponses
       summary: Responses of one risk, newest first
+      description: "Responses of one risk, newest first, within the caller's risks view regions."
       parameters:
       - name: risk_id
         in: path
@@ -56172,6 +56278,7 @@ paths:
       - pmo-risk
       operationId: createPmoRiskResponse
       summary: Create one response to a risk
+      description: "Create one response to a risk; risks edit regions are required and the database door re-checks visibility."
       parameters:
       - name: risk_id
         in: path
@@ -56212,6 +56319,7 @@ paths:
       - pmo-risk
       operationId: updatePmoRiskResponse
       summary: Update one response (If-Match via row_version in the body)
+      description: "Update one risk response; risks edit regions and the row_version (If-Match) in the body are required."
       parameters:
       - name: response_id
         in: path
@@ -56248,6 +56356,7 @@ paths:
       - pmo
       operationId: getPmoPredictiveSettings
       summary: Predictive and control tower settings (11721)
+      description: "The stored predictive warning, health and control-tower settings with their version; admin.settings view, off by default."
       responses:
         '401':
           $ref: '#/components/responses/Unauthorized'
@@ -56349,6 +56458,7 @@ paths:
       - pmo
       operationId: setPmoPredictiveSettings
       summary: Save predictive settings
+      description: "Save the predictive warning, health and control-tower settings; admin.settings edit, a reason and the If-Match version are required."
       parameters:
       - name: If-Match
         in: header
@@ -56539,8 +56649,11 @@ paths:
                 - version
   /pmo/risks/predictive:
     get:
+      tags:
+      - pmo
       operationId: getPmoPredictive
       summary: Predictive early warning and explainable health
+      description: "Predictive early warning from the scoped exposure trend and explainable portfolio health from live readings only; dashboard view, off by default."
       responses:
         '401':
           $ref: '#/components/responses/Unauthorized'
@@ -56669,6 +56782,7 @@ paths:
       - pmo
       operationId: listPmoControlTower
       summary: Control tower exceptions with SLA state
+      description: "Control-tower exceptions with their SLA state, scoped to the caller's risks view regions; dashboard view, off by default."
       responses:
         '401':
           $ref: '#/components/responses/Unauthorized'
@@ -56806,6 +56920,7 @@ paths:
       - pmo
       operationId: savePmoControlTowerException
       summary: Save a control tower exception
+      description: "Save one control-tower exception; admin.settings edit and a reason are required."
       requestBody:
         required: true
         content:
@@ -56947,6 +57062,7 @@ paths:
       - pmo
       operationId: actPmoControlTowerException
       summary: Acknowledge, escalate or resolve an exception
+      description: "Acknowledge, escalate or resolve one control-tower exception; admin.settings edit and a reason are required, and the stored escalation cap binds."
       requestBody:
         required: true
         content:
@@ -63953,6 +64069,11 @@ components:
         name_ar: { type: [string, 'null'] }
         formula_kind: { type: string, enum: [master, generic] }
         counts_in_project_status: { type: boolean }
+        counts_in_weight: { type: boolean }
+        weight_value: { type: number, minimum: 0, maximum: 100 }
+        weight_group: { type: [string, 'null'] }
+        task_weight_sum: { type: number }
+        task_weight_tasks: { type: integer }
         is_active: { type: boolean }
         master_export_column: { type: [string, 'null'] }
         custom: { $ref: '#/components/schemas/CustomValues' }

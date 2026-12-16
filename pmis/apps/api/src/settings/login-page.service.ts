@@ -9,6 +9,7 @@ import { parseIfMatch } from '../common/etag';
 import { problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
+import { SigninSettingService } from './signin-setting.service';
 
 /** The system version shown to signed-in users (the post-login splash and the settings screen). Keep in sync with contracts/openapi.yaml info.version. */
 export const SYSTEM_VERSION = '0.15.12230';
@@ -56,16 +57,14 @@ const putBody = z.object({
   reason: z.string().trim().min(3).max(1000),
 }).strict();
 
-export type SupportLink = z.infer<typeof supportLink>;
+type SupportLink = z.infer<typeof supportLink>;
 
 /** A background image slot (1 to 6) of the sign-in page, kept in the identity image store as login_bg_N. */
-export interface LoginBgSlot { slot: number; version: number; mime: string; enabled: boolean }
+interface LoginBgSlot { slot: number; version: number; mime: string; enabled: boolean }
 const BG_MAX_BYTES = 262144;
 
-export interface LoginPageDto {
-  announcement_en: string;
-  announcement_ar: string;
-  announcement_kind: 'info' | 'maintenance';
+/** Fields both the signed-in state and the public door render; one owner (jscpd TOOLS4-FIND-20261215-02). */
+interface LoginPageRenderFields {
   animation: boolean;
   default_locale: 'en' | 'ar' | null;
   support_links: SupportLink[];
@@ -93,6 +92,12 @@ export interface LoginPageDto {
   frozen: boolean;
   frozen_until: string | null;
   frozen_contact_url: string;
+}
+
+export interface LoginPageDto extends LoginPageRenderFields {
+  announcement_en: string;
+  announcement_ar: string;
+  announcement_kind: 'info' | 'maintenance';
   bg_slots: LoginBgSlot[];
   server_version: string;
   updated_at: string | null;
@@ -102,40 +107,12 @@ export interface LoginPageDto {
 }
 
 /** The public door (0197): ONLY what the signed-out pages render. No version, no audit data, nothing about users. */
-export interface LoginPagePublicDto {
+export interface LoginPagePublicDto extends LoginPageRenderFields {
   announcement: { en: string; ar: string; kind: 'info' | 'maintenance' } | null;
-  animation: boolean;
-  default_locale: 'en' | 'ar' | null;
-  support_links: SupportLink[];
-  show_remember: boolean;
-  show_language_switch: boolean;
-  show_theme_switch: boolean;
-  show_help: boolean;
-  welcome_title_en: string;
-  welcome_title_ar: string;
-  welcome_subtitle_en: string;
-  welcome_subtitle_ar: string;
-  layout: 'single' | 'split';
-  panel_side: 'start' | 'end';
-  panel_title_en: string;
-  panel_title_ar: string;
-  panel_text_en: string;
-  panel_text_ar: string;
-  panel_bullets_en: string[];
-  panel_bullets_ar: string[];
-  bg_mode: 'graphic' | 'images';
-  bg_transition: 'fade' | 'slide' | 'zoom';
-  bg_interval_s: number;
-  overlay_color: 'default' | 'teal' | 'blue' | 'violet' | 'green' | 'orange' | 'red' | 'amber';
-  overlay_opacity: number;
-  frozen: boolean;
-  frozen_until: string | null;
-  frozen_contact_url: string;
   bg_images: Omit<LoginBgSlot, 'enabled'>[];
 }
 
 const PUBLIC_LIMIT_PER_IP = 120;
-const PUBLIC_WINDOW_MS = 60_000;
 
 /**
  * Settings, Screens, Login page (owner request 2026-11-26, migration 0197, contract 0.15.97): the sign-in page announcement,
@@ -145,17 +122,14 @@ const PUBLIC_WINDOW_MS = 60_000;
  * (login_page_update, before and after). The public read answers only what the sign-in page shows, rate limited per address.
  */
 @Injectable()
-export class LoginPageService {
-  constructor(
-    private readonly db: DbService,
-    private readonly access: AccessService,
-    private readonly stepUp: StepUpService,
-    private readonly limiter: RateLimiter,
-  ) {}
+export class LoginPageService extends SigninSettingService {
+  constructor(db: DbService, access: AccessService, stepUp: StepUpService, limiter: RateLimiter) {
+    super(db, access, stepUp, limiter);
+  }
 
   private async one(sql: Prisma.Sql): Promise<LoginPageDto> {
-    const rows = await this.db.tx.$queryRaw<{ r: Omit<LoginPageDto, 'server_version'> }[]>(sql);
-    return { ...rows[0]!.r, server_version: SYSTEM_VERSION };
+    const r = await this.oneRaw<Omit<LoginPageDto, 'server_version'>>(sql);
+    return { ...r, server_version: SYSTEM_VERSION };
   }
 
   /** GET /settings/login-page */
@@ -174,10 +148,8 @@ export class LoginPageService {
 
   /** GET /settings/login-page/public (no session): only what the sign-in page renders. */
   async publicConfig(ip: string | null): Promise<LoginPagePublicDto> {
-    const wait = await this.limiter.hit(`login-page:ip:${ip ?? 'unknown'}`, PUBLIC_LIMIT_PER_IP, PUBLIC_WINDOW_MS);
-    if (wait) throw problems.rateLimited(wait);
-    const rows = await this.db.tx.$queryRaw<{ r: LoginPagePublicDto }[]>(Prisma.sql`SELECT login_page_public() AS r`);
-    return rows[0]!.r;
+    await this.publicLimit('login-page', ip, PUBLIC_LIMIT_PER_IP);
+    return this.oneRaw(Prisma.sql`SELECT login_page_public() AS r`);
   }
 
   /** PUT /settings/login-page/background/:slot (0828): upload a background image (multipart `file` + `reason`) into slot 1 to 6; same types and size as the logo; an upload enables it. */
@@ -214,8 +186,7 @@ export class LoginPageService {
 
   /** GET /settings/login-page/background/:slot (no session): the bytes of an enabled background image, only while the images are the chosen background. */
   async publicBackground(slot: number, ip: string | null): Promise<{ mime: string; bytes: Buffer; version: number }> {
-    const wait = await this.limiter.hit(`login-page:ip:${ip ?? 'unknown'}`, PUBLIC_LIMIT_PER_IP, PUBLIC_WINDOW_MS);
-    if (wait) throw problems.rateLimited(wait);
+    await this.publicLimit('login-page', ip, PUBLIC_LIMIT_PER_IP);
     this.checkSlot(slot);
     const rows = await this.db.tx.$queryRaw<{ mime: string; bytes: Buffer; version: number }[]>(Prisma.sql`SELECT mime, bytes, version FROM login_page_bg(${slot}::int)`);
     if (!rows[0]) throw problems.notFound();

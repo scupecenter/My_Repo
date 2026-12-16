@@ -110,7 +110,7 @@ export function plcRelationsCatalogue() {
   };
 }
 
-export type PlcRelationsOperation =
+type PlcRelationsOperation =
   | 'report_access' | 'search_visibility' | 'notification_key'
   | 'audit_entry' | 'relation_link'
   | 'ai_context' | 'mobile_sync' | 'external_staging'

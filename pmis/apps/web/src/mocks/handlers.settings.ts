@@ -290,14 +290,14 @@ const wCanon = (w: WeightSet) => w.activities.map((a) => ({ c: a.code, w: a.weig
 function dateErrs(d: string | undefined, kind: 'sla' | 'weights', code?: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d ?? '')) return [{ path: '/effective_date', code: 'required' }];
   if (d! < tripoliToday()) return [{ path: '/effective_date', code: 'effective_date_in_past' }];
-  const last = (kind === 'sla' ? C().slaSets : C().weightSets.filter((w) => w.code === code)).filter((s) => s.status === 'published').map((s) => s.effective_from!).sort().pop();
+  const last = (kind === 'sla' ? C().slaSets : C().weightSets.filter((w) => w.code === code)).filter((s) => s.status === 'published').map((s) => s.effective_from!).sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)).pop();
   return last && d! <= last ? [{ path: '/effective_date', code: 'effective_date_not_after_current' }] : [];
 }
 
 /** The comparison form of a name (p4b_norm of migration 0061): lower case, spaces and punctuation removed. */
 let reminderDays = 14;
 const calEngine = { enabled: false, version: 1 };
-export const specNorm = (s: string) => s.trim().toLowerCase().replace(/[\s\p{P}]+/gu, '');
+const specNorm = (s: string) => s.trim().toLowerCase().replace(/[\s\p{P}]+/gu, '');
 type Cat = TeamSpecialization & { is_active?: boolean };
 /** A name (code, label or alias) as its catalogue code. */
 export function resolveSpec(catalogue: Cat[], name: string): string | null {
@@ -306,7 +306,7 @@ export function resolveSpec(catalogue: Cat[], name: string): string | null {
   return catalogue.find((c) => [c.code, c.label_en, c.label_ar ?? '', ...(c.aliases ?? [])].some((x) => x && specNorm(x) === n))?.code ?? null;
 }
 /** A new code from a new name (as admin_save_team_scope_match). */
-export const newSpecCode = (name: string) => name.toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 30);
+const newSpecCode = (name: string) => name.toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_+/, '').replace(/([^_])_+$/, '$1').slice(0, 30);
 
 /**
  * The field rules of PUT /settings/team-scope-match (admin_save_team_scope_match of migrations 0043 and 0061). Exported for unit tests.
@@ -354,17 +354,17 @@ export function validateScopeMatch(b: Partial<TeamScopeMatchInput> & Record<stri
     });
     const groups = row?.allowed_groups ?? [];
     if (!Array.isArray(groups) || groups.some((g) => g !== 'CW' && g !== 'TE')) errs.push({ path: `/scopes/${i}/allowed_groups`, code: 'invalid' });
-    scopes.push({ scope: v, exempt: row?.exempt ?? false, allowed: codes.filter((c) => allowed.includes(c)), allowed_groups: [...new Set(groups)].sort() as ('CW' | 'TE')[] });
+    scopes.push({ scope: v, exempt: row?.exempt ?? false, allowed: codes.filter((c) => allowed.includes(c)), allowed_groups: [...new Set(groups)].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)) as ('CW' | 'TE')[] });
   });
   cat.forEach((c) => { c.is_active = codes.includes(c.code); });
   const ordered = [...codes.map((c) => cat.find((x) => x.code === c)!), ...cat.filter((c) => !codes.includes(c.code))];
   return Object.assign(errs, { result: { codes, catalogue: ordered, scopes } });
 }
 /** What decides eligibility (Q147): a change of it needs a step-up; labels do not. */
-const matchRules = (m: { catalogue: Cat[]; scopes: unknown[] }) => JSON.stringify({ s: m.scopes, c: m.catalogue.filter((c) => c.is_active).map((c) => [c.code, c.group, c.aliases]).sort() });
+const matchRules = (m: { catalogue: Cat[]; scopes: unknown[] }) => JSON.stringify({ s: m.scopes, c: m.catalogue.filter((c) => c.is_active).map((c) => [c.code, c.group, c.aliases]).sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)) });
 
 /** Closed-schema validation of SLA rule items; `min_exceeds_max` sits on the max_working_days path. Exported for unit tests. */
-export function validateSlaRules(rules: (SlaTaskRule & { __i?: number })[]) {
+function validateSlaRules(rules: (SlaTaskRule & { __i?: number })[]) {
   const errs: { path: string; code: string }[] = [], seen = new Set<string>();
   const KEYS = ['task_code', 'min_working_days', 'max_working_days', 'start_event', 'calendar_code', 'overrides'], OKEYS = ['scenario', 'region_id', 'min_working_days', 'max_working_days'];
   rules.forEach((r, n) => {
@@ -415,7 +415,7 @@ type WeightInput = { reason: string; activities: { code: string; name_en: string
 const w3 = (n: unknown) => typeof n === 'number' && n >= 0 && n <= 100 && Math.abs(Math.round(n * 1000) - n * 1000) < 1e-6;
 const CODE = /^[A-Za-z0-9._-]{1,20}$/;
 /** Closed-schema checks of a weight set body (not the 100% rule, which the preview and publish apply). */
-export function validateWeightInput(b: WeightInput) {
+function validateWeightInput(b: WeightInput) {
   const errs: { path: string; code: string }[] = [];
   for (const k of Object.keys(b)) if (!['reason', 'activities'].includes(k)) errs.push({ path: `/${k}`, code: 'unknown_key' });
   if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
@@ -441,7 +441,7 @@ export function validateWeightInput(b: WeightInput) {
   return errs;
 }
 /** The 100% rule per level, with the paths of the contract. Reuses the screen's weightIssues. */
-export function weightErrors(set: Pick<WeightSet, 'activities'>) {
+function weightErrors(set: Pick<WeightSet, 'activities'>) {
   return weightIssues(set).map((i) => ({ path: i.level === 'activities' ? '/activities' : `/activities/${set.activities.findIndex((a) => a.code === i.activity)}/items`, code: 'weights_must_total_100', message: `Total is ${i.sum}, not 100` }));
 }
 const DONE: Record<string, number> = { a1: 100, a2: 90, a3: 70, a4: 55, a5: 40, a6: 20, a7: 10, a8: 0 };
@@ -529,7 +529,7 @@ const emailInDrafts: EmailInDraftMock[] = [
     review: { at: '2026-11-27T15:00:00.000Z', by: { id: uid('9999'), display_name: 'Admin', employee_id: '9999' }, note: 'Handled outside the workspace.', record_id: null } },
 ];
 /** 0.15.193: the download lock categories (templates, uploaded files, generated documents), in memory, all off by default. */
-export const dlocks: { templates: boolean; uploaded_files: boolean; generated_documents: boolean; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
+const dlocks: { templates: boolean; uploaded_files: boolean; generated_documents: boolean; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
   { templates: false, uploaded_files: false, generated_documents: false, version: 1, updated_at: null, updated_by: null };
 const dlocksView = () => ({ ...dlocks, can_edit: isAdmin() });
 
@@ -2272,7 +2272,7 @@ export const settingsHandlers = [
     const r = reasonErr(b.reason); if (r) return r;
     const d = b.weekend_days ?? [];
     if (!d.length || d.length > 6 || new Set(d).size !== d.length || d.some((x) => !int(x, 0, 6))) return fields({ path: '/weekend_days', code: 'invalid' });
-    C().weekend = { days: [...d].sort(), version: C().weekend.version + 1 }; save();
+    C().weekend = { days: [...d].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)), version: C().weekend.version + 1 }; save();
     return HttpResponse.json({ calendar_code: 'LY', weekend_days: C().weekend.days, affected_open_tasks: 12, version: C().weekend.version });
   }),
 
@@ -2308,7 +2308,7 @@ export const settingsHandlers = [
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
     const p = ver(request, finReaders.version); if (p) return p;
     if (!stepUpValid()) return stepUp();
-    const next = [...new Set(codes!)].sort();
+    const next = [...new Set(codes!)].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0));
     if (finReaders.enabled === b.enabled && JSON.stringify(finReaders.role_codes) === JSON.stringify(next)) return problem(409, 'invalid_transition', 'These are already the readers of the financial summary.');
     const v = viewer()!;
     Object.assign(finReaders, { enabled: b.enabled as boolean, role_codes: next, version: finReaders.version + 1, updated_at: new Date().toISOString(),
@@ -3059,7 +3059,7 @@ export const settingsHandlers = [
       const l = Math.round((dem / cap) * 100); return { capacity_days: cap, demand_days: dem, load_pct: l, status: l > 100 ? 'over' as const : l > 85 ? 'tight' as const : 'ok' as const };
     };
     const regionNames = ['', 'R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7'];
-    const ids = [...new Set(c.crews.map((x) => x.region_id))].filter((id) => !only || String(id) === only).sort();
+    const ids = [...new Set(c.crews.map((x) => x.region_id))].filter((id) => !only || String(id) === only).sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0));
     const regions = ids.map((id) => {
       const crews = c.crews.filter((x) => x.region_id === id);
       const cap = new Map<string, number>();
@@ -3127,7 +3127,6 @@ export const settingsHandlers = [
     const r = fieldFormRows().find((x) => x.id === String(params.id));
     return r?.signature ? HttpResponse.json({ signature: r.signature }) : problem(404, 'not_found', 'Not found');
   }),
-
 
   // ------------------------------------------------------------------ 0.15.97: Settings, Screens, Login page (the sign-in page settings); the public door answers only what the page renders
   http.get(`${B}/settings/login-page/public`, () => HttpResponse.json(loginPagePublic(), { headers: { 'Cache-Control': 'public, max-age=30' } })),
@@ -3262,8 +3261,8 @@ export const settingsHandlers = [
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
     const p = ver(request, viewLog.version); if (p) return p;
     if (!stepUpValid()) return stepUp();
-    const next = [...new Set(b.entity_types)].sort();
-    if (JSON.stringify(next) === JSON.stringify([...viewLog.entity_types].sort())) return problem(409, 'invalid_transition', 'This is already the who-viewed log setting in force.');
+    const next = [...new Set(b.entity_types)].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0));
+    if (JSON.stringify(next) === JSON.stringify([...viewLog.entity_types].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)))) return problem(409, 'invalid_transition', 'This is already the who-viewed log setting in force.');
     const v = viewer()!;
     Object.assign(viewLog, { entity_types: next, version: viewLog.version + 1, updated_at: new Date().toISOString(),
       updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } });
@@ -3286,8 +3285,8 @@ export const settingsHandlers = [
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
     const p = ver(request, secPages.version); if (p) return p;
     if (!stepUpValid()) return stepUp();
-    const ids = (b.allowed_role_ids as string[]).slice().sort();
-    if (ids.join(',') === secPages.allowed.slice().sort().join(',')) return problem(409, 'invalid_transition', 'These are already the security page roles in force.');
+    const ids = (b.allowed_role_ids as string[]).slice().sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0));
+    if (ids.join(',') === secPages.allowed.slice().sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)).join(',')) return problem(409, 'invalid_transition', 'These are already the security page roles in force.');
     secPages.allowed = ids; secPages.version += 1; secPages.updated_at = new Date().toISOString();
     const v = viewer()!;
     secPagesBy = { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id };
@@ -3340,7 +3339,7 @@ export const settingsHandlers = [
     const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !['enabled', 'token', 'allowlist', 'require_auth_results', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
     if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'required' });
     if (b.token !== null && typeof b.token !== 'string') errs.push({ path: '/token', code: 'invalid' });
-    if (!Array.isArray(b.allowlist) || b.allowlist.some((x) => typeof x !== 'string' || !(/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x.trim().toLowerCase()) || /^@[^@\s]+\.[^@\s]+$/.test(x.trim().toLowerCase())))) errs.push({ path: '/allowlist', code: 'invalid' });
+    if (!Array.isArray(b.allowlist) || b.allowlist.some((x) => typeof x !== 'string' || !(/^[^@\s]+@[^@\s.]+(?:\.[^@\s.]+)+$/.test(x.trim().toLowerCase()) || /^@[^@\s.]+(?:\.[^@\s.]+)+$/.test(x.trim().toLowerCase())))) errs.push({ path: '/allowlist', code: 'invalid' });
     if (typeof b.require_auth_results !== 'boolean') errs.push({ path: '/require_auth_results', code: 'required' });
     if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
     if (errs.length) return fields(...errs);
@@ -3349,7 +3348,7 @@ export const settingsHandlers = [
     if (!stepUpValid()) return stepUp();
     const token = b.token === null || b.token === undefined ? emailIn.token : (b.token as string).trim();
     if (b.enabled && token.length < 16) return fields({ path: '/token', code: 'invalid' });
-    const list = [...new Set((b.allowlist as string[]).map((x) => x.trim().toLowerCase()).filter(Boolean))].sort();
+    const list = [...new Set((b.allowlist as string[]).map((x) => x.trim().toLowerCase()).filter(Boolean))].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0));
     if (emailIn.enabled === b.enabled && emailIn.token === token && JSON.stringify(emailIn.allowlist) === JSON.stringify(list) && emailIn.require_auth_results === b.require_auth_results)
       return problem(409, 'invalid_transition', 'This is already the inbound-mail setting in force.');
     const v = viewer()!;
@@ -3583,7 +3582,7 @@ export const settingsHandlers = [
     const g = needAdmin(); if (g) return g;
     const b = await body<{ email?: unknown; display_name?: unknown; regions?: unknown; modules?: unknown; days?: unknown; note?: unknown; reason?: string } & Record<string, unknown>>(request);
     const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !['email', 'display_name', 'regions', 'modules', 'days', 'note', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
-    if (typeof b.email !== 'string' || !/^\S+@\S+\.\S+$/.test(b.email)) errs.push({ path: '/email', code: 'invalid' });
+    if (typeof b.email !== 'string' || !/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(b.email)) errs.push({ path: '/email', code: 'invalid' });
     if (typeof b.display_name !== 'string' || !b.display_name.trim()) errs.push({ path: '/display_name', code: 'required' });
     if (!Array.isArray(b.regions) || b.regions.length === 0) errs.push({ path: '/regions', code: 'invalid' });
     if (!Array.isArray(b.modules) || b.modules.length === 0 || !b.modules.every((m) => GUEST_MODULES.includes(m as string))) errs.push({ path: '/modules', code: 'not_allowed' });
@@ -3990,7 +3989,7 @@ export const settingsHandlers = [
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
     const p = ver(request, opsLimits.version); if (p) return p;
     if (!stepUpValid()) return stepUp();
-    if (JSON.stringify(Object.entries(clean).sort()) === JSON.stringify(Object.entries(opsLimits.stored).sort())) return problem(409, 'invalid_transition', 'These are already the limits in force.');
+    if (JSON.stringify(Object.entries(clean).sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0))) === JSON.stringify(Object.entries(opsLimits.stored).sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)))) return problem(409, 'invalid_transition', 'These are already the limits in force.');
     const v = viewer()!;
     Object.assign(opsLimits, { stored: clean, version: opsLimits.version + 1, updated_at: new Date().toISOString(), updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } });
     const j = opsView();
@@ -4040,7 +4039,7 @@ export const settingsHandlers = [
       else if ((b.kinds as unknown[]).indexOf(k) !== i) errs.push({ path: `/kinds/${i}`, code: 'duplicate' });
     });
     if (errs.length) return fields(...errs);
-    Object.assign(MK(), { kinds: [...(b.kinds as string[])].sort(), unknown: [], version: MK().version + 1, updated_at: new Date().toISOString(), updated_by: viewer()!.employee_id! }); save();
+    Object.assign(MK(), { kinds: [...(b.kinds as string[])].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)), unknown: [], version: MK().version + 1, updated_at: new Date().toISOString(), updated_by: viewer()!.employee_id! }); save();
     const m = MK();
     return HttpResponse.json({ kinds: m.kinds, unknown_kinds: [], catalogue: MAIL_KIND_CATALOGUE, version: m.version, updated_at: m.updated_at, updated_by: ref(m.updated_by!) }, tag(m.version));
   }),
@@ -4766,7 +4765,6 @@ export const settingsHandlers = [
     return HttpResponse.json(C().idle, tag(C().idle.version));
   }),
 
-
   // ------------------------------------------------------------------ team / scope match of Procurement (0.9.1, Q97)
   // 0.12.9 (P4b): codes of the catalogue, groups, read-only for Procurement and Contractors (can_edit), step-up when eligibility changes
   http.get(`${B}/settings/team-scope-match`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ ...SM(), can_edit: isAdmin() }, tag(SM().version)); }),
@@ -4779,7 +4777,7 @@ export const settingsHandlers = [
     const errs = validateScopeMatch(b);
     if (errs.length) return fields(...errs);
     const { codes, catalogue, scopes } = errs.result;
-    if (matchRules({ catalogue, scopes }) !== matchRules({ catalogue: SM().catalogue as Cat[], scopes: SM().scopes.map((s) => ({ ...s, allowed_groups: [...(s.allowed_groups ?? [])].sort() })) }) && !stepUpValid()) return stepUp();
+    if (matchRules({ catalogue, scopes }) !== matchRules({ catalogue: SM().catalogue as Cat[], scopes: SM().scopes.map((s) => ({ ...s, allowed_groups: [...(s.allowed_groups ?? [])].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)) })) }) && !stepUpValid()) return stepUp();
     C().scopeMatch = { specializations: codes, groups: ['CW', 'TE'], catalogue, scopes, version: SM().version + 1, can_edit: true, updated_at: new Date().toISOString(), updated_by: me() } as TeamScopeMatch;
     save();
     return HttpResponse.json(C().scopeMatch, tag(C().scopeMatch.version));
@@ -4821,7 +4819,7 @@ export const settingsHandlers = [
     const r = reasonErr(b.reason); if (r) return r;
     const errs = validateContractorRules(b);
     if (errs.length) return fields(...errs);
-    const same = (x: string[], y: string[]) => [...x].sort().join('|') === [...y].sort().join('|');
+    const same = (x: string[], y: string[]) => [...x].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)).join('|') === [...y].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)).join('|');
     if ((!same(b.cw_delivery_scopes, CR().cw_delivery_scopes) || !same(b.internal_team_types, CR().internal_team_types)) && !stepUpValid()) return stepUp();
     const { reason: _r, ...rest } = b;
     void _r;
@@ -5248,7 +5246,6 @@ export const settingsHandlers = [
     });
     return HttpResponse.json({ id: row.id, version: row.version });
   }),
-
 
   // ------------------------------------------------------------------ notification policy
   // sealed dormant SMTP/VAPID store (migration 12225): OFF by default, secret write-only, never activates

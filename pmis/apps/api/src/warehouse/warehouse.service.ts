@@ -1,3 +1,4 @@
+import { cursorPage } from '../sites/list-page';
 import { Injectable } from "@nestjs/common";
 import { Prisma } from "../generated/prisma/client";
 import { z } from "zod";
@@ -354,8 +355,7 @@ export class WarehouseService {
     page: { limit: number; next_cursor: string | null };
   }> {
     await this.access.requireModuleView(auth, "warehouse");
-    const limit = parseLimit(oneParam(q, "limit"));
-    const cursor = decodeCursor(oneParam(q, "cursor"), 1);
+    const { limit, cursor } = cursorPage(q);
     const conds: Prisma.Sql[] = [Prisma.sql`true`];
     const text = oneParam(q, "q");
     if (text)

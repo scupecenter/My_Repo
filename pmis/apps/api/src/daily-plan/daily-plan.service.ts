@@ -17,12 +17,12 @@ type Query = Record<string, unknown>;
 type J = Record<string, unknown>;
 
 /** The columns of the owner's sheet, in its exact order (the export and the copy for email keep it whatever the settings say). */
-export const PROGRESS_EXPORT_COLUMNS: [string, string][] = [
+const PROGRESS_EXPORT_COLUMNS: [string, string][] = [
   ['no', 'No'], ['site_code', 'Site ID'], ['tower_owner', 'Tower Owner'], ['owner_id', 'Owner ID'], ['latitude', 'Latitude'], ['longitude', 'Longitude'],
   ['region', 'Region'], ['site_type', 'Site Type'], ['sow', 'SOW'], ['contractor', 'Vendor / Contractor Name'], ['aat_se', 'AAT SE'],
   ['planned_work', 'Planned Work'], ['actual_work', 'Actual Work'], ['reason', 'Reason (if not reach target)'],
 ];
-export const TOMORROW_EXPORT_COLUMNS: [string, string][] = [
+const TOMORROW_EXPORT_COLUMNS: [string, string][] = [
   ['no', 'No'], ['site_code', 'Site ID'], ['tower_owner', 'Tower Owner'], ['owner_id', 'Owner ID'], ['latitude', 'Latitude'], ['longitude', 'Longitude'],
   ['region', 'Region'], ['site_type', 'Site Type'], ['sow', 'SOW'], ['contractor', 'Vendor / Contractor Name'], ['aat_se', 'AAT SE'],
   ['access_valid', 'Access Valid'], ['planned_work', 'Planned Work'], ['remark', 'Remark'],
@@ -230,7 +230,7 @@ const cellText = (row: J, key: string, n: number): string | number => {
 };
 
 /** The workbook: the title row and the table of each day, one below the other, as in the owner's sheet. */
-export async function buildWorkbook(progress: J, tomorrow: J): Promise<Buffer> {
+async function buildWorkbook(progress: J, tomorrow: J): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
   wb.creator = 'Sham PMIS';
   const ws = wb.addWorksheet('Daily Plan', { views: [{ state: 'frozen', ySplit: 0 }] });

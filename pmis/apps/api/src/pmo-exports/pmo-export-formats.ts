@@ -56,7 +56,7 @@ export function safeCell(v: unknown): string | number {
   return /^[=+\-@\t\r]/.test(t) ? `'${t}` : t;
 }
 
-export const ymd = (d: Date): string => d.toISOString().slice(0, 10).replace(/-/g, '');
+const ymd = (d: Date): string => d.toISOString().slice(0, 10).replace(/-/g, '');
 
 /** The file name of one site package. The bulk export zips one such file per site. */
 export function sitePackageFileName(siteCode: string, at: Date, format: PmoExportFormat): string {

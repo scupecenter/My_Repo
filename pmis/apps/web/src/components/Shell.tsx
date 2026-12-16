@@ -65,7 +65,6 @@ import { applyClientBranding, brandingOn } from '@/lib/clientBranding';
 import { ClientBrandingLine } from './SystemFooter';
 import { useToast } from './Toast';
 
-export { NAV };
 const WIDTH_KEY = 'sham.nav.width';
 const LOGO_KEY = 'sham.identity.logo';
 const ICONS_KEY = 'sham.nav.icons';

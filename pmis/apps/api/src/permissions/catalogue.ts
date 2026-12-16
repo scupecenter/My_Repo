@@ -148,7 +148,7 @@ const override = (right: string): Grant[] => [[`overrides.${right}`, 'administer
  * create, edit and delete separately. The admin overrides and reassign are stored as "overrides.<right>" with the action
  * `administer`, which the engine (P1-BE-14) will check.
  */
-export const RIGHT_GRANTS: Record<string, Grant[]> = {
+const RIGHT_GRANTS: Record<string, Grant[]> = {
   unlock: override('unlock'),
   skip: override('skip'),
   mark_na: override('mark_na'),

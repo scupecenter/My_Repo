@@ -1,5 +1,6 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, type ApiError } from "./client";
+import { useQuery } from "@tanstack/react-query";
+import { api } from "./client";
+import { useKeyedMutation } from "./pmoMutation";
 import type { components } from "./schema";
 
 type S = components["schemas"];
@@ -8,18 +9,8 @@ type S = components["schemas"];
 export type PmoPathSettings = S["PmoPathSettings"];
 export type PmoPathSettingsSave = S["PmoPathSettingsSave"];
 export type PmoPathMetrics = S["PmoPathMetrics"];
-export type PmoDemandProject = S["PmoDemandProject"];
-export type PmoIntakeCapacity = S["PmoIntakeCapacity"];
-export type PmoDedupeCheck = S["PmoDedupeCheck"];
-export type PmoFundingQuorum = S["PmoFundingQuorum"];
-export type PmoGateDecision = S["PmoGateDecision"];
-export type PmoGateNotify = S["PmoGateNotify"];
-export type PmoGateExecution = S["PmoGateExecution"];
-export type PmoGateDeliveries = S["PmoGateDeliveries"];
 export type PmoGateDue = S["PmoGateDue"];
-export type PmoGateDueRow = S["PmoGateDueRow"];
 export type PmoAutomationKind = S["PmoAutomationKind"];
-export type PmoAutomationEmit = S["PmoAutomationEmit"];
 export type PmoAutomationFlows = S["PmoAutomationFlows"];
 export type PmoAutomationFlow = S["PmoAutomationFlow"];
 export type PmoTicks = S["PmoTicks"];
@@ -29,23 +20,11 @@ export type PmoPortfolioReviewDecideInput = S["PmoPortfolioReviewDecideInput"];
 export type PmoTickRun = S["PmoTickRun"];
 export type PmoTickRunAll = S["PmoTickRunAll"];
 export type PmoGovernanceTypes = S["PmoGovernanceTypes"];
-export type PmoGovernanceRoute = S["PmoGovernanceRoute"];
-export type PmoPortfolioBoard = S["PmoPortfolioBoard"];
-export type PmoBoardMember = S["PmoBoardMember"];
-export type PmoMaturity = S["PmoMaturity"];
-export type PmoMaturityAssessment = S["PmoMaturityAssessment"];
 export type PmoApprovalAreas = S["PmoApprovalAreas"];
 export type PmoSettlements = S["PmoSettlements"];
 export type PmoSettlement = S["PmoSettlement"];
-export type PmoReconciliationRuns = S["PmoReconciliationRuns"];
-export type PmoDemandAcceptInput = S["PmoDemandAcceptInput"];
 export type PmoAutomationRegisterInput = S["PmoAutomationRegisterInput"];
-export type PmoAutomationEmitInput = S["PmoAutomationEmitInput"];
-export type PmoGateDueInput = S["PmoGateDueInput"];
-export type PmoBoardSaveInput = S["PmoBoardSaveInput"];
-export type PmoMaturityAssessInput = S["PmoMaturityAssessInput"];
 export type PmoSettlementSettleInput = S["PmoSettlementSettleInput"];
-export type PmoReasonInput = S["PmoReasonInput"];
 export type PmoEnableInput = S["PmoEnableInput"];
 export type PmoPathSettingsPutInput = S["PmoPathSettingsPutInput"];
 
@@ -82,14 +61,7 @@ export const usePmoGateDue = () =>
   useQuery({ queryKey: [KEY, "gate-due"], queryFn: () => api.get<PmoGateDue>("/pmo/gate-due") });
 
 function usePmoMutation<T, V>(fn: (v: V) => Promise<T>, keys: string[][] = []) {
-  const qc = useQueryClient();
-  return useMutation<T, ApiError, V>({
-    mutationFn: fn,
-    onSettled: () => {
-      void qc.invalidateQueries({ queryKey: [KEY] });
-      for (const k of keys) void qc.invalidateQueries({ queryKey: k });
-    },
-  });
+  return useKeyedMutation(KEY, fn, keys);
 }
 
 export function useSavePmoPathSettings(version: number) {

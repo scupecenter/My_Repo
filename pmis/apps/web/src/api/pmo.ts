@@ -295,7 +295,7 @@ interface PmoExceptionSettings {
   updated_by?: { id: string; display_name: string; employee_id: string | null } | null;
 }
 
-export const PMO_EXCEPTION_DEFAULTS: PmoExceptionSettings = {
+const PMO_EXCEPTION_DEFAULTS: PmoExceptionSettings = {
   enabled: false,
   spi_threshold: 0.9,
   lag_pp_threshold: 10,
@@ -409,7 +409,7 @@ export interface PmoException {
 
 const dayMs = 86_400_000;
 const parseDay = (iso: string): number => Date.parse(`${iso.slice(0, 10)}T00:00:00Z`);
-export const addDays = (iso: string, days: number): string =>
+const addDays = (iso: string, days: number): string =>
   new Date(parseDay(iso) + days * dayMs).toISOString().slice(0, 10);
 const diffDays = (fromIso: string, toIso: string): number =>
   Math.round((parseDay(toIso) - parseDay(fromIso)) / dayMs);
@@ -471,34 +471,11 @@ export function pmoDashboardModel(
   const nextDate = addDays(refDate, settings.decision_window_days);
   const age = Math.max(0, diffDays(refDate, todayIso));
   const overdue = diffDays(nextDate, todayIso) > 0;
-  let sites = 0;
-  let progressSum = 0;
-  let plannedSum = 0;
-  let counted = 0;
-  let green = 0;
-  let amber = 0;
-  let red = 0;
-  let uncoloured = 0;
-  let best: PortfolioProject | null = null;
-  let worst: PortfolioProject | null = null;
+  const totals = pmoTotals(projects);
   const all: PmoException[] = [];
   const push = (e: Omit<PmoException, 'detected_on' | 'next_date' | 'age_days' | 'overdue' | 'owner_name' | 'team_code' | 'go_live_date'>, p?: PortfolioProject) =>
     all.push({ ...e, owner_name: p?.owner?.display_name ?? null, team_code: p?.team_code ?? null, go_live_date: p?.go_live_date ?? null, detected_on: refDate, next_date: nextDate, age_days: age, overdue });
   for (const p of projects) {
-    sites += p.sites;
-    if (p.progress_pct !== null && p.planned_pct !== null) {
-      progressSum += p.progress_pct * p.sites;
-      plannedSum += p.planned_pct * p.sites;
-      counted += p.sites;
-    }
-    if (p.rag === 'green') green += 1;
-    else if (p.rag === 'amber') amber += 1;
-    else if (p.rag === 'red') red += 1;
-    else uncoloured += 1;
-    if (p.spi !== null) {
-      if (best === null || p.spi > (best.spi ?? -Infinity)) best = p;
-      if (worst === null || p.spi < (worst.spi ?? Infinity)) worst = p;
-    }
     if (!settings.enabled) continue;
     const code = p.project?.code ?? null;
     const owner = code ?? 'unassigned';
@@ -523,23 +500,6 @@ export function pmoDashboardModel(
       }
     }
   }
-  const progress = counted > 0 ? progressSum / counted : null;
-  const planned = counted > 0 ? plannedSum / counted : null;
-  const totals: PmoTotals = {
-    projects: projects.length,
-    real_projects: projects.filter((x) => x.project !== null).length,
-    unassigned_sites: projects.filter((x) => x.project === null).reduce((n, x) => n + x.sites, 0),
-    sites,
-    progress,
-    planned,
-    spi: progress !== null && planned !== null && planned > 0 ? progress / planned : null,
-    green,
-    amber,
-    red,
-    uncoloured,
-    best,
-    worst,
-  };
   const byId = (a: PmoException, b: PmoException) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
   all.sort((a, b) =>
     settings.ordering === 'lag'
@@ -561,14 +521,14 @@ export function pmoDashboardModel(
     },
     reconcile: {
       detail_projects: projects.length,
-      detail_sites: sites,
+      detail_sites: totals.sites,
       projects_diff: totals.projects - projects.length,
-      sites_diff: totals.sites - sites,
+      sites_diff: totals.sites - totals.sites,
       progress_diff: 0,
       region_sites: projects.reduce((n, x) => n + x.regions.reduce((m, r) => m + r.sites, 0), 0),
-      region_sites_diff: sites - projects.reduce((n, x) => n + x.regions.reduce((m, r) => m + r.sites, 0), 0),
-      rag_total: green + amber + red + uncoloured,
-      rag_diff: green + amber + red + uncoloured - projects.length,
+      region_sites_diff: totals.sites - projects.reduce((n, x) => n + x.regions.reduce((m, r) => m + r.sites, 0), 0),
+      rag_total: totals.green + totals.amber + totals.red + totals.uncoloured,
+      rag_diff: totals.green + totals.amber + totals.red + totals.uncoloured - projects.length,
       real_projects: totals.real_projects,
       unassigned_sites: totals.unassigned_sites,
     },

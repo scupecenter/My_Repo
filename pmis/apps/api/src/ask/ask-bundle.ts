@@ -30,7 +30,7 @@ export interface AskState {
   surface?: string | null;
 }
 
-export interface ClarificationOption { key: string; label_en: string; label_ar: string; question: string }
+interface ClarificationOption { key: string; label_en: string; label_ar: string; question: string }
 export interface Clarification { needed: boolean; reason?: string; options: ClarificationOption[] }
 
 const FOLLOW_UP = /^(and\s+)?(what about|how about|compare|break ?down|detail|only|filter)|^(وماذا عن|ماذا عن|قارن|فصّل|فصل|فقط|وماذا|طيب)/i;

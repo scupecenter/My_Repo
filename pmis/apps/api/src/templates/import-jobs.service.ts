@@ -8,20 +8,20 @@ import { JobRunsService } from '../jobs/job-runs.service';
 import { gated } from '../jobs/job-gate';
 
 /** The limit of one chunk transaction (a chunk normally takes a few seconds). */
-export const IMPORT_CHUNK_TIMEOUT_MS = 120_000;
+const IMPORT_CHUNK_TIMEOUT_MS = 120_000;
 /** How often the resume job looks for batches left in `processing` (an API restart, a lost process). */
-export const IMPORT_RESUME_EVERY_MS = 2 * 60_000;
+const IMPORT_RESUME_EVERY_MS = 2 * 60_000;
 /** A run is resumed by the job when nothing happened for this long (a run of this process is never taken twice). */
-export const IMPORT_RESUME_IDLE_S = 60;
+const IMPORT_RESUME_IDLE_S = 60;
 /** Consecutive chunk failures (not row failures, which are recorded on the row) after which the run is stopped. */
-export const IMPORT_MAX_CHUNK_FAILURES = 3;
+const IMPORT_MAX_CHUNK_FAILURES = 3;
 /** 0083: the rows of a stream part (or of a legacy Master) read in one transaction of an upload staged in the background. */
-export const UPLOAD_CHUNK_ROWS = 100;
+const UPLOAD_CHUNK_ROWS = 100;
 /**
  * 0086: the limit of the background apply of a big Master import, one transaction (all or nothing, as in the request): 470 sites took 71 s in the tests, so a
  * slower server keeps a wide margin.
  */
-export const MI_APPLY_TIMEOUT_MS = 20 * 60_000;
+const MI_APPLY_TIMEOUT_MS = 20 * 60_000;
 
 export interface PendingJob {
   job_id: string;

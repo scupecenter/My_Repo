@@ -37,29 +37,22 @@ import {
   type SendInput,
   type SendResult,
 } from "./channel-registry";
-export type SmsProvider = "default" | "twilio" | "vonage";
-export const SMS_PROVIDERS: readonly SmsProvider[] = ["twilio", "vonage"];
-export const SMS_CHANNEL = "sms" as const;
 /** The SMS text limit (N-063). */
 export const SMS_MAX_TEXT = 480;
 /** The built-in text when a channel has no template (the same as the server: the title, then the link). */
 export const SMS_DEFAULT_TEMPLATE = "{title}\n{link}";
-/** The placeholders a template may use. */
-export const SMS_TEMPLATE_PLACEHOLDERS = ["title", "event", "link", "at"] as const;
 
 /** The channel config as the registry passes it (provider, sender, templates, retry). */
 export type SmsChannelConfig = ChannelConfig;
 
-export type SmsSendInput = SendInput;
+type SmsSendInput = SendInput;
 
-export type SmsSendResult = SendResult;
+type SmsSendResult = SendResult;
 
 /** The provider-adapter shape of the central registry (channel-registry.ts). */
 export type SmsProviderAdapter = ProviderAdapter;
 
 export type SmsFetchLike = FetchLike;
-
-export const SMS_ADAPTER_TIMEOUT_MS = 10_000;
 
 /** The seeded SMS row: off, no key, no sender, built-in template, 3 attempts with backoff 1, 5, 30 minutes. */
 export const SMS_CHANNEL_DEFAULTS: SmsChannelConfig = {
@@ -74,7 +67,7 @@ export const SMS_CHANNEL_DEFAULTS: SmsChannelConfig = {
 export const classifySms = classify;
 
 /** One POST over fetch: https only, a host fixed per adapter, no redirects, 10 s timeout, the key never in an error text (the registry helper). */
-export const postSmsJson = postJson;
+const postSmsJson = postJson;
 
 const str = (v: unknown): string | undefined => (typeof v === "string" && v ? v : undefined);
 const cut = (s: string, n: number): string => (s.length > n ? s.slice(0, n) : s);

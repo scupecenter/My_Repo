@@ -1,3 +1,4 @@
+import { makeSetParams } from "@/lib/searchParams";
 import * as Dialog from '@radix-ui/react-dialog';
 import { useDownloadGate } from '@/lib/downloadGate';
 import { ArrowLeft, Download, Eye, FileArchive, FilePlus2, FolderOpen, History, X } from 'lucide-react';
@@ -21,7 +22,6 @@ import { useToast } from '@/components/Toast';
 import { Tip } from '@/components/Tip';
 import { StatusChip } from '@/components/SiteLifecycle';
 
-export { SiteLifecycle, StatusChip, STATUS_TONE } from '@/components/SiteLifecycle';
 import { UnifiedFilter } from '@/components/UnifiedFilter';
 import type { ColDef } from '@/lib/tablePrefs';
 
@@ -198,7 +198,7 @@ export function ArchiveList() {
   const [history, setHistory] = useState<LibraryArchiveRow | null>(null);
   const [zipping, setZipping] = useState(false);
   const label = (id: string) => t(`lib.col.${id}`);
-  const setParams = (kv: Record<string, string>) => setSp((p) => { const n = new URLSearchParams(p); for (const [k, v] of Object.entries(kv)) { if (v) n.set(k, v); else n.delete(k); } return n; }, { replace: true });
+  const setParams = makeSetParams(setSp);
   const items = rows.data?.pages.flatMap((p) => p.items) ?? [];
   const counts = rows.data?.pages[0]?.counts;
   const active = !!(q.trim() || adv || superseded);

@@ -34,6 +34,8 @@ const openapi = readFileSync(join(root, "contracts", "openapi.yaml"), "utf8");
 const schemaDts = readFileSync(join(root, "apps", "web", "src", "api", "schema.d.ts"), "utf8");
 const prisma = readFileSync(join(root, "apps", "api", "prisma", "schema.prisma"), "utf8");
 const appModule = readFileSync(join(root, "apps", "api", "src", "app.module.ts"), "utf8");
+const pmoArea = readFileSync(join(root, "apps", "api", "src", "pmo", "pmo-area.providers.ts"), "utf8");
+const dbDoor = readFileSync(join(root, "apps", "api", "src", "platform", "db-door.ts"), "utf8");
 const settingsTsx = readFileSync(join(root, "apps", "web", "src", "pages", "settings", "Settings.tsx"), "utf8");
 const handover = readFileSync(join(root, "HANDOVER.md"), "utf8");
 const dataReset = readFileSync(join(root, "docs", "ops", "data-reset.md"), "utf8");
@@ -296,8 +298,12 @@ describe("sales readiness (PMO bundle J-5)", () => {
   });
 
   it("the wiring is complete: module, contract, schema, settings page, handover, data reset", () => {
-    expect(appModule).toContain("SalesReadinessController");
-    expect(appModule).toContain("SalesReadinessService");
+    // Wired through the PMO area provider list (app.module import ceiling),
+    // spread into app.module at the bundle position.
+    expect(pmoArea).toContain("SalesReadinessController");
+    expect(pmoArea).toContain("SalesReadinessService");
+    expect(appModule).toContain("...PMO_BUNDLE_CONTROLLERS");
+    expect(appModule).toContain("...PMO_BUNDLE_PROVIDERS");
     for (const n of ["9960", "9961", "9962", "9963", "9964", "9965"]) {
       expect(openapi).toContain(`0.15.${n}`);
     }
@@ -516,7 +522,8 @@ describe("sales readiness audit fixes (live database)", () => {
 
   it("refusals persist: trust re-emit, gate record, tick wiring, breached and export before/after are pinned", () => {
     // 9967: savepoint door + re-emitted sales_update_rejected with commit:true
-    expect(svc).toContain("SAVEPOINT sales_readiness_call");
+    expect(svc).toContain('callJSavepoint("sales_readiness_call"');
+    expect(dbDoor).toContain("SAVEPOINT ${sp}");
     expect(svc).toContain("sales_update_trust_notify_reject(");
     expect(svc).toContain("rethrowTrustRefusal");
     expect(svc).toContain("commit: true");

@@ -14,8 +14,8 @@
  * copy goes through the one channel store (4038/4039) and the personal choice (9630). No second
  * escalation store, no second quiet test: `quietNow` is the answer of `notif_user_quiet`.
  */
-export type EscalationMethod = "in_app_only" | "in_app_and_channels";
-export type QuietHoursAction = "defer" | "in_app_only";
+type EscalationMethod = "in_app_only" | "in_app_and_channels";
+type QuietHoursAction = "defer" | "in_app_only";
 
 export interface EscalationStepSettings {
   kind: string;

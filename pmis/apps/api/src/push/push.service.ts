@@ -13,8 +13,8 @@ import { gated } from '../jobs/job-gate';
 import { RegistersService } from '../registers/registers.service';
 import { getTransport, saveTransport } from '../db/transport-settings';
 
-export const PUSH_EVERY_MS = 30_000;
-export const PUSH_BATCH = 50;
+const PUSH_EVERY_MS = 30_000;
+const PUSH_BATCH = 50;
 /** The whole message a browser receives. Nothing about a site, task or record: the inbox shows the detail after sign-in, with its own filters. */
 export const PUSH_PAYLOAD = JSON.stringify({ type: 'notification', url: '/inbox' });
 

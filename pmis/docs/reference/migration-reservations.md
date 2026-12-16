@@ -184,6 +184,7 @@ migrations are documented exceptions below, not renames.
 | 9946 | ai_qc_governed_write | main |
 | 9947 | ai_ops_automation_draft | main |
 | 9949 | offline_conflict_inbox | main |
+| 10030 | milestone_weight | #3931 (before #4018, migration 10570) |
 | 10210 | data_quality_dq8 | main |
 | 10260 | report_folders_tags | main |
 | 10261 | report_templates | main |

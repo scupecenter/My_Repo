@@ -1,5 +1,6 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, type ApiError } from "./client";
+import { useQuery } from "@tanstack/react-query";
+import { api } from "./client";
+import { useKeyedMutation } from "./pmoMutation";
 import type { components } from "./schema";
 
 type S = components["schemas"];
@@ -99,14 +100,7 @@ export const usePmoBaselineCounters = () =>
   useQuery({ queryKey: [KEY, "counters"], queryFn: () => api.get<PmoBaselineCounters>("/pmo-baseline/counters") });
 
 function usePmoBaselineMutation<T, V>(fn: (v: V) => Promise<T>, keys: string[][] = []) {
-  const qc = useQueryClient();
-  return useMutation<T, ApiError, V>({
-    mutationFn: fn,
-    onSettled: () => {
-      void qc.invalidateQueries({ queryKey: [KEY] });
-      for (const k of keys) void qc.invalidateQueries({ queryKey: k });
-    },
-  });
+  return useKeyedMutation(KEY, fn, keys);
 }
 
 export const useCreatePmoBaselineDraft = () =>

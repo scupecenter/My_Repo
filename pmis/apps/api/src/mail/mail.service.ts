@@ -30,7 +30,7 @@ export interface MailMessage {
   dedupKey?: string;
 }
 
-export const MAIL_EVERY_MS = 60_000;
+const MAIL_EVERY_MS = 60_000;
 const BATCH = 20;
 const OUTCOMES = ['queued', 'retrying', 'sending', 'sent', 'dead', 'logged', 'suppressed'] as const;
 
@@ -264,7 +264,7 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
   }
 }
 
-export function maskAddress(a: string): string {
+function maskAddress(a: string): string {
   const i = a.indexOf('@');
   return i < 1 ? '***' : `${a[0]}***${a.slice(i)}`;
 }

@@ -34,6 +34,7 @@ const openapi = readFileSync(join(root, "contracts", "openapi.yaml"), "utf8");
 const schemaDts = readFileSync(join(root, "apps", "web", "src", "api", "schema.d.ts"), "utf8");
 const prisma = readFileSync(join(root, "apps", "api", "prisma", "schema.prisma"), "utf8");
 const appModule = readFileSync(join(root, "apps", "api", "src", "app.module.ts"), "utf8");
+const pmoArea = readFileSync(join(root, "apps", "api", "src", "pmo", "pmo-area.providers.ts"), "utf8");
 const settingsTsx = readFileSync(join(root, "apps", "web", "src", "pages", "settings", "Settings.tsx"), "utf8");
 const settingsTabs = readFileSync(join(root, "apps", "web", "src", "pages", "settings", "settingsTabs.ts"), "utf8");
 const whereUsed = readFileSync(join(root, "apps", "web", "src", "pages", "settings", "settingsWhereUsed.ts"), "utf8");
@@ -228,10 +229,12 @@ describe("pmo-baseline migrations", () => {
 
 describe("pmo-baseline API surface", () => {
   it("the module is registered and the controller carries every route", () => {
-    expect(appModule).toContain("import { PmoBaselineController } from './pmo-baseline/pmo-baseline.controller';");
-    expect(appModule).toContain("import { PmoBaselineService } from './pmo-baseline/pmo-baseline.service';");
-    expect(appModule).toContain("PmoBaselineController, // PMO bundle J-3 (own line)");
-    expect(appModule).toContain("PmoBaselineService, // PMO bundle J-3 (own line)");
+    expect(pmoArea).toContain("import { PmoBaselineController } from '../pmo-baseline/pmo-baseline.controller';");
+    expect(pmoArea).toContain("import { PmoBaselineService } from '../pmo-baseline/pmo-baseline.service';");
+    expect(pmoArea).toContain("PmoBaselineController,");
+    expect(pmoArea).toContain("PmoBaselineService,");
+    expect(appModule).toContain("...PMO_BUNDLE_CONTROLLERS,");
+    expect(appModule).toContain("...PMO_BUNDLE_PROVIDERS,");
     expect(ctl).toContain('@Controller("pmo-baseline")');
     for (const [method, route] of ROUTES) {
       const [, tail] = route.split("/pmo-baseline/");

@@ -44,7 +44,7 @@ export function ConnectAskSettings() {
         <h2 className="flex items-center gap-2 font-bold"><Sparkles size={16} aria-hidden />{t('ask_set.title')}</h2>
         <p className="text-sm text-mute">{t('ask_set.note')}</p>
       </div>
-      <label className="flex items-start gap-2 text-sm">
+      <label aria-label={t('ask_set.enabled')} className="flex items-start gap-2 text-sm">
         <input type="checkbox" className="mt-1" data-testid="ask-set-enabled" disabled={ro} checked={!!v.enabled} onChange={(e) => patch({ enabled: e.target.checked })} />
         <span><span className="font-semibold">{t('ask_set.enabled')}</span><span className="block text-xs text-mute">{t('ask_set.enabled_note')}</span></span>
       </label>
@@ -58,7 +58,7 @@ export function ConnectAskSettings() {
           <input type="number" min={1} max={365} className="input w-28" data-testid="ask-set-retention" value={v.conversation_retention_days ?? 90}
             onChange={(e) => { const n = Number(e.target.value); if (Number.isFinite(n) && n >= 1) patch({ conversation_retention_days: Math.min(365, Math.floor(n)) }); }} />
           <span className="text-xs text-mute">{t('ask_set.retention_note')}</span></label>
-        <label className="flex items-start gap-2 text-sm">
+        <label aria-label={t('ask_set.share')} className="flex items-start gap-2 text-sm">
           <input type="checkbox" className="mt-1" data-testid="ask-set-share" checked={v.allow_share_to_thread !== false} onChange={(e) => patch({ allow_share_to_thread: e.target.checked })} />
           <span><span className="font-semibold">{t('ask_set.share')}</span><span className="block text-xs text-mute">{t('ask_set.share_note')}</span></span>
         </label>

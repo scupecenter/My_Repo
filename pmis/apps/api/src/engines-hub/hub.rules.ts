@@ -125,7 +125,7 @@ export const HUB_DEFAULTS: Record<string, unknown> = {
   unifiedConcerns: CONCERNS, parityChecksRequired: true,
 };
 
-export function connectorHealth(s: ConnectorSample, t: HubThresholds, now = new Date()) {
+function connectorHealth(s: ConnectorSample, t: HubThresholds, now = new Date()) {
   if (!s.enabled) {
     return { kind: s.kind, state: 'off' as const, score: null, errorRatePct: null,
       lagMinutes: s.lagMinutes, alerts: [] as string[],

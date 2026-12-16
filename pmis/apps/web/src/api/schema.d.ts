@@ -11114,6 +11114,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workflow/versions/{version}/milestone-weights": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Weight of every milestone of a workflow version (display only)
+         * @description Migration 10030 (M5-2). Per milestone: counts_in_weight, weight_value, weight_group and the sum of the weights of its counting tasks (task_weight_sum) with their count. Display only: no progress math reads it. Drafts included.
+         */
+        get: operations["getMilestoneWeights"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/workflow/versions/{version}/weight-totals": {
         parameters: {
             query?: never;
@@ -11187,6 +11207,26 @@ export interface paths {
          * @description Migration 0109 (admin_wf_task_weight). Needs weights.edit, a step-up and If-Match. A draft only; a group that does not total 100 is a warning in the draft and blocks publishing.
          */
         put: operations["putTaskWeight"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workflow/versions/{version}/milestones/{milestone}/weight": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Counts in weight, weight value and weight group of a milestone (draft, display only)
+         * @description Migration 10030 (admin_wf_milestone_weight). Needs weights.edit, a step-up and If-Match. A draft only. Display only: the weight never enters progress math and the publish gate reads task weights alone.
+         */
+        put: operations["putMilestoneWeight"];
         post?: never;
         delete?: never;
         options?: never;
@@ -33487,13 +33527,13 @@ export interface paths {
         };
         /**
          * List AI drafts for business cases, plans and documents (proposal only)
-         * @description List AI drafts for business cases, plans and documents (proposal only)
+         * @description Lists AI drafts for business cases, plans and documents. A draft is a proposal only and commits, sends and approves nothing.
          */
         get: operations["listPmoAiDrafts"];
         put?: never;
         /**
          * Create an AI draft (authorised context, place, values, attributes, relations, owner, dates, evidence, sources, diff; idempotent; no commitment, sending or approval)
-         * @description Create an AI draft (authorised context, place, values, attributes, relations, owner, dates, evidence, sources, diff; idempotent; no commitment, sending or approval)
+         * @description Creates an AI draft from authorised context only, naming its exact place, values, attributes, relations, owner, dates, evidence, sources and field-level diff. Creation is idempotent and commits, sends and approves nothing.
          */
         post: operations["createPmoAiDraft"];
         delete?: never;
@@ -33513,7 +33553,7 @@ export interface paths {
         put?: never;
         /**
          * Review, approve (never the creator), reject, apply after approval, or undo an AI draft
-         * @description Review, approve (never the creator), reject, apply after approval, or undo an AI draft
+         * @description Reviews, approves, rejects, applies after approval, or undoes an AI draft. The approver is never the creator.
          */
         post: operations["decidePmoAiDraft"];
         delete?: never;
@@ -33531,7 +33571,7 @@ export interface paths {
         };
         /**
          * PMO benefit dashboard (expected, realised and deviation per case and benefit)
-         * @description PMO benefit dashboard (expected, realised and deviation per case and benefit)
+         * @description Returns the PMO benefit dashboard with expected, realised and deviation per business case and benefit.
          */
         get: operations["pmoBenefitDashboard"];
         put?: never;
@@ -33574,12 +33614,12 @@ export interface paths {
         };
         /**
          * One business case with economics, leakage, PIR and completeness errors (11624)
-         * @description One business case with economics, leakage, PIR and completeness errors (11624)
+         * @description Returns one PMO business case with its benefits, economics and governance state.
          */
         get: operations["getPmoBusinessCase"];
         /**
          * Edit a draft or rejected business case (step-up, reason, If-Match, audited)
-         * @description Edit a draft or rejected business case (step-up, reason, If-Match, audited)
+         * @description Updates one PMO business case under optimistic concurrency, with the change assessed before it is stored.
          */
         put: operations["updatePmoBusinessCase"];
         post?: never;
@@ -37083,7 +37123,7 @@ export interface paths {
         };
         /**
          * PMO14 surface with stored settings, scope, grants and typed operations
-         * @description PMO14 surface with stored settings, scope, grants and typed operations
+         * @description Returns the PMO14 surface with stored settings, server-derived scope, grants and typed operations.
          */
         get: operations["getPmo14Surface"];
         put?: never;
@@ -37103,12 +37143,12 @@ export interface paths {
         };
         /**
          * Resolve stored hierarchical pmo14 settings
-         * @description Resolve stored hierarchical pmo14 settings
+         * @description Resolves the stored hierarchical PMO14 settings layers for the caller.
          */
         get: operations["getPmo14Settings"];
         /**
          * Save a pmo14 settings layer with reason
-         * @description Save a pmo14 settings layer with reason
+         * @description Saves one PMO14 settings layer with a recorded reason.
          */
         put: operations["savePmo14Settings"];
         post?: never;
@@ -37129,7 +37169,7 @@ export interface paths {
         put?: never;
         /**
          * Roll back a pmo14 settings layer
-         * @description Roll back a pmo14 settings layer
+         * @description Rolls back a PMO14 settings layer to a stored version.
          */
         post: operations["rollbackPmo14Settings"];
         delete?: never;
@@ -37147,7 +37187,7 @@ export interface paths {
         };
         /**
          * Export pmo14 settings
-         * @description Export pmo14 settings
+         * @description Exports the resolved PMO14 settings with their layers.
          */
         get: operations["exportPmo14Settings"];
         put?: never;
@@ -37167,13 +37207,13 @@ export interface paths {
         };
         /**
          * List scoped pmo14 records for an item
-         * @description List scoped pmo14 records for an item
+         * @description Lists scoped PMO14 records for an item, optionally filtered by kind and status.
          */
         get: operations["listPmo14Records"];
         put?: never;
         /**
          * Create a scoped pmo14 record with links
-         * @description Create a scoped pmo14 record with links
+         * @description Creates a scoped PMO14 record with typed links, events and audit.
          */
         post: operations["createPmo14Record"];
         delete?: never;
@@ -37193,7 +37233,7 @@ export interface paths {
         put?: never;
         /**
          * Transition a pmo14 record with reason
-         * @description Transition a pmo14 record with reason
+         * @description Transitions a PMO14 record to a new status with a recorded reason.
          */
         post: operations["transitionPmo14Record"];
         delete?: never;
@@ -37213,7 +37253,7 @@ export interface paths {
         put?: never;
         /**
          * Run the pmo14 background trigger tick
-         * @description Run the pmo14 background trigger tick
+         * @description Runs the PMO14 trigger tick; administrators or ai.edit holders only.
          */
         post: operations["tickPmo14"];
         delete?: never;
@@ -37233,7 +37273,7 @@ export interface paths {
         put?: never;
         /**
          * Run one typed pmo14 operation
-         * @description Run one typed pmo14 operation
+         * @description Runs one typed PMO14 operation over the stored settings; scope and permissions are server-derived.
          */
         post: operations["runPmo14Operation"];
         delete?: never;
@@ -46309,6 +46349,11 @@ export interface components {
             /** @enum {string} */
             formula_kind: "master" | "generic";
             counts_in_project_status: boolean;
+            counts_in_weight?: boolean;
+            weight_value?: number;
+            weight_group?: string | null;
+            task_weight_sum?: number;
+            task_weight_tasks?: number;
             is_active?: boolean;
             master_export_column?: string | null;
             custom?: components["schemas"]["CustomValues"];
@@ -68743,7 +68788,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["WithReason"];
+                "application/json": components["schemas"]["SalesReadinessReasonInput"];
             };
         };
         responses: {
@@ -68819,7 +68864,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["WithReason"];
+                "application/json": components["schemas"]["SalesReadinessReasonInput"];
             };
         };
         responses: {
@@ -68927,7 +68972,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["WithReason"];
+                "application/json": components["schemas"]["SalesReadinessReasonInput"];
             };
         };
         responses: {
@@ -69006,7 +69051,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["WithReason"];
+                "application/json": components["schemas"]["SalesReadinessReasonInput"];
             };
         };
         responses: {
@@ -69034,7 +69079,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["WithReason"];
+                "application/json": components["schemas"]["SalesReadinessReasonInput"];
             };
         };
         responses: {
@@ -86593,6 +86638,27 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
+    getMilestoneWeights: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The items, sorted by milestone sequence */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
     getWorkflowWeightTotals: {
         parameters: {
             query?: never;
@@ -86729,6 +86795,45 @@ export interface operations {
         };
         responses: {
             /** @description The version and the weight totals */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    putMilestoneWeight: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                version: number;
+                milestone: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    counts_in_weight: boolean;
+                    weight_value?: number;
+                    weight_group?: string | null;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The version and the milestone weight items */
             200: {
                 headers: {
                     [name: string]: unknown;

@@ -44,7 +44,7 @@ export const useNotifications = (enabled: boolean) =>
   useQuery({ queryKey: ['notifications'], enabled, queryFn: () => api.get<Page<Notification> & { unread_count: number }>('/notifications') });
 
 /** Optimistic helper: drop ids from every cached approvals/do_now list, return a rollback. */
-export function optimisticRemove(qc: QueryClient, ids: string[]) {
+function optimisticRemove(qc: QueryClient, ids: string[]) {
   const drop = new Set(ids);
   const snaps = [
     ...qc.getQueriesData<Page<ApprovalItem>>({ queryKey: ['approvals'] }),

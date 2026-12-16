@@ -13,10 +13,10 @@ import { Transform } from 'node:stream';
  * FILE_ENC_OLD_KEYS keeps the earlier keys while data keys are rewrapped: `id:key,id:key`. The id is stored with each object.
  */
 
-export const DATA_KEY_BYTES = 32;
-export const NONCE_BYTES = 12;
-export const TAG_BYTES = 16;
-export const WRAPPED_KEY_BYTES = NONCE_BYTES + TAG_BYTES + DATA_KEY_BYTES;
+const DATA_KEY_BYTES = 32;
+const NONCE_BYTES = 12;
+const TAG_BYTES = 16;
+const WRAPPED_KEY_BYTES = NONCE_BYTES + TAG_BYTES + DATA_KEY_BYTES;
 const WRAP_AAD = Buffer.from('pmis-file-data-key-v1');
 const KEY_ID_RE = /^[A-Za-z0-9_-]{1,40}$/;
 

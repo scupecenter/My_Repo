@@ -6,13 +6,36 @@ import { Link } from 'react-router-dom';
  * `code` and [text](link). A link may be an app path (/sites) or an https:// address; anything else is shown as plain text. The text is turned into
  * React elements: no raw HTML is ever inserted, so a page cannot carry a script.
  */
-const INLINE = /(\*\*[^*]+\*\*|\*[^*\s][^*]*\*|`[^`]+`|\[[^\]]+\]\([^)\s]+\))/g;
+const INLINE_TOKENS = [/\*\*[^*]+\*\*/y, /\*[^*\s][^*]*\*/y, /`[^`]+`/y, /\[[^\]]+\]\([^)\s]+\)/y];
+/** Split inline Markdown into plain text and **bold** / *italic* / `code` / [text](link) tokens, scanning left to right. */
+function tokenizeInline(text: string): string[] {
+  const parts: string[] = [];
+  let plain = '';
+  for (let i = 0; i < text.length;) {
+    let token: string | null = null;
+    for (const re of INLINE_TOKENS) {
+      re.lastIndex = i;
+      const m = re.exec(text);
+      if (m) { token = m[0]; break; }
+    }
+    if (token) {
+      if (plain) { parts.push(plain); plain = ''; }
+      parts.push(token);
+      i += token.length;
+    } else {
+      plain += text[i];
+      i += 1;
+    }
+  }
+  if (plain) parts.push(plain);
+  return parts;
+}
 const LINK = /^\[([^\]]+)\]\(([^)\s]+)\)$/;
 
 export const safeHref = (h: string): 'app' | 'web' | null => (/^\/(?!\/)[A-Za-z0-9/_?=&#%.-]*$/.test(h) ? 'app' : /^https:\/\/[^\s<>"']+$/.test(h) ? 'web' : null);
 
 function inline(text: string, key: string): ReactNode[] {
-  return text.split(INLINE).map((part, i) => {
+  return tokenizeInline(text).map((part, i) => {
     const k = `${key}-${i}`;
     if (!part) return null;
     if (part.startsWith('**') && part.endsWith('**') && part.length > 4) return <strong key={k}>{part.slice(2, -2)}</strong>;
@@ -42,8 +65,8 @@ export function parseBlocks(src: string): Block[] {
   };
   for (const raw of src.replace(/\r\n?/g, '\n').split('\n')) {
     const line = raw.trimEnd();
-    const h = /^(#{1,3})\s+(.+)$/.exec(line);
-    const li = /^\s*(?:([-*])|(\d+)[.)])\s+(.+)$/.exec(line);
+    const h = /^(#{1,3})[ \t]+(\S.*)$/.exec(line);
+    const li = /^[ \t]*(?:([-*])|(\d+)[.)])[ \t]+(\S.*)$/.exec(line);
     if (!line.trim()) flush();
     else if (h) { flush(); out.push({ t: 'h', level: h[1]!.length as 1 | 2 | 3, text: h[2]! }); }
     else if (li) {

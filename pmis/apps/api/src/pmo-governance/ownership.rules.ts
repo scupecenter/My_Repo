@@ -7,7 +7,7 @@
  * reprioritization by pmo-allocation. A second writer claim is an error,
  * never a silent fork. Pure rules; no approval is granted here.
  */
-export const SINGLE_OWNERS = {
+const SINGLE_OWNERS = {
   business_case: "pmo-benefits",
   benefits: "pmo-benefits",
   exception_and_benefit: "pmo-benefits",

@@ -1,6 +1,6 @@
 import { http, HttpResponse, passthrough } from 'msw';
 import { API_BASE } from '@/api/client';
-import { HYBRID, isHybrid, isRealJob } from '@/lib/hybrid';
+import { HYBRID, isRealJob } from '@/lib/hybrid';
 
 /**
  * Hybrid mode: `VITE_USE_MOCKS=true` and `VITE_REAL_API=auth-users`. MSW lets exactly these method + path patterns
@@ -1736,11 +1736,13 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/workflow/versions/:version/tasks/insert'],
   ['get', '/workflow/versions/:version/sla-weight'],
   ['get', '/workflow/versions/:version/weight-totals'],
+  ['get', '/workflow/versions/:version/milestone-weights'],
   ['put', '/workflow/versions/:version/tasks/:task/sla-rule'],
   ['post', '/workflow/versions/:version/tasks/:task/sla-rules/:rule/remove'],
   // Contract 0.15.269: estimated man-days and planned duration of a task in a draft (migration 0542).
   ['put', '/workflow/versions/:version/tasks/:task/estimate'],
   ['put', '/workflow/versions/:version/tasks/:task/weight'],
+  ['put', '/workflow/versions/:version/milestones/:milestone/weight'],
   ['put', '/workflow/versions/:version/tasks/:task/closing'],
   ['put', '/workflow/versions/:version/tasks/:task/successors'],
   ['patch', '/workflow/versions/:version/tasks/:task'],
@@ -2605,8 +2607,6 @@ export const REAL_API_AUTH_USERS = [
 
 /** `GET /users/deleted` and `GET /users/picker` are other operations that the `:id` pattern would swallow; they stay mocked. */
 const NOT_AN_ID = new Set(['deleted', 'picker']); // picker has its own line above
-
-export { HYBRID, isHybrid };
 
 /** MSW handlers that pass the listed calls through to the network. Empty unless hybrid. */
 export function realApiHandlers(on = HYBRID) {

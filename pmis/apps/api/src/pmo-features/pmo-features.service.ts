@@ -5,7 +5,7 @@ import { AccessService } from "../access/access.service";
 import type { AuthContext } from "../auth/auth.types";
 import { parseIfMatch } from "../common/etag";
 import { problems } from "../common/problem";
-import { parse, uuidSchema } from "../common/zod";
+import { dateStringSchema, parse, uuidSchema } from "../common/zod";
 import {
   analyseDependencies,
   crossProjectImpact,
@@ -13,6 +13,7 @@ import {
   type ProjectDependencyEdge,
 } from "./pmo-dependency-graph";
 import { DbService } from "../db/db.service";
+import { PmoJsonDoorService } from "../platform/pmo-json-door.service";
 import { withControlledDocumentRefs } from "./pmo-controlled-documents";
 import {
   assessPlcChangeFeasibility,
@@ -136,8 +137,6 @@ import {
   stakeholderPutSchema,
 } from "./pmo-features.schema";
 
-const dateStringSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
-
 /** A seeded generator: the same seed and inputs always store the same distribution. */
 function mulberry32(seed: number): () => number {
   let a = seed >>> 0;
@@ -190,24 +189,9 @@ type MonteCarloInput = {
  * happens only in the isolated test environment, later.
  */
 @Injectable()
-export class PmoFeaturesService {
-  constructor(
-    private readonly db: DbService,
-    private readonly access: AccessService,
-  ) {}
-
-  private async one<T>(sql: Promise<{ j: T }[]>): Promise<T> {
-    const r = await sql;
-    return r[0]!.j;
-  }
-
-  private userId(auth: AuthContext): string {
-    return parse(uuidSchema, auth.user.id);
-  }
-
-  private refDate(raw: unknown): string | null {
-    if (raw === undefined || raw === null || raw === "") return null;
-    return parse(dateStringSchema, raw);
+export class PmoFeaturesService extends PmoJsonDoorService {
+  constructor(db: DbService, access: AccessService) {
+    super(db, access);
   }
 
   private async admin(): Promise<void> {
@@ -340,16 +324,7 @@ export class PmoFeaturesService {
       if (!settings.plc_change_enabled || settings.plc_kill_switch) {
         throw new Error("initiation context assessment is disabled in the stored settings");
       }
-      const grants: string[] = [];
-      for (const [module_, action] of [
-        ["approvals", "approve"], ["change_control", "approve"],
-        ["change_control", "view"], ["change_control", "edit"],
-        ["dashboard", "view"],
-      ] as const) {
-        if (await this.access.hasGrant(auth, module_, action)) {
-          grants.push(`${module_}.${action}`);
-        }
-      }
+      const grants = await this.initiationGrants(auth);
       const bool = (v: unknown, fallback: boolean) =>
         (typeof v === "boolean" ? v : fallback);
       return assessInitiationContext({
@@ -395,17 +370,7 @@ export class PmoFeaturesService {
           baselineVersion: x.baseline_version, relations: x.relations,
           approvedBy: x.approved_by,
         })),
-        change: b.change
-          ? {
-              id: b.change.id, projectCode: b.change.project_code, title: b.change.title,
-              justification: b.change.justification, scopeIn: b.change.scope_in,
-              scopeOut: b.change.scope_out, impacts: b.change.impacts,
-              configurationItemIds: b.change.configuration_item_ids,
-              notifyStakeholderIds: b.change.notify_stakeholder_ids,
-              requestedBy: b.change.requested_by,
-              currentBaselineVersion: b.change.current_baseline_version,
-            }
-          : null,
+        change: this.initiationChange(b.change),
       });
     } catch (e) {
       throw problems.validation([
@@ -414,6 +379,21 @@ export class PmoFeaturesService {
     }
   }
 
+
+  /** The one initiation change mapping (snake_case body to the rules shape). */
+  private initiationChange(change: z.infer<typeof initiationContextAssessSchema>["change"]) {
+    return change
+      ? {
+          id: change.id, projectCode: change.project_code, title: change.title,
+          justification: change.justification, scopeIn: change.scope_in,
+          scopeOut: change.scope_out, impacts: change.impacts,
+          configurationItemIds: change.configuration_item_ids,
+          notifyStakeholderIds: change.notify_stakeholder_ids,
+          requestedBy: change.requested_by,
+          currentBaselineVersion: change.current_baseline_version,
+        }
+      : null;
+  }
 
   private initiationStore(): Ai48Store {
     return new Ai48Store(this.db, this.access);
@@ -481,16 +461,7 @@ export class PmoFeaturesService {
         proposedByAi: b.proposed_by_ai === true,
         actorId: actor,
         grants,
-        change: b.change ? {
-          id: b.change.id, projectCode: b.change.project_code,
-          title: b.change.title, justification: b.change.justification,
-          scopeIn: b.change.scope_in, scopeOut: b.change.scope_out,
-          impacts: b.change.impacts,
-          configurationItemIds: b.change.configuration_item_ids,
-          notifyStakeholderIds: b.change.notify_stakeholder_ids,
-          requestedBy: b.change.requested_by,
-          currentBaselineVersion: b.change.current_baseline_version,
-        } : null,
+        change: this.initiationChange(b.change),
         decision: b.change?.decision ?? null,
         releaseCommunicationIds: b.release_communication_ids ?? [],
         hasBaselineVersion: Boolean(b.baseline_version_id),

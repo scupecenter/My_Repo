@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom';
 import { LABEL_COLOURS, useLabelLinks, useLabelOps, useLabels, type Label, type LabelColour, type LabelKind } from '@/api/labels';
 import { useToast } from './Toast';
 
-export const LABEL_TONE: Record<LabelColour, string> = {
+const LABEL_TONE: Record<LabelColour, string> = {
   red: 'bg-lateBg text-lateInk', orange: 'bg-waitBg text-waitInk', amber: 'bg-waitBg text-waitInk', green: 'bg-doneBg text-doneInk', teal: 'bg-openBg text-openInk',
   blue: 'bg-openBg text-openInk', purple: 'bg-lockBg text-lockInk', pink: 'bg-lateBg text-lateInk', grey: 'bg-card2 text-mute',
 };
