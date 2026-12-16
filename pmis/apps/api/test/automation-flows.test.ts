@@ -363,14 +363,14 @@ describe('automation-flows routes (4297)', () => {
     await db.query(`INSERT INTO regions (id, code, name_en, name_ar) VALUES (4297, 'AUTO6', 'Automation proof', 'Automation proof')
                     ON CONFLICT (id) DO NOTHING`);
 
-    const daily: Record<string, string> = {
+    const daily = {
       state_changed: await mk('state', { kind: 'state_changed', register_key: reg.register_key, to: ['approved'] }),
       date_reached: await mk('date', { kind: 'date_reached', register_key: reg.register_key, date_field: reg.date_field, days_before: 0, days_after: 0 }),
       record_idle: await mk('idle', { kind: 'record_idle', register_key: reg.register_key, state: 'entry', days: 1 }),
       weekly_status_missing: await mk('weekly6', { kind: 'weekly_status_missing' }),
       scheduled: await mk('sched', { kind: 'scheduled', every_hours: 1 }),
     };
-    const event: Record<string, string> = {
+    const event = {
       pmo_event: await mk('demand', { kind: 'pmo_event', event: 'demand_accepted' }),
       engine_event: await mk('engine', { kind: 'engine_event', source: `${PREFIX}_engine`, event: `${PREFIX}_done` }),
       record_event: await mk('record', { kind: 'record_event', register_key: reg.register_key, event: 'created' }),
@@ -408,8 +408,8 @@ describe('automation-flows routes (4297)', () => {
           sched: byRule.get(daily.scheduled)![0]!,
         };
         const dailyIds: Record<string, string> = {
-          state: daily.state_changed!, date: daily.date_reached!, idle: daily.record_idle!,
-          weekly6: daily.weekly_status_missing!, sched: daily.scheduled!,
+          state: daily.state_changed, date: daily.date_reached, idle: daily.record_idle,
+          weekly6: daily.weekly_status_missing, sched: daily.scheduled,
         };
         for (const [suffix, t] of Object.entries(targets)) {
           const first = await db.query('SELECT automation_flow_fire($1::uuid, $2, $3) AS n', [dailyIds[suffix], t.period_key, t.target]);
