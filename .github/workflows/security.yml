@@ -58,15 +58,35 @@ jobs:
     name: SAST (semgrep)
     if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    container: semgrep/semgrep:1.95.0@sha256:30e6afa99ebd8e7b4115d4904898108eb4bf77025819e9263f09cf14e6f6e549 # digest-pinned (S-5)
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4, pinned by commit (S-5)
         with:
           persist-credentials: false
       - name: Scan (fails on ERROR severity)
         run: |
-          semgrep scan --config p/default --disable-version-check --metrics off \
+          # Anonymous Docker Hub pulls from shared runners intermittently
+          # fail with "unauthorized: incorrect username or password" or
+          # "toomanyrequests: too many failed login attempts" even for
+          # this public digest-pinned image. As a job container the pull
+          # happens before any step and cannot retry with backoff, so
+          # pull explicitly with bounded retries and backoff, then run
+          # the same digest-pinned image; the scan itself is unchanged.
+          image="semgrep/semgrep:1.95.0@sha256:30e6afa99ebd8e7b4115d4904898108eb4bf77025819e9263f09cf14e6f6e549"
+          pulled=0
+          for attempt in 1 2 3 4 5; do
+            if docker pull "$image"; then
+              pulled=1
+              break
+            fi
+            echo "docker pull attempt $attempt failed; retrying after backoff"
+            sleep $((attempt * 30))
+          done
+          test "$pulled" = 1
+          docker run --rm --entrypoint semgrep \
+            -e HOME=/tmp \
+            -v "$GITHUB_WORKSPACE:/src" -w /src \
+            "$image" scan --config p/default --disable-version-check --metrics off \
             --severity ERROR --error \
             --exclude node_modules --exclude dist \
             pmis/apps

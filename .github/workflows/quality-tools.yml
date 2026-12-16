@@ -173,15 +173,32 @@ jobs:
       - name: Validate and export the C4 model
         run: |
           mkdir -p structurizr-c4-reports
+          # Anonymous Docker Hub pulls from shared runners intermittently
+          # fail with "unauthorized: incorrect username or password" even
+          # for this public digest-pinned image (the same digest pulled
+          # successfully earlier the same day). Pull explicitly with
+          # bounded retries and backoff so a transient registry refusal
+          # does not fail the model check; the digest pin is unchanged.
+          image="structurizr/structurizr:2026.09.19-noble@sha256:a8f29550c60d1d03691f0dc474deabf31c1c1d72182c0bb02659b0b1d16dfd84"
+          pulled=0
+          for attempt in 1 2 3 4 5; do
+            if docker pull "$image"; then
+              pulled=1
+              break
+            fi
+            echo "docker pull attempt $attempt failed; retrying after backoff"
+            sleep $((attempt * 30))
+          done
+          test "$pulled" = 1
           docker run --rm -v "$GITHUB_WORKSPACE:/usr/local/structurizr" \
-            structurizr/structurizr:2026.09.19-noble@sha256:a8f29550c60d1d03691f0dc474deabf31c1c1d72182c0bb02659b0b1d16dfd84 \
+            "$image" \
             validate -workspace /usr/local/structurizr/pmis/docs/architecture/c4/workspace.dsl
           docker run --rm -v "$GITHUB_WORKSPACE:/usr/local/structurizr" \
-            structurizr/structurizr:2026.09.19-noble@sha256:a8f29550c60d1d03691f0dc474deabf31c1c1d72182c0bb02659b0b1d16dfd84 \
+            "$image" \
             export -workspace /usr/local/structurizr/pmis/docs/architecture/c4/workspace.dsl \
             -format mermaid -output /usr/local/structurizr/structurizr-c4-reports
           docker run --rm -v "$GITHUB_WORKSPACE:/usr/local/structurizr" \
-            structurizr/structurizr:2026.09.19-noble@sha256:a8f29550c60d1d03691f0dc474deabf31c1c1d72182c0bb02659b0b1d16dfd84 \
+            "$image" \
             export -workspace /usr/local/structurizr/pmis/docs/architecture/c4/workspace.dsl \
             -format json -output /usr/local/structurizr/structurizr-c4-reports
           test -n "$(ls -A structurizr-c4-reports)"
