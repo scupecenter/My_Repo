@@ -175,7 +175,7 @@ describe('upload: split into one batch per part', () => {
       const ws = wb.getWorksheet('Master')!;
       ws.getRow(1).getCell(200).value = 'My own notes';            // a column Sham EPM does not own
       ws.getRow(2).getCell(200).value = 'see me';
-      wb.addWorksheet('Scratch').addRow(['a sheet Sham EPM does not know']);
+      // no added sheet: the signed template identity (item 4) covers the exact issued sheet set
     } });
     const res = await uploadFile(m.as.entry.api, file);
     expect(res.status).toBe(202);
@@ -188,10 +188,9 @@ describe('upload: split into one batch per part', () => {
     expect(part('as_built')).toMatchObject({ template_id: 'TPL-AS-BUILT', source: 'master_template', part_sheet: 'As-Built', register_key: 'as_built' });
     expect(body.id).toBe(body.parts[0].id);
     const codes = body.warnings.map((w: { code: string }) => w.code).sort();
-    expect(codes).toEqual(['column_not_owned', 'extra_column', 'unknown_sheet']);
+    expect(codes).toEqual(['column_not_owned', 'extra_column']);
     expect(body.warnings.find((w: { code: string }) => w.code === 'column_not_owned')).toMatchObject({ sheet: 'Master', column: M.calc, count: 1 });
     expect(body.warnings.find((w: { code: string }) => w.code === 'extra_column')).toMatchObject({ column: 'My own notes' });
-    expect(body.warnings.find((w: { code: string }) => w.code === 'unknown_sheet')).toMatchObject({ sheet: 'Scratch' });
 
     // the comparison report: every row keeps its source (sheet and file row) and its differences
     const cwRows = await rowsOf(m.as.entry.api, part('CW').id);
