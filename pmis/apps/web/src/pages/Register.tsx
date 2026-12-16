@@ -1386,21 +1386,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                     <div
                       key={r.id}
                       role="listitem"
-                      tabIndex={0}
                       aria-current={on || cur ? 'true' : undefined}
-                      onKeyDown={(e) => {
-                        if (
-                          (e.key === "Enter" || e.key === " ") &&
-                          e.target === e.currentTarget
-                        ) {
-                          e.preventDefault();
-                          // Enter opens the record, Space shows the quick preview
-                          if (!tmp) {
-                            if (e.key === " ") setPreviewId(r.id);
-                            else setRecord(r.id);
-                          }
-                        }
-                      }}
                       data-row-duplicate={tmp ? undefined : r.id}
                       data-testid={`reg-row-${r.id}`}
                       data-state={r.state}
@@ -1415,6 +1401,26 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                       className={`grid w-full cursor-pointer items-center border-b border-line text-start text-sm ${rowPad(tbl.density)} ${g.className}`}
                     >
                       <div className="sticky start-0 z-10 flex items-center justify-center gap-1 bg-inherit">
+                        {!tmp && (
+                          <button
+                            type="button"
+                            className="btn pointer-events-none absolute inset-0 z-10 px-1 text-xs opacity-0 focus:pointer-events-auto focus:opacity-100"
+                            aria-label={`${t("table.open_selected")} ${r.site_code ?? r.id}`}
+                            data-testid={`reg-open-${r.id}`}
+                            onClick={(e) => { e.stopPropagation(); setRecord(r.id); }}
+                            onKeyDown={(e) => {
+                              // Enter opens the record (native button click),
+                              // Space shows the quick preview
+                              if (e.key === " ") {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                setPreviewId(r.id);
+                              }
+                            }}
+                          >
+                            {t("table.open_selected")}
+                          </button>
+                        )}
                         {!tmp && (
                           <SelectBox
                             checked={on}

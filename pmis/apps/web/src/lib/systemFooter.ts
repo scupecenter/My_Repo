@@ -18,6 +18,18 @@ export const defaultSystemFooter = (): SystemFooter => ({
   version: 0,
 });
 
+/** Contact-email shape check, linear time: one @, no whitespace, and a dot
+ *  inside the domain with a character on both sides. (The equivalent single
+ *  regex backtracks super-linearly on long dotted domains.) */
+export const isFooterContactEmail = (value: string): boolean => {
+  if (/\s/.test(value)) return false;
+  const at = value.indexOf('@');
+  if (at <= 0 || at !== value.lastIndexOf('@')) return false;
+  const domain = value.slice(at + 1);
+  const dot = domain.indexOf('.', 1);
+  return dot > 0 && dot < domain.length - 1;
+};
+
 /** Only https external links are honoured; anything else falls back to the built-in page. */
 export const safeFooterUrl = (url: string | undefined): string => {
   const v = (url ?? '').trim();

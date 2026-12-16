@@ -283,7 +283,7 @@ function stableStringify(v: unknown): string {
   if (v === null || typeof v !== 'object') return JSON.stringify(v) ?? 'null';
   if (Array.isArray(v)) return `[${v.map(stableStringify).join(',')}]`;
   const row = v as Record<string, unknown>;
-  return `{${Object.keys(row).sort().map((k) => `${JSON.stringify(k)}:${stableStringify(row[k])}`).join(',')}}`;
+  return `{${Object.keys(row).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)).map((k) => `${JSON.stringify(k)}:${stableStringify(row[k])}`).join(',')}}`;
 }
 function contentFingerprint(v: unknown): string {
   const text = stableStringify(v);
@@ -338,7 +338,7 @@ export function buildInitiationRiskAiDraft(input: {
   if (!input.initiation_card_ref?.trim() || !input.project_ref?.trim()) throw new Error('draft_relation_required');
   const diff = Object.keys(input.proposed)
     .filter((f) => JSON.stringify(input.current[f] ?? null) !== JSON.stringify(input.proposed[f] ?? null))
-    .sort()
+    .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
     .map((field) => {
       const source = input.sources[field];
       if (!source?.trim()) throw new Error(`draft_source_required:${field}`);

@@ -48,9 +48,9 @@ export function auditSettingsDefaults(
     if (review.verdict !== "safe_on" && on && !adminActivated.includes(section)) onWithout.push(section);
   }
   return {
-    safe_on_but_off: safeOnButOff.sort(),
-    on_without_admin_activation: onWithout.sort(),
-    unknown_sections: unknown.sort(),
+    safe_on_but_off: safeOnButOff.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)),
+    on_without_admin_activation: onWithout.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)),
+    unknown_sections: unknown.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)),
     reviewed: Object.keys(sections).length,
   };
 }

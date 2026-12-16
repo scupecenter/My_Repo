@@ -27,7 +27,7 @@ function dependencyGraph(edges: ProjectDependencyEdge[]): { nodes: GraphNode[]; 
     ids.add(e.target_project_id);
   }
   return {
-    nodes: [...ids].sort().map((id) => ({ id, duration: 0 })),
+    nodes: [...ids].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)).map((id) => ({ id, duration: 0 })),
     edges: edges.map((e) => ({
       from: e.source_project_id,
       to: e.target_project_id,

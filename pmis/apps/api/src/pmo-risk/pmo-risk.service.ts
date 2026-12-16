@@ -758,7 +758,7 @@ export class PmoRiskService {
     }
     const amount = (v: unknown, field: string): number | null => {
       if (v === undefined || v === null || v === "") return null;
-      const n = typeof v === "number" ? v : typeof v === "string" ? Number(v) : NaN;
+      const n = typeof v === "number" ? v : typeof v === "string" ? Number(v) : Number.NaN;
       if (!Number.isFinite(n) || n < 0) throw bad(`${field} must be a number >= 0.`);
       return n;
     };
