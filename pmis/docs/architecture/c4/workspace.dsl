@@ -14,11 +14,12 @@ workspace "Telecom PMO over PMIS" "C4 model extracted statically from main 27513
         aiProvider = softwareSystem "AI Provider" "ai/ai.client.ts, ask/*" "External"
         maps = softwareSystem "Map Tiles" "infra/templates/nginx-tiles.location.tpl, install-map-tiles.sh" "External"
         weather = softwareSystem "Weather Service" "apps/api/src/weather" "External"
+        livekit = softwareSystem "LiveKit" "Call server for Connect voice/video/group calls (migration 8064); room tokens minted by the API" "External"
 
         product = softwareSystem "Telecom PMO over PMIS" "One product: PMO governance over PMIS project/site execution; settings-driven; no mandatory programme layer" {
-            web = container "Web App" "855 page files, 192 API client files, EN/AR RTL; Capacitor shell for Android/iOS" "React, TypeScript, Vite, Capacitor" {
-                webPages = component "Pages" "src/pages (855 files)" "React"
-                webApi = component "API Clients" "src/api (192 files) + generated schema.d.ts from OpenAPI" "TypeScript"
+            web = container "Web App" "858 page files, 193 API client files, EN/AR RTL; Capacitor shell for Android/iOS" "React, TypeScript, Vite, Capacitor" {
+                webPages = component "Pages" "src/pages (858 files)" "React"
+                webApi = component "API Clients" "src/api (193 files) + generated schema.d.ts from OpenAPI" "TypeScript"
                 webMocks = component "Mocks" "src/mocks (85 files) - dev/test only, must not ship as behaviour" "MSW"
             }
             connectMobile = container "Connect Mobile Library" "28 files: offline, sync, push, attendance, marketplace, ai-mobile; no PMO" "TypeScript" {
@@ -26,7 +27,7 @@ workspace "Telecom PMO over PMIS" "C4 model extracted statically from main 27513
                 cmPush = component "Push" "src/push.ts" "TypeScript"
                 cmMarket = component "Marketplace Client" "src/marketplace.ts - app file from own App Marketplace" "TypeScript"
             }
-            api = container "API" "257 controllers, 312 services, 123 module folders, 1 app.module.ts (519 imports)" "NestJS, TypeScript" {
+            api = container "API" "259 controllers, 313 services, 124 module folders, 1 app.module.ts (519 imports)" "NestJS, TypeScript" {
                 identity = component "Identity & Access" "auth, users, roles, permissions, matrix, security, delegations (auth 27, security 22 files)" "NestJS"
                 pmo = component "PMO Layer" "pmo, pmo-foundation, pmo-baseline, pmo-allocation, pmo-benefits, pmo-demand, pmo-wbs, pmo-wbs21, pmo14, pmo-reports, pmo-exports, pmo-features, pmo-governance, pmo-integration, pmo-path, pmo-risk, pmo-predictive, rollout-plan, sales-readiness, portfolios, portfolio-insight, board-pack" "NestJS"
                 pmisExec = component "PMIS Execution" "sites, site-master, workflow (17), registers (32), contractors, warehouse, qc, sla, schedules, templates, master-import (15)" "NestJS"
@@ -39,12 +40,12 @@ workspace "Telecom PMO over PMIS" "C4 model extracted statically from main 27513
                 integrations = component "Integrations" "integrations (15): ERP, GitHub, inbound/outbound, channels" "NestJS"
                 jobs = component "Jobs & Automation" "jobs (10): in-process timers, hourly policy tick; no Redis/BullMQ on main" "NestJS"
                 dbAccess = component "DB Access" "db (9): DbService ratchet baseline 332 files (sales-readiness, pmo-risk, pmo-predictive, rollout-plan, pmo-governance, client-setup and the trial gate go through the platform DbDoorService), $queryRaw ratchet baseline 316 files, DbCallService gateway in 5 files" "Prisma, pg"
-                connectApi = component "Connect Mobile API" "connect-mobile (6), push, connect-advanced, connect-ask" "NestJS"
+                connectApi = component "Connect Mobile API" "connect-mobile (6), push, connect-advanced, connect-ask, calls (3: voice/video/group calls over LiveKit, migration 8064)" "NestJS"
             }
             worker = container "Worker" "Same API binary, PROCESS_ROLE=worker, no HTTP port (src/main.ts)" "NestJS"
-            db = container "Database" "PostgreSQL 16, RLS, definer functions, audit; 231 Prisma models, 35 enums; 925 migrations + 924 numbered db/sql mirrors" "PostgreSQL 16" "Database"
+            db = container "Database" "PostgreSQL 16, RLS, definer functions, audit; 231 Prisma models, 35 enums; 926 migrations + 926 db/sql files" "PostgreSQL 16" "Database"
             objectStore = container "Object Storage" "Documents/photos; MinIO template in infra, @aws-sdk/client-s3 in api deps" "S3 / MinIO" "Database"
-            contract = container "OpenAPI Contract" "pmis/contracts/openapi.yaml: 1835 paths, 2310 operations, 4.97 MB" "OpenAPI 3.1"
+            contract = container "OpenAPI Contract" "pmis/contracts/openapi.yaml: 1843 paths, 2320 operations, 4.97 MB" "OpenAPI 3.1"
             contractsPkg = container "Shared Contracts Package" "pmis/packages/contracts: 15 files, src/index.ts 11 KB" "TypeScript"
         }
 
@@ -68,6 +69,7 @@ workspace "Telecom PMO over PMIS" "C4 model extracted statically from main 27513
         aiAsk -> aiProvider "Completion/reading"
         api -> maps "Tiles via proxy"
         api -> weather "Forecast"
+        connectApi -> livekit "Room tokens (HS256 JWT minted in the API)"
         pmo -> pmisExec "Governs projects only; portfolio may contain projects; no programme layer"
         pmo -> engines "Through unified engines (intended)"
         pmisExec -> engines "Through unified engines (intended)"

@@ -2,7 +2,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
-import { api, API_BASE } from '@/api/client';
+import { api } from '@/api/client';
 import { renderApp, signIn } from '@/test/utils';
 import { Messages } from './Messages';
 import { CallPage } from './CallPage';
@@ -26,11 +26,9 @@ vi.mock('livekit-client', () => {
 const T1 = '97000000-0000-4000-8000-000000000001'; // Demo User 03 (1103) -> Demo User 02 (1102)
 const callsOn = async (over: Record<string, unknown> = {}) => {
   await api.post('/__mock/step-up');
-  const put = await fetch(`${API_BASE}/settings/calls-features`, {
-    method: 'PUT', credentials: 'include', headers: { 'Content-Type': 'application/json', 'If-Match': '1' },
-    body: JSON.stringify({ reason: 'The test turns calls on', value: { enabled: true, ...over } }),
+  await api.put('/settings/calls-features', {
+    body: { reason: 'The test turns calls on', value: { enabled: true, ...over } }, version: 1,
   });
-  expect(put.status).toBe(200);
 };
 const at = (route: string) => renderApp(
   <Routes>
@@ -52,11 +50,10 @@ describe('connect calls (8064)', () => {
     await callsOn();
     // the server configuration, set through its own mock door
     await api.post('/__mock/step-up');
-    const cfg = await fetch(`${API_BASE}/settings/calls-config`, {
-      method: 'PUT', credentials: 'include', headers: { 'Content-Type': 'application/json', 'If-Match': '1' },
-      body: JSON.stringify({ reason: 'The test configures the call server', url: 'wss://calls.example.test', api_key: 'test-key', secret: 'test-secret' }),
+    await api.put('/settings/calls-config', {
+      body: { reason: 'The test configures the call server', url: 'wss://calls.example.test', api_key: 'test-key', secret: 'test-secret' },
+      version: 1,
     });
-    expect(cfg.status).toBe(200);
     await signIn('reviewer');
     const u = userEvent.setup();
     at(`/connect/chat/${T1}`);

@@ -11,7 +11,7 @@ import { parseIfMatch } from '../common/etag';
 import { mapDbError } from '../common/db-errors';
 import { problems, ProblemException } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
-import { DbService } from '../db/db.service';
+import { DbDoorService } from '../platform/db-door';
 import { applyContext, jobContext } from '../common/context';
 
 // Calls (migration 8064, contract 0.15.8064): voice, video and group calls in Connect, over LiveKit, behind
@@ -59,7 +59,7 @@ export function mintCallToken(apiKey: string, secret: string, room: string, iden
 @Injectable()
 export class CallsService {
   constructor(
-    private readonly db: DbService,
+    private readonly door: DbDoorService,
     private readonly stepUp: StepUpService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
@@ -71,14 +71,13 @@ export class CallsService {
   }
 
   async features(): Promise<Record<string, unknown>> {
-    const rows = await this.db.tx.$queryRaw<{ f: Record<string, unknown> }[]>`SELECT public.calls_features() AS f`;
-    return rows[0]?.f ?? { enabled: false };
+    return (await this.door.rawDoorR<Record<string, unknown> | null>(
+      Prisma.sql`SELECT public.calls_features() AS r`)) ?? { enabled: false };
   }
 
   async featuresState(): Promise<Record<string, unknown>> {
     try {
-      const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>`SELECT calls_features_state() AS r`;
-      return rows[0]!.r;
+      return await this.door.rawDoorR<Record<string, unknown>>(Prisma.sql`SELECT calls_features_state() AS r`);
     } catch (e) {
       throw mapDbError(e) ?? e;
     }
@@ -89,9 +88,8 @@ export class CallsService {
     const etag = parseIfMatch(ifMatch);
     await this.stepUp.require(auth);
     try {
-      const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>(
+      return await this.door.rawDoorR<Record<string, unknown>>(
         Prisma.sql`SELECT admin_set_calls_features(${JSON.stringify(b.value)}::jsonb, ${b.reason}::text, ${etag}::int) AS r`);
-      return rows[0]!.r;
     } catch (e) {
       throw mapDbError(e) ?? e;
     }
@@ -99,8 +97,7 @@ export class CallsService {
 
   async configState(): Promise<Record<string, unknown>> {
     try {
-      const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>`SELECT calls_config_json() AS r`;
-      return rows[0]!.r;
+      return await this.door.rawDoorR<Record<string, unknown>>(Prisma.sql`SELECT calls_config_json() AS r`);
     } catch (e) {
       throw mapDbError(e) ?? e;
     }
@@ -112,9 +109,8 @@ export class CallsService {
     await this.stepUp.require(auth);
     const enc = b.secret ? encryptSecret(this.encKey(), 'calls:server', Buffer.from(b.secret, 'utf8')) : null;
     try {
-      const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>(
+      return await this.door.rawDoorR<Record<string, unknown>>(
         Prisma.sql`SELECT admin_set_calls_config(${b.url ?? null}::text, ${b.api_key ?? null}::text, ${enc}::text, ${b.clear_secret ?? false}::boolean, ${b.reason}::text, ${etag}::int) AS r`);
-      return rows[0]!.r;
     } catch (e) {
       throw mapDbError(e) ?? e;
     }
@@ -124,8 +120,8 @@ export class CallsService {
   async start(auth: AuthContext, raw: unknown): Promise<Record<string, unknown>> {
     const b = parse(startBody, raw);
     try {
-      const rows = await this.db.tx.$queryRaw<{ r: string }[]>(Prisma.sql`SELECT call_start(${b.kind}::text, ${b.ref_id}::uuid) AS r`);
-      return this.state(rows[0]!.r);
+      const id = await this.door.rawDoorR<string>(Prisma.sql`SELECT call_start(${b.kind}::text, ${b.ref_id}::uuid) AS r`);
+      return this.state(id);
     } catch (e) {
       throw mapDbError(e) ?? e;
     }
@@ -134,8 +130,7 @@ export class CallsService {
   async state(id: string): Promise<Record<string, unknown>> {
     if (!uuidSchema.safeParse(id).success) throw problems.notFound();
     try {
-      const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>(Prisma.sql`SELECT call_state(${id}::uuid) AS r`);
-      return rows[0]!.r;
+      return await this.door.rawDoorR<Record<string, unknown>>(Prisma.sql`SELECT call_state(${id}::uuid) AS r`);
     } catch (e) {
       throw mapDbError(e) ?? e;
     }
@@ -145,14 +140,14 @@ export class CallsService {
     if (!kind || !['direct', 'channel', 'meeting'].includes(kind) || !ref || !uuidSchema.safeParse(ref).success) {
       throw problems.validation([{ path: '/ref_id', code: 'required', message: 'kind and ref_id are required.' }]);
     }
-    const rows = await this.db.tx.$queryRaw<{ r: string | null }[]>(Prisma.sql`SELECT call_live_for(${kind}::text, ${ref}::uuid) AS r`);
-    return { id: rows[0]?.r ?? null };
+    const id = await this.door.rawDoorR<string | null>(Prisma.sql`SELECT call_live_for(${kind}::text, ${ref}::uuid) AS r`);
+    return { id: id ?? null };
   }
 
   async end(id: string): Promise<void> {
     if (!uuidSchema.safeParse(id).success) throw problems.notFound();
     try {
-      await this.db.tx.$executeRaw(Prisma.sql`SELECT call_end(${id}::uuid)`);
+      await this.door.rawDoorR<unknown>(Prisma.sql`SELECT call_end(${id}::uuid) AS r`);
     } catch (e) {
       throw mapDbError(e) ?? e;
     }
@@ -167,16 +162,13 @@ export class CallsService {
     if (!uuidSchema.safeParse(id).success) throw problems.notFound();
     let room: string;
     try {
-      const rows = await this.db.tx.$queryRaw<{ r: string }[]>(Prisma.sql`SELECT call_join(${id}::uuid) AS r`);
-      room = rows[0]!.r;
+      room = await this.door.rawDoorR<string>(Prisma.sql`SELECT call_join(${id}::uuid) AS r`);
     } catch (e) {
       throw mapDbError(e) ?? e;
     }
-    const cfgRows = await this.db.client.$transaction(async (tx) => {
-      await applyContext(tx, jobContext('calls_token'));
-      return tx.$queryRaw<{ r: { url: string; api_key: string; secret_enc: string | null } }[]>(Prisma.sql`SELECT calls_config_for_token() AS r`);
-    });
-    const cfg = cfgRows[0]?.r;
+    const cfg = await this.door.ownTransactionDoorR<{ url: string; api_key: string; secret_enc: string | null } | null>(
+      async (tx) => { await applyContext(tx, jobContext('calls_token')); },
+      Prisma.sql`SELECT calls_config_for_token() AS r`);
     if (!cfg || !cfg.url || !cfg.api_key || !cfg.secret_enc) {
       throw new ProblemException(409, 'invalid_transition', { detail: 'The call server is not configured yet (Settings > Connect > Calls).' });
     }
