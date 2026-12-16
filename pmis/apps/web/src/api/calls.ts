@@ -1,0 +1,54 @@
+// Calls in Connect (migration 8064, contract 0.15.8064): voice, video and group calls over LiveKit in a direct thread,
+// a channel or a meeting, behind calls.features (off by default). The server mints the room token; the web joins with livekit-client.
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { api, ApiError } from './client';
+import type { CallState, CallToken, CallsConfig, CallsFeatures, CallsFeaturesState } from './types';
+
+export type CallKind = 'direct' | 'channel' | 'meeting';
+
+export const useCallsFeatures = (enabled = true) => useQuery({ queryKey: ['calls-features'], enabled, queryFn: () => api.get<CallsFeatures>('/calls/features'), staleTime: 30_000 });
+
+export const useCall = (id: string | undefined) => useQuery({ queryKey: ['calls', 'one', id], enabled: !!id, queryFn: () => api.get<CallState>(`/calls/${id}`), refetchInterval: 15_000 });
+
+/** The live call of one conversation (for the header button state). */
+export const useLiveCall = (kind: CallKind, refId: string | undefined) =>
+  useQuery({ queryKey: ['calls', 'live', kind, refId], enabled: !!refId, queryFn: () => api.get<{ id: string | null }>('/calls/live', { query: { kind, ref_id: refId } }) });
+
+export function useStartCall() {
+  const qc = useQueryClient();
+  return useMutation<CallState, ApiError, { kind: CallKind; ref_id: string }>({
+    mutationFn: (b) => api.post<CallState>('/calls', { body: b }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['calls'] }); },
+  });
+}
+
+export function useEndCall() {
+  const qc = useQueryClient();
+  return useMutation<unknown, ApiError, { id: string }>({
+    mutationFn: ({ id }) => api.post(`/calls/${id}/end`),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['calls'] }); },
+  });
+}
+
+/** Mint the room token (membership proof and audit happen server-side). */
+export const getCallToken = (id: string) => api.post<CallToken>(`/calls/${id}/token`);
+
+export const useCallsSettings = (enabled = true) => useQuery({ queryKey: ['calls-settings'], enabled, queryFn: () => api.get<CallsFeaturesState>('/settings/calls-features'), staleTime: 30_000 });
+
+export function useSetCallsSettings() {
+  const qc = useQueryClient();
+  return useMutation<CallsFeaturesState, ApiError, { version?: number; reason: string; value: Partial<CallsFeatures> }>({
+    mutationFn: ({ version, reason, value }) => api.put('/settings/calls-features', { version, body: { reason, value } }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['calls-settings'] }); void qc.invalidateQueries({ queryKey: ['calls-features'] }); },
+  });
+}
+
+export const useCallsConfig = (enabled = true) => useQuery({ queryKey: ['calls-config'], enabled, queryFn: () => api.get<CallsConfig>('/settings/calls-config'), staleTime: 30_000 });
+
+export function useSetCallsConfig() {
+  const qc = useQueryClient();
+  return useMutation<CallsConfig, ApiError, { version?: number; reason: string; url?: string; api_key?: string; secret?: string; clear_secret?: boolean }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/calls-config', { version, body }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['calls-config'] }); },
+  });
+}
