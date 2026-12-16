@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
 import { mapDbError } from '../common/db-errors';
-import { resolveMentions } from '../common/mentions';
+import { resolveMentions } from '../db/mentions';
 import { escapeHtml, PdfService } from '../pdf/pdf.service';
 import { problems } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
