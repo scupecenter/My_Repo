@@ -1,7 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { OPS_LIMIT_DEFAULTS, resetLimits } from '../src/ops/ops-limits';
+import { OPS_LIMIT_DEFAULTS, resetLimits } from '../src/common/ops-limits';
 import { startApp, superDb } from './helpers';
 import { Actor, plainAdmin } from './wf-helpers';
 
