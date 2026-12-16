@@ -4,7 +4,7 @@ import { AccessService } from "../access/access.service";
 import { parse } from "../common/zod";
 import { APP_CONFIG, AppConfig } from "../config/config";
 import { DbService } from "../db/db.service";
-import { applyContext, jobContext } from "../logs/context";
+import { applyContext, jobContext } from "../common/context";
 import { JobRunsService } from "../logs/job-runs.service";
 import { jiraAuthHeader, jiraSearchUrl, parseJiraSearch, type JiraIssue } from "./jira-sync.providers";
 import { jiraRunSchema } from "./jira-sync.schema";
