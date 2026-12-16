@@ -119,5 +119,5 @@ BEGIN
 END $$;
 
 -- The settings-registry declaration of imports.excel_security lives in
--- 9970_client_setup_excel_registry_guard: migration folders run in name order, so this 1xxxx file
+-- 9976_client_setup_excel_registry_guard: migration folders run in name order, so this 1xxxx file
 -- replays before settings_registry (9639) exists on a fresh install (the 9943/9969 pattern).

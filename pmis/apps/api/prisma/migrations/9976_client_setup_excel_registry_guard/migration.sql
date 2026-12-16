@@ -1,14 +1,14 @@
--- 9970_client_setup_excel_registry_guard: the Client Setup onboarding settings
+-- 9976_client_setup_excel_registry_guard: the Client Setup onboarding settings
 -- (client.migration_import and client.commercial_checklist from migration 10870) and the Excel
 -- security setting (imports.excel_security from migrations 10910/10920) registered in the central
 -- settings registry (9639), the client_setup_overdue job seeded, and the three Client Setup
 -- tables classified for project data reset.
--- Mirror: db/sql/9970_client_setup_excel_registry_guard.sql (byte-identical).
+-- Mirror: db/sql/9976_client_setup_excel_registry_guard.sql (byte-identical).
 --
 -- The keys are seeded by 10870/10910, but those numbers sort before 9639_settings_registry and
 -- 1097_notify_pipeline (job_registry) in lexical migration order, so neither registry exists yet
 -- when they run on a fresh install and the declarations cannot live in them (the 9943/9969
--- pattern). The number 9970 is free on main and keeps lexical migration order after both
+-- pattern). The number 9976 is free on main and keeps lexical migration order after both
 -- registries. Each key is declared once, with the complete default its seed carries (the Excel
 -- default includes download_rate_limit_per_minute from 10920), global scope only, an editor with
 -- Arabic and English labels, its owner door, its screen, its audit policy and its where-used
@@ -88,5 +88,5 @@ END $$;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('client_setup_excel_registry_guard_applied', 'workflow', NULL,
-        jsonb_build_object('migration', 9970, 'registered', 3),
-        'The Client Setup onboarding and Excel security settings registered in the central registry (migration 9970).');
+        jsonb_build_object('migration', 9976, 'registered', 3),
+        'The Client Setup onboarding and Excel security settings registered in the central registry (migration 9976).');

@@ -1053,6 +1053,6 @@ BEGIN
 END $$;
 
 -- The settings-registry declaration of the two keys, the client_setup_overdue job seed and the
--- data-reset classification of the three tables live in 9970_client_setup_excel_registry_guard:
+-- data-reset classification of the three tables live in 9976_client_setup_excel_registry_guard:
 -- migration folders run in name order, so this 1xxxx file replays before settings_registry (9639)
 -- and job_registry (1097) exist on a fresh install (the 9943/9969 pattern).
