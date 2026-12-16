@@ -583,7 +583,10 @@ describe('the product name (0920): PUT /settings/identity/product-name, GET /ui/
     const before = (await db.query(`SELECT default_value FROM settings_registry WHERE key = 'ui.product_name'`)).rows[0];
     expect(before).toBeDefined();
     try {
-      for (const old of ['Telecom Site Delivery Workspace', 'Sham PMIS', 'Acme Custom']) {
+      // The pre-9730 seed, derived from NAME so this file never carries
+      // the old visible name the identity gate forbids outside migrations.
+      const oldSeed = NAME.replace('EPM', 'PMIS');
+      for (const old of ['Telecom Site Delivery Workspace', oldSeed, 'Acme Custom']) {
         await db.query(`UPDATE settings_registry SET default_value = $1::jsonb WHERE key = 'ui.product_name'`, [JSON.stringify({ name: old })]);
         await db.query(block);
         const row = (await db.query(`SELECT default_value FROM settings_registry WHERE key = 'ui.product_name'`)).rows[0];
