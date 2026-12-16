@@ -52,9 +52,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/calls/{call_id}
-    "/calls/{call_id}
-    "/calls/{call_id}
+    "/calls/{call_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One call
+         * @description 0.15.8064. Members of the conversation only; an outsider reads not_found, never a marker.
+         */
+        get: operations["getCall"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/calls/{call_id}/token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Mint the room token for the caller
+         * @description 0.15.8064. The membership proof is the call_join door in the caller context (audited call_join); the service then reads the server configuration through the signed job calls_token, decrypts the secret in memory and mints the LiveKit access token (HS256 JWT, video grant roomJoin, 15 minutes). The secret never appears in any answer. 409 invalid_transition while the server is not configured.
+         */
+        get?: never;
+        put?: never;
+        post: operations["getCallToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/calls/{call_id}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * End the call
+         * @description 0.15.8064. The starter may end the call; on a meeting the organizer may too. Audited call_end. Already ended is a no-op.
+         */
+        get?: never;
+        put?: never;
+        post: operations["endCall"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/calls/live": {
         parameters: {
             query?: never;
@@ -41558,6 +41615,21 @@ export interface components {
             /** @enum {string} */
             status: "draft" | "published" | "archived";
         };
+        CallToken: {
+            token: string;
+            /** Format: uri */
+            url: string;
+            room: string;
+            ttl_seconds: number;
+        };
+        CallsFeaturesState: components["schemas"]["CallsFeatures"] & {
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            version?: number;
+            /** @description The caller may change the switch (System Admin or an all-regions delegate of admin.settings). */
+            can_edit?: boolean;
+        };
         MailModule: {
             enabled: boolean;
             version: number;
@@ -69147,6 +69219,81 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    getCall: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** Format: uuid */
+                call_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The call. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getCallToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** Format: uuid */
+                call_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The room token and the server url. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallToken"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    endCall: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** Format: uuid */
+                call_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ended (or already ended). */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     setCallsFeaturesSettings: {

@@ -40,7 +40,7 @@ workspace "Telecom PMO over PMIS" "C4 model extracted statically from main 27513
                 integrations = component "Integrations" "integrations (15): ERP, GitHub, inbound/outbound, channels" "NestJS"
                 jobs = component "Jobs & Automation" "jobs (10): in-process timers, hourly policy tick; no Redis/BullMQ on main" "NestJS"
                 dbAccess = component "DB Access" "db (9): DbService ratchet baseline 332 files (sales-readiness, pmo-risk, pmo-predictive, rollout-plan, pmo-governance, client-setup and the trial gate go through the platform DbDoorService), $queryRaw ratchet baseline 316 files, DbCallService gateway in 5 files" "Prisma, pg"
-                connectApi = component "Connect Mobile API" "connect-mobile (6), push, connect-advanced, connect-ask, calls (3: voice/video/group calls over LiveKit, migration 8064)" "NestJS"
+                connectApi = component "Connect Mobile API" "connect-mobile (6), push, connect-advanced, connect-ask, calls (4: voice/video/group calls over LiveKit, migration 8064)" "NestJS"
             }
             worker = container "Worker" "Same API binary, PROCESS_ROLE=worker, no HTTP port (src/main.ts)" "NestJS"
             db = container "Database" "PostgreSQL 16, RLS, definer functions, audit; 231 Prisma models, 35 enums; 926 migrations + 926 db/sql files" "PostgreSQL 16" "Database"
