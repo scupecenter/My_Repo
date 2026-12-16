@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
-import { guardXlsx, isAllowedXlsxPart, normalizeSpreadsheetPrefixes } from '../imports/xlsx-guard';
+import { guardXlsx, isAllowedXlsxPart, normalizeSpreadsheetPrefixes, type GuardLimits } from '../imports/xlsx-guard';
 
 /**
  * The one spreadsheet engine of the product: it writes and reads .xlsx (OOXML) workbooks for templates, import,
@@ -1122,6 +1122,8 @@ export interface ExcelReadOptions {
   maxRow?: number;
   maxCol?: number;
   maxCells?: number;
+  /** Package limits for the guard that runs before parsing; defaults are the Excel security settings. */
+  guardLimits?: GuardLimits;
   /**
    * Legacy Master comparison only: report formula cells with their cached value and tolerate the inert parts
    * a real Master carries (tables, drawings, media, calc chain). The default strict mode refuses both.
@@ -1153,6 +1155,23 @@ const attr = (tag: string, name: string): string | undefined => {
 function checkXml(xml: string, part: string): void {
   if (/<!DOCTYPE|<!ENTITY/i.test(xml)) {
     throw new ExcelEngineError('invalid_xml', `${part} declares a document type, which is refused`);
+  }
+  // An entity the engine does not know is refused, never expanded and never left as literal text in a value:
+  // a real ampersand in a cell is written &amp; by every spreadsheet program, so a bare or named entity is crafted.
+  const noCdata = xml.replace(/<!\[CDATA\[[\s\S]*?\]\]>/g, '');
+  for (const m of noCdata.matchAll(/&([A-Za-z][\w.-]*);/g)) {
+    if (!['lt', 'gt', 'amp', 'quot', 'apos'].includes(m[1] as string)) {
+      throw new ExcelEngineError('unknown_element', `${part} holds an entity the engine does not know: &${m[1]};`);
+    }
+  }
+  if (/&(?!(?:lt|gt|amp|quot|apos|#\d+|#x[0-9a-fA-F]+);)/.test(noCdata)) {
+    throw new ExcelEngineError('invalid_xml', `${part} holds a bare ampersand, which is not valid XML`);
+  }
+  for (const m of noCdata.matchAll(/&#(x[0-9a-fA-F]+|\d+);/g)) {
+    const code = (m[1] as string).startsWith('x') ? parseInt((m[1] as string).slice(1), 16) : parseInt(m[1] as string, 10);
+    if (code < 0x20 && ![0x9, 0xa, 0xd].includes(code) || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff) || code === 0xfffe || code === 0xffff) {
+      throw new ExcelEngineError('invalid_xml', `${part} holds a character reference a spreadsheet cell cannot hold`);
+    }
   }
 }
 
@@ -1242,7 +1261,7 @@ const LEGACY_EXTRA_PARTS = [
 const KNOWN_SHEET_ELEMENTS = new Set([
   'worksheet', 'sheetPr', 'tabColor', 'outlinePr', 'pageSetUpPr', 'dimension', 'sheetViews', 'sheetView',
   'pane', 'selection', 'pivotSelection', 'sheetFormatPr', 'cols', 'col', 'sheetData', 'row', 'c', 'v', 'f',
-  'is', 't', 'r', 'rPr', 'rFont', 'charset', 'family', 'b', 'i', 'strike', 'color', 'sz', 'u', 'vertAlign',
+  'is', 't', 'r', 'rPr', 'rFont', 'charset', 'family', 'b', 'i', 'strike', 'color', 'sz', 'u', 'vertAlign', 'rPh', 'scheme', 'condense', 'extend', 'outline', 'shadow',
   'sheetCalcPr', 'sheetProtection', 'autoFilter', 'filterColumn', 'filters', 'filter', 'customFilters',
   'customFilter', 'sortState', 'sortCondition', 'mergeCells', 'mergeCell', 'phoneticPr', 'conditionalFormatting',
   'cfRule', 'formula', 'dataValidations', 'dataValidation', 'formula1', 'formula2', 'hyperlinks', 'hyperlink',
@@ -1252,12 +1271,168 @@ const KNOWN_SHEET_ELEMENTS = new Set([
 ]);
 const LEGACY_SHEET_ELEMENTS = new Set(['drawing', 'legacyDrawing', 'tableParts', 'tablePart', 'extLst', 'ext', 'controls', 'control', 'oleObjects', 'oleObject']);
 
+/**
+ * The one extension a spreadsheet program adds to a template sheet on save that must keep reading: the
+ * compatibility copy of data validations (and conditional formats) whose list lives on another sheet, written
+ * as x14: elements inside extLst. It carries no cell value; its formulas are checked like plain validations
+ * (no external reference, no function call) and the plain elements beside it are what the reader reports.
+ * Any other extension content is unknown and refused.
+ */
+const KNOWN_EXT_ELEMENTS = new Set([
+  'dataValidations', 'dataValidation', 'formula1', 'formula2', 'f', 'sqref',
+  'conditionalFormattings', 'conditionalFormatting', 'cfRule', 'cfvo', 'color', 'colorScale',
+  'dataBar', 'iconSet', 'icon', 'cfIcon', 'extLst', 'ext',
+]);
+
+/** A validation or defined-name formula may name a range or a literal; it may never reach outside or call a function. */
+function checkValidationFormula(formula: string, where: string): void {
+  const noLiterals = formula.replace(/"[^"]*"/g, '""').replace(/'[^']*'/g, "''");
+  if (noLiterals.includes('[') || noLiterals.includes('(') || /#REF!/i.test(noLiterals)) {
+    throw new ExcelEngineError('external_link', `${where} holds a formula that reaches outside the workbook or calls a function: ${formula.slice(0, 80)}`);
+  }
+}
+
+/** A range the reader reports (merge, filter, validation) must be a real range inside the grid. */
+function checkRangeToken(token: string, sheetName: string): { from: { row: number; col: number }; to: { row: number; col: number } } {
+  const cell = /^\$?([A-Za-z]{1,3})\$?(\d+)$/;
+  const parts = token.split(':');
+  const parse = (part: string): { row: number; col: number } => {
+    const m = cell.exec(part);
+    if (m) {
+      const col = colIndex(m[1] as string);
+      const row = Number(m[2]);
+      if (col > MAX_COL || row < 1 || row > MAX_ROW) throw new ExcelEngineError('invalid_xml', `sheet "${sheetName}" holds a range outside the spreadsheet grid: ${token}`);
+      return { row, col };
+    }
+    const colOnly = /^\$?([A-Za-z]{1,3})$/.exec(part);
+    if (colOnly && colIndex(colOnly[1] as string) <= MAX_COL) return { row: 1, col: colIndex(colOnly[1] as string) };
+    const rowOnly = /^\$?(\d+)$/.exec(part);
+    if (rowOnly && Number(rowOnly[1]) >= 1 && Number(rowOnly[1]) <= MAX_ROW) return { row: Number(rowOnly[1]), col: 1 };
+    throw new ExcelEngineError('invalid_xml', `sheet "${sheetName}" holds a range the engine cannot read: ${token}`);
+  };
+  if (parts.length === 1) {
+    const at = parse(parts[0] as string);
+    return { from: at, to: at };
+  }
+  if (parts.length !== 2) throw new ExcelEngineError('invalid_xml', `sheet "${sheetName}" holds a range the engine cannot read: ${token}`);
+  const a = parse(parts[0] as string);
+  const b = parse(parts[1] as string);
+  return { from: { row: Math.min(a.row, b.row), col: Math.min(a.col, b.col) }, to: { row: Math.max(a.row, b.row), col: Math.max(a.col, b.col) } };
+}
+
+function checkExtensionFormulas(xml: string, sheetName: string): void {
+  for (const m of xml.matchAll(/<(?:[A-Za-z_][\w.-]*:)?(?:f|formula1|formula2)(?:\s[^>]*)?>([\s\S]*?)<\/(?:[A-Za-z_][\w.-]*:)?(?:f|formula1|formula2)>/g)) {
+    checkValidationFormula(decodeXml(m[1] as string), `sheet "${sheetName}"`);
+  }
+}
+
 function checkSheetElements(xml: string, sheetName: string, legacy: boolean): void {
-  for (const m of xml.matchAll(/<([A-Za-z_][\w.-]*)(?=[\s/>])/g)) {
+  if (legacy) {
+    for (const m of xml.matchAll(/<([A-Za-z_][\w.-]*)(?=[\s/>])/g)) {
+      const name = m[1] as string;
+      if (KNOWN_SHEET_ELEMENTS.has(name) || LEGACY_SHEET_ELEMENTS.has(name)) continue;
+      throw new ExcelEngineError('unknown_element', `sheet "${sheetName}" holds an element the engine does not know: <${name}>`);
+    }
+    return;
+  }
+  // Extension regions are validated on their own terms, then removed so their prefixed elements are not
+  // mistaken for sheet content; a prefixed element anywhere else would be silently unread, so it is refused.
+  let rest = xml;
+  for (const m of xml.matchAll(/<extLst(?:\s[^>]*)?>[\s\S]*?<\/extLst>/g)) {
+    const region = m[0];
+    for (const e of region.matchAll(/<([A-Za-z_][\w.-]*)(?::([A-Za-z_][\w.-]*))?(?=[\s/>])/g)) {
+      const local = (e[2] ?? e[1]) as string;
+      if (local === 'extLst' || local === 'ext') continue;
+      if (!e[2] || !KNOWN_EXT_ELEMENTS.has(local)) {
+        throw new ExcelEngineError('unknown_element', `sheet "${sheetName}" holds an extension element the engine does not know: <${e[2] ? `${e[1]}:` : ''}${local}>`);
+      }
+    }
+    checkExtensionFormulas(region, sheetName);
+    rest = rest.replace(region, '');
+  }
+  for (const m of rest.matchAll(/<([A-Za-z_][\w.-]*):([A-Za-z_][\w.-]*)(?=[\s/>])/g)) {
+    throw new ExcelEngineError('unknown_element', `sheet "${sheetName}" holds a prefixed element the engine does not know: <${m[1]}:${m[2]}>`);
+  }
+  for (const m of rest.matchAll(/<([A-Za-z_][\w.-]*)(?=[\s/>])/g)) {
     const name = m[1] as string;
     if (KNOWN_SHEET_ELEMENTS.has(name)) continue;
-    if (legacy && LEGACY_SHEET_ELEMENTS.has(name)) continue;
     throw new ExcelEngineError('unknown_element', `sheet "${sheetName}" holds an element the engine does not know: <${name}>`);
+  }
+}
+
+/** Elements the engine knows in each non-sheet XML part; anything else in strict mode is unknown and refused. */
+const KNOWN_PART_ELEMENTS: Record<string, Set<string>> = {
+  'xl/workbook.xml': new Set([
+    'workbook', 'fileVersion', 'fileSharing', 'workbookPr', 'workbookProtection', 'bookViews', 'workbookView',
+    'customWorkbookViews', 'customWorkbookView', 'sheets', 'sheet', 'definedNames', 'definedName', 'calcPr',
+    'oleSize', 'smartTagPr', 'smartTagTypes', 'smartTagType', 'webPublishing', 'fileRecoveryPr',
+    'functionGroups', 'functionGroup', 'revisionPtr', 'absPath', 'extLst', 'ext',
+  ]),
+  'xl/styles.xml': new Set([
+    'styleSheet', 'numFmts', 'numFmt', 'fonts', 'font', 'name', 'charset', 'family', 'b', 'i', 'strike', 'color',
+    'sz', 'u', 'vertAlign', 'scheme', 'condense', 'extend', 'outline', 'shadow', 'fills', 'fill', 'patternFill',
+    'fgColor', 'bgColor', 'gradientFill', 'stop', 'borders', 'border', 'left', 'right', 'top', 'bottom', 'diagonal',
+    'vertical', 'horizontal', 'cellStyleXfs', 'cellXfs', 'xf', 'alignment', 'protection', 'cellStyles', 'cellStyle',
+    'dxfs', 'dxf', 'tableStyles', 'tableStyle', 'tableStyleElement', 'colors', 'indexedColors', 'rgbColor', 'mruColors',
+    'extLst', 'ext',
+  ]),
+  'xl/sharedStrings.xml': new Set([
+    'sst', 'si', 't', 'r', 'rPr', 'rFont', 'charset', 'family', 'b', 'i', 'strike', 'color', 'sz', 'u', 'vertAlign',
+    'scheme', 'condense', 'extend', 'outline', 'shadow', 'rPh', 'phoneticPr',
+  ]),
+};
+/** Prefixed elements a spreadsheet program writes into the workbook part that carry no cell content. */
+const KNOWN_WORKBOOK_PREFIXED = new Set(['AlternateContent', 'Choice', 'Fallback', 'absPath', 'workbookPr', 'revisionPtr']);
+/** Prefixed style elements the previous template library writes into every workbook; formatting only, no values. */
+const KNOWN_STYLES_PREFIXED = new Set(['slicerStyles', 'timelineStyles']);
+
+function checkPartElements(xml: string, partName: string): void {
+  const known = KNOWN_PART_ELEMENTS[partName];
+  if (!known) return;
+  for (const m of xml.matchAll(/<([A-Za-z_][\w.-]*)(?::([A-Za-z_][\w.-]*))?(?=[\s/>])/g)) {
+    if (m[2]) {
+      if (partName === 'xl/workbook.xml' && KNOWN_WORKBOOK_PREFIXED.has(m[2])) continue;
+      if (partName === 'xl/styles.xml' && KNOWN_STYLES_PREFIXED.has(m[2])) continue;
+      throw new ExcelEngineError('unknown_element', `${partName} holds a prefixed element the engine does not know: <${m[1]}:${m[2]}>`);
+    }
+    if (!known.has(m[1] as string)) {
+      throw new ExcelEngineError('unknown_element', `${partName} holds an element the engine does not know: <${m[1]}>`);
+    }
+  }
+}
+
+/** Error values a spreadsheet cell may hold; anything else in an error cell is crafted. */
+const KNOWN_ERROR_VALUES = new Set([
+  '#NULL!', '#DIV/0!', '#VALUE!', '#REF!', '#NAME?', '#NUM!', '#N/A', '#GETTING_DATA',
+  '#SPILL!', '#CALC!', '#FIELD!', '#BLOCKED!', '#UNKNOWN!', '#CONNECT!', '#BUSY!',
+]);
+
+/** Content types a values-only workbook may declare; a type the engine does not know is refused, never ignored. */
+const KNOWN_CONTENT_TYPES = new Set([
+  'application/vnd.openxmlformats-package.relationships+xml',
+  'application/xml',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml',
+  'application/vnd.openxmlformats-officedocument.theme+xml',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.calcChain+xml',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.printerSettings',
+  'application/vnd.openxmlformats-package.core-properties+xml',
+  'application/vnd.openxmlformats-officedocument.extended-properties+xml',
+  'application/vnd.openxmlformats-officedocument.custom-properties+xml',
+  'image/jpeg', 'image/png', 'image/x-wmf',
+  // The previous template library declares this default in every workbook it writes, with no such part;
+  // the declaration is inert and an actual VML part is still refused as an unknown part above.
+  'application/vnd.openxmlformats-officedocument.vmlDrawing',
+]);
+
+function checkContentTypes(xml: string): void {
+  for (const m of xml.matchAll(/<(?:Default|Override)\b[^>]*>/g)) {
+    const type = attr(m[0], 'ContentType');
+    if (!type || !KNOWN_CONTENT_TYPES.has(type)) {
+      throw new ExcelEngineError('unknown_part', `the workbook declares a content type the engine does not know: ${type ?? '(none)'}`);
+    }
   }
 }
 
@@ -1269,7 +1444,7 @@ function checkSheetElements(xml: string, sheetName: string, legacy: boolean): vo
 export function readExcelWorkbook(buf: Buffer, options: ExcelReadOptions = {}): ExcelReadWorkbook {
   const fileName = options.fileName ?? 'workbook.xlsx';
   let source = buf;
-  const guard = guardXlsx(fileName, source);
+  const guard = guardXlsx(fileName, source, options.guardLimits);
   if (!guard.ok) {
     throw new ExcelEngineError(
       guard.reason === 'macros_not_allowed' ? 'macros_not_allowed' : guard.reason === 'size_or_rows_exceeded' ? 'size_or_rows_exceeded' : 'not_xlsx',
@@ -1278,7 +1453,7 @@ export function readExcelWorkbook(buf: Buffer, options: ExcelReadOptions = {}): 
   }
   const repacked = normalizeSpreadsheetPrefixes(source);
   if (repacked) {
-    const again = guardXlsx(fileName, repacked);
+    const again = guardXlsx(fileName, repacked, options.guardLimits);
     if (!again.ok) throw new ExcelEngineError('not_xlsx', again.detail ?? 'The file is not accepted as an .xlsx workbook.');
     source = repacked;
   }
@@ -1308,41 +1483,74 @@ export function readExcelWorkbook(buf: Buffer, options: ExcelReadOptions = {}): 
   const workbookXml = part('xl/workbook.xml');
   const workbookRels = part('xl/_rels/workbook.xml.rels');
   if (!workbookXml || !workbookRels) throw new ExcelEngineError('not_xlsx', 'The workbook has no workbook part.');
-  if (/macroEnabled|vbaProject/i.test(part('[Content_Types].xml') ?? '')) {
+  const contentTypes = part('[Content_Types].xml') ?? '';
+  if (/macroEnabled|vbaProject/i.test(contentTypes)) {
     throw new ExcelEngineError('macros_not_allowed', 'This is a macro-enabled workbook. Save it as a plain .xlsx.');
+  }
+  if (!legacy) {
+    checkContentTypes(contentTypes);
+    checkPartElements(workbookXml, 'xl/workbook.xml');
+    for (const m of workbookXml.matchAll(/<definedName\b[^>]*>([\s\S]*?)<\/definedName>/g)) {
+      checkValidationFormula(decodeXml(m[1] as string), 'the workbook defined names');
+    }
   }
   const date1904 = /<workbookPr[^>]*date1904="(?:1|true)"/.test(workbookXml);
   const structureProtected = /<workbookProtection[^>]*lockStructure="(?:1|true)"/.test(workbookXml);
 
   const relTarget = new Map<string, string>();
+  const relType = new Map<string, string>();
   for (const m of workbookRels.matchAll(/<Relationship\b[^>]*>/g)) {
     const id = attr(m[0], 'Id');
     const target = attr(m[0], 'Target');
     const mode = attr(m[0], 'TargetMode');
+    const type = attr(m[0], 'Type') ?? '';
     if (mode === 'External') throw new ExcelEngineError('external_link', 'the workbook links to an external part');
-    if (!id || !target) continue;
+    if (!id || !target) throw new ExcelEngineError('invalid_xml', 'a workbook relationship has no id or target');
+    if (relTarget.has(id)) throw new ExcelEngineError('invalid_xml', `the workbook holds two relationships named ${id}`);
+    if (!legacy && !/\/(worksheet|styles|sharedStrings|theme|calcChain)$/.test(type)) {
+      throw new ExcelEngineError('unknown_part', `the workbook links to a part the engine does not know: ${type}`);
+    }
+    relType.set(id, type);
     const resolved = target.startsWith('/') ? target.slice(1) : `xl/${target.replace(/^\.\//, '')}`;
     if (resolved.includes('..')) throw new ExcelEngineError('external_link', 'the workbook links outside its package');
     relTarget.set(id, resolved);
   }
 
   const sharedXml = part('xl/sharedStrings.xml');
+  if (sharedXml && !legacy) checkPartElements(sharedXml, 'xl/sharedStrings.xml');
   const shared: ExcelRichRun[][] = sharedXml
     ? [...sharedXml.matchAll(/<si>([\s\S]*?)<\/si>|<si\/>/g)].map((m) => richRuns(m[1] ?? ''))
     : [];
-  const styles = readStyles(part('xl/styles.xml'));
+  if (sharedXml) {
+    const declared = attr(/<sst\b[^>]*>/.exec(sharedXml)?.[0] ?? '', 'uniqueCount');
+    if (declared !== undefined && Number(declared) !== shared.length) {
+      throw new ExcelEngineError('invalid_xml', 'the shared strings declare a count that does not match their content');
+    }
+  }
+  const stylesXml = part('xl/styles.xml');
+  if (stylesXml && !legacy) checkPartElements(stylesXml, 'xl/styles.xml');
+  const styles = readStyles(stylesXml);
 
   const sheetDefs: { name: string; state: ExcelReadSheet['state']; path: string }[] = [];
   const seenNames = new Set<string>();
+  const seenPaths = new Set<string>();
   for (const m of workbookXml.matchAll(/<sheet\b[^>]*>/g)) {
     const name = attr(m[0], 'name');
     const rid = attr(m[0], 'r:id');
     const state = attr(m[0], 'state');
     if (!name || !rid) throw new ExcelEngineError('not_xlsx', 'a sheet has no name or target');
+    if (state !== undefined && state !== 'visible' && state !== 'hidden' && state !== 'veryHidden') {
+      throw new ExcelEngineError('unknown_element', `sheet "${name}" holds a state the engine does not know: ${state}`);
+    }
     if (seenNames.has(name.toLowerCase())) throw new ExcelEngineError('not_xlsx', `duplicate sheet name "${name}"`);
     seenNames.add(name.toLowerCase());
     const path = relTarget.get(rid);
     if (!path || !files[path]) throw new ExcelEngineError('not_xlsx', `sheet "${name}" points at a missing part`);
+    if (seenPaths.has(path)) throw new ExcelEngineError('not_xlsx', `two sheets point at the same part ${path}`);
+    seenPaths.add(path);
+    if (!legacy && !(relType.get(rid) ?? '').endsWith('/worksheet')) {
+      throw new ExcelEngineError('unknown_part', `sheet "${name}" is not a worksheet part`);
+    }
     sheetDefs.push({ name, state: state === 'hidden' || state === 'veryHidden' ? state : 'visible', path });
   }
   if (!sheetDefs.length) throw new ExcelEngineError('not_xlsx', 'The workbook has no sheet.');
@@ -1387,16 +1595,25 @@ export function readExcelWorkbook(buf: Buffer, options: ExcelReadOptions = {}): 
         const target = linkTargets.get(rid);
         if (!target) throw new ExcelEngineError('external_link', `sheet "${def.name}" hyperlink ${ref} has no target`);
         hyperlinks.set(ref, target);
-      } else if (location) hyperlinks.set(ref, `#${location}`);
+      } else if (location) {
+        if (/^[A-Za-z][A-Za-z0-9+.-]*:/.test(location) || location.includes('\\') || location.startsWith('/')) {
+          throw new ExcelEngineError('external_link', `sheet "${def.name}" hyperlink ${ref} points outside the workbook`);
+        }
+        hyperlinks.set(ref, `#${location}`);
+      }
     }
 
     const rows = new Map<number, Map<string, ExcelReadCell>>();
+    const seenRows = new Set<number>();
     for (const rm of xml.matchAll(/<row\b([^>]*)>([\s\S]*?)<\/row>|<row\b([^>]*)\/>/g)) {
       const rn = Number(attr((rm[1] ?? rm[3]) as string, 'r'));
-      if (!Number.isFinite(rn) || rn < 1) throw new ExcelEngineError('invalid_xml', `sheet "${def.name}" holds a row with no number`);
+      if (!Number.isInteger(rn) || rn < 1 || rn > MAX_ROW) throw new ExcelEngineError('invalid_xml', `sheet "${def.name}" holds a row with no valid number`);
+      if (seenRows.has(rn)) throw new ExcelEngineError('invalid_xml', `sheet "${def.name}" holds row ${rn} twice`);
+      seenRows.add(rn);
       if (rn > maxRow) continue;
       const body = rm[2] ?? '';
       const cells = new Map<string, ExcelReadCell>();
+      const seenCells = new Set<string>();
       for (const m of body.matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
         if (--cellBudget < 0) throw new ExcelEngineError('size_or_rows_exceeded', 'the workbook holds more cells than the limit');
         const a = m[1] as string;
@@ -1404,20 +1621,38 @@ export function readExcelWorkbook(buf: Buffer, options: ExcelReadOptions = {}): 
         if (!ref) throw new ExcelEngineError('invalid_xml', `sheet "${def.name}" holds a cell with no reference`);
         const letters = /^([A-Z]+)(\d+)$/.exec(ref);
         if (!letters || Number(letters[2]) !== rn) throw new ExcelEngineError('invalid_xml', `cell ${ref} sits in the wrong row`);
+        if (colIndex(letters[1] as string) > MAX_COL) throw new ExcelEngineError('invalid_xml', `cell ${ref} sits outside the spreadsheet grid`);
+        if (seenCells.has(letters[1] as string)) throw new ExcelEngineError('invalid_xml', `sheet "${def.name}" holds cell ${ref} twice`);
+        seenCells.add(letters[1] as string);
         if (colIndex(letters[1] as string) > maxCol) continue;
         const inner = m[2] ?? '';
         const type = attr(a, 't');
-        const style = styles[Number(attr(a, 's') ?? '0')];
+        const styleIndex = attr(a, 's');
+        if (styleIndex !== undefined && (!/^\d+$/.test(styleIndex) || styles[Number(styleIndex)] === undefined)) {
+          throw new ExcelEngineError('invalid_xml', `cell ${ref} points at a style the workbook does not hold`);
+        }
+        const style = styles[Number(styleIndex ?? '0')];
         const hasFormula = /<f\b/.test(inner);
         if (hasFormula && !legacy) {
           throw new ExcelEngineError('formula_not_allowed', `cell ${def.name}!${ref} holds a formula; cells must hold values only`);
+        }
+        const innerRest = inner.replace(/<f\b[^>]*(?:\/>|>[\s\S]*?<\/f>)/, '').trim();
+        if (innerRest !== '' && !/^<v>[^<]*<\/v>$/.test(innerRest)
+          && !(/^<is>[\s\S]*<\/is>$/.test(innerRest) && (innerRest.match(/<is>/g) ?? []).length === 1)) {
+          throw new ExcelEngineError('invalid_xml', `cell ${ref} holds content the engine does not know`);
+        }
+        if (type === 'inlineStr' && innerRest !== '' && !innerRest.startsWith('<is>')) {
+          throw new ExcelEngineError('invalid_xml', `cell ${ref} declares inline text but holds another value`);
+        }
+        if (type !== 'inlineStr' && innerRest.startsWith('<is>')) {
+          throw new ExcelEngineError('invalid_xml', `cell ${ref} holds inline text without declaring it`);
         }
         const vRaw = /<v>([\s\S]*?)<\/v>/.exec(inner)?.[1];
         let value: ExcelReadCell['value'] = null;
         let runs: ExcelRichRun[] | undefined;
         let error = false;
         if (type === 's') {
-          if (vRaw === undefined) throw new ExcelEngineError('invalid_xml', `cell ${ref} has no shared string index`);
+          if (vRaw === undefined || !/^\d+$/.test(vRaw)) throw new ExcelEngineError('invalid_xml', `cell ${ref} has no valid shared string index`);
           runs = shared[Number(vRaw)];
           if (!runs) throw new ExcelEngineError('invalid_xml', `cell ${ref} points at a missing shared string`);
           value = runs.map((r) => r.text).join('');
@@ -1428,25 +1663,45 @@ export function readExcelWorkbook(buf: Buffer, options: ExcelReadOptions = {}): 
           if (!hasFormula) throw new ExcelEngineError('unknown_element', `cell ${ref} holds a formula-result string with no formula`);
           value = vRaw !== undefined ? decodeXml(vRaw) : null;
         } else if (type === 'b') {
+          if (vRaw !== '0' && vRaw !== '1' && vRaw !== 'true' && vRaw !== 'false') {
+            throw new ExcelEngineError('invalid_xml', `cell ${ref} holds a boolean value the engine does not know`);
+          }
           value = vRaw === '1' || vRaw === 'true';
         } else if (type === 'e') {
           error = true;
           value = vRaw !== undefined ? decodeXml(vRaw) : null;
+          if (typeof value !== 'string' || !KNOWN_ERROR_VALUES.has(value)) {
+            throw new ExcelEngineError('invalid_xml', `cell ${ref} holds an error value the engine does not know`);
+          }
         } else if (type === 'd') {
           const d = vRaw !== undefined ? new Date(decodeXml(vRaw)) : null;
-          value = d && !Number.isNaN(d.getTime()) ? d : null;
+          if (!d || Number.isNaN(d.getTime())) throw new ExcelEngineError('invalid_xml', `cell ${ref} holds a date that cannot be read`);
+          value = d;
         } else if (type === undefined || type === 'n') {
           if (vRaw !== undefined && vRaw !== '') {
+            if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(vRaw)) {
+              throw new ExcelEngineError('invalid_xml', `cell ${ref} holds a number that cannot be read`);
+            }
             const n = Number(vRaw);
             if (!Number.isFinite(n)) throw new ExcelEngineError('invalid_xml', `cell ${ref} holds a number that cannot be read`);
+            if (style?.isDate && (n < 0 || n > 2958466)) {
+              throw new ExcelEngineError('invalid_xml', `cell ${ref} holds a date outside the spreadsheet date range`);
+            }
             value = style?.isDate && n > 0 ? serialToDate(n, date1904) : n;
           }
         } else {
           throw new ExcelEngineError('unknown_element', `cell ${ref} holds a value type the engine does not know: ${type}`);
         }
         if (typeof value === 'string') {
+          if (value.length > MAX_CELL_TEXT) {
+            throw new ExcelEngineError('size_or_rows_exceeded', `cell ${ref} holds more than ${MAX_CELL_TEXT} characters`);
+          }
           // eslint-disable-next-line no-control-regex
-          value = value.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '');
+          if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(value)) {
+            if (!legacy) throw new ExcelEngineError('invalid_xml', `cell ${ref} holds characters a spreadsheet cell cannot hold`);
+            // eslint-disable-next-line no-control-regex
+            value = value.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '');
+          }
           if (!hasFormula && value.trim() === '') value = null;
         }
         if (value === null && !hasFormula && !hyperlinks.has(ref)) continue;
@@ -1469,12 +1724,47 @@ export function readExcelWorkbook(buf: Buffer, options: ExcelReadOptions = {}): 
       if (!['list', 'whole', 'decimal', 'date', 'time', 'textLength', 'none'].includes(type)) {
         throw new ExcelEngineError('unknown_element', `sheet "${def.name}" holds a validation the engine does not know: ${type}`);
       }
-      validations.push({
-        range: attr(m[1] as string, 'sqref') ?? '',
-        type,
-        formula1: decodeXml(/<formula1>([\s\S]*?)<\/formula1>/.exec(m[2] as string)?.[1] ?? '') || undefined,
-        formula2: decodeXml(/<formula2>([\s\S]*?)<\/formula2>/.exec(m[2] as string)?.[1] ?? '') || undefined,
-      });
+      const range = attr(m[1] as string, 'sqref') ?? '';
+      const formula1 = decodeXml(/<formula1>([\s\S]*?)<\/formula1>/.exec(m[2] as string)?.[1] ?? '') || undefined;
+      const formula2 = decodeXml(/<formula2>([\s\S]*?)<\/formula2>/.exec(m[2] as string)?.[1] ?? '') || undefined;
+      if (!legacy) {
+        if (!range) throw new ExcelEngineError('invalid_xml', `sheet "${def.name}" holds a validation with no range`);
+        for (const token of range.split(/\s+/)) checkRangeToken(token, def.name);
+        if (formula1) checkValidationFormula(formula1, `sheet "${def.name}"`);
+        if (formula2) checkValidationFormula(formula2, `sheet "${def.name}"`);
+      }
+      validations.push({ range, type, formula1, formula2 });
+    }
+    if (!legacy) {
+      for (const m of xml.matchAll(/<cfRule\b([^>]*)>([\s\S]*?)<\/cfRule>/g)) {
+        const type = attr(m[1] as string, 'type');
+        if (type !== undefined && !['cellIs', 'colorScale', 'dataBar', 'iconSet', 'top10', 'uniqueValues', 'duplicateValues', 'containsText', 'notContainsText', 'beginsWith', 'endsWith', 'containsBlanks', 'notContainsBlanks', 'containsErrors', 'notContainsErrors', 'timePeriod', 'aboveAverage'].includes(type)) {
+          throw new ExcelEngineError('unknown_element', `sheet "${def.name}" holds a conditional format the engine does not know: ${type}`);
+        }
+        for (const f of (m[2] as string).matchAll(/<formula>([\s\S]*?)<\/formula>/g)) {
+          checkValidationFormula(decodeXml(f[1] as string), `sheet "${def.name}"`);
+        }
+      }
+    }
+    const merges = [...xml.matchAll(/<mergeCell\b[^>]*>/g)].map((m) => attr(m[0], 'ref') ?? '');
+    const autoFilter = /<autoFilter\b[^>]*>/.exec(xml)?.[0];
+    const autoFilterRef = autoFilter ? attr(autoFilter, 'ref') : undefined;
+    if (!legacy) {
+      const mergedCells = new Set<string>();
+      for (const merge of merges) {
+        const { from, to } = checkRangeToken(merge, def.name);
+        if ((to.row - from.row + 1) * (to.col - from.col + 1) > 1000000) {
+          throw new ExcelEngineError('size_or_rows_exceeded', `sheet "${def.name}" holds a merged range larger than the limit`);
+        }
+        for (let r = from.row; r <= to.row; r++) {
+          for (let c = from.col; c <= to.col; c++) {
+            const key = `${r}:${c}`;
+            if (mergedCells.has(key)) throw new ExcelEngineError('invalid_xml', `sheet "${def.name}" holds overlapping merged ranges`);
+            mergedCells.add(key);
+          }
+        }
+      }
+      if (autoFilterRef !== undefined) checkRangeToken(autoFilterRef, def.name);
     }
     const pane = /<pane\b([^>]*)\/>/.exec(xml)?.[1];
     const pageSetup = /<pageSetup\b([^>]*)\/>/.exec(xml)?.[1];
@@ -1482,8 +1772,8 @@ export function readExcelWorkbook(buf: Buffer, options: ExcelReadOptions = {}): 
       name: def.name,
       state: def.state,
       rows,
-      merges: [...xml.matchAll(/<mergeCell\b[^>]*ref="([^"]+)"/g)].map((m) => m[1] as string),
-      autoFilter: /<autoFilter\b[^>]*ref="([^"]+)"/.exec(xml)?.[1],
+      merges,
+      autoFilter: autoFilterRef,
       rightToLeft: /<sheetView\b[^>]*rightToLeft="(?:1|true)"/.test(xml),
       freeze: pane && /state="frozen"/.test(pane)
         ? { x: Number(attr(pane, 'xSplit') ?? '0'), y: Number(attr(pane, 'ySplit') ?? '0') }

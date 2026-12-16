@@ -359,7 +359,9 @@ function checkXmlParts(buf: Buffer, entries: Entry[], cfg: ExcelSecuritySettings
       }
       for (const m of xml.matchAll(/<(?:[A-Za-z_][\w.-]*:)?Default\b[^>]*>/g)) {
         const ext = (attrVal(m[0], 'Extension') ?? '').toLowerCase();
-        if (!['xml', 'rels', 'png', 'jpg', 'jpeg', 'gif', 'bmp'].includes(ext)) {
+        // 'vml' is declared by default in every workbook the previous template library wrote, with no
+        // such part in the package; an actual VML part is still refused by the part allowlist above.
+        if (!['xml', 'rels', 'png', 'jpg', 'jpeg', 'gif', 'bmp', 'vml'].includes(ext)) {
           return { ok: false, reason: 'not_xlsx', detail: 'The workbook declares a part that is not allowed in an uploaded spreadsheet.' };
         }
       }
