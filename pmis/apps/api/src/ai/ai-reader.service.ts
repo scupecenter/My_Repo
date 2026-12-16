@@ -95,14 +95,6 @@ export class AiReaderService {
   }
 
   /** The door: a signed-in caller with the `ai` view right, a mode that is not off and the kind's `ai_read.<scope>` scope (`ai_can_read`, 9592). */
-  /** Whether the caller holds the kind's ai_read scope (9592), without refusing: the unanchored ask search skips unscoped kinds. */
-  private async canRead(kind: AiRecordKind): Promise<boolean> {
-    const rows = await this.db.tx.$queryRaw<{ scoped: boolean }[]>(
-      Prisma.sql`SELECT public.ai_can_read(${AI_RECORD_SCOPES[kind]}) AS scoped`,
-    );
-    return rows[0]?.scoped === true;
-  }
-
   private async gate(kind: AiRecordKind): Promise<void> {
     const scope = AI_RECORD_SCOPES[kind];
     const rows = await this.db.tx.$queryRaw<GateRow[]>(
@@ -317,22 +309,6 @@ export class AiReaderService {
       }
     }
     return { records, max_records: cap };
-  }
-
-  /** Re-reads candidate ids as the caller and returns only the visible ones (context/selection verification,
-   *  QAL-03): a hidden, forged or missing id is silently omitted, so existence is never leaked and a forged
-   *  context can never widen what the ask may read. Scope gates still refuse per kind. */
-  async visibleRecords(items: { kind: AiRecordKind; id: string }[]): Promise<AiRecordView[]> {
-    const out: AiRecordView[] = [];
-    const seen = new Set<string>();
-    for (const it of items) {
-      const key = `${it.kind}:${it.id}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      const view = await this.tryReadRecord(it.kind, it.id);
-      if (view) out.push(view);
-    }
-    return out;
   }
 
   /** Counts the records of one kind the caller may see (an optional text filter narrows the count). */
