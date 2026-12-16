@@ -16,12 +16,13 @@ export function decimalFigureOrNull(value: unknown): number | null {
     return typeof n === 'number' && Number.isFinite(n) ? n : null;
   }
   const shape = value as { d?: unknown; e?: unknown; s?: unknown };
-  if (!Array.isArray(shape.d) || shape.d.length === 0
-    || !shape.d.every((chunk) => Number.isInteger(chunk) && (chunk as number) >= 0)
-    || !Number.isInteger(shape.e) || (shape.s !== 1 && shape.s !== -1)
-    || Object.keys(value).some((k) => k !== 'd' && k !== 'e' && k !== 's')) return null;
-  const digits = shape.d.map((chunk, i) => (i === 0 ? String(chunk) : String(chunk).padStart(7, '0'))).join('');
-  const n = Number(`${shape.s < 0 ? '-' : ''}${digits}e${(shape.e as number) - (digits.length - 1)}`);
+  const chunks = Array.isArray(shape.d) ? shape.d.map((chunk) => Number(chunk)) : [];
+  const exponent = Number(shape.e);
+  const sign = Number(shape.s);
+  if (chunks.length === 0 || !chunks.every((chunk) => Number.isInteger(chunk) && chunk >= 0)
+    || !Number.isInteger(exponent) || (sign !== 1 && sign !== -1 && sign !== 0)) return null;
+  const digits = chunks.map((chunk, i) => (i === 0 ? String(chunk) : String(chunk).padStart(7, '0'))).join('');
+  const n = Number(`${sign < 0 ? '-' : ''}${digits}e${exponent - (digits.length - 1)}`);
   return Number.isFinite(n) ? n : null;
 }
 

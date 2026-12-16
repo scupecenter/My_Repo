@@ -125,7 +125,17 @@ describe('portfolio rollup (N-133)', () => {
     expect(layerBeforeRes.status, JSON.stringify(layerBeforeRes.body).slice(0, 300)).toBe(200);
     const layerBefore = layerOf(layerBeforeRes.body);
     const before = rowOf((await admin.api.call('get', '/portfolio/rollup')).body);
-    expect(typeof before.progress_pct, JSON.stringify(before)).toBe('number');
+    const dashDiag = await admin.api.call('get', '/dashboard');
+    const weightDiag = (await db.query(
+      `SELECT (SELECT count(*)::int FROM task_instances ti JOIN sites s ON s.id = ti.site_id
+                WHERE s.site_code LIKE 'DASH-%' AND ti.state = 'approved') AS approved_tasks,
+              public.weight_set_in_force('project_status', public.cal_today())::text AS weight_set`,
+    )).rows[0] as { approved_tasks: number; weight_set: string | null };
+    expect(typeof before.progress_pct, JSON.stringify({
+      before, layerBefore,
+      dashboard_progress_pct: dashDiag.body?.headline?.project_status?.progress_pct ?? null,
+      ...weightDiag,
+    })).toBe('number');
     expect(typeof layerBefore.progress_pct, JSON.stringify(layerBefore)).toBe('number');
     expect(layerBefore.sites).toBe(before.sites);
     expect(layerBefore.progress_pct).toBeCloseTo(before.progress_pct, 3);

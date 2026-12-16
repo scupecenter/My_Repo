@@ -37,7 +37,14 @@ function figureOrNull(value: unknown): number | null {
     const n = Number(value);
     return value.trim() !== "" && Number.isFinite(n) ? n : null;
   }
-  return decimalFigureOrNull(value);
+  const decimal = decimalFigureOrNull(value);
+  if (decimal !== null) return decimal;
+  if (typeof value === "object") {
+    const text = String(value).trim();
+    const n = Number(text);
+    return text !== "" && Number.isFinite(n) ? n : null;
+  }
+  return null;
 }
 
 /** Every figure field of a rollup answer (project, region, best/worst site, portfolio, best/worst project)

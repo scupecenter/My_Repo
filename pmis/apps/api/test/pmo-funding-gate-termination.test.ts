@@ -239,13 +239,15 @@ describe("pmo funding quorum, human gate and termination release", () => {
       return r.rows[0].id as string;
     };
     const acceptedId = await mkDemand("scored", 4000, 4.5);
-    await db.query("INSERT INTO pmo_demand_projects (demand_id, project_id, created_by) VALUES ($1, $2, $3)",
+    // accepted through the human door, never by a direct update: the funding
+    // guard evaluates the quorum for a signed-in actor, so an actor-less
+    // accept is refused by the database (item 6)
+    const accepted = await admin.api.call("post", `/pmo/demands/${acceptedId}/accept`,
+      { reason: REASON, funding_amount: 3000 }, { "If-Match": '"1"' });
+    expect(accepted.status, JSON.stringify(accepted.body)).toBe(200);
+    expect(accepted.body).toMatchObject({ id: acceptedId, status: "accepted", funding_amount: 3000 });
+    await db.query("INSERT INTO pmo_demand_projects (demand_id, project_id, created_by) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING",
       [acceptedId, projectId, admin.user.id]);
-    await db.query(
-      `UPDATE pmo_demands SET status = 'accepted', funding_amount = 3000, decided_by = $2, decided_at = now(),
-         decision_reason = $3, row_version = row_version + 1 WHERE id = $1`,
-      [acceptedId, admin.user.id, REASON],
-    );
     const scoredId = await mkDemand("scored", 1000, 4.0);
     const submittedId = await mkDemand("submitted", 500, null);
 
