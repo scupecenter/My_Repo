@@ -32,6 +32,28 @@ export class DashboardSettingsController {
     return r;
   }
 
+  @Get("dashboard/milestone-weight-suggestion")
+  async getMilestoneWeightSuggestion(
+    @Auth() auth: AuthContext,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const r = await this.svc.getMilestoneWeightSuggestion(auth);
+    res.setHeader("ETag", etagHeader(r.version));
+    return r;
+  }
+
+  @Put("dashboard/milestone-weight-suggestion")
+  async putMilestoneWeightSuggestion(
+    @Auth() auth: AuthContext,
+    @Headers("if-match") ifMatch: string | undefined,
+    @Body() body: unknown,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const r = await this.svc.putMilestoneWeightSuggestion(auth, ifMatch, body);
+    res.setHeader("ETag", etagHeader(r.version));
+    return r;
+  }
+
   @Get("dashboard/health-bands")
   async getBands(
     @Auth() auth: AuthContext,

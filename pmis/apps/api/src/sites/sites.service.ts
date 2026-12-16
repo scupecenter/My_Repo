@@ -12,7 +12,7 @@ import { oneParam } from '../common/query';
 import { parseSiteSearch, pastedSearchResult, siteScope, siteSearchCond } from '../common/site-search';
 import { DbService } from '../db/db.service';
 import { FilterCatalogService } from '../views/filter-catalog.service';
-import { HAS_COORDINATES } from './site-map.service';
+import { HAS_COORDINATES } from '../common/site-coordinates';
 import { RegistersService } from '../registers/registers.service';
 import { TaskSummaryDto, TaskViewService, taskSelect } from '../documents/task-view.service';
 import { OverrideJson, overrideDtos } from '../workflow/override-dto';

@@ -9,6 +9,7 @@ import {
   dashboardSettingsPutSchema,
   healthBandsPutSchema,
   portfolioExceptionsPutSchema,
+  milestoneWeightSuggestionPutSchema,
 } from "./dashboard-settings.schema";
 
 interface SettingsJson {
@@ -34,6 +35,16 @@ interface PortfolioExceptionsJson {
   include_unassigned: boolean;
   freshness_warn_days: number;
   perf_p95_budget_ms: number;
+  version: number;
+  updated_at: string | null;
+  updated_by: string | null;
+}
+
+interface MilestoneWeightSuggestionJson {
+  enabled: boolean;
+  show_difference: boolean;
+  warn_over_100: boolean;
+  allow_apply: boolean;
   version: number;
   updated_at: string | null;
   updated_by: string | null;
@@ -187,5 +198,57 @@ export class DashboardSettingsService {
     const r = await this.db.tx.$queryRaw<{ j: PortfolioExceptionsJson }[]>(Prisma.sql`
       SELECT admin_save_portfolio_exceptions(${JSON.stringify(config)}::jsonb, ${reason}::text, ${version}::int) AS j`);
     return this.exceptionsDto(r[0]!.j);
+  }
+
+  private async suggestionDto(j: MilestoneWeightSuggestionJson) {
+    let updated_by: {
+      id: string;
+      display_name: string;
+      employee_id: string | null;
+    } | null = null;
+    if (j.updated_by) {
+      const u = await this.db.tx.$queryRaw<
+        { display_name: string; employee_id: string | null }[]
+      >`SELECT display_name, employee_id FROM users WHERE id = ${j.updated_by}::uuid`;
+      updated_by = {
+        id: j.updated_by,
+        display_name: u[0]?.display_name ?? "",
+        employee_id: u[0]?.employee_id?.trim() ?? null,
+      };
+    }
+    return {
+      enabled: j.enabled,
+      show_difference: j.show_difference,
+      warn_over_100: j.warn_over_100,
+      allow_apply: j.allow_apply,
+      version: j.version,
+      updated_at: j.updated_at,
+      updated_by,
+    };
+  }
+
+  /** GET /settings/dashboard/milestone-weight-suggestion (0.15.10570, C5-2) */
+  async getMilestoneWeightSuggestion(auth: AuthContext) {
+    await this.access.requireModuleView(auth, "dashboard");
+    const r = await this.db.tx.$queryRaw<
+      { j: MilestoneWeightSuggestionJson }[]
+    >`SELECT milestone_weight_suggestion_setting_json() AS j`;
+    return this.suggestionDto(r[0]!.j);
+  }
+
+  /** PUT /settings/dashboard/milestone-weight-suggestion (0.15.10570, C5-2): admin.settings edit, reason, If-Match, audited in the database. */
+  async putMilestoneWeightSuggestion(
+    _auth: AuthContext,
+    ifMatch: string | undefined,
+    raw: unknown,
+  ) {
+    await this.access.requireAdmin("admin.settings", "edit");
+    const version = parseIfMatch(ifMatch);
+    const b = parse(milestoneWeightSuggestionPutSchema, raw);
+    const r = await this.db.tx.$queryRaw<
+      { j: MilestoneWeightSuggestionJson }[]
+    >(Prisma.sql`
+      SELECT admin_save_milestone_weight_suggestion(${b.enabled}::boolean, ${b.show_difference}::boolean, ${b.warn_over_100}::boolean, ${b.allow_apply}::boolean, ${b.reason}::text, ${version}::int) AS j`);
+    return this.suggestionDto(r[0]!.j);
   }
 }

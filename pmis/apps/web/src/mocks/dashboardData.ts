@@ -146,7 +146,7 @@ export function buildDashboard(q: URLSearchParams, scope: number[] | null = null
     headline: {
       sites_total: total, sites_cancelled: region ? 1 : 3,
       by_overall_status: { not_started: notStarted, in_progress: inProg, on_hold: hold, completed: comp, cancelled: region ? 1 : 3 },
-      milestones: nodesAll.map((n) => ({ code: n.code, name_en: n.name_en, name_ar: n.name_ar, order: n.order, applicable: n.sites_total, done: n.completed, done_pct: n.completed_pct, plan: n.plan, vs_plan: n.vs_plan, baseline_missing: n.baseline_missing })),
+      milestones: nodesAll.map((n, i) => ({ code: n.code, name_en: n.name_en, name_ar: n.name_ar, order: n.order, applicable: n.sites_total, done: n.completed, done_pct: n.completed_pct, plan: n.plan, vs_plan: n.vs_plan, baseline_missing: n.baseline_missing, counts_in_weight: true, weight_value: [5, 10, 15, 20, 15, 15, 10, 5, 3, 2][i] ?? 0, weight_group: 'CW', task_weight_sum: [5, 10, 15, 20, 15, 15, 10, 5, 3, 2][i] ?? 0, task_weight_tasks: 3 })),
       on_air: { code: 'MS6', applicable: total, done: doneOf(5), done_pct: total ? Math.round((doneOf(5) * 1000) / total) / 10 : 0, plan: Math.min(total, doneOf(5) + 3), vs_plan: -3 },
       final_closure: {
         sites_total: doneOf(8), sites_closed: comp, closed_pct: doneOf(8) ? Math.round((comp * 1000) / doneOf(8)) / 10 : 0, active_sites: total, closed_pct_of_active: total ? Math.round((comp * 1000) / total) / 10 : 0,
@@ -219,6 +219,7 @@ export function buildDashboard(q: URLSearchParams, scope: number[] | null = null
         region_id: r.id, region_name: r.name_en, region_name_ar: r.name_ar, sites_total: sc(r.sites, f * past), completed: sc(r.done[9]!, f), in_progress: Math.round(sc(r.sites, f) * 0.46), late: r.late,
         by_overall_status: { not_started: Math.round(sc(r.sites, f) * 0.35), in_progress: Math.round(sc(r.sites, f) * 0.46), on_hold: Math.round(sc(r.sites, f) * 0.04), completed: sc(r.done[9]!, f), cancelled: 0 },
         progress_pct: r.progress, health_score: Math.round(60 + r.progress / 4), by_milestone: Object.fromEntries(MS.map((m, i) => [m.code, sc(r.done[i]!, f)])),
+        by_milestone_detail: Object.fromEntries(MS.map((m, i) => [m.code, { done: sc(r.done[i]!, f), counts_in_weight: true, weight_value: [5, 10, 15, 20, 15, 15, 10, 5, 3, 2][i] ?? 0, weight_group: 'CW', task_weight_sum: [5, 10, 15, 20, 15, 15, 10, 5, 3, 2][i] ?? 0, task_weight_tasks: 3 }])),
       })),
     },
   } as Dashboard;
