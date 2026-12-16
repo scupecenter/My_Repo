@@ -191,7 +191,9 @@ BEGIN
 END $$;
 
 -- Central notification catalogue kinds (12234): wrap the catalogue as it stands here unless
--- it already carries the visual kinds, de-duplicated by code. Dynamic SQL because the wrapped
+-- it already carries the visual kinds, de-duplicated by code, and normalise every row to
+-- the eight channels of 9623 (the six extra channels off unless a row switches one on), so
+-- a kind added by a later carrier can never drop the matrix channels. Dynamic SQL because the wrapped
 -- core only exists once the rename below has run.
 DO $$
 DECLARE def text;
@@ -205,9 +207,18 @@ BEGIN
     EXECUTE $fn$
 CREATE OR REPLACE FUNCTION public.notif_catalogue() RETURNS jsonb
 LANGUAGE sql IMMUTABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $body$
-  SELECT coalesce(public.notif_catalogue_core_9970(), '[]'::jsonb) || coalesce((
-    SELECT jsonb_agg(x) FROM jsonb_array_elements(public.notif_catalogue_extra_12234()) x
-    WHERE NOT EXISTS (SELECT 1 FROM jsonb_array_elements(public.notif_catalogue_core_9970()) c WHERE c ->> 'code' = x ->> 'code')), '[]'::jsonb)
+  SELECT coalesce((
+    SELECT jsonb_agg(
+             x || jsonb_build_object('default_channels',
+               jsonb_build_object('in_app', true, 'email', false, 'sms', false, 'whatsapp', false, 'telegram', false, 'web_push', false, 'webhook', false, 'chat', false)
+               || coalesce(x -> 'default_channels', '{}'::jsonb))
+             ORDER BY ord)
+    FROM jsonb_array_elements(
+           coalesce(public.notif_catalogue_core_9970(), '[]'::jsonb)
+           || coalesce((
+                SELECT jsonb_agg(e) FROM jsonb_array_elements(public.notif_catalogue_extra_12234()) e
+                WHERE NOT EXISTS (SELECT 1 FROM jsonb_array_elements(public.notif_catalogue_core_9970()) c WHERE c ->> 'code' = e ->> 'code')), '[]'::jsonb)
+         ) WITH ORDINALITY AS t(x, ord)), '[]'::jsonb)
 $body$
 $fn$;
   END IF;

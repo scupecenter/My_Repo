@@ -536,9 +536,12 @@ END $$;
 -- It never decides a draft and never touches a photo, slot or task.
 CREATE OR REPLACE FUNCTION public.ai_visual_tick() RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE v jsonb := public.ai_visual_cfg(); expired int := 0; escalated int := 0; purged int := 0; r record; recipients uuid[];
+DECLARE v jsonb; expired int := 0; escalated int := 0; purged int := 0; r record; recipients uuid[];
 BEGIN
-  IF public.app_ctx_get('job_name') IS NULL THEN RAISE EXCEPTION 'ai_visual_tick is a job door' USING ERRCODE = 'insufficient_privilege'; END IF;
+  -- door rule: the named signed job only (1662 pattern), checked before ai_visual_cfg()
+  -- so a non-job caller gets the job-door refusal, not the cfg reader refusal.
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'ai_visual_retention' THEN RAISE EXCEPTION 'ai_visual_tick is a job door' USING ERRCODE = 'insufficient_privilege'; END IF;
+  v := public.ai_visual_cfg();
   UPDATE public.ai_visual_inspections SET status = 'expired', updated_at = clock_timestamp()
    WHERE status IN ('requested', 'draft') AND expires_at <= now();
   GET DIAGNOSTICS expired = ROW_COUNT;
@@ -598,13 +601,13 @@ LANGUAGE sql IMMUTABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg
   SELECT jsonb_build_array(
     jsonb_build_object('code', 'ai_visual_draft', 'category', 'ai', 'label_en', 'AI visual draft ready', 'label_ar', 'مسودة فحص بصري جاهزة', 'kind', 'ai_visual_draft',
       'default_recipients', jsonb_build_array('affected_user'), 'eligible_roles', '"all"'::jsonb, 'system_admins_only', false, 'mandatory', false, 'immediate', false,
-      'default_channels', jsonb_build_object('in_app', true, 'email', false)),
+      'default_channels', jsonb_build_object('in_app', true, 'email', false, 'sms', false, 'whatsapp', false, 'telegram', false, 'web_push', false, 'webhook', false, 'chat', false)),
     jsonb_build_object('code', 'ai_visual_decided', 'category', 'ai', 'label_en', 'AI visual draft decided', 'label_ar', 'تم حسم مسودة الفحص البصري', 'kind', 'ai_visual_decided',
       'default_recipients', jsonb_build_array('affected_user'), 'eligible_roles', '"all"'::jsonb, 'system_admins_only', false, 'mandatory', false, 'immediate', false,
-      'default_channels', jsonb_build_object('in_app', true, 'email', false)),
+      'default_channels', jsonb_build_object('in_app', true, 'email', false, 'sms', false, 'whatsapp', false, 'telegram', false, 'web_push', false, 'webhook', false, 'chat', false)),
     jsonb_build_object('code', 'ai_visual_escalated', 'category', 'ai', 'label_en', 'AI visual draft waiting', 'label_ar', 'مسودة فحص بصري بانتظار المراجعة', 'kind', 'ai_visual_escalated',
       'default_recipients', jsonb_build_array('affected_user'), 'eligible_roles', '"all"'::jsonb, 'system_admins_only', false, 'mandatory', false, 'immediate', false,
-      'default_channels', jsonb_build_object('in_app', true, 'email', false)))
+      'default_channels', jsonb_build_object('in_app', true, 'email', false, 'sms', false, 'whatsapp', false, 'telegram', false, 'web_push', false, 'webhook', false, 'chat', false)))
 $$;
 
 DO $$
