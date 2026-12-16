@@ -3,9 +3,9 @@ import { Observable, from, lastValueFrom } from 'rxjs';
 import { DbService } from './db.service';
 import type { AuthContext } from '../auth/auth.types';
 import { ProblemException } from '../common/problem';
-import { limit } from '../ops/ops-limits';
+import { limit } from '../common/ops-limits';
 import { StepUpService } from '../auth/step-up.service';
-import { applyContext, contextFromRequest } from '../logs/context';
+import { applyContext, contextFromRequest } from '../common/context';
 import type { Request } from 'express';
 
 type Outcome = { ok: true; value: unknown } | { ok: false; error: ProblemException };
