@@ -18,7 +18,8 @@ describe('public intake link: no information for a stranger', () => {
     const b = await get('b'.repeat(43), ip(10));
     expect(a.status).toBe(404);
     expect(b.status).toBe(404);
-    expect({ ...a.body, request_id: undefined }).toEqual({ ...b.body, request_id: undefined });
+    // instance echoes each caller's own token path; everything else must be identical.
+    expect({ ...a.body, request_id: undefined, instance: undefined }).toEqual({ ...b.body, request_id: undefined, instance: undefined });
     expect(a.headers['set-cookie']).toBeUndefined();
     expect(a.headers['cache-control']).toContain('no-store');
   });

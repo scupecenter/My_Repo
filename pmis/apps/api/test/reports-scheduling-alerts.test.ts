@@ -20,8 +20,8 @@ afterAll(async () => {
 
 type Item = { id: string; name: string; due: boolean; next_due_at: string; last_job_id: string | null; last_error: string | null; send_time?: number; kind?: string; recipients?: string[]; deleted?: boolean; retries?: number; alert?: Record<string, unknown> };
 
-const backdate = (id: string) =>
-  db.query(`UPDATE settings SET value = jsonb_set(value, '{items}', (SELECT jsonb_agg(CASE WHEN x ->> 'id' = $1 THEN x || jsonb_build_object('created_at', (now() - interval '3 days')::text) ELSE x END) FROM jsonb_array_elements(value -> 'items') x)) WHERE key = 'master_export.schedules'`, [id]);
+const backdate = (id: string, days = 3) =>
+  db.query(`UPDATE settings SET value = jsonb_set(value, '{items}', (SELECT jsonb_agg(CASE WHEN x ->> 'id' = $1 THEN x || jsonb_build_object('created_at', (now() - make_interval(days => $2))::text) ELSE x END) FROM jsonb_array_elements(value -> 'items') x)) WHERE key = 'master_export.schedules'`, [id, days]);
 
 const getItem = async (a: Awaited<ReturnType<typeof plainAdmin>>, id: string) =>
   ((await a.api.call('get', '/exports/schedules')).body.items as Item[]).find((i) => i.id === id) as Item;
@@ -73,7 +73,7 @@ describe('scheduled reports (0896)', () => {
     const made = await a.api.call('put', '/exports/schedules', { name: 'Portfolio pack', cadence: 'weekly', weekday: 1, kind: 'pmo_portfolio_pack', spec: { pack: 'weekly', format: 'xlsx' } });
     expect(made.status).toBe(200);
     const id = (made.body.items as Item[]).find((i) => i.name === 'Portfolio pack')?.id as string;
-    await backdate(id);
+    await backdate(id, 10); // weekly: over a week old, so a Monday has passed on any run day
     expect((await getItem(a, id)).due).toBe(true);
     expect((await a.api.call('get', '/exports/master')).status).toBe(200);
     const after = await getItem(a, id);
