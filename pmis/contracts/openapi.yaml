@@ -1,9 +1,12 @@
 openapi: 3.1.0
 info:
   title: Sham PMIS API
-  version: 0.15.12227
+  version: 0.15.12230
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.12230 (2026-12-15): standard system footer (migration 12230, mirror `db/sql/12230_system_footer.sql`). Additive. The footer always reads © {current year} Sham; Sham is fixed and the year is derived, neither is a setting or accepted input. Beside it are Terms, Privacy, Security, Support, Documentation, System status, Cookie preferences, Do not share my personal information, and the system version, shown on sign-in, Settings, and reports/print. Each link opens a complete built-in bilingual page by default; Settings > Client Setup > System footer controls the responsible entity, contact details, jurisdiction, effective date, surfaces, link visibility, external https URLs, and bilingual titles/texts through setting `system.footer`, registered in the central settings registry. `GET /settings/client-setup/footer`, `PUT /settings/client-setup/footer` (`admin_set_system_footer`: System Admin or an all-regions delegate of `settings` edit, reason, step-up, If-Match, audited), and public rate-limited `GET /ui/public/system-footer` (visible links only, no internal status detail).
+    - 0.15.10930 (2026-12-12): five governance automations (migration 10930, mirror `db/sql/10930_governance_automations.sql`). Additive, all OFF by default. `GET /settings/automation-flows` gains `governance`; `PUT /settings/automation-flows/governance-settings` saves complete settings with reason/audit; `GET /settings/automation-flows/governance-preview` counts candidates and writes nothing. Daily automation job runs approval escalation/auto-approval, duplicate merge, data-quality repair, quarantine release and permission renewal under thresholds, journal, audit and central notifications.
+    - 0.15.10860 (2026-12-12): Client Setup, client branding (white-label) and the trial period (migration 10860, mirror `db/sql/10860_client_setup.sql`). Additive, both off by default; nothing activates by itself. Settings > Client Setup is the one tab for everything client-related at installation (branding and trial sections here; migration/import and the commercial checklist join the same tab). Settings keys `client.branding` and `client.trial`. `GET /settings/client-setup`, `PUT /settings/client-setup/branding` (`admin_set_client_branding`) and `PUT /settings/client-setup/trial` (`admin_set_client_trial`): System Admin or an all-regions delegate of `settings` edit, reason, step-up and If-Match, audited. `GET /settings/client-setup/trial/status` is the light read behind the trial banner; while the trial audience is admins, both trial reads redact it server-side for a caller without the settings read. `GET /ui/public/client-branding` (public, no session, rate limited) serves the client fingerprint for the sign-in page only while branding is on and may show on login, otherwise the minimal `{enabled: false, version}`. The client name is stored separately in `client.branding` and never rewrites `ui.product_name`; colours, short name, footer text, support email and website are consumed per surface (sign-in, app, reports) and the fingerprint closes outbound email while `show_in_emails` is on. An expired trial enforces `read_only` (403 `trial_read_only` on writes) and `block_signin` (403 `trial_expired` for new and existing sessions), System Admin exempt; `ErrorCode` gains both codes.
     - 0.15.9905 (2026-12-11): cross-project risk response, aggregation and exposure trend (migration 9794, mirror `db/sql/9794_pmo_cross_project_risk.sql`). Portfolio roll-up of the Risks register, portfolio-level responses, weekly exposure snapshots and trend, `pmo.risk` settings; the PMO type is read and reported only.
     - 0.15.11712 (2026-12-13): scheduling calendar and delivery subscriptions (migration 11712, mirror `db/sql/11712_report_calendar_subscriptions.sql`). Additive. `GET /exports/schedules/calendar` expands the caller's schedules and subscriptions over a window of at most 62 days, grouped by day with load, weekend and holiday flags (holiday policy flag/skip/next working day), same-hour and recipient conflicts, missed-run alerts, pause from the calendar, and definition-version pin/follow per subscription. Delivery subscriptions (`GET/PUT /exports/subscriptions`, `DELETE /exports/subscriptions/{id}`) define their own cadence, send hour, format, channel, digest grouping and saved-layout descriptor for a report, a saved design or a pack; off by default, delivery runs through the existing schedule/export engine and re-checks grants at send time. Full calendar settings at `GET/PUT /exports/calendar/settings` (System Admin, reason, If-Match, audit). Scheduling, retries, alerts, scheduled packs and schedule self-subscribe keep their own carriers and are not rebuilt.
     - 0.15.9907 (2026-12-12, R1-3): scheduled reports and report/PMO alerts (migrations 0896 and 0900, mirrors `db/sql/0896_report_scheduling.sql` and `db/sql/0900_report_alerts.sql`). Additive. The scheduled exports gain a send hour per schedule (`send_time` 0..23 Libya time, default 08:00), recipients (1 to 20 active users holding read grants on the report, checked at save and at every run; whoever loses the grant is dropped and the drop is logged), a kind (`report`, or a scheduled PMO pack: `pmo_portfolio_pack`, `pmo_gate_pack`, `pmo_benefits_pack` — a pack starts only when its backing content has landed, otherwise the schedule stays due and is retried), soft delete (`deleted`, listed for restore, never runs) and an alert slot on the schedule (`alert` {metric, op, value, pending_minutes 0..1440, cooldown_hours 1..720, channels in_app|mail|both}). Pause/resume is the existing `enabled` switch. A first failure keeps the schedule due for one retry; the second failure records the error and notifies the owner (`report_schedule_failed`). Ownership transfer (`export_schedule_transfer`, owner or System Admin, the new owner active with read grants, audited) and auto-pause of the schedules of owners who are no longer active. New paths `POST /exports/schedules/test-send` (start a draft now, without saving or marking it) and `POST /exports/schedules/{id}/transfer`. The alert-rules engine (0342) gains the kinds `report_threshold` (a register count crossing a threshold; a filtered view or an unknown source never fires), `pmo_evm_variance`, `pmo_risk_threshold`, `pmo_budget_overrun` and `pmo_capacity_crisis` (one metric from the PMO dictionary for today; no dictionary or no value today means the visible `awaiting_source` state (`AlertRulesResponse.source_states`, shown in Settings > Alert rules) and a skip log row (audit `alert_rule_skip`, once per rule, day and reason)), `pmo_gate_due` and `pmo_benefits_review_due` (a count of gates / benefit reviews due inside `window_days`, default 7). Every new kind takes `op`, `value`, `pending_minutes` (default 0) and `cooldown_hours` (default 24) and `channels` (in_app|mail|both, default in_app); a hit is recorded in `report_alert_hits` and the pending clock in `report_alert_pending`. New tables `report_alert_hits` and `report_alert_pending`; no permission key, role or grant change beyond the new functions.
@@ -83,7 +86,6 @@ info:
     - 0.15.9660 (2026-12-13, migration 9660, mirror `db/sql/9660_pmo_settings_registry_keys.sql`): the PMO settings keys `pmo.settings` and `pmo.telecom_metrics` declared in the central settings registry with their complete seed defaults (every behaviour switch off by default), and the programme-consistency check in `pmo_project_save` made dynamic so project creation works before the programme tables land. Additive, no new path.
     - 0.15.10947 (2026-12-13, migration 10947, mirror `db/sql/10947_portfolio_insight_pack.sql`): the portfolio insight pack HTTP surface — `GET`/`PUT /settings/dashboard/portfolio-insight` (read `dashboard.view`, write `admin.settings` edit, reason, If-Match, audited), `GET /portfolio/insight` plus stakeholder-engagement, benchmark, capability-map, contractor-360, coverage-layer and lessons reads, and `POST /portfolio/insight/{kind}` (admin.settings edit, reason, audited, central notifications), over the existing database doors. The setting `portfolio.insight` stays off by default exactly as seeded; while off every data door answers 404 `not_found` and the web section does not mount or query. Additive; nothing changes until an admin enables it.
     - 0.15.9619 (2026-12-11): Team chat as an external integration kind (migration 9619, mirror db/sql/9619_external_integrations_teams.sql). Additive, off by default. Settings > Security > Integrations: kind teams joins GET /settings/integrations/external and PUT /settings/integrations/external/{kind} (config channel, team_name, notify_on, message_format; secret JSON envelope {webhook_url, security_token?} stored encrypted, never returned). POST /settings/integrations/external/teams/notify posts a MessageCard to the incoming-webhook URL; GET /settings/integrations/external/teams/messages lists the log; public POST /integrations/teams/webhook (HMAC, signed job teams_inbound). Table teams_messages; guarded trigger, RLS definer-only, data-reset KEEP. The Alerts > Outbound chat destination (5066) is unchanged.
-    - 0.15.10930 (2026-12-12): five governance automations (migration 10930, mirror `db/sql/10930_governance_automations.sql`). Additive, all OFF by default. `GET /settings/automation-flows` gains `governance`; `PUT /settings/automation-flows/governance-settings` saves complete settings with reason/audit; `GET /settings/automation-flows/governance-preview` counts candidates and writes nothing. Daily automation job runs approval escalation/auto-approval, duplicate merge, data-quality repair, quarantine release and permission renewal under thresholds, journal, audit and central notifications.
     - 0.15.10460 (2026-12-12, package I engine unification): `GET /engines/catalogue` (`getEngineCatalogue`) — the ONE relations catalogue (`register_links`) through a permission-filtered read door (a link is listed only when the caller holds `view` on both registers' modules) plus the shared graph/document-slot/e-sign vocabularies; `POST /engines/graph/validate` (`validateDependencyGraph`) — the one dependency graph engine (FS/SS/FF/SF + lag, cycle path, topological order, critical path, bounded impact; at most 500 nodes / 2000 edges, 422 on shape errors). No table, grant, role, setting or permission key change; nothing writes.
     - 0.15.9658 (2026-12-13): the automation settings keys registered in the central registry (migration 9658, mirror `db/sql/9658_settings_registry_automation_keys.sql`). Additive, no new path. `automation.orchestration` (4297) and `automation.governance` (10930) are declared once with their complete seed defaults (every switch OFF), validation, global scope, Arabic/English editor labels, owner doors, the Automation flows screen and where-used consumers, so the completeness check stays empty after the main-in union with the settings registry (9639-9657). No default changes and admin-set values are untouched; notifications stay central through `notify_emit`.
     - 0.15.9688 (2026-12-13): repeated same-state alerts grouped on the central notifications path (migration 9688, mirror `db/sql/9688_notification_alert_dedupe.sql`), off by default; urgent alerts and required escalation always bypass grouping. `GET`/`PUT /admin/notification-alert-dedupe` (System Admin, audited, reason, `If-Match`): `enabled`, `window_minutes`, `grouping_keys`, `urgent_bypass` (always true) and 24-hour `metrics`. Additive.
@@ -16576,6 +16578,166 @@ paths:
                 properties:
                   items: { type: array, items: { $ref: '#/components/schemas/Setting' } }
         '401': { $ref: '#/components/responses/Unauthorized' }
+  /settings/client-setup:
+    get:
+      tags: [settings]
+      operationId: getClientSetup
+      summary: Client Setup state (client branding and trial period)
+      description: '0.15.10860. Settings keys `client.branding` and `client.trial`, both off by default. While the trial audience is admins, the trial part is redacted to the disabled defaults for a caller without the settings read.'
+      x-db-path: client_setup_state
+      responses:
+        '200':
+          description: The Client Setup state.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ClientSetup'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /settings/client-setup/branding:
+    put:
+      tags: [settings]
+      operationId: setClientBranding
+      summary: Change client branding (white-label; reason, step-up, If-Match, audited)
+      description: '0.15.10860. System Admin or an all-regions delegate of `settings` edit (403 `action_forbidden` otherwise). Off by default; the display layer only.'
+      x-db-path: admin_set_client_branding
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ClientBrandingInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ClientSetup'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/client-setup/trial:
+    put:
+      tags: [settings]
+      operationId: setClientTrial
+      summary: Change the trial period settings (reason, step-up, If-Match, audited)
+      description: '0.15.10860. System Admin or an all-regions delegate of `settings` edit (403 `action_forbidden` otherwise). Off by default; duration, demo data, banner, warning days, expiry behaviour and visibility are settings only.'
+      x-db-path: admin_set_client_trial
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ClientTrialInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ClientSetup'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/client-setup/trial/status:
+    get:
+      tags: [settings]
+      operationId: getClientTrialStatus
+      summary: Trial status (the light read behind the trial banner)
+      description: '0.15.10860. While the trial audience is admins, a caller without the settings read gets the redacted disabled defaults.'
+      x-db-path: client_trial_status
+      responses:
+        '200':
+          description: The trial status.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ClientTrial'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /ui/public/client-branding:
+    get:
+      tags: [settings]
+      operationId: getPublicClientBranding
+      summary: Public client branding for the sign-in page (no session)
+      description: '0.15.10860. Rate limited per address; the client fingerprint only while branding is on and shown on login.'
+      x-db-path: client_branding_public
+      security: []
+      responses:
+        '200':
+          description: The public branding.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ClientBrandingPublic'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /settings/client-setup/footer:
+    get:
+      tags: [settings]
+      operationId: getSystemFooter
+      summary: Standard system footer settings
+      description: '0.15.12230. System Admin or an all-regions delegate of `settings` edit only. Sham and the current year are fixed and derived; they are not settings. Returns every footer link, including hidden links, for Settings.'
+      x-db-path: system_footer_state
+      responses:
+        '200':
+          description: The system footer settings.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SystemFooter'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: setSystemFooter
+      summary: Change the standard system footer (reason, step-up, If-Match, audited)
+      description: '0.15.12230. System Admin or an all-regions delegate of `settings` edit (403 `action_forbidden` otherwise). Identifier and year fields are refused; Sham and the current year cannot be changed.'
+      x-db-path: admin_set_system_footer
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SystemFooterInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SystemFooter'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /ui/public/system-footer:
+    get:
+      tags: [settings]
+      operationId: getPublicSystemFooter
+      summary: Public standard system footer (no session)
+      description: '0.15.12230. Rate limited per address. Fixed Sham identifier, derived current year, system version, and visible links with built-in page content only; no internal status detail.'
+      x-db-path: system_footer_public
+      security: []
+      responses:
+        '200':
+          description: The public system footer.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SystemFooter'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
   /settings/imports/merge:
     get:
       tags: [settings]
@@ -60947,6 +61109,8 @@ components:
         - quarantine_unavailable
         - maintenance
         - sign_in_paused
+        - trial_read_only
+        - trial_expired
         - scope_changed
         - thumbnail_unsupported
         - thumbnails_unavailable
@@ -71017,6 +71181,179 @@ components:
               column: { type: string }
               rows: { type: integer }
         aliases: { type: integer }
+    ClientBranding:
+      type: object
+      required: [enabled, client_name, short_name, primary_color, accent_color, show_on_login, show_in_app, show_in_reports, show_in_emails, footer_text, support_email, website, logo, updated_at, updated_by, version]
+      properties:
+        enabled: {type: boolean}
+        client_name: {type: string, maxLength: 60}
+        short_name: {type: string, maxLength: 24}
+        primary_color: {type: string, pattern: '^(#[0-9a-fA-F]{6})?$'}
+        accent_color: {type: string, pattern: '^(#[0-9a-fA-F]{6})?$'}
+        show_on_login: {type: boolean}
+        show_in_app: {type: boolean}
+        show_in_reports: {type: boolean}
+        show_in_emails: {type: boolean}
+        footer_text: {type: string, maxLength: 200}
+        support_email: {type: string, maxLength: 120}
+        website: {type: string, maxLength: 200}
+        logo: {type: ['object', 'null'], additionalProperties: true}
+        updated_at: {type: ['string', 'null'], format: date-time}
+        updated_by: {type: ['object', 'null'], additionalProperties: true}
+        version: {type: integer}
+    ClientBrandingInput:
+      type: object
+      required: [enabled, client_name, short_name, primary_color, accent_color, show_on_login, show_in_app, show_in_reports, show_in_emails, footer_text, support_email, website, reason]
+      additionalProperties: false
+      properties:
+        enabled: {type: boolean}
+        client_name: {type: string, maxLength: 60}
+        short_name: {type: string, maxLength: 24}
+        primary_color: {type: string, pattern: '^(#[0-9a-fA-F]{6})?$'}
+        accent_color: {type: string, pattern: '^(#[0-9a-fA-F]{6})?$'}
+        show_on_login: {type: boolean}
+        show_in_app: {type: boolean}
+        show_in_reports: {type: boolean}
+        show_in_emails: {type: boolean}
+        footer_text: {type: string, maxLength: 200}
+        support_email: {type: string, maxLength: 120}
+        website: {type: string, maxLength: 200}
+        reason: {type: string, minLength: 3, maxLength: 1000}
+    ClientTrial:
+      type: object
+      required: [enabled, duration_days, started_at, ends_at, days_remaining, status, demo_data, demo_seeded_at, show_banner, banner_text, warn_days, expiry_behaviour, visible_to, updated_at, updated_by, version]
+      properties:
+        enabled: {type: boolean}
+        duration_days: {type: integer, minimum: 1, maximum: 365}
+        started_at: {type: ['string', 'null'], format: date-time}
+        ends_at: {type: ['string', 'null'], format: date-time}
+        days_remaining: {type: ['integer', 'null']}
+        status: {type: string, enum: [disabled, not_started, active, expiring, expired]}
+        demo_data: {type: string, enum: [none, sample, full]}
+        demo_seeded_at: {type: ['string', 'null'], format: date-time}
+        show_banner: {type: boolean}
+        banner_text: {type: string, maxLength: 200}
+        warn_days: {type: integer, minimum: 0, maximum: 90}
+        expiry_behaviour: {type: string, enum: [notify_only, read_only, block_signin]}
+        visible_to: {type: string, enum: [all, admins]}
+        updated_at: {type: ['string', 'null'], format: date-time}
+        updated_by: {type: ['object', 'null'], additionalProperties: true}
+        version: {type: integer}
+    ClientTrialInput:
+      type: object
+      required: [enabled, duration_days, started_at, demo_data, demo_seeded_at, show_banner, banner_text, warn_days, expiry_behaviour, visible_to, reason]
+      additionalProperties: false
+      properties:
+        enabled: {type: boolean}
+        duration_days: {type: integer, minimum: 1, maximum: 365}
+        started_at: {type: ['string', 'null'], format: date-time}
+        demo_data: {type: string, enum: [none, sample, full]}
+        demo_seeded_at: {type: ['string', 'null'], format: date-time}
+        show_banner: {type: boolean}
+        banner_text: {type: string, maxLength: 200}
+        warn_days: {type: integer, minimum: 0, maximum: 90}
+        expiry_behaviour: {type: string, enum: [notify_only, read_only, block_signin]}
+        visible_to: {type: string, enum: [all, admins]}
+        reason: {type: string, minLength: 3, maxLength: 1000}
+    ClientSetup:
+      type: object
+      required: [branding, trial, can_edit]
+      properties:
+        branding: {$ref: '#/components/schemas/ClientBranding'}
+        trial: {$ref: '#/components/schemas/ClientTrial'}
+        can_edit: {type: boolean}
+    ClientBrandingPublic:
+      type: object
+      required: [enabled, version]
+      properties:
+        enabled: {type: boolean}
+        client_name: {type: string}
+        short_name: {type: string}
+        primary_color: {type: string}
+        accent_color: {type: string}
+        show_on_login: {type: boolean}
+        show_in_app: {type: boolean}
+        show_in_reports: {type: boolean}
+        show_in_emails: {type: boolean}
+        footer_text: {type: string}
+        support_email: {type: string}
+        website: {type: string}
+        logo: {type: ['object', 'null'], additionalProperties: true}
+        version: {type: integer}
+    SystemFooterLink:
+      type: object
+      required: [visible, url, title_en, title_ar, body_en, body_ar]
+      properties:
+        visible: {type: boolean}
+        url: {type: string, maxLength: 500, pattern: '^(https://\S+)?$'}
+        title_en: {type: string, maxLength: 120}
+        title_ar: {type: string, maxLength: 120}
+        body_en: {type: string, maxLength: 20000}
+        body_ar: {type: string, maxLength: 20000}
+    SystemFooterLinkInput:
+      type: object
+      required: [visible, url, title_en, title_ar, body_en, body_ar]
+      additionalProperties: false
+      properties:
+        visible: {type: boolean}
+        url: {type: string, maxLength: 500, pattern: '^(https://\S+)?$'}
+        title_en: {type: string, maxLength: 120}
+        title_ar: {type: string, maxLength: 120}
+        body_en: {type: string, maxLength: 20000}
+        body_ar: {type: string, maxLength: 20000}
+    SystemFooter:
+      type: object
+      required: [identifier, year, system_version, responsible_entity_en, responsible_entity_ar, contact_email, contact_url, jurisdiction_en, jurisdiction_ar, effective_date, show_on_login, show_in_settings, show_in_reports, links, version]
+      properties:
+        identifier: {type: string, enum: [Sham]}
+        year: {type: integer}
+        system_version: {type: string}
+        responsible_entity_en: {type: string, maxLength: 120}
+        responsible_entity_ar: {type: string, maxLength: 120}
+        contact_email: {type: string, maxLength: 120}
+        contact_url: {type: string, maxLength: 500, pattern: '^(https://\S+)?$'}
+        jurisdiction_en: {type: string, maxLength: 120}
+        jurisdiction_ar: {type: string, maxLength: 120}
+        effective_date: {type: string, pattern: '^([0-9]{4}-[0-9]{2}-[0-9]{2})?$', description: 'Empty, or a real calendar date (2000-2100).'}
+        show_on_login: {type: boolean}
+        show_in_settings: {type: boolean}
+        show_in_reports: {type: boolean}
+        links:
+          type: object
+          additionalProperties: {$ref: '#/components/schemas/SystemFooterLink'}
+        updated_at: {type: ['string', 'null'], format: date-time}
+        updated_by: {type: ['object', 'null'], additionalProperties: true}
+        can_edit: {type: boolean}
+        version: {type: integer}
+    SystemFooterInput:
+      type: object
+      required: [responsible_entity_en, responsible_entity_ar, contact_email, contact_url, jurisdiction_en, jurisdiction_ar, effective_date, show_on_login, show_in_settings, show_in_reports, links, reason]
+      additionalProperties: false
+      properties:
+        responsible_entity_en: {type: string, maxLength: 120}
+        responsible_entity_ar: {type: string, maxLength: 120}
+        contact_email: {type: string, maxLength: 120}
+        contact_url: {type: string, maxLength: 500, pattern: '^(https://\S+)?$'}
+        jurisdiction_en: {type: string, maxLength: 120}
+        jurisdiction_ar: {type: string, maxLength: 120}
+        effective_date: {type: string, pattern: '^([0-9]{4}-[0-9]{2}-[0-9]{2})?$', description: 'Empty, or a real calendar date (2000-2100).'}
+        show_on_login: {type: boolean}
+        show_in_settings: {type: boolean}
+        show_in_reports: {type: boolean}
+        links:
+          type: object
+          required: [terms, privacy, security, support, documentation, status, cookies, do_not_share]
+          additionalProperties: false
+          properties:
+            terms: {$ref: '#/components/schemas/SystemFooterLinkInput'}
+            privacy: {$ref: '#/components/schemas/SystemFooterLinkInput'}
+            security: {$ref: '#/components/schemas/SystemFooterLinkInput'}
+            support: {$ref: '#/components/schemas/SystemFooterLinkInput'}
+            documentation: {$ref: '#/components/schemas/SystemFooterLinkInput'}
+            status: {$ref: '#/components/schemas/SystemFooterLinkInput'}
+            cookies: {$ref: '#/components/schemas/SystemFooterLinkInput'}
+            do_not_share: {$ref: '#/components/schemas/SystemFooterLinkInput'}
+        reason: {type: string, minLength: 3, maxLength: 1000}
     ImportsMerge:
       type: object
       description: '0.15.935. The setting `imports.merge`.'

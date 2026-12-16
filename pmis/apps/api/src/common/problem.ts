@@ -25,6 +25,8 @@ export type ErrorCode =
   | 'single_admin' | 'backup_missing' | 'request_expired' | 'reset_running' | 'plan_incomplete' | 'storage_not_supported' | 'quarantine_unavailable' | 'maintenance'
   // 0904 (N-108, block part): sign-ins paused by the explicit switch
   | 'sign_in_paused'
+  // 10860: an expired trial that is read-only or blocks sign-in
+  | 'trial_read_only' | 'trial_expired'
   // 0396 (0.15.292): the Media gallery thumbnails
   | 'thumbnail_unsupported' | 'thumbnails_unavailable'
   // 0371 (0.15.266): the archive before a project data reset
@@ -134,6 +136,8 @@ const TITLES: Record<string, string> = {
   maintenance: 'A project data reset is running',
   mail_off: 'The Mail section is off',
   sign_in_paused: 'Sign-ins are paused',
+  trial_read_only: 'The trial period has ended (read only)',
+  trial_expired: 'The trial period has ended',
   service_unavailable: 'Service unavailable',
 };
 
