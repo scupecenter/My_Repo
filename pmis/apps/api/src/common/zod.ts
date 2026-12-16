@@ -27,3 +27,22 @@ export function parse<T extends ZodTypeAny>(schema: T, value: unknown): z.infer<
 }
 
 export const uuidSchema = z.guid();
+
+/** The shared PMO schema primitives: one reason, name, code and date shape everywhere. */
+export const reasonSchema = z.string().trim().min(3).max(1000);
+export const nameEnSchema = z.string().trim().min(1).max(200);
+export const nameArSchema = z.string().trim().min(1).max(200).nullable().optional();
+export const codeSchema = z.string().trim().min(1).max(40);
+export const dateStringSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+export const optUuidSchema = uuidSchema.nullable().optional();
+
+/** The shared initiation role-assignment shape (INIT-03/INIT-07); callers add their own fields. */
+export const roleAssignmentShape = {
+  user_id: z.string().trim().min(1).max(100),
+  role: z.string().trim().min(1).max(40),
+  project_id: z.string().trim().min(1).max(100),
+  stage_code: z.string().trim().min(1).max(80).nullable().optional(),
+  work_package_id: z.string().trim().min(1).max(100).nullable().optional(),
+  is_primary: z.boolean().optional(),
+  deputy_user_id: z.string().trim().min(1).max(100).nullable().optional(),
+};
