@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { applyLimits, loginLimits, resetLimits } from '../src/ops/ops-limits';
+import { applyLimits, loginLimits, resetLimits } from '../src/common/ops-limits';
 
 /** Audit L-1: the per-account two-factor attempt limit has its own setting (login.identifier_attempts), not the per-IP number. */
 describe('two-factor per-account limit', () => {
