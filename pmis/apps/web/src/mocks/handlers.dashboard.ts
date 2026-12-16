@@ -374,6 +374,7 @@ export const dashboardHandlers = [
         snags: { open: 34, closed: 126, avg_close_days: 9.6, returned_open: 5 },
         ncrs: { open: 6, closed: 41, avg_close_days: 14.2 },
         first_pass_pct: 92.4,
+        qc_points: { total: 48, kcp: 30, smart_qc: 18, pass: 41, fail: 7, pending: 5, approved: 36, rejected: 5, rework: 2, skipped: 0, critical_failed: 2, blocking_open: 3, snags_created: 7, ncrs_created: 4, pass_rate: 85.4 },
       },
       // 0.15.207: contractors side by side, synthetic figures
       compare: {

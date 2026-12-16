@@ -1,4 +1,4 @@
-workspace "Telecom PMO over PMIS" "C4 model extracted statically from main 275133388a55c54944156fc66691a3a390e511a3 merged into the quality-tools carrier (2026-12-16); approved for continuous checking. Known problems C4-20261215-01..22 are tracked in the Master; this model describes the actual structure, not the target. Inventory re-measured 2026-12-16 on main 4f2216509dd7: 8063 files; all container/component counts below unchanged. Merged with main fb6947cf8a97 (#4047 automation six-channel proof): 8040 files; all container/component counts below unchanged. Unioned 2026-12-16 with main d607851e9413 (#3811 merged): 8148 files; container/component counts below are the union of #4015 and main." {
+workspace "Telecom PMO over PMIS" "C4 model extracted statically from main 275133388a55c54944156fc66691a3a390e511a3 merged into the quality-tools carrier (2026-12-16); approved for continuous checking. Known problems C4-20261215-01..22 are tracked in the Master; this model describes the actual structure, not the target. Inventory re-measured 2026-12-16 on main 4f2216509dd7: 8063 files; all container/component counts below unchanged. Merged with main fb6947cf8a97 (#4047 automation six-channel proof): 8040 files; all container/component counts below unchanged. Unioned 2026-12-16 with main d607851e9413 (#3811 merged): 8148 files; container/component counts below are the union of #4015 and main. Restacked 2026-12-16 on main 18e9171eeb2c (#805 saved-view pills, #3777 visit checklists and KCP/Smart QC merged): 8176 files; ai48 settings rollback guard renumbered 12233 -> 12236 (12233 keeper is site_sign_logistics in #2506, 12234 on main, 12235 in #4026); container/component counts below are the union." {
 
     model {
         admin = person "System Administrator" "Configures settings, permissions, PMO type; activates features"
@@ -16,8 +16,8 @@ workspace "Telecom PMO over PMIS" "C4 model extracted statically from main 27513
         weather = softwareSystem "Weather Service" "apps/api/src/weather" "External"
 
         product = softwareSystem "Telecom PMO over PMIS" "One product: PMO governance over PMIS project/site execution; settings-driven; no mandatory programme layer" {
-            web = container "Web App" "863 page files, 194 API client files, EN/AR RTL; Capacitor shell for Android/iOS" "React, TypeScript, Vite, Capacitor" {
-                webPages = component "Pages" "src/pages (863 files)" "React"
+            web = container "Web App" "864 page files, 194 API client files, EN/AR RTL; Capacitor shell for Android/iOS" "React, TypeScript, Vite, Capacitor" {
+                webPages = component "Pages" "src/pages (864 files)" "React"
                 webApi = component "API Clients" "src/api (194 files) + generated schema.d.ts from OpenAPI" "TypeScript"
                 webMocks = component "Mocks" "src/mocks (85 files) - dev/test only, must not ship as behaviour" "MSW"
             }
@@ -42,9 +42,9 @@ workspace "Telecom PMO over PMIS" "C4 model extracted statically from main 27513
                 connectApi = component "Connect Mobile API" "connect-mobile (6), push, connect-advanced, connect-ask" "NestJS"
             }
             worker = container "Worker" "Same API binary, PROCESS_ROLE=worker, no HTTP port (src/main.ts)" "NestJS"
-            db = container "Database" "PostgreSQL 16, RLS, definer functions, audit; 231 Prisma models, 35 enums; 940 migrations + 939 numbered db/sql mirrors" "PostgreSQL 16" "Database"
+            db = container "Database" "PostgreSQL 16, RLS, definer functions, audit; 231 Prisma models, 35 enums; 945 migrations + 944 numbered db/sql mirrors" "PostgreSQL 16" "Database"
             objectStore = container "Object Storage" "Documents/photos; MinIO template in infra, @aws-sdk/client-s3 in api deps" "S3 / MinIO" "Database"
-            contract = container "OpenAPI Contract" "pmis/contracts/openapi.yaml: 1878 paths, 2363 operations, 5.04 MB" "OpenAPI 3.1"
+            contract = container "OpenAPI Contract" "pmis/contracts/openapi.yaml: 1883 paths, 2368 operations, 5.06 MB" "OpenAPI 3.1"
             contractsPkg = container "Shared Contracts Package" "pmis/packages/contracts: 15 files, src/index.ts 11 KB" "TypeScript"
         }
 

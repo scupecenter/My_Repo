@@ -226,7 +226,6 @@ apps/web/src/mocks/db.ts:FieldFormRow
 apps/web/src/mocks/p4cData.ts:GecolOrderCfg
 apps/web/src/mocks/waiverData.ts:WaiverState
 apps/web/src/pages/Absence.tsx:CoverTarget
-apps/web/src/pages/AiPlcExternal.tsx:AiPlcExternal
 apps/web/src/pages/Companies.tsx:CompanyTab
 apps/web/src/pages/Field.tsx:MyTasks
 apps/web/src/pages/dashboardDefaultFilter.tsx:DefaultFilter

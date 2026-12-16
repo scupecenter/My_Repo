@@ -1,6 +1,10 @@
--- 12233_ai48_settings_rollback_guard: final, server-derived ai48 settings doors.
--- Mirror: db/sql/12233_ai48_settings_rollback_guard.sql (kept identical to
--- prisma/migrations/12233_ai48_settings_rollback_guard/migration.sql).
+-- 12236_ai48_settings_rollback_guard: final, server-derived ai48 settings doors.
+-- Mirror: db/sql/12236_ai48_settings_rollback_guard.sql (kept identical to
+-- prisma/migrations/12236_ai48_settings_rollback_guard/migration.sql).
+-- Renumbered 2026-12-16 from 12233 (site_sign_logistics keeper in #2506;
+-- 12234 ai_visual_inspection on main and 12235 ai48_tick_lock_wait in
+-- #4026 skipped, so this guard still sorts after every ai48 core carrier
+-- and after the 12235 late binding of the same doors).
 --
 -- WHY. The ai48 persisted core is carried by many carriers under their own
 -- migration numbers, and migrations apply in lexicographic (LC_ALL=C) name
