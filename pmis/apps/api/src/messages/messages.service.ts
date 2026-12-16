@@ -13,7 +13,6 @@ import { mapDbError } from '../common/db-errors';
 import { matchRanges } from '../search/search-text';
 import { parseIfMatch } from '../common/etag';
 import { sniffVoice } from './voice';
-import { checkUploadSurface } from '../common/upload-surface-limits';
 import { DbService } from '../db/db.service';
 import { AccessService } from '../access/access.service';
 import { APP_CONFIG, AppConfig } from '../config/config';
@@ -685,7 +684,7 @@ export class MessagesService {
     };
   }
 
-  /** The settings size, type list and per-surface rate/quota, checked before any byte is stored. */
+  /** The settings size and type list, checked before any byte is stored (rate/quota at the route, 12247). */
   private async checkAttachmentUpload(auth: AuthContext, file: { buffer: Buffer }, ext: string, voice: boolean): Promise<void> {
     const policy = await this.attachmentPolicy();
     if (file.buffer.length > Math.min(CHAT_MAX_FILE_BYTES, policy.maxMb * 1048576)) {
@@ -695,7 +694,7 @@ export class MessagesService {
     if (!voice && policy.types !== null && !policy.types.includes(ext)) {
       throw new ProblemException(422, 'file_rejected', { detail: 'Files of this type are not allowed in messages.', extra: { reason: 'type_not_allowed' }, errors: [{ path: '/file', code: 'type_not_allowed', message: 'Files of this type are not allowed in messages.' }] });
     }
-    checkUploadSurface(auth.user.id, 'connect-attachments', file.buffer.length);
+    // The per-surface rate and daily quota are checked durably at the route (UploadSurfaceLimit, 12247).
   }
 
   /** The settings count of attachments on one message, whichever upload path staged the files. */

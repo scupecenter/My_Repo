@@ -7,8 +7,17 @@ export interface Clock {
 
 export const systemClock: Clock = { now: () => Date.now() };
 
+/** The verdict of rl_upload_hit (12247): one upload judged by its minute rate and its daily byte quota together. */
+export interface UploadHitVerdict {
+  allowed: boolean;
+  reason: 'rate_limited' | 'upload_quota_exceeded' | null;
+  retry_after: number;
+  rate_remaining: number | null;
+  quota_remaining_bytes: number | null;
+}
+
 /**
- * Sliding windows per key, kept in the PostgreSQL database (table rate_limit_events, migration 1380, reached only through the definer doors rl_hit, rl_fail_state, rl_fail_add, rl_reset and rl_sweep), so a restart of the API does not forget them and
+ * Sliding windows per key, kept in the PostgreSQL database (table rate_limit_events, migration 1380, reached only through the definer doors rl_hit, rl_upload_hit, rl_fail_state, rl_fail_add, rl_reset and rl_sweep), so a restart of the API does not forget them and
  * several API processes share them. The writes use the plain client, outside the request transaction, so a failed or rolled-back request still counts.
  * Each door takes one advisory lock per key, so the check and the insert are atomic. Only the attempts that are in flight right now are kept in this process: they end with
  * the request that made them.
@@ -35,6 +44,30 @@ export class RateLimiter {
     await this.sweep(now);
     const rows = await this.db.client.$queryRaw<{ w: number }[]>`SELECT rl_hit(${key}, ${now}::bigint, ${windowMs}::bigint, ${limit}::int) AS w`;
     return Number(rows[0]?.w ?? 0);
+  }
+
+  /**
+   * Records one upload of `bytes` under `key` when both the sliding minute rate (`limit` uploads
+   * inside `windowMs`) and the daily quota (`quotaBytes` since the UTC day start) allow it, in one
+   * atomic door call (rl_upload_hit, 12247). A refused upload is not recorded. A limit or quota of
+   * 0 disables that half. The state is the durable store, shared by every API process.
+   */
+  async uploadHit(key: string, bytes: number, limit: number, quotaBytes: number, windowMs = 60_000): Promise<UploadHitVerdict> {
+    const now = this.clock.now();
+    await this.sweep(now);
+    const dayStart = Date.parse(`${new Date(now).toISOString().slice(0, 10)}T00:00:00Z`);
+    const rows = await this.db.client.$queryRaw<{ j: UploadHitVerdict }[]>`
+      SELECT rl_upload_hit(${key}, ${now}::bigint, ${windowMs}::bigint, ${limit}::int,
+        ${Math.max(0, Math.floor(bytes))}::bigint, ${Math.max(0, Math.floor(quotaBytes))}::bigint, ${dayStart}::bigint) AS j`;
+    const j = rows[0]?.j;
+    if (!j) throw new Error('rl_upload_hit returned no verdict');
+    return {
+      allowed: j.allowed === true,
+      reason: j.reason ?? null,
+      retry_after: Number(j.retry_after ?? 0),
+      rate_remaining: j.rate_remaining === null || j.rate_remaining === undefined ? null : Number(j.rate_remaining),
+      quota_remaining_bytes: j.quota_remaining_bytes === null || j.quota_remaining_bytes === undefined ? null : Number(j.quota_remaining_bytes),
+    };
   }
 
   /**

@@ -1,5 +1,4 @@
 import { companyFileAllowedTypes, fileLimit } from '../file-limits/file-limits';
-import { checkUploadSurface } from '../common/upload-surface-limits';
 import { Injectable, StreamableFile } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { createHash } from 'node:crypto';
@@ -123,7 +122,7 @@ export class CompanyRecordsService {
           errors: [{ path: '/file', code: 'type_not_allowed', message: 'Files of this type are not allowed as company documents.' }],
         });
       }
-      checkUploadSurface(auth.user.id, 'company-documents', file.buffer.length);
+      // The per-surface rate and daily quota are checked durably at the route (UploadSurfaceLimit, 12247).
       key = newObjectKey('docs');
       await this.storage.store.put(key, file.buffer);
       payload.file = {
