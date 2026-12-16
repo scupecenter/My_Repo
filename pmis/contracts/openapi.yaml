@@ -1,9 +1,10 @@
 openapi: 3.1.0
 info:
   title: Sham PMIS API
-  version: 0.15.12230
+  version: 0.15.12232
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.12232 (2026-12-15, migrations 12231 and 12232, carrier #2610): Connect Mobile persisted surface (migration 12231, mirror `db/sql/12231_ai48_mobile_persisted.sql`) and stored `perf.ui` settings (migration 12232, mirror `db/sql/12232_perf_ui_persisted.sql`), numbered above main's 12226 so neither replays before 12089 on an existing database; `ai48_item_module` carries the union of main's 12089 mapping and the mobile items. Additive; no operation shape changes.
     - 0.15.12230 (2026-12-15): standard system footer (migration 12230, mirror `db/sql/12230_system_footer.sql`). Additive. The footer always reads © {current year} Sham; Sham is fixed and the year is derived, neither is a setting or accepted input. Beside it are Terms, Privacy, Security, Support, Documentation, System status, Cookie preferences, Do not share my personal information, and the system version, shown on sign-in, Settings, and reports/print. Each link opens a complete built-in bilingual page by default; Settings > Client Setup > System footer controls the responsible entity, contact details, jurisdiction, effective date, surfaces, link visibility, external https URLs, and bilingual titles/texts through setting `system.footer`, registered in the central settings registry. `GET /settings/client-setup/footer`, `PUT /settings/client-setup/footer` (`admin_set_system_footer`: System Admin or an all-regions delegate of `settings` edit, reason, step-up, If-Match, audited), and public rate-limited `GET /ui/public/system-footer` (visible links only, no internal status detail).
     - 0.15.12111 (2026-12-14, migration 12111, mirror `db/sql/12111_pmi_reporting.sql`): PMI/PRINCE2 reporting in the Report Center — official templates (business case, charter/initiation, highlight, checkpoint, exception, end-stage, lessons, closure, sustainability report side) assembled from live ready-report runs under the caller's grants, off by default (`reports.pmi`). Exception requires tolerance+decision references, checkpoint/end-stage a stage reference, sustainability figures unit+source+factor reference from the merged site-ESG picture; dedupe key template+project+period+source versions. New `GET/PUT /reports/pmi/settings`, `POST /reports/pmi/assemble`. No new permission key, no parallel report engine.
     - 0.15.11720 (2026-12-14): Customized Reports, citations and Ask presence (migration 11720, mirror `db/sql/11720_report_custom.sql`). Additive. `POST /reports/custom/preview` runs a definition (columns, filters, grouping, aggregations, calculated fields, format, sort, limit, period, scope) over a ready report under the caller's grants and returns table, chart and narrative from that one run, the executed query plan, a citation per number (value, source, filters, period, scope, as-of, record count, formula, definition version, drill) and QC; an uncited number is blocked. Definitions are draft/template/live/snapshot, versioned with diff and rollback, publishable, shareable read-only in the recipient's scope, schedulable (delivery stays with the existing schedule carriers) and exportable with a citations appendix. Six separate reports permissions (view, draft, edit_definition, publish, propose_data, approve_data); publishing a report never approves a data change. Data changes are proposals with diff, QC, maker-checker, optimistic conflict stop, audit and compensating rollback, executed only through the register domain command and off by default; no deletion through AI. `POST /reports/custom/ask-draft` runs one Ask round over one draft definition by reference and version (first round creates it, later rounds patch its columns/filters and re-preview the same draft as its next version; the question goes to the one shared Ask, nothing is published, no source data is written). `GET /reports/ask-presence` reports the clearly labelled, non-blocking Ask entry in Report Center, tables and reports, visible only with the read permission and a membership scope. Full settings `GET/PUT /reports/custom/settings`, including Ask position, size, shortcut, excluded surfaces and mobile position; Ask is a fixed header entry with a contextual panel on wide screens and a restricted bottom entry with a bottom panel on mobile/Connect/field, always by role permission and membership scope. Definition, version and snapshot-retention limits are enforced; publishing is owner-only, never shares by itself and respects `share_enabled`; data-change proposals are visible to `approve_data` holders and every decision is state-guarded. The board pack (`board_pack`, migration 11619) is its own assembled report over the catalogue, off by default in `GET/PUT /reports/board-pack/settings`, never the PMO metrics report again; PMO metrics and the board pack intersect the requested region with the membership scope, a cached snapshot is served only after current grants and regions are re-checked, `definition_version` is bound to the real built-in or admin catalogue definition version, and an enabled admin catalogue key runs, designs, compares, packs and joins like a built-in.
@@ -30884,6 +30885,307 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /perf/settings:
+    get:
+      tags: [settings]
+      operationId: getPerfSettings
+      summary: The caller's effective safe-performance settings (PERF-20261213-08/09/10)
+      description: |
+        Stored hierarchical settings under `perf.ui` (global, tenant, project, role, user; migration
+        12232, no new table) for duplicate-request prevention, stale-search cancellation and debounce,
+        fixed-dimension skeletons, and modern images with lazy loading and a safe fallback. Any signed-in
+        person may read the effective settings; the client applies them at boot. Read only.
+      parameters:
+      - {name: project, in: query, required: false, schema: {type: string, minLength: 2, maxLength: 32}}
+      responses:
+        '200':
+          description: Effective settings, defaults, layers, scopes and operations.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    put:
+      tags: [settings]
+      operationId: savePerfSettings
+      summary: Save one stored safe-performance settings layer (PERF-20261213-08/09/10)
+      description: |
+        Shared layers need edit on `admin.settings`; the user layer id is server-derived from the caller.
+        Strict body (scope, scopeId, value, reason); scope and permissions in the body are never trusted.
+        Every save is versioned, history-kept and audited `perf_settings_save`.
+      x-db-path: perf_settings_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, required: [scope, value, reason], properties: {scope: {type: string, enum: [global, tenant, project, role, user]}, scopeId: {type: string, maxLength: 128}, value: {type: object, additionalProperties: true}, reason: {type: string, minLength: 3, maxLength: 1000}}}
+      responses:
+        '200':
+          description: The saved layer with its new version.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /perf/settings/rollback:
+    post:
+      tags: [settings]
+      operationId: rollbackPerfSettings
+      summary: Roll one safe-performance settings layer back to a stored version
+      description: Restores one stored safe-performance settings layer to an earlier version and records the reason in the audit trail.
+      x-db-path: perf_settings_rollback
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, required: [scope, toVersion, reason], properties: {scope: {type: string, enum: [global, tenant, project, role, user]}, scopeId: {type: string, maxLength: 128}, toVersion: {type: integer, minimum: 1}, reason: {type: string, minLength: 3, maxLength: 1000}}}
+      responses:
+        '200':
+          description: The rolled-back layer with its new version.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /perf/settings/export:
+    get:
+      tags: [settings]
+      operationId: exportPerfSettings
+      summary: Export the effective safe-performance settings and their layers
+      description: Needs view on `admin.settings`. Read only.
+      parameters:
+      - {name: project, in: query, required: false, schema: {type: string, minLength: 2, maxLength: 32}}
+      responses:
+        '200':
+          description: The export payload.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /perf/plan:
+    post:
+      tags: [settings]
+      operationId: perfPlan
+      summary: Compute-only safe-performance decision under the caller's effective settings
+      description: |
+        One operation per item: `dedupe-key` and `debounce-plan` (PERF-20261213-08), `skeleton-plan`
+        (PERF-20261213-09), `image-plan` (PERF-20261213-10). Strict body; nothing is stored or written.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, required: [op], properties: {op: {type: string, enum: [dedupe-key, debounce-plan, skeleton-plan, image-plan]}, body: {type: object, additionalProperties: true}}}
+      responses:
+        '200':
+          description: The computed plan.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/mobile/surface:
+    get:
+      tags: [AI]
+      operationId: getDesign48MobileSurface
+      summary: The persisted Connect Mobile surface, its items, grants and effective settings (migration 12231)
+      description: |
+        Stored hierarchical settings under `ai48.mobile` (global, tenant, project, role, user; migration
+        12231) with the caller's server-derived scope and grants. Scope in the request is never trusted.
+        Read only.
+      parameters:
+      - {name: project, in: query, required: false, schema: {type: string, minLength: 2, maxLength: 32}}
+      responses:
+        '200':
+          description: The surface, its items, operations, out-of-scope rules and effective settings.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/mobile/settings:
+    get:
+      tags: [AI]
+      operationId: getDesign48MobileSettings
+      summary: The caller's effective Connect Mobile settings (migration 12231)
+      description: Returns the resolved Connect Mobile settings layers and the effective settings for the caller.
+      parameters:
+      - {name: project, in: query, required: false, schema: {type: string, minLength: 2, maxLength: 32}}
+      responses:
+        '200':
+          description: The resolved layers and the effective settings.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    put:
+      tags: [AI]
+      operationId: saveDesign48MobileSettings
+      summary: Save one stored Connect Mobile settings layer (migration 12231)
+      description: |
+        Strict body (scope, scopeId, value, reason); the user layer id is server-derived from the caller
+        and scope in the body is never trusted. Every save is versioned, history-kept and audited.
+      x-db-path: ai48_settings_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, required: [scope, value, reason], properties: {scope: {type: string, enum: [global, tenant, project, role, user]}, scopeId: {type: string, maxLength: 128}, value: {type: object, additionalProperties: true}, reason: {type: string, minLength: 3, maxLength: 1000}}}
+      responses:
+        '200':
+          description: The saved layer with its new version.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/mobile/settings/rollback:
+    post:
+      tags: [AI]
+      operationId: rollbackDesign48MobileSettings
+      summary: Roll one Connect Mobile settings layer back to a stored version (migration 12231)
+      description: Restores one stored Connect Mobile settings layer to an earlier version and records the reason in the audit trail.
+      x-db-path: ai48_settings_rollback
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, required: [scope, toVersion, reason], properties: {scope: {type: string, enum: [global, tenant, project, role, user]}, scopeId: {type: string, maxLength: 128}, toVersion: {type: integer, minimum: 1}, reason: {type: string, minLength: 3, maxLength: 1000}}}
+      responses:
+        '200':
+          description: The rolled-back layer with its new version.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/mobile/settings/export:
+    get:
+      tags: [AI]
+      operationId: exportDesign48MobileSettings
+      summary: Export the effective Connect Mobile settings and their layers (migration 12231)
+      description: Read only.
+      parameters:
+      - {name: project, in: query, required: false, schema: {type: string, minLength: 2, maxLength: 32}}
+      responses:
+        '200':
+          description: The export payload with its export time.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/mobile/records:
+    get:
+      tags: [AI]
+      operationId: listDesign48MobileRecords
+      summary: The caller's persisted Connect Mobile records for one surface item (migration 12231)
+      description: Needs view on the item's module; scope is server-derived. Read only.
+      x-db-path: ai48_record_list
+      parameters:
+      - {name: item, in: query, required: true, schema: {type: string, minLength: 3, maxLength: 16}}
+      - {name: kind, in: query, required: false, schema: {type: string, maxLength: 64}}
+      - {name: status, in: query, required: false, schema: {type: string, maxLength: 32}}
+      responses:
+        '200':
+          description: The records in scope.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [AI]
+      operationId: createDesign48MobileRecord
+      summary: Save one persisted Connect Mobile record (migration 12231)
+      description: |
+        Needs edit on the item's module. Strict body; scope is server-derived in the database door and
+        scope in the body is never trusted. Links, events and audit ride the same door.
+      x-db-path: ai48_record_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, required: [item, kind], properties: {item: {type: string, minLength: 3, maxLength: 16}, kind: {type: string, minLength: 1, maxLength: 64}, id: {type: string, format: uuid}, title: {type: string, maxLength: 300}, payload: {type: object, additionalProperties: true}, links: {type: array, maxItems: 50, items: {type: object, additionalProperties: false, required: [type, id], properties: {type: {type: string, minLength: 1, maxLength: 64}, id: {type: string, minLength: 1, maxLength: 128}}}}, project: {type: string, minLength: 2, maxLength: 32}, region: {type: integer, minimum: 1}, status: {type: string, maxLength: 32}, idempotencyKey: {type: string, maxLength: 128}, dueAt: {type: string, format: date-time}}}
+      responses:
+        '201':
+          description: The saved record.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/mobile/records/{id}/transition:
+    post:
+      tags: [AI]
+      operationId: transitionDesign48MobileRecord
+      summary: Move one persisted Connect Mobile record to a new status (migration 12231)
+      description: Strict body (to, reason, patch); the transition, its event and its audit row ride the database door.
+      x-db-path: ai48_record_transition
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, required: [to, reason], properties: {to: {type: string, minLength: 1, maxLength: 32}, reason: {type: string, minLength: 3, maxLength: 1000}, patch: {type: object, additionalProperties: true}}}
+      responses:
+        '200':
+          description: The transitioned record.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/mobile/tick:
+    post:
+      tags: [AI]
+      operationId: tickDesign48Mobile
+      summary: Run the Connect Mobile trigger tick now (migration 12231)
+      description: Needs edit on `ai` or a System Admin; the same tick also runs in the background.
+      x-db-path: ai48_trigger_tick
+      responses:
+        '200':
+          description: The tick result.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /ai/design48/mobile/run:
+    post:
+      tags: [AI]
+      operationId: runDesign48Mobile
+      summary: Run one Connect Mobile operation under the caller's effective settings (migration 12231)
+      description: |
+        Strict body (op, body); forged scope in the body is refused and every operation checks view or
+        edit on its item's module before it runs.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, required: [op], properties: {op: {type: string, minLength: 1, maxLength: 64}, body: {type: object, additionalProperties: true}}}
+      responses:
+        '200':
+          description: The operation result.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/resolved:
     get:
       tags: [settings]

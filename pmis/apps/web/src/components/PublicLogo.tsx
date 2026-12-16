@@ -1,6 +1,7 @@
 import { useEffect, type JSX } from 'react';
 import { API_BASE } from '@/api/client';
 import { useUiPublicIdentity } from '@/api/settings';
+import { ResponsiveImage } from './ResponsiveImage';
 
 /** The URL of the public logo image for a purpose, versioned so a new upload is fetched at once. */
 const publicLogoUrl = (purpose: 'login' | 'favicon', version: number) => `${API_BASE}/ui/public/logo/${purpose}?v=${version}`;
@@ -13,7 +14,7 @@ export function LoginLogo({ className, fallback }: { className: string; fallback
   const q = useUiPublicIdentity();
   const l = q.data?.login ?? null;
   if (!l) return fallback;
-  return <img src={publicLogoUrl('login', l.version)} alt="" data-testid="auth-logo" className={className} />;
+  return <ResponsiveImage src={publicLogoUrl('login', l.version)} alt="" testid="auth-logo" className={className} critical sizes="240px" />;
 }
 
 /** Keeps the browser tab icon on the logo while the admin switch "use as tab icon" is on (OFF by default); removes it when switched off. */
