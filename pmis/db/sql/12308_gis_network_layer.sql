@@ -48,15 +48,17 @@ DECLARE
         errs := errs || public.reg_err_item('/sections/map/gis_route_max_stops', 'invalid', 'A whole number from 1 to 200.'); END IF;
 $blk$;
 BEGIN
+  -- Lexicographic replay runs 12308 BEFORE 9635 on a fresh install, so the
+  -- google seed/validate markers are absent here; 9635 re-applies this same
+  -- patch at its end once it has created them. On an install where 9635 has
+  -- already run, the patch applies here and 9635 finds it in place.
   def := pg_get_functiondef('public.ui_features_seed()'::regprocedure);
-  IF position('"gis_enabled"' IN def) = 0 THEN
-    IF position(seed_marker IN def) = 0 THEN RAISE EXCEPTION '12308: ui_features_seed() has no google map seed to patch (migration 9635 first)'; END IF;
+  IF position('"gis_enabled"' IN def) = 0 AND position(seed_marker IN def) > 0 THEN
     EXECUTE replace(def, seed_marker, seed_add);
   END IF;
   def := pg_get_functiondef('public.ui_features_validate(jsonb)'::regprocedure);
-  IF position('/sections/map/gis_enabled' IN def) = 0 THEN
-    IF position(list_marker IN def) = 0 THEN RAISE EXCEPTION '12308: ui_features_validate() has no google map key list to patch'; END IF;
-    IF position(block_marker IN def) = 0 THEN RAISE EXCEPTION '12308: ui_features_validate() has no map zoom check to patch'; END IF;
+  IF position('/sections/map/gis_enabled' IN def) = 0
+     AND position(list_marker IN def) > 0 AND position(block_marker IN def) > 0 THEN
     EXECUTE replace(replace(def, list_marker, list_add), block_marker, block_add || block_marker);
   END IF;
 END $$;

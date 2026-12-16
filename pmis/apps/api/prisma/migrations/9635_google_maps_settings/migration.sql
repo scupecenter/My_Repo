@@ -158,3 +158,56 @@ BEGIN
     END LOOP;
   END IF;
 END $$;
+
+-- GIS late binding (ISDP-08, migration 12308): lexicographic replay runs 12308 before
+-- 9635, so its gis_* seed/validate patch is re-applied here, after the google markers
+-- exist. Idempotent: on an install where 12308 already patched, this finds gis_enabled
+-- in place and does nothing.
+DO $$
+DECLARE
+  def text;
+  seed_marker text := '"google_region": ""}';
+  seed_add text := '"google_region": "", "gis_enabled": true, "gis_provider": "osm", "gis_layers_visible": ["networks", "sites", "tasks", "geofence", "field"], "gis_cluster_radius_px": 48, "gis_geofence_radius_m": 500, "gis_field_collection_enabled": true, "gis_offline_enabled": true, "gis_require_geofence": false, "gis_max_accuracy_m": 100, "gis_notify_on_collection": true, "gis_ai_draft_enabled": false, "gis_route_max_stops": 50}';
+  list_marker text := '''google_region'') THEN';
+  list_add text := '''google_region'', ''gis_enabled'', ''gis_provider'', ''gis_layers_visible'', ''gis_cluster_radius_px'', ''gis_geofence_radius_m'', ''gis_field_collection_enabled'', ''gis_offline_enabled'', ''gis_require_geofence'', ''gis_max_accuracy_m'', ''gis_notify_on_collection'', ''gis_ai_draft_enabled'', ''gis_route_max_stops'') THEN';
+  block_marker text := '      IF jsonb_typeof(s -> ''default_zoom'') IS DISTINCT FROM ''number''';
+  block_add text := $blk$      IF (s -> 'gis_enabled') IS NOT NULL AND jsonb_typeof(s -> 'gis_enabled') <> 'boolean' THEN
+        errs := errs || public.reg_err_item('/sections/map/gis_enabled', 'invalid', 'true or false.'); END IF;
+      IF (s -> 'gis_provider') IS NOT NULL AND (jsonb_typeof(s -> 'gis_provider') <> 'string' OR (s ->> 'gis_provider') NOT IN ('osm', 'google')) THEN
+        errs := errs || public.reg_err_item('/sections/map/gis_provider', 'invalid', 'osm or google.'); END IF;
+      IF (s ->> 'gis_provider') = 'google' AND (s ->> 'google_enabled') IS DISTINCT FROM 'true' THEN
+        errs := errs || public.reg_err_item('/sections/map/gis_provider', 'invalid', 'Turn Google Maps on (with its admin key) to use it as the GIS provider.'); END IF;
+      IF (s -> 'gis_layers_visible') IS NOT NULL AND (jsonb_typeof(s -> 'gis_layers_visible') <> 'array' OR jsonb_array_length(s -> 'gis_layers_visible') > 50 OR EXISTS (SELECT 1 FROM jsonb_array_elements(s -> 'gis_layers_visible') e WHERE jsonb_typeof(e) <> 'string' OR length(e #>> '{}') > 60)) THEN
+        errs := errs || public.reg_err_item('/sections/map/gis_layers_visible', 'invalid', 'A list of up to 50 layer codes.'); END IF;
+      IF (s -> 'gis_cluster_radius_px') IS NOT NULL AND (jsonb_typeof(s -> 'gis_cluster_radius_px') <> 'number' OR (s ->> 'gis_cluster_radius_px') !~ '^[0-9]+$' OR (s ->> 'gis_cluster_radius_px')::integer > 200) THEN
+        errs := errs || public.reg_err_item('/sections/map/gis_cluster_radius_px', 'invalid', 'A whole number from 0 to 200.'); END IF;
+      IF (s -> 'gis_geofence_radius_m') IS NOT NULL AND (jsonb_typeof(s -> 'gis_geofence_radius_m') <> 'number' OR (s ->> 'gis_geofence_radius_m') !~ '^[0-9]+$' OR (s ->> 'gis_geofence_radius_m')::integer NOT BETWEEN 10 AND 100000) THEN
+        errs := errs || public.reg_err_item('/sections/map/gis_geofence_radius_m', 'invalid', 'A whole number of metres from 10 to 100000.'); END IF;
+      IF (s -> 'gis_field_collection_enabled') IS NOT NULL AND jsonb_typeof(s -> 'gis_field_collection_enabled') <> 'boolean' THEN
+        errs := errs || public.reg_err_item('/sections/map/gis_field_collection_enabled', 'invalid', 'true or false.'); END IF;
+      IF (s -> 'gis_offline_enabled') IS NOT NULL AND jsonb_typeof(s -> 'gis_offline_enabled') <> 'boolean' THEN
+        errs := errs || public.reg_err_item('/sections/map/gis_offline_enabled', 'invalid', 'true or false.'); END IF;
+      IF (s -> 'gis_require_geofence') IS NOT NULL AND jsonb_typeof(s -> 'gis_require_geofence') <> 'boolean' THEN
+        errs := errs || public.reg_err_item('/sections/map/gis_require_geofence', 'invalid', 'true or false.'); END IF;
+      IF (s -> 'gis_max_accuracy_m') IS NOT NULL AND (jsonb_typeof(s -> 'gis_max_accuracy_m') <> 'number' OR (s ->> 'gis_max_accuracy_m') !~ '^[0-9]+$' OR (s ->> 'gis_max_accuracy_m')::integer NOT BETWEEN 1 AND 10000) THEN
+        errs := errs || public.reg_err_item('/sections/map/gis_max_accuracy_m', 'invalid', 'A whole number of metres from 1 to 10000.'); END IF;
+      IF (s -> 'gis_notify_on_collection') IS NOT NULL AND jsonb_typeof(s -> 'gis_notify_on_collection') <> 'boolean' THEN
+        errs := errs || public.reg_err_item('/sections/map/gis_notify_on_collection', 'invalid', 'true or false.'); END IF;
+      IF (s -> 'gis_ai_draft_enabled') IS NOT NULL AND jsonb_typeof(s -> 'gis_ai_draft_enabled') <> 'boolean' THEN
+        errs := errs || public.reg_err_item('/sections/map/gis_ai_draft_enabled', 'invalid', 'true or false.'); END IF;
+      IF (s -> 'gis_route_max_stops') IS NOT NULL AND (jsonb_typeof(s -> 'gis_route_max_stops') <> 'number' OR (s ->> 'gis_route_max_stops') !~ '^[0-9]+$' OR (s ->> 'gis_route_max_stops')::integer NOT BETWEEN 1 AND 200) THEN
+        errs := errs || public.reg_err_item('/sections/map/gis_route_max_stops', 'invalid', 'A whole number from 1 to 200.'); END IF;
+$blk$;
+BEGIN
+  def := pg_get_functiondef('public.ui_features_seed()'::regprocedure);
+  IF position('"gis_enabled"' IN def) = 0 THEN
+    IF position(seed_marker IN def) = 0 THEN RAISE EXCEPTION '12308: ui_features_seed() has no google map seed to patch (migration 9635 first)'; END IF;
+    EXECUTE replace(def, seed_marker, seed_add);
+  END IF;
+  def := pg_get_functiondef('public.ui_features_validate(jsonb)'::regprocedure);
+  IF position('/sections/map/gis_enabled' IN def) = 0 THEN
+    IF position(list_marker IN def) = 0 THEN RAISE EXCEPTION '12308: ui_features_validate() has no google map key list to patch'; END IF;
+    IF position(block_marker IN def) = 0 THEN RAISE EXCEPTION '12308: ui_features_validate() has no map zoom check to patch'; END IF;
+    EXECUTE replace(replace(def, list_marker, list_add), block_marker, block_add || block_marker);
+  END IF;
+END $$;
