@@ -135,10 +135,19 @@ describe('KCP/Smart QC completion: optional, measurement, sampling, rework', () 
     expect(qcSampled('s', 'anchor', 0, 'critical', false)).toBe(true);
     expect(qcSampled('s', 'paint', 50, 'minor', false)).toBe(qcSampled('s', 'paint', 50, 'minor', false));
     const settings = { ...qcFormSettings(undefined), sample_rate_pct: 0 };
+    // An answered point is always inspected, whatever the rate (the same
+    // rule as the database door): sampling never samples an answer away.
     const { evaluation } = evaluateQc(fields,
       { anchor: true, anchor__measurement: 50, paint: true }, ['anchor', 'paint'], settings, 'seed-1');
-    expect(evaluation?.points.find((p) => p.key === 'paint')?.status).toBe('skipped');
+    expect(evaluation?.points.find((p) => p.key === 'paint'))
+      .toMatchObject({ result: 'pass', status: 'pending', sampled: true });
     expect(evaluation?.points.find((p) => p.key === 'anchor')?.result).toBe('pass');
+    // Sampling leaves out only an unanswered point, recorded skipped.
+    const unanswered = evaluateQc(fields,
+      { anchor: true, anchor__measurement: 50 }, ['anchor'], settings, 'seed-1');
+    expect(unanswered.errors).toEqual([]);
+    expect(unanswered.evaluation?.points.find((p) => p.key === 'paint'))
+      .toMatchObject({ result: 'skipped', status: 'skipped', sampled: false });
   });
 
   it('acceptance limits and rework block acceptance', () => {
