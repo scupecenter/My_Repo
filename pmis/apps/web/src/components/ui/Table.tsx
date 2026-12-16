@@ -5,7 +5,7 @@ import { DEFAULT_UI_DENSITY, type UiDensity } from './density';
  *  density spacing (comfortable by default, compact optional). It wraps a real <table>, so
  *  sorting, selection, permissions, the collective filter and every column behaviour stay
  *  with the caller and with TableKit/TableStandard; this is only the shared presentation. */
-export interface TableProps extends TableHTMLAttributes<HTMLTableElement> { density?: UiDensity; zebra?: boolean }
+interface TableProps extends TableHTMLAttributes<HTMLTableElement> { density?: UiDensity; zebra?: boolean }
 export function Table({ density = DEFAULT_UI_DENSITY, zebra = true, className = '', ...rest }: TableProps) {
   return (
     <div className="ui-table-wrap" data-density={density}>

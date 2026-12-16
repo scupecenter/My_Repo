@@ -19,13 +19,8 @@
  * - approval never activates; activation is its own governed step.
  */
 
-function req(cond: boolean, msg: string): void {
-  if (!cond) throw new Error(msg);
-}
-function nonEmpty(v: string | undefined | null, msg: string): string {
-  req(typeof v === 'string' && v.trim().length > 0, msg);
-  return (v as string).trim();
-}
+import { nonEmpty, req } from '../common/plc-contract-guards';
+import { plcNotificationDedupeKey } from '../notifications/plc-notification-contract';
 
 /** Item registry: every item in this slice maps to its rule entry point. */
 export const PLC_RELATIONS_AUTOMATION_ITEMS: Record<string, string> = {
@@ -82,15 +77,9 @@ export function plcSearchVisibility(hits: PlcSearchHit[]): { visible: string[]; 
 }
 
 /** One notification per recipient + root event + channel + template.
- *  The same key redelivered is a duplicate, never a second send. */
-export function plcNotificationKey(i: {
-  recipientId: string; rootEventId: string; channel: string; templateCode: string;
-}): string {
-  return ['plc-notify', nonEmpty(i.recipientId, 'recipient required'),
-    nonEmpty(i.rootEventId, 'root event required'),
-    nonEmpty(i.channel, 'channel required'),
-    nonEmpty(i.templateCode, 'template required')].join(':');
-}
+ *  The same key redelivered is a duplicate, never a second send; the key
+ *  itself is owned by the notifications contract. */
+export const plcNotificationKey = plcNotificationDedupeKey;
 
 export interface PlcAuditEntry {
   entityId: string; before: unknown; after: unknown; reason: string;

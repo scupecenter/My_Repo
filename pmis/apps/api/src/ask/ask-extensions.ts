@@ -34,24 +34,24 @@ export interface AskExtensions {
  * forms or maps; mobile, Connect and field: a restricted navigation entry
  * with a bottom panel.
  */
-export type AskSurface =
+type AskSurface =
   | "tables" | "forms" | "maps" | "connect" | "field"
   | "reports" | "settings" | "records" | "centres";
-export interface AskVisibility {
+interface AskVisibility {
   show: boolean;
   position: "header_start" | "header_end";
   size: "sm" | "md" | "lg";
   shortcut: "ctrl+shift+k" | "ctrl+." | "ctrl+/" | "alt+a" | "none";
   excluded_surfaces: AskSurface[];
 }
-export const ASK_VISIBILITY_DEFAULTS: AskVisibility = {
+const ASK_VISIBILITY_DEFAULTS: AskVisibility = {
   show: true, position: "header_end", size: "md",
   shortcut: "ctrl+shift+k", excluded_surfaces: [],
 };
 const ASK_SURFACES: AskSurface[] = [
   "tables", "forms", "maps", "connect", "field", "reports", "settings", "records", "centres",
 ];
-export function normalizeVisibility(raw: unknown): AskVisibility {
+function normalizeVisibility(raw: unknown): AskVisibility {
   const g = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const excluded = Array.isArray(g.excluded_surfaces)
     ? [...new Set(g.excluded_surfaces.filter((x): x is AskSurface => ASK_SURFACES.includes(x as AskSurface)))]
@@ -128,7 +128,7 @@ export function normalizeExtensions(raw: unknown): AskExtensions {
 }
 
 /** Built-in Arabic telecom glossary; admin custom_terms extend/override it while the extension is on. */
-export const TELECOM_GLOSSARY: GlossaryTerm[] = [
+const TELECOM_GLOSSARY: GlossaryTerm[] = [
   { term: "BTS", ar: "محطة قاعدة للإرسال والاستقبال", en: "base transceiver station" },
   { term: "RAN", ar: "شبكة النفاذ الراديوي", en: "radio access network" },
   { term: "VSWR", ar: "نسبة الموجة الواقفة للجهد", en: "voltage standing wave ratio" },
@@ -207,8 +207,8 @@ export function parseGlossaryImport(text: string): GlossaryTerm[] {
 /** Split a compound question into ordered steps on explicit separators; capped, never empty. */
 export function multiStepPlan(question: string, maxSteps: number): string[] {
   const parts = question
-    .split(/\s*(?:;|؛|\band then\b|\bthen\b|ثم|وبعدها|بعد ذلك)\s*/i)
-    .map((s) => s.trim().replace(/[?؟]+$/, "").trim())
+    .split(/(?:;|؛|\band then\b|\bthen\b|ثم|وبعدها|بعد ذلك)/i)
+    .map((s) => s.trim().replace(/^[?؟]+$/, "").replace(/([^?؟])[?؟]+$/, "$1").trim())
     .filter((s) => s.length >= 3);
   const steps = parts.length ? parts : [question.trim()];
   return steps.slice(0, Math.max(1, maxSteps));
@@ -216,7 +216,7 @@ export function multiStepPlan(question: string, maxSteps: number): string[] {
 
 /** Research mode: the question plus deterministic sub-questions a sourced answer must cover. */
 export function researchPlan(question: string, maxSubquestions: number, lang: "ar" | "en"): string[] {
-  const q = question.trim().replace(/[?؟]+$/, "");
+  const q = question.trim().replace(/^[?؟]+$/, "").replace(/([^?؟])[?؟]+$/, "$1");
   const subs = lang === "ar"
     ? [`ما الحقائق الموثقة عن: ${q}؟`, `ما الأرقام والحالة الحالية المرتبطة بـ: ${q}؟`, `ما المخاطر أو المشاكل المفتوحة في: ${q}؟`, `ما القرارات أو المهام التالية المتعلقة بـ: ${q}؟`]
     : [`What are the sourced facts about: ${q}?`, `What are the current numbers and status for: ${q}?`, `What open risks or issues relate to: ${q}?`, `What next decisions or tasks relate to: ${q}?`];
@@ -239,7 +239,7 @@ export function compareItems(items: CompareItem[], deltaThresholdPct = 0): {
   citations: (ChatSource[])[];
   rows: { field: string; values: (string | null)[]; differs: boolean; delta: (number | null)[]; delta_pct: (number | null)[]; significant: boolean; reason: string }[];
 } {
-  const fields = [...new Set(items.flatMap((i) => Object.keys(i.fields)))].sort();
+  const fields = [...new Set(items.flatMap((i) => Object.keys(i.fields)))].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0));
   return {
     labels: items.map((i) => i.label),
     citations: items.map((i) => i.sources ?? (i.entity && i.id ? [{ entity: i.entity, id: i.id, display: i.label, href: i.href }] : [])),
@@ -341,10 +341,14 @@ export function researchDossier(input: {
   const gaps = input.results.filter((r) => r.unsourced || !(r.sources?.length)).map((r) => r.step);
   const numbers = new Map<string, Set<string>>();
   for (const r of input.results) {
-    for (const m of (r.text ?? "").matchAll(/([A-Za-z\u0600-\u06FF_]{3,})[^0-9]{0,12}(\d+(?:\.\d+)?)/g)) {
-      const key = (m[1] ?? '').toLowerCase();
+    const text = r.text ?? "";
+    for (const m of text.matchAll(/[A-Za-z\u0600-\u06FF_]{3,}/g)) {
+      const rest = text.slice(m.index + m[0].length, m.index + m[0].length + 24);
+      const near = /^(?:[^0-9A-Za-z\u0600-\u06FF_][^0-9]{0,11})?(\d+(?:\.\d+)?)/.exec(rest);
+      if (!near) continue;
+      const key = m[0].toLowerCase();
       const set = numbers.get(key) ?? new Set<string>();
-      set.add(m[2] ?? ''); numbers.set(key, set);
+      set.add(near[1] ?? ''); numbers.set(key, set);
     }
   }
   const contradictions = [...numbers.entries()].filter(([, v]) => v.size > 1).map(([k, v]) => `${k}: ${[...v].join(" vs ")}`);

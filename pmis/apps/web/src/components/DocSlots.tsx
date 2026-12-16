@@ -22,7 +22,7 @@ const SLOT_TONE: Record<string, string> = { approved: 'bg-doneBg text-doneInk', 
 const IMAGE_FORMATS = new Set(['jpg', 'jpeg', 'png', 'heic', 'webp']);
 const MB = 1024 * 1024;
 
-export const slotUploadable = (s: DocumentSlot, edit: boolean): boolean =>
+const slotUploadable = (s: DocumentSlot, edit: boolean): boolean =>
   s.can_upload ?? (edit && (s.status === 'missing' || s.status === 'uploaded' || s.status === 'rejected'));
 
 /** Plain words for a refused upload: the reason the server gives for a rejected file, the limit for a large one. */

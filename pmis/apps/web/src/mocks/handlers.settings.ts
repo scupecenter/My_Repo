@@ -290,14 +290,14 @@ const wCanon = (w: WeightSet) => w.activities.map((a) => ({ c: a.code, w: a.weig
 function dateErrs(d: string | undefined, kind: 'sla' | 'weights', code?: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d ?? '')) return [{ path: '/effective_date', code: 'required' }];
   if (d! < tripoliToday()) return [{ path: '/effective_date', code: 'effective_date_in_past' }];
-  const last = (kind === 'sla' ? C().slaSets : C().weightSets.filter((w) => w.code === code)).filter((s) => s.status === 'published').map((s) => s.effective_from!).sort().pop();
+  const last = (kind === 'sla' ? C().slaSets : C().weightSets.filter((w) => w.code === code)).filter((s) => s.status === 'published').map((s) => s.effective_from!).sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)).pop();
   return last && d! <= last ? [{ path: '/effective_date', code: 'effective_date_not_after_current' }] : [];
 }
 
 /** The comparison form of a name (p4b_norm of migration 0061): lower case, spaces and punctuation removed. */
 let reminderDays = 14;
 const calEngine = { enabled: false, version: 1 };
-export const specNorm = (s: string) => s.trim().toLowerCase().replace(/[\s\p{P}]+/gu, '');
+const specNorm = (s: string) => s.trim().toLowerCase().replace(/[\s\p{P}]+/gu, '');
 type Cat = TeamSpecialization & { is_active?: boolean };
 /** A name (code, label or alias) as its catalogue code. */
 export function resolveSpec(catalogue: Cat[], name: string): string | null {
@@ -306,7 +306,7 @@ export function resolveSpec(catalogue: Cat[], name: string): string | null {
   return catalogue.find((c) => [c.code, c.label_en, c.label_ar ?? '', ...(c.aliases ?? [])].some((x) => x && specNorm(x) === n))?.code ?? null;
 }
 /** A new code from a new name (as admin_save_team_scope_match). */
-export const newSpecCode = (name: string) => name.toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 30);
+const newSpecCode = (name: string) => name.toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_+/, '').replace(/([^_])_+$/, '$1').slice(0, 30);
 
 /**
  * The field rules of PUT /settings/team-scope-match (admin_save_team_scope_match of migrations 0043 and 0061). Exported for unit tests.
@@ -354,17 +354,17 @@ export function validateScopeMatch(b: Partial<TeamScopeMatchInput> & Record<stri
     });
     const groups = row?.allowed_groups ?? [];
     if (!Array.isArray(groups) || groups.some((g) => g !== 'CW' && g !== 'TE')) errs.push({ path: `/scopes/${i}/allowed_groups`, code: 'invalid' });
-    scopes.push({ scope: v, exempt: row?.exempt ?? false, allowed: codes.filter((c) => allowed.includes(c)), allowed_groups: [...new Set(groups)].sort() as ('CW' | 'TE')[] });
+    scopes.push({ scope: v, exempt: row?.exempt ?? false, allowed: codes.filter((c) => allowed.includes(c)), allowed_groups: [...new Set(groups)].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)) as ('CW' | 'TE')[] });
   });
   cat.forEach((c) => { c.is_active = codes.includes(c.code); });
   const ordered = [...codes.map((c) => cat.find((x) => x.code === c)!), ...cat.filter((c) => !codes.includes(c.code))];
   return Object.assign(errs, { result: { codes, catalogue: ordered, scopes } });
 }
 /** What decides eligibility (Q147): a change of it needs a step-up; labels do not. */
-const matchRules = (m: { catalogue: Cat[]; scopes: unknown[] }) => JSON.stringify({ s: m.scopes, c: m.catalogue.filter((c) => c.is_active).map((c) => [c.code, c.group, c.aliases]).sort() });
+const matchRules = (m: { catalogue: Cat[]; scopes: unknown[] }) => JSON.stringify({ s: m.scopes, c: m.catalogue.filter((c) => c.is_active).map((c) => [c.code, c.group, c.aliases]).sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)) });
 
 /** Closed-schema validation of SLA rule items; `min_exceeds_max` sits on the max_working_days path. Exported for unit tests. */
-export function validateSlaRules(rules: (SlaTaskRule & { __i?: number })[]) {
+function validateSlaRules(rules: (SlaTaskRule & { __i?: number })[]) {
   const errs: { path: string; code: string }[] = [], seen = new Set<string>();
   const KEYS = ['task_code', 'min_working_days', 'max_working_days', 'start_event', 'calendar_code', 'overrides'], OKEYS = ['scenario', 'region_id', 'min_working_days', 'max_working_days'];
   rules.forEach((r, n) => {
@@ -415,7 +415,7 @@ type WeightInput = { reason: string; activities: { code: string; name_en: string
 const w3 = (n: unknown) => typeof n === 'number' && n >= 0 && n <= 100 && Math.abs(Math.round(n * 1000) - n * 1000) < 1e-6;
 const CODE = /^[A-Za-z0-9._-]{1,20}$/;
 /** Closed-schema checks of a weight set body (not the 100% rule, which the preview and publish apply). */
-export function validateWeightInput(b: WeightInput) {
+function validateWeightInput(b: WeightInput) {
   const errs: { path: string; code: string }[] = [];
   for (const k of Object.keys(b)) if (!['reason', 'activities'].includes(k)) errs.push({ path: `/${k}`, code: 'unknown_key' });
   if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
@@ -441,7 +441,7 @@ export function validateWeightInput(b: WeightInput) {
   return errs;
 }
 /** The 100% rule per level, with the paths of the contract. Reuses the screen's weightIssues. */
-export function weightErrors(set: Pick<WeightSet, 'activities'>) {
+function weightErrors(set: Pick<WeightSet, 'activities'>) {
   return weightIssues(set).map((i) => ({ path: i.level === 'activities' ? '/activities' : `/activities/${set.activities.findIndex((a) => a.code === i.activity)}/items`, code: 'weights_must_total_100', message: `Total is ${i.sum}, not 100` }));
 }
 const DONE: Record<string, number> = { a1: 100, a2: 90, a3: 70, a4: 55, a5: 40, a6: 20, a7: 10, a8: 0 };
@@ -529,7 +529,7 @@ const emailInDrafts: EmailInDraftMock[] = [
     review: { at: '2026-11-27T15:00:00.000Z', by: { id: uid('9999'), display_name: 'Admin', employee_id: '9999' }, note: 'Handled outside the workspace.', record_id: null } },
 ];
 /** 0.15.193: the download lock categories (templates, uploaded files, generated documents), in memory, all off by default. */
-export const dlocks: { templates: boolean; uploaded_files: boolean; generated_documents: boolean; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
+const dlocks: { templates: boolean; uploaded_files: boolean; generated_documents: boolean; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
   { templates: false, uploaded_files: false, generated_documents: false, version: 1, updated_at: null, updated_by: null };
 const dlocksView = () => ({ ...dlocks, can_edit: isAdmin() });
 
@@ -1297,6 +1297,54 @@ const apiPerfView = () => ({
     db_p95_ms: 150, app_p95_ms: 90, avg_queries: 6.5, max_queries: 21, nplus1_requests: 3, budget_breaches: 1 }],
   alerts: apiPerfState.alerts,
 });
+/** PMO bundle J-5 (contracts 0.15.9960-0.15.9965): the sales-readiness mock state (one on-prem installation). */
+interface SalesReadinessRun { id: string; kind: 'upgrade' | 'rollback'; from_version: string; to_version: string; status: 'ok' | 'failed' | 'rolled_back'; backup_ref: string | null; reason: string; recorded_at: string; recorded_by: string | null }
+interface SalesReadinessStep { step: 'domain' | 'branding' | 'identity' | 'mfa' | 'license' | 'backup'; status: 'pending' | 'done' | 'skipped'; choice: string | null; detail: string | null; updated_at: string; updated_by: string | null }
+interface SalesReadinessBackupRow { id: string; kind: 'full' | 'incremental'; location: string; size_bytes: number | null; checksum: string | null; status: 'ok' | 'failed' | 'running'; started_at: string; finished_at: string | null; recorded_at: string; recorded_by: string | null }
+interface SalesReadinessRestoreRow { id: string; backup_id: string; kind: 'drill' | 'restore'; status: 'requested' | 'ok' | 'failed'; requested_at: string; finished_at: string | null; note: string | null; requested_by: string | null }
+interface SalesReadinessSlaHours { critical: number; high: number; medium: number; low: number }
+interface SalesReadinessSlaPlan { plan: 'standard' | 'premium'; response_hours: SalesReadinessSlaHours; resolution_hours: SalesReadinessSlaHours; business_hours: string; channels: string[] }
+interface SalesReadinessCaseRow { id: string; title: string; severity: 'critical' | 'high' | 'medium' | 'low'; status: 'open' | 'in_progress' | 'waiting' | 'resolved' | 'closed'; description: string | null; response_due_at: string; resolution_due_at: string; opened_at: string; opened_by: string | null; resolved_at: string | null; breached: boolean }
+const SR = () => (C() as ReturnType<typeof C> & { salesReadiness?: {
+  installed_version: string; runs: SalesReadinessRun[];
+  license: { activated: boolean; status: string; issued_to: string | null; expires_at: string | null; activated_at: string | null; fingerprint_prefix: string | null; expiry_reminder_days: number };
+  steps: SalesReadinessStep[]; completed_at: string | null;
+  backups: SalesReadinessBackupRow[]; drills: SalesReadinessRestoreRow[]; restores: SalesReadinessRestoreRow[];
+  exports: { id: string; since: string; until: string; format: 'json' | 'csv'; first_id: number; last_id: number; row_count: number; sha256: string; exported_at: string; exported_by: string | null }[];
+  seals: { id: string; sealed_from: string; sealed_to: string; first_id: number; last_id: number; row_count: number; sha256: string; sealed_at: string; sealed_by: string | null }[];
+  sla_default: 'standard' | 'premium'; sla: SalesReadinessSlaPlan[]; cases: SalesReadinessCaseRow[];
+} }).salesReadiness ??= {
+  installed_version: '0.15.9965', runs: [],
+  license: { activated: false, status: 'not_activated', issued_to: null, expires_at: null, activated_at: null, fingerprint_prefix: null, expiry_reminder_days: 30 },
+  steps: (['domain', 'branding', 'identity', 'mfa', 'license', 'backup'] as const).map((s) => ({ step: s, status: 'pending' as const, choice: null, detail: null, updated_at: '2026-12-11T00:00:00.000Z', updated_by: null })),
+  completed_at: null, backups: [], drills: [], restores: [], exports: [], seals: [],
+  sla_default: 'standard',
+  sla: [
+    { plan: 'standard', response_hours: { critical: 4, high: 8, medium: 24, low: 72 }, resolution_hours: { critical: 24, high: 72, medium: 120, low: 240 }, business_hours: 'Sun-Thu 08:00-17:00', channels: ['in_app', 'email'] },
+    { plan: 'premium', response_hours: { critical: 1, high: 2, medium: 8, low: 24 }, resolution_hours: { critical: 8, high: 24, medium: 72, low: 120 }, business_hours: 'Sun-Sat 08:00-20:00', channels: ['in_app', 'email', 'phone'] },
+  ],
+  cases: [],
+};
+const srStatus = () => {
+  const s = SR();
+  const lastOk = [...s.backups].reverse().find((b) => b.status === 'ok');
+  const lastRun = s.runs[s.runs.length - 1];
+  return {
+    installation: { installed_version: s.installed_version, installed_at: '2026-12-11T00:00:00.000Z', runs: s.runs.length,
+      last_run: lastRun ? { kind: lastRun.kind, from_version: lastRun.from_version, to_version: lastRun.to_version, status: lastRun.status, backup_ref: lastRun.backup_ref, recorded_at: lastRun.recorded_at } : null,
+      upgrade_script: 'tools/install/update.sh', rollback_script: 'tools/install/rollback.sh', pre_update_backup_script: 'tools/install/backup.sh' },
+    license: s.license,
+    setup: { steps: s.steps.map(({ updated_by: _u, ...rest }) => rest), completed_at: s.completed_at,
+      required_done: (['domain', 'branding', 'identity', 'mfa'] as const).every((st) => s.steps.find((x) => x.step === st)?.status === 'done'),
+      required_steps: ['domain', 'branding', 'identity', 'mfa'], consumed_settings: {}, project_limit: null },
+    backups: { last_success: lastOk ? { at: lastOk.finished_at ?? lastOk.recorded_at, mode: lastOk.kind, type: lastOk.kind } : null,
+      runs: s.backups.length, restores: s.restores.length, drills: s.drills.length, retention_days: 365, require_before_restore: true },
+    audit: { exports: s.exports.length, seals: s.seals.length, last_seal_at: s.seals[s.seals.length - 1]?.sealed_at ?? null },
+    support: { default_plan: s.sla_default, open_cases: s.cases.filter((c) => c.status !== 'closed' && c.status !== 'resolved').length,
+      breached_cases: s.cases.filter((c) => c.breached).length },
+    sales_settings: { version: 1, items: [] },
+  };
+};
 
 export const settingsHandlers = [
   // Engine package H (9930-9934): settings screen status and registries, off by default.
@@ -2185,7 +2233,7 @@ export const settingsHandlers = [
     const r = reasonErr(b.reason); if (r) return r;
     const d = b.weekend_days ?? [];
     if (!d.length || d.length > 6 || new Set(d).size !== d.length || d.some((x) => !int(x, 0, 6))) return fields({ path: '/weekend_days', code: 'invalid' });
-    C().weekend = { days: [...d].sort(), version: C().weekend.version + 1 }; save();
+    C().weekend = { days: [...d].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)), version: C().weekend.version + 1 }; save();
     return HttpResponse.json({ calendar_code: 'LY', weekend_days: C().weekend.days, affected_open_tasks: 12, version: C().weekend.version });
   }),
 
@@ -2221,7 +2269,7 @@ export const settingsHandlers = [
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
     const p = ver(request, finReaders.version); if (p) return p;
     if (!stepUpValid()) return stepUp();
-    const next = [...new Set(codes!)].sort();
+    const next = [...new Set(codes!)].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0));
     if (finReaders.enabled === b.enabled && JSON.stringify(finReaders.role_codes) === JSON.stringify(next)) return problem(409, 'invalid_transition', 'These are already the readers of the financial summary.');
     const v = viewer()!;
     Object.assign(finReaders, { enabled: b.enabled as boolean, role_codes: next, version: finReaders.version + 1, updated_at: new Date().toISOString(),
@@ -2896,7 +2944,7 @@ export const settingsHandlers = [
       const l = Math.round((dem / cap) * 100); return { capacity_days: cap, demand_days: dem, load_pct: l, status: l > 100 ? 'over' as const : l > 85 ? 'tight' as const : 'ok' as const };
     };
     const regionNames = ['', 'R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7'];
-    const ids = [...new Set(c.crews.map((x) => x.region_id))].filter((id) => !only || String(id) === only).sort();
+    const ids = [...new Set(c.crews.map((x) => x.region_id))].filter((id) => !only || String(id) === only).sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0));
     const regions = ids.map((id) => {
       const crews = c.crews.filter((x) => x.region_id === id);
       const cap = new Map<string, number>();
@@ -2964,7 +3012,6 @@ export const settingsHandlers = [
     const r = fieldFormRows().find((x) => x.id === String(params.id));
     return r?.signature ? HttpResponse.json({ signature: r.signature }) : problem(404, 'not_found', 'Not found');
   }),
-
 
   // ------------------------------------------------------------------ 0.15.97: Settings, Screens, Login page (the sign-in page settings); the public door answers only what the page renders
   http.get(`${B}/settings/login-page/public`, () => HttpResponse.json(loginPagePublic(), { headers: { 'Cache-Control': 'public, max-age=30' } })),
@@ -3099,8 +3146,8 @@ export const settingsHandlers = [
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
     const p = ver(request, viewLog.version); if (p) return p;
     if (!stepUpValid()) return stepUp();
-    const next = [...new Set(b.entity_types)].sort();
-    if (JSON.stringify(next) === JSON.stringify([...viewLog.entity_types].sort())) return problem(409, 'invalid_transition', 'This is already the who-viewed log setting in force.');
+    const next = [...new Set(b.entity_types)].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0));
+    if (JSON.stringify(next) === JSON.stringify([...viewLog.entity_types].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)))) return problem(409, 'invalid_transition', 'This is already the who-viewed log setting in force.');
     const v = viewer()!;
     Object.assign(viewLog, { entity_types: next, version: viewLog.version + 1, updated_at: new Date().toISOString(),
       updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } });
@@ -3123,8 +3170,8 @@ export const settingsHandlers = [
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
     const p = ver(request, secPages.version); if (p) return p;
     if (!stepUpValid()) return stepUp();
-    const ids = (b.allowed_role_ids as string[]).slice().sort();
-    if (ids.join(',') === secPages.allowed.slice().sort().join(',')) return problem(409, 'invalid_transition', 'These are already the security page roles in force.');
+    const ids = (b.allowed_role_ids as string[]).slice().sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0));
+    if (ids.join(',') === secPages.allowed.slice().sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)).join(',')) return problem(409, 'invalid_transition', 'These are already the security page roles in force.');
     secPages.allowed = ids; secPages.version += 1; secPages.updated_at = new Date().toISOString();
     const v = viewer()!;
     secPagesBy = { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id };
@@ -3177,7 +3224,7 @@ export const settingsHandlers = [
     const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !['enabled', 'token', 'allowlist', 'require_auth_results', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
     if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'required' });
     if (b.token !== null && typeof b.token !== 'string') errs.push({ path: '/token', code: 'invalid' });
-    if (!Array.isArray(b.allowlist) || b.allowlist.some((x) => typeof x !== 'string' || !(/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x.trim().toLowerCase()) || /^@[^@\s]+\.[^@\s]+$/.test(x.trim().toLowerCase())))) errs.push({ path: '/allowlist', code: 'invalid' });
+    if (!Array.isArray(b.allowlist) || b.allowlist.some((x) => typeof x !== 'string' || !(/^[^@\s]+@[^@\s.]+(?:\.[^@\s.]+)+$/.test(x.trim().toLowerCase()) || /^@[^@\s.]+(?:\.[^@\s.]+)+$/.test(x.trim().toLowerCase())))) errs.push({ path: '/allowlist', code: 'invalid' });
     if (typeof b.require_auth_results !== 'boolean') errs.push({ path: '/require_auth_results', code: 'required' });
     if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
     if (errs.length) return fields(...errs);
@@ -3186,7 +3233,7 @@ export const settingsHandlers = [
     if (!stepUpValid()) return stepUp();
     const token = b.token === null || b.token === undefined ? emailIn.token : (b.token as string).trim();
     if (b.enabled && token.length < 16) return fields({ path: '/token', code: 'invalid' });
-    const list = [...new Set((b.allowlist as string[]).map((x) => x.trim().toLowerCase()).filter(Boolean))].sort();
+    const list = [...new Set((b.allowlist as string[]).map((x) => x.trim().toLowerCase()).filter(Boolean))].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0));
     if (emailIn.enabled === b.enabled && emailIn.token === token && JSON.stringify(emailIn.allowlist) === JSON.stringify(list) && emailIn.require_auth_results === b.require_auth_results)
       return problem(409, 'invalid_transition', 'This is already the inbound-mail setting in force.');
     const v = viewer()!;
@@ -3420,7 +3467,7 @@ export const settingsHandlers = [
     const g = needAdmin(); if (g) return g;
     const b = await body<{ email?: unknown; display_name?: unknown; regions?: unknown; modules?: unknown; days?: unknown; note?: unknown; reason?: string } & Record<string, unknown>>(request);
     const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !['email', 'display_name', 'regions', 'modules', 'days', 'note', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
-    if (typeof b.email !== 'string' || !/^\S+@\S+\.\S+$/.test(b.email)) errs.push({ path: '/email', code: 'invalid' });
+    if (typeof b.email !== 'string' || !/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(b.email)) errs.push({ path: '/email', code: 'invalid' });
     if (typeof b.display_name !== 'string' || !b.display_name.trim()) errs.push({ path: '/display_name', code: 'required' });
     if (!Array.isArray(b.regions) || b.regions.length === 0) errs.push({ path: '/regions', code: 'invalid' });
     if (!Array.isArray(b.modules) || b.modules.length === 0 || !b.modules.every((m) => GUEST_MODULES.includes(m as string))) errs.push({ path: '/modules', code: 'not_allowed' });
@@ -3827,7 +3874,7 @@ export const settingsHandlers = [
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
     const p = ver(request, opsLimits.version); if (p) return p;
     if (!stepUpValid()) return stepUp();
-    if (JSON.stringify(Object.entries(clean).sort()) === JSON.stringify(Object.entries(opsLimits.stored).sort())) return problem(409, 'invalid_transition', 'These are already the limits in force.');
+    if (JSON.stringify(Object.entries(clean).sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0))) === JSON.stringify(Object.entries(opsLimits.stored).sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)))) return problem(409, 'invalid_transition', 'These are already the limits in force.');
     const v = viewer()!;
     Object.assign(opsLimits, { stored: clean, version: opsLimits.version + 1, updated_at: new Date().toISOString(), updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } });
     const j = opsView();
@@ -3877,7 +3924,7 @@ export const settingsHandlers = [
       else if ((b.kinds as unknown[]).indexOf(k) !== i) errs.push({ path: `/kinds/${i}`, code: 'duplicate' });
     });
     if (errs.length) return fields(...errs);
-    Object.assign(MK(), { kinds: [...(b.kinds as string[])].sort(), unknown: [], version: MK().version + 1, updated_at: new Date().toISOString(), updated_by: viewer()!.employee_id! }); save();
+    Object.assign(MK(), { kinds: [...(b.kinds as string[])].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)), unknown: [], version: MK().version + 1, updated_at: new Date().toISOString(), updated_by: viewer()!.employee_id! }); save();
     const m = MK();
     return HttpResponse.json({ kinds: m.kinds, unknown_kinds: [], catalogue: MAIL_KIND_CATALOGUE, version: m.version, updated_at: m.updated_at, updated_by: ref(m.updated_by!) }, tag(m.version));
   }),
@@ -4603,7 +4650,6 @@ export const settingsHandlers = [
     return HttpResponse.json(C().idle, tag(C().idle.version));
   }),
 
-
   // ------------------------------------------------------------------ team / scope match of Procurement (0.9.1, Q97)
   // 0.12.9 (P4b): codes of the catalogue, groups, read-only for Procurement and Contractors (can_edit), step-up when eligibility changes
   http.get(`${B}/settings/team-scope-match`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ ...SM(), can_edit: isAdmin() }, tag(SM().version)); }),
@@ -4616,7 +4662,7 @@ export const settingsHandlers = [
     const errs = validateScopeMatch(b);
     if (errs.length) return fields(...errs);
     const { codes, catalogue, scopes } = errs.result;
-    if (matchRules({ catalogue, scopes }) !== matchRules({ catalogue: SM().catalogue as Cat[], scopes: SM().scopes.map((s) => ({ ...s, allowed_groups: [...(s.allowed_groups ?? [])].sort() })) }) && !stepUpValid()) return stepUp();
+    if (matchRules({ catalogue, scopes }) !== matchRules({ catalogue: SM().catalogue as Cat[], scopes: SM().scopes.map((s) => ({ ...s, allowed_groups: [...(s.allowed_groups ?? [])].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)) })) }) && !stepUpValid()) return stepUp();
     C().scopeMatch = { specializations: codes, groups: ['CW', 'TE'], catalogue, scopes, version: SM().version + 1, can_edit: true, updated_at: new Date().toISOString(), updated_by: me() } as TeamScopeMatch;
     save();
     return HttpResponse.json(C().scopeMatch, tag(C().scopeMatch.version));
@@ -4658,7 +4704,7 @@ export const settingsHandlers = [
     const r = reasonErr(b.reason); if (r) return r;
     const errs = validateContractorRules(b);
     if (errs.length) return fields(...errs);
-    const same = (x: string[], y: string[]) => [...x].sort().join('|') === [...y].sort().join('|');
+    const same = (x: string[], y: string[]) => [...x].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)).join('|') === [...y].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)).join('|');
     if ((!same(b.cw_delivery_scopes, CR().cw_delivery_scopes) || !same(b.internal_team_types, CR().internal_team_types)) && !stepUpValid()) return stepUp();
     const { reason: _r, ...rest } = b;
     void _r;
@@ -5086,7 +5132,6 @@ export const settingsHandlers = [
     return HttpResponse.json({ id: row.id, version: row.version });
   }),
 
-
   // ------------------------------------------------------------------ notification policy
   // sealed dormant SMTP/VAPID store (migration 12225): OFF by default, secret write-only, never activates
   http.get(`${B}/admin/mail/transport`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ channel: 'smtp', enabled: false, config: {}, has_secret: false, version: 1, updated_at: null, effective_enabled: false, activation_gate: 'server_environment' }); }),
@@ -5363,6 +5408,8 @@ http.get(`${B}/settings/notifications-module`, () => { const g = needAdmin(); if
     C().sessions = C().sessions.filter((x) => !rows.includes(x)); save();
     return HttpResponse.json({ user: ref(rows[0]?.emp ?? '1001'), revoked_count: rows.length });
   }),
+  http.get(`${B}/pmo/risks/appetite/settings`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ settings: { enabled: false, currency: 'USD', appetite_statement: '', max_exposure_amount: 0, max_single_risk_amount: 0, max_critical_risks: 0, reserve_method: 'expected_monetary_value', contingency_pct: 10, management_reserve_pct: 5, review_cadence_days: 30 }, version: 1, updated_at: null }); }),
+  http.put(`${B}/pmo/risks/appetite/settings`, async ({ request }) => { const g = needAdmin(); if (g) return g; const b = await body<{ settings?: object; reason?: string; version?: number }>(request); if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required'); return HttpResponse.json({ settings: b.settings, version: (b.version ?? 1) + 1, updated_at: new Date().toISOString() }); }),
   http.get(`${B}/settings/pmo-exports`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ default_format: 'pdf', pdf_orientation: 'portrait', site_row_cap: 1500, bulk_max_sites: 50, include_cover: true, notify_on_done: false, updated_at: null, updated_by: null, version: 1, can_edit: true }); }),
   http.put(`${B}/settings/pmo-exports`, async ({ request }) => { const g = needAdmin(); if (g) return g; const b = await body<Record<string, unknown>>(request); return HttpResponse.json({ ...b, updated_at: new Date().toISOString(), updated_by: null, version: 2, can_edit: true }); }),
   http.post(`${B}/pmo/exports/site-package`, async ({ request }) => { const g = guard(); if (g) return g; const b = await body<{ site_id: string; format?: string }>(request); return HttpResponse.json({ id: '00000000-0000-4000-8000-0000000000b1', kind: 'pmo_export', export_kind: 'site_package', format: b.format ?? 'pdf', parts: ['tasks'], site_id: b.site_id, site_code: 'S-001', status: 'queued', progress: 0, row_count: null, created_at: new Date().toISOString(), finished_at: null, expires_at: null }, { status: 202 }); }),
@@ -5672,6 +5719,256 @@ http.get(`${B}/settings/notifications-module`, () => { const g = needAdmin(); if
     };
     return HttpResponse.json(askView(), tag(askState.version));
   }),
+  // ------------------------------------------------------------------ sales readiness (PMO bundle J-5, contracts 0.15.9960-0.15.9965)
+  http.get(`${B}/sales-readiness/status`, () => { const g = guard(); if (g) return g; return HttpResponse.json(srStatus()); }),
+  http.get(`${B}/sales-readiness/installation/runs`, () => { const g = guard(); if (g) return g; return HttpResponse.json([...SR().runs].reverse()); }),
+  http.post(`${B}/sales-readiness/installation/runs`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ kind?: string; from_version?: string; to_version?: string; status?: string; backup_ref?: string | null; reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required');
+    const s = SR();
+    const run: SalesReadinessRun = { id: crypto.randomUUID(), kind: (b.kind ?? 'upgrade') as 'upgrade' | 'rollback', from_version: b.from_version ?? s.installed_version, to_version: b.to_version ?? s.installed_version, status: (b.status ?? 'ok') as SalesReadinessRun['status'], backup_ref: b.backup_ref ?? null, reason: b.reason ?? '', recorded_at: new Date().toISOString(), recorded_by: null };
+    s.runs.push(run);
+    if (run.status === 'ok') s.installed_version = run.to_version;
+    return HttpResponse.json(run);
+  }),
+  http.get(`${B}/sales-readiness/license`, () => { const g = guard(); if (g) return g; return HttpResponse.json(SR().license); }),
+  http.post(`${B}/sales-readiness/license/activate`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ key?: string; issued_to?: string; expires_at?: string | null; reason?: string }>(request);
+    if (!/^SHAM-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(b.key ?? '')) return problem(422, 'validation_failed', 'The license key must look like SHAM-XXXX-XXXX-XXXX-XXXX');
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required');
+    const s = SR();
+    s.license = { activated: true, status: 'active', issued_to: b.issued_to ?? '', expires_at: b.expires_at ?? null, activated_at: new Date().toISOString(), fingerprint_prefix: '00000000', expiry_reminder_days: 30 };
+    return HttpResponse.json(s.license);
+  }),
+  http.post(`${B}/sales-readiness/license/revoke`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required');
+    const s = SR();
+    s.license = { ...s.license, status: 'revoked' };
+    return HttpResponse.json(s.license);
+  }),
+  http.get(`${B}/sales-readiness/setup`, () => { const g = guard(); if (g) return g; const st = srStatus().setup; return HttpResponse.json(st); }),
+  http.post(`${B}/sales-readiness/setup/step`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ step?: string; status?: string; choice?: string | null; detail?: string | null; reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required');
+    const s = SR();
+    const row = s.steps.find((x) => x.step === b.step);
+    if (!row) return problem(422, 'validation_failed', 'Unknown setup step');
+    row.status = (b.status ?? 'done') as SalesReadinessStep['status']; row.choice = b.choice ?? null; row.detail = b.detail ?? null; row.updated_at = new Date().toISOString();
+    return HttpResponse.json(row);
+  }),
+  http.post(`${B}/sales-readiness/setup/complete`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required');
+    const s = SR();
+    const missing = (['domain', 'branding', 'identity', 'mfa'] as const).filter((st) => s.steps.find((x) => x.step === st)?.status !== 'done');
+    if (missing.length) return problem(422, 'validation_failed', `Required steps are still missing: ${missing.join(', ')}`);
+    s.completed_at = new Date().toISOString();
+    return HttpResponse.json(srStatus().setup);
+  }),
+  http.get(`${B}/sales-readiness/backups`, () => { const g = guard(); if (g) return g; const s = SR(); return HttpResponse.json({ status: srStatus().backups, runs: [...s.backups].reverse(), restores: [...s.restores].reverse() }); }),
+  http.post(`${B}/sales-readiness/backups/record`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ kind?: string; location?: string; size_bytes?: number | null; checksum?: string | null; status?: string; started_at?: string | null; finished_at?: string | null; reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required');
+    const s = SR();
+    const row: SalesReadinessBackupRow = { id: crypto.randomUUID(), kind: (b.kind ?? 'full') as 'full' | 'incremental', location: b.location ?? '', size_bytes: b.size_bytes ?? null, checksum: b.checksum ?? null, status: (b.status ?? 'ok') as 'ok' | 'failed' | 'running', started_at: b.started_at ?? new Date().toISOString(), finished_at: b.finished_at ?? null, recorded_at: new Date().toISOString(), recorded_by: null };
+    s.backups.push(row);
+    return HttpResponse.json(row);
+  }),
+  http.post(`${B}/sales-readiness/backups/:id/drill`, async ({ request, params }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ result?: string; note?: string | null; reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required');
+    const s = SR();
+    if (!s.backups.find((x) => x.id === params.id)) return problem(404, 'not_found', 'Backup not found');
+    const row: SalesReadinessRestoreRow = { id: crypto.randomUUID(), backup_id: String(params.id), kind: 'drill', status: (b.result ?? 'ok') as 'ok' | 'failed', requested_at: new Date().toISOString(), finished_at: new Date().toISOString(), note: b.note ?? null, requested_by: null };
+    s.drills.push(row);
+    return HttpResponse.json(row);
+  }),
+  http.post(`${B}/sales-readiness/backups/:id/restore-request`, async ({ request, params }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required');
+    const s = SR();
+    if (!s.backups.find((x) => x.id === params.id)) return problem(404, 'not_found', 'Backup not found');
+    const row: SalesReadinessRestoreRow = { id: crypto.randomUUID(), backup_id: String(params.id), kind: 'restore', status: 'requested', requested_at: new Date().toISOString(), finished_at: null, note: null, requested_by: null };
+    s.restores.push(row);
+    return HttpResponse.json(row);
+  }),
+  http.get(`${B}/sales-readiness/audit/exports`, () => { const g = guard(); if (g) return g; const s = SR(); return HttpResponse.json({ exports: [...s.exports].reverse(), seals: [...s.seals].reverse() }); }),
+  http.post(`${B}/sales-readiness/audit/export`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ since?: string; until?: string; format?: string; reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required');
+    const s = SR();
+    const row = { id: crypto.randomUUID(), since: b.since ?? '2026-12-01T00:00:00.000Z', until: b.until ?? '2026-12-11T00:00:00.000Z', format: (b.format ?? 'json') as 'json' | 'csv', first_id: 1, last_id: 0, row_count: 0, sha256: 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', exported_at: new Date().toISOString(), exported_by: null };
+    s.exports.push(row);
+    return HttpResponse.json({ export_id: row.id, since: row.since, until: row.until, format: row.format, row_count: row.row_count, sha256: row.sha256, rows: [] });
+  }),
+  http.post(`${B}/sales-readiness/audit/exports/:id/verify`, async ({ request, params }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required');
+    const s = SR();
+    const row = s.exports.find((x) => x.id === params.id);
+    if (!row) return problem(404, 'not_found', 'Export not found');
+    return HttpResponse.json({ export_id: row.id, matches: true, stored_sha256: row.sha256, recomputed_sha256: row.sha256, stored_row_count: row.row_count, row_count: row.row_count });
+  }),
+  http.post(`${B}/sales-readiness/audit/seal`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required');
+    const s = SR();
+    const row = { id: crypto.randomUUID(), sealed_from: '2026-12-10T00:00:00.000Z', sealed_to: new Date().toISOString(), first_id: 1, last_id: 0, row_count: 0, sha256: 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', sealed_at: new Date().toISOString(), sealed_by: null };
+    s.seals.push(row);
+    return HttpResponse.json(row);
+  }),
+  http.get(`${B}/sales-readiness/support/sla`, () => { const g = guard(); if (g) return g; const s = SR(); return HttpResponse.json({ default_plan: s.sla_default, policies: s.sla.map((x) => ({ plan: x.plan, response_hours_critical: x.response_hours.critical, response_hours_high: x.response_hours.high, response_hours_medium: x.response_hours.medium, response_hours_low: x.response_hours.low, resolution_hours_critical: x.resolution_hours.critical, resolution_hours_high: x.resolution_hours.high, resolution_hours_medium: x.resolution_hours.medium, resolution_hours_low: x.resolution_hours.low, business_hours: x.business_hours, channels: x.channels, updated_at: '2026-12-11T00:00:00.000Z' })) }); }),
+  http.put(`${B}/sales-readiness/support/sla/:plan`, async ({ request, params }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ response_hours?: SalesReadinessSlaHours; resolution_hours?: SalesReadinessSlaHours; business_hours?: string; channels?: string[]; is_default?: boolean; reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required');
+    const s = SR();
+    const row = s.sla.find((x) => x.plan === params.plan);
+    if (!row) return problem(404, 'not_found', 'Unknown SLA plan');
+    if (b.response_hours) row.response_hours = b.response_hours;
+    if (b.resolution_hours) row.resolution_hours = b.resolution_hours;
+    if (b.business_hours) row.business_hours = b.business_hours;
+    if (b.channels) row.channels = b.channels;
+    if (b.is_default) s.sla_default = row.plan;
+    return HttpResponse.json(row);
+  }),
+  http.get(`${B}/sales-readiness/support/cases`, () => { const g = guard(); if (g) return g; return HttpResponse.json([...SR().cases].reverse()); }),
+  http.post(`${B}/sales-readiness/support/cases`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ title?: string; severity?: string; description?: string | null; reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required');
+    if ((b.title ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A title of at least 3 characters is required');
+    const s = SR();
+    const now = new Date();
+    const plan = s.sla.find((x) => x.plan === s.sla_default) ?? s.sla[0];
+    const row: SalesReadinessCaseRow = { id: crypto.randomUUID(), title: b.title ?? '', severity: (b.severity ?? 'medium') as SalesReadinessCaseRow['severity'], status: 'open', description: b.description ?? null, response_due_at: new Date(now.getTime() + plan.response_hours[b.severity as keyof SalesReadinessSlaHours ?? 'medium'] * 3600000).toISOString(), resolution_due_at: new Date(now.getTime() + plan.resolution_hours[b.severity as keyof SalesReadinessSlaHours ?? 'medium'] * 3600000).toISOString(), opened_at: now.toISOString(), opened_by: null, resolved_at: null, breached: false };
+    s.cases.push(row);
+    return HttpResponse.json(row);
+  }),
+  http.patch(`${B}/sales-readiness/support/cases/:id`, async ({ request, params }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ status?: string; note?: string | null; reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required');
+    const s = SR();
+    const row = s.cases.find((x) => x.id === params.id);
+    if (!row) return problem(404, 'not_found', 'Case not found');
+    const next = (b.status ?? row.status) as SalesReadinessCaseRow['status'];
+    const allowed: Record<string, string[]> = { open: ['in_progress', 'waiting', 'closed'], in_progress: ['waiting', 'resolved', 'closed'], waiting: ['in_progress', 'resolved', 'closed'], resolved: ['closed', 'in_progress'], closed: [] };
+    if (next !== row.status && !allowed[row.status].includes(next)) return problem(422, 'validation_failed', `Cannot move a case from ${row.status} to ${next}`);
+    row.status = next;
+    if (next === 'resolved' && !row.resolved_at) { row.resolved_at = new Date().toISOString(); row.breached = new Date(row.resolved_at) > new Date(row.resolution_due_at); }
+    return HttpResponse.json(row);
+  }),
+
+  http.get(`${B}/sales-readiness/entitlements/settings`, () => { const g = guard(); if (g) return g;
+    const s = SR() as ReturnType<typeof SR> & { entSettings?: Record<string, unknown>; entVersion?: number };
+    s.entSettings ??= { enabled: false, enforce_seats: false, enforce_modules: false, grace_days: 30, offline_activation: true,
+      diagnostics_include: ['version', 'license', 'settings_keys', 'open_cases', 'recent_errors'], vendor_name: '',
+      vendor_support_email: '', vendor_support_phone: '', support_contract_ref: '', support_contract_expires_at: null,
+      package_signing_key_fingerprint: '', notify_license_expiry: false, notify_support_contract_expiry: false, notify_package: false };
+    return HttpResponse.json({ settings: s.entSettings, version: s.entVersion ?? 1 }); }),
+  http.put(`${B}/sales-readiness/entitlements/settings`, async ({ request }) => { const g = needAdmin(); if (g) return g;
+    const b = await body<{ settings?: Record<string, unknown>; reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required');
+    const s = SR() as ReturnType<typeof SR> & { entSettings?: Record<string, unknown>; entVersion?: number };
+    s.entSettings = b.settings ?? {}; s.entVersion = (s.entVersion ?? 1) + 1;
+    return HttpResponse.json({ settings: s.entSettings, version: s.entVersion }); }),
+  http.get(`${B}/sales-readiness/entitlements`, () => { const g = guard(); if (g) return g;
+    const s = SR() as ReturnType<typeof SR> & { entSettings?: { enabled?: boolean }; entRecords?: Record<string, unknown[]> };
+    if (!s.entSettings?.enabled) return problem(404, 'not_found', 'Not found');
+    const rec = s.entRecords ?? {};
+    return HttpResponse.json({ settings: s.entSettings, edition: null, seat_limit: null, seats_used: 1,
+      seats_remaining: null, seat_limit_exceeded: false, modules: [], activation_mode: 'offline',
+      expires_at: null, grace_days: 30, in_grace: false, support_contracts: rec.support_contract ?? [],
+      diagnostics_packages: rec.diagnostics_package ?? [], offline_packages: rec.offline_package ?? [] }); }),
+  http.post(`${B}/sales-readiness/entitlements/:kind`, async ({ request, params }) => { const g = needAdmin(); if (g) return g;
+    const b = await body<{ record?: Record<string, unknown>; reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required');
+    const s = SR() as ReturnType<typeof SR> & { entRecords?: Record<string, unknown[]> };
+    s.entRecords ??= {}; (s.entRecords[String(params.kind)] ??= []).push(b.record ?? {});
+    return HttpResponse.json({ id: '00000000-0000-4000-8000-000000000992', version: 1 }); }),
+  http.get(`${B}/sales-readiness/entitlements/module/:module`, ({ params }) => { const g = guard(); if (g) return g;
+    const s = SR() as ReturnType<typeof SR> & { protLicense?: Record<string, unknown>; protSettings?: Record<string, unknown> };
+    const module = String(params.module);
+    const modules = Array.isArray(s.protLicense?.modules) ? (s.protLicense.modules as string[]) : [];
+    const signed = s.protLicense?.signed === true;
+    const licensed = !signed || modules.length === 0 || modules.includes(module);
+    const enforce = s.protSettings?.enforce_modules !== false;
+    return HttpResponse.json({ module, licensed, enforce_modules: enforce,
+      allowed: licensed || !enforce, reason: licensed ? null : 'module_not_licensed',
+      license_status: s.protLicense?.status ?? 'not_activated', signed }); }),
+  http.get(`${B}/sales-readiness/update-trust/settings`, () => { const g = guard(); if (g) return g;
+    const s = SR() as ReturnType<typeof SR> & { trustSettings?: Record<string, unknown>; trustVersion?: number };
+    s.trustSettings ??= { require_signed_updates: true, trusted_key_fingerprint: '',
+      allow_downgrade: false, notify_on_reject: true, key_rotation_note: '' };
+    return HttpResponse.json({ settings: s.trustSettings, version: s.trustVersion ?? 1 }); }),
+  http.put(`${B}/sales-readiness/update-trust/settings`, async ({ request }) => { const g = needAdmin(); if (g) return g;
+    const b = await body<{ settings?: Record<string, unknown>; reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required');
+    const s = SR() as ReturnType<typeof SR> & { trustSettings?: Record<string, unknown>; trustVersion?: number };
+    s.trustSettings = b.settings ?? {}; s.trustVersion = (s.trustVersion ?? 1) + 1;
+    return HttpResponse.json({ settings: s.trustSettings, version: s.trustVersion }); }),
+
+  http.get(`${B}/sales-readiness/protection`, () => { const g = guard(); if (g) return g;
+    const s = SR() as ReturnType<typeof SR> & { protSettings?: Record<string, unknown>; protEvents?: Record<string, unknown>[]; protLicense?: Record<string, unknown> };
+    s.protSettings ??= { enabled: true, require_signed_license: true, enforce_seats: true, enforce_modules: true,
+      enforce_expiry: true, warn_days: 30, notify_on_reject: true, notify_on_gate: true, notify_on_import: true,
+      notify_license_expiry: true, integrity_status: 'unknown', integrity_detail: '', integrity_checked_at: null };
+    return HttpResponse.json({ settings: s.protSettings, installed_version: '0.15.9965', installed_at: '2026-12-11T00:00:00.000Z',
+      update_trust: { require_signed_updates: true, trusted_key_fingerprint: '', allow_downgrade: false, notify_on_reject: true, key_rotation_note: '' },
+      vendor_key_installed: false, vendor_key_fingerprint: null,
+      license: s.protLicense ?? { status: 'not_activated', signed: false, license_id: null, issued_to: null, edition: null,
+        seat_limit: null, seats_used: 1, seats_remaining: null, modules: [], expires_at: null, grace_days: 30,
+        grace_ends_at: null, verified_at: null, signing_key_fingerprint: null, signature_fingerprint_prefix: null, warnings: [] },
+      integrity: { status: String(s.protSettings.integrity_status ?? 'unknown'), detail: String(s.protSettings.integrity_detail ?? ''),
+        checked_at: null, source: 'settings' },
+      events: s.protEvents ?? [] }); }),
+  http.get(`${B}/sales-readiness/protection/settings`, () => { const g = guard(); if (g) return g;
+    const s = SR() as ReturnType<typeof SR> & { protSettings?: Record<string, unknown>; protVersion?: number };
+    s.protSettings ??= { enabled: true, require_signed_license: true, enforce_seats: true, enforce_modules: true,
+      enforce_expiry: true, warn_days: 30, notify_on_reject: true, notify_on_gate: true, notify_on_import: true,
+      notify_license_expiry: true, integrity_status: 'unknown', integrity_detail: '', integrity_checked_at: null };
+    return HttpResponse.json({ settings: s.protSettings, version: s.protVersion ?? 1 }); }),
+  http.put(`${B}/sales-readiness/protection/settings`, async ({ request }) => { const g = needAdmin(); if (g) return g;
+    const b = await body<{ settings?: Record<string, unknown>; reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required');
+    const s = SR() as ReturnType<typeof SR> & { protSettings?: Record<string, unknown>; protVersion?: number; protEvents?: Record<string, unknown>[] };
+    s.protSettings = b.settings ?? {}; s.protVersion = (s.protVersion ?? 1) + 1;
+    (s.protEvents ??= []).unshift({ id: `prot-${s.protVersion}`, kind: 'settings_changed', detail: 'Protection settings changed',
+      fingerprint_prefix: null, actor_id: null, created_at: new Date().toISOString() });
+    return HttpResponse.json({ settings: s.protSettings, version: s.protVersion }); }),
+  http.post(`${B}/sales-readiness/license/import-signed`, async ({ request }) => { const g = needAdmin(); if (g) return g;
+    const b = await body<{ document?: { payload?: Record<string, unknown>; signature?: string }; reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required');
+    const s = SR() as ReturnType<typeof SR> & { protEvents?: Record<string, unknown>[]; protLicense?: Record<string, unknown> };
+    if (!b.document?.payload || !b.document?.signature) {
+      (s.protEvents ??= []).unshift({ id: `prot-rej-${Date.now()}`, kind: 'license_rejected',
+        detail: 'Unsigned licenses are refused', fingerprint_prefix: null, actor_id: null, created_at: new Date().toISOString() });
+      return problem(422, 'validation_failed', 'Unsigned licenses are refused');
+    }
+    const pl = b.document.payload;
+    s.protLicense = { status: 'active', signed: true, license_id: pl.license_id ?? null, issued_to: pl.issued_to ?? null,
+      edition: pl.edition ?? null, seat_limit: pl.seat_limit ?? null, seats_used: 1,
+      seats_remaining: typeof pl.seat_limit === 'number' ? Math.max(pl.seat_limit - 1, 0) : null,
+      modules: pl.modules ?? [], expires_at: pl.expires_at ?? null, grace_days: pl.grace_days ?? 30,
+      grace_ends_at: null, verified_at: new Date().toISOString(), signing_key_fingerprint: null,
+      signature_fingerprint_prefix: null, warnings: [] };
+    (s.protEvents ??= []).unshift({ id: `prot-imp-${Date.now()}`, kind: 'license_imported',
+      detail: `Signed license ${String(pl.license_id ?? '')} imported`, fingerprint_prefix: null, actor_id: null,
+      created_at: new Date().toISOString() });
+    return HttpResponse.json({ license: s.protLicense, already_imported: false }); }),
   // ------------------------------------------------------------------ PMO bundle J-2 (contracts 0.15.9670-0.15.9677): the path and automation
   http.get(`${B}/settings/pmo-path`, () => { const g = needAdmin(); if (g) return g; const j = PP().settings; return HttpResponse.json(j, tag(j.version)); }),
   http.put(`${B}/settings/pmo-path`, async ({ request }) => {

@@ -19,7 +19,8 @@ export const scenarioDeltas = (base: ScenarioMetrics, s: ScenarioMetrics) => ({
   siteCountDelta: s.siteCount !== null && base.siteCount !== null ? s.siteCount - base.siteCount : null,
 });
 /** Weighted score 0..100 over a compared set: cheaper, earlier, lower risk and higher benefit score more. */
-export const scenarioScores = (set: ScenarioMetrics[], w = { cost: 40, time: 30, risk: 15, benefit: 15 }): Record<string, number> => {
+const DEFAULT_WEIGHTS = { cost: 40, time: 30, risk: 15, benefit: 15 };
+export const scenarioScores = (set: ScenarioMetrics[], w = DEFAULT_WEIGHTS): Record<string, number> => {
   const norm = (vals: (number | null)[], v: number | null, lowerBetter: boolean) => {
     const present = vals.filter((x): x is number => x !== null);
     if (v === null || present.length === 0) return 0.5;

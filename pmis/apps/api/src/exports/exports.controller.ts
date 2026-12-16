@@ -1,3 +1,4 @@
+import { afterFinish } from '../common/after-finish';
 import { ExportAction } from '../security/export-lock';
 import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Post, Put, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
@@ -21,16 +22,13 @@ export class ExportsController {
   @Post('master')
   @HttpCode(202)
   start(@Auth() auth: AuthContext, @Body() body: unknown, @Headers('idempotency-key') key: string | undefined, @Res({ passthrough: true }) res: Response) {
-    return this.exports.start(auth, body, key, (go) => {
-      // after the response is sent the request transaction has committed: the worker can see the job
-      res.once('finish', go);
-    });
+    return this.exports.start(auth, body, key, afterFinish(res));
   }
 
   /** GET /exports/master: the caller's exports. Opening the first page also starts the caller's due scheduled exports (0.15.99, in the caller's own request). */
   @Get('master')
   async list(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>, @Res({ passthrough: true }) res: Response) {
-    if (typeof q.cursor !== 'string') await this.schedules.runDue(auth, (go) => { res.once('finish', go); });
+    if (typeof q.cursor !== 'string') await this.schedules.runDue(auth, afterFinish(res));
     return this.exports.list(auth, q);
   }
 

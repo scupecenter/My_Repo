@@ -12,7 +12,7 @@ import { z } from "zod";
  * unbounded, and the rollup takes any number of project ids.
  */
 
-export const reasonSchema = z.string().trim().min(3).max(500);
+const reasonSchema = z.string().trim().min(3).max(500);
 const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const uuidSchema = z.string().uuid();
 const currencySchema = z.string().regex(/^[A-Z]{3}$/);
@@ -133,8 +133,7 @@ const baselineMatchSchema = z
   })
   .strict();
 
-export const baselineVersionSchema = z
-  .object({
+const baselineVersionHead = {
     id: z.string(),
     version: z.number().int(),
     label: nullableString,
@@ -144,6 +143,11 @@ export const baselineVersionSchema = z
     approved_by: nullableString,
     approved_at: nullableString,
     created_at: z.string(),
+};
+
+export const baselineVersionSchema = z
+  .object({
+    ...baselineVersionHead,
     entries: z.array(baselineEntrySchema),
     costs: z.array(baselineCostSchema),
     matches: z.array(baselineMatchSchema),
@@ -153,15 +157,7 @@ export const baselineVersionSchema = z
 
 const baselineVersionSummarySchema = z
   .object({
-    id: z.string(),
-    version: z.number().int(),
-    label: nullableString,
-    status: z.enum(["draft", "approved", "superseded"]),
-    cut_off_date: nullableString,
-    project_id: nullableString,
-    approved_by: nullableString,
-    approved_at: nullableString,
-    created_at: z.string(),
+    ...baselineVersionHead,
     entries: z.number().int(),
     sites: z.number().int(),
   })
@@ -379,7 +375,7 @@ export const pmoBaselineStatusSchema = z
 
 /** PLC tolerance settings (PLC-069/070/071, carrier #3914): stored caps only,
  *  off by default; the assess door never accepts caps from the caller. */
-export const plcToleranceCapSchema = z
+const plcToleranceCapSchema = z
   .object({
     level: z.enum(["system", "organisation", "portfolio", "project_type", "project", "stage", "wbs_package"]),
     dimension: z.enum(["time", "cost", "scope", "quality", "benefit", "risk"]),
@@ -394,7 +390,7 @@ export const plcToleranceCapSchema = z
     message: "a tolerance cap defines an absolute cap, a relative cap, or both",
   });
 
-export const plcToleranceSettingsSchema = z
+const plcToleranceSettingsSchema = z
   .object({
     enabled: z.boolean(),
     escalate_to: z.string().trim().min(1).max(200),
@@ -454,7 +450,7 @@ export const plcToleranceAssessSchema = z
 /** PLC governance settings (PLC-063..068, carrier #3914): stored matrix and
  *  decision policy only, off by default; the assess door never accepts a
  *  matrix or a policy from the caller. */
-export const plcResponsibilityRowSchema = z
+const plcResponsibilityRowSchema = z
   .object({
     scope_type: z.enum(["project", "stage", "gate", "wbs_package", "record_type"]),
     scope_ref: z.string().trim().min(1).max(200),
@@ -468,7 +464,7 @@ export const plcResponsibilityRowSchema = z
   })
   .strict();
 
-export const plcGovernanceSettingsSchema = z
+const plcGovernanceSettingsSchema = z
   .object({
     enabled: z.boolean(),
     matrix: z.array(plcResponsibilityRowSchema).max(200),
@@ -544,6 +540,29 @@ export const plcGovernanceSettingsSaveSchema = z
   })
   .strict();
 
+const plcId = z.string().trim().min(1).max(200);
+const plcDelegationSchema = z
+  .object({
+    scope_ref: plcId,
+    decision_types: z.array(plcId).max(50),
+    valid_from: z.string().trim().min(1).max(60),
+    valid_to: z.string().trim().min(1).max(60),
+    amount_ceiling: z.number().min(0).nullable(),
+    subdelegated: z.boolean().optional(),
+  })
+  .strict()
+  .nullable()
+  .optional();
+const plcAlternateSchema = z
+  .object({
+    activation: z.enum(["manual", "automatic"]),
+    absent_hours: z.number().min(0).max(8760),
+    scope_ref: plcId,
+  })
+  .strict()
+  .nullable()
+  .optional();
+
 export const plcGovernanceAssessSchema = z
   .object({
     scope_type: z.enum(["project", "stage", "gate", "wbs_package", "record_type"]),
@@ -564,28 +583,9 @@ export const plcGovernanceAssessSchema = z
             vote: z.enum(["approve", "reject", "abstain", "veto"]),
             conflict_declared: z.boolean().optional(),
             delegated_from: z.string().trim().min(1).max(200).nullable().optional(),
-            delegation: z
-              .object({
-                scope_ref: z.string().trim().min(1).max(200),
-                decision_types: z.array(z.string().trim().min(1).max(200)).max(50),
-                valid_from: z.string().trim().min(1).max(60),
-                valid_to: z.string().trim().min(1).max(60),
-                amount_ceiling: z.number().min(0).nullable(),
-                subdelegated: z.boolean().optional(),
-              })
-              .strict()
-              .nullable()
-              .optional(),
+            delegation: plcDelegationSchema,
             alternate_for: z.string().trim().min(1).max(200).nullable().optional(),
-            alternate: z
-              .object({
-                activation: z.enum(["manual", "automatic"]),
-                absent_hours: z.number().min(0).max(8760),
-                scope_ref: z.string().trim().min(1).max(200),
-              })
-              .strict()
-              .nullable()
-              .optional(),
+            alternate: plcAlternateSchema,
           })
           .strict(),
       )
@@ -601,7 +601,6 @@ export const plcGovernanceAssessSchema = z
  *  delegations, alternates, revocations, tolerance requests and the
  *  deviation register. Matrix, policy and caps never come from the body;
  *  they are read from the stored settings in the service. */
-const plcId = z.string().trim().min(1).max(200);
 export const plcDecisionOpenSchema = z
   .object({
     scope_type: z.enum(["project", "stage", "gate", "wbs_package", "record_type"]),
@@ -623,28 +622,9 @@ export const plcDecisionVoteSchema = z
     vote: z.enum(["approve", "reject", "abstain", "veto"]),
     conflict_declared: z.boolean().optional(),
     delegated_from: plcId.nullable().optional(),
-    delegation: z
-      .object({
-        scope_ref: plcId,
-        decision_types: z.array(plcId).max(50),
-        valid_from: z.string().trim().min(1).max(60),
-        valid_to: z.string().trim().min(1).max(60),
-        amount_ceiling: z.number().min(0).nullable(),
-        subdelegated: z.boolean().optional(),
-      })
-      .strict()
-      .nullable()
-      .optional(),
+    delegation: plcDelegationSchema,
     alternate_for: plcId.nullable().optional(),
-    alternate: z
-      .object({
-        activation: z.enum(["manual", "automatic"]),
-        absent_hours: z.number().min(0).max(8760),
-        scope_ref: plcId,
-      })
-      .strict()
-      .nullable()
-      .optional(),
+    alternate: plcAlternateSchema,
     absent_ids: z.array(plcId).max(100).optional(),
   })
   .strict();
@@ -716,7 +696,7 @@ export const plcDeviationSettleSchema = z
 /** Budget and reserve (initiation finance, carrier #3914): one budget
  *  model over the existing tolerance caps and the one governance quorum. */
 const plcMoney = z.number().min(0).max(1_000_000_000_000);
-export const plcBudgetSchema = z
+const plcBudgetSchema = z
   .object({
     project_ref: plcId,
     currency: z.string().regex(/^[A-Z]{3}$/),

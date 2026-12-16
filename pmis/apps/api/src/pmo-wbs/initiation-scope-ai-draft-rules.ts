@@ -35,24 +35,18 @@
  * the existing wbs21/ai48 doors. No completion claim.
  */
 
-function fail(message: string): never {
-  throw new Error(`initiation scope/ai draft: ${message}`);
-}
-function req(value: string | null | undefined, label: string): string {
-  if (!value || !value.trim()) fail(`${label} is required`);
-  return value.trim();
-}
-function reqList(values: string[], label: string): string[] {
-  const clean = values.map((v) => v.trim()).filter(Boolean);
-  if (!clean.length) fail(`${label} needs at least one entry`);
-  return clean;
-}
+import { makeRuleGuards } from './rules-helpers';
+
+const guards = makeRuleGuards('initiation scope/ai draft');
+const fail: (message: string) => never = guards.fail;
+const req = guards.reqTrim;
+const reqList = guards.reqList;
 
 /* ------------------------------------------------------------------ */
 /* 1. Initiation scope statement + requirements traceability           */
 /* ------------------------------------------------------------------ */
 
-export interface InitiationRequirement {
+interface InitiationRequirement {
   id: string;
   text: string;
   /** Where the requirement came from (charter, stakeholder, contract…). */
@@ -142,16 +136,16 @@ export function approveInitiationScope(
 /* ------------------------------------------------------------------ */
 
 export type AiDraftKind = 'task' | 'milestone' | 'workflow' | 'wbs' | 'sequence';
-export type AiDraftState =
+type AiDraftState =
   | 'draft' | 'in_review' | 'approved' | 'rejected' | 'published';
 export type AiDraftRole = 'requester' | 'reviewer' | 'approver' | 'publisher' | 'viewer';
-export type AiDraftAction =
+type AiDraftAction =
   | 'propose' | 'edit' | 'undo' | 'review' | 'approve' | 'reject' | 'publish';
 
 /** Role/permission matrix: who may do what to an AI creation draft.
  * Approval and publishing are separate powers, and neither belongs
  * to the requester. */
-export const AI_DRAFT_PERMISSION_MATRIX: Record<AiDraftRole, AiDraftAction[]> = {
+const AI_DRAFT_PERMISSION_MATRIX: Record<AiDraftRole, AiDraftAction[]> = {
   requester: ['propose', 'edit', 'undo'],
   reviewer: ['review', 'edit', 'undo'],
   approver: ['review', 'approve', 'reject'],
@@ -159,11 +153,11 @@ export const AI_DRAFT_PERMISSION_MATRIX: Record<AiDraftRole, AiDraftAction[]> = 
   viewer: [],
 };
 
-export function aiDraftRoleMay(role: AiDraftRole, action: AiDraftAction): boolean {
+function aiDraftRoleMay(role: AiDraftRole, action: AiDraftAction): boolean {
   return AI_DRAFT_PERMISSION_MATRIX[role].includes(action);
 }
 
-export interface AiDraftPlacement {
+interface AiDraftPlacement {
   projectCode: string;
   phaseCode: string;
   /** WBS package the item belongs to; a sequence draft links nodes
@@ -192,13 +186,13 @@ export interface AiDraftProposal {
   sources: string[];
 }
 
-export interface AiDraftFieldDiff {
+interface AiDraftFieldDiff {
   field: string;
   before: string | null;
   after: string;
 }
 
-export interface AiDraftAuditEvent {
+interface AiDraftAuditEvent {
   at: string;
   actorId: string;
   role: AiDraftRole;
@@ -259,7 +253,7 @@ function assertProposal(p: AiDraftProposal): void {
 
 /** Field-level diff of the proposal against the current project
  * values, so the reviewer sees exactly what approval would change. */
-export function aiDraftDiff(
+function aiDraftDiff(
   proposal: AiDraftProposal,
   current: Record<string, string>,
 ): AiDraftFieldDiff[] {

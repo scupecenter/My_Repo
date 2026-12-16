@@ -8,8 +8,8 @@ import { SitePicker } from '@/components/RegisterFields';
 import { useToast } from '@/components/Toast';
 import { registerErrorMessage } from '@/lib/registerErrors';
 
-export const MOVEMENT_TYPES: MovementType[] = ['te_dn', 'cw_dn', 'te_rn', 'cw_rn', 'pl', 'open', 'adj'];
-export const SITE_TYPES: MovementType[] = ['te_dn', 'cw_dn', 'te_rn', 'cw_rn'];
+const MOVEMENT_TYPES: MovementType[] = ['te_dn', 'cw_dn', 'te_rn', 'cw_rn', 'pl', 'open', 'adj'];
+const SITE_TYPES: MovementType[] = ['te_dn', 'cw_dn', 'te_rn', 'cw_rn'];
 type Cond = '' | 'Good' | 'Faulty' | 'Damaged';
 type Line = { key: number; item_id: string; qty: string; approved: string; condition: Cond; serials: string };
 const blank = (key: number): Line => ({ key, item_id: '', qty: '', approved: '', condition: '', serials: '' });

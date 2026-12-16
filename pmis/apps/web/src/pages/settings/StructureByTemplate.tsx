@@ -96,7 +96,7 @@ export function StructureByTemplate() {
  * The structure proposals as a list with the review under it. One component for Settings > Data > Edit through templates (all registers) and for
  * Settings > Registers > Columns (the register shown), so the review exists once.
  */
-export function StructureReviewPanel({ items, openId, setOpenId }: { items: StructureProposal[]; openId: string | null; setOpenId: (id: string | null) => void }) {
+function StructureReviewPanel({ items, openId, setOpenId }: { items: StructureProposal[]; openId: string | null; setOpenId: (id: string | null) => void }) {
   const { t, i18n } = useTranslation();
   const when = (iso: string) => fmtDateTime(iso, i18n.language);
   const open = items.find((p) => p.id === openId) ?? null;

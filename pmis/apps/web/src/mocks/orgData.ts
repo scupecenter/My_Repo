@@ -4,12 +4,12 @@ import type { AnnouncementAudience } from '@/api/types';
 import { uid } from './ids';
 import { STAFF } from './staff';
 
-export type MockDept = { id: string; code: string; name_en: string; name_ar: string | null; is_active: boolean };
-export type MockAtt = { id: string; original_name: string; ext: string; mime_type: string; size_bytes: number };
-export type MockLink = { kind: 'site' | 'register' | 'record'; label: string; site_id?: string; register_key?: string; entity_id?: string };
+type MockDept = { id: string; code: string; name_en: string; name_ar: string | null; is_active: boolean };
+type MockAtt = { id: string; original_name: string; ext: string; mime_type: string; size_bytes: number };
+type MockLink = { kind: 'site' | 'register' | 'record'; label: string; site_id?: string; register_key?: string; entity_id?: string };
 export type MockMsg = { id: string; author: string; body: string; created_at: string; edited_at?: string | null; deleted_at?: string | null; forwarded_from?: string | null; atts?: MockAtt[]; links?: MockLink[]; system_kind?: 'pin' | 'unpin' | null; system_message_id?: string | null };
 /** 8069: a pin/unpin system line (content-free) and the per-thread pin rows. */
-export type MockPin = { message_id: string; thread_id: string; by: string; at: string };
+type MockPin = { message_id: string; thread_id: string; by: string; at: string };
 export type MockMeetingRow = {
   id: string; title: string; body: string; site_id: string | null; starts_at: string; ends_at: string;
   provider: 'none' | 'zoom' | 'google_meet' | 'teams' | 'other'; join_url: string | null; location: string | null;
@@ -26,7 +26,7 @@ export type MockAnnRow = {
 };
 
 const did = (n: number) => `96000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
-export const DEPARTMENTS: MockDept[] = [
+const DEPARTMENTS: MockDept[] = [
   { id: did(1), code: 'PMO', name_en: 'Project Management Office', name_ar: 'مكتب إدارة المشروع', is_active: true },
   { id: did(2), code: 'RF_DESIGN', name_en: 'RF & Design', name_ar: 'التصميم والترددات', is_active: true },
   { id: did(3), code: 'CIVIL', name_en: 'Civil Works', name_ar: 'الأعمال المدنية', is_active: true },
@@ -119,4 +119,3 @@ export function initOrg() {
     presenceFeaturesUpdated: undefined as { by: string; at: string } | undefined,
     presenceVisibility: {} as Record<string, 'everyone' | 'organization' | 'nobody'> };
 }
-export type OrgDb = ReturnType<typeof initOrg>;

@@ -2,10 +2,10 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
-import { parseIfMatch } from '../common/etag';
-import { ProblemException, problems } from '../common/problem';
+import { problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbService, type Tx } from '../db/db.service';
+import { RuleSaveService } from '../platform/rule-save.service';
 import { MODULES } from '../permissions/catalogue';
 import { customModuleDefs } from '../permissions/custom-modules';
 import { FilterCatalogService } from '../views/filter-catalog.service';
@@ -61,15 +61,19 @@ interface PendingRow {
 }
 
 @Injectable()
-export class AutomationFlowsService {
+export class AutomationFlowsService extends RuleSaveService<typeof bodySchema> {
   constructor(
-    private readonly db: DbService,
-    private readonly access: AccessService,
+    db: DbService,
+    access: AccessService,
     private readonly filters: FilterCatalogService,
-  ) {}
-
-  private async requireAdmin(): Promise<void> {
-    if (!(await this.access.isSystemAdmin())) throw new ProblemException(403, 'action_forbidden', { detail: 'Only a System Admin manages the automation rules.' });
+  ) {
+    super(db, access, {
+      schema: bodySchema,
+      adminDetail: 'Only a System Admin manages the automation rules.',
+      saveSql: (rule, r, id, version) => Prisma.sql`
+        SELECT admin_automation_flow_save(${JSON.stringify(rule)}::jsonb, ${r}::text, ${id}::uuid, ${version}::int) AS j`,
+      validate: (b) => this.validateConditions(b as never),
+    });
   }
 
   /** GET /settings/automation-flows: the rules, the alert rules of the two reused kinds and the link triggers (read through), plus the form catalogues. */
@@ -183,29 +187,7 @@ export class AutomationFlowsService {
     return (await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT governance_automation_preview() AS j`))[0]!.j;
   }
 
-  /** POST /settings/automation-flows: create a rule (starts OFF). */
-  async create(raw: unknown): Promise<{ id: string; version: number }> {
-    await this.requireAdmin();
-    const b = parse(bodySchema, raw);
-    await this.validateConditions(b);
-    const { reason: r, ...rule } = b;
-    const out = await this.db.tx.$queryRaw<{ j: { id: string; version: number } }[]>(Prisma.sql`
-      SELECT admin_automation_flow_save(${JSON.stringify(rule)}::jsonb, ${r}::text, NULL::uuid, NULL::int) AS j`);
-    return out[0]!.j;
-  }
-
-  /** PUT /settings/automation-flows/{id} (If-Match): update a rule. */
-  async update(id: string, ifMatch: string | undefined, raw: unknown): Promise<{ id: string; version: number }> {
-    await this.requireAdmin();
-    if (!/^[0-9a-f-]{36}$/i.test(id)) throw problems.validation([{ path: '/id', code: 'invalid', message: 'The rule id.' }]);
-    const version = parseIfMatch(ifMatch);
-    const b = parse(bodySchema, raw);
-    await this.validateConditions(b);
-    const { reason: r, ...rule } = b;
-    const out = await this.db.tx.$queryRaw<{ j: { id: string; version: number } }[]>(Prisma.sql`
-      SELECT admin_automation_flow_save(${JSON.stringify(rule)}::jsonb, ${r}::text, ${id}::uuid, ${version}::int) AS j`);
-    return out[0]!.j;
-  }
+  /** POST /settings/automation-flows: create a rule (starts OFF). PUT /settings/automation-flows/{id} (If-Match): update a rule. Both in RuleSaveService. */
 
   private async one(id: string): Promise<AutomationFlow> {
     if (!/^[0-9a-f-]{36}$/i.test(id)) throw problems.validation([{ path: '/id', code: 'invalid', message: 'The rule id.' }]);

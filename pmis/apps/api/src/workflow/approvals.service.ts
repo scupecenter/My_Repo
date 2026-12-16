@@ -177,7 +177,7 @@ export class ApprovalsService {
     const arr = Array.isArray(v) ? v : [v];
     const out: number[] = [];
     for (const x of arr) {
-      const n = typeof x === 'string' && /^[0-9]+$/.test(x) ? Number(x) : NaN;
+      const n = typeof x === 'string' && /^[0-9]+$/.test(x) ? Number(x) : Number.NaN;
       if (!Number.isInteger(n) || n < 1 || n > 99) throw problems.validation([{ path: `/${key}`, code: 'invalid', message: `${key} is a region id from 1 to 99.` }]);
       out.push(n);
     }

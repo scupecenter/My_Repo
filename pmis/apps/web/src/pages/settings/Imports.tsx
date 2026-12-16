@@ -48,7 +48,7 @@ function UploadPolicy() {
       <p className="text-sm text-mute">{t('importsSettings.policy_note')}</p>
       <fieldset className="space-y-2" disabled={!cur.can_edit}>
         {cur.policies.map((p) => (
-          <label key={p} className="flex items-start gap-2 text-sm">
+          <label key={p} aria-label={t(`importsSettings.policy_${p}`)} className="flex items-start gap-2 text-sm">
             <input type="radio" name="upload-policy" className="mt-1" data-testid={`upload-policy-${p}`} checked={pick === p} onChange={() => setDraft(p)} />
             <span><span className="font-semibold">{t(`importsSettings.policy_${p}`)}</span><br /><span className="text-mute">{t(`importsSettings.policy_${p}_hint`)}</span></span>
           </label>
@@ -84,7 +84,7 @@ function MatchSettings() {
   if (!q.data) return <QueryFallback queries={[q]} testid="match-loading" />;
   const cur = q.data;
   const v = draft ?? { auto: String(cur.auto), review: String(cur.review), gap: String(cur.gap) };
-  const num = (s: string) => (/^[0-9]+$/.test(s.trim()) ? Number(s) : NaN);
+  const num = (s: string) => (/^[0-9]+$/.test(s.trim()) ? Number(s) : Number.NaN);
   const a = num(v.auto), r = num(v.review), g = num(v.gap);
   const invalid = !(a >= 50 && a <= 100) || !(r >= 10 && r <= a) || !(g >= 0 && g <= 50);
   const dirty = draft !== null && !invalid && (a !== cur.auto || r !== cur.review || g !== cur.gap);

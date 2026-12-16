@@ -1,3 +1,4 @@
+import { visibleTaskId } from '../workflow/visible-task';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { Prisma } from '../generated/prisma/client';
@@ -5,7 +6,7 @@ import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import { RateLimiter } from '../auth/rate-limiter';
 import { decryptSecret, encryptSecret, parseEncKey } from '../common/totp';
-import { mapDbError } from '../common/db-errors';
+import { runDbDoor } from '../platform/db-door';
 import { ProblemException, problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
@@ -58,33 +59,10 @@ export class GithubService {
     return k;
   }
 
-  private async door(sql: Prisma.Sql): Promise<Json> {
-    if (!this.db.inRequestTx) {
-      // The webhook is public (no session, no request transaction), so there is no savepoint to use: run the door in its own transaction.
-      try {
-        return await this.db.client.$transaction(async (tx) => {
-          const rows = await tx.$queryRaw<{ r: Json | null }[]>(sql);
-          return rows[0]?.r ?? {};
-        });
-      } catch (e) {
-        if (e instanceof ProblemException) throw e;
-        const p = mapDbError(e);
-        if (!p) throw e;
-        throw p;
-      }
-    }
-    await this.db.tx.$executeRaw`SAVEPOINT github`;
-    try {
-      const rows = await this.db.tx.$queryRaw<{ r: Json | null }[]>(sql);
-      await this.db.tx.$executeRaw`RELEASE SAVEPOINT github`;
-      return rows[0]?.r ?? {};
-    } catch (e) {
-      if (e instanceof ProblemException) throw e;
-      const p = mapDbError(e);
-      if (!p) throw e;
-      await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT github`;
-      throw p;
-    }
+  private door(sql: Prisma.Sql): Promise<Json> {
+    // Public endpoints run without a request transaction, so the door
+    // runs in its own transaction there (see platform/db-door).
+    return runDbDoor(this.db, 'github', sql, {}, true);
   }
 
   /** GET /settings/integrations/github/repos (System Admin): every repository, with its link count. */
@@ -114,13 +92,8 @@ export class GithubService {
   }
 
   /** The task id, when the caller may see the task in the Site Register (404 otherwise). */
-  private async visibleTask(rawId: string): Promise<string> {
-    const id = parse(z.string().uuid(), rawId);
-    const regions = await this.access.requireRegions('sites', 'view');
-    const r = await this.db.tx.$queryRaw<{ region_id: number }[]>`SELECT region_id FROM task_instances WHERE id = ${id}::uuid`;
-    const t = r[0];
-    if (!t || (regions !== null && !regions.includes(t.region_id))) throw problems.notFound('The task does not exist or is not visible to you.');
-    return id;
+  private visibleTask(rawId: string): Promise<string> {
+    return visibleTaskId(this.db, this.access, rawId);
   }
 
   /** GET /integrations/github/links?task_id=: the PRs linked to a task. */

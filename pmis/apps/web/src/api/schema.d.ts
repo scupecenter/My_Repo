@@ -4,6 +4,563 @@
  */
 
 export interface paths {
+    "/sales-readiness/entitlements/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Entitlement settings */
+        get: operations["salesEntitlementsSettings"];
+        /** Save entitlement settings (audited, step-up) */
+        put: operations["salesEntitlementsSettingsSave"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/entitlements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Seat/module/expiry entitlements, support contracts and offline packages */
+        get: operations["licenseEntitlements"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/entitlements/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Save entitlements, a support contract, a diagnostics or offline package (audited, step-up) */
+        post: operations["salesEntitlementsSave"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/entitlements/module/{module}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether a module is licensed */
+        get: operations["licenseModuleAllowed"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/update-trust/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Signed-update trust settings */
+        get: operations["salesUpdateTrustSettings"];
+        /** Save signed-update trust settings (audited, step-up) */
+        put: operations["salesUpdateTrustSettingsSave"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/protection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Protection screen state (version, key fingerprint, license, integrity, log) */
+        get: operations["salesProtection"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/protection/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Signed-license protection settings */
+        get: operations["salesProtectionSettings"];
+        /** Save signed-license protection settings (audited, step-up) */
+        put: operations["salesProtectionSettingsSave"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/license/import-signed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Import a vendor-signed license (Ed25519 verified offline, audited, step-up) */
+        post: operations["salesLicenseImportSigned"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The sales-readiness status of this installation (0.15.9960)
+         * @description 0.15.9960-0.15.9965. One read of the whole sales-readiness page: the installed version, the license state, the setup wizard, the last successful backup, the audit export and seal counts, the default SLA plan, and the seven `sales` settings (license reminder days, show wizard, backup retention, require a fresh backup before restore, audit export retention, seal interval). Needs `admin.settings` view (403 `action_forbidden`).
+         */
+        get: operations["getSalesReadinessStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/installation/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The recorded installer runs (0.15.9960)
+         * @description 0.15.9960. The journal of upgrades and rollbacks recorded for this installation, newest first. Needs `admin.settings` view (403 `action_forbidden`).
+         */
+        get: operations["listInstallerRuns"];
+        put?: never;
+        /**
+         * Record an installer run (0.15.9960)
+         * @description 0.15.9960. Records an upgrade or rollback that ran on the server (`installer_record_run`; kind `upgrade` or `rollback`; from and to versions; status `ok`, `failed`, `rolled_back` or `running`; the pre-update backup reference; reason 3 to 500 characters, audited `installer_run_record`). A successful upgrade moves the installed version to the new version; a successful rollback moves it back; a failed run moves nothing. Needs `admin.settings` edit (403 `action_forbidden`). Field errors (422 `validation_failed`).
+         */
+        post: operations["recordInstallerRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/license": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The license of this installation (0.15.9961)
+         * @description 0.15.9961. The license state (not activated, active, expired, revoked or superseded). Only the SHA-256 fingerprint of the key is ever stored or returned; the key itself never leaves the caller. Needs `admin.settings` view (403 `action_forbidden`).
+         */
+        get: operations["getSalesLicense"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/license/activate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Activate the license key (0.15.9961)
+         * @description 0.15.9961. Activates the license key of this installation (`license_activate`; key `SHAM-XXXX-XXXX-XXXX-XXXX`; the name of the customer; optional expiry; reason 3 to 500 characters, audited `license_activate`). The key is hashed (SHA-256) before it reaches the database; only the fingerprint is stored. An earlier active license is superseded. There is no subscription, no billing and no usage metering; the license does not limit projects, sites or users. Needs `admin.settings` edit (403 `action_forbidden`). Field errors (422 `validation_failed`).
+         */
+        post: operations["activateSalesLicense"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/license/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revoke the license (0.15.9961)
+         * @description 0.15.9961. Revokes the active license (`license_revoke`; reason 3 to 500 characters, audited `license_revoke`). The fingerprint stays recorded as revoked. Needs a fresh re-authentication (401 `step_up_required` otherwise) and `admin.settings` edit (403 `action_forbidden`).
+         */
+        post: operations["revokeSalesLicense"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The setup wizard state (0.15.9962)
+         * @description 0.15.9962. The six setup steps (domain, branding, identity, MFA, license, backup) and whether the wizard is complete. The wizard never asks for a project count: the system works with any number of projects, with no fixed limit. Needs `admin.settings` view (403 `action_forbidden`).
+         */
+        get: operations["getSalesSetup"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/setup/step": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record one setup step (0.15.9962)
+         * @description 0.15.9962. Records a setup step as `done`, `skipped` or `pending` (`setup_record_step`; the step; the choice made, for example the identity provider or the MFA mode; a detail; reason 3 to 500 characters, audited `setup_step_record`). Needs `admin.settings` edit (403 `action_forbidden`). Field errors (422 `validation_failed`).
+         */
+        post: operations["recordSalesSetupStep"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/setup/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Complete the setup wizard (0.15.9962)
+         * @description 0.15.9962. Completes the setup wizard (`setup_complete`; reason 3 to 500 characters, audited `setup_complete`). Refused 422 `validation_failed` `required_missing` while any required step (domain, branding, identity, MFA) is not done, naming the missing steps. Needs `admin.settings` edit (403 `action_forbidden`).
+         */
+        post: operations["completeSalesSetup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/backups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The backup and restore journal (0.15.9963)
+         * @description 0.15.9963. The backup runs, restore drills and restore requests recorded for this installation, and the last successful backup (the same System Log predicate as the backup page). Needs `admin.settings` view (403 `action_forbidden`).
+         */
+        get: operations["getSalesBackups"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/backups/record": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record a backup run (0.15.9963)
+         * @description 0.15.9963. Records a backup run (`backup_record_run`; kind `full` or `incremental`; the location; size in bytes; SHA-256 checksum; status `ok` or `failed`; reason 3 to 500 characters, audited `backup_run_record`). Needs `admin.settings` edit (403 `action_forbidden`). Field errors (422 `validation_failed`).
+         */
+        post: operations["recordSalesBackup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/backups/{id}/drill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record a restore drill (0.15.9963)
+         * @description 0.15.9963. Records a restore drill against a backup (`backup_record_drill`; the drill result; a note; reason 3 to 500 characters, audited `backup_drill_record`). A drill reads the backup back; it never touches live data. Needs `admin.settings` edit (403 `action_forbidden`). 404 `not_found` for an unknown backup; field errors (422 `validation_failed`).
+         */
+        post: operations["recordSalesBackupDrill"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/backups/{id}/restore-request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request a restore (0.15.9963)
+         * @description 0.15.9963. Requests a restore of a backup (`backup_request_restore`; reason 3 to 500 characters, audited `backup_restore_request`). Refused 422 `validation_failed` `no_fresh_backup` while `sales.backup.require_before_restore` is on and no successful backup exists within the last 24 hours. The restore itself runs from the server script. Needs a fresh re-authentication (401 `step_up_required` otherwise) and `admin.settings` edit (403 `action_forbidden`). 404 `not_found` for an unknown backup.
+         */
+        post: operations["requestSalesBackupRestore"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/audit/exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The sealed audit exports and seals (0.15.9964)
+         * @description 0.15.9964. The journal of sealed audit exports and seals for this installation, newest first. Needs `admin.settings` view (403 `action_forbidden`).
+         */
+        get: operations["listSalesAuditExports"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/audit/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export a sealed slice of the audit log (0.15.9964)
+         * @description 0.15.9964. Exports a sealed slice of the append-only audit log (`audit_log_export`; the range, at most 31 days; `json` or `csv`; reason 3 to 500 characters, audited `audit_log_export`). At most 5000 rows per export. Returns the rows with a SHA-256 checksum over the row range; the export's own audit row is written after the hash, so it is not part of the hashed range. Needs `admin.settings` edit (403 `action_forbidden`). Field errors (422 `validation_failed`).
+         */
+        post: operations["exportSalesAudit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/audit/exports/{id}/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Verify a sealed audit export (0.15.9964)
+         * @description 0.15.9964. Recomputes the SHA-256 checksum of a sealed audit export over its row range (`audit_log_export_verify`; reason 3 to 500 characters, audited `audit_log_export_verify`). A mismatch means the export no longer matches the log and must be investigated. Needs `admin.settings` edit (403 `action_forbidden`). 404 `not_found` for an unknown export.
+         */
+        post: operations["verifySalesAuditExport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/audit/seal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Seal the audit log since the previous seal (0.15.9964)
+         * @description 0.15.9964. Seals every audit row since the previous seal with a SHA-256 checksum (`audit_log_seal`; reason 3 to 500 characters, audited `audit_log_seal`). Runs every `sales.audit.seal_interval_hours` (default 24) once the schedule-job system is activated; until then it is run by hand from the page. Needs `admin.settings` edit (403 `action_forbidden`).
+         */
+        post: operations["sealSalesAudit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/support/sla": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The support SLA plans (0.15.9965)
+         * @description 0.15.9965. The two SLA plans (standard and premium) with response and resolution targets per severity, business hours and channels, and which plan is the default for new cases. Needs `admin.settings` view (403 `action_forbidden`).
+         */
+        get: operations["getSalesSla"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/support/sla/{plan}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan: "standard" | "premium";
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save one SLA plan (0.15.9965)
+         * @description 0.15.9965. Saves one SLA plan (`support_sla_save`; response and resolution hours per severity, 1 to 720; business hours; channels; whether it is the default; reason 3 to 500 characters, audited `support_sla_save`). Needs `admin.settings` edit (403 `action_forbidden`). Field errors (422 `validation_failed`).
+         */
+        put: operations["saveSalesSla"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/support/cases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The support cases (0.15.9965)
+         * @description 0.15.9965. The support cases of this installation, newest first. Needs `admin.settings` view (403 `action_forbidden`).
+         */
+        get: operations["listSalesCases"];
+        put?: never;
+        /**
+         * Open a support case (0.15.9965)
+         * @description 0.15.9965. Opens a support case (`support_case_open`; title; severity `critical`, `high`, `medium` or `low`; description; reason 3 to 500 characters, audited `support_case_open`). Response and resolution due times are computed from the default SLA plan. Needs `admin.settings` edit (403 `action_forbidden`). Field errors (422 `validation_failed`).
+         */
+        post: operations["openSalesCase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/support/cases/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Move a support case (0.15.9965)
+         * @description 0.15.9965. Moves a support case along the allowed path (`support_case_set_status`; open to in progress, waiting or closed; in progress to waiting, resolved or closed; waiting to in progress, resolved or closed; resolved to closed or back to in progress; closed is final; a note; reason 3 to 500 characters, audited `support_case_set_status`). Resolving stamps the resolution time and whether the resolution breached its due time. Needs `admin.settings` edit (403 `action_forbidden`). 404 `not_found` for an unknown case; field errors (422 `validation_failed`).
+         */
+        patch: operations["setSalesCaseStatus"];
+        trace?: never;
+    };
     "/pmo-integration/connectors": {
         parameters: {
             query?: never;
@@ -10557,6 +11114,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workflow/versions/{version}/milestone-weights": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Weight of every milestone of a workflow version (display only)
+         * @description Migration 10030 (M5-2). Per milestone: counts_in_weight, weight_value, weight_group and the sum of the weights of its counting tasks (task_weight_sum) with their count. Display only: no progress math reads it. Drafts included.
+         */
+        get: operations["getMilestoneWeights"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/workflow/versions/{version}/weight-totals": {
         parameters: {
             query?: never;
@@ -10630,6 +11207,26 @@ export interface paths {
          * @description Migration 0109 (admin_wf_task_weight). Needs weights.edit, a step-up and If-Match. A draft only; a group that does not total 100 is a warning in the draft and blocks publishing.
          */
         put: operations["putTaskWeight"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workflow/versions/{version}/milestones/{milestone}/weight": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Counts in weight, weight value and weight group of a milestone (draft, display only)
+         * @description Migration 10030 (admin_wf_milestone_weight). Needs weights.edit, a step-up and If-Match. A draft only. Display only: the weight never enters progress math and the publish gate reads task weights alone.
+         */
+        put: operations["putMilestoneWeight"];
         post?: never;
         delete?: never;
         options?: never;
@@ -25938,6 +26535,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/registers/corrective_work_orders/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Field work order summary (ISDP-02/03)
+         * @description Region-scoped live figures: open/closed, SLA breached, subcontractor, ESAR, budget/claimed/paid.
+         */
+        get: operations["workOrderSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/registers/corrective_work_orders/records/{id}/ai-draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Field work order AI/Ask draft (ISDP-02/03)
+         * @description Draft only under the caller own permission and scope, enabled by work_orders.ai_draft_enabled. AI never closes, verifies, accepts (ESAR), approves or pays.
+         */
+        post: operations["workOrderAiDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/registers/quality/initiation-ai-draft": {
         parameters: {
             query?: never;
@@ -32744,13 +33383,13 @@ export interface paths {
         };
         /**
          * List AI drafts for business cases, plans and documents (proposal only)
-         * @description List AI drafts for business cases, plans and documents (proposal only)
+         * @description Lists AI drafts for business cases, plans and documents. A draft is a proposal only and commits, sends and approves nothing.
          */
         get: operations["listPmoAiDrafts"];
         put?: never;
         /**
          * Create an AI draft (authorised context, place, values, attributes, relations, owner, dates, evidence, sources, diff; idempotent; no commitment, sending or approval)
-         * @description Create an AI draft (authorised context, place, values, attributes, relations, owner, dates, evidence, sources, diff; idempotent; no commitment, sending or approval)
+         * @description Creates an AI draft from authorised context only, naming its exact place, values, attributes, relations, owner, dates, evidence, sources and field-level diff. Creation is idempotent and commits, sends and approves nothing.
          */
         post: operations["createPmoAiDraft"];
         delete?: never;
@@ -32770,7 +33409,7 @@ export interface paths {
         put?: never;
         /**
          * Review, approve (never the creator), reject, apply after approval, or undo an AI draft
-         * @description Review, approve (never the creator), reject, apply after approval, or undo an AI draft
+         * @description Reviews, approves, rejects, applies after approval, or undoes an AI draft. The approver is never the creator.
          */
         post: operations["decidePmoAiDraft"];
         delete?: never;
@@ -32788,7 +33427,7 @@ export interface paths {
         };
         /**
          * PMO benefit dashboard (expected, realised and deviation per case and benefit)
-         * @description PMO benefit dashboard (expected, realised and deviation per case and benefit)
+         * @description Returns the PMO benefit dashboard with expected, realised and deviation per business case and benefit.
          */
         get: operations["pmoBenefitDashboard"];
         put?: never;
@@ -32831,12 +33470,12 @@ export interface paths {
         };
         /**
          * One business case with economics, leakage, PIR and completeness errors (11624)
-         * @description One business case with economics, leakage, PIR and completeness errors (11624)
+         * @description Returns one PMO business case with its benefits, economics and governance state.
          */
         get: operations["getPmoBusinessCase"];
         /**
          * Edit a draft or rejected business case (step-up, reason, If-Match, audited)
-         * @description Edit a draft or rejected business case (step-up, reason, If-Match, audited)
+         * @description Updates one PMO business case under optimistic concurrency, with the change assessed before it is stored.
          */
         put: operations["updatePmoBusinessCase"];
         post?: never;
@@ -36340,7 +36979,7 @@ export interface paths {
         };
         /**
          * PMO14 surface with stored settings, scope, grants and typed operations
-         * @description PMO14 surface with stored settings, scope, grants and typed operations
+         * @description Returns the PMO14 surface with stored settings, server-derived scope, grants and typed operations.
          */
         get: operations["getPmo14Surface"];
         put?: never;
@@ -36360,12 +36999,12 @@ export interface paths {
         };
         /**
          * Resolve stored hierarchical pmo14 settings
-         * @description Resolve stored hierarchical pmo14 settings
+         * @description Resolves the stored hierarchical PMO14 settings layers for the caller.
          */
         get: operations["getPmo14Settings"];
         /**
          * Save a pmo14 settings layer with reason
-         * @description Save a pmo14 settings layer with reason
+         * @description Saves one PMO14 settings layer with a recorded reason.
          */
         put: operations["savePmo14Settings"];
         post?: never;
@@ -36386,7 +37025,7 @@ export interface paths {
         put?: never;
         /**
          * Roll back a pmo14 settings layer
-         * @description Roll back a pmo14 settings layer
+         * @description Rolls back a PMO14 settings layer to a stored version.
          */
         post: operations["rollbackPmo14Settings"];
         delete?: never;
@@ -36404,7 +37043,7 @@ export interface paths {
         };
         /**
          * Export pmo14 settings
-         * @description Export pmo14 settings
+         * @description Exports the resolved PMO14 settings with their layers.
          */
         get: operations["exportPmo14Settings"];
         put?: never;
@@ -36424,13 +37063,13 @@ export interface paths {
         };
         /**
          * List scoped pmo14 records for an item
-         * @description List scoped pmo14 records for an item
+         * @description Lists scoped PMO14 records for an item, optionally filtered by kind and status.
          */
         get: operations["listPmo14Records"];
         put?: never;
         /**
          * Create a scoped pmo14 record with links
-         * @description Create a scoped pmo14 record with links
+         * @description Creates a scoped PMO14 record with typed links, events and audit.
          */
         post: operations["createPmo14Record"];
         delete?: never;
@@ -36450,7 +37089,7 @@ export interface paths {
         put?: never;
         /**
          * Transition a pmo14 record with reason
-         * @description Transition a pmo14 record with reason
+         * @description Transitions a PMO14 record to a new status with a recorded reason.
          */
         post: operations["transitionPmo14Record"];
         delete?: never;
@@ -36470,7 +37109,7 @@ export interface paths {
         put?: never;
         /**
          * Run the pmo14 background trigger tick
-         * @description Run the pmo14 background trigger tick
+         * @description Runs the PMO14 trigger tick; administrators or ai.edit holders only.
          */
         post: operations["tickPmo14"];
         delete?: never;
@@ -36490,7 +37129,7 @@ export interface paths {
         put?: never;
         /**
          * Run one typed pmo14 operation
-         * @description Run one typed pmo14 operation
+         * @description Runs one typed PMO14 operation over the stored settings; scope and permissions are server-derived.
          */
         post: operations["runPmo14Operation"];
         delete?: never;
@@ -38294,6 +38933,575 @@ export interface paths {
          */
         put: operations["savePmoFeaturesSettings"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/risks/plc/initiation-assessment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Initiation Risk/Issue/RAID assessment (INIT-04)
+         * @description Preview only under the caller risks view regions: plan completeness, RAID assumptions/constraints/external dependencies, role holders 318-320, PMO dashboard row and triggers. Writes nothing.
+         */
+        post: operations["assessInitiationRisk"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/risks/plc/initiation-ai-draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Governed initiation risk AI draft (INIT-AI)
+         * @description Draft only under the caller own permission, membership and region scope, enabled by the stored PLC AI switch. Sources and diff per field; review/approve roles named. AI never approves, submits, sends or activates.
+         */
+        post: operations["draftInitiationRiskAi"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/risks/plc/initiation-ai-drafts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List saved initiation risk AI drafts (12221) */
+        get: operations["listInitiationRiskDrafts"];
+        put?: never;
+        /**
+         * Save a governed initiation risk AI draft (INIT-AI, 12221)
+         * @description Builds the draft under the caller own permission and scope and the stored initiation settings, then persists it in the one initiation draft store. Idempotent on the draft key. A draft is never official; AI never approves, submits, sends, commits or activates.
+         */
+        post: operations["createInitiationRiskDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/risks/plc/initiation-ai-drafts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One saved initiation risk AI draft (12221) */
+        get: operations["getInitiationRiskDraft"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/risks/plc/initiation-ai-drafts/{id}/transition": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Review, approve, reject or undo an initiation risk AI draft (12221)
+         * @description Human decision door with current-permission re-check in SQL: submit_review needs edit, approve/reject/undo need approve; the approver differs from the proposer; a stale base version refuses approval; undo returns the revert patch. Every move is audited and the proposer is notified in-app on a decision.
+         */
+        post: operations["transitionInitiationRiskDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/risks/plc/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Project role matrix and authority verdict (318-320)
+         * @description Users Admin, Board, Executive/Sponsor, PMO Controlling above PM without overriding Sponsor/Board/Assurance/Acceptance, Senior User benefits/acceptance, Senior Supplier feasibility/resources/quality, independent Assurance, engineers, Quality, Finance, Acceptance, Operations, Contractor.
+         */
+        post: operations["initiationRiskRoles"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/risks/plc/gate-assessment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * PLC gate risk assessment preview
+         * @description Preview only; writes nothing.
+         */
+        post: operations["plcGateAssessment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/risks/plc/realise-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * PLC realised-risk issue preview
+         * @description Preview only; writes nothing.
+         */
+        post: operations["plcRealisePreview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/risks/plc/close-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * PLC issue closure-by-verification preview
+         * @description Preview only; writes nothing.
+         */
+        post: operations["plcClosePreview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/risks/plc/ai-proposal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * PLC AI/Ask draft proposal
+         * @description Draft only; writes nothing.
+         */
+        post: operations["plcAiProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/risks/plc/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stored PLC risk door settings, including initiation (9924)
+         * @description The stored pmo.risk.plc document: the nine door switches plus the initiation object, with the settings version and last update time.
+         */
+        get: operations["getPmoRiskPlcSettings"];
+        /**
+         * Save PLC risk door settings, including initiation (admin.settings, reason, audited)
+         * @description Admin save of the pmo.risk.plc document through admin_set_pmo_risk_plc_settings. Unknown or wrongly-typed keys refuse; a stale version refuses with 412; saving the current settings refuses with 422.
+         */
+        put: operations["savePmoRiskPlcSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/risks/plc/links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stored PLC risk links and current gate exceptions (9924)
+         * @description PLC risk links in the caller risks view regions, each with its project, PLC version, stage and WBS context and its Risks register binding visibility, plus the unexpired gate exceptions. A caller with no risks regions gets empty items and exceptions.
+         */
+        get: operations["listPmoRiskPlcLinks"];
+        put?: never;
+        /**
+         * Save a PLC risk link (risks edit, reason, audited)
+         * @description Creates a PLC risk link, or updates an open one when expected_row_version matches its current row_version. The project, PLC version, stage and WBS context of an existing link never moves; a realised or closed link is not rewritten.
+         */
+        post: operations["savePmoRiskPlcLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/risks/plc/register-bind": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bind a PLC risk link to its Risks register record (risks edit, reason, audited)
+         * @description Binds one open PLC risk link to the current, not voided Risks register record inside the caller current risks regions. Binding the same record again is an idempotent no-op (already_bound true); a different record, a superseded or out-of-region record, or a probability/impact disagreement refuses with no write.
+         */
+        post: operations["bindPmoRiskPlcLinkToRegister"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/risks/plc/realise": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Realise a PLC risk into its issue (risks edit, reason, audited)
+         * @description Marks the PLC risk realised and records its issue, owner, due date, realisation date and occurrence evidence. Realising again with the same issue_id is an idempotent no-op (already_realised true) under the same idempotency_key; a second issue or a closed risk refuses.
+         */
+        post: operations["realisePmoRiskPlcLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/risks/plc/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close a realised PLC risk issue by verification (risks edit, reason, audited)
+         * @description Closure by verification only: the issue is resolved first, the verifier differs from the resolver, verification evidence is required, verification never predates resolution, and a still-critical residual risk refuses and stays visible.
+         */
+        post: operations["closePmoRiskPlcLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/risks/plc/exceptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save a PLC gate exception (risks edit, reason, audited)
+         * @description Records one gate exception for a PLC risk link. No exception for safety or technical acceptance, ever; an expired exception refuses.
+         */
+        post: operations["savePmoRiskPlcException"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/risks/appetite/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Risk appetite settings */
+        get: operations["pmoRiskAppetiteSettings"];
+        /** Save risk appetite settings (audited) */
+        put: operations["pmoRiskAppetiteSettingsSave"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/risks/appetite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Risk appetite and reserves */
+        get: operations["pmoRiskAppetite"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/risk-appetite/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Save appetite, reserve or a reserve draw (audited) */
+        post: operations["pmoRiskAppetiteSave"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/risks/appetite/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Check exposure against appetite and reserve adequacy */
+        get: operations["pmoRiskAppetiteCheck"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/risks/aggregation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Portfolio roll-up of the Risks register */
+        get: operations["getPmoRiskAggregation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/risks/exposure-trend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Weekly exposure trend from snapshots plus the live reading */
+        get: operations["getPmoRiskExposureTrend"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/risks/exposure-snapshots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Freeze today's exposure as one snapshot row */
+        post: operations["capturePmoRiskExposureSnapshot"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/risks/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Effective pmo.risk settings plus the PMO type */
+        get: operations["getPmoRiskSettings"];
+        /** Save the pmo.risk settings (admin.settings, reason, audited) */
+        put: operations["savePmoRiskSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/risks/{risk_id}/responses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Responses of one risk, newest first */
+        get: operations["listPmoRiskResponses"];
+        put?: never;
+        /** Create one response to a risk */
+        post: operations["createPmoRiskResponse"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/risk-responses/{response_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update one response (If-Match via row_version in the body) */
+        patch: operations["updatePmoRiskResponse"];
+        trace?: never;
+    };
+    "/settings/pmo-predictive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Predictive and control tower settings (11721) */
+        get: operations["getPmoPredictiveSettings"];
+        /** Save predictive settings */
+        put: operations["setPmoPredictiveSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/risks/predictive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Predictive early warning and explainable health */
+        get: operations["getPmoPredictive"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/control-tower": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Control tower exceptions with SLA state */
+        get: operations["listPmoControlTower"];
+        put?: never;
+        /** Save a control tower exception */
+        post: operations["savePmoControlTowerException"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/control-tower/{id}/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Acknowledge, escalate or resolve an exception */
+        post: operations["actPmoControlTowerException"];
         delete?: never;
         options?: never;
         head?: never;
@@ -41822,7 +43030,7 @@ export interface components {
             conflicts?: components["schemas"]["ScopeConflict"][];
         };
         /** @enum {string} */
-        ErrorCode: "validation_failed" | "legal_hold" | "restricted_document" | "gone" | "conflict" | "unauthenticated" | "mfa_required" | "step_up_required" | "pending_assignment" | "module_forbidden" | "action_forbidden" | "field_read_only" | "not_eligible_holder" | "self_beneficiary" | "delegate_forbidden" | "guest_read_only" | "last_admin" | "not_found" | "already_claimed" | "already_assigned" | "invalid_transition" | "note_required" | "mandatory_slots_missing" | "mandatory_fields_missing" | "open_snags" | "empty_cell" | "override_not_revertible" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "migration_not_revertible" | "precondition_failed" | "precondition_required" | "file_too_large" | "file_rejected" | "template_rejected" | "duplicate" | "rate_limited" | "account_locked" | "freeze_active" | "plan_locked" | "insufficient_stock" | "item_in_use" | "role_in_use" | "export_expired" | "confirmation_mismatch" | "invalid_credentials" | "invalid_code" | "invalid_enrol_code" | "enrol_code_expired" | "password_change_required" | "weak_password" | "internal_error" | "team_scope_mismatch" | "two_factor_enforced" | "scope_scenario_conflict" | "too_many_rows" | "integrity_too_large" | "mail_not_configured" | "self_approval_forbidden" | "document_rule_pending" | "file_pending_scan" | "list_not_configured" | "list_parent_mismatch" | "email_not_verified" | "batch_processing" | "vehicle_already_reserved" | "procurement_pending" | "permit_missing" | "upload_processing" | "invitation_invalid" | "system_field" | "conversion_unconfirmed" | "column_in_use" | "input_already_mapped" | "field_already_mapped" | "single_admin" | "backup_missing" | "request_expired" | "reset_running" | "plan_incomplete" | "archive_required" | "archive_expired" | "email_in_disabled" | "email_in_unauthorized" | "email_in_sender_blocked" | "email_in_auth_failed" | "cooloff_active" | "storage_not_supported" | "quarantine_unavailable" | "maintenance" | "sign_in_paused" | "scope_changed" | "thumbnail_unsupported" | "thumbnails_unavailable" | "ask_model_unavailable" | "service_unavailable" | "mail_off";
+        ErrorCode: "validation_failed" | "legal_hold" | "restricted_document" | "gone" | "conflict" | "unauthenticated" | "mfa_required" | "step_up_required" | "pending_assignment" | "module_forbidden" | "action_forbidden" | "field_read_only" | "not_eligible_holder" | "self_beneficiary" | "delegate_forbidden" | "guest_read_only" | "last_admin" | "not_found" | "already_claimed" | "already_assigned" | "invalid_transition" | "note_required" | "mandatory_slots_missing" | "mandatory_fields_missing" | "open_snags" | "empty_cell" | "override_not_revertible" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "migration_not_revertible" | "precondition_failed" | "precondition_required" | "file_too_large" | "file_rejected" | "template_rejected" | "duplicate" | "rate_limited" | "account_locked" | "freeze_active" | "plan_locked" | "insufficient_stock" | "item_in_use" | "role_in_use" | "export_expired" | "confirmation_mismatch" | "invalid_credentials" | "invalid_code" | "invalid_enrol_code" | "enrol_code_expired" | "password_change_required" | "weak_password" | "internal_error" | "team_scope_mismatch" | "two_factor_enforced" | "scope_scenario_conflict" | "too_many_rows" | "integrity_too_large" | "mail_not_configured" | "self_approval_forbidden" | "document_rule_pending" | "file_pending_scan" | "list_not_configured" | "list_parent_mismatch" | "email_not_verified" | "batch_processing" | "vehicle_already_reserved" | "procurement_pending" | "permit_missing" | "upload_processing" | "invitation_invalid" | "system_field" | "conversion_unconfirmed" | "column_in_use" | "input_already_mapped" | "field_already_mapped" | "single_admin" | "backup_missing" | "request_expired" | "reset_running" | "plan_incomplete" | "archive_required" | "archive_expired" | "email_in_disabled" | "email_in_unauthorized" | "email_in_sender_blocked" | "email_in_auth_failed" | "cooloff_active" | "storage_not_supported" | "quarantine_unavailable" | "maintenance" | "sign_in_paused" | "scope_changed" | "thumbnail_unsupported" | "thumbnails_unavailable" | "ask_model_unavailable" | "service_unavailable" | "mail_off" | "license_module_not_licensed";
         PageEnvelope: {
             items: unknown[];
             page: components["schemas"]["PageInfo"];
@@ -42159,7 +43367,7 @@ export interface components {
          * @description Part key. Every register key used by `/registers` (including `dismantle`), plus the four non-register parts.
          * @enum {string}
          */
-        ExportPartKey: "procurement" | "contractors" | "gecol" | "hlc" | "permits_hse" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "dismantle" | "car_dispatcher" | "financial_advances" | "incidents" | "lessons_learned" | "invoices" | "deliverables" | "tools_equipment" | "sms_connectors" | "calendar_connectors" | "site_daily_reports" | "contract_boq" | "acceptance_tests" | "warranty_dlp" | "tenders" | "sites" | "milestones" | "tasks" | "project_status" | "rf_design" | "acquisition";
+        ExportPartKey: "procurement" | "contractors" | "gecol" | "hlc" | "permits_hse" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "dismantle" | "car_dispatcher" | "financial_advances" | "incidents" | "lessons_learned" | "invoices" | "deliverables" | "tools_equipment" | "sms_connectors" | "calendar_connectors" | "site_daily_reports" | "contract_boq" | "acceptance_tests" | "warranty_dlp" | "tenders" | "corrective_work_orders" | "sites" | "milestones" | "tasks" | "project_status" | "rf_design" | "acquisition";
         ExportPart: {
             key: components["schemas"]["ExportPartKey"];
             label_en: string;
@@ -44997,6 +46205,11 @@ export interface components {
             /** @enum {string} */
             formula_kind: "master" | "generic";
             counts_in_project_status: boolean;
+            counts_in_weight?: boolean;
+            weight_value?: number;
+            weight_group?: string | null;
+            task_weight_sum?: number;
+            task_weight_tasks?: number;
             is_active?: boolean;
             master_export_column?: string | null;
             custom?: components["schemas"]["CustomValues"];
@@ -51354,7 +52567,7 @@ export interface components {
             };
         };
         /** @enum {string} */
-        RegisterKey: "procurement" | "contractors" | "gecol" | "hlc" | "permits_hse" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "dismantle" | "car_dispatcher" | "financial_advances" | "incidents" | "lessons_learned" | "invoices" | "deliverables" | "tools_equipment" | "sms_connectors" | "calendar_connectors" | "site_daily_reports" | "contract_boq" | "acceptance_tests" | "warranty_dlp" | "tenders";
+        RegisterKey: "procurement" | "contractors" | "gecol" | "hlc" | "permits_hse" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "dismantle" | "car_dispatcher" | "financial_advances" | "incidents" | "lessons_learned" | "invoices" | "deliverables" | "tools_equipment" | "sms_connectors" | "calendar_connectors" | "site_daily_reports" | "contract_boq" | "acceptance_tests" | "warranty_dlp" | "tenders" | "corrective_work_orders";
         RegisterField: {
             code: string;
             label_en: string;
@@ -63979,6 +65192,453 @@ export interface components {
              */
             mode: "text" | "html";
         };
+        PmoRiskTopRisk: {
+            /** Format: uuid */
+            entity_id: string;
+            /** Format: uuid */
+            record_id?: string | null;
+            risk_id: string;
+            statement?: string | null;
+            score: number | null;
+            /** @enum {string|null} */
+            band: "low" | "medium" | "high" | "critical" | null;
+            status: string;
+            site_ids?: string[];
+        };
+        PmoRiskBandCounts: {
+            low: number;
+            medium: number;
+            high: number;
+            critical: number;
+            unrated: number;
+        };
+        PmoRiskSiteRow: {
+            /** Format: uuid */
+            site_id: string;
+            site_code: string;
+            risk_total: number;
+            open_total: number;
+            total_exposure: number;
+            by_band: components["schemas"]["PmoRiskBandCounts"];
+            top_risks?: components["schemas"]["PmoRiskTopRisk"][];
+        };
+        PmoRiskAggregation: {
+            available: boolean;
+            /** Format: date */
+            as_of: string;
+            scope?: {
+                /** Format: uuid */
+                portfolio_id?: string | null;
+                /** Format: uuid */
+                site_id?: string | null;
+            };
+            portfolio_membership_applied?: boolean;
+            /** @description Read-only PMO type from #3865; null until it merges. */
+            pmo_type?: string | null;
+            portfolio: {
+                risk_total: number;
+                open_total: number;
+                unassigned_total: number;
+                total_exposure: number;
+                by_band: components["schemas"]["PmoRiskBandCounts"];
+                by_status: {
+                    status: string;
+                    count: number;
+                }[];
+            };
+            sites: components["schemas"]["PmoRiskSiteRow"][];
+            top_risks: components["schemas"]["PmoRiskTopRisk"][];
+            responses: {
+                open_total: number;
+                overdue_total: number;
+                by_strategy: {
+                    /** @enum {string} */
+                    strategy: "avoid" | "mitigate" | "transfer" | "accept" | "escalate";
+                    count: number;
+                }[];
+                by_status: {
+                    /** @enum {string} */
+                    status: "planned" | "in_progress" | "done" | "cancelled";
+                    count: number;
+                }[];
+            };
+        };
+        PmoRiskExposureTrend: {
+            available: boolean;
+            /** Format: date */
+            as_of: string;
+            weeks: number;
+            scope?: {
+                /** Format: uuid */
+                portfolio_id?: string | null;
+                /** Format: uuid */
+                site_id?: string | null;
+            };
+            live: {
+                total_exposure: number;
+                risk_total: number;
+                open_total: number;
+            };
+            items: {
+                /** Format: date */
+                week_start: string;
+                /** Format: date */
+                week_end: string;
+                exposure: number | null;
+                risk_count?: number | null;
+                open_count?: number | null;
+                critical?: number | null;
+                high?: number | null;
+                medium?: number | null;
+                low?: number | null;
+                /** Format: date */
+                snapshot_date?: string | null;
+            }[];
+        };
+        PmoRiskResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            risk_entity_id: string;
+            /** @enum {string} */
+            strategy: "avoid" | "mitigate" | "transfer" | "accept" | "escalate";
+            /** @enum {string} */
+            status: "planned" | "in_progress" | "done" | "cancelled";
+            owner?: string | null;
+            /** Format: date */
+            due_date?: string | null;
+            notes?: string | null;
+            /** Format: uuid */
+            portfolio_id?: string | null;
+            /** Format: uuid */
+            site_id?: string | null;
+            site_code?: string | null;
+            overdue?: boolean;
+            /** Format: uuid */
+            created_by?: string | null;
+            /** Format: date-time */
+            created_at?: string;
+            /** Format: date-time */
+            updated_at?: string;
+            /** Format: date-time */
+            completed_at?: string | null;
+            row_version: number;
+        };
+        PmoRiskResponses: {
+            /** Format: uuid */
+            risk_id: string;
+            items: components["schemas"]["PmoRiskResponse"][];
+        };
+        PmoRiskResponseCreate: {
+            /** @enum {string} */
+            strategy: "avoid" | "mitigate" | "transfer" | "accept" | "escalate";
+            /** @enum {string} */
+            status?: "planned" | "in_progress" | "done" | "cancelled";
+            owner?: string | null;
+            /** Format: date */
+            due_date?: string | null;
+            notes?: string | null;
+            /** Format: uuid */
+            portfolio_id?: string | null;
+            /** Format: uuid */
+            site_id?: string | null;
+        };
+        PmoRiskResponsePatch: {
+            /** @enum {string} */
+            strategy?: "avoid" | "mitigate" | "transfer" | "accept" | "escalate";
+            /** @enum {string} */
+            status?: "planned" | "in_progress" | "done" | "cancelled";
+            owner?: string | null;
+            /** Format: date */
+            due_date?: string | null;
+            notes?: string | null;
+            /** @description Mandatory If-Match: the row_version last read; missing or stale refuses. */
+            row_version: number;
+        };
+        PmoRiskExposureSnapshot: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date */
+            snapshot_date: string;
+            /** @enum {string} */
+            scope: "portfolio" | "site";
+            /** Format: uuid */
+            site_id?: string | null;
+            /** Format: uuid */
+            portfolio_id?: string | null;
+            risk_total: number;
+            open_total: number;
+            total_exposure: number;
+            critical?: number;
+            high?: number;
+            medium?: number;
+            low?: number;
+            top_risks?: components["schemas"]["PmoRiskTopRisk"][];
+            /** Format: date-time */
+            captured_at?: string;
+        };
+        PmoRiskExposureCapture: {
+            /** @enum {string} */
+            scope: "portfolio" | "site";
+            /** Format: uuid */
+            site_id?: string | null;
+            /** Format: uuid */
+            portfolio_id?: string | null;
+        };
+        PmoRiskPlcInitiationSettings: {
+            enabled: boolean;
+            plan_required: boolean;
+            min_top_risks: number;
+            require_within_appetite: boolean;
+            require_response_for_high: boolean;
+            review_cadence_days: number;
+            ai_draft_enabled: boolean;
+            notify_on_blocked: boolean;
+        };
+        /** @description Initiation settings patch; missing keys keep their effective values, numbers are truncated and clamped to the stored ranges on save. */
+        PmoRiskPlcInitiationSettingsSave: {
+            enabled?: boolean;
+            plan_required?: boolean;
+            min_top_risks?: number;
+            require_within_appetite?: boolean;
+            require_response_for_high?: boolean;
+            review_cadence_days?: number;
+            ai_draft_enabled?: boolean;
+            notify_on_blocked?: boolean;
+        };
+        PmoRiskPlcSettings: {
+            gate_assessment_enabled: boolean;
+            realise_preview_enabled: boolean;
+            close_preview_enabled: boolean;
+            ai_proposal_enabled: boolean;
+            external_read_enabled: boolean;
+            export_enabled: boolean;
+            sensitive_export_enabled: boolean;
+            mobile_draft_enabled: boolean;
+            notification_emit_enabled: boolean;
+            initiation: components["schemas"]["PmoRiskPlcInitiationSettings"];
+        };
+        PmoRiskPlcSettingsSave: {
+            /** @description Door-switch and initiation patch; missing keys keep their effective values, unknown or wrongly-typed keys refuse. */
+            settings: {
+                gate_assessment_enabled?: boolean;
+                realise_preview_enabled?: boolean;
+                close_preview_enabled?: boolean;
+                ai_proposal_enabled?: boolean;
+                external_read_enabled?: boolean;
+                export_enabled?: boolean;
+                sensitive_export_enabled?: boolean;
+                mobile_draft_enabled?: boolean;
+                notification_emit_enabled?: boolean;
+                initiation?: components["schemas"]["PmoRiskPlcInitiationSettingsSave"];
+            };
+            reason: string;
+            /** @description Mandatory If-Match: the settings version last read; missing or stale refuses. */
+            version: number;
+        };
+        PmoRiskPlcSettingsState: {
+            settings: components["schemas"]["PmoRiskPlcSettings"];
+            /** @description The settings etag; send it back as version on save. */
+            version: number;
+            /** Format: date-time */
+            updated_at: string | null;
+        };
+        PmoRiskPlcLink: {
+            risk_id: string;
+            title: string;
+            project_id: string;
+            plc_version_id: string;
+            stage_id: string;
+            wbs_package_id: string | null;
+            probability: number;
+            impact: number;
+            score: number;
+            /** @enum {string} */
+            band: "low" | "medium" | "high" | "critical";
+            /** @enum {string} */
+            status: "open" | "realised" | "closed";
+            owner_id: string;
+            row_version: number;
+            content_version: number;
+            realised_issue_id: string | null;
+            /** @enum {string|null} */
+            issue_status: "open" | "resolved" | "closed" | null;
+            issue_owner_id: string | null;
+            /** Format: date */
+            issue_due_date: string | null;
+            /** Format: date */
+            realised_at: string | null;
+            /** @enum {string|null} */
+            residual_band: "low" | "medium" | "high" | "critical" | null;
+            /** Format: uuid */
+            register_entity_id: string | null;
+            /** Format: uuid */
+            register_record_id: string | null;
+            /** @description The region the link is stamped with; reads and writes are region-scoped. */
+            region_id?: number | null;
+            register_bound: boolean;
+            /** Format: date-time */
+            register_bound_at: string | null;
+            /** @enum {boolean} */
+            residual_visible: true;
+            /** @enum {boolean} */
+            context_visible: true;
+        };
+        PmoRiskPlcLinkListItem: components["schemas"]["PmoRiskPlcLink"] & {
+            /** @description Whether the bound Risks register record is current and inside the caller risks regions; the register fields below are present only when true. */
+            register_visible: boolean;
+            register_code?: string;
+            register_status?: string;
+            register_score?: number | null;
+            /** @enum {string|null} */
+            register_band?: "low" | "medium" | "high" | "critical" | null;
+            /** Format: uuid */
+            register_current_record_id?: string;
+            register_version_current?: boolean;
+            register_site_ids?: string[];
+        };
+        PmoRiskPlcException: {
+            /** Format: uuid */
+            id: string;
+            risk_id: string;
+            reason: string;
+            scope: string;
+            owner_id: string;
+            /** Format: date */
+            expires_at: string;
+            /** @enum {string} */
+            category: "schedule" | "cost" | "scope" | "quality";
+        };
+        PmoRiskPlcLinks: {
+            items: components["schemas"]["PmoRiskPlcLinkListItem"][];
+            exceptions: components["schemas"]["PmoRiskPlcException"][];
+        };
+        PmoRiskPlcLinkSave: {
+            record: {
+                risk_id: string;
+                title: string;
+                project_id: string;
+                plc_version_id: string;
+                stage_id: string;
+                wbs_package_id?: string | null;
+                probability: number;
+                impact: number;
+                owner_id: string;
+                /** @description Region stamp for a new link; required when the caller edits in several regions and the project site does not name one. */
+                region_id?: number;
+                /** @description Required when updating an existing link; must match its current row_version. */
+                expected_row_version?: number;
+            };
+            reason: string;
+        };
+        PmoRiskPlcRegisterBind: {
+            record: {
+                risk_id: string;
+                /** Format: uuid */
+                register_record_id: string;
+                /** @description Must match the link current row_version, unless the same record is already bound. */
+                expected_row_version: number;
+            };
+            reason: string;
+        };
+        PmoRiskPlcRegisterBindResult: components["schemas"]["PmoRiskPlcLink"] & {
+            already_bound: boolean;
+        };
+        PmoRiskPlcRealise: {
+            record: {
+                risk_id: string;
+                issue_id: string;
+                owner_id: string;
+                /**
+                 * Format: date
+                 * @description On or after realised_at.
+                 */
+                due_date: string;
+                /** Format: date */
+                realised_at: string;
+                evidence_ref: string;
+                /** @description Must match the link current row_version, unless the same issue is already realised. */
+                expected_row_version: number;
+            };
+            reason: string;
+        };
+        PmoRiskPlcRealiseResult: components["schemas"]["PmoRiskPlcLink"] & {
+            idempotency_key: string;
+            already_realised: boolean;
+        };
+        PmoRiskPlcClose: {
+            record: {
+                risk_id: string;
+                /**
+                 * @description The issue resolution state when it is not already stored as resolved; closure refuses unless resolved.
+                 * @enum {string}
+                 */
+                issue_status?: "open" | "resolved" | "closed";
+                resolved_by: string;
+                /** Format: date */
+                resolved_at: string;
+                /** @description Differs from resolved_by. */
+                verified_by: string;
+                /**
+                 * Format: date
+                 * @description Never before resolved_at.
+                 */
+                verified_at: string;
+                verification_evidence_ref: string;
+                residual_probability: number;
+                residual_impact: number;
+                /** @description Must match the link current row_version. */
+                expected_row_version: number;
+            };
+            reason: string;
+        };
+        PmoRiskPlcExceptionSave: {
+            record: {
+                risk_id: string;
+                reason: string;
+                scope: string;
+                owner_id: string;
+                /**
+                 * Format: date
+                 * @description Not before today; an expired exception blocks again.
+                 */
+                expires_at: string;
+                /**
+                 * @description Safety and technical acceptance are never excepted.
+                 * @enum {string}
+                 */
+                category: "schedule" | "cost" | "scope" | "quality";
+            };
+            reason: string;
+        };
+        PmoRiskPlcExceptionSaveResult: {
+            /** Format: uuid */
+            id: string;
+            risk_id: string;
+            /** Format: date */
+            expires_at: string;
+        };
+        PmoRiskSettings: {
+            trend_weeks: number;
+            snapshot_weekday: number;
+            top_risks: number;
+            include_closed: boolean;
+            /** @description Read-only PMO type from #3865; null until it merges. */
+            pmo_type: string | null;
+            /** @description If-Match version (settings_etag) of the stored pmo.risk row. */
+            version: number;
+        };
+        PmoRiskSettingsSave: {
+            settings: {
+                trend_weeks?: number;
+                snapshot_weekday?: number;
+                top_risks?: number;
+                include_closed?: boolean;
+            };
+            reason: string;
+            /** @description Mandatory If-Match version read from GET /pmo/risks/settings; a stale version is 412. */
+            version: number;
+        };
         IntegrationLinkHealthRun: {
             /** Format: uuid */
             id: string;
@@ -64042,6 +65702,617 @@ export interface components {
         IntegrationHealthOverview: {
             links: components["schemas"]["IntegrationLinkHealth"][];
             expiring: components["schemas"]["IntegrationCredentialsExpiring"];
+        };
+        SalesReadinessStatus: {
+            installation: {
+                installed_version: string;
+                installed_at: string;
+                runs: number;
+                last_run: {
+                    kind: string;
+                    from_version: string;
+                    to_version: string;
+                    status: string;
+                    backup_ref: string | null;
+                    recorded_at: string;
+                } | null;
+                upgrade_script: string;
+                rollback_script: string;
+                pre_update_backup_script: string;
+            };
+            license: components["schemas"]["SalesReadinessLicense"];
+            setup: components["schemas"]["SalesReadinessSetup"];
+            backups: {
+                last_success: {
+                    at: string;
+                    mode: string;
+                    type: string;
+                } | null;
+                runs: number;
+                restores: number;
+                drills: number;
+                retention_days: number;
+                require_before_restore: boolean;
+            };
+            audit: {
+                exports: number;
+                seals: number;
+                last_seal_at: string | null;
+            };
+            support: {
+                /** @enum {string} */
+                default_plan: "standard" | "premium";
+                open_cases: number;
+                breached_cases: number;
+            };
+            sales_settings: {
+                version: number;
+                items: {
+                    key: string;
+                    value: unknown;
+                }[];
+            };
+        };
+        SalesReadinessInstallerRun: {
+            id: string;
+            /** @enum {string} */
+            kind: "upgrade" | "rollback";
+            from_version: string;
+            to_version: string;
+            /** @enum {string} */
+            status: "ok" | "failed" | "rolled_back";
+            backup_ref: string | null;
+            reason: string;
+            recorded_at: string;
+            recorded_by: string | null;
+        };
+        SalesReadinessRecordRunInput: {
+            /** @enum {string} */
+            kind: "upgrade" | "rollback";
+            from_version: string;
+            to_version: string;
+            /** @enum {string} */
+            status: "ok" | "failed" | "rolled_back";
+            backup_ref?: string;
+            reason: string;
+        };
+        /** @description 0.15.9960. A reason only (3 to 500 characters). */
+        SalesReadinessReasonInput: components["schemas"]["WithReason"];
+        SalesReadinessLicense: {
+            activated: boolean;
+            /** @enum {string} */
+            status: "not_activated" | "active" | "expired" | "revoked" | "superseded";
+            issued_to: string | null;
+            expires_at: string | null;
+            activated_at: string | null;
+            fingerprint_prefix: string | null;
+            expiry_reminder_days: number;
+        };
+        SalesReadinessActivateLicenseInput: {
+            key: string;
+            issued_to: string;
+            expires_at?: string | null;
+            reason: string;
+        };
+        SalesReadinessSetup: {
+            steps: {
+                step: string;
+                /** @enum {string} */
+                status: "pending" | "done" | "skipped";
+                choice: string | null;
+                detail: string | null;
+                updated_at: string;
+            }[];
+            completed_at: string | null;
+            required_done: boolean;
+            required_steps: string[];
+            consumed_settings?: {
+                [key: string]: unknown;
+            };
+            project_limit: null;
+        };
+        SalesReadinessSetupStep: {
+            step: string;
+            /** @enum {string} */
+            status: "pending" | "done" | "skipped";
+            choice: string | null;
+            detail: string | null;
+            updated_at: string;
+            updated_by: string | null;
+        };
+        SalesReadinessSetupStepInput: {
+            /** @enum {string} */
+            step: "domain" | "branding" | "identity" | "mfa" | "license" | "backup";
+            /** @enum {string} */
+            status: "pending" | "done" | "skipped";
+            choice?: string;
+            detail?: string;
+            reason: string;
+        };
+        SalesReadinessBackups: {
+            status: {
+                last_success: {
+                    at: string;
+                    mode: string;
+                    type: string;
+                } | null;
+                runs: number;
+                restores: number;
+                drills: number;
+                retention_days: number;
+                require_before_restore: boolean;
+            };
+            runs: components["schemas"]["SalesReadinessBackup"][];
+            restores: components["schemas"]["SalesReadinessRestore"][];
+        };
+        SalesReadinessBackup: {
+            id: string;
+            /** @enum {string} */
+            kind: "full" | "incremental";
+            location: string;
+            size_bytes: number | null;
+            checksum: string | null;
+            /** @enum {string} */
+            status: "ok" | "failed" | "running";
+            started_at: string;
+            finished_at: string | null;
+            recorded_at: string;
+            recorded_by: string | null;
+        };
+        SalesReadinessRecordBackupInput: {
+            /** @enum {string} */
+            kind: "full" | "incremental";
+            location: string;
+            size_bytes?: number | null;
+            checksum?: string | null;
+            /** @enum {string} */
+            status: "ok" | "failed" | "running";
+            reason: string;
+        };
+        SalesReadinessRestore: {
+            id: string;
+            backup_id: string;
+            /** @enum {string} */
+            kind: "drill" | "restore";
+            /** @enum {string} */
+            status: "requested" | "ok" | "failed";
+            requested_at: string;
+            finished_at: string | null;
+            note: string | null;
+            requested_by: string | null;
+        };
+        SalesReadinessRecordDrillInput: {
+            /** @enum {string} */
+            result: "ok" | "failed";
+            note?: string;
+            reason: string;
+        };
+        /** @description 0.15.9964. The sealed audit exports and seals of one installation. */
+        SalesReadinessAuditExports: {
+            exports: components["schemas"]["SalesReadinessAuditExport"][];
+            seals: components["schemas"]["SalesReadinessAuditSeal"][];
+        };
+        SalesReadinessAuditExport: {
+            id: string;
+            since: string;
+            until: string;
+            /** @enum {string} */
+            format: "json" | "csv";
+            first_id: number;
+            last_id: number;
+            row_count: number;
+            sha256: string;
+            exported_at: string;
+            exported_by: string | null;
+        };
+        SalesReadinessAuditExportResult: {
+            export_id: string;
+            since: string;
+            until: string;
+            /** @enum {string} */
+            format: "json" | "csv";
+            row_count: number;
+            sha256: string;
+            rows: {
+                id: number;
+                at: string;
+                actor_id: string | null;
+                action: string;
+                entity_type: string;
+                entity_id: string | null;
+                reason: string | null;
+                before: unknown;
+                after: unknown;
+            }[];
+        };
+        SalesReadinessAuditExportVerify: {
+            export_id: string;
+            matches: boolean;
+            stored_sha256: string;
+            recomputed_sha256: string;
+            stored_row_count: number;
+            row_count: number;
+        };
+        SalesReadinessAuditExportInput: {
+            since: string;
+            until: string;
+            /** @enum {string} */
+            format: "json" | "csv";
+            reason: string;
+        };
+        SalesReadinessAuditSeal: {
+            id: string;
+            sealed_from: string;
+            sealed_to: string;
+            first_id: number;
+            last_id: number;
+            row_count: number;
+            sha256: string;
+            sealed_at: string;
+            sealed_by: string | null;
+        };
+        SalesReadinessSla: {
+            /** @enum {string} */
+            default_plan: "standard" | "premium";
+            policies: components["schemas"]["SalesReadinessSlaPolicy"][];
+        };
+        SalesReadinessSlaHours: {
+            critical: number;
+            high: number;
+            medium: number;
+            low: number;
+        };
+        SalesReadinessSlaPolicy: {
+            /** @enum {string} */
+            plan: "standard" | "premium";
+            response_hours_critical: number;
+            response_hours_high: number;
+            response_hours_medium: number;
+            response_hours_low: number;
+            resolution_hours_critical: number;
+            resolution_hours_high: number;
+            resolution_hours_medium: number;
+            resolution_hours_low: number;
+            business_hours: string;
+            channels: ("in_app" | "email" | "phone")[];
+            updated_at: string;
+        };
+        SalesReadinessSaveSlaInput: {
+            response_hours: components["schemas"]["SalesReadinessSlaHours"];
+            resolution_hours: components["schemas"]["SalesReadinessSlaHours"];
+            business_hours: string;
+            channels: ("in_app" | "email" | "phone")[];
+            is_default?: boolean;
+            reason: string;
+        };
+        SalesReadinessCase: {
+            id: string;
+            title: string;
+            /** @enum {string} */
+            severity: "critical" | "high" | "medium" | "low";
+            /** @enum {string} */
+            status: "open" | "in_progress" | "waiting" | "resolved" | "closed";
+            description: string | null;
+            response_due_at: string;
+            resolution_due_at: string;
+            opened_at: string;
+            opened_by: string | null;
+            resolved_at: string | null;
+            breached: boolean;
+        };
+        SalesReadinessOpenCaseInput: {
+            title: string;
+            /** @enum {string} */
+            severity: "critical" | "high" | "medium" | "low";
+            description?: string;
+            reason: string;
+        };
+        SalesReadinessSetCaseStatusInput: {
+            /** @enum {string} */
+            status: "open" | "in_progress" | "waiting" | "resolved" | "closed";
+            note?: string;
+            reason: string;
+        };
+        SalesEntitlementsSettings: {
+            enabled: boolean;
+            enforce_seats: boolean;
+            enforce_modules: boolean;
+            grace_days: number;
+            offline_activation: boolean;
+            diagnostics_include: string[];
+            vendor_name: string;
+            vendor_support_email: string;
+            vendor_support_phone: string;
+            support_contract_ref: string;
+            support_contract_expires_at: string | null;
+            package_signing_key_fingerprint: string;
+            notify_license_expiry: boolean;
+            notify_support_contract_expiry: boolean;
+            notify_package: boolean;
+        };
+        /** @description 0.15.9966. Only enabled is required; omitted keys fall back to the defaults in admin_set_sales_entitlements_settings. */
+        SalesEntitlementsSettingsPatch: {
+            enabled: boolean;
+            enforce_seats?: boolean;
+            enforce_modules?: boolean;
+            grace_days?: number;
+            offline_activation?: boolean;
+            diagnostics_include?: string[];
+            vendor_name?: string;
+            vendor_support_email?: string;
+            vendor_support_phone?: string;
+            support_contract_ref?: string;
+            support_contract_expires_at?: string | null;
+            package_signing_key_fingerprint?: string;
+            notify_license_expiry?: boolean;
+            notify_support_contract_expiry?: boolean;
+            notify_package?: boolean;
+        };
+        SalesEntitlementsSettingsState: {
+            settings: components["schemas"]["SalesEntitlementsSettings"];
+            version: number;
+            updated_at: string | null;
+        };
+        SalesEntitlementsSettingsInput: {
+            settings: components["schemas"]["SalesEntitlementsSettingsPatch"];
+            reason: string;
+            version?: number;
+        };
+        SalesVendorSupportContract: {
+            id: string;
+            contract_ref: string;
+            vendor_name: string;
+            /** @enum {string} */
+            plan: "standard" | "premium";
+            support_email: string | null;
+            support_phone: string | null;
+            support_hours: string | null;
+            starts_at: string | null;
+            expires_at: string | null;
+            included_modules: string[];
+            /** @enum {string} */
+            status: "active" | "expired" | "terminated";
+            version: number;
+        };
+        SalesDiagnosticsPackage: {
+            id: string;
+            package_ref: string;
+            manifest_fingerprint: string;
+            includes: string[];
+            support_case_id: string | null;
+            created_by: string;
+            created_at: string;
+        };
+        SalesOfflinePackage: {
+            id: string;
+            package_ref: string;
+            /** @enum {string} */
+            kind: "install" | "upgrade" | "patch";
+            from_version: string | null;
+            to_version: string;
+            manifest_fingerprint: string;
+            signature_fingerprint: string | null;
+            signing_key_fingerprint: string | null;
+            compatibility: {
+                [key: string]: unknown;
+            };
+            /** @enum {string} */
+            status: "recorded" | "verified" | "applied" | "rejected" | "rolled_back";
+            verified_at: string | null;
+            applied_at: string | null;
+            created_at: string;
+            version: number;
+        };
+        SalesEntitlementsState: {
+            settings: components["schemas"]["SalesEntitlementsSettings"];
+            license: components["schemas"]["SalesReadinessLicense"];
+            edition: "standard" | "professional" | "enterprise" | null;
+            seat_limit: number | null;
+            seats_used: number;
+            seats_remaining: number | null;
+            seat_limit_exceeded: boolean;
+            enforce_seats: boolean;
+            modules: string[];
+            enforce_modules: boolean;
+            /** @enum {string} */
+            activation_mode: "online" | "offline";
+            offline_activation_enabled: boolean;
+            offline_request_fingerprint_prefix: string | null;
+            offline_response_fingerprint_prefix: string | null;
+            expires_at: string | null;
+            grace_days: number;
+            in_grace: boolean;
+            support_contracts: components["schemas"]["SalesVendorSupportContract"][];
+            diagnostics_packages: components["schemas"]["SalesDiagnosticsPackage"][];
+            offline_packages: components["schemas"]["SalesOfflinePackage"][];
+        };
+        SalesEntitlementsLicenseRecordInput: {
+            seat_limit?: number | null;
+            modules?: string[];
+            edition?: "standard" | "professional" | "enterprise" | null;
+            /** @enum {string} */
+            activation_mode?: "online" | "offline";
+            offline_request_fingerprint?: string | null;
+            offline_response_fingerprint?: string | null;
+            grace_days?: number;
+            expires_at?: string | null;
+        };
+        SalesEntitlementsSupportContractRecordInput: {
+            contract_ref: string;
+            vendor_name: string;
+            /** @enum {string} */
+            plan?: "standard" | "premium";
+            support_email?: string | null;
+            support_phone?: string | null;
+            support_hours?: string | null;
+            starts_at?: string | null;
+            expires_at?: string | null;
+            included_modules?: string[];
+            /** @enum {string} */
+            status?: "active" | "expired" | "terminated";
+        };
+        SalesEntitlementsDiagnosticsRecordInput: {
+            package_ref: string;
+            manifest?: {
+                [key: string]: unknown;
+            };
+            manifest_fingerprint: string;
+            includes?: string[];
+            support_case_id?: string | null;
+        };
+        SalesEntitlementsOfflinePackageRecordInput: {
+            package_ref: string;
+            /** @enum {string} */
+            kind: "install" | "upgrade" | "patch";
+            from_version?: string | null;
+            to_version: string;
+            manifest?: {
+                [key: string]: unknown;
+            };
+            manifest_fingerprint: string;
+            signature_fingerprint?: string | null;
+            signing_key_fingerprint?: string | null;
+            compatibility?: {
+                [key: string]: unknown;
+            };
+            /** @enum {string} */
+            status?: "recorded" | "verified" | "applied" | "rejected" | "rolled_back";
+        };
+        SalesEntitlementsSupportCaseVendorRecordInput: {
+            support_case_id: string;
+            vendor_ticket_ref?: string | null;
+            escalate?: boolean;
+        };
+        /** @description 0.15.9966. The record shape follows the {kind} path value. */
+        SalesEntitlementsSaveInput: {
+            record: components["schemas"]["SalesEntitlementsLicenseRecordInput"] | components["schemas"]["SalesEntitlementsSupportContractRecordInput"] | components["schemas"]["SalesEntitlementsDiagnosticsRecordInput"] | components["schemas"]["SalesEntitlementsOfflinePackageRecordInput"] | components["schemas"]["SalesEntitlementsSupportCaseVendorRecordInput"];
+            reason: string;
+        };
+        SalesEntitlementsSaveResult: {
+            id: string;
+            version: number;
+        };
+        SalesModuleAllowed: {
+            module: string;
+            licensed: boolean;
+            enforce_modules: boolean;
+            allowed: boolean;
+            reason: string | null;
+            license_status: string;
+            signed: boolean;
+        };
+        SalesUpdateTrustSettings: {
+            require_signed_updates: boolean;
+            trusted_key_fingerprint: string;
+            allow_downgrade: boolean;
+            notify_on_reject: boolean;
+            key_rotation_note: string;
+        };
+        SalesUpdateTrustSettingsState: {
+            settings: components["schemas"]["SalesUpdateTrustSettings"];
+            version: number;
+            updated_at: string | null;
+        };
+        SalesUpdateTrustSettingsInput: {
+            settings: components["schemas"]["SalesUpdateTrustSettings"];
+            reason: string;
+            version?: number;
+        };
+        SalesProtectionSettings: {
+            enabled: boolean;
+            require_signed_license: boolean;
+            enforce_seats: boolean;
+            enforce_modules: boolean;
+            enforce_expiry: boolean;
+            warn_days: number;
+            notify_on_reject: boolean;
+            notify_on_gate: boolean;
+            notify_on_import: boolean;
+            notify_license_expiry: boolean;
+            /** @enum {string} */
+            integrity_status: "unknown" | "ok" | "mismatch" | "not_configured";
+            integrity_detail: string;
+            integrity_checked_at: string | null;
+        };
+        SalesProtectionSettingsState: {
+            settings: components["schemas"]["SalesProtectionSettings"];
+            version: number;
+            updated_at: string | null;
+        };
+        SalesProtectionSettingsInput: {
+            settings: components["schemas"]["SalesProtectionSettings"];
+            reason: string;
+            version?: number;
+        };
+        SalesSignedLicenseState: {
+            /** @enum {string} */
+            status: "not_activated" | "active" | "expired" | "revoked" | "superseded" | "unsigned" | "in_grace";
+            signed: boolean;
+            license_id: string | null;
+            issued_to: string | null;
+            edition: "standard" | "professional" | "enterprise" | null;
+            seat_limit: number | null;
+            seats_used: number;
+            seats_remaining: number | null;
+            modules: string[];
+            expires_at: string | null;
+            grace_days: number;
+            grace_ends_at: string | null;
+            verified_at: string | null;
+            signing_key_fingerprint: string | null;
+            signature_fingerprint_prefix: string | null;
+            warnings: ("unsigned_license" | "in_grace" | "expiry_approaching" | "seats_near_limit")[];
+        };
+        SalesProtectionEvent: {
+            id: string;
+            /** @enum {string} */
+            kind: "license_imported" | "license_rejected" | "gate_refused" | "update_rejected" | "integrity_mismatch" | "integrity_checked" | "settings_changed";
+            detail: string;
+            fingerprint_prefix: string | null;
+            actor_id: string | null;
+            created_at: string;
+        };
+        SalesProtectionStatus: {
+            settings: components["schemas"]["SalesProtectionSettings"];
+            installed_version: string | null;
+            installed_at: string | null;
+            update_trust: components["schemas"]["SalesUpdateTrustSettings"];
+            vendor_key_installed: boolean;
+            vendor_key_fingerprint: string | null;
+            license: components["schemas"]["SalesSignedLicenseState"];
+            integrity: {
+                /** @enum {string} */
+                status: "unknown" | "ok" | "mismatch" | "not_configured";
+                detail: string;
+                checked_at: string | null;
+                /** @enum {string} */
+                source: "settings" | "manifest";
+            };
+            events: components["schemas"]["SalesProtectionEvent"][];
+        };
+        /** @description 0.15.9968. Extra signed keys are preserved: the signature covers the whole payload. */
+        SalesSignedLicensePayload: {
+            license_id: string;
+            issued_to: string;
+            edition?: "standard" | "professional" | "enterprise" | null;
+            seat_limit?: number | null;
+            modules?: string[];
+            issued_at?: string | null;
+            expires_at?: string | null;
+            grace_days?: number;
+            [key: string]: unknown;
+        };
+        SalesImportSignedLicenseInput: {
+            document: {
+                payload: components["schemas"]["SalesSignedLicensePayload"];
+                signature: string;
+                [key: string]: unknown;
+            };
+            reason: string;
+        };
+        SalesImportSignedLicenseResult: {
+            license: components["schemas"]["SalesSignedLicenseState"];
+            already_imported: boolean;
         };
         PmoFeaturesSettings: {
             version: number;
@@ -65782,6 +68053,862 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    salesEntitlementsSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesEntitlementsSettingsState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    salesEntitlementsSettingsSave: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SalesEntitlementsSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesEntitlementsSettingsState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    licenseEntitlements: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesEntitlementsState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    salesEntitlementsSave: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "license_entitlements" | "support_contract" | "diagnostics_package" | "offline_package" | "support_case_vendor";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SalesEntitlementsSaveInput"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesEntitlementsSaveResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    licenseModuleAllowed: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                module: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesModuleAllowed"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    salesUpdateTrustSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesUpdateTrustSettingsState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    salesUpdateTrustSettingsSave: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SalesUpdateTrustSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesUpdateTrustSettingsState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    salesProtection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesProtectionStatus"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    salesProtectionSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesProtectionSettingsState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    salesProtectionSettingsSave: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SalesProtectionSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesProtectionSettingsState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    salesLicenseImportSigned: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SalesImportSignedLicenseInput"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesImportSignedLicenseResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getSalesReadinessStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The status. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReadinessStatus"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listInstallerRuns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The runs. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReadinessInstallerRun"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    recordInstallerRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["SalesReadinessRecordRunInput"];
+            };
+        };
+        responses: {
+            /** @description The recorded run. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReadinessInstallerRun"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getSalesLicense: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The license. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReadinessLicense"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    activateSalesLicense: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["SalesReadinessActivateLicenseInput"];
+            };
+        };
+        responses: {
+            /** @description The activated license. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReadinessLicense"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    revokeSalesLicense: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SalesReadinessReasonInput"];
+            };
+        };
+        responses: {
+            /** @description The revoked license. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReadinessLicense"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getSalesSetup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setup state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReadinessSetup"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    recordSalesSetupStep: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["SalesReadinessSetupStepInput"];
+            };
+        };
+        responses: {
+            /** @description The recorded step. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReadinessSetupStep"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    completeSalesSetup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SalesReadinessReasonInput"];
+            };
+        };
+        responses: {
+            /** @description The setup state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReadinessSetup"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getSalesBackups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The journal. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReadinessBackups"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    recordSalesBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["SalesReadinessRecordBackupInput"];
+            };
+        };
+        responses: {
+            /** @description The recorded backup. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReadinessBackup"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    recordSalesBackupDrill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["SalesReadinessRecordDrillInput"];
+            };
+        };
+        responses: {
+            /** @description The recorded drill. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReadinessRestore"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    requestSalesBackupRestore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SalesReadinessReasonInput"];
+            };
+        };
+        responses: {
+            /** @description The recorded restore request. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReadinessRestore"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listSalesAuditExports: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The journal. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReadinessAuditExports"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    exportSalesAudit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["SalesReadinessAuditExportInput"];
+            };
+        };
+        responses: {
+            /** @description The export with its rows. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReadinessAuditExportResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    verifySalesAuditExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SalesReadinessReasonInput"];
+            };
+        };
+        responses: {
+            /** @description The verification result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReadinessAuditExportVerify"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    sealSalesAudit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SalesReadinessReasonInput"];
+            };
+        };
+        responses: {
+            /** @description The seal. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReadinessAuditSeal"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getSalesSla: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The plans. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReadinessSla"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    saveSalesSla: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan: "standard" | "premium";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["SalesReadinessSaveSlaInput"];
+            };
+        };
+        responses: {
+            /** @description The saved plan. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReadinessSlaPolicy"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listSalesCases: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The cases. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReadinessCase"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    openSalesCase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["SalesReadinessOpenCaseInput"];
+            };
+        };
+        responses: {
+            /** @description The opened case. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReadinessCase"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setSalesCaseStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["SalesReadinessSetCaseStatusInput"];
+            };
+        };
+        responses: {
+            /** @description The moved case. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReadinessCase"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     listPmoConnectors: {
         parameters: {
             query?: never;
@@ -83193,6 +86320,27 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
+    getMilestoneWeights: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The items, sorted by milestone sequence */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
     getWorkflowWeightTotals: {
         parameters: {
             query?: never;
@@ -83329,6 +86477,45 @@ export interface operations {
         };
         responses: {
             /** @description The version and the weight totals */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    putMilestoneWeight: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                version: number;
+                milestone: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    counts_in_weight: boolean;
+                    weight_value?: number;
+                    weight_group?: string | null;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The version and the milestone weight items */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -110004,6 +113191,57 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    workOrderSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Summary figures; writes nothing. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    workOrderAiDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The draft; writes nothing. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
     qualityNcrReport: {
         parameters: {
             query?: never;
@@ -130920,6 +134158,2011 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    assessInitiationRisk: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    plan: {
+                        project_ref: string;
+                        initiation_card_ref: string;
+                        plc_stage_ref?: string | null;
+                        plc_gate_ref?: string | null;
+                        plan_owner_id?: string | null;
+                        issue_escalation_owner_id?: string | null;
+                        /** @enum {string|null} */
+                        appetite_level?: "averse" | "minimal" | "cautious" | "moderate" | "open" | "hungry" | null;
+                        max_exposure?: number | null;
+                        max_critical_risks?: number | null;
+                        reserve_remaining: number;
+                        exposure: number;
+                        top_risks: {
+                            ref: string;
+                            title: string;
+                            probability: number;
+                            impact: number;
+                            owner_id?: string | null;
+                            response_strategy?: string | null;
+                            response_owner_id?: string | null;
+                            response_due_date?: string | null;
+                            probability_pct?: number;
+                            impact_amount?: number;
+                        }[];
+                        next_review_date?: string | null;
+                    };
+                    raid?: {
+                        /** @enum {string} */
+                        kind: "risk" | "issue" | "assumption" | "constraint" | "dependency";
+                        ref: string;
+                        title: string;
+                        owner_id?: string | null;
+                        review_date?: string | null;
+                        /** @enum {string} */
+                        status: "open" | "confirmed" | "invalidated" | "materialised" | "closed";
+                        external?: boolean;
+                        confirmed?: boolean;
+                        due_date?: string | null;
+                        linked_ref?: string | null;
+                    }[];
+                    role_holders?: {
+                        users_admin?: string | null;
+                        steering_board?: string | null;
+                        executive_sponsor?: string | null;
+                        pmo_controlling?: string | null;
+                        project_manager?: string | null;
+                        senior_user?: string | null;
+                        senior_supplier?: string | null;
+                        assurance?: string | null;
+                        engineer?: string | null;
+                        quality?: string | null;
+                        finance?: string | null;
+                        acceptance?: string | null;
+                        operations?: string | null;
+                        contractor?: string | null;
+                        team_member?: string | null;
+                    };
+                    /** Format: date */
+                    today?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Preview verdict or draft; writes nothing. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        preview_only: boolean;
+                        writes: boolean;
+                        ready: boolean;
+                        problems: string[];
+                        warnings: string[];
+                        dashboard_row?: {
+                            project_ref?: string;
+                            initiation_card_ref?: string;
+                            plc_stage_ref?: string | null;
+                            plc_gate_ref?: string | null;
+                            surface?: string;
+                            ready?: boolean;
+                            appetite_level?: string | null;
+                            within_appetite?: boolean;
+                            critical_risks?: number;
+                            top_risks?: number;
+                            plan_owner_id?: string | null;
+                            next_review_date?: string | null;
+                            blockers?: string[];
+                            raid?: {
+                                [key: string]: string | number | boolean | Record<string, never> | unknown[] | null;
+                            };
+                        };
+                        triggers?: {
+                            kind: string;
+                            dedupe_key: string;
+                            audit_event: string;
+                            notify: boolean;
+                        }[];
+                        permissions?: {
+                            view?: string;
+                            edit?: string;
+                            review?: string;
+                            approve?: string;
+                            settings?: string;
+                        };
+                        settings?: {
+                            enabled?: boolean;
+                            plan_required?: boolean;
+                            min_top_risks?: number;
+                            require_within_appetite?: boolean;
+                            require_response_for_high?: boolean;
+                            review_cadence_days?: number;
+                            ai_draft_enabled?: boolean;
+                            notify_on_blocked?: boolean;
+                        };
+                        caller_scope?: {
+                            regions?: number[] | string;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    draftInitiationRiskAi: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    target_place: string;
+                    target_ref: string;
+                    initiation_card_ref: string;
+                    project_ref: string;
+                    plc_stage_ref?: string | null;
+                    plc_gate_ref?: string | null;
+                    current: {
+                        [key: string]: string | number | boolean | Record<string, never> | unknown[] | null;
+                    };
+                    proposed: {
+                        [key: string]: string | number | boolean | Record<string, never> | unknown[] | null;
+                    };
+                    attributes?: {
+                        [key: string]: string | number | boolean | Record<string, never> | unknown[] | null;
+                    };
+                    relations?: {
+                        [key: string]: string[];
+                    };
+                    owner_id?: string | null;
+                    dates?: {
+                        [key: string]: string | null;
+                    };
+                    dependencies?: string[];
+                    evidence_refs?: string[];
+                    sources: {
+                        [key: string]: string;
+                    };
+                    base_version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Preview verdict or draft; writes nothing. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        preview_only: boolean;
+                        writes: boolean;
+                        draft: {
+                            [key: string]: string | number | boolean | Record<string, never> | unknown[] | null;
+                        };
+                        review_roles?: string[];
+                        approve_roles?: string[];
+                        forbidden_ai_actions?: string[];
+                        caller_scope?: {
+                            user_id?: string;
+                            regions?: number[] | string;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listInitiationRiskDrafts: {
+        parameters: {
+            query?: {
+                initiation_card_ref?: string;
+                status?: "draft" | "in_review" | "approved" | "rejected" | "undone";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Drafts visible to the caller (own, or review/approve scope). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id?: string;
+                            /** @enum {string} */
+                            domain?: "risk" | "resource" | "quality" | "communications";
+                            /** @enum {string} */
+                            status?: "draft" | "in_review" | "approved" | "rejected" | "undone";
+                            target_place?: string;
+                            target_ref?: string;
+                            initiation_card_ref?: string;
+                            project_ref?: string;
+                            plc_stage_ref?: string | null;
+                            plc_gate_ref?: string | null;
+                            payload?: {
+                                [key: string]: string | number | boolean | Record<string, never> | unknown[] | null;
+                            };
+                            diff?: {
+                                [key: string]: string | number | boolean | Record<string, never> | unknown[] | null;
+                            }[];
+                            revert_patch?: {
+                                [key: string]: string | number | boolean | Record<string, never> | unknown[] | null;
+                            } | null;
+                            base_version?: number;
+                            row_version?: number;
+                            idempotency_key?: string;
+                            /** Format: uuid */
+                            proposed_by?: string;
+                            reviewed_by?: string | null;
+                            approved_by?: string | null;
+                            owner_ref?: string | null;
+                            decision_reason?: string | null;
+                            /** Format: date-time */
+                            created_at?: string;
+                            /** Format: date-time */
+                            updated_at?: string;
+                            decided_at?: string | null;
+                            official?: boolean;
+                            draft_only?: boolean;
+                            can_send?: boolean;
+                            can_commit?: boolean;
+                            can_activate?: boolean;
+                            idempotent_replay?: boolean;
+                            triggers?: {
+                                kind: string;
+                                dedupe_key: string;
+                                audit_event: string;
+                                notify: boolean;
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createInitiationRiskDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    target_place: string;
+                    target_ref: string;
+                    initiation_card_ref: string;
+                    project_ref: string;
+                    plc_stage_ref?: string | null;
+                    plc_gate_ref?: string | null;
+                    current: {
+                        [key: string]: string | number | boolean | Record<string, never> | unknown[] | null;
+                    };
+                    proposed: {
+                        [key: string]: string | number | boolean | Record<string, never> | unknown[] | null;
+                    };
+                    attributes?: {
+                        [key: string]: string | number | boolean | Record<string, never> | unknown[] | null;
+                    };
+                    relations?: {
+                        [key: string]: string[];
+                    };
+                    owner_id?: string | null;
+                    dates?: {
+                        [key: string]: string | null;
+                    };
+                    dependencies?: string[];
+                    evidence_refs?: string[];
+                    sources: {
+                        [key: string]: string;
+                    };
+                    base_version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The saved draft with its lifecycle status. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        preview_only: boolean;
+                        writes: boolean;
+                        draft: {
+                            /** Format: uuid */
+                            id?: string;
+                            /** @enum {string} */
+                            domain?: "risk" | "resource" | "quality" | "communications";
+                            /** @enum {string} */
+                            status?: "draft" | "in_review" | "approved" | "rejected" | "undone";
+                            target_place?: string;
+                            target_ref?: string;
+                            initiation_card_ref?: string;
+                            project_ref?: string;
+                            plc_stage_ref?: string | null;
+                            plc_gate_ref?: string | null;
+                            payload?: {
+                                [key: string]: string | number | boolean | Record<string, never> | unknown[] | null;
+                            };
+                            diff?: {
+                                [key: string]: string | number | boolean | Record<string, never> | unknown[] | null;
+                            }[];
+                            revert_patch?: {
+                                [key: string]: string | number | boolean | Record<string, never> | unknown[] | null;
+                            } | null;
+                            base_version?: number;
+                            row_version?: number;
+                            idempotency_key?: string;
+                            /** Format: uuid */
+                            proposed_by?: string;
+                            reviewed_by?: string | null;
+                            approved_by?: string | null;
+                            owner_ref?: string | null;
+                            decision_reason?: string | null;
+                            /** Format: date-time */
+                            created_at?: string;
+                            /** Format: date-time */
+                            updated_at?: string;
+                            decided_at?: string | null;
+                            official?: boolean;
+                            draft_only?: boolean;
+                            can_send?: boolean;
+                            can_commit?: boolean;
+                            can_activate?: boolean;
+                            idempotent_replay?: boolean;
+                            triggers?: {
+                                kind: string;
+                                dedupe_key: string;
+                                audit_event: string;
+                                notify: boolean;
+                            }[];
+                        };
+                        permissions?: {
+                            view?: string;
+                            edit?: string;
+                            review?: string;
+                            approve?: string;
+                            settings?: string;
+                        };
+                        caller_scope?: {
+                            user_id?: string;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getInitiationRiskDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The draft. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id?: string;
+                        /** @enum {string} */
+                        domain?: "risk" | "resource" | "quality" | "communications";
+                        /** @enum {string} */
+                        status?: "draft" | "in_review" | "approved" | "rejected" | "undone";
+                        target_place?: string;
+                        target_ref?: string;
+                        initiation_card_ref?: string;
+                        project_ref?: string;
+                        plc_stage_ref?: string | null;
+                        plc_gate_ref?: string | null;
+                        payload?: {
+                            [key: string]: string | number | boolean | Record<string, never> | unknown[] | null;
+                        };
+                        diff?: {
+                            [key: string]: string | number | boolean | Record<string, never> | unknown[] | null;
+                        }[];
+                        revert_patch?: {
+                            [key: string]: string | number | boolean | Record<string, never> | unknown[] | null;
+                        } | null;
+                        base_version?: number;
+                        row_version?: number;
+                        idempotency_key?: string;
+                        /** Format: uuid */
+                        proposed_by?: string;
+                        reviewed_by?: string | null;
+                        approved_by?: string | null;
+                        owner_ref?: string | null;
+                        decision_reason?: string | null;
+                        /** Format: date-time */
+                        created_at?: string;
+                        /** Format: date-time */
+                        updated_at?: string;
+                        decided_at?: string | null;
+                        official?: boolean;
+                        draft_only?: boolean;
+                        can_send?: boolean;
+                        can_commit?: boolean;
+                        can_activate?: boolean;
+                        idempotent_replay?: boolean;
+                        triggers?: {
+                            kind: string;
+                            dedupe_key: string;
+                            audit_event: string;
+                            notify: boolean;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    transitionInitiationRiskDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    action: "submit_review" | "approve" | "reject" | "undo";
+                    current_version: number;
+                    reason?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The draft after the transition, with triggers. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id?: string;
+                        /** @enum {string} */
+                        domain?: "risk" | "resource" | "quality" | "communications";
+                        /** @enum {string} */
+                        status?: "draft" | "in_review" | "approved" | "rejected" | "undone";
+                        target_place?: string;
+                        target_ref?: string;
+                        initiation_card_ref?: string;
+                        project_ref?: string;
+                        plc_stage_ref?: string | null;
+                        plc_gate_ref?: string | null;
+                        payload?: {
+                            [key: string]: string | number | boolean | Record<string, never> | unknown[] | null;
+                        };
+                        diff?: {
+                            [key: string]: string | number | boolean | Record<string, never> | unknown[] | null;
+                        }[];
+                        revert_patch?: {
+                            [key: string]: string | number | boolean | Record<string, never> | unknown[] | null;
+                        } | null;
+                        base_version?: number;
+                        row_version?: number;
+                        idempotency_key?: string;
+                        /** Format: uuid */
+                        proposed_by?: string;
+                        reviewed_by?: string | null;
+                        approved_by?: string | null;
+                        owner_ref?: string | null;
+                        decision_reason?: string | null;
+                        /** Format: date-time */
+                        created_at?: string;
+                        /** Format: date-time */
+                        updated_at?: string;
+                        decided_at?: string | null;
+                        official?: boolean;
+                        draft_only?: boolean;
+                        can_send?: boolean;
+                        can_commit?: boolean;
+                        can_activate?: boolean;
+                        idempotent_replay?: boolean;
+                        triggers?: {
+                            kind: string;
+                            dedupe_key: string;
+                            audit_event: string;
+                            notify: boolean;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    initiationRiskRoles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    role_holders?: {
+                        users_admin?: string | null;
+                        steering_board?: string | null;
+                        executive_sponsor?: string | null;
+                        pmo_controlling?: string | null;
+                        project_manager?: string | null;
+                        senior_user?: string | null;
+                        senior_supplier?: string | null;
+                        assurance?: string | null;
+                        engineer?: string | null;
+                        quality?: string | null;
+                        finance?: string | null;
+                        acceptance?: string | null;
+                        operations?: string | null;
+                        contractor?: string | null;
+                        team_member?: string | null;
+                    };
+                    /** @enum {string} */
+                    role?: "users_admin" | "steering_board" | "executive_sponsor" | "pmo_controlling" | "project_manager" | "senior_user" | "senior_supplier" | "assurance" | "engineer" | "quality" | "finance" | "acceptance" | "operations" | "contractor" | "team_member";
+                    /** @enum {string} */
+                    action?: "manage_users" | "approve_initiation" | "set_tolerance" | "exceed_tolerance" | "accept_benefits" | "accept_deliverable" | "assure" | "assign_work_package" | "commit_resource" | "approve_quality" | "close_ncr" | "release_finance" | "accept_operations" | "deliver_work" | "override_decision" | "review_draft" | "approve_draft" | "waive_qualification";
+                    within_stage_tolerance?: boolean;
+                    actor_id?: string | null;
+                    owner_id?: string | null;
+                    proposer_id?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Preview verdict or draft; writes nothing. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        matrix: {
+                            [key: string]: string | number | boolean | Record<string, never> | unknown[] | null;
+                        };
+                        holders: {
+                            [key: string]: string | number | boolean | Record<string, never> | unknown[] | null;
+                        };
+                        verdict?: {
+                            [key: string]: string | number | boolean | Record<string, never> | unknown[] | null;
+                        } | null;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    plcGateAssessment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    risks: {
+                        risk_id: string;
+                        title: string;
+                        project_id: string;
+                        plc_version_id: string;
+                        stage_id: string;
+                        wbs_package_id?: string | null;
+                        probability: number;
+                        impact: number;
+                        /** @enum {string} */
+                        status: "open" | "realised" | "closed";
+                        owner_id: string;
+                        row_version: number;
+                        content_version: number;
+                        realised_issue_id?: string | null;
+                        responses?: {
+                            /** @enum {string} */
+                            strategy: "avoid" | "mitigate" | "transfer" | "accept" | "escalate";
+                            /** @enum {string} */
+                            status: "planned" | "in_progress" | "done" | "cancelled";
+                            owner_id: string;
+                            /** Format: date */
+                            due_date: string;
+                        }[];
+                    }[];
+                    exceptions?: {
+                        risk_id: string;
+                        reason: string;
+                        scope: string;
+                        owner_id: string;
+                        /** Format: date */
+                        expires_at: string;
+                        /** @enum {string} */
+                        category: "schedule" | "cost" | "scope" | "quality" | "safety" | "technical_acceptance";
+                    }[];
+                    /** Format: date */
+                    today?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Preview verdict or draft; writes nothing. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        preview_only: boolean;
+                        writes: boolean;
+                        gate_may_proceed: boolean;
+                        blocking_risk_ids?: string[];
+                        excepted_risk_ids?: string[];
+                        overdue_response_risk_ids?: string[];
+                        reasons?: string[];
+                        rows?: {
+                            risk_id?: string;
+                            title?: string;
+                            project_id?: string;
+                            plc_version_id?: string;
+                            stage_id?: string;
+                            wbs_package_id?: string | null;
+                            score?: number;
+                            /** @enum {string} */
+                            band?: "low" | "medium" | "high" | "critical";
+                            status?: string;
+                            owner_id?: string;
+                            origin_issue_id?: string | null;
+                            evidence_ref?: string | null;
+                            evidence_masked?: boolean;
+                            residual_band?: string | null;
+                            residual_visible?: boolean;
+                            context_visible?: boolean;
+                            surface?: string;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    plcRealisePreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    risk: {
+                        risk_id: string;
+                        title: string;
+                        project_id: string;
+                        plc_version_id: string;
+                        stage_id: string;
+                        wbs_package_id?: string | null;
+                        probability: number;
+                        impact: number;
+                        /** @enum {string} */
+                        status: "open" | "realised" | "closed";
+                        owner_id: string;
+                        row_version: number;
+                        content_version: number;
+                        realised_issue_id?: string | null;
+                        responses?: {
+                            /** @enum {string} */
+                            strategy: "avoid" | "mitigate" | "transfer" | "accept" | "escalate";
+                            /** @enum {string} */
+                            status: "planned" | "in_progress" | "done" | "cancelled";
+                            owner_id: string;
+                            /** Format: date */
+                            due_date: string;
+                        }[];
+                    };
+                    issue_id: string;
+                    owner_id: string;
+                    /** Format: date */
+                    due_date: string;
+                    /** Format: date */
+                    realised_at: string;
+                    evidence_ref: string;
+                    expected_row_version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Preview verdict or draft; writes nothing. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        preview_only: boolean;
+                        writes: boolean;
+                        issue_id: string;
+                        origin_risk_id?: string;
+                        project_id?: string;
+                        plc_version_id?: string;
+                        stage_id?: string;
+                        wbs_package_id?: string | null;
+                        title?: string;
+                        status?: string;
+                        owner_id?: string;
+                        due_date?: string;
+                        realised_at?: string;
+                        evidence_ref?: string;
+                        idempotency_key?: string;
+                        risk_status_after?: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    plcClosePreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    issue: {
+                        issue_id: string;
+                        origin_risk_id: string;
+                        project_id: string;
+                        plc_version_id: string;
+                        stage_id: string;
+                        wbs_package_id?: string | null;
+                        title: string;
+                        /** @enum {string} */
+                        status: "open" | "resolved" | "closed";
+                        owner_id: string;
+                        /** Format: date */
+                        due_date: string;
+                        /** Format: date */
+                        realised_at: string;
+                        evidence_ref: string;
+                        idempotency_key: string;
+                        /** @enum {string} */
+                        risk_status_after: "realised";
+                    };
+                    resolved_by: string;
+                    /** Format: date */
+                    resolved_at: string;
+                    verified_by: string;
+                    /** Format: date */
+                    verified_at: string;
+                    verification_evidence_ref: string;
+                    residual_probability: number;
+                    residual_impact: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Preview verdict or draft; writes nothing. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        preview_only: boolean;
+                        writes: boolean;
+                        issue_id: string;
+                        origin_risk_id?: string;
+                        status_after?: string;
+                        resolved_by?: string;
+                        verified_by?: string;
+                        verified_at?: string;
+                        verification_evidence_ref?: string;
+                        residual_band?: string;
+                        residual_risk_visible?: boolean;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    plcAiProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    context: {
+                        project_id: string;
+                        plc_version_id: string;
+                        stage_id: string;
+                        wbs_package_id?: string | null;
+                    };
+                    title: string;
+                    probability: number;
+                    impact: number;
+                    sources: string[];
+                    requested_action?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Preview verdict or draft; writes nothing. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        preview_only: boolean;
+                        writes: boolean;
+                        kind: string;
+                        draft_only: boolean;
+                        project_id?: string;
+                        plc_version_id?: string;
+                        stage_id?: string;
+                        wbs_package_id?: string | null;
+                        proposed_title?: string;
+                        proposed_probability?: number;
+                        proposed_impact?: number;
+                        proposed_band?: string;
+                        sources?: string[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoRiskPlcSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The stored PLC risk settings state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoRiskPlcSettingsState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    savePmoRiskPlcSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoRiskPlcSettingsSave"];
+            };
+        };
+        responses: {
+            /** @description The saved PLC risk settings state, including initiation. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoRiskPlcSettingsState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listPmoRiskPlcLinks: {
+        parameters: {
+            query?: {
+                project_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The stored PLC risk links and current exceptions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoRiskPlcLinks"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    savePmoRiskPlcLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoRiskPlcLinkSave"];
+            };
+        };
+        responses: {
+            /** @description The saved PLC risk link. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoRiskPlcLink"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    bindPmoRiskPlcLinkToRegister: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoRiskPlcRegisterBind"];
+            };
+        };
+        responses: {
+            /** @description The PLC risk link after binding, with already_bound. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoRiskPlcRegisterBindResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    realisePmoRiskPlcLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoRiskPlcRealise"];
+            };
+        };
+        responses: {
+            /** @description The realised PLC risk link, with idempotency_key and already_realised. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoRiskPlcRealiseResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    closePmoRiskPlcLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoRiskPlcClose"];
+            };
+        };
+        responses: {
+            /** @description The closed PLC risk link, with its residual band still visible. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoRiskPlcLink"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    savePmoRiskPlcException: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoRiskPlcExceptionSave"];
+            };
+        };
+        responses: {
+            /** @description The saved exception id, risk and expiry. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoRiskPlcExceptionSaveResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    pmoRiskAppetiteSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        settings: {
+                            enabled?: boolean;
+                            currency?: string;
+                            appetite_statement?: string;
+                            max_exposure_amount?: number;
+                            max_single_risk_amount?: number;
+                            max_critical_risks?: number;
+                            /** @enum {string} */
+                            reserve_method?: "expected_monetary_value";
+                            contingency_pct?: number;
+                            management_reserve_pct?: number;
+                            review_cadence_days?: number;
+                        };
+                        version: number;
+                        updated_at?: string | null;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    pmoRiskAppetiteSettingsSave: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    settings: {
+                        enabled: boolean;
+                        currency?: string;
+                        appetite_statement?: string;
+                        max_exposure_amount?: number;
+                        max_single_risk_amount?: number;
+                        max_critical_risks?: number;
+                        /** @enum {string} */
+                        reserve_method?: "expected_monetary_value";
+                        contingency_pct?: number;
+                        management_reserve_pct?: number;
+                        review_cadence_days?: number;
+                    };
+                    reason: string;
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        settings: {
+                            enabled?: boolean;
+                            currency?: string;
+                            appetite_statement?: string;
+                            max_exposure_amount?: number;
+                            max_single_risk_amount?: number;
+                            max_critical_risks?: number;
+                            /** @enum {string} */
+                            reserve_method?: "expected_monetary_value";
+                            contingency_pct?: number;
+                            management_reserve_pct?: number;
+                            review_cadence_days?: number;
+                        };
+                        version: number;
+                        updated_at?: string | null;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    pmoRiskAppetite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        settings: {
+                            enabled?: boolean;
+                            currency?: string;
+                            appetite_statement?: string;
+                            max_exposure_amount?: number;
+                            max_single_risk_amount?: number;
+                            max_critical_risks?: number;
+                            /** @enum {string} */
+                            reserve_method?: "expected_monetary_value";
+                            contingency_pct?: number;
+                            management_reserve_pct?: number;
+                            review_cadence_days?: number;
+                        };
+                        appetite: {
+                            /** Format: uuid */
+                            id?: string;
+                            scope_kind?: string;
+                            scope_ref?: string;
+                            category?: string;
+                            appetite_level?: string | null;
+                            statement_en?: string | null;
+                            statement_ar?: string | null;
+                            max_exposure_amount?: number | null;
+                            max_single_risk_amount?: number | null;
+                            max_critical_risks?: number | null;
+                            currency?: string | null;
+                            approved_by?: string | null;
+                            approved_at?: string | null;
+                            review_date?: string | null;
+                            version?: number;
+                        }[];
+                        reserves: {
+                            /** Format: uuid */
+                            id?: string;
+                            scope_kind?: string;
+                            scope_ref?: string;
+                            reserve_kind?: string;
+                            basis_amount?: number | null;
+                            reserve_pct?: number | null;
+                            allocated_amount?: number | null;
+                            drawn_amount?: number | null;
+                            remaining_amount?: number | null;
+                            currency?: string | null;
+                            owner_id?: string | null;
+                            status?: string;
+                            version?: number;
+                            draws?: {
+                                /** Format: uuid */
+                                id?: string;
+                                amount?: number;
+                                risk_ref?: string | null;
+                                reason?: string | null;
+                                drawn_by?: string | null;
+                                created_at?: string;
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    pmoRiskAppetiteSave: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "appetite" | "reserve" | "reserve_draw";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    record: {
+                        /** @enum {string} */
+                        scope_kind: "organization" | "portfolio" | "programme" | "project";
+                        scope_ref: string;
+                        /** @enum {string} */
+                        category?: "overall" | "financial" | "schedule" | "safety" | "quality" | "compliance" | "reputation";
+                        /** @enum {string} */
+                        appetite_level?: "averse" | "minimal" | "cautious" | "moderate" | "open" | "hungry";
+                        statement_en?: string | null;
+                        statement_ar?: string | null;
+                        max_exposure_amount?: number | null;
+                        max_single_risk_amount?: number | null;
+                        max_critical_risks?: number | null;
+                        currency?: string;
+                        approved_by?: string | null;
+                        approved_at?: string | null;
+                        review_date?: string | null;
+                    } | {
+                        /** @enum {string} */
+                        scope_kind: "portfolio" | "programme" | "project";
+                        scope_ref: string;
+                        /** @enum {string} */
+                        reserve_kind: "contingency" | "management";
+                        basis_amount?: number;
+                        reserve_pct?: number | null;
+                        allocated_amount?: number | null;
+                        currency?: string;
+                        owner_id?: string | null;
+                        /** @enum {string} */
+                        status?: "open" | "closed" | "released";
+                    } | {
+                        /** @enum {string} */
+                        scope_kind: "portfolio" | "programme" | "project";
+                        scope_ref: string;
+                        /** @enum {string} */
+                        reserve_kind: "contingency" | "management";
+                        amount: number;
+                        risk_ref?: string | null;
+                    };
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        version: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    pmoRiskAppetiteCheck: {
+        parameters: {
+            query: {
+                scope_kind?: "organization" | "portfolio" | "programme" | "project";
+                scope_ref: string;
+                exposure_amount?: number;
+                critical_risks?: number;
+                /** @description JSON array of {probability_pct, impact_amount, currency?}; one currency only. */
+                risks?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        appetite_level?: string;
+                        currency: string;
+                        within_appetite: boolean;
+                        max_exposure_amount?: number | null;
+                        exposure_amount?: number;
+                        max_single_risk_amount?: number | null;
+                        largest_single_risk_amount?: number;
+                        max_critical_risks?: number | null;
+                        critical_risks?: number;
+                        expected_monetary_value?: number;
+                        reserve_remaining?: number;
+                        reserve_by_currency?: {
+                            [key: string]: number;
+                        };
+                        reserve_adequate?: boolean;
+                        reserve_shortfall?: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoRiskAggregation: {
+        parameters: {
+            query?: {
+                portfolio_id?: string;
+                site_id?: string;
+                top?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The portfolio roll-up. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoRiskAggregation"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoRiskExposureTrend: {
+        parameters: {
+            query?: {
+                portfolio_id?: string;
+                site_id?: string;
+                weeks?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One row per ISO week, plus the live reading. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoRiskExposureTrend"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    capturePmoRiskExposureSnapshot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoRiskExposureCapture"];
+            };
+        };
+        responses: {
+            /** @description The captured (or refreshed) snapshot row. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoRiskExposureSnapshot"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoRiskSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The effective settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoRiskSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    savePmoRiskSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoRiskSettingsSave"];
+            };
+        };
+        responses: {
+            /** @description The saved effective settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoRiskSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listPmoRiskResponses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                risk_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The responses of the risk. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoRiskResponses"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    createPmoRiskResponse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                risk_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoRiskResponseCreate"];
+            };
+        };
+        responses: {
+            /** @description The id of the created response. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    updatePmoRiskResponse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                response_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoRiskResponsePatch"];
+            };
+        };
+        responses: {
+            /** @description The updated response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoRiskResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoPredictiveSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        settings: {
+                            enabled?: boolean;
+                            forecast_weeks?: number;
+                            warn_slope_pct?: number;
+                            critical_slope_pct?: number;
+                            health_weights?: {
+                                spi: number;
+                                risk_exposure: number;
+                                overdue_responses: number;
+                                exceptions: number;
+                                freshness: number;
+                            };
+                            control_tower?: {
+                                ack_sla_hours: number;
+                                escalation_sla_hours: number;
+                                max_escalation_level: number;
+                                notify_channels: ("in_app" | "email" | "sms" | "whatsapp")[];
+                            };
+                        };
+                        version: number;
+                        updated_at?: string | null;
+                        updated_by?: string | null;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setPmoPredictiveSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    enabled: boolean;
+                    forecast_weeks: number;
+                    warn_slope_pct: number;
+                    critical_slope_pct: number;
+                    health_weights: {
+                        spi: number;
+                        risk_exposure: number;
+                        overdue_responses: number;
+                        exceptions: number;
+                        freshness: number;
+                    };
+                    control_tower: {
+                        ack_sla_hours: number;
+                        escalation_sla_hours: number;
+                        max_escalation_level: number;
+                        notify_channels: ("in_app" | "email" | "sms" | "whatsapp")[];
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        settings: {
+                            enabled?: boolean;
+                            forecast_weeks?: number;
+                            warn_slope_pct?: number;
+                            critical_slope_pct?: number;
+                            health_weights?: {
+                                spi: number;
+                                risk_exposure: number;
+                                overdue_responses: number;
+                                exceptions: number;
+                                freshness: number;
+                            };
+                            control_tower?: {
+                                ack_sla_hours: number;
+                                escalation_sla_hours: number;
+                                max_escalation_level: number;
+                                notify_channels: ("in_app" | "email" | "sms" | "whatsapp")[];
+                            };
+                        };
+                        version: number;
+                        updated_at?: string | null;
+                        updated_by?: string | null;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoPredictive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        forecast: {
+                            available: boolean;
+                            basis: string;
+                            forecast: {
+                                week: string;
+                                exposure: number;
+                            }[];
+                            slope_per_week?: number | null;
+                            slope_pct_of_current?: number;
+                            /** @enum {string} */
+                            warning: "none" | "warning" | "critical";
+                        };
+                        points: {
+                            week: string;
+                            exposure: number;
+                        }[];
+                        health: {
+                            index: number | null;
+                            /** @enum {string} */
+                            band: "unknown" | "healthy" | "watch" | "at_risk" | "critical";
+                            components: {
+                                key: string;
+                                weight: number;
+                                score: number | null;
+                                basis: string;
+                                available: boolean;
+                            }[];
+                            excluded_components: string[];
+                            basis: string;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listPmoControlTower: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        total: number;
+                        open?: number;
+                        acknowledged?: number;
+                        escalated?: number;
+                        resolved?: number;
+                        unowned?: number;
+                        sla_breaches?: number;
+                        escalation_due?: number;
+                        items: {
+                            /** Format: uuid */
+                            id?: string;
+                            subject_key?: string;
+                            title_en?: string;
+                            title_ar?: string | null;
+                            owner?: string | null;
+                            /** @enum {string} */
+                            severity?: "low" | "medium" | "high" | "critical";
+                            /** @enum {string} */
+                            status?: "open" | "acknowledged" | "escalated" | "resolved";
+                            project_id?: string | null;
+                            sla_due_at?: string | null;
+                            acknowledged_at?: string | null;
+                            acknowledged_by?: string | null;
+                            escalation_level?: number;
+                            resolved_at?: string | null;
+                            created_by?: string | null;
+                            created_at?: string;
+                            updated_at?: string;
+                            sla?: {
+                                ack_due_at?: string;
+                                ack_breached?: boolean;
+                                sla_breached?: boolean;
+                                escalation_due_at?: string | null;
+                                escalation_breached?: boolean;
+                                should_escalate?: boolean;
+                                next_escalation_level?: number;
+                                max_escalation_level?: number;
+                                escalation_notify_channels?: ("in_app" | "email" | "sms" | "whatsapp")[];
+                                age_hours?: number;
+                            };
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    savePmoControlTowerException: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    subject_key: string;
+                    title_en: string;
+                    title_ar?: string | null;
+                    owner?: string | null;
+                    /** @enum {string} */
+                    severity?: "low" | "medium" | "high" | "critical";
+                    project_id?: string | null;
+                    sla_due_at?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id?: string;
+                        subject_key?: string;
+                        title_en?: string;
+                        title_ar?: string | null;
+                        owner?: string | null;
+                        /** @enum {string} */
+                        severity?: "low" | "medium" | "high" | "critical";
+                        /** @enum {string} */
+                        status?: "open" | "acknowledged" | "escalated" | "resolved";
+                        project_id?: string | null;
+                        sla_due_at?: string | null;
+                        acknowledged_at?: string | null;
+                        acknowledged_by?: string | null;
+                        escalation_level?: number;
+                        resolved_at?: string | null;
+                        created_by?: string | null;
+                        created_at?: string;
+                        updated_at?: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    actPmoControlTowerException: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                action: "acknowledge" | "escalate" | "resolve";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    note?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id?: string;
+                        subject_key?: string;
+                        title_en?: string;
+                        title_ar?: string | null;
+                        owner?: string | null;
+                        /** @enum {string} */
+                        severity?: "low" | "medium" | "high" | "critical";
+                        /** @enum {string} */
+                        status?: "open" | "acknowledged" | "escalated" | "resolved";
+                        project_id?: string | null;
+                        sla_due_at?: string | null;
+                        acknowledged_at?: string | null;
+                        acknowledged_by?: string | null;
+                        escalation_level?: number;
+                        resolved_at?: string | null;
+                        created_by?: string | null;
+                        created_at?: string;
+                        updated_at?: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     getPmoExportSettings: {
         parameters: {
             query?: never;
@@ -131093,4 +136336,4 @@ export interface operations {
 }
 type WithRequired<T, K extends keyof T> = T & {
     [P in K]-?: T[P];
-};
+}

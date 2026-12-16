@@ -18,7 +18,7 @@ export interface UploadedFile {
 /** Largest accepted template file, and the most data rows (environment overrides are for tests and the installer). */
 const envInt = (newName: string, oldName: string, fallback: number): number => {
   const raw = readEnvWithFallback(newName, oldName);
-  const v = raw === undefined ? NaN : Number(raw);
+  const v = raw === undefined ? Number.NaN : Number(raw);
   return Number.isFinite(v) && v > 0 ? Math.floor(v) : fallback;
 };
 export const importMaxBytes = (): number => envInt('SHAM_IMPORT_MAX_BYTES', 'PMIS_IMPORT_MAX_BYTES', 5 * 1024 * 1024);
