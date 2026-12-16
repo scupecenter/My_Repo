@@ -123,7 +123,7 @@ describe('remaining consumers migrated in the open carrier', () => {
     await expect(guardedWorkbookSource(
       { originalname: 'x.xlsx', buffer: Buffer.from('not a zip') },
       reject as never,
-      { guardFallback: 'The file is not accepted.', repack: () => null },
+      { guardFallback: 'The file is not accepted.', repack: () => null, gate: { userId: 'u-gate-test', source: 'test', skipRateLimit: true } },
     )).rejects.toThrow(/not_xlsx|macros_not_allowed/);
     expect(reject).toHaveBeenCalledOnce();
   });
