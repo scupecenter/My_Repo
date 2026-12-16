@@ -22,7 +22,7 @@ export const askContextBody = z
   .strict();
 export type AskContext = z.infer<typeof askContextBody>;
 
-interface AskCitation extends AiSource {
+export interface AskCitation extends AiSource {
   citation_id: string;
   /** Openable again as the caller: the reader door re-checks rights, row security and masks on every open. */
   open: { api: string; web: string | null };
@@ -65,7 +65,7 @@ const WEB_PATH: Partial<Record<AiRecordKind, (id: string) => string>> = {
   company: (id) => `/companies/${id}`,
 };
 
-function citationFor(r: { kind: string; id: string; display: string }, asOf: string): AskCitation {
+export function citationFor(r: { kind: string; id: string; display: string }, asOf: string): AskCitation {
   const kind = (AI_RECORD_KINDS as readonly string[]).includes(r.kind) ? (r.kind as AiRecordKind) : null;
   return {
     citation_id: `${r.kind}:${r.id}`,

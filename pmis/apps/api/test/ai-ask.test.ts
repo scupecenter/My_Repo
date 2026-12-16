@@ -156,14 +156,14 @@ describe('POST /ai/ask', () => {
   });
 });
 
-describe('the one Ask answer path (union with the memory carrier)', () => {
+describe('the one Ask answer path (union with the memory/semantic carrier)', () => {
   it('availability answers 200 and matches the Ask module presence (no 503 entry is ever shown)', async () => {
     const r = await aiUser.api.call('get', '/ai/ask/availability');
     expect(r.status).toBe(200);
     expect((r.body as { available: boolean }).available).toBe(askPresent);
   });
 
-  it('POST /ai/ask is the memory carrier door (union): gated by the ask switch, never a 404', async () => {
+  it('POST /ai/ask is the memory/semantic carrier door (union): gated by the ask switch, never a 404', async () => {
     const r = await aiUser.api.call('post', '/ai/ask', { question: 'Anything?' });
     expect(r.status).toBe(200);
   });
