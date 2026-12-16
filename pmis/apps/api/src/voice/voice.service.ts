@@ -8,7 +8,7 @@ import { DbService } from '../db/db.service';
 import { DoorService } from '../platform/db-door';
 import { StorageService, newObjectKey } from '../documents/storage.service';
 import { sniffAudio } from './voice-sniff';
-import { APPROVED_VOICES, generatedSpeechLabel } from './approved-voices';
+import { APPROVED_VOICES, clampSpeechRate, generatedSpeechLabel, voiceUseGate } from './approved-voices';
 
 type Json = Record<string, unknown>;
 
@@ -43,16 +43,20 @@ export class VoiceService extends DoorService {
     super(db, { preconditionDetail: 'The settings changed since you read them. Reload and try again.' });
   }
 
-
+  /** AI-14.06: the config carries the approved system-voice catalogue only (no cloning), the
+   * generated-speech label and the speech rate clamped to the approved range. */
   async config(): Promise<Json> {
-    const r = await this.run<Json>(Prisma.sql`SELECT voice_config_get() AS r`);
-    // AI-14.06: reading aloud uses only the approved system-voice catalogue;
-    // cloning a real person's voice is never offered here.
-    return { ...r, approved_voices: APPROVED_VOICES, generated_speech: generatedSpeechLabel({ labelGeneratedSpeech: true }) };
+    const cfg = await this.run<Json>(Prisma.sql`SELECT voice_config_get() AS r`);
+    const rate = typeof cfg.tts_rate === 'number' ? cfg.tts_rate : 1;
+    return { ...cfg, approved_voices: APPROVED_VOICES.filter((v) => voiceUseGate({ kind: 'catalogue', voiceId: v.voiceId }).allowed), voice_cloning_allowed: false,
+      generated_speech_label: generatedSpeechLabel({ labelGeneratedSpeech: cfg.tts_enabled === true }),
+      tts_rate_clamped: clampSpeechRate(rate) };
   }
 
   saveConfig(version: number | null, raw: unknown): Promise<Json> {
     const { reason, ...cfg } = parse(configSchema, raw);
+    // AI-14.06: the stored speech rate never leaves the approved 0.75x-1.5x range.
+    if (typeof cfg.tts_rate === 'number') cfg.tts_rate = clampSpeechRate(cfg.tts_rate);
     return this.run<Json>(Prisma.sql`SELECT voice_config_set(${JSON.stringify(cfg)}::jsonb, ${version}::integer, ${reason}::text) AS r`);
   }
 

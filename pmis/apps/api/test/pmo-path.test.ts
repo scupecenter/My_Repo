@@ -705,4 +705,82 @@ describe("pmo path and automation (contract 0.15.9670)", () => {
       expect(metrics.body.settlements_by_status).toBeTypeOf("object");
     }
   });
+
+  it("never names the requester or a scorer as decider, in any PMO type (9973 late binding)", async () => {
+    // 12226 sorts before 9612/9643/9674 lexicographically, so its no-self-approval
+    // route was overwritten by 9674 and its backstop triggers were never created;
+    // 9973 re-applies section 03 after them. Requester and scorer are both System
+    // Admins here, so only the exclusion keeps them out of the decider set.
+    const requester = await plainAdmin(app, db);
+    const scorer = await plainAdmin(app, db);
+    const independent = await plainAdmin(app, db);
+    const a: Team = await team();
+    const demandId = await mkDemand({
+      code: `J2-NSA-${randomUUID().slice(0, 8)}`,
+      title: "J2 no self approval demand",
+      siteId: a.site.id,
+      requestedBy: requester.user.id,
+      amount: 1000,
+      score: 4.0,
+    });
+    await db.query(
+      "INSERT INTO pmo_demand_scores (demand_id, criterion_code, weight, score, scored_by) VALUES ($1, 'impact', 100, 4, $2)",
+      [demandId, scorer.user.id],
+    );
+
+    // the viewer level exists and is never a decider level
+    const pf = await independent.api.call("post", "/pmo/portfolios", { reason: REASON, code: `P-NSA-${randomUUID().slice(0, 8)}`, name_en: "J2 viewer portfolio" });
+    expect(pf.status).toBe(201);
+    await db.query(
+      "INSERT INTO pmo_portfolio_members (portfolio_id, user_id, level, created_by) VALUES ($1, $2, 'viewer', $3)",
+      [pf.body.id, a.entry.user.id, independent.user.id],
+    );
+
+    // pmo.type is shared with the suites that write it: serialize on their lock
+    await db.query("SELECT pg_advisory_lock(386501)");
+    try {
+      const kinds: Record<string, string> = {
+        supportive: "subject_owner",
+        controlling: "pmo_members",
+        directive: "pmo_office",
+        strategic: "portfolio_board",
+      };
+      for (const [type, kind] of Object.entries(kinds)) {
+        await db.query(
+          "INSERT INTO public.settings (key, value, updated_at) VALUES ('pmo.type', $1::jsonb, now()) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()",
+          [JSON.stringify(type)],
+        );
+        const route = await independent.api.call("get", `/pmo/governance/route?subject_kind=demand&subject_id=${demandId}&area=pmo_demand`);
+        expect(route.status).toBe(200);
+        expect(route.body).toMatchObject({ type, decider_kind: kind, self_approval_blocked: true, viewer_can_decide: false });
+        const deciders = route.body.deciders as string[];
+        expect(deciders).not.toContain(requester.user.id);
+        expect(deciders).not.toContain(scorer.user.id);
+        expect(deciders).not.toContain(a.entry.user.id);
+        expect(deciders).toContain(independent.user.id);
+        expect(route.body.excluded_deciders as string[]).toEqual(
+          expect.arrayContaining([requester.user.id, scorer.user.id]),
+        );
+      }
+    } finally {
+      await db.query("INSERT INTO public.settings (key, value, updated_at) VALUES ('pmo.type', '\"controlling\"'::jsonb, now()) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()");
+      await db.query("SELECT pg_advisory_unlock(386501)");
+    }
+
+    // the backstops bind direct writes too, not only the doors
+    await expect(db.query(
+      "UPDATE pmo_demands SET status = 'rejected', decided_by = $2, decided_at = now(), decision_reason = 'self decision' WHERE id = $1",
+      [demandId, requester.user.id],
+    )).rejects.toThrow(/own demand|invalid_transition/);
+    await expect(db.query(
+      "UPDATE pmo_demands SET status = 'rejected', decided_by = $2, decided_at = now(), decision_reason = 'scorer decision' WHERE id = $1",
+      [demandId, scorer.user.id],
+    )).rejects.toThrow(/scored a demand|invalid_transition/);
+    await expect(db.query(
+      "INSERT INTO pmo_demand_scores (demand_id, criterion_code, weight, score, scored_by) VALUES ($1, 'risk', 100, 3, $2)",
+      [demandId, requester.user.id],
+    )).rejects.toThrow(/own demand|invalid_transition/);
+    const after = await db.query("SELECT status, decided_by FROM pmo_demands WHERE id = $1", [demandId]);
+    expect(after.rows[0]).toMatchObject({ status: "scored", decided_by: null });
+  });
 });
