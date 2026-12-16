@@ -1,5 +1,5 @@
--- 9662_require_mfa_description_sham: the stored description of the require_mfa setting names the system Sham, not the retired workspace name.
--- Mirror: db/sql/9662_require_mfa_description_sham.sql (kept identical to prisma/migrations/9662_require_mfa_description_sham/migration.sql).
+-- 9689_require_mfa_description_sham: the stored description of the require_mfa setting names the system Sham, not the retired workspace name.
+-- Mirror: db/sql/9689_require_mfa_description_sham.sql (kept identical to prisma/migrations/9689_require_mfa_description_sham/migration.sql).
 --
 -- WHAT THIS CHANGES. Migration 0143 seeded settings.require_mfa with a description that names the old
 -- product name (the retired workspace name followed by "requires MFA ..."). The seed uses ON CONFLICT (key) DO NOTHING, so
