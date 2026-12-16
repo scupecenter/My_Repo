@@ -1,10 +1,13 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { delegate, releaseUiFeaturesLock, startApp, superDb, uiFeaturesLock } from './helpers';
 import { G } from './reg-helpers';
 import { Actor, actor, plainAdmin } from './wf-helpers';
 import { putUiFeatures } from './ui-features-write';
+import { encryptSecret, parseEncKey } from '../src/common/totp';
+import { MapsGoogleController } from '../src/maps/maps-google.controller';
+import { GOOGLE_RATE_LIMITS, MapsGoogleService, googleSessionCacheKey } from '../src/maps/maps-google.service';
 
 /**
  * Migration 9635, contract 0.15.9635 (audit gap #11): Google Maps as a settings option next to the self-hosted tiles.
@@ -18,6 +21,7 @@ let uiLock: PgClient;
 let admin: Actor;
 let plain: Actor;
 let delegateAll: Actor;
+let outsider: Actor;
 
 beforeAll(async () => {
   // Serialise with the other suites that write the shared ui.features row (see helpers).
@@ -28,6 +32,7 @@ beforeAll(async () => {
   plain = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [4], modules: null });
   delegateAll = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [4], modules: null });
   await delegate(db, delegateAll.user.id, [['admin.settings', 'edit']]);
+  outsider = await actor(app, db, { level: 'view', grants: G('my_work', 'view'), regions: [4], modules: null });
 }, 600_000);   // waiting for the ui.features lock can outlast the 120 s hook timeout
 afterAll(async () => {
   await db.end();
@@ -121,5 +126,123 @@ describe('Google Maps settings (0.15.9635)', () => {
     expect(back.status).toBe(200);
     expect((await plain.api.call('get', '/maps/google/geocode?q=')).status).toBe(422);
     expect((await plain.api.call('get', '/maps/google/tiles/terrain/6/32/21')).status).toBe(422);
+  });
+
+  it('the paid doors need a map-using module: an account without sites or dashboard spends nothing', async () => {
+    expect((await outsider.api.call('get', '/maps/google/geocode?q=Tripoli')).status).toBe(403);
+    expect((await outsider.api.call('get', '/maps/google/tiles/roadmap/6/32/21')).status).toBe(403);
+  });
+});
+
+/** The paid-door guards with fakes: permission, the per-person rate, the daily
+ * cap, the tile-session identity and the private tile cache header. Google
+ * itself is a stubbed fetch; nothing leaves the process. */
+describe('Google paid-door guards (unit)', () => {
+  const ENC_HEX = '00'.repeat(32);
+  const auth = { user: { id: 'user-3900' } } as never;
+  const statusOf = (e: unknown): number | undefined =>
+    (e as { getStatus?: () => number }).getStatus?.() ?? (e as { status?: number }).status;
+
+  function fakeMaps(opts: { grants?: string[]; admin?: boolean; counts?: Map<string, number> } = {}) {
+    const counts = opts.counts ?? new Map<string, number>();
+    const limiter = {
+      hit: async (key: string, limit: number) => {
+        const n = (counts.get(key) ?? 0) + 1;
+        counts.set(key, n);
+        return n > limit ? 42 : 0;
+      },
+    };
+    const enc = encryptSecret(parseEncKey(ENC_HEX)!, 'map-google', Buffer.from(KEY));
+    const dbCall = {
+      call: async (_a: unknown, sql: { strings: string[] }) =>
+        sql.strings.join('').includes('ui_features_json')
+          ? { sections: { map: { google_enabled: true, tile_source: 'google', geocoding_provider: 'google', google_layer: 'roadmap', google_region: 'LY' } } }
+          : enc,
+    };
+    const access = {
+      hasGrant: async (_a: unknown, m: string) => (opts.grants ?? ['sites']).includes(m),
+      isAdmin: async () => opts.admin ?? false,
+      requireAdmin: async () => undefined,
+    };
+    const svc = new MapsGoogleService(dbCall as never, access as never, limiter as never, { totpEncKey: ENC_HEX } as never);
+    return { svc, counts };
+  }
+
+  const fetchStub = () => {
+    const fn = vi.fn(async (url: string) => {
+      const u = String(url);
+      if (u.includes('createSession')) {
+        return { status: 200, json: async () => ({ session: 'sess-3900', expiry: new Date(Date.now() + 3_600_000).toISOString() }) };
+      }
+      if (u.includes('2dtiles')) {
+        return { status: 200, arrayBuffer: async () => new Uint8Array([1, 2]).buffer, headers: { get: () => 'image/png' } };
+      }
+      return { status: 200, json: async () => ({ results: [{ formatted_address: 'Tripoli', place_id: 'p1', geometry: { location: { lat: 32.9, lng: 13.2 } } }] }) };
+    });
+    vi.stubGlobal('fetch', fn);
+    return fn;
+  };
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('refuses geocoding and tiles without sites/dashboard or the map-settings admin, before any Google call', async () => {
+    const fn = fetchStub();
+    const { svc } = fakeMaps({ grants: [] });
+    await expect(svc.geocode(auth, { q: 'Tripoli' })).rejects.toSatisfy((e: unknown) => statusOf(e) === 403);
+    await expect(svc.tile(auth, { layer: 'roadmap', z: 6, x: 32, y: 21 })).rejects.toSatisfy((e: unknown) => statusOf(e) === 403);
+    expect(fn).not.toHaveBeenCalled();
+    const adminSvc = fakeMaps({ grants: [], admin: true }).svc;
+    expect((await adminSvc.geocode(auth, { q: 'Tripoli' })).results).toHaveLength(1);
+  });
+
+  it('bounds geocoding per person per minute and by the daily cap, answering 429', async () => {
+    fetchStub();
+    const { svc } = fakeMaps();
+    for (let i = 0; i < GOOGLE_RATE_LIMITS.geocodePerMinute; i++) await svc.geocode(auth, { q: 'Tripoli' });
+    await expect(svc.geocode(auth, { q: 'Tripoli' })).rejects.toSatisfy((e: unknown) => statusOf(e) === 429);
+    const counts = new Map<string, number>([['maps-google:geocode:global:day', GOOGLE_RATE_LIMITS.geocodePerDay]]);
+    const capped = fakeMaps({ counts }).svc;
+    await expect(capped.geocode(auth, { q: 'Tripoli' })).rejects.toSatisfy((e: unknown) => statusOf(e) === 429);
+  });
+
+  it('bounds tiles per person per minute and by the daily cap, answering 429', async () => {
+    fetchStub();
+    const { svc } = fakeMaps();
+    for (let i = 0; i < GOOGLE_RATE_LIMITS.tilePerMinute; i++) {
+      await svc.tile(auth, { layer: 'roadmap', z: 6, x: 32, y: 21 });
+    }
+    await expect(svc.tile(auth, { layer: 'roadmap', z: 6, x: 32, y: 21 }))
+      .rejects.toSatisfy((e: unknown) => statusOf(e) === 429);
+    const counts = new Map<string, number>([['maps-google:tile:global:day', GOOGLE_RATE_LIMITS.tilePerDay]]);
+    const capped = fakeMaps({ counts }).svc;
+    await expect(capped.tile(auth, { layer: 'roadmap', z: 6, x: 32, y: 21 }))
+      .rejects.toSatisfy((e: unknown) => statusOf(e) === 429);
+  });
+
+  it('keys the tile session by layer, region and key identity, and drops sessions when the key changes', async () => {
+    const fn = fetchStub();
+    const a = googleSessionCacheKey('roadmap', 'LY', KEY);
+    expect(googleSessionCacheKey('roadmap', 'ly', KEY)).toBe(a);
+    expect(googleSessionCacheKey('satellite', 'LY', KEY)).not.toBe(a);
+    expect(googleSessionCacheKey('roadmap', 'EG', KEY)).not.toBe(a);
+    expect(googleSessionCacheKey('roadmap', 'LY', 'OTHER-FAKE-GOOGLE-KEY-000000000000')).not.toBe(a);
+    expect(a).not.toContain(KEY);
+    const sessions = () => fn.mock.calls.filter((c) => String(c[0]).includes('createSession')).length;
+    const { svc } = fakeMaps();
+    await svc.tile(auth, { layer: 'roadmap', z: 6, x: 32, y: 21 });
+    await svc.tile(auth, { layer: 'roadmap', z: 6, x: 33, y: 21 });
+    expect(sessions()).toBe(1);
+    await svc.saveKey(auth, { key: 'OTHER-FAKE-GOOGLE-KEY-000000000000', reason: 'Rotate the key' });
+    await svc.tile(auth, { layer: 'roadmap', z: 6, x: 32, y: 21 });
+    expect(sessions()).toBe(2);
+  });
+
+  it('serves paid tiles with a private cache header, never public', async () => {
+    const ctl = new MapsGoogleController({
+      tile: async () => ({ body: Buffer.from([1]), contentType: 'image/png' }),
+    } as never);
+    const headers: Record<string, string> = {};
+    await ctl.tile(auth, {}, { setHeader: (k: string, v: string) => { headers[k] = v; } } as never);
+    expect(headers['Cache-Control']).toBe('private, max-age=86400');
+    expect(headers['Cache-Control']).not.toContain('public');
   });
 });

@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Put, Query, Res } from "@nestjs/common";
+import { Body, Controller, Get, Header, Param, Put, Query, Res } from "@nestjs/common";
 import type { Response } from "express";
 import type { AuthContext } from "../auth/auth.types";
 import { Auth } from "../auth/decorators";
@@ -15,6 +15,7 @@ export class MapsGoogleController {
   }
 
   @Get("maps/google/geocode")
+  @Header("Cache-Control", "no-store")
   geocode(@Auth() auth: AuthContext, @Query() query: unknown) {
     return this.svc.geocode(auth, query);
   }
@@ -23,7 +24,9 @@ export class MapsGoogleController {
   async tile(@Auth() auth: AuthContext, @Param() params: unknown, @Res({ passthrough: true }) res: Response) {
     const r = await this.svc.tile(auth, params);
     res.setHeader("Content-Type", r.contentType);
-    res.setHeader("Cache-Control", "public, max-age=86400");
+    // Paid tiles behind sign-in: the browser may keep its own copy, no
+    // shared cache ever may (never "public").
+    res.setHeader("Cache-Control", "private, max-age=86400");
     return r.body;
   }
 

@@ -1,6 +1,8 @@
+import { createHash } from "node:crypto";
 import { Inject, Injectable, Logger } from "@nestjs/common";
 import { Prisma } from "../generated/prisma/client";
 import { AccessService } from "../access/access.service";
+import { RateLimiter } from "../auth/rate-limiter";
 import type { AuthContext } from "../auth/auth.types";
 import { decryptSecret, encryptSecret, parseEncKey } from "../common/totp";
 import { parse } from "../common/zod";
@@ -35,6 +37,24 @@ const TILE_TIMEOUT_MS = 10_000;
 const USER_AGENT = "Sham-PMIS-maps/1.0 (site planning; non-personal)";
 const GOOGLE_HOSTS = new Set(["maps.googleapis.com", "tile.googleapis.com"]);
 
+/** Paid Google calls are bounded twice (the shared database rate limiter, migration 1380):
+ * a per-person per-minute rate and a whole-system daily cap, for geocoding and for tiles
+ * separately. A refused call answers 429 and never reaches Google. */
+export const GOOGLE_RATE_LIMITS = {
+  geocodePerMinute: 30,
+  geocodePerDay: 5_000,
+  tilePerMinute: 600,
+  tilePerDay: 100_000,
+} as const;
+
+/** The tile-session cache key: layer, region and a fingerprint of the API key.
+ * A session minted under one key or region is never reused under another
+ * (the raw key itself is never stored in the cache). */
+export function googleSessionCacheKey(layer: GoogleLayer, region: string, key: string): string {
+  const fingerprint = createHash("sha256").update(key).digest("hex").slice(0, 16);
+  return `${layer}|${region.toLowerCase()}|${fingerprint}`;
+}
+
 export interface GooglePlace {
   lat: number;
   lon: number;
@@ -61,18 +81,21 @@ export interface GoogleTile {
  * security policy is unchanged. The key is stored encrypted in the database (map_google_key, AES-256-GCM envelope
  * under TOTP_ENC_KEY, the same envelope as the outbound secrets) and is never returned by any endpoint.
  * Settings: ui.features section map (tile_source, google_enabled, google_layer, geocoding_provider, google_region).
- * Fixed hosts, no redirects, a timeout; answers are trimmed to the few fields the screens use. No usage counting
- * here: the monthly caps and the per-feature counters live in the open Google Maps usage work (SEC-3453).
+ * Fixed hosts, no redirects, a timeout; answers are trimmed to the few fields the screens use. The paid
+ * doors (geocoding, tiles) need a map-using module (sites or dashboard view, or the map settings
+ * admin) and are bounded by GOOGLE_RATE_LIMITS; the monthly usage counters live in the open Google
+ * Maps usage work (SEC-3453).
  */
 @Injectable()
 export class MapsGoogleService {
   private readonly log = new Logger("maps-google");
-  /** The Map Tiles API session token per layer (a session lasts about two weeks; created on first use). */
+  /** The Map Tiles API session token per layer + region + key fingerprint (a session lasts about two weeks; created on first use). */
   private readonly sessions = new Map<string, { token: string; until: number }>();
 
   constructor(
     private readonly dbCall: DbCallService,
     private readonly access: AccessService,
+    private readonly limiter: RateLimiter,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
@@ -140,17 +163,21 @@ export class MapsGoogleService {
       throw problems.validation([{ path: "/key", code: "invalid", message: "Save a key, or clear it, not both." }]);
     }
     if (b.clear === true) {
-      return this.one<{ key_configured: boolean }>(
+      const cleared = await this.one<{ key_configured: boolean }>(
         auth, Prisma.sql`SELECT admin_set_map_google_key(NULL::text, TRUE, ${b.reason}::text) AS r`,
       );
+      this.sessions.clear();
+      return cleared;
     }
     if (!b.key || !GOOGLE_KEY_RE.test(b.key)) {
       throw problems.validation([{ path: "/key", code: "invalid", message: "A Google Maps API key." }]);
     }
     const enc = encryptSecret(this.encKey(), "map-google", Buffer.from(b.key, "utf8"));
-    return this.one<{ key_configured: boolean }>(
+    const saved = await this.one<{ key_configured: boolean }>(
       auth, Prisma.sql`SELECT admin_set_map_google_key(${enc}::text, FALSE, ${b.reason}::text) AS r`,
     );
+    this.sessions.clear();
+    return saved;
   }
 
   /** One GET to a fixed Google host: https only, no redirects, a timeout, the key never in a log or an error text. */
@@ -186,15 +213,37 @@ export class MapsGoogleService {
     return new ProblemException(502, "internal_error", { detail: "Google Maps did not answer." });
   }
 
+  /** The paid doors are for people who use the map: sites or dashboard view,
+   * or the admin who runs the map settings (the lookup box there). Any other
+   * signed-in account answers 403 and spends nothing. */
+  private async requireMapUse(auth: AuthContext): Promise<void> {
+    if (await this.access.hasGrant(auth, "sites", "view")) return;
+    if (await this.access.hasGrant(auth, "dashboard", "view")) return;
+    if (await this.access.isAdmin("admin.settings", "view")) return;
+    throw new ProblemException(403, "module_forbidden", { detail: "You cannot use sites or dashboard." });
+  }
+
+  /** One paid call against the per-person minute rate and the daily cap. */
+  private async spend(auth: AuthContext, kind: "geocode" | "tile"): Promise<void> {
+    const perMinute = kind === "geocode" ? GOOGLE_RATE_LIMITS.geocodePerMinute : GOOGLE_RATE_LIMITS.tilePerMinute;
+    const perDay = kind === "geocode" ? GOOGLE_RATE_LIMITS.geocodePerDay : GOOGLE_RATE_LIMITS.tilePerDay;
+    const waitMinute = await this.limiter.hit(`maps-google:${kind}:user:${auth.user.id}`, perMinute, 60_000);
+    if (waitMinute > 0) throw problems.rateLimited(waitMinute);
+    const waitDay = await this.limiter.hit(`maps-google:${kind}:global:day`, perDay, 86_400_000);
+    if (waitDay > 0) throw problems.rateLimited(waitDay);
+  }
+
   /** GET /maps/google/geocode?q=... : address -> coordinates, through the server. 404 when Google is off or has no key. */
   async geocode(auth: AuthContext, raw: unknown): Promise<{ results: GooglePlace[] }> {
     const { q } = parse(geocodeQuerySchema, raw);
+    await this.requireMapUse(auth);
     const c = await this.cfg(auth);
     if (!c.google_enabled || c.geocoding_provider !== "google") {
       throw problems.notFound("Google geocoding is off.");
     }
     const key = await this.secret(auth);
     if (!key || !GOOGLE_KEY_RE.test(key)) throw problems.notFound("Google Maps has no key.");
+    await this.spend(auth, "geocode");
     const url = new URL("https://maps.googleapis.com/maps/api/geocode/json");
     url.searchParams.set("address", q);
     url.searchParams.set("key", key);
@@ -220,10 +269,11 @@ export class MapsGoogleService {
     return { results: out };
   }
 
-  /** The Map Tiles API session for one layer, created once and kept until shortly before it expires. */
+  /** The Map Tiles API session for one layer + region + key, created once and kept until shortly before it expires. */
   private async sessionFor(layer: GoogleLayer, key: string, region: string): Promise<string | null> {
     const now = Date.now();
-    const kept = this.sessions.get(layer);
+    const cacheKey = googleSessionCacheKey(layer, region, key);
+    const kept = this.sessions.get(cacheKey);
     if (kept && kept.until > now) return kept.token;
     const url = new URL("https://tile.googleapis.com/v1/createSession");
     url.searchParams.set("key", key);
@@ -239,7 +289,7 @@ export class MapsGoogleService {
       const j = (await res.json()) as { session?: unknown; expiry?: unknown };
       if (typeof j.session !== "string" || !j.session) return null;
       const until = typeof j.expiry === "string" ? Date.parse(j.expiry) - 60_000 : now + 60 * 60_000;
-      this.sessions.set(layer, { token: j.session, until: Number.isFinite(until) ? until : now + 60 * 60_000 });
+      this.sessions.set(cacheKey, { token: j.session, until: Number.isFinite(until) ? until : now + 60 * 60_000 });
       return j.session;
     } catch {
       return null;
@@ -249,12 +299,14 @@ export class MapsGoogleService {
   /** GET /maps/google/tiles/:layer/:z/:x/:y : one tile picture, passed through the server. 404 when Google tiles are off. */
   async tile(auth: AuthContext, raw: unknown): Promise<GoogleTile> {
     const p = parse(tileParamsSchema, raw);
+    await this.requireMapUse(auth);
     const c = await this.cfg(auth);
     if (!c.google_enabled || c.tile_source !== "google") {
       throw problems.notFound("Google tiles are off.");
     }
     const key = await this.secret(auth);
     if (!key || !GOOGLE_KEY_RE.test(key)) throw problems.notFound("Google Maps has no key.");
+    await this.spend(auth, "tile");
     const fetchTile = async (session: string): Promise<{ status: number; body: Buffer; contentType: string } | null> => {
       const url = new URL(`https://tile.googleapis.com/v1/2dtiles/${p.z}/${p.x}/${p.y}`);
       url.searchParams.set("session", session);
@@ -280,7 +332,7 @@ export class MapsGoogleService {
     let tile = await fetchTile(session);
     if (tile === null) {
       // The session went stale: drop it, make one fresh session, try once more.
-      this.sessions.delete(p.layer);
+      this.sessions.delete(googleSessionCacheKey(p.layer, c.google_region, key));
       session = await this.sessionFor(p.layer, key, c.google_region);
       if (!session) throw this.googleFail();
       tile = await fetchTile(session);

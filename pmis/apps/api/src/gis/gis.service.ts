@@ -9,7 +9,7 @@ import {
   gisAiDecideSchema, gisAiDraftSchema, gisAssignSchema, gisFieldCollectSchema,
   gisFieldReviewSchema, gisLayersSchema, gisNetworkSchema,
 } from './gis.schema';
-import { buildAiDraft, navigationLink, orderStops, type GisStop, type GisSummary } from './gis.rules';
+import { buildAiDraft, gisCsv, navigationLink, orderStops, type GisStop, type GisSummary } from './gis.rules';
 
 interface GisOverview {
   settings: Record<string, unknown> & { gis_provider?: string; gis_route_max_stops?: number; route_link_url?: string };
@@ -78,8 +78,12 @@ export class GisService {
    */
   async route(auth: AuthContext, q: Record<string, unknown>) {
     const ov = await this.overview(auth, typeof q.project_code === 'string' ? q.project_code : undefined);
-    const network = ov.networks.find((n) => n.id === q.network_id) ?? ov.networks[0];
-    if (!network) throw new ProblemException(404, 'not_found', { detail: 'No GIS network is visible.' });
+    // A named network that does not exist or is not visible is a 404, never a
+    // silent fall-back to the first network (the caller would plan a route
+    // over the wrong sites). Only an unnamed request takes the first visible.
+    const wanted = typeof q.network_id === 'string' && q.network_id !== '' ? q.network_id : undefined;
+    const network = wanted === undefined ? ov.networks[0] : ov.networks.find((n) => n.id === wanted);
+    if (!network) throw new ProblemException(404, 'not_found', { detail: 'No such GIS network is visible.' });
     const lat = Number(q.lat ?? ov.settings.center_lat ?? 32.9);
     const lon = Number(q.lon ?? ov.settings.center_lon ?? 13.2);
     if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
@@ -126,14 +130,9 @@ export class GisService {
     return this.one<Record<string, unknown>[]>(auth, Prisma.sql`SELECT gis_report(${projectCode ?? null}::text) AS r`);
   }
 
+  /** Report CSV; gisCsv neutralises spreadsheet formula prefixes (= + - @). */
   static toCsv(rows: Record<string, unknown>[]): string {
-    if (rows.length === 0) return 'project_code,network_code,site_code\n';
-    const cols = Object.keys(rows[0]!);
-    const esc = (v: unknown) => {
-      const s = v === null || v === undefined ? '' : String(v);
-      return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-    };
-    return [cols.join(','), ...rows.map((r) => cols.map((c) => esc(r[c])).join(','))].join('\n') + '\n';
+    return gisCsv(rows);
   }
 
   /** POST /gis/ai-drafts — a draft reading of the live summary; never applied by itself. */

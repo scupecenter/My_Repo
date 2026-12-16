@@ -43,6 +43,15 @@ All four tables are RLS-closed. Every read/write goes through the `gis_*`
 SECURITY DEFINER doors, checked against the `sites` permission grid
 (view/edit/approve/export; field collection also accepts `my_work` view) and
 the caller's regions. The permission catalogue gains the `sites.gis` screen.
+A network with no region is global: every viewer sees it (its sites still
+region-filtered), but only an all-regions scope writes it, assigns or
+unassigns its sites, or decides a draft anchored to it (or to no site or
+network at all); a region-scoped editor writes only their own regions'
+networks. Field review is state-guarded (pending → reviewed/accepted/
+rejected, reviewed → accepted/rejected, decided is final, 409 on a second
+decision), every overview summary counter honours `project_code`, a named
+route network that is not visible answers 404, and the report CSV
+neutralises spreadsheet formula prefixes (`= + - @`).
 
 ## Automation and notifications
 

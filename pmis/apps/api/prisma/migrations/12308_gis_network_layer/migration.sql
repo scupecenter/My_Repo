@@ -251,6 +251,31 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
   FROM public.gis_networks n WHERE n.id = p_id
 $$;
 
+-- Project membership of one site for the overview summary: assigned to an
+-- active network of the project, or (where sites carry a project) rolled up
+-- to that project. No project filter means every site. The projects table and
+-- sites.project_id are probed, never assumed (migration order on a fresh
+-- install), exactly as gis_overview and gis_assign_sites already probe them.
+CREATE OR REPLACE FUNCTION public.gis_site_in_project(p_site uuid, p_project_code text) RETURNS boolean
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE ok boolean;
+BEGIN
+  IF p_project_code IS NULL THEN RETURN true; END IF;
+  IF EXISTS (SELECT 1 FROM public.gis_site_assignments a
+              JOIN public.gis_networks n ON n.id = a.network_id
+             WHERE a.site_id = p_site AND n.is_active AND n.project_code = p_project_code) THEN
+    RETURN true;
+  END IF;
+  IF to_regclass('public.projects') IS NOT NULL
+     AND EXISTS (SELECT 1 FROM information_schema.columns
+                  WHERE table_schema = 'public' AND table_name = 'sites' AND column_name = 'project_id') THEN
+    EXECUTE 'SELECT EXISTS (SELECT 1 FROM public.sites s JOIN public.projects pr ON pr.id = s.project_id WHERE s.id = $1 AND pr.code = $2)'
+      INTO ok USING p_site, p_project_code;
+    RETURN coalesce(ok, false);
+  END IF;
+  RETURN false;
+END $$;
+
 CREATE OR REPLACE FUNCTION public.gis_overview(p_project_code text DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE
@@ -277,22 +302,45 @@ BEGIN
     'summary', jsonb_build_object(
       'networks', (SELECT count(*) FROM public.gis_networks n WHERE n.is_active AND (p_project_code IS NULL OR n.project_code = p_project_code)
                     AND (regions IS NULL OR n.region_id IS NULL OR n.region_id = ANY (regions))),
-      'assigned_sites', (SELECT count(DISTINCT a.site_id) FROM public.gis_site_assignments a JOIN public.sites s ON s.id = a.site_id
-                          WHERE s.is_active AND (regions IS NULL OR s.region_id = ANY (regions))),
+      -- Every counter honours p_project_code, not only the network count:
+      -- sites, their tasks and their field collections are the project's own
+      -- (gis_site_in_project), so a filtered overview never mixes in the
+      -- whole programme's numbers.
+      'assigned_sites', (SELECT count(DISTINCT a.site_id) FROM public.gis_site_assignments a
+                          JOIN public.gis_networks n ON n.id = a.network_id
+                          JOIN public.sites s ON s.id = a.site_id
+                          WHERE s.is_active AND n.is_active
+                            AND (p_project_code IS NULL OR n.project_code = p_project_code)
+                            AND (regions IS NULL OR s.region_id = ANY (regions))),
       'unassigned_sites', (SELECT count(*) FROM public.sites s WHERE s.is_active
                             AND (regions IS NULL OR s.region_id = ANY (regions))
-                            AND NOT EXISTS (SELECT 1 FROM public.gis_site_assignments a WHERE a.site_id = s.id)),
+                            AND public.gis_site_in_project(s.id, p_project_code)
+                            AND NOT EXISTS (SELECT 1 FROM public.gis_site_assignments a
+                                             JOIN public.gis_networks n ON n.id = a.network_id
+                                             WHERE a.site_id = s.id AND n.is_active
+                                               AND (p_project_code IS NULL OR n.project_code = p_project_code))),
       'sites_without_coordinates', (SELECT count(*) FROM public.sites s WHERE s.is_active AND (s.latitude IS NULL OR s.longitude IS NULL)
-                            AND (regions IS NULL OR s.region_id = ANY (regions))),
+                            AND (regions IS NULL OR s.region_id = ANY (regions))
+                            AND public.gis_site_in_project(s.id, p_project_code)),
       'open_tasks', (SELECT count(*) FROM public.task_instances t JOIN public.sites s ON s.id = t.site_id
                       WHERE s.is_active AND (regions IS NULL OR s.region_id = ANY (regions))
+                        AND public.gis_site_in_project(s.id, p_project_code)
                         AND t.state::text NOT IN ('approved', 'na', 'skipped', 'cancelled') AND NOT t.is_na),
       'late_tasks', (SELECT count(*) FROM public.task_instances t JOIN public.sites s ON s.id = t.site_id
                       WHERE s.is_active AND (regions IS NULL OR s.region_id = ANY (regions))
+                        AND public.gis_site_in_project(s.id, p_project_code)
                         AND t.state::text NOT IN ('approved', 'na', 'skipped', 'cancelled') AND NOT t.is_na
                         AND t.due_date IS NOT NULL AND t.due_date < current_date),
-      'field_pending', (SELECT count(*) FROM public.gis_field_collections c JOIN public.sites s ON s.id = c.site_id WHERE c.state = 'pending' AND (regions IS NULL OR s.region_id = ANY (regions))),
-      'field_outside_geofence', (SELECT count(*) FROM public.gis_field_collections c JOIN public.sites s ON s.id = c.site_id WHERE c.geofence_status = 'outside' AND (regions IS NULL OR s.region_id = ANY (regions)))),
+      'field_pending', (SELECT count(*) FROM public.gis_field_collections c JOIN public.sites s ON s.id = c.site_id
+                         WHERE c.state = 'pending' AND (regions IS NULL OR s.region_id = ANY (regions))
+                           AND (public.gis_site_in_project(s.id, p_project_code)
+                                OR EXISTS (SELECT 1 FROM public.gis_networks n WHERE n.id = c.network_id AND n.is_active
+                                            AND (p_project_code IS NULL OR n.project_code = p_project_code)))),
+      'field_outside_geofence', (SELECT count(*) FROM public.gis_field_collections c JOIN public.sites s ON s.id = c.site_id
+                         WHERE c.geofence_status = 'outside' AND (regions IS NULL OR s.region_id = ANY (regions))
+                           AND (public.gis_site_in_project(s.id, p_project_code)
+                                OR EXISTS (SELECT 1 FROM public.gis_networks n WHERE n.id = c.network_id AND n.is_active
+                                            AND (p_project_code IS NULL OR n.project_code = p_project_code))))),
     'as_of', clock_timestamp());
 END $$;
 
@@ -304,13 +352,17 @@ DECLARE
   n public.gis_networks;
   errs jsonb := '[]'::jsonb;
 BEGIN
-  -- Region scope: a network of a region is edited only from that region (a NULL
-  -- region is a global network, shown to every viewer in the overview).
+  -- Region scope: a NULL region is a global network (shown to every viewer in
+  -- the overview, its sites still region-filtered), but it is WRITTEN only by
+  -- a caller whose edit scope is every region. A region-scoped editor writes
+  -- only a network of one of their regions: they cannot create a global
+  -- network, adopt one by editing it, or globalise their own by clearing
+  -- its region.
   IF regions IS NOT NULL AND (
-       EXISTS (SELECT 1 FROM public.gis_networks x WHERE x.id = nullif(p ->> 'id', '')::uuid
-                AND x.region_id IS NOT NULL AND NOT (x.region_id = ANY (regions)))
-       OR (nullif(p ->> 'region_id', '') IS NOT NULL
-           AND NOT (nullif(p ->> 'region_id', '')::integer = ANY (regions)))) THEN
+       nullif(p ->> 'region_id', '') IS NULL
+       OR NOT (nullif(p ->> 'region_id', '')::integer = ANY (regions))
+       OR EXISTS (SELECT 1 FROM public.gis_networks x WHERE x.id = nullif(p ->> 'id', '')::uuid
+                   AND (x.region_id IS NULL OR NOT (x.region_id = ANY (regions))))) THEN
     RAISE EXCEPTION 'gis: that network is outside your regions' USING ERRCODE = 'insufficient_privilege';
   END IF;
   IF coalesce(p ->> 'code', '') !~ '^[A-Za-z0-9][A-Za-z0-9_-]{0,59}$' THEN errs := errs || public.reg_err_item('/code', 'invalid', 'A code of letters, digits, dash or underscore.'); END IF;
@@ -355,7 +407,7 @@ DECLARE
 BEGIN
   SELECT * INTO n FROM public.gis_networks WHERE id = p_network;
   IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
-  IF regions IS NOT NULL AND n.region_id IS NOT NULL AND NOT (n.region_id = ANY (regions)) THEN
+  IF regions IS NOT NULL AND (n.region_id IS NULL OR NOT (n.region_id = ANY (regions))) THEN
     RAISE EXCEPTION 'gis: that network is outside your regions' USING ERRCODE = 'insufficient_privilege';
   END IF;
   IF coalesce(p_role, 'node') NOT IN ('hub', 'node', 'leaf', 'gateway') THEN
@@ -393,7 +445,7 @@ BEGIN
   SELECT * INTO n FROM public.gis_networks WHERE id = p_network;
   IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
   IF regions IS NOT NULL AND (
-       (n.region_id IS NOT NULL AND NOT (n.region_id = ANY (regions)))
+       (n.region_id IS NULL OR NOT (n.region_id = ANY (regions)))
        OR NOT EXISTS (SELECT 1 FROM public.sites s WHERE s.id = p_site AND s.region_id = ANY (regions))) THEN
     RAISE EXCEPTION 'gis: that site is outside your regions' USING ERRCODE = 'insufficient_privilege';
   END IF;
@@ -530,13 +582,26 @@ DECLARE
 BEGIN
   IF p_state NOT IN ('reviewed', 'accepted', 'rejected') THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/state', 'invalid', 'reviewed, accepted or rejected.'))); END IF;
+  -- State guard: pending may be reviewed, accepted or rejected; reviewed may
+  -- still be accepted or rejected; accepted and rejected are final and can
+  -- never be re-decided (the current state is part of the UPDATE itself, so
+  -- two reviewers cannot both win).
   UPDATE public.gis_field_collections SET state = p_state, reviewed_by = actor,
          reviewed_at = clock_timestamp(), review_note = nullif(p_note, '')
    WHERE id = p_id
+     AND (state = 'pending' OR (state = 'reviewed' AND p_state IN ('accepted', 'rejected')))
      AND (regions IS NULL OR EXISTS (SELECT 1 FROM public.sites s
                                       WHERE s.id = gis_field_collections.site_id AND s.region_id = ANY (regions)))
    RETURNING * INTO c;
-  IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
+  IF NOT FOUND THEN
+    IF EXISTS (SELECT 1 FROM public.gis_field_collections c2 WHERE c2.id = p_id
+                AND (regions IS NULL OR EXISTS (SELECT 1 FROM public.sites s
+                                                 WHERE s.id = c2.site_id AND s.region_id = ANY (regions)))) THEN
+      PERFORM public.wf_err('invalid_transition',
+        jsonb_build_object('detail', 'This field collection was already decided.'));
+    END IF;
+    PERFORM public.wf_err('not_found');
+  END IF;
   PERFORM public.notify_emit(ARRAY[c.collector_id], 'gis_field_collection',
     'Field collection ' || p_state, coalesce(p_note, ''), '/field', c.task_id, NULL, 'sites', 'none', NULL);
   RETURN to_jsonb(c);
@@ -578,10 +643,9 @@ BEGIN
   UPDATE public.gis_ai_drafts SET state = p_state, decided_by = actor, decided_at = clock_timestamp()
    WHERE id = p_id AND state = 'draft'
      AND (regions IS NULL
-          OR (site_id IS NULL AND network_id IS NULL)
           OR EXISTS (SELECT 1 FROM public.sites s WHERE s.id = gis_ai_drafts.site_id AND s.region_id = ANY (regions))
           OR EXISTS (SELECT 1 FROM public.gis_networks n WHERE n.id = gis_ai_drafts.network_id
-                      AND (n.region_id IS NULL OR n.region_id = ANY (regions))))
+                      AND n.region_id IS NOT NULL AND n.region_id = ANY (regions)))
    RETURNING * INTO d;
   IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
   RETURN to_jsonb(d);
@@ -650,7 +714,7 @@ DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['ui_features_seed()', 'ui_features_validate(jsonb)', 'gis_settings()', 'gis_require(text)',
     'gis_distance_m(double precision,double precision,double precision,double precision)',
-    'gis_network_json(uuid,integer[])', 'gis_overview(text)', 'gis_network_save(jsonb)',
+    'gis_network_json(uuid,integer[])', 'gis_site_in_project(uuid,text)', 'gis_overview(text)', 'gis_network_save(jsonb)',
     'gis_assign_sites(uuid,uuid[],text)', 'gis_unassign_site(uuid,uuid)', 'gis_layers_save(jsonb,text)',
     'gis_field_collect(jsonb)', 'gis_field_list(text,integer)', 'gis_field_review(uuid,text,text)',
     'gis_ai_draft_create(jsonb)', 'gis_ai_draft_decide(uuid,text)', 'gis_report(text)', 'gis_touch_networks()'] LOOP

@@ -67,6 +67,22 @@ export function navigationLink(template: string, stops: GisPoint[]): string {
   return template.replace('{points}', points);
 }
 
+/** One CSV cell: spreadsheet formula injection is neutralised first (a leading
+ * = + - @, also after blanks/tabs, becomes text with a leading apostrophe),
+ * then the usual quoting. Numbers and ordinary text pass through unchanged. */
+export function gisCsvCell(v: unknown): string {
+  const s = v === null || v === undefined ? '' : String(v);
+  const safe = typeof v === 'string' && /^\s*[=+\-@]/.test(s) ? `'${s}` : s;
+  return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+}
+
+/** The GIS report as CSV (Report Center export): header from the first row. */
+export function gisCsv(rows: Record<string, unknown>[]): string {
+  if (rows.length === 0) return 'project_code,network_code,site_code\n';
+  const cols = Object.keys(rows[0]!);
+  return [cols.map(gisCsvCell).join(','), ...rows.map((r) => cols.map((c) => gisCsvCell(r[c])).join(','))].join('\n') + '\n';
+}
+
 export interface GisSummary {
   networks: number;
   assigned_sites: number;
