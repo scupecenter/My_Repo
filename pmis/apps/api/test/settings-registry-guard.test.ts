@@ -51,7 +51,7 @@ function registryRows(): Map<string, Row> {
   const screenMap = /\('([a-z][a-z0-9._-]*)',\s*'(\/settings\/[a-z0-9/_-]+)'\)/g;
   const single = /screen = '(\/settings\/[a-z0-9/_-]+)'[^;]*?WHERE key = '([a-z][a-z0-9._-]*)'/gs;
   for (const name of readdirSync(dir).sort()) {
-    let sql = "";
+    let sql: string;
     try { sql = readFileSync(join(dir, name, "migration.sql"), "utf8"); } catch { continue; }
     if (!sql.includes("settings_registry")) continue;
     for (const m of sql.matchAll(seed)) {

@@ -149,7 +149,7 @@ export function verifySignedLicense(
     throw new SignedLicenseError("forged", "The license signature is not readable base64.");
   }
   const message = Buffer.from(canonicalJson(doc.payload), "utf8");
-  let ok = false;
+  let ok: boolean;
   try {
     ok = signatureBytes.length === 64 && verify(null, message, createPublicKey(publicKeyPem), signatureBytes);
   } catch {

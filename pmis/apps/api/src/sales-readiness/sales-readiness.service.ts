@@ -445,7 +445,7 @@ export class SalesReadinessService {
     await this.access.requireAdmin("admin.settings", "view");
     const j = (await this.call(Prisma.sql`SELECT protection_status_json() AS j`)) as Record<string, unknown>;
     const pem = loadVendorPublicKey();
-    let vendorKeyFingerprint: string | null = null;
+    let vendorKeyFingerprint: string | null;
     try {
       vendorKeyFingerprint = pem ? publicKeyFingerprint(pem) : null;
     } catch {

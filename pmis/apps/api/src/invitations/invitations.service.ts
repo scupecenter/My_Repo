@@ -392,7 +392,7 @@ export class InvitationsService {
     const key = `invite:ip:${ip ?? "unknown"}`;
     // Reserved before the first await, so parallel attempts from one address count as failures until they end.
     const release = this.limiter.progressiveBegin(key);
-    let wait = 0;
+    let wait: number;
     try {
       wait = await this.limiter.progressiveWait(
         key,

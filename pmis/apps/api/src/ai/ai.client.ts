@@ -79,7 +79,7 @@ export interface AiReply { text: string; requestBytes: number; responseBytes: nu
  * speaks the chat-completions shape. The admin only enters endpoint, model names and the sealed key. */
 export type AiProviderStyle = "openai_compatible" | "anthropic" | "azure_openai";
 export function aiProviderStyle(endpointUrl: string): AiProviderStyle {
-  let host = "";
+  let host: string;
   try { host = new URL(endpointUrl).hostname.toLowerCase(); } catch { return "openai_compatible"; }
   if (host === "api.anthropic.com") return "anthropic";
   if (host.endsWith(".openai.azure.com")) return "azure_openai";
