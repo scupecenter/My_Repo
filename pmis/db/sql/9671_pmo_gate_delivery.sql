@@ -272,7 +272,7 @@ BEGIN
         NULL, NULL, NULL, 'pmo', 'none', NULL);
     END IF;
   END IF;
-  IF to_regproc('public.pmo_automation_emit(text,jsonb)') IS NOT NULL THEN
+  IF to_regprocedure('public.pmo_automation_emit(text,jsonb)') IS NOT NULL THEN
     BEGIN
       PERFORM public.pmo_automation_emit('gate_decided', jsonb_build_object(
         'occurrence_key', 'gate-decision:' || p_decision_id::text,

@@ -35,7 +35,7 @@ CREATE OR REPLACE FUNCTION public.pmo_approval_areas_json() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE areas jsonb;
 BEGIN
-  IF to_regproc('public.approval_areas()') IS NULL THEN
+  IF to_regprocedure('public.approval_areas()') IS NULL THEN
     RETURN jsonb_build_object('engine', 'unavailable_until_4026', 'areas', '[]'::jsonb,
       'pmo_areas', jsonb_build_array(
         jsonb_build_object('key', 'pmo_stage_gate'), jsonb_build_object('key', 'funding'),
@@ -53,7 +53,7 @@ END $$;
 -- Idempotent and guarded: before #4026 merges this is a no-op, and #4026's own attach pass covers
 -- tables that already exist when it lands.
 DO $g$ BEGIN
-  IF to_regproc('public.approval_engine_attach(text)') IS NOT NULL THEN
+  IF to_regprocedure('public.approval_engine_attach(text)') IS NOT NULL THEN
     PERFORM public.approval_engine_attach('pmo_stage_gate');
     PERFORM public.approval_engine_attach('funding');
     PERFORM public.approval_engine_attach('allocation');
@@ -70,7 +70,7 @@ DECLARE d public.pmo_demands%ROWTYPE; ev jsonb; state text;
 BEGIN
   SELECT * INTO d FROM public.pmo_demands WHERE id = p_demand_id;
   IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
-  IF to_regproc('public.approval_quorum_evaluate(jsonb)') IS NULL THEN
+  IF to_regprocedure('public.approval_quorum_evaluate(jsonb)') IS NULL THEN
     RETURN jsonb_build_object('demand_id', p_demand_id, 'may_fund', true, 'state', 'no_policy',
       'reason', 'quorum_engine_not_merged');
   END IF;

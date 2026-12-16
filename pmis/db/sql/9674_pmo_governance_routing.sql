@@ -53,7 +53,7 @@ CREATE OR REPLACE FUNCTION public.pmo_governance_one(p_type text) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE g jsonb;
 BEGIN
-  IF to_regproc('public.pmo_governance(text)') IS NOT NULL THEN
+  IF to_regprocedure('public.pmo_governance(text)') IS NOT NULL THEN
     EXECUTE 'SELECT public.pmo_governance($1)' USING p_type INTO g;
     IF g IS NOT NULL THEN RETURN g; END IF;
   END IF;
@@ -70,7 +70,7 @@ CREATE OR REPLACE FUNCTION public.pmo_governance_types_json() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE types jsonb;
 BEGIN
-  IF to_regproc('public.pmo_types_all()') IS NOT NULL THEN
+  IF to_regprocedure('public.pmo_types_all()') IS NOT NULL THEN
     EXECUTE 'SELECT public.pmo_types_all()' INTO types;
     IF types IS NOT NULL AND jsonb_array_length(types) > 0 THEN
       RETURN jsonb_build_object('current', coalesce(public.pmo_path_type(),'controlling'), 'types', types, 'source','pmo_type_3865');
