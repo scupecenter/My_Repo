@@ -6,7 +6,7 @@ import { AutoHints } from './AutoHints';
 import { PageTitle } from './PageTitle';
 import { useQueryClient } from '@tanstack/react-query';
 import { WhatsNewDot } from './WhatsNewDot';
-import { BookOpen, Download, GraduationCap, MessagesSquare, ShieldAlert, Palette, Sparkles, Plus, Menu, Moon, PanelLeftClose, PanelLeftOpen, Pin, PinOff, Search, Sun, LogOut, Lock, UserRound, X } from 'lucide-react';
+import { BookOpen, Download, Tag, GraduationCap, MessagesSquare, ShieldAlert, Palette, Sparkles, Plus, Menu, Moon, PanelLeftClose, PanelLeftOpen, Pin, PinOff, Search, Sun, LogOut, Lock, UserRound, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
@@ -380,6 +380,7 @@ function ShellFrame() {
               <Popover.Content align="end" sideOffset={6} data-testid="user-menu" className={`primer-menu z-50 ${MENU_W}`}>
                 <PresenceMenu />
                 <Popover.Close asChild><button className="btn primer-menu-item" data-testid="user-menu-profile" onClick={() => nav('/profile')}><UserRound size={14} />{t('top.my_profile')}</button></Popover.Close>
+                <Popover.Close asChild><button className="btn primer-menu-item" data-testid="user-menu-labels" onClick={() => nav('/my-labels')}><Tag size={14} />{t('labels.page_title')}</button></Popover.Close>
                 <Popover.Close asChild><button className="btn primer-menu-item" data-testid="user-menu-whats-new" onClick={() => nav('/whats-new')}><Sparkles size={14} />{t('top.whats_new')}<WhatsNewDot /></button></Popover.Close>
                 <Popover.Close asChild><button className="btn primer-menu-item" data-testid="user-menu-guide" onClick={() => nav('/guide')}><BookOpen size={14} />{t('top.guide')}</button></Popover.Close>
                 <Popover.Close asChild><button className="btn primer-menu-item" data-testid="user-menu-appearance" onClick={() => nav('/profile#pf-brand')}><Palette size={14} />{t('top.appearance')}</button></Popover.Close>
