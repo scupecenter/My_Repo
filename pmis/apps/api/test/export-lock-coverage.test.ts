@@ -18,6 +18,8 @@ const ROUTES: [file: string, route: string][] = [
   ['logs/logs.controller.ts', "@Post('exports')"],
   ['logs/logs.controller.ts', "@Get('exports/:id/download')"],
   ['logs/logs.controller.ts', "@Get('reports/activity')"],
+  ['exports/export-door.controller.ts', '@Post()'], // 10900: the one export door start
+  ['exports/export-door.controller.ts', "@Get(':id/download')"], // 10900: the one export door download
 ];
 
 /** S1b (migration 0293): the downloads that are not exports of data carry a category, gated by their own switch (off by default). */
@@ -54,7 +56,7 @@ describe('export routes carry @ExportAction()', () => {
     const NOT_EXPORTS = new Set(['templates/templates.controller.ts', 'library/library.controller.ts', 'master-import/master-import.controller.ts', 'documents/documents.controller.ts']);
     const listed = new Set(ROUTES.map(([f]) => f));
     const files = ['exports/exports.controller.ts', 'logs/logs.controller.ts', 'announcements/announcements.controller.ts', 'workflow/tasks.controller.ts', 'dashboard/dashboard.controller.ts', 'daily-plan/daily-plan.controller.ts',
-      'templates/templates.controller.ts', 'library/library.controller.ts', 'master-import/master-import.controller.ts', 'documents/documents.controller.ts'];
+      'templates/templates.controller.ts', 'library/library.controller.ts', 'master-import/master-import.controller.ts', 'documents/documents.controller.ts', 'exports/export-door.controller.ts'];
     for (const f of files) {
       const s = readFileSync(join(SRC, f), 'utf8');
       if (/Content-Disposition|attachmentHeader|StreamableFile/.test(s)) expect(listed.has(f) || NOT_EXPORTS.has(f), f).toBe(true);
