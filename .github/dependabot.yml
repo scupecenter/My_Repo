@@ -1,7 +1,12 @@
-# Weekly dependency update pull requests. Each one goes through the same CI and the
-# same review as any other change. Nothing is merged automatically.
-# Minor and patch updates come as one grouped pull request per folder; a major update
-# is its own pull request so it can be read alone. Security updates are never grouped away.
+# Weekly dependency update pull requests. Each one goes through the same CI and
+# the same review as any other change. Nothing is merged automatically.
+# M5-10 (v2, 2026-12-12): the single `all-updates` group was the pile-up: one
+# breaking major held the safe updates hostage. The groups are split so the
+# safe patch/minor updates merge fast and each major upgrade gets its own PR
+# (M5-11..M5-16, in order). TypeScript stays 5.9.3 and is ignored by
+# Dependabot until 7.1 is stable (decision 29, rule 3: TS 7.0 has no
+# programmatic API and typescript-eslint is incompatible with it); the TS
+# upgrade is its own standalone PR, never bundled with another major.
 version: 2
 updates:
   - package-ecosystem: npm
@@ -11,11 +16,21 @@ updates:
       day: monday
     cooldown:
       default-days: 3
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 10
     labels: [dependencies]
     groups:
-      api-minor-patch:
-        update-types: [minor, patch]
+      patch-minor:
+        patterns: ['*']
+        update-types: ['patch', 'minor']
+      nestjs-major:
+        patterns: ['@nestjs/*']
+        update-types: ['major']
+      dotenv-major:
+        patterns: ['dotenv']
+        update-types: ['major']
+    ignore:
+      - dependency-name: typescript
+        versions: ['>=6']
   - package-ecosystem: npm
     directory: /pmis/apps/web
     schedule:
@@ -23,16 +38,37 @@ updates:
       day: monday
     cooldown:
       default-days: 3
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 10
     labels: [dependencies]
     groups:
-      web-minor-patch:
-        update-types: [minor, patch]
+      patch-minor:
+        patterns: ['*']
+        update-types: ['patch', 'minor']
+      react-major:
+        patterns: ['react', 'react-dom', '@types/react', '@types/react-dom']
+        update-types: ['major']
+      i18next-major:
+        patterns: ['i18next', 'react-i18next']
+        update-types: ['major']
+      tailwind-major:
+        patterns: ['tailwindcss']
+        update-types: ['major']
+      jest-dom-major:
+        patterns: ['@testing-library/jest-dom']
+        update-types: ['major']
+      jsdom-major:
+        patterns: ['jsdom']
+        update-types: ['major']
+    ignore:
+      - dependency-name: typescript
+        versions: ['>=6']
   - package-ecosystem: npm
     directory: /pmis/design/forms
     schedule:
       interval: weekly
       day: monday
+    cooldown:
+      default-days: 3
     open-pull-requests-limit: 3
     labels: [dependencies]
     groups:
