@@ -6,7 +6,7 @@ import { memoryStorage } from 'multer';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
-import { IdempotencyService } from '../common/idempotency.service';
+import { IdempotencyService } from '../db/idempotency.service';
 import { SnagsService } from './snags.service';
 import { UploadCapInterceptor } from '../common/upload-cap.interceptor';
 

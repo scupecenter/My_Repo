@@ -1,7 +1,7 @@
 import { CallHandler, ExecutionContext, Injectable, NestInterceptor } from '@nestjs/common';
 import type { Observable } from 'rxjs';
 import { ProblemException } from './problem';
-import { capUploadBytes } from '../ops/ops-limits';
+import { capUploadBytes } from './ops-limits';
 
 /**
  * The one shared upload size check (item 24, migration 1581): the setting upload.max_mb (Settings > Security > Limits) can LOWER the cap of any upload; 0 changes nothing.

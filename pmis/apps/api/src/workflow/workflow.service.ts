@@ -1,22 +1,24 @@
+import { historyPage, historyPageQuery } from './history-page';
+import { transitionNoteSchema } from './note-schema';
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
 import { StepUpService } from '../auth/step-up.service';
-import { decodeCursor, decodeTypedCursor, encodeCursor, parseLimit } from '../common/cursor';
 import { mapDbError } from '../common/db-errors';
 import { parseIfMatch } from '../common/etag';
 import { blockingPhotoGaps, photoGapLabels } from '../documents/photo-send-gate';
 import { ProblemException, problems } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
-import { TS_TEXT, oneParam } from '../common/query';
+import { TS_TEXT } from '../common/query';
 import { DbService } from '../db/db.service';
-import { setVia, viaSchema } from '../common/via';
-import { resolveMentions } from '../common/mentions';
+import { setVia, viaSchema } from '../db/via';
+import { resolveMentions } from '../db/mentions';
+import { adminSetCommentThreadsSql, commentRowById, commentSchema, commentThreadActionSql, commentThreadsStateSql, listCommentRows, postComment } from '../comments/comment-engine';
 import { DocumentsService } from '../documents/documents.service';
 import { assertListParents } from './list-parent';
 import { TaskDetailDto, TaskDetailService } from './task-detail.service';
-import { TaskViewService, UserRefDto } from './task-view.service';
+import { TaskViewService, UserRefDto } from '../documents/task-view.service';
 
 export type TransitionAction = 'submit' | 'review' | 'approve';
 
@@ -38,13 +40,7 @@ const dateSchema = z
   .refine((v) => !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) && new Date(`${v}T00:00:00Z`).toISOString().startsWith(v), 'not a calendar date');
 const noteSchema = z.object({ note: z.string().max(2000).optional(), via: viaSchema.optional() }).strict();
 const startSchema = z.object({ actual_start: dateSchema.optional(), via: viaSchema.optional() }).strict();
-const rejectSchema = z
-  .object({
-    note: z.string().max(2000).optional(),
-    via: viaSchema.optional(),
-    rejected_slots: z.array(z.object({ slot_id: z.guid(), reason: z.string().trim().min(1).max(500) }).strict()).max(100).optional(),
-  })
-  .strict();
+const rejectSchema = transitionNoteSchema;
 const patchSchema = z
   .object({
     actual_start: dateSchema.nullable().optional(),
@@ -64,15 +60,6 @@ const actOnBehalfSchema = z
     note: z.string().max(2000).optional(),
   })
   .strict();
-const commentSchema = z
-  .object({
-    body: z.string().trim().min(1).max(4000),
-    mention_user_ids: z.array(z.guid()).max(20).optional(),
-    /** N-062 (0833): the top level comment this one answers, and the field it is about */
-    parent_id: z.guid().optional(),
-    cell_key: z.string().trim().min(1).max(80).optional(),
-  })
-  .strict();
 const threadSettingsBody = z.object({ enabled: z.boolean(), notify_parent_author: z.boolean(), reason: z.string().trim().min(3).max(1000) }).strict();
 
 export interface CommentThreadSettingsDto {
@@ -84,7 +71,7 @@ export interface CommentThreadSettingsDto {
   can_edit: boolean;
 }
 
-export interface CommentReactionDto {
+interface CommentReactionDto {
   emoji: string;
   count: number;
   mine: boolean;
@@ -274,9 +261,7 @@ export class WorkflowService {
   // ------------------------------------------------------------------ history and comments
   async history(auth: AuthContext, taskId: string, q: Record<string, unknown>): Promise<{ items: unknown[]; page: { limit: number; next_cursor: string | null } }> {
     await this.visible(auth, taskId);
-    const limit = parseLimit(oneParam(q, 'limit'));
-    const cursor = decodeCursor(oneParam(q, 'cursor'), 2);
-    const after = cursor ? Prisma.sql`AND (w.created_at, w.id) > (${cursor[0] as string}::timestamptz, ${cursor[1] as string}::uuid)` : Prisma.empty;
+    const { limit, after } = historyPageQuery(q);
     const rows = await this.db.tx.$queryRaw<
       {
         id: string; level: number; action: string; acted_by: string | null; on_behalf_of: string | null; note: string | null; before_state: string | null; after_state: string | null;
@@ -289,34 +274,7 @@ export class WorkflowService {
         EXISTS (SELECT 1 FROM levels_conversions c WHERE c.entity_type = 'task' AND c.entity_id = w.task_id AND c.levels_before = 3
                 AND w.level >= 2 AND w.created_at <= c.converted_at) AS previous_path
       FROM workflow_steps w WHERE w.task_id = ${taskId}::uuid ${after} ORDER BY w.created_at, w.id LIMIT ${limit + 1}`);
-    const page = rows.slice(0, limit);
-    const refs = await this.view.userRefs([...new Set(page.flatMap((r) => [r.acted_by, r.on_behalf_of]).filter((x): x is string => !!x))]);
-    const last = page[page.length - 1];
-    return {
-      items: page.map((r) => {
-        const item: Record<string, unknown> = {
-          id: r.id,
-          level: r.level,
-          action: r.action,
-          note: r.note,
-          self_approval: r.self_approval,
-          admin_override: r.admin_override,
-          stepup_verified: r.stepup_verified,
-          batch_row_id: r.batch_row_id,
-          previous_path: r.previous_path,
-          created_at: r.created_at,
-        };
-        if (r.acted_by && refs.get(r.acted_by)) item.acted_by = refs.get(r.acted_by);
-        if (r.on_behalf_of && refs.get(r.on_behalf_of)) {
-          item.on_behalf_of = refs.get(r.on_behalf_of);
-          item.on_behalf_kind = 'assignee'; // 0140: only "lead on behalf of the assignee" (B12b) writes on_behalf_of on a step
-        }
-        if (r.before_state) item.before_state = r.before_state;
-        if (r.after_state) item.after_state = r.after_state;
-        return item;
-      }),
-      page: { limit, next_cursor: rows.length > limit && last ? encodeCursor([last.ts, last.id]) : null },
-    };
+    return historyPage(this.view, rows, limit, true);
   }
 
   async commentDtos(
@@ -363,10 +321,7 @@ export class WorkflowService {
   async react(auth: AuthContext, commentId: string, emoji: string, on: boolean): Promise<void> {
     void auth;
     try {
-      await this.db.tx.$executeRaw(
-        on
-          ? Prisma.sql`SELECT comment_react(${commentId}::uuid, ${emoji}::text)`
-          : Prisma.sql`SELECT comment_unreact(${commentId}::uuid, ${emoji}::text)`);
+      await this.db.tx.$executeRaw(commentThreadActionSql(on ? 'react' : 'unreact', commentId, emoji));
     } catch (e) {
       const p = mapDbError(e);
       if (p) throw p;
@@ -377,7 +332,7 @@ export class WorkflowService {
   async setResolved(auth: AuthContext, commentId: string, resolved: boolean): Promise<void> {
     void auth;
     try {
-      await this.db.tx.$executeRaw(Prisma.sql`SELECT comment_set_resolved(${commentId}::uuid, ${resolved}::boolean)`);
+      await this.db.tx.$executeRaw(commentThreadActionSql(resolved ? 'resolve' : 'unresolve', commentId, null));
     } catch (e) {
       const p = mapDbError(e);
       if (p) throw p;
@@ -387,15 +342,8 @@ export class WorkflowService {
 
   async comments(auth: AuthContext, taskId: string, q: Record<string, unknown>): Promise<{ items: CommentDto[]; page: { limit: number; next_cursor: string | null } }> {
     await this.visible(auth, taskId);
-    const limit = parseLimit(oneParam(q, 'limit'));
-    const cursor = decodeTypedCursor(oneParam(q, 'cursor'), ['ts', 'uuid']);
-    const after = cursor ? Prisma.sql`AND (c.created_at, c.id) > (${cursor[0] as string}::timestamptz, ${cursor[1] as string}::uuid)` : Prisma.empty;
-    const rows = await this.db.tx.$queryRaw<{ id: string; author_id: string; body: string; is_rejection_note: boolean; created_at: Date; resolved_at: Date | null; resolved_by: string | null; parent_id: string | null; cell_key: string | null; ts: string }[]>(Prisma.sql`
-      SELECT c.id::text AS id, c.author_id::text AS author_id, c.body, c.is_rejection_note, c.created_at, c.resolved_at, c.resolved_by::text, c.parent_id::text, c.cell_key, ${Prisma.raw(TS_TEXT('c.created_at'))} AS ts
-      FROM comments c WHERE c.task_id = ${taskId}::uuid ${after} ORDER BY c.created_at, c.id LIMIT ${limit + 1}`);
-    const page = rows.slice(0, limit);
-    const last = page[page.length - 1];
-    return { items: await this.commentDtos(page, auth.user.id), page: { limit, next_cursor: rows.length > limit && last ? encodeCursor([last.ts, last.id]) : null } };
+    const { page, limit, next_cursor } = await listCommentRows(this.db.tx, { kind: 'task', id: taskId }, q, null);
+    return { items: await this.commentDtos(page, auth.user.id), page: { limit, next_cursor } };
   }
 
   async addComment(auth: AuthContext, taskId: string, rawBody: unknown): Promise<CommentDto> {
@@ -404,21 +352,14 @@ export class WorkflowService {
     const mentions = await resolveMentions(this.db.tx, body.body, body.mention_user_ids);
     let id: string;
     try {
-      const rows = await this.db.tx.$queryRaw<{ id: string }[]>(
-        Prisma.sql`SELECT wf_add_comment(${taskId}::uuid, ${body.body}::text, ${mentions}::uuid[])::text AS id`);
-      id = rows[0]?.id ?? '';
-      // N-062: a reply and/or a field; the same transaction, so a refused reply writes no comment
-      if (body.parent_id || body.cell_key) {
-        await this.db.tx.$executeRaw(Prisma.sql`SELECT comment_thread_attach(${id}::uuid, ${body.parent_id ?? null}::uuid, ${body.cell_key ?? null}::text)`);
-      }
+      // N-062 and ENG-27: the comment, its mentions and a reply and/or a field in one door, one transaction, so a refused reply writes no comment
+      id = await postComment(this.db.tx, { kind: 'task', id: taskId }, body, mentions);
     } catch (e) {
       const p = mapDbError(e);
       if (p) throw p;
       throw e;
     }
-    const rows = await this.db.tx.$queryRaw<{ id: string; author_id: string; body: string; is_rejection_note: boolean; created_at: Date; resolved_at: Date | null; resolved_by: string | null; parent_id: string | null; cell_key: string | null }[]>(
-      Prisma.sql`SELECT id::text AS id, author_id::text AS author_id, body, is_rejection_note, created_at, resolved_at, resolved_by::text, parent_id::text, cell_key FROM comments WHERE id = ${id}::uuid`);
-    const [dto] = await this.commentDtos(rows, auth.user.id);
+    const [dto] = await this.commentDtos(await commentRowById(this.db.tx, id), auth.user.id);
     if (!dto) throw new ProblemException(500, 'internal_error', {});
     return dto;
   }
@@ -426,7 +367,7 @@ export class WorkflowService {
   /** N-062 (0833): Settings > Notifications > Comment threads. */
   async threadSettings(): Promise<CommentThreadSettingsDto> {
     try {
-      const rows = await this.db.tx.$queryRaw<{ r: CommentThreadSettingsDto }[]>(Prisma.sql`SELECT comment_threads_state() AS r`);
+      const rows = await this.db.tx.$queryRaw<{ r: CommentThreadSettingsDto }[]>(commentThreadsStateSql());
       return rows[0]!.r;
     } catch (e) {
       const p = mapDbError(e);
@@ -440,8 +381,7 @@ export class WorkflowService {
     const etag = parseIfMatch(ifMatch);
     await this.stepUp.require(auth);
     try {
-      const rows = await this.db.tx.$queryRaw<{ r: CommentThreadSettingsDto }[]>(
-        Prisma.sql`SELECT admin_set_comment_threads(${b.enabled}::boolean, ${b.notify_parent_author}::boolean, ${b.reason}::text, ${etag}::int) AS r`);
+      const rows = await this.db.tx.$queryRaw<{ r: CommentThreadSettingsDto }[]>(adminSetCommentThreadsSql(b.enabled, b.notify_parent_author, b.reason, etag));
       return rows[0]!.r;
     } catch (e) {
       const p = mapDbError(e);

@@ -4,7 +4,7 @@ import { login } from './helpers';
 // DB-P10 (migration 1074): the Compare with card sits in Settings > Screens > Dashboard, both options off by default. English and Arabic.
 for (const locale of ['en', 'ar'] as const) {
   test(`${locale}: dashboard Compare with defaults`, async ({ page }) => {
-    await page.addInitScript((l) => { localStorage.setItem('pmis.locale', l); }, locale);
+    await page.addInitScript((l) => { localStorage.setItem('sham.locale', l); }, locale);
     await login(page, 'pm');
     await page.goto('/admin/settings/screens/dashboard');
     await expect(page.getByTestId('page-dca')).toBeVisible();

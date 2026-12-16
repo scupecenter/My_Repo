@@ -2,6 +2,8 @@
 
 Status: in progress. One PR, one branch `feat/progress-standards`, contract label 0.15.269, migrations 0540+ in order, one commit per proposal, tests per proposal, docs EN+AR in the same PR. Owner decisions came from the project owner on 2026-11-27 and were relayed in chat. Merge order, deploy and main stay with the owner: the PR opens as a draft and merges only at a real 8/8 in an owner-granted window. No dependency changes; CHANGELOG.md untouched.
 
+Carrier check (2026-12-04, against main and open PR heads): the pull request this tracked, #458, is merged. Treat this file as the record of that work.
+
 ## Commits (all pushed)
 
 - [DONE] 0540 register / level-of-effort ground work.
@@ -27,7 +29,8 @@ Status: in progress. One PR, one branch `feat/progress-standards`, contract labe
 ## Out of scope
 
 - Site-complexity weighting factor: approved by the owner 2026-11-28 (derived/automatic only) and built on branch `feat/site-complexity-weighting` (migration 0593), so no longer out of scope of the engine.
-- Settings gap 1 from the review: the UI profiles agent builds it in its own Settings PR.
+- DAY1-16b: the clamp [0.25, 4] of the coefficient is now the setting `dashboard.site_complexity_clamp` (migration 9371, contract 0.15.9371), editable next to the switch in Settings > Dashboard; defaults unchanged.
+- Settings gap 1 from the review: built 2026-12-03 (migration 4682, contract 0.15.4682) — Settings > Dashboard gains the switch for `dashboard.site_complexity_weighting` (default on, reason, If-Match, audited).
 - Old-version sites: frozen on workflow v1 everywhere above.
 
 ## Tests

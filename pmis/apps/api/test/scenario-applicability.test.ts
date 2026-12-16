@@ -5,6 +5,7 @@ import { allLocked, approve, dbDate, q, taskId, taskRow, wd } from './calc-helpe
 import { makeUser, startApp } from './helpers';
 import { Actor, actor, makeSite, makeTask, plainAdmin, setCell } from './wf-helpers';
 import type { Site } from './wf-helpers';
+import { regRow } from './legacy-rows';
 
 /**
  * Work package P1, migration 0052 (owner answers of 2026-11-04, binding): scenario applicability (Q15, Q3), the D-1 start and the Swap
@@ -287,7 +288,7 @@ describe('Q13 and Q136: end events in a new rule-set version', () => {
     await makeTask(db, oldC4, 'C3', 'approved', { actualDate: await wd(db, -9) });
     await db.query(`UPDATE task_instances SET state = 'open' WHERE id = $1`, [await makeTask(db, oldC4, 'C4', 'locked')]);  // opened under version 1
 
-    const draft = await admin.api.call('post', '/settings/sla-rule-sets', { reason: 'parallel run ended (synthetic)' });
+    const draft = await admin.api.call('post', '/settings/sla-rule-sets', { reason: 'review ended (synthetic)' });
     expect(draft.status).toBe(201);
     const pick = (code: string) => draft.body.rules.find((r: { task_code: string }) => r.task_code === code);
     expect(pick('C4')).toMatchObject({ end_event: 'hlc.installation_date' });
@@ -302,7 +303,7 @@ describe('Q13 and Q136: end events in a new rule-set version', () => {
     expect(ok.body.rules.find((r: { task_code: string }) => r.task_code === 'C4')).toMatchObject({ end_event: 'hlc.in_service_date' });
     expect(ok.body.rules.find((r: { task_code: string }) => r.task_code === 'C3')).toMatchObject({ pending_confirmation: true });   // kept from the version in force
     const pub = await admin.api.call('post', `/settings/sla-rule-sets/${draft.body.id}/publish`,
-      { effective_date: await dbDate(db, 'cal_today()'), reason: 'parallel run ended (synthetic)' }, { 'If-Match': String(ok.headers.etag) });
+      { effective_date: await dbDate(db, 'cal_today()'), reason: 'review ended (synthetic)' }, { 'If-Match': String(ok.headers.etag) });
     expect(pub.status).toBe(200);
     const rules = await admin.api.call('get', '/settings/sla-rules?task_code=C3');
     expect(rules.body.items[0]).toMatchObject({ pending_confirmation: true, set_version: 2 });
@@ -315,7 +316,7 @@ describe('Q13 and Q136: end events in a new rule-set version', () => {
     const inst = await wd(db, -6);
     const svc = await wd(db, -3);
     for (const s of [fresh, oldC4]) {
-      await db.query(`INSERT INTO hlc_records (site_id, region_id, installation_date, tx_link_tested_date, in_service_date) VALUES ($1, $2, $3, $3, $4)`, [s.id, s.region, inst, svc]);
+      await regRow(db, 'hlc', s.id, s.region, { installation_date: inst, tx_link_tested_date: inst, in_service_date: svc });
       await db.query(`UPDATE task_instances SET state = 'approved', actual_date = $2, approved_date = $2 WHERE id = $1`, [await taskId(db, s, 'C4'), svc]);
     }
     expect((await taskRow(db, fresh, 'C4')).sla_end_date).toBe(svc);

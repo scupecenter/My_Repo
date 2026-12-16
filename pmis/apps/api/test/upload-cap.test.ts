@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { applyLimits, capUploadBytes, resetLimits } from '../src/ops/ops-limits';
+import { applyLimits, capUploadBytes, resetLimits } from '../src/common/ops-limits';
 
 /** Item 24 (migration 1581): upload.max_mb only lowers a cap; 0 changes nothing. */
 describe('capUploadBytes', () => {

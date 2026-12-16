@@ -5,8 +5,7 @@ import type { Request, Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth, Public } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
-import { UI_LOGO_MAX_BYTES, UiAssetDto, UiIdentityDto, UiIdentityService, UiPublicIdentityDto } from './ui-identity.service';
-
+import { manifestOf, UI_LOGO_MAX_BYTES, UiAssetDto, UiIdentityDto, UiIdentityService, UiProductNameDto, UiPublicIdentityDto } from './ui-identity.service';
 import { UploadCapInterceptor } from '../common/upload-cap.interceptor';
 import { downloadHeaders } from '../documents/naming';
 
@@ -25,6 +24,14 @@ export class UiIdentityController {
   @Put()
   async set(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<UiIdentityDto> {
     const r = await this.svc.set(auth, ifMatch, body);
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
+  /** 0920: the product name of the browser tab title and the app manifest. */
+  @Put('product-name')
+  async setProductName(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<UiProductNameDto> {
+    const r = await this.svc.setProductName(auth, ifMatch, body);
     res.setHeader('ETag', etagHeader(r.version));
     return r;
   }
@@ -68,6 +75,25 @@ export class UiPublicController {
     return r;
   }
 
+  /** 0920: the product name (no session): the sign-in page tab title and the manifest read it. */
+  @Public()
+  @Get('product-name')
+  async productName(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<UiProductNameDto> {
+    const r = await this.svc.publicProductName(req.ip ?? null);
+    res.setHeader('Cache-Control', 'public, max-age=30');
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
+  /** 0920: the web app manifest with the product name from Settings > Identity (no session; the browser reads it before sign-in). */
+  @Public()
+  @Get('manifest')
+  async manifest(@Req() req: Request, @Res() res: Response): Promise<void> {
+    const r = await this.svc.publicProductName(req.ip ?? null);
+    downloadHeaders(res, { contentType: 'application/manifest+json; charset=utf-8', cacheControl: 'public, max-age=30' });
+    res.end(JSON.stringify(manifestOf(r.name)));
+  }
+
   @Public()
   @Get('logo/:purpose')
   async logo(@Param('purpose') purpose: string, @Req() req: Request, @Res() res: Response): Promise<void> {
@@ -87,9 +113,9 @@ export class UiAssetsController {
   @Get(':key')
   async get(@Param('key') key: string, @Res() res: Response): Promise<void> {
     const a = await this.svc.getAsset(key);
-    res.setHeader('Content-Type', a.mime);
     res.setHeader('ETag', etagHeader(a.version));
-    res.setHeader('Cache-Control', 'private, max-age=60');
+    downloadHeaders(res, { contentType: a.mime, inline: true, cacheControl: 'private, max-age=60' });
+    if (a.mime === 'image/svg+xml') res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox");
     res.end(a.bytes);
   }
 }

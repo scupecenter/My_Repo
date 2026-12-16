@@ -1,9 +1,9 @@
-import { useEffect } from 'react';
+import { useEffect, type JSX } from 'react';
 import { API_BASE } from '@/api/client';
 import { useUiPublicIdentity } from '@/api/settings';
 
 /** The URL of the public logo image for a purpose, versioned so a new upload is fetched at once. */
-export const publicLogoUrl = (purpose: 'login' | 'favicon', version: number) => `${API_BASE}/ui/public/logo/${purpose}?v=${version}`;
+const publicLogoUrl = (purpose: 'login' | 'favicon', version: number) => `${API_BASE}/ui/public/logo/${purpose}?v=${version}`;
 
 /**
  * The company logo on the signed-out pages (0243, admin switch "show on the sign-in pages", OFF by default). Renders nothing while it is off, so
@@ -23,7 +23,7 @@ export function FaviconSync() {
   const url = f ? publicLogoUrl('favicon', f.version) : null;
   const mime = f?.mime ?? null;
   useEffect(() => {
-    const ID = 'pmis-logo-favicon';
+    const ID = 'sham-logo-favicon';
     const old = document.getElementById(ID);
     if (!url) { old?.remove(); return; }
     const link = (old as HTMLLinkElement | null) ?? document.createElement('link');

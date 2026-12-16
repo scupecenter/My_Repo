@@ -6,7 +6,7 @@ import type { PermitEntryType, RegisterDefinition, RegisterField } from '@/api/t
  * `GET /registers`, and `RegisterField.section` (contract 0.4.6) gives the section of each base field. The checks below
  * mirror the rules the server repeats at submit (V1 to V6), so Submit stays off until they pass.
  */
-export const REGISTER_KEYS_LIVE = ['procurement', 'contractors', 'gecol', 'hlc', 'permits_hse', 'warehouse', 'quality', 'issues', 'risks', 'change_control', 'readiness_handover', 'as_built', 'meetings', 'rf_design', 'acquisition', 'dismantle', 'car_dispatcher', 'financial_advances', 'incidents', 'lessons_learned', 'invoices', 'deliverables', 'tools_equipment', 'contract_boq', 'warranty_dlp'] as const;
+export const REGISTER_KEYS_LIVE = ['procurement', 'contractors', 'gecol', 'hlc', 'permits_hse', 'warehouse', 'quality', 'issues', 'risks', 'change_control', 'readiness_handover', 'as_built', 'meetings', 'rf_design', 'acquisition', 'dismantle', 'car_dispatcher', 'financial_advances', 'incidents', 'lessons_learned', 'invoices', 'deliverables', 'tools_equipment', 'sms_connectors', 'calendar_connectors', 'site_daily_reports', 'contract_boq', 'acceptance_tests', 'warranty_dlp', 'tenders', 'corrective_work_orders'] as const;
 /** Migration 0592: a custom register key is `custom_` and letters; the register definition list says whether it exists and is enabled. */
 export const isCustomKey = (k: string): boolean => /^custom_[a-z_]{2,24}$/.test(k);
 export const isLive = (k: string): k is (typeof REGISTER_KEYS_LIVE)[number] => (REGISTER_KEYS_LIVE as readonly string[]).includes(k);
@@ -54,7 +54,7 @@ export function sectionsFor(def: RegisterDefinition, data: Data): FormSection[] 
 }
 
 /** Migration 0042: the scope whose purchase request is entered by the HLC Fiber Team in Procurement. */
-export const HLC_SCOPE = 'HLC';
+const HLC_SCOPE = 'HLC';
 const isHlcScope = (d: Data) => d.scope === HLC_SCOPE;
 
 /**
@@ -62,7 +62,7 @@ const isHlcScope = (d: Data) => d.scope === HLC_SCOPE;
  * the HLC approval date on a Procurement scope other than HLC, and the HLC record's pointer to its purchase request (shown as a link instead).
  */
 /** Q111: the old free text of a meeting, read-only until its conversion; shown only on a record that has it. */
-export const MEETING_LEGACY = ['attendees', 'linked_sites', 'minutes_ref', 'action_items', 'legacy_converted_at', 'legacy_converted_by'];
+const MEETING_LEGACY = ['attendees', 'linked_sites', 'minutes_ref', 'action_items', 'legacy_converted_at', 'legacy_converted_by'];
 
 export function isHidden(key: string, code: string, d: Data, def?: RegisterDefinition) {
   if (key === 'meetings' && MEETING_LEGACY.includes(code)) return d[code] === undefined || d[code] === null || d[code] === '';
@@ -174,7 +174,7 @@ export function forEntry(def: RegisterDefinition, d: Data = {}): RegisterDefinit
 }
 
 /** 0.12.2 (Q222): what the catalogue says about the permit type of the form (null when the caller may not enter that type, or the list is missing). */
-export const permitMeta = (def: RegisterDefinition | undefined, d: Data): PermitEntryType | null =>
+const permitMeta = (def: RegisterDefinition | undefined, d: Data): PermitEntryType | null =>
   (typeof d.permit_type === 'string' && def?.entry_permit_types?.find((t) => t.code === d.permit_type)) || null;
 
 /**

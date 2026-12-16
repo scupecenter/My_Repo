@@ -6,7 +6,6 @@ import type { AuthContext } from '../auth/auth.types';
 import { Auth, Public } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
 import { LoginPageDto, LoginPagePublicDto, LoginPageService } from './login-page.service';
-
 import { UploadCapInterceptor } from '../common/upload-cap.interceptor';
 import { downloadHeaders } from '../documents/naming';
 

@@ -42,7 +42,7 @@ export async function syncOutbox(store: FieldStore, send: Sender): Promise<SyncR
     }
     const out = await send(a);
     if (out.kind === 'ok' || out.kind === 'skip') {
-      await store.put({ ...a, state: 'done', blob: undefined, reason: undefined, message: out.kind === 'skip' ? out.note : undefined });
+      await store.put({ ...a, state: 'done', blob: undefined, signature: undefined, reason: undefined, message: out.kind === 'skip' ? out.note : undefined });
       res.sent++;
     } else if (out.kind === 'refused') {
       await store.put({ ...a, state: 'attention', reason: out.reason, message: out.message });
@@ -85,13 +85,24 @@ export function outcomeOfError(e: unknown): SendOutcome {
 }
 
 export const apiSender: Sender = async (a) => {
-  if (!SNAG_KINDS.includes(a.kind)) {
+  if (!SNAG_KINDS.includes(a.kind) && a.kind !== 'form_submit' && a.kind !== 'register_entry') {
     const send = SENDERS.get(a.kind);
     // a kind nobody can send any more (an older app version wrote it): the person decides
     if (!send) return { kind: 'refused', reason: 'unknown_kind', message: a.kind };
     try { return await send(a); } catch (e) { return outcomeOfError(e); }
   }
   try {
+    if (a.kind === 'form_submit') {
+      if (!a.siteId || !a.formCode) return { kind: 'skip', note: 'no form' };
+      await api.post(`/sites/${a.siteId}/field-forms`, { body: { client_id: a.id, form_code: a.formCode, answers: a.answers ?? {}, signature: a.signature ?? null, signer_name: a.signerName ?? null, captured_at: a.capturedAt ?? a.createdAt }, idempotencyKey: a.id });
+      return { kind: 'ok' };
+    }
+    if (a.kind === 'register_entry') {
+      if (!a.registerKey || !a.recordData) return { kind: 'skip', note: 'no entry' };
+      if (a.recordId) await api.patch(`/registers/${a.registerKey}/records/${a.recordId}`, { version: a.baseVersion ?? 0, body: { data: a.recordData }, idempotencyKey: a.id });
+      else await api.post(`/registers/${a.registerKey}/records`, { body: { ...(a.siteId ? { site_id: a.siteId } : {}), data: a.recordData }, idempotencyKey: a.id });
+      return { kind: 'ok' };
+    }
     if (a.kind === 'snag_photo') {
       if (!a.blob) return { kind: 'skip', note: 'no file' };
       const f = new FormData();
@@ -99,6 +110,7 @@ export const apiSender: Sender = async (a) => {
       if (a.shotType) f.append('shot_type', a.shotType);
       if (a.lat != null && a.lon != null) { f.append('device_lat', String(a.lat)); f.append('device_lon', String(a.lon)); }
       if (a.inAppCamera) f.append('in_app_camera', 'true');
+      if (a.stamp) f.append('stamp', JSON.stringify(a.stamp));
       await api.post(`/snags/${a.snagId}/photos`, { body: f, idempotencyKey: a.id });
       return { kind: 'ok' };
     }
@@ -111,6 +123,8 @@ export const apiSender: Sender = async (a) => {
   } catch (e) {
     if (e instanceof ApiError) {
       if (e.status === 401) return { kind: 'auth' };
+      // a change made on a record that someone else changed since it was read: the person sees it and decides, nothing is overwritten
+      if (e.status === 412 && a.kind === 'register_entry') return { kind: 'refused', reason: 'record_changed', message: e.problem.detail ?? e.problem.title ?? '' };
       if (REFUSED.has(e.status)) return { kind: 'refused', reason: String(e.problem.code ?? e.status), message: e.problem.detail ?? e.problem.title ?? '' };
       return { kind: 'retry' };
     }

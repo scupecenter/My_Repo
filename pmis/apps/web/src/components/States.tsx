@@ -7,10 +7,11 @@ import { errText } from './FormDialog';
 const box = 'flex flex-col items-center gap-2 p-8 text-center text-mute';
 
 /** Shared page/list states (plan 2.14): loading, empty, no results, no permission, error with retry. */
-export function LoadingSkeleton({ rows = 5, testid = 'state-loading' }: { rows?: number; testid?: string }) {
+/** `height` (px) reserves the loaded height of the section it stands for, so the page does not shift when data arrives. */
+export function LoadingSkeleton({ rows = 5, testid = 'state-loading', height }: { rows?: number; testid?: string; height?: number }) {
   const { t } = useTranslation();
   return (
-    <div role="status" aria-busy="true" aria-label={t('common.loading')} data-testid={testid} className="space-y-2 p-4">
+    <div role="status" aria-busy="true" aria-label={t('common.loading')} data-testid={testid} style={height ? { minHeight: height } : undefined} className="space-y-2 p-4">
       {Array.from({ length: rows }, (_, i) => <div key={i} className="h-8 motion-shimmer rounded-md bg-card2" />)}
     </div>
   );
@@ -67,7 +68,7 @@ export function ErrorState({ onRetry, message, testid = 'state-error' }: { onRet
 }
 
 /** 501 `not_available` (a route no controller serves yet, mocks/realApi.ts NOT_AVAILABLE): said plainly, nothing was read or saved. */
-export function NotAvailable({ testid = 'state-not-available' }: { testid?: string }) {
+function NotAvailable({ testid = 'state-not-available' }: { testid?: string }) {
   const { t } = useTranslation();
   return <div role="alert" data-testid={testid} className={box}><PlugZap size={20} strokeWidth={1.75} aria-hidden /><p className="font-semibold text-ink">{t('states.not_available')}</p><p className="text-sm">{t('states.not_available_hint')}</p></div>;
 }
@@ -88,8 +89,7 @@ export interface QueryLike { data?: unknown; isError: boolean; error: unknown; r
  * Before, screens returned "Loading..." whenever data was missing, so a 403 or a 501 left them on "Loading..." for ever.
  */
 export function QueryFallback({ queries, testid = 'state-loading' }: { queries: QueryLike[]; testid?: string }) {
-  const { t } = useTranslation();
   const failed = queries.find((q) => q.isError);
   if (failed) return <QueryError error={failed.error} onRetry={() => { for (const q of queries) if (q.isError) void q.refetch(); }} testid={`${testid}-error`} />;
-  return <p role="status" aria-busy="true" className="text-mute" data-testid={testid}>{t('common.loading')}</p>;
+  return <LoadingSkeleton rows={3} testid={testid} />;
 }

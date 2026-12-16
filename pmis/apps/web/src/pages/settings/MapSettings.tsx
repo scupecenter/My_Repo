@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { QueryFallback } from '@/components/States';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
@@ -6,6 +7,8 @@ import { MAP_SEED, type UiMap } from '@/api/mapSettings';
 import { UI_FEATURES_SEED, useSaveUiFeatures, useUiFeaturesSetting, type UiFeatures } from '@/api/uiFeatures';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { canEditDisplayDefaults } from '@/components/TableStandard';
+import { SwitchRow } from '@/components/SwitchRow';
+import { SaveModelNote } from '@/components/SaveModelNote';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { isSafeTileTemplate } from '@/lib/tileMap';
@@ -43,10 +46,8 @@ export function MapSettings() {
       <CoordsCheck />
       <section className="card space-y-3 p-4">
         <div><h2 className="font-bold">{t('maps.title')}</h2><p className="text-sm text-mute">{t('maps.note')}</p></div>
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" disabled={!can} data-testid="maps-enabled" checked={v.enabled} onChange={(e) => setF({ ...v, enabled: e.target.checked })} />
-          {t('maps.enabled')}
-        </label>
+        <SaveModelNote model="button" />
+        <SwitchRow label={t('maps.enabled')} checked={v.enabled} disabled={!can} testid="maps-enabled" def={MAP_SEED.enabled} onChange={(on) => setF({ ...v, enabled: on })} />
         <label className="block text-sm">
           <span className="font-semibold">{t('maps.tile_url')}</span>
           <input type="text" dir="ltr" className="input mt-1 w-full max-w-xl" disabled={!can} maxLength={200} placeholder="/tiles/{z}/{x}/{y}.png" data-testid="maps-tile-url" value={v.tile_url}
@@ -79,6 +80,33 @@ export function MapSettings() {
           <span className="block text-xs text-mute">{t('maps.attribution_note')}</span>
           <FieldErr errs={errs} path="/sections/map/attribution" />
         </label>
+        <div className="space-y-3 border-t border-line pt-3" data-testid="maps-weather">
+          <div><h3 className="font-bold">{t('maps.weather_title')}</h3><p className="text-sm text-mute">{t('maps.weather_note')}</p></div>
+          <label className="block text-sm">
+            <span className="font-semibold">{t('maps.weather_mode')}</span>
+            <select className="input mt-1" disabled={!can} data-testid="maps-weather-mode" value={v.weather_mode} onChange={(e) => setF({ ...v, weather_mode: e.target.value as UiMap['weather_mode'] })}>
+              <option value="off">{t('maps.weather_mode_off')}</option>
+              <option value="manual">{t('maps.weather_mode_manual')}</option>
+              <option value="forecast">{t('maps.weather_mode_forecast')}</option>
+            </select>
+            <FieldErr errs={errs} path="/sections/map/weather_mode" />
+          </label>
+          {v.weather_mode === 'manual' && (
+            <div className="flex flex-wrap gap-4">
+              <label className="block text-sm">
+                <span className="font-semibold">{t('maps.weather_note_en')}</span>
+                <textarea className="input mt-1 w-full max-w-xl" rows={2} disabled={!can} maxLength={500} data-testid="maps-weather-note-en" value={v.weather_note_en} onChange={(e) => setF({ ...v, weather_note_en: e.target.value })} />
+                <FieldErr errs={errs} path="/sections/map/weather_note_en" />
+              </label>
+              <label className="block text-sm">
+                <span className="font-semibold">{t('maps.weather_note_ar')}</span>
+                <textarea className="input mt-1 w-full max-w-xl" rows={2} dir="rtl" disabled={!can} maxLength={500} data-testid="maps-weather-note-ar" value={v.weather_note_ar} onChange={(e) => setF({ ...v, weather_note_ar: e.target.value })} />
+                <FieldErr errs={errs} path="/sections/map/weather_note_ar" />
+              </label>
+            </div>
+          )}
+          {v.weather_mode === 'forecast' && <p className="text-sm text-mute" data-testid="maps-weather-external">{t('maps.weather_external')}</p>}
+        </div>
         <label className="block text-sm">
           <span className="font-semibold">{t('maps.route_link')}</span>
           <input type="text" dir="ltr" className="input mt-1 w-full max-w-xl" disabled={!can} maxLength={200} placeholder="https://www.google.com/maps/dir/{points}" data-testid="maps-route-link" value={v.route_link_url ?? ''} onChange={(e) => setF({ ...v, route_link_url: e.target.value })} />
@@ -90,10 +118,11 @@ export function MapSettings() {
       {q.data.updated_by && <p className="text-xs text-mute">{t('tstd.settings_updated', { name: q.data.updated_by.display_name, at: q.data.updated_at ?? '' })}</p>}
       {can ? (
         <div className="flex gap-2">
-          <button type="button" className="btn btn-accent" data-testid="maps-save" disabled={!f || urlBad || zoomBad || routeBad} onClick={() => setOpen(true)}>{t('common.save')}</button>
+          <button type="button" className="btn btn-accent" data-testid="maps-save" data-sui-save="" disabled={!f || urlBad || zoomBad || routeBad} onClick={() => setOpen(true)}>{t('common.save')}</button>
           <button type="button" className="btn" data-testid="maps-discard" disabled={!f} onClick={() => setF(null)}>{t('common.cancel')}</button>
         </div>
       ) : <p className="text-sm text-mute" data-testid="maps-read-only">{t('tstd.settings_read_only')}</p>}
+      <UnsavedGuard scope="settings" dirty={!!f && !urlBad && !zoomBad && !routeBad} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => save.mutate({ sections: { ...UI_FEATURES_SEED, ...saved, map: v }, reason, version: q.data.version }, { onSuccess: () => { setF(null); res(true); }, onError: () => res(false) }))} />
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="maps-dialog" title={t('maps.title')} busy={save.isPending} error={save.isError && !Object.keys(errs).length ? errText(save.error, t) : null}
           onSubmit={(reason) => save.mutate({ sections: { ...UI_FEATURES_SEED, ...saved, map: v }, reason, version: q.data.version }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setF(null); } })} />
