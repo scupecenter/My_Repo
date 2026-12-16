@@ -61,6 +61,10 @@ export interface FieldAction {
   recordId?: string;
   baseVersion?: number;
   recordData?: Record<string, unknown>;
+  /** Visit checklist photos (0.15.1507): check item key to a small JPEG data URL, taken on the device. */
+  photos?: Record<string, string>;
+  /** KCP/Smart QC links (1510): task / work order / acceptance / reworked submission. */
+  links?: { task_id?: string | null; work_order_ref?: string | null; acceptance_record_id?: string | null; rework_of_submission_id?: string | null };
   /** MB-02: the stamp of the camera (site, registered point, device point, time, engineer, task); the server stores it and draws it on the photo. */
   stamp?: Record<string, string | number | null>;
 }
