@@ -18,7 +18,7 @@ export function streaks(months: Map<string, number>, thisMonth: string): { strea
   let m = (months.get(thisMonth) ?? 0) > 0 ? thisMonth : prevMonth(thisMonth);
   let streak = 0;
   while ((months.get(m) ?? 0) > 0) { streak += 1; m = prevMonth(m); }
-  const keys = [...months.entries()].filter(([, n]) => n > 0).map(([k]) => k).sort();
+  const keys = [...months.entries()].filter(([, n]) => n > 0).map(([k]) => k).sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0));
   let best = 0, run = 0, last: string | null = null;
   for (const k of keys) {
     run = last !== null && prevMonth(k) === last ? run + 1 : 1;
