@@ -66,8 +66,13 @@ REPO_ROOT=$(cd "$HERE/../../.." && pwd -P)
 ENC_REAL=$(realpath -m -- "$DB_DRIVE_ENC_KEY_FILE")
 case $ENC_REAL in
   "$REPO_ROOT"/*) { echo "db-drive-upload: DB_DRIVE_ENC_KEY_FILE must not live inside the repository ($ENC_REAL)" >&2; exit 2; };;
-  "$HOME"/*)      { echo "db-drive-upload: DB_DRIVE_ENC_KEY_FILE must not live inside the postgres home ($ENC_REAL)" >&2; exit 2; };;
 esac
+# HOME may be unset under a timer unit, and "/" would match every path: only a real home folder is checked.
+if [[ -n ${HOME:-} && $HOME != / ]]; then
+  case $ENC_REAL in
+    "$HOME"/*) { echo "db-drive-upload: DB_DRIVE_ENC_KEY_FILE must not live inside the postgres home ($ENC_REAL)" >&2; exit 2; };;
+  esac
+fi
 KEEP=$(setting backup.drive_keep_copies)
 [[ $KEEP =~ ^[0-9]+$ ]] && (( KEEP >= 1 && KEEP <= 60 )) || KEEP=7
 
