@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Telecom Site Delivery Workspace: build the road map tiles for the site map on THIS server (OpenStreetMap data,
+# Sham PMIS: build the road map tiles for the site map on THIS server (OpenStreetMap data,
 # rendered here, zoom 5 to 11, credit shown). Runs once, on its own after install-ubuntu.sh:   sudo bash pmis/tools/install/install-map-tiles.sh
 #
 # What it does: downloads the free country extract from Geofabrik (OpenStreetMap data, ODbL licence, about 77 MB), loads it into a TEMPORARY database,

@@ -1,31 +1,29 @@
 import { Injectable, StreamableFile } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import ExcelJS from 'exceljs';
-import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import { RateLimiter } from '../auth/rate-limiter';
 import type { AuthContext } from '../auth/auth.types';
 import { StepUpService } from '../auth/step-up.service';
 import { SyslogService } from '../auth/syslog.service';
-import { decodeCursor, encodeCursor, parseLimit } from '../common/cursor';
-import { mapDbError } from '../common/db-errors';
-import { parseIfMatch } from '../common/etag';
-import { ProblemException, problems } from '../common/problem';
-import { oneParam } from '../common/query';
-import { parse, uuidSchema } from '../common/zod';
+import { sha256Hex } from '../common/sha256';
+import { ProblemException } from '../common/problem';
+import { DoorService } from '../platform/db-door';
 import { DbService } from '../db/db.service';
 import { StorageService, newObjectKey } from '../documents/storage.service';
 import { SiteLocksService } from '../sites/site-locks.service';
-import { TaskViewService } from '../workflow/task-view.service';
+import { TaskViewService } from '../documents/task-view.service';
 import { ImportJobsService } from '../templates/import-jobs.service';
-import { UPLOAD_ASYNC_FACTOR } from '../templates/import.service';
-import { TPL_SHEET } from '../templates/templates.service';
-import type { UploadedFile } from '../templates/upload.interceptor';
-import { guardXlsx, normalizeSpreadsheetPrefixes } from '../templates/xlsx-guard';
+import { uploadAsyncRows } from '../templates/import.service';
+import { TPL_SHEET } from '../common/template-sheets';
+import type { UploadedFile } from '../imports/upload.interceptor';
+import { normalizeSpreadsheetPrefixes } from '../imports/xlsx-guard';
+import { guardedWorkbookSource } from '../imports/import-runner';
 import { OoxmlError, OoxmlWorkbook, SheetCell, masterHeaders } from './ooxml-reader';
+import { readFreeLayout } from './free-layout';
 import { RegisterSheets, RegisterTemplate, loadRegisterMaps, withHeaderAliases, readRegisterSheets, registerSheetNames } from './register-sheets';
-import { limit } from '../ops/ops-limits';
+import { limit } from '../common/ops-limits';
 
 /**
  * Q1 and Q211: the admin-only legacy import of the real Site Master (no `_tpl`) and the comparison report.
@@ -48,7 +46,7 @@ const applyBody = z.object({
   historical_load: z.object({
     reason: z.string().trim().min(3).max(2000), approve_directly: z.boolean().optional(), registers: z.boolean().optional(), reapply: z.boolean().optional(),
   }).strict().optional(),
-  // 0155 (owner request 2026-11-25, Q350): create the sites of the file that are not in GSDN Workspace first (a System Admin, or the holder of both L1 and L2 of
+  // 0155 (owner request 2026-11-25, Q350): create the sites of the file that are not in Sham PMIS first (a System Admin, or the holder of both L1 and L2 of
   // the Matrix row site_creation), then enter their task dates and register rows
   create_sites: z.boolean().optional(),
 }).strict().superRefine((b, ctx) => {
@@ -69,21 +67,20 @@ interface RunRow {
   applied_before_id: string | null; applied_before_at: Date | null;
 }
 
-/** 0155: who may use the option "Create the sites that are not in GSDN Workspace from the Master" (mcs_offer, decided by the database). */
+/** 0155: who may use the option "Create the sites that are not in Sham PMIS from the Master" (mcs_offer, decided by the database). */
 interface CreateSitesOffer { allowed: boolean; admin: boolean; regions: number[]; reason: string | null }
 
 interface DiffRow {
   id: string; ord: number; sheet: string; row_no: number | null; source_ref: string | null; site_code: string | null; site_id: string | null; region_id: number | null;
-  master_col: string | null; header: string | null; field: string | null; master_value: string | null; pmis_value: string | null; kind: string; reason: string; applicable: boolean;
+  master_col: string | null; header: string | null; field: string | null; master_value: string | null; sham_value: string | null; kind: string; reason: string; applicable: boolean;
   resolution: string; resolution_note: string | null; resolved_by: string | null; resolved_at: Date | null;
 }
 
-const sha256 = (b: Buffer): string => createHash('sha256').update(b).digest('hex');
 
 @Injectable()
-export class MasterImportService {
+export class MasterImportService extends DoorService {
   constructor(
-    private readonly db: DbService,
+    db: DbService,
     private readonly access: AccessService,
     private readonly stepUp: StepUpService,
     private readonly syslog: SyslogService,
@@ -92,7 +89,9 @@ export class MasterImportService {
     private readonly view: TaskViewService,
     private readonly jobs: ImportJobsService,
     private readonly locks: SiteLocksService,
-  ) {}
+  ) {
+    super(db);
+  }
 
   /** The upload policy in force (imports.upload_policy, migration 0492): enforce or accept_incomplete; anything else reads as enforce. */
   private async uploadPolicy(): Promise<'enforce' | 'accept_incomplete'> {
@@ -106,7 +105,7 @@ export class MasterImportService {
   }
 
   private async requireUse(): Promise<void> {
-    if (!(await this.canUse())) throw problems.forbidden('action_forbidden', 'The legacy Master import is for a System Admin or a delegate of templates administer.');
+    if (!(await this.canUse())) throw this.problems.forbidden('action_forbidden', 'The legacy Master import is for a System Admin or a delegate of templates administer.');
   }
 
   private async reject(auth: AuthContext, requestId: string | undefined, reason: LegacyRejectReason | string, detail: string, ctx: Record<string, unknown>): Promise<never> {
@@ -114,9 +113,9 @@ export class MasterImportService {
     throw new ProblemException(422, 'template_rejected', { detail, extra: { reason }, commit: true });
   }
 
-  // ------------------------------------------------------------------ upload (preview)
-  async upload(auth: AuthContext, file: UploadedFile | undefined, requestId: string | undefined): Promise<Record<string, unknown>> {
-    const perMinute = limit('rate.import_per_minute'); // 0913 (S-3)
+  /** The import rate limit (0913 S-3), checked before an upload preview and before an apply. */
+  private async rateLimit(auth: AuthContext): Promise<void> {
+    const perMinute = limit('rate.import_per_minute');
     if (perMinute > 0) {
       const wait = await this.limiter.hit(`import:${auth.user.id}`, perMinute);
       if (wait > 0) {
@@ -124,25 +123,42 @@ export class MasterImportService {
         throw new ProblemException(429, 'rate_limited', { detail: 'Too many imports were started in the last minute. Try again later.', headers: { 'Retry-After': String(wait) }, commit: true });
       }
     }
-    await this.requireUse();
-    if (!file || file.size === 0) throw problems.validation([{ path: '/file', code: 'required', message: 'Send the Site Master as the form field "file".' }]);
-    const sha = sha256(file.buffer);
-    const ctx: Record<string, unknown> = { file_name: file.originalname.slice(0, 200), size: file.size, sha256: sha };
-    const guard = guardXlsx(file.originalname, file.buffer);
-    if (!guard.ok) return this.reject(auth, requestId, guard.reason ?? 'not_xlsx', guard.detail ?? 'The file is not accepted.', ctx);
+  }
 
-    // a file with prefixed SpreadsheetML is rewritten to the plain form, and the rewrite passes the same guard before it is read
-    const repacked = normalizeSpreadsheetPrefixes(file.buffer);
-    const source = repacked && guardXlsx(file.originalname, repacked).ok ? repacked : file.buffer;
+  // ------------------------------------------------------------------ upload (preview)
+  async upload(auth: AuthContext, file: UploadedFile | undefined, requestId: string | undefined): Promise<Record<string, unknown>> {
+    await this.rateLimit(auth);
+    await this.requireUse();
+    if (!file || file.size === 0) throw this.problems.validation([{ path: '/file', code: 'required', message: 'Send the Site Master as the form field "file".' }]);
+    const sha = sha256Hex(file.buffer);
+    const ctx: Record<string, unknown> = { file_name: file.originalname.slice(0, 200), size: file.size, sha256: sha };
+    // One import runner (10900): the shared guarded source (guard, then the prefixed-SpreadsheetML rewrite
+    // through the same guard); the Master keeps its own OOXML reader and refusal door.
+    const source = await guardedWorkbookSource(file, (code, detail) => this.reject(auth, requestId, code, detail, ctx), {
+      guardFallback: 'The file is not accepted.', repack: normalizeSpreadsheetPrefixes,
+    });
     let wb: OoxmlWorkbook;
     try {
       wb = new OoxmlWorkbook(source, ['Master', 'Setting']);
     } catch (e) {
-      if (e instanceof OoxmlError) return this.reject(auth, requestId, 'not_xlsx', 'The file could not be read as an Excel workbook.', ctx);
+      if (e instanceof OoxmlError) return this.reject(auth, requestId, 'not_xlsx', 'The file could not be read as a spreadsheet workbook.', ctx);
       throw e;
     }
     if (wb.sheetNames.includes(TPL_SHEET)) {
-      return this.reject(auth, requestId, 'is_pmis_template', 'This file is a template issued by GSDN Workspace (it has the _tpl sheet): upload it on the Templates page. The legacy path is for the real Master only.', ctx);
+      return this.reject(auth, requestId, 'is_pmis_template', 'This file is a template issued by Sham PMIS (it has the _tpl sheet): upload it on the Templates page. The legacy path is for the real Master only.', ctx);
+    }
+    if (!wb.sheetNames.includes('Master')) {
+      // DI-6 free-layout reader: name the tables this file actually holds, so
+      // the refusal tells the sender what was found instead of a bare no.
+      const free = readFreeLayout(file.originalname, file.buffer);
+      const found = free.ok
+        ? free.sheets.flatMap((s) => s.tables.map((tb) => `${s.name} row ${tb.header_row} (${tb.columns.length} columns, ${tb.rows.length} rows)`))
+        : [];
+      return this.reject(auth, requestId, 'not_a_master',
+        found.length > 0
+          ? `The file has no Master sheet. Free-layout tables found: ${found.join('; ')}. Upload it through the free-layout intake, or send the Site Master.`
+          : 'The file has no Master sheet and no readable free-layout table. Send the Site Master.',
+        ctx);
     }
     const master = wb.sheet('Master', limit('master_import.max_rows') + 10);
     const headers = master ? masterHeaders(master) : [];
@@ -169,33 +185,48 @@ export class MasterImportService {
     const siteCol = headers.find((h) => /(^|\/\s*)Site ID$/i.test(h.header.trim()))?.col ?? 'B';
     const siteRows = rows.filter((r) => { const c = r.cells[siteCol]; return !!c && !c.f && String(c.v ?? '').trim() !== ''; }).length;
     if (siteRows > (await this.asyncRows())) return this.startStaging(auth, requestId, ctx, file, sha, key, wb.sheetNames, headers, rows, staff);
-    let id: string;
-    await this.db.tx.$executeRaw`SAVEPOINT mi_stage`;
-    try {
+    const staged = await this.stageSavepoint(auth, requestId, ctx, key, async () => {
       const r = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`
         SELECT mi_stage_run(${file.originalname.slice(0, 200)}::text, ${sha}::text, ${file.size}::bigint, ${key}::text, ${JSON.stringify(wb.sheetNames)}::jsonb,
           ${JSON.stringify(headers)}::jsonb, ${JSON.stringify(rows)}::jsonb, ${JSON.stringify(staff)}::jsonb)::text AS id`);
-      id = (r[0] as { id: string }).id;
+      return (r[0] as { id: string }).id;
+    });
+    if ('rejected' in staged) return staged.rejected;
+    return this.getRun(auth, staged.value);
+  }
+
+  /**
+   * One staging door under the mi_stage savepoint: on error the stored
+   * original is removed, the savepoint rolled back, and a
+   * template_rejected answer becomes the reject screen, exactly as
+   * both staging paths did inline. Returns the door value, or the
+   * reject result (the caller tells them apart by shape).
+   */
+  private async stageSavepoint<T>(
+    auth: AuthContext, requestId: string | undefined, ctx: Record<string, unknown>, key: string,
+    run: () => Promise<T>,
+  ): Promise<{ value: T } | { rejected: Record<string, unknown> }> {
+    await this.db.tx.$executeRaw`SAVEPOINT mi_stage`;
+    try {
+      const value = await run();
       await this.db.tx.$executeRaw`RELEASE SAVEPOINT mi_stage`;
+      return { value };
     } catch (e) {
       await this.storage.store.remove(key).catch(() => undefined);
-      const p = e instanceof ProblemException ? e : mapDbError(e);
+      const p = e instanceof ProblemException ? e : this.mapError(e);
       if (!p) throw e;
       await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT mi_stage`;
       if (p.code === 'template_rejected') {
         const reason = String((p.opts.extra as { reason?: string } | undefined)?.reason ?? 'not_a_master');
-        return this.reject(auth, requestId, reason, p.opts.detail ?? 'The file is not the Site Master.', ctx);
+        return { rejected: await this.reject(auth, requestId, reason, p.opts.detail ?? 'The file is not the Site Master.', ctx) };
       }
       throw p;
     }
-    return this.getRun(auth, id);
   }
 
-  /** 0083: the data rows above which a legacy Master is compared in the background (as the template uploads: 4 x imports.async_rows, default 200). */
-  private async asyncRows(): Promise<number> {
-    const r = await this.db.tx.$queryRaw<{ r: { async_rows?: number } | null }[]>(Prisma.sql`SELECT imports_async_json() AS r`);
-    const n = Number(r[0]?.r?.async_rows);
-    return UPLOAD_ASYNC_FACTOR * (Number.isFinite(n) && n > 0 ? n : 50);
+  /** 0083: as the template uploads (uploadAsyncRows). */
+  private asyncRows(): Promise<number> {
+    return uploadAsyncRows(this.db);
   }
 
   private async startStaging(
@@ -203,27 +234,15 @@ export class MasterImportService {
     rows: unknown[], staff: unknown[],
   ): Promise<Record<string, unknown>> {
     const until = await this.stepUp.validUntil(auth);
-    let started: { run_id: string; upload_id: string };
-    await this.db.tx.$executeRaw`SAVEPOINT mi_stage`;
-    try {
+    const staged = await this.stageSavepoint(auth, requestId, ctx, key, async () => {
       const r = await this.db.tx.$queryRaw<{ r: { run_id: string; upload_id: string } }[]>(Prisma.sql`
         SELECT mi_stage_start(${file.originalname.slice(0, 200)}::text, ${sha}::text, ${file.size}::bigint, ${key}::text, ${JSON.stringify(sheets)}::jsonb,
           ${JSON.stringify(headers)}::jsonb, ${JSON.stringify(rows)}::jsonb, ${JSON.stringify(staff)}::jsonb, ${until}::timestamptz) AS r`);
-      started = (r[0] as { r: { run_id: string; upload_id: string } }).r;
-      await this.db.tx.$executeRaw`RELEASE SAVEPOINT mi_stage`;
-    } catch (e) {
-      await this.storage.store.remove(key).catch(() => undefined);
-      const p = e instanceof ProblemException ? e : mapDbError(e);
-      if (!p) throw e;
-      await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT mi_stage`;
-      if (p.code === 'template_rejected') {
-        const reason = String((p.opts.extra as { reason?: string } | undefined)?.reason ?? 'not_a_master');
-        return this.reject(auth, requestId, reason, p.opts.detail ?? 'The file is not the Site Master.', ctx);
-      }
-      throw p;
-    }
-    this.jobs.kick(started.upload_id);
-    return { ...(await this.getRun(auth, started.run_id)), accepted: true };
+      return (r[0] as { r: { run_id: string; upload_id: string } }).r;
+    });
+    if ('rejected' in staged) return staged.rejected;
+    this.jobs.kick(staged.value.upload_id);
+    return { ...(await this.getRun(auth, staged.value.run_id)), accepted: true };
   }
 
   /** The Project Staff block of the Setting sheet (Name, Role, Region, Status under the title "Project Staff"). */
@@ -286,73 +305,69 @@ export class MasterImportService {
       applying: r.applying ?? null,
       // 0122: another run applied the same file (same SHA-256): a plain apply is refused; a System Admin may re-apply it with direct approval
       applied_before: r.applied_before_id ? { run_id: r.applied_before_id, applied_at: r.applied_before_at } : null,
-      // 0155: whether the caller may create the sites of the file that are not in GSDN Workspace (the reason when not)
+      // 0155: whether the caller may create the sites of the file that are not in Sham PMIS (the reason when not)
       create_sites_offer: offer,
     }));
   }
 
   async getRun(_auth: AuthContext, id: string): Promise<Record<string, unknown>> {
     await this.requireUse();
-    if (!uuidSchema.safeParse(id).success) throw problems.notFound();
+    if (!this.isUuid(id)) throw this.problems.notFound();
     const rows = await this.db.tx.$queryRaw<RunRow[]>(this.runSelect(Prisma.sql`r.id = ${id}::uuid`));
-    if (!rows[0]) throw problems.notFound('The import run does not exist.');
+    if (!rows[0]) throw this.problems.notFound('The import run does not exist.');
     return (await this.runDtos(rows))[0] as Record<string, unknown>;
   }
 
   async listRuns(_auth: AuthContext, q: Record<string, unknown>): Promise<{ items: unknown[]; page: { limit: number; next_cursor: string | null } }> {
     await this.requireUse();
-    const limit = parseLimit(oneParam(q, 'limit'));
-    const cursor = decodeCursor(oneParam(q, 'cursor'), 2);
+    const { limit, cursor } = this.pageOf(q, 2);
     const conds: Prisma.Sql[] = [Prisma.sql`true`];
     if (cursor) conds.push(Prisma.sql`(r.created_at, r.id) < (${cursor[0] as string}::timestamptz, ${cursor[1] as string}::uuid)`);
     const rows = await this.db.tx.$queryRaw<RunRow[]>(this.runSelect(Prisma.join(conds, ' AND '), Prisma.sql`ORDER BY r.created_at DESC, r.id DESC LIMIT ${limit + 1}`));
     const page = rows.slice(0, limit);
-    const last = page[page.length - 1];
-    return { items: await this.runDtos(page), page: { limit, next_cursor: rows.length > limit && last ? encodeCursor([last.ts, last.id]) : null } };
+    return { items: await this.runDtos(page), page: { limit, next_cursor: this.nextCursorOf(rows, limit, (last) => [last.ts, last.id]) } };
   }
 
   private diffWhere(id: string, q: Record<string, unknown>): Prisma.Sql {
     const conds: Prisma.Sql[] = [Prisma.sql`d.run_id = ${id}::uuid`];
-    const kind = oneParam(q, 'kind');
+    const kind = this.param(q, 'kind');
     if (kind !== undefined) {
-      if (!DIFF_KINDS.includes(kind)) throw problems.validation([{ path: '/kind', code: 'invalid', message: `kind is one of ${DIFF_KINDS.join(', ')}.` }]);
+      if (!DIFF_KINDS.includes(kind)) throw this.problems.validation([{ path: '/kind', code: 'invalid', message: `kind is one of ${DIFF_KINDS.join(', ')}.` }]);
       conds.push(Prisma.sql`d.kind = ${kind}`);
     }
-    const res = oneParam(q, 'resolution');
+    const res = this.param(q, 'resolution');
     if (res !== undefined) {
-      if (!RESOLUTIONS.includes(res)) throw problems.validation([{ path: '/resolution', code: 'invalid', message: `resolution is one of ${RESOLUTIONS.join(', ')}.` }]);
+      if (!RESOLUTIONS.includes(res)) throw this.problems.validation([{ path: '/resolution', code: 'invalid', message: `resolution is one of ${RESOLUTIONS.join(', ')}.` }]);
       conds.push(Prisma.sql`d.resolution = ${res}`);
     }
-    const reason = oneParam(q, 'reason');
+    const reason = this.param(q, 'reason');
     if (reason !== undefined) {
-      if (!/^[a-z_]{2,40}$/.test(reason)) throw problems.validation([{ path: '/reason', code: 'invalid', message: 'reason is a code.' }]);
+      if (!/^[a-z_]{2,40}$/.test(reason)) throw this.problems.validation([{ path: '/reason', code: 'invalid', message: 'reason is a code.' }]);
       conds.push(Prisma.sql`d.reason = ${reason}`);
     }
-    const site = oneParam(q, 'site_code');
+    const site = this.param(q, 'site_code');
     if (site !== undefined) conds.push(Prisma.sql`upper(d.site_code) = upper(${site.slice(0, 60)})`);
     return Prisma.join(conds, ' AND ');
   }
 
   async listDiffs(auth: AuthContext, id: string, q: Record<string, unknown>): Promise<{ items: unknown[]; page: { limit: number; next_cursor: string | null } }> {
     await this.getRun(auth, id);
-    const limit = parseLimit(oneParam(q, 'limit'));
-    const cursor = decodeCursor(oneParam(q, 'cursor'), 1);
-    if (cursor && !/^[0-9]{1,9}$/.test(cursor[0] as string)) throw problems.badRequest('The cursor is not valid.');
+    const { limit, cursor } = this.pageOf(q, 1);
+    if (cursor && !/^[0-9]{1,9}$/.test(cursor[0] as string)) throw this.problems.badRequest('The cursor is not valid.');
     const rows = await this.db.tx.$queryRaw<DiffRow[]>(Prisma.sql`
       SELECT d.id::text AS id, d.ord, d.sheet, d.row_no, d.source_ref, d.site_code, d.site_id::text AS site_id, d.region_id, d.master_col, d.header, d.field, d.master_value,
-        d.pmis_value, d.kind, d.reason, d.applicable, d.resolution, d.resolution_note, d.resolved_by::text AS resolved_by, d.resolved_at
+        d.sham_value, d.kind, d.reason, d.applicable, d.resolution, d.resolution_note, d.resolved_by::text AS resolved_by, d.resolved_at
       FROM master_reconciliation_diffs d WHERE ${this.diffWhere(id, q)} ${cursor ? Prisma.sql`AND d.ord > ${Number(cursor[0])}::int` : Prisma.empty}
       ORDER BY d.ord LIMIT ${limit + 1}`);
     const page = rows.slice(0, limit);
-    const last = page[page.length - 1];
-    return { items: await this.diffDtos(page), page: { limit, next_cursor: rows.length > limit && last ? encodeCursor([String(last.ord)]) : null } };
+    return { items: await this.diffDtos(page), page: { limit, next_cursor: this.nextCursorOf(rows, limit, (last) => [String(last.ord)]) } };
   }
 
   private async diffDtos(rows: DiffRow[]): Promise<Record<string, unknown>[]> {
     const refs = await this.view.userRefs([...new Set(rows.map((r) => r.resolved_by).filter((x): x is string => !!x))]);
     return rows.map((r) => ({
       id: r.id, sheet: r.sheet, row_no: r.row_no, source_ref: r.source_ref, site_code: r.site_code, site_id: r.site_id, region_id: r.region_id, master_col: r.master_col,
-      header: r.header, field: r.field, master_value: r.master_value, pmis_value: r.pmis_value, kind: r.kind, reason: r.reason, applicable: r.applicable,
+      header: r.header, field: r.field, master_value: r.master_value, sham_value: r.sham_value, kind: r.kind, reason: r.reason, applicable: r.applicable,
       resolution: r.resolution, resolution_note: r.resolution_note, resolved_by: r.resolved_by ? refs.get(r.resolved_by) ?? { id: r.resolved_by } : null, resolved_at: r.resolved_at,
     }));
   }
@@ -365,7 +380,7 @@ export class MasterImportService {
       await this.db.tx.$executeRaw`RELEASE SAVEPOINT mi_call`;
       return rows[0]?.r as T;
     } catch (e) {
-      const p = e instanceof ProblemException ? e : mapDbError(e);
+      const p = e instanceof ProblemException ? e : this.mapError(e);
       if (!p) throw e;
       await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT mi_call`;
       if (p.code === 'step_up_required') {
@@ -376,16 +391,9 @@ export class MasterImportService {
   }
 
   async apply(auth: AuthContext, id: string, ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown>> {
-    const perMinute = limit('rate.import_per_minute'); // 0913 (S-3)
-    if (perMinute > 0) {
-      const wait = await this.limiter.hit(`import:${auth.user.id}`, perMinute);
-      if (wait > 0) {
-        await this.syslog.write('warn', 'import_rate_limited', { limit: perMinute }, auth.user.id);
-        throw new ProblemException(429, 'rate_limited', { detail: 'Too many imports were started in the last minute. Try again later.', headers: { 'Retry-After': String(wait) }, commit: true });
-      }
-    }
-    const version = parseIfMatch(ifMatch);
-    const body = parse(applyBody, raw);
+    await this.rateLimit(auth);
+    const version = this.versionOf(ifMatch);
+    const body = this.parseBody(applyBody, raw);
     const run = await this.getRun(auth, id);
     // 0083: a run still compared in the background, or whose comparison failed, cannot be applied (the database refuses it too)
     if (run.status === 'staging') {
@@ -399,13 +407,13 @@ export class MasterImportService {
     if (body.historical_load) {
       // Q462: a System Admin (never a delegate), then a step-up; the database checks both again, and the open waiver
       const a = await this.db.tx.$queryRaw<{ ok: boolean }[]>`SELECT coalesce(app_actor_is_system_admin(), false) AS ok`;
-      if (!a[0]?.ok) throw problems.forbidden('action_forbidden', 'Only a System Admin can accept a batch without documents (historical load).');
+      if (!a[0]?.ok) throw this.problems.forbidden('action_forbidden', 'Only a System Admin can accept a batch without documents (historical load).');
       await this.stepUp.require(auth);
     }
     if (body.create_sites) {
       // 0155: a System Admin, or the holder of both L1 and L2 of the Matrix row site_creation, then a step-up; the database checks both again, and every row
       const offer = await this.createSitesOffer();
-      if (!offer.allowed) throw problems.forbidden('action_forbidden', offer.reason ?? 'You may not create sites from the Master.');
+      if (!offer.allowed) throw this.problems.forbidden('action_forbidden', offer.reason ?? 'You may not create sites from the Master.');
       await this.stepUp.require(auth);
     }
     // D49 part 3 (0492): the upload policy of Settings > Data > Imports. enforce (default) changes nothing. accept_incomplete opens the sites of the file first,
@@ -451,14 +459,13 @@ export class MasterImportService {
     const chunks: Buffer[] = [];
     for await (const c of await this.storage.store.get(key)) chunks.push(Buffer.isBuffer(c) ? c : Buffer.from(c as Uint8Array));
     const buf = Buffer.concat(chunks);
-    if (sha256(buf) !== sha) {
+    if (sha256Hex(buf) !== sha) {
       await this.syslog.write('warn', 'legacy Master import: the stored file does not match its run', { run_id: id }, auth.user.id, undefined, 'master-import');
       throw new ProblemException(409, 'invalid_transition', { detail: 'The stored file does not match this run: upload the Master again.' });
     }
-    const guard = guardXlsx(fileName, buf);
-    if (!guard.ok) throw new ProblemException(422, 'template_rejected', { detail: guard.detail ?? 'The file is not accepted.', extra: { reason: guard.reason ?? 'not_xlsx' } });
-    const repacked = normalizeSpreadsheetPrefixes(buf);
-    const source = repacked && guardXlsx(fileName, repacked).ok ? repacked : buf;
+    const source = await guardedWorkbookSource({ originalname: fileName, buffer: buf }, async (code, detail) => {
+      throw new ProblemException(422, 'template_rejected', { detail, extra: { reason: code } });
+    }, { guardFallback: 'The file is not accepted.', repack: normalizeSpreadsheetPrefixes });
     const aliasRows = await this.db.tx.$queryRaw<{ register: string; template_header: string; label: string }[]>(Prisma.sql`
       SELECT register, template_header, label FROM register_header_aliases WHERE is_active ORDER BY register, label`);
     const maps = withHeaderAliases(loadRegisterMaps(), aliasRows);
@@ -469,7 +476,7 @@ export class MasterImportService {
     try {
       wb = new OoxmlWorkbook(source, registerSheetNames(maps));
     } catch (e) {
-      if (e instanceof OoxmlError) throw new ProblemException(422, 'template_rejected', { detail: 'The file could not be read as an Excel workbook.', extra: { reason: 'not_xlsx' } });
+      if (e instanceof OoxmlError) throw new ProblemException(422, 'template_rejected', { detail: 'The file could not be read as a spreadsheet workbook.', extra: { reason: 'not_xlsx' } });
       throw e;
     }
     return { file_sha256: sha, ...readRegisterSheets(wb, maps, new Map(tpl.map((t) => [t.template_id, t])), limit('register_import.max_rows')) };
@@ -477,14 +484,14 @@ export class MasterImportService {
 
   async resolve(auth: AuthContext, id: string, raw: unknown): Promise<Record<string, unknown>> {
     await this.requireUse();
-    if (!uuidSchema.safeParse(id).success) throw problems.notFound();
-    const body = parse(resolveBody, raw);
+    if (!this.isUuid(id)) throw this.problems.notFound();
+    const body = this.parseBody(resolveBody, raw);
     await this.call<Record<string, unknown>>(auth, Prisma.sql`SELECT mi_resolve_diff(${id}::uuid, ${body.resolution}::text, ${body.note ?? null}::text) AS r`);
     const rows = await this.db.tx.$queryRaw<DiffRow[]>(Prisma.sql`
       SELECT d.id::text AS id, d.ord, d.sheet, d.row_no, d.source_ref, d.site_code, d.site_id::text AS site_id, d.region_id, d.master_col, d.header, d.field, d.master_value,
-        d.pmis_value, d.kind, d.reason, d.applicable, d.resolution, d.resolution_note, d.resolved_by::text AS resolved_by, d.resolved_at
+        d.sham_value, d.kind, d.reason, d.applicable, d.resolution, d.resolution_note, d.resolved_by::text AS resolved_by, d.resolved_at
       FROM master_reconciliation_diffs d WHERE d.id = ${id}::uuid`);
-    if (!rows[0]) throw problems.notFound();
+    if (!rows[0]) throw this.problems.notFound();
     return (await this.diffDtos(rows))[0] as Record<string, unknown>;
   }
 
@@ -493,7 +500,7 @@ export class MasterImportService {
     const run = await this.getRun(auth, id);
     const k = await this.db.tx.$queryRaw<{ storage_key: string | null }[]>(Prisma.sql`SELECT storage_key FROM master_reconciliation_runs WHERE id = ${id}::uuid`);
     const key = k[0]?.storage_key;
-    if (!key) throw problems.notFound('The original file is not stored.');
+    if (!key) throw this.problems.notFound('The original file is not stored.');
     await this.db.tx.$queryRaw(Prisma.sql`SELECT log_audit_write('master_import.file_download', 'master_reconciliation_run', ${id}::text, NULL,
       ${JSON.stringify({ file_name: run.file_name, file_sha256: run.file_sha256 })}::jsonb, NULL)`);
     const stream = await this.storage.store.get(key);
@@ -505,12 +512,12 @@ export class MasterImportService {
     const run = await this.getRun(auth, id);
     const rows = await this.db.tx.$queryRaw<DiffRow[]>(Prisma.sql`
       SELECT d.id::text AS id, d.ord, d.sheet, d.row_no, d.source_ref, d.site_code, d.site_id::text AS site_id, d.region_id, d.master_col, d.header, d.field, d.master_value,
-        d.pmis_value, d.kind, d.reason, d.applicable, d.resolution, d.resolution_note, d.resolved_by::text AS resolved_by, d.resolved_at
+        d.sham_value, d.kind, d.reason, d.applicable, d.resolution, d.resolution_note, d.resolved_by::text AS resolved_by, d.resolved_at
       FROM master_reconciliation_diffs d WHERE ${this.diffWhere(id, q)} ORDER BY d.ord LIMIT 200000`);
     const dtos = await this.diffDtos(rows);
     const regions = new Map((await this.db.tx.$queryRaw<{ id: number; name_en: string }[]>(Prisma.sql`SELECT id, name_en FROM regions`)).map((r) => [r.id, r.name_en]));
     const wb = new ExcelJS.Workbook();
-    wb.creator = 'GSDN Workspace';
+    wb.creator = 'Sham PMIS';
     const ws = wb.addWorksheet('Differences');
     ws.columns = [
       { header: 'Site ID', key: 'site', width: 14 }, { header: 'Region', key: 'region', width: 12 }, { header: 'Source (Sheet!row)', key: 'src', width: 16 },
@@ -525,7 +532,7 @@ export class MasterImportService {
     for (const d of dtos) {
       ws.addRow({
         site: txt(d.site_code), region: d.region_id ? regions.get(d.region_id as number) ?? null : null, src: txt(d.source_ref), col: txt(d.master_col), field: txt(d.header),
-        pfield: txt(d.field), mv: txt(d.master_value), pv: txt(d.pmis_value), kind: txt(d.kind), reason: txt(d.reason), appl: d.applicable ? 'yes' : 'no', res: txt(d.resolution),
+        pfield: txt(d.field), mv: txt(d.master_value), pv: txt(d.sham_value), kind: txt(d.kind), reason: txt(d.reason), appl: d.applicable ? 'yes' : 'no', res: txt(d.resolution),
         note: txt(d.resolution_note), by: txt((d.resolved_by as { display_name?: string } | null)?.display_name), at: d.resolved_at ? (d.resolved_at as Date).toISOString() : null,
       });
     }
@@ -542,7 +549,7 @@ export class MasterImportService {
     info.getColumn(2).width = 80;
     const buffer = Buffer.from(await wb.xlsx.writeBuffer());
     await this.db.tx.$queryRaw(Prisma.sql`SELECT log_audit_write('master_import.export', 'master_reconciliation_run', ${id}::text, NULL,
-      ${JSON.stringify({ rows: dtos.length, filters: { kind: oneParam(q, 'kind') ?? null, reason: oneParam(q, 'reason') ?? null, resolution: oneParam(q, 'resolution') ?? null } })}::jsonb, NULL)`);
+      ${JSON.stringify({ rows: dtos.length, filters: { kind: this.param(q, 'kind') ?? null, reason: this.param(q, 'reason') ?? null, resolution: this.param(q, 'resolution') ?? null } })}::jsonb, NULL)`);
     void auth;
     return { buffer, name: `master-comparison_${String(run.id).slice(0, 8)}_${new Date().toISOString().slice(0, 10)}.xlsx` };
   }

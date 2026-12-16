@@ -1,6 +1,6 @@
 # Spec: company score views (K6), stacked on K5 (#651)
 
-Status: built in this PR. Product: Telecom Site Delivery Workspace. Non-AI, additive, web only (no migration, no endpoint, no contract change). Reads the K5 API as it is.
+Status: built in this PR. Product: Sham PMIS. Non-AI, additive, web only (no migration, no endpoint, no contract change). Reads the K5 API as it is.
 
 ## What it does
 1. **Ranking cards.** Reports > Contractors > Company score gets a Table / Cards switch (kept on this device). A card shows the rank, the company, its type, the total with the "Manual" badge, and the eight factors as small bars (below 75 flagged). The details of a company open under its card, as under its table row.
