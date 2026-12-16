@@ -4,11 +4,11 @@ import { useMe } from '@/api/hooks';
 import { DASH_KEYBOARD_SEED, type UiDashKeyboard } from '@/api/dashKeyboard';
 import { UI_FEATURES_SEED, useSaveUiFeatures, useUiFeaturesSetting } from '@/api/uiFeatures';
 import { errText, FormDialog } from '@/components/FormDialog';
-import { QueryFallback } from '@/components/States';
 import { canEditDisplayDefaults } from '@/components/TableStandard';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
+import { QueryFallback } from '@/components/States';
 
 /**
  * Settings > Screens > Dashboard, card (DB-P14, migration 1075): keyboard navigation between cards and a still dashboard. Saved with a reason, If-Match and an audit row like the other interface features (ui.features, section dash_keyboard). Display only.

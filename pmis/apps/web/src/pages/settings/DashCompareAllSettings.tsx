@@ -4,11 +4,11 @@ import { useMe } from '@/api/hooks';
 import { DASH_COMPARE_ALL_SEED, type UiDashCompareAll } from '@/api/dashCompareAll';
 import { UI_FEATURES_SEED, useSaveUiFeatures, useUiFeaturesSetting } from '@/api/uiFeatures';
 import { errText, FormDialog } from '@/components/FormDialog';
-import { QueryFallback } from '@/components/States';
 import { canEditDisplayDefaults } from '@/components/TableStandard';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
+import { QueryFallback } from '@/components/States';
 
 /**
  * Settings > Screens > Dashboard, card (DB-P10, migration 1074): one Compare with period for all dashboard cards. Saved with a reason, If-Match and an audit row like the other interface features (ui.features, section dash_compare_all). Display only.
