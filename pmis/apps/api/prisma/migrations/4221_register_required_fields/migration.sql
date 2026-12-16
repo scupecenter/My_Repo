@@ -15,7 +15,7 @@ SELECT set_config('app.region_ids', '*', true);
 UPDATE register_fields SET required = true
  WHERE register_key = 'rf_design' AND code IN ('site_type', 'tssr_status');
 
--- HLC: the fiber status always has a value (defaulted to Requested by 4220).
+-- Optical fiber: the fiber status always has a value (defaulted to Requested by 4220).
 UPDATE register_fields SET required = true
  WHERE register_key = 'hlc' AND code = 'fiber_status';
 

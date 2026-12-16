@@ -26,7 +26,7 @@ That is the existing pattern: identity + key date + status
 |---|---|---|
 | rf_design | site_type | a design is always for a site of a known type |
 | rf_design | tssr_status | always has a status; defaulted to Pending by 4220 |
-| hlc | fiber_status | always has a status; defaulted to Requested by 4220 |
+| optical_fiber | fiber_status | always has a status; defaulted to Requested by 4220 |
 | quality | result | always has a result; defaulted to Pending by 4220 |
 | risks | status | always has a status; defaulted to Open by 4220 |
 
@@ -74,5 +74,5 @@ validators, not a flag flip. That is a separate build.
 - `pmis/apps/api/test/register-required-fields.test.ts`: asserts the five
   fields are required, and that `reg_validate_catalog`,
   `reg_validate_contractors_p4b` and the `b_fa_rules` trigger still exist.
-- Manual: save a new rf_design / hlc / quality / risks record without the
+- Manual: save a new rf_design / optical_fiber / quality / risks record without the
   flagged field; the save is refused with the required-field error.
