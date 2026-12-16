@@ -3,7 +3,7 @@ import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { startLoop } from '../src/common/loop';
 import { OpsLimitsService } from '../src/ops/ops-limits.service';
-import { limit, resetLimits } from '../src/ops/ops-limits';
+import { limit, resetLimits } from '../src/common/ops-limits';
 import { q } from './calc-helpers';
 import { startApp, superDb } from './helpers';
 import { Actor, plainAdmin } from './wf-helpers';
