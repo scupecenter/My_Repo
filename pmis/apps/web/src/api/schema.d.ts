@@ -40077,6 +40077,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/field-forms/{id}/photos/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The photo of one check item of a filled field form (0.15.1507)
+         * @description Needs the view right on `sites` in the region of the form (404 otherwise).
+         */
+        get: operations["getFieldFormPhoto"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/field-forms/{id}/qc": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The KCP/Smart QC control points of a filled field form (ISDP-05, 0.15.1510) */
+        get: operations["getFieldFormQc"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/field-forms/{id}/qc-decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve, reject or send back for rework one KCP/Smart QC control point (ISDP-05, 0.15.1510) */
+        post: operations["decideFieldFormQcPoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sites/{site_id}/field-forms/qc-report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Live KCP/Smart QC aggregate for a site (ISDP-05, 0.15.1510) */
+        get: operations["getFieldFormQcReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/field-forms/{id}/qc-ai-draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** AI/Ask draft summary of the control points (ISDP-05, 0.15.1510) */
+        post: operations["draftFieldFormQcAi"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/attendance/field-options": {
         parameters: {
             query?: never;
@@ -55143,8 +55231,15 @@ export interface components {
             label_en: string;
             label_ar: string;
             /** @enum {string} */
-            type: "text" | "longtext" | "number" | "yesno" | "choice";
+            type: "text" | "longtext" | "number" | "yesno" | "choice" | "check";
             required: boolean;
+            /**
+             * @description A `check` item only (0.15.1507): whether the item takes a photo. Absent means none.
+             * @enum {string}
+             */
+            photo?: "none" | "optional" | "required";
+            /** @description A KCP/Smart QC control point (ISDP-05). */
+            qc?: components["schemas"]["FieldFormQcPointSetting"];
             /** @description The choices of a `choice` field (2 to 20); empty for the other types. */
             options: string[];
         };
@@ -55156,6 +55251,7 @@ export interface components {
             /** @description The form is signed on the screen. */
             signature: boolean;
             fields: components["schemas"]["FieldFormField"][];
+            quality?: components["schemas"]["FieldFormQualitySettings"];
         };
         /** @description 0.15.1496. Setting `field.forms` (migration 1496). */
         FieldForms: {
@@ -55185,6 +55281,20 @@ export interface components {
              * @description The moment the form was signed or filled on the device.
              */
             captured_at: string;
+            /** @description Field key to a JPEG data URL (data:image/jpeg;base64,...), for the check items that take a photo (0.15.1507). */
+            photos?: {
+                [key: string]: string;
+            };
+            /** @description ISDP-05 relations: task, work order, acceptance record. */
+            links?: {
+                /** Format: uuid */
+                task_id?: string | null;
+                work_order_ref?: string | null;
+                /** Format: uuid */
+                acceptance_record_id?: string | null;
+                /** Format: uuid */
+                rework_of_submission_id?: string | null;
+            };
         };
         FieldFormSubmission: {
             /** Format: uuid */
@@ -55194,6 +55304,8 @@ export interface components {
                 [key: string]: unknown;
             };
             signed: boolean;
+            /** @description The check items that have a photo (0.15.1507); GET /field-forms/{id}/photos/{key} reads one. */
+            photo_keys?: string[];
             signer_name?: string | null;
             /** Format: date-time */
             captured_at: string;
@@ -57497,6 +57609,23 @@ export interface components {
             } | null;
             /** @description The share of the decided inspections (result Pass or Fail) whose result is Pass, one decimal; null when no inspection is decided. The data keeps no re-inspection marker, so this is the acceptance rate of all decided inspections. */
             first_pass_pct: number | null;
+            qc_points: {
+                total: number;
+                kcp: number;
+                smart_qc: number;
+                pass: number;
+                fail: number;
+                pending: number;
+                approved: number;
+                rejected: number;
+                rework: number;
+                skipped: number;
+                critical_failed: number;
+                blocking_open: number;
+                snags_created: number;
+                ncrs_created: number;
+                pass_rate: number | null;
+            } | null;
         };
         /** @description 0.15.202: the contractor and supplier scorecard (dashboard proposals item 5), the aggregate of the contractor performance report. No amounts. */
         DashboardOpsScorecard: {
@@ -60977,7 +61106,7 @@ export interface components {
         };
         CustomFieldPatch: components["schemas"]["CustomFieldFields"] & components["schemas"]["WithReason"] & Record<string, never>;
         /** @enum {string} */
-        NotificationTypeCode: "task_submitted_review" | "task_submitted_approval" | "task_rejected" | "approval_overdue_reminder" | "approval_overdue_escalation" | "task_idle" | "assignee_absent" | "holder_deactivated" | "sla_near_max" | "sla_exceeded" | "no_holder" | "batch_upload_pending" | "batch_upload_result" | "snag_opened" | "snag_closed" | "pac_blocked_by_snags" | "holiday_tentative_reminder" | "structural_freeze_lifted" | "mfa_exemption_granted" | "mfa_exemption_revoked" | "admin_override_used" | "repeated_failed_sign_in" | "callback_account_mismatch" | "audit_integrity_failure" | "retention_reduced" | "due_date" | "due_date_overdue" | "due_date_escalation" | "expiry_radar" | "daily_digest" | "weekly_digest" | "approval_digest";
+        NotificationTypeCode: "task_submitted_review" | "task_submitted_approval" | "task_rejected" | "approval_overdue_reminder" | "approval_overdue_escalation" | "task_idle" | "assignee_absent" | "holder_deactivated" | "sla_near_max" | "sla_exceeded" | "no_holder" | "batch_upload_pending" | "batch_upload_result" | "snag_opened" | "snag_closed" | "pac_blocked_by_snags" | "holiday_tentative_reminder" | "structural_freeze_lifted" | "mfa_exemption_granted" | "mfa_exemption_revoked" | "admin_override_used" | "repeated_failed_sign_in" | "callback_account_mismatch" | "audit_integrity_failure" | "retention_reduced" | "due_date" | "due_date_overdue" | "due_date_escalation" | "expiry_radar" | "daily_digest" | "weekly_digest" | "approval_digest" | "quality_qc_submitted" | "quality_qc_decided" | "quality_qc_followup";
         /** @enum {string} */
         NotificationCategory: "approvals" | "tasks" | "sla" | "registers" | "security" | "system";
         /**
@@ -68703,6 +68832,109 @@ export interface components {
             changeRequestId?: string;
             configurationBaseline?: {
                 [key: string]: number | string;
+            };
+        };
+        FieldFormQcPointSetting: {
+            /** @enum {string} */
+            kind: "kcp" | "smart_qc";
+            /** @enum {string} */
+            severity: "critical" | "major" | "minor";
+            /** @enum {string} */
+            on_fail: "none" | "snag" | "ncr" | "snag_ncr";
+            blocking: boolean;
+            optional?: boolean;
+            measurement?: {
+                unit: string;
+                min?: number | null;
+                max?: number | null;
+                required: boolean;
+            } | null;
+            comment_required_on_fail?: boolean;
+            snag_type_code?: string;
+            /** @enum {string} */
+            snag_scope?: "CW" | "TE";
+            /** @enum {string} */
+            ncr_stage?: "CW QC" | "TE QC" | "CW PAC" | "CW FAC" | "TE PAC" | "TE FAC";
+            ncr_target_days?: number;
+        };
+        FieldFormQualitySettings: {
+            enabled: boolean;
+            independent_approver: boolean;
+            require_task: boolean;
+            require_work_order: boolean;
+            require_acceptance: boolean;
+            decision_sla_days: number;
+            sample_rate_pct?: number;
+            min_pass_rate_pct?: number;
+            max_critical_failed?: number;
+            ai_draft_enabled: boolean;
+            notify_on_submit: boolean;
+            notify_on_decision: boolean;
+        };
+        FieldFormQcDecision: {
+            field_key: string;
+            /** @enum {string} */
+            decision: "approve" | "reject" | "rework";
+            note?: string | null;
+            /** Format: uuid */
+            snag_id?: string | null;
+            /** Format: uuid */
+            ncr_record_id?: string | null;
+        };
+        FieldFormQcState: {
+            /** Format: uuid */
+            id: string;
+            form_code: string;
+            /** Format: uuid */
+            site_id: string;
+            region_id?: number;
+            /** Format: uuid */
+            executor_id: string;
+            /** Format: date-time */
+            submitted_at?: string;
+            quality?: { [key: string]: unknown };
+            points: {
+                key: string;
+                /** @enum {string} */
+                kind: "kcp" | "smart_qc";
+                /** @enum {string} */
+                severity: "critical" | "major" | "minor";
+                blocking: boolean;
+                /** @enum {string} */
+                result: "pass" | "fail" | "skipped";
+                /** @enum {string} */
+                status: "pending" | "approved" | "rejected" | "rework" | "skipped";
+                /** @enum {string} */
+                followup: "none" | "snag" | "ncr" | "snag_ncr";
+                measurement?: number | null;
+                measurement_unit?: string | null;
+                comment?: string | null;
+                sampled?: boolean;
+                template_version?: number | null;
+                point_snapshot?: { [key: string]: unknown };
+                /** Format: uuid */
+                rework_of_submission_id?: string | null;
+                /** Format: uuid */
+                task_id?: string | null;
+                work_order_ref?: string | null;
+                /** Format: uuid */
+                acceptance_record_id?: string | null;
+                /** Format: uuid */
+                snag_id?: string | null;
+                /** Format: uuid */
+                ncr_record_id?: string | null;
+                /** Format: uuid */
+                decided_by?: string | null;
+                /** Format: date-time */
+                decided_at?: string | null;
+                decision_note?: string | null;
+                /** Format: date-time */
+                submitted_at?: string;
+            }[];
+            overall?: {
+                /** @enum {string} */
+                state?: "pending" | "approved" | "rejected" | "rework";
+                acceptance_blocked?: boolean;
             };
         };
         AttendanceFieldLinkConfig: {
@@ -138277,6 +138509,140 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             410: components["responses"]["Gone"];
+        };
+    };
+    getFieldFormQc: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Points with result, status, follow-up, Snag/NCR links and the overall verdict. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldFormQcState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    decideFieldFormQcPoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FieldFormQcDecision"];
+            };
+        };
+        responses: {
+            /** @description The updated control-point state. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldFormQcState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getFieldFormQcReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Totals by kind/result/status, critical failures, blocking open, overdue pending and the points. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    draftFieldFormQcAi: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The draft text. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        draft: boolean;
+                        text: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getFieldFormPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The image as a JPEG data URL. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        photo: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
         };
     };
     getAttendanceFieldOptions: {
