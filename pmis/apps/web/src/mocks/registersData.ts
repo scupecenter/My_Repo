@@ -509,13 +509,77 @@ const correctiveWorkOrders: RegisterDefinition = {
   ],
 };
 
+// 4136: Permit to Work, EHS certificates and PPE issues (fields as seeded in register_fields).
+const permitToWork: RegisterDefinition = {
+  register_key: 'permit_to_work', name_en: 'Permit to Work', name_ar: 'تصريح العمل', module_key: 'permit_to_work', site_scoped: true, multiple_per_site: true, approval_levels: 2,
+  fields: [
+    F('ptw_no', 'PTW No.', 'رقم التصريح', 'text', 'Permit', { required: true, in_list: true }),
+    F('work_type', 'Work Type', 'نوع العمل', 'list', 'Permit', { required: true, in_list: true, options: ['TowerClimb', 'Electrical', 'WorkAtHeight', 'Lifting', 'ConfinedSpace', 'HotWork', 'Excavation', 'RoofWork', 'Other'] }),
+    F('hazard_level', 'Hazard Level', 'مستوى الخطورة', 'list', 'Permit', { required: true, in_list: true, options: ['Low', 'Medium', 'High'] }),
+    F('status', 'Status', 'الحالة', 'list', 'Permit', { required: true, in_list: true, options: ['Requested', 'Approved', 'Active', 'Suspended', 'Closed', 'Rejected', 'Expired'] }),
+    F('work_description', 'Work Description', 'وصف العمل', 'text', 'Permit', { required: true }),
+    F('permit_ref', 'Site Permit (Permits & HSE)', 'تصريح الموقع', 'text', 'Relations'), F('task_ref', 'Task', 'المهمة', 'text', 'Relations'),
+    F('work_order_ref', 'Work Order', 'أمر العمل', 'text', 'Relations'), F('team_ref', 'Team', 'الفريق', 'text', 'Relations', { in_list: true }),
+    F('certificate_ref', 'Certificate', 'الشهادة', 'text', 'Relations'), F('ppe_ref', 'PPE Issue', 'تسليم الوقاية', 'text', 'Relations'),
+    F('requested_by', 'Requested By', 'طالب التصريح', 'user', 'People', { required: true, in_list: true }),
+    F('approver', 'Approver', 'المعتمد', 'user', 'People', { required: true, in_list: true }),
+    F('supervisor', 'Work Supervisor', 'مشرف العمل', 'user', 'People'), F('executor', 'Executor', 'المنفذ', 'user', 'People', { in_list: true }),
+    F('crew_size', 'Crew Size', 'عدد الفريق', 'number', 'People'), F('crew_members', 'Crew Members', 'أعضاء الفريق', 'text', 'People'),
+    F('valid_from', 'Valid From', 'ساري من', 'date', 'Validity', { required: true, in_list: true }),
+    F('valid_to', 'Valid To', 'ساري حتى', 'date', 'Validity', { required: true, in_list: true }),
+    F('started_date', 'Started Date', 'تاريخ البدء', 'date', 'Validity'), F('extension_reason', 'Extension Reason', 'سبب التمديد', 'text', 'Validity'),
+    F('extension_approved_by', 'Extension Approved By', 'معتمد التمديد', 'user', 'Validity'),
+    F('extension_count', 'Extension Count', 'عدد مرات التمديد', 'number', 'Validity', { in_list: true, read_only: true }),
+    F('jsa_tra', 'JSA / TRA', 'JSA / TRA', 'list', 'Checks'), F('toolbox_talk', 'Toolbox Talk', 'Toolbox Talk', 'list', 'Checks'),
+    F('toolbox_topic', 'Toolbox Topic', 'موضوع التوجيه', 'text', 'Checks'), F('toolbox_date', 'Toolbox Date', 'تاريخ التوجيه', 'date', 'Checks'),
+    F('toolbox_presenter', 'Toolbox Presenter', 'مقدم التوجيه', 'user', 'Checks'), F('toolbox_attendees', 'Toolbox Attendees', 'عدد الحضور', 'number', 'Checks'),
+    F('ppe_verified', 'PPE Verified', 'فحص مهمات الوقاية', 'list', 'Checks'), F('certificates_verified', 'Certificates Verified', 'فحص الشهادات', 'list', 'Checks'),
+    F('rescue_plan', 'Rescue Plan', 'خطة الإنقاذ', 'list', 'Checks'), F('loto', 'LOTO / Isolation', 'عزل الطاقة LOTO', 'list', 'Checks'),
+    F('weather_check', 'Weather Check', 'فحص الطقس', 'list', 'Checks'), F('hazards', 'Hazards', 'المخاطر', 'text', 'Checks'),
+    F('controls', 'Controls', 'الضوابط', 'text', 'Checks'),
+    F('stop_work', 'Stop Work', 'إيقاف العمل', 'yes_no', 'Close-out', { in_list: true }), F('work_completed', 'Work Completed', 'اكتمل العمل', 'yes_no', 'Close-out'),
+    F('area_restored', 'Area Restored', 'أعيد الموقع كما كان', 'yes_no', 'Close-out'), F('incident_during_work', 'Incident During Work', 'حادث أثناء العمل', 'yes_no', 'Close-out'),
+    F('closed_by', 'Closed By', 'أغلقه', 'user', 'Close-out'), F('closed_date', 'Closed Date', 'تاريخ الإغلاق', 'date', 'Close-out'),
+    F('suspend_reason', 'Suspend Reason', 'سبب الإيقاف', 'text', 'Close-out'),
+    F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
+  ],
+};
+const ehsCertificates: RegisterDefinition = {
+  register_key: 'ehs_certificates', name_en: 'EHS Certificates', name_ar: 'شهادات السلامة', module_key: 'ehs_certificates', site_scoped: true, multiple_per_site: true, approval_levels: 2,
+  fields: [
+    F('holder_name', 'Holder Name', 'اسم الحامل', 'text', 'Certificate', { required: true, in_list: true }),
+    F('holder_user', 'Holder (user)', 'الحامل', 'user', 'Certificate'),
+    F('certificate_type', 'Certificate Type', 'نوع الشهادة', 'list', 'Certificate', { required: true, in_list: true, options: ['TowerClimb', 'Electrical', 'WorkAtHeight', 'FirstAid', 'FireFighting', 'Rigging', 'HSEInduction', 'MedicalFitness', 'Other'] }),
+    F('certificate_no', 'Certificate No.', 'رقم الشهادة', 'text', 'Certificate', { required: true, in_list: true }),
+    F('issuer', 'Issuer', 'الجهة المصدرة', 'text', 'Certificate'), F('certificate_file', 'Certificate Document', 'مستند الشهادة', 'file', 'Certificate'),
+    F('issue_date', 'Issue Date', 'تاريخ الإصدار', 'date', 'Validity'),
+    F('expiry_date', 'Expiry Date', 'تاريخ الانتهاء', 'date', 'Validity', { required: true, in_list: true }),
+    F('team_ref', 'Team', 'الفريق', 'text', 'Relations', { in_list: true }),
+    F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
+  ],
+};
+const ppeIssues: RegisterDefinition = {
+  register_key: 'ppe_issues', name_en: 'PPE Issues', name_ar: 'تسليم مهمات الوقاية', module_key: 'ppe_issues', site_scoped: true, multiple_per_site: true, approval_levels: 2,
+  fields: [
+    F('ppe_type', 'PPE Type', 'نوع المهمات', 'list', 'PPE', { required: true, in_list: true, options: ['Helmet', 'Harness', 'Lanyard', 'FallArrest', 'ElectricalGloves', 'Gloves', 'SafetyShoes', 'EyeProtection', 'EarProtection', 'Respirator', 'HiVisVest', 'Other'] }),
+    F('serial_no', 'Serial No.', 'الرقم التسلسلي', 'text', 'PPE', { in_list: true }),
+    F('issued_to', 'Issued To', 'سلّمت إلى', 'user', 'Issue', { required: true, in_list: true }),
+    F('issued_date', 'Issued Date', 'تاريخ التسليم', 'date', 'Issue', { required: true, in_list: true }),
+    F('inspection_due', 'Inspection Due', 'استحقاق الفحص', 'date', 'Issue', { in_list: true }),
+    F('condition', 'Condition', 'الحالة', 'list', 'Issue', { in_list: true, options: ['Good', 'Worn', 'Damaged', 'Returned', 'Lost'] }),
+    F('returned_date', 'Returned Date', 'تاريخ الإرجاع', 'date', 'Issue'),
+    F('team_ref', 'Team', 'الفريق', 'text', 'Relations', { in_list: true }),
+    F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
+  ],
+};
+
 export const REGISTER_DEFS: RegisterDefinition[] = [
   procurement, contractors, gecol, hlc, permits,
   more('warehouse', 'Warehouse', 'المخزن', 'warehouse', false, ['te_dn', 'cw_dn', 'te_rn', 'cw_rn', 'pl', 'open', 'adj']),
   quality, more('issues', 'Issue Log', 'سجل المشاكل', 'issues', true), more('risks', 'Risk Register', 'سجل المخاطر', 'risks', false),
   more('change_control', 'Change Control', 'ضبط التغيير', 'change_control', true), more('readiness_handover', 'Readiness & Handover', 'الجاهزية والتسليم', 'readiness', true),
   more('as_built', 'As-Built', 'كما نُفّذ', 'as_built', true, ['cw_part', 'te_part']), meetings,
-  more('rf_design', 'RF Design', 'تصميم RF', 'rf_design', true), more('acquisition', 'Acquisition', 'الاستحواذ', 'acquisition', true), dismantle, carDispatcher, financialAdvances, incidents, lessonsLearned, acceptanceTests, contractBoq, warrantyDlp, hseIndicators, tenders, correctiveWorkOrders, invoices, deliverables, toolsEquipment, smsConnectors, calendarConnectors, siteDailyReports,
+  more('rf_design', 'RF Design', 'تصميم RF', 'rf_design', true), more('acquisition', 'Acquisition', 'الاستحواذ', 'acquisition', true), dismantle, carDispatcher, financialAdvances, incidents, lessonsLearned, acceptanceTests, contractBoq, warrantyDlp, hseIndicators, tenders, correctiveWorkOrders, invoices, deliverables, toolsEquipment, permitToWork, ehsCertificates, ppeIssues, smsConnectors, calendarConnectors, siteDailyReports,
 ];
 /** The template of each register (contract 0.7.0: one `TPL-*` per register, issued by the database). Only these four have a sample upload in the mock. */
 // 0.15.240: intake triage on the Issue Log and the Change Control Log (RegisterDefinition.triage_enabled)
@@ -536,6 +600,9 @@ export const TEMPLATE_OF_REGISTER: Record<string, string> = {
   deliverables: 'TPL-DELIVERABLES',
   incidents: 'TPL-INCIDENTS',
   tools_equipment: 'TPL-TOOLS-EQUIPMENT',
+  permit_to_work: 'TPL-PERMIT-TO-WORK',
+  ehs_certificates: 'TPL-EHS-CERTIFICATES',
+  ppe_issues: 'TPL-PPE-ISSUES',
   sms_connectors: 'TPL-SMS-CONNECTORS',
   calendar_connectors: 'TPL-CAL-CONNECTORS',
   contract_boq: 'TPL-CONTRACT-BOQ',
