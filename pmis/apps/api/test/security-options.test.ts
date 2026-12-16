@@ -23,7 +23,7 @@ const REASON = 'turn the option on for the test';
 /** The shipped defaults (item 1): scan ON, policy enforced, full ClamAV settings. */
 const DEF = { malware_scan: true, csp_enforce: true };
 const FULL = { ...DEF, malware_socket: null, malware_host: '127.0.0.1', malware_port: 3310, malware_timeout_ms: 120000,
-  malware_failure_mode: 'fail_closed', malware_excluded_extensions: [], malware_excluded_max_bytes: 0,
+  malware_failure_mode: 'fail_closed', malware_unscanned_download: 'block', malware_excluded_extensions: [], malware_excluded_max_bytes: 0,
   malware_retro_scan_batch: 200, malware_rescan_on_signature_update: true, malware_signature_check_minutes: 60, malware_alerts_enabled: true };
 const RESET = `UPDATE settings SET value = '{"malware_scan": true, "csp_enforce": true}'::jsonb, updated_by = NULL, updated_at = now() WHERE key = 'security.options'`;
 const stored = async (): Promise<any> => (await q<{ value: any }>(db, `SELECT value FROM settings WHERE key = 'security.options'`))[0]?.value;
@@ -70,8 +70,11 @@ describe('GET and PUT /settings/security-options', () => {
       const r = await read(who);
       expect(r.status).toBe(200);
       expect(etag(r)).toMatch(/^"\d{1,10}"$/);
-      expect(r.body).toMatchObject({ ...FULL, updated_by: null, can_edit: can, notices: [] });
+      expect(r.body).toMatchObject({ ...FULL, updated_by: null, can_edit: can });
+      expect(r.body.notices).not.toContain('malware_scan_off');
       expect(typeof r.body.malware_unscanned_count).toBe('number');
+      expect(r.body.scan_counts).toMatchObject({ clean: expect.any(Number), unscanned: expect.any(Number),
+        pending_rescan: expect.any(Number), infected: expect.any(Number), rescan_due: expect.any(Number) });
     }
     expect((await new Api(app).raw('get', '/settings/security-options')).status).toBe(401);
     const tag = etag(await read(admin));
@@ -93,7 +96,7 @@ describe('GET and PUT /settings/security-options', () => {
     const noStepUp = await put(noStep, body, tag);
     expect(noStepUp.status).toBe(401);
     expect(noStepUp.body.code).toBe('step_up_required');
-    for (const bad of [{ ...body, malware_scan: 'yes' }, { ...body, csp_enforce: null }, { malware_scan: true, reason: REASON }, { ...body, reason: 'ab' }, { ...body, extra: 1 }]) {
+    for (const bad of [{ ...body, malware_scan: 'yes' }, { ...body, csp_enforce: null }, { malware_scan: true, reason: REASON }, { ...body, reason: 'ab' }, { ...body, extra: 1 }, { ...body, malware_unscanned_download: 'maybe' }]) {
       expect((await put(admin, bad, tag)).status, JSON.stringify(bad)).toBe(422);
     }
     expect(await value()).toEqual(DEF);
@@ -103,7 +106,8 @@ describe('GET and PUT /settings/security-options', () => {
     const cur = await read(admin);
     const off = await put(admin, { malware_scan: false, csp_enforce: true, reason: REASON }, etag(cur));
     expect(off.status).toBe(200);
-    expect(off.body).toMatchObject({ malware_scan: false, csp_enforce: true, notices: ['malware_scan_off'], updated_by: { id: admin.user.id }, can_edit: true });
+    expect(off.body).toMatchObject({ malware_scan: false, csp_enforce: true, updated_by: { id: admin.user.id }, can_edit: true });
+    expect(off.body.notices).toContain('malware_scan_off');
     expect(etag(off)).not.toBe(etag(cur));
     expect(await stored()).toMatchObject({ malware_scan: false, csp_enforce: true, malware_port: 3310 });
     const a = await audits();
@@ -117,18 +121,31 @@ describe('GET and PUT /settings/security-options', () => {
     // full ClamAV settings + re-enable: retro scan requested in the database
     await db.query(`UPDATE settings SET value = value || '{"retro_scan_requested": false}'::jsonb WHERE key = 'security.malware_signature'`);
     const on = await put(admin, { malware_scan: true, csp_enforce: true, malware_port: 3311, malware_failure_mode: 'fail_open',
-      malware_excluded_extensions: ['png'], malware_alerts_enabled: false, reason: REASON }, etag(off));
+      malware_unscanned_download: 'allow', malware_excluded_extensions: ['png'], malware_alerts_enabled: false, reason: REASON }, etag(off));
     expect(on.status).toBe(200);
     expect(on.body).toMatchObject({ malware_scan: true, malware_port: 3311, malware_failure_mode: 'fail_open',
-      malware_excluded_extensions: ['png'], malware_alerts_enabled: false, notices: [] });
+      malware_unscanned_download: 'allow', malware_excluded_extensions: ['png'], malware_alerts_enabled: false });
+    expect(on.body.notices).not.toContain('malware_scan_off');
     expect((await q<{ v: boolean }>(db, `SELECT malware_retro_scan_requested() AS v`))[0]?.v).toBe(true);
     // the notice reflects the option: it appears once the enforcement is turned off (report-only)
     const csp = await put(admin, { malware_scan: true, csp_enforce: false, reason: REASON }, etag(on));
     expect(csp.status).toBe(200);
-    expect(csp.body.notices).toEqual(['csp_report_only']);
+    expect(csp.body.notices).toContain('csp_report_only');
     expect((await put(admin, { ...DEF, reason: REASON }, etag(csp))).status).toBe(200);
     await db.query(RESET);
     expect(await audits()).toHaveLength(4);
+  });
+
+  it('scan now is System Admin only and refuses while no scanner is installed', async () => {
+    const rescan = (who: Actor) => who.api.call('post', '/settings/security-options/rescan', { reason: REASON });
+    expect((await rescan(plain)).status).toBe(403);
+    expect((await rescan(noStep)).status).toBe(401);
+    const cur = await read(admin);
+    if (!cur.body.malware_scanner_installed) {
+      const r = await rescan(admin);
+      expect(r.status).toBe(503);
+      expect(r.body.code).toBe('malware_scan_unavailable');
+    }
   });
 
   it('the database answers the scan check, and an unknown option is an error, never "off"', async () => {

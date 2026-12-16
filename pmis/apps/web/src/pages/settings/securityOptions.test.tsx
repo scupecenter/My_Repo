@@ -19,6 +19,9 @@ describe('Settings, Scan and page policy', () => {
     expect(screen.getByTestId('secopt-csp')).toBeChecked();
     expect(screen.getByTestId('secopt-host')).toHaveValue('127.0.0.1');
     expect(screen.getByTestId('secopt-port')).toHaveValue(3310);
+    expect(screen.getByTestId('secopt-unscanned-download')).toHaveValue('block');
+    expect(screen.getByTestId('secopt-counts')).toBeInTheDocument();
+    expect(screen.getByTestId('secopt-scan-now')).toBeEnabled();
     expect(screen.getByTestId('secopt-save')).toBeDisabled();
     expect(screen.queryByTestId('secopt-notice-malware_scan_off')).toBeNull();
     expect(screen.queryByTestId('secopt-notice-csp_report_only')).toBeNull();

@@ -5,9 +5,11 @@ import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
 import { StepUpService } from '../auth/step-up.service';
 import { parseIfMatch } from '../common/etag';
+import { ProblemException } from '../common/problem';
 import { parse } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
+import { StorageJobsService } from '../documents/storage-jobs.service';
 
 const putBody = z.object({
   malware_scan: z.boolean(),
@@ -18,6 +20,7 @@ const putBody = z.object({
   malware_port: z.number().int().min(1).max(65535).optional(),
   malware_timeout_ms: z.number().int().min(1000).max(900000).optional(),
   malware_failure_mode: z.enum(['fail_closed', 'fail_open']).optional(),
+  malware_unscanned_download: z.enum(['block', 'allow']).optional(),
   malware_excluded_extensions: z.array(z.string().trim().toLowerCase().regex(/^[a-z0-9]{1,10}$/)).max(50).optional(),
   malware_excluded_max_bytes: z.number().int().min(0).max(2_147_483_647).optional(),
   malware_retro_scan_batch: z.number().int().min(1).max(500).optional(),
@@ -28,6 +31,8 @@ const putBody = z.object({
   reason: z.string().trim().min(3).max(1000),
 }).strict();
 
+const rescanBody = z.object({ reason: z.string().trim().min(3).max(1000) }).strict();
+
 export interface SecurityOptionsDto {
   malware_scan: boolean;
   csp_enforce: boolean;
@@ -36,6 +41,8 @@ export interface SecurityOptionsDto {
   malware_port: number;
   malware_timeout_ms: number;
   malware_failure_mode: 'fail_closed' | 'fail_open';
+  /** Whether an unscanned user upload may be downloaded before the retro scan passes it. Block is the default. */
+  malware_unscanned_download: 'block' | 'allow';
   malware_excluded_extensions: string[];
   malware_excluded_max_bytes: number;
   malware_retro_scan_batch: number;
@@ -44,10 +51,12 @@ export interface SecurityOptionsDto {
   malware_alerts_enabled: boolean;
   /** Stored objects waiting for a (retro) scan: unscanned + pending_rescan. */
   malware_unscanned_count: number;
+  /** Stored files by scan state, plus the signature database version last seen (item 1). */
+  scan_counts: { clean: number; unscanned: number; pending_rescan: number; infected: number; rescan_due: number; signature_version: string | null };
   /** clamd is configured on the server (MALWARE_SCAN=clamd). Without it the scan switch has nothing to turn on. */
   malware_scanner_installed: boolean;
   /** What an administrator must be told: `malware_scan_off` while the scan switch is off, `csp_report_only` while the policy enforcement is off. */
-  notices: ('malware_scan_off' | 'csp_report_only')[];
+  notices: ('malware_scan_off' | 'malware_scanner_not_installed' | 'malware_unscanned_files' | 'csp_report_only')[];
   updated_at: string | null;
   updated_by: { id: string; display_name: string; employee_id: string | null } | null;
   version: number;
@@ -68,11 +77,14 @@ type Row = Omit<SecurityOptionsDto, 'malware_scanner_installed' | 'notices'>;
 export class SecurityOptionsService {
   private readonly log = new Logger('SecurityOptions');
 
-  constructor(private readonly db: DbService, private readonly stepUp: StepUpService, @Inject(APP_CONFIG) private readonly config: AppConfig) {}
+  constructor(private readonly db: DbService, private readonly stepUp: StepUpService, @Inject(APP_CONFIG) private readonly config: AppConfig,
+    private readonly storageJobs: StorageJobsService) {}
 
   private dto(r: Row): SecurityOptionsDto {
     const notices: SecurityOptionsDto['notices'] = [];
     if (!r.malware_scan) notices.push('malware_scan_off');
+    else if (this.config.scan.mode !== 'clamd') notices.push('malware_scanner_not_installed');
+    if ((r.scan_counts?.unscanned ?? 0) > 0) notices.push('malware_unscanned_files');
     if (!r.csp_enforce) notices.push('csp_report_only');
     return { ...r, malware_scanner_installed: this.config.scan.mode === 'clamd', notices };
   }
@@ -99,6 +111,7 @@ export class SecurityOptionsService {
       malware_port: rest.malware_port ?? before.malware_port,
       malware_timeout_ms: rest.malware_timeout_ms ?? before.malware_timeout_ms,
       malware_failure_mode: rest.malware_failure_mode ?? before.malware_failure_mode,
+      malware_unscanned_download: rest.malware_unscanned_download ?? before.malware_unscanned_download,
       malware_excluded_extensions: rest.malware_excluded_extensions ?? before.malware_excluded_extensions,
       malware_excluded_max_bytes: rest.malware_excluded_max_bytes ?? before.malware_excluded_max_bytes,
       malware_retro_scan_batch: rest.malware_retro_scan_batch ?? before.malware_retro_scan_batch,
@@ -110,6 +123,23 @@ export class SecurityOptionsService {
     const r = await this.one(Prisma.sql`SELECT admin_set_malware_scan_settings(${JSON.stringify(merged)}::jsonb, ${reason}::text, ${etag}::int) AS r`);
     if (b.csp_enforce !== before.csp_enforce) await this.applyCsp(b.csp_enforce, before, r);
     return r;
+  }
+
+  /** Scan now (item 1): a System Admin drains the rescan queue immediately (pending, unscanned retro
+   *  scan, signature-due), with a reason and a step-up. Files not scanned with the current signature
+   *  version are marked due first, so a fresh signature update is picked up too. */
+  async rescanNow(auth: AuthContext, raw: unknown): Promise<{ done: number; infected: number; still_pending: number; failed: number; signature_version: string | null; signature_changed: boolean; marked: number }> {
+    parse(rescanBody, raw);
+    await this.stepUp.require(auth);
+    const state = await this.get();
+    if (!state.can_edit) throw new ProblemException(403, 'action_forbidden', { detail: 'Only a System Admin runs the file scan.' });
+    if (!state.malware_scanner_installed) {
+      throw new ProblemException(503, 'malware_scan_unavailable', { detail: 'The virus scanner is not installed on this server (tools/install/install-clamav.sh).' });
+    }
+    if (!state.malware_scan) {
+      throw new ProblemException(409, 'invalid_transition', { detail: 'The upload scan is switched off: switch it on first, the retro scan then runs.' });
+    }
+    return this.storageJobs.scanNow();
   }
 
   /** Flips the served page policy on this server through the state file the sham-pmis-csp.path unit watches. A failed write reverts the setting and answers 503. */

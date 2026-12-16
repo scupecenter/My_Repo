@@ -7,7 +7,7 @@ import type { NotificationsModule, LoginPageInput, CapacityPlan, CapacityPlanSet
   EmailInSettings, EmailInDrafts,
 } from './types';
 
-import type { DuplicateRowsSettings, SecurityOptions, SecurityPagesAccess, SecurityRoleAccess } from './types';
+import type { DuplicateRowsSettings, SecurityOptions, SecurityPagesAccess, SecurityRescanResult, SecurityRoleAccess } from './types';
 import type { DuplicateRowsSettings, SecurityPagesAccess, SecurityRoleAccess, SigninBlock, SigninBlockPublic } from './types';
 
 const refresh = (qc: QueryClient, ...ks: string[]) => ks.forEach((k) => void qc.invalidateQueries({ queryKey: [k] }));
@@ -162,8 +162,16 @@ export const useSetSecurityLocks = () => {
 export const useSecurityOptions = () => useQuery({ queryKey: ['security-options'], queryFn: () => api.get<SecurityOptions>('/settings/security-options') });
 export const useSetSecurityOptions = () => {
   const qc = useQueryClient();
-  return useMutation<SecurityOptions, ApiError, { version: number; malware_scan: boolean; csp_enforce: boolean; reason: string } & Partial<Omit<SecurityOptions, 'malware_scan' | 'csp_enforce' | 'malware_scanner_installed' | 'notices' | 'updated_at' | 'updated_by' | 'version' | 'can_edit' | 'malware_unscanned_count'>> & { malware_retro_scan_now?: boolean }>({
+  return useMutation<SecurityOptions, ApiError, { version: number; malware_scan: boolean; csp_enforce: boolean; reason: string } & Partial<Omit<SecurityOptions, 'malware_scan' | 'csp_enforce' | 'malware_scanner_installed' | 'notices' | 'updated_at' | 'updated_by' | 'version' | 'can_edit' | 'malware_unscanned_count' | 'scan_counts'>> & { malware_retro_scan_now?: boolean }>({
     mutationFn: ({ version, ...body }) => api.put('/settings/security-options', { version, body }), onSettled: () => refresh(qc, 'security-options'),
+  });
+};
+
+/** Scan now (item 1): drain the rescan queue immediately (System Admin, reason, step-up). */
+export const useRescanSecurityOptions = () => {
+  const qc = useQueryClient();
+  return useMutation<SecurityRescanResult, ApiError, { reason: string }>({
+    mutationFn: (body) => api.post('/settings/security-options/rescan', { body }), onSettled: () => refresh(qc, 'security-options'),
   });
 };
 /** 0.15.893 (migration 0893, N-050): may the signed-in user open the security settings pages, and the per-role allowlist a System Admin manages. */

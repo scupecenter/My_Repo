@@ -89,11 +89,38 @@ export class StorageJobsService implements OnApplicationBootstrap, OnModuleDestr
     if (s.enabled && now - this.lastSignatureCheck >= Math.max(1, s.signatureCheckMinutes) * 60_000) {
       this.lastSignatureCheck = now;
       const r = await checkSignatureUpdate(meta, this.storage.store);
-      if (r.changed) this.log.log(`clamd signatures changed to ${r.version}: rescanned ${r.rescanned}, infected ${r.infected}`);
+      if (r.changed) this.log.log(`clamd signatures changed to ${r.version}: ${r.marked} marked due, rescanned ${r.rescanned}, infected ${r.infected}`);
     }
   }
 
-  /** Rescans the files flagged pending_rescan. Infected ones are quarantined and raise a malware_upload alert. */
+  /**
+   * Scan now (item 1, POST /settings/security-options/rescan): a System Admin drains the queue at once.
+   * Files not scanned with the current signature version are marked due first (even when the version was
+   * already seen, so unstamped files catch up), then pending/unscanned/due files are rescanned in batches.
+   */
+  async scanNow(): Promise<{ done: number; infected: number; still_pending: number; failed: number; signature_version: string | null; signature_changed: boolean; marked: number }> {
+    const meta = this.storage.meta;
+    const version = await this.storage.store.scannerVersion(true);
+    const seen = meta.signatureVersion ? await meta.signatureVersion() : null;
+    const marked = version && meta.markSignatureRescan ? await meta.markSignatureRescan(version) : 0;
+    const id = await this.runs.start('malware_rescan');
+    try {
+      const r = await retroScan(meta, this.storage.store);
+      if (version && r.failed === 0) await meta.setSignatureVersion?.(version);
+      await meta.clearRetroScanRequest?.();
+      await this.runs.finish(id, r.failed > 0 ? 'failed' : 'ok', r.done + r.infected,
+        r.failed > 0 ? `${r.failed} file(s) could not be rescanned` : null,
+        { reason: 'manual', clean: r.done, infected: r.infected, still_pending: r.still_pending, failed: r.failed, marked, signature_version: version });
+      return { done: r.done, infected: r.infected, still_pending: r.still_pending, failed: r.failed,
+        signature_version: version, signature_changed: version !== null && seen !== null && seen !== version, marked };
+    } catch (e) {
+      const message = e instanceof Error ? e.message.split('\n')[0] ?? 'failed' : 'failed';
+      await this.runs.finish(id, 'failed', null, message);
+      throw e;
+    }
+  }
+
+  /** Rescans the queue (pending, unscanned retro scan, signature-due). Infected ones are quarantined and raise a malware_upload alert. */
   async rescan(): Promise<{ done: number; infected: number; still_pending: number }> {
     if (!(await this.storage.store.settings()).enabled) {
       const id = await this.runs.start('malware_rescan');

@@ -22,7 +22,7 @@ export interface ScanVerdict {
 export interface Scanner {
   scan(body: Buffer | Readable): Promise<ScanVerdict>;
   ping(): Promise<boolean>;
-  /** The signature database version clamd reports (VERSION), or null when it cannot be read. A change means new signatures. */
+  /** The signature database version clamd reports (VERSION), or null when it cannot be read. A change means new signatures; files are stamped with it. */
   version(): Promise<string | null>;
 }
 
@@ -101,7 +101,7 @@ export class ClamdScanner implements Scanner {
       sock.write(Buffer.from('zVERSION\0'));
       const r = await readReply(sock, this.o.timeoutMs);
       sock.destroy();
-      return r ? r.slice(0, 200) : null;
+      return parseVersion(r);
     } catch {
       return null;
     }
@@ -134,4 +134,10 @@ export function parseReply(reply: string): ScanVerdict {
   const m = /^stream: (.+) FOUND$/.exec(reply);
   if (m && m[1]) return { infected: true, signature: m[1].slice(0, 200) };
   throw new ScannerUnavailable(`clamd did not give a verdict: ${reply.slice(0, 120)}`);
+}
+
+/** `ClamAV <engine>/<signature database>/<date>` -> the signature database version; anything else is not a version. */
+export function parseVersion(reply: string): string | null {
+  const m = /^ClamAV [^/\s]+\/(\d+)\//.exec(reply.trim());
+  return m?.[1] ?? null;
 }
