@@ -542,7 +542,6 @@ process.env.TEST_DATABASE_URL_PWRESET = pwresetDb.appUrl;
     await a.query(`DROP DATABASE IF EXISTS ${mcs} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${templateName} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${rl} WITH (FORCE)`);
-    await a.query(`DROP DATABASE IF EXISTS ${pwrst} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${ai} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${aif} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${csetup} WITH (FORCE)`);
