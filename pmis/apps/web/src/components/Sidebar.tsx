@@ -310,7 +310,7 @@ export function SidebarBody({ items, compact, unread, alerts = 0, counts = {}, a
 }
 
 /** Keyboard-accessible vertical splitter (WAI-ARIA window splitter). The sidebar sits at the inline start, so RTL inverts the arrow direction. */
-export function SidebarSplitter({ width, onChange, asideRef }: { width: number; onChange: (w: number) => void; asideRef: RefObject<HTMLElement> }) {
+export function SidebarSplitter({ width, onChange, asideRef }: { width: number; onChange: (w: number) => void; asideRef: RefObject<HTMLElement | null> }) {
   const { t } = useTranslation();
   const clamp = (w: number) => Math.min(SIDEBAR_MAX, Math.max(SIDEBAR_MIN, Math.round(w)));
   const rtl = () => document.dir === 'rtl';
