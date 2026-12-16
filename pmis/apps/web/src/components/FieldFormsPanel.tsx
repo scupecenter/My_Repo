@@ -8,7 +8,7 @@ import type { FieldFormKind } from '@/api/types';
 import { SignaturePad } from '@/components/SignaturePad';
 import { shrinkPhoto } from '@/lib/photoShrink';
 
-export type FormLinks = { task_id?: string | null; work_order_ref?: string | null; acceptance_record_id?: string | null; rework_of_submission_id?: string | null };
+type FormLinks = { task_id?: string | null; work_order_ref?: string | null; acceptance_record_id?: string | null; rework_of_submission_id?: string | null };
 export type FormDraft = { formCode: string; formLabel: string; answers: Record<string, unknown>; signature: string | null; signerName: string | null; photos?: Record<string, string>; links?: FormLinks };
 const UUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 
