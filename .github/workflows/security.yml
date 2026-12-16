@@ -246,7 +246,7 @@ jobs:
         if: always()
         run: node pmis/tools/quality/check-ratchet.mjs --owasp owasp-reports/dependency-check-report.json
       - name: Save the NVD data directory cache
-        if: steps.owasp-scan.outcome == 'success'
+        if: always() && steps.owasp-scan.outcome == 'success'
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4, pinned by commit (S-5)
         with:
           path: owasp-data
