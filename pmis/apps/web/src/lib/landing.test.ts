@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { landingPath } from './landing';
-import { allowedTabs, clampTab } from '@/pages/dashboardTabs';
+import { allowedTabs, clampTab } from '@/lib/dashboardTabs';
 
 describe('landing page (0163)', () => {
   it('opens the Dashboard when it is the only viewable module (Messages and Inbox do not count)', () => {
