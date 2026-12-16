@@ -15,7 +15,7 @@ for (const look of LOOKS) {
   const [locale, theme] = look.split('-');
   test(`wide view visual review ${look}`, async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.addInitScript(([l, th]) => { localStorage.setItem('pmis.locale', l); localStorage.setItem('pmis.theme', th); localStorage.setItem('pmis.settingsPreview', 'off'); }, [locale, theme]);
+    await page.addInitScript(([l, th]) => { localStorage.setItem('sham.locale', l); localStorage.setItem('sham.theme', th); localStorage.setItem('sham.settingsPreview', 'off'); }, [locale, theme]);
     await login(page, 'pm');
     await page.goto('/sites?layout=wide');
     const table = page.getByTestId('sites-wide-table');

@@ -55,7 +55,7 @@ export function SitesWideTable({ pending, display, menu, rows, hasMore, loadingM
     const raw = r.values[String(ord)] ?? '';
     if (!raw) return '';
     if (ord === 182 && STATUSES.includes(raw)) return t(`status.${raw}`);
-    if (raw.startsWith('[') && raw.endsWith(']')) { try { const a: unknown = JSON.parse(raw); if (Array.isArray(a)) return a.map((x) => fmtDate(String(x), i18n.language)).join(', '); } catch { /* plain text */ } }
+    if (raw.startsWith('[') && raw.endsWith(']')) { try { const a: unknown = JSON.parse(raw); if (Array.isArray(a)) return a.map((x) => fmtDate(String(x), i18n.language).replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '')).join(', '); } catch { /* plain text */ } }
     // The table stays LTR (its own rule); a date formatted for Arabic carries RTL marks (U+200F) that would reorder the numbers here.
     return fmtDate(raw, i18n.language).replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '');
   };
