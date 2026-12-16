@@ -72,7 +72,7 @@ export function JobRuns() {
   if (q.isError) return <ErrorState onRetry={() => void q.refetch()} />;
   return (
     <div data-testid="page-job-runs" className="space-y-3">
-      <PageHeader title={t('nav.logs.job_runs')} subtitle={t('logs.jobs_subtitle')} />
+      <PageHeader title={t('nav.logs.job_runs')} subtitle={t('logs.jobs_subtitle')} settings="job_runs" />
       <JobRegistryPanel />
       {q.isLoading ? <LoadingSkeleton /> : (
         <StandardTable<JobRun> screen="job-runs-log" testid="jobs" cols={jobCols} rows={q.items} rowId={(j) => String(j.id)} rowTestId={(j) => `job-${j.id}`}
@@ -95,7 +95,7 @@ export function Deployments() {
   if (q.isError) return <ErrorState onRetry={() => void q.refetch()} />;
   return (
     <div data-testid="page-deployments" className="space-y-3">
-      <PageHeader title={t('nav.logs.deployments')} subtitle={t('logs.deps_subtitle')} />
+      <PageHeader title={t('nav.logs.deployments')} subtitle={t('logs.deps_subtitle')} settings="job_runs" />
       {q.isLoading ? <LoadingSkeleton /> : (
         <StandardTable<Deployment> screen="deployments-log" testid="deployments" cols={depCols} rows={q.items} rowId={(d) => String(d.id)} rowTestId={(d) => `deployment-${d.id}`}
           empty={t('logs.empty')} exportName="deployments" noun="items" hasMore={q.hasNextPage} onMore={() => void q.fetchNextPage()} />
