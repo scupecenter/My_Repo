@@ -3,10 +3,10 @@
 --
 -- WHAT THIS ADDS.
 --   1. Per-user MFA exemption (CLAUDE.md "Per-user MFA exemption (owner request 2026-10-25)", ADR 0002 item 3). A System Admin, or a delegate holding
---      users.administer for all regions (the delegable right users.two_factor, Q620), removes GSDN Workspace's own MFA requirement for one registered
+--      users.administer for all regions (the delegable right users.two_factor, Q620), removes Sham PMIS's own MFA requirement for one registered
 --      user, until revoked or until an end date. Table user_mfa_exemptions (one row per user, the current state; the audit log keeps the history), written
 --      only by idm_set_mfa_exempt (contract x-db-path), read through idm_mfa_exemption_state. The check itself is auth_mfa_required: the setting
---      require_mfa (ADR 0002 item 3, default false, "off until IT enables MFA") and no exemption in force. It changes only GSDN Workspace's check (for
+--      require_mfa (ADR 0002 item 3, default false, "off until IT enables MFA") and no exemption in force. It changes only Sham PMIS's check (for
 --      local sign-in: a TOTP code at sign-in and at step-up, ADR 0002 item 10); MFA enforced by Entra Conditional Access is never touched here.
 --      Rules in the database: a reason, the acting admin's own step-up (signed context), nobody exempts themselves, an admin or a delegate (or a former
 --      one) is exempted by a System Admin only (idm_assert_user_change_allowed), an end date must be in the future, revoking needs an exemption in force,
@@ -80,7 +80,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_te
      OR (public.app_actor() IS NOT NULL AND public.app_has_permission(public.app_actor(), 'admin.users', 'view'))
 $$;
 
--- GSDN Workspace's MFA check for one user (sign-in and step-up): require_mfa is on and no exemption is in force. Only for the user of the signed
+-- Sham PMIS's MFA check for one user (sign-in and step-up): require_mfa is on and no exemption is in force. Only for the user of the signed
 -- context (the sign-in transaction names the person signing in), so nobody learns another person's state through it.
 CREATE OR REPLACE FUNCTION auth_mfa_required(p_user uuid) RETURNS boolean
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$

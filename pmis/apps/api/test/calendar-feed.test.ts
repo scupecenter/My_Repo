@@ -23,6 +23,9 @@ describe('feed writer', () => {
     const ics = buildFeedIcs([{ uid: 'task-1', kind: 'planned', date: '2026-12-01', site_code: 'S1', title: 'Install, test', code: 'T1' }], new Date('2026-11-28T00:00:00Z'));
     expect(ics).toContain('DTSTART;VALUE=DATE:20261201');
     expect(ics).toContain('SUMMARY:S1 Install\\, test');
+    expect(ics).toContain('PRODID:-//Sham PMIS//Personal feed//EN');
+    expect(ics).toContain('X-WR-CALNAME:Sham My dates');
+    expect(ics).toContain('UID:task-1@gsdn-feed');
     expect(ics.endsWith('\r\n')).toBe(true);
   });
 });
@@ -69,7 +72,7 @@ describe('personal calendar feed', () => {
     const good = (await a.api.call('post', '/me/calendar-feed', {})).body.path as string;
     const noisy = new Api(app);
     const limiter = app.get(RateLimiter);
-    limiter.reset();
+    await limiter.reset();
     try {
       const wrong = `/me/calendar-feed/${'A'.repeat(43)}.ics`;
       for (let i = 0; i < 20; i++) expect((await noisy.raw('get', wrong)).status).toBe(404);
@@ -79,7 +82,7 @@ describe('personal calendar feed', () => {
       expect((await new Api(app).raw('get', good)).status).toBe(200);   // another address is not affected
       expect((await noisy.raw('get', good)).status).toBe(429);         // the same address waits, even for a right link, while the wait runs
     } finally {
-      limiter.reset();
+      await limiter.reset();
     }
     expect((await noisy.raw('get', good)).status).toBe(200);
     expect((await a.api.call('delete', '/me/calendar-feed')).status).toBe(200);

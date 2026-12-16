@@ -20,7 +20,7 @@
 --     the generic check is the same rule minus the party check, which 4162 keeps.
 -- The four links that stay enforce = false, with the reason:
 --   * hlc.procurement_record_id — the value is a Procurement VERSION row id (reg_hlc_link_pr writes hlc_pr_set().record_id, 0063:178-184);
---     the generic check matches entity_id only, so it would refuse the auto-derived value. The HLC approval guard stays the check.
+--     the generic check matches entity_id only, so it would refuse the auto-derived value. The approval guard stays the check.
 --   * financial_advances.advance_id — 0407 deliberately checks an APPROVED advance in entry and the DISBURSED rule at submit ("The 'disbursed'
 --     rule at submit stays as it is"); the generic check would apply the 0410 data_in filter (advance_state disbursed / settlement_in_progress)
 --     in entry, moving the disbursed rule earlier than designed.

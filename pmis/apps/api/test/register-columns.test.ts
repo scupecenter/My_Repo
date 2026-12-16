@@ -444,6 +444,62 @@ describe('prefill from the latest record of the site (0776, B3)', () => {
     const r = await rec({ pr_no: `GP-${Date.now()}`, request_date: '2026-01-05' });
     expect((r.data as Record<string, unknown>).c_pfl_text).toBeUndefined();
   });
+  it('seeds the reference-like columns on and nothing else; the door still overrides a seeded column (9624, C3-09)', async () => {
+    // the seeded set is exactly the reference-like types: no other type is flagged anywhere
+    const bad = await q<{ code: string }>(db, `SELECT register_key || '.' || code AS code FROM register_fields WHERE prefill_from_last AND field_type NOT IN ('external_team', 'list', 'list_code', 'multi_site', 'warehouse_item')`);
+    expect(bad).toEqual([]);
+    // seeded on: a team column (0776), a list column, a multi-value list column and a linked-sites column
+    const on = await q<{ ok: boolean }>(db, `SELECT prefill_from_last AS ok FROM register_fields WHERE (register_key, code) IN (('procurement', 'team_id'), ('contractors', 'company_type'), ('contract_boq', 'package'), ('meetings', 'linked_site_ids'))`);
+    expect(on.map((r) => r.ok)).toEqual([true, true, true, true]);
+    // seeded off: a file, a child list, a multi-user and a user column stay off
+    const off = await q<{ ok: boolean }>(db, `SELECT prefill_from_last AS ok FROM register_fields WHERE (register_key, code) IN (('meetings', 'minutes_file'), ('meetings', 'action_items_list'), ('meetings', 'attendee_users'), ('meetings', 'organiser'))`);
+    expect(off.map((r) => r.ok)).toEqual([false, false, false, false]);
+    // the door still overrides a seeded column: an admin switches it off and back on
+    const door = (enabled: boolean) => admin.api.call('put', '/registers/contractors/fields/company_type/prefill-from-last', { enabled, reason: REASON });
+    expect((await door(false)).status, 'door off').toBe(200);
+    expect((await q<{ ok: boolean }>(db, `SELECT prefill_from_last AS ok FROM register_fields WHERE register_key = 'contractors' AND code = 'company_type'`))[0]?.ok).toBe(false);
+    expect((await door(true)).status, 'door on').toBe(200);
+    expect((await q<{ ok: boolean }>(db, `SELECT prefill_from_last AS ok FROM register_fields WHERE register_key = 'contractors' AND code = 'company_type'`))[0]?.ok).toBe(true);
+  });
+});
+
+describe('warn about a duplicate number per column (8005, C3-19)', () => {
+  const warn = (code: string, enabled: boolean, who: Actor = admin, headers: Record<string, string> = {}) => who.api.call('put', `${F}/${code}/warn-duplicates`, { enabled, reason: REASON }, headers);
+  const check = (code: string, value: string) => admin.api.call('get', `/registers/gecol/duplicate-check?field=${code}&value=${encodeURIComponent(value)}`);
+  it('is a flag of a text column: admin only, audited, stale version refused, served to the form, and the check follows it', async () => {
+    expect((await add({ code: 'c_dup_text', label_en: 'Dup text', field_type: 'text' })).status).toBe(201);
+    expect((await field('c_dup_text'))?.warn_duplicates ?? false).toBe(false);
+    // off: the check refuses the column
+    expect((await check('c_dup_text', 'X1')).status).toBe(422);
+    expect((await warn('c_dup_text', true, plain)).status).toBe(403);
+    const ok = await warn('c_dup_text', true);
+    expect(ok.status, JSON.stringify(ok.body)).toBe(200);
+    expect(ok.body.warn_duplicates).toBe(true);
+    expect((await field('c_dup_text'))?.warn_duplicates).toBe(true);
+    const defs = await admin.api.call('get', '/registers');
+    const gecol = (defs.body.items as { register_key: string; fields: { code: string; warn_duplicates?: boolean }[] }[]).find((d) => d.register_key === 'gecol');
+    expect(gecol?.fields.find((f) => f.code === 'c_dup_text')?.warn_duplicates).toBe(true);
+    // on: the check answers, and a record saved with the same value warns (never errors)
+    expect((await check('c_dup_text', 'X1')).status).toBe(200);
+    const first = await rec({ pr_no: `GW-${Date.now()}`, request_date: '2026-01-05', c_dup_text: 'SAME-77' });
+    expect(first.entity_id ?? first.id).toBeTruthy();
+    // the check reads current records: the fixture record is made current (approving it needs every required column filled by earlier cases)
+    await db.query('UPDATE register_records SET is_current = true WHERE id = $1', [first.id]);
+    expect((await check('c_dup_text', ' same-77 ')).body.count).toBeGreaterThanOrEqual(1);
+    // If-Match guards a stale read; audited
+    expect((await warn('c_dup_text', false, admin, { 'If-Match': '"999"' })).status).toBe(412);
+    const audit = await q<{ n: number }>(db, `SELECT count(*)::int AS n FROM audit_log WHERE action = 'register_field_warn_duplicates' AND entity_id = 'gecol:c_dup_text'`);
+    expect(audit[0]!.n).toBeGreaterThanOrEqual(1);
+    expect((await warn('c_dup_text', false)).status).toBe(200);
+    expect((await check('c_dup_text', 'X1')).status).toBe(422);
+  });
+  it('only a text column can be switched on; the seeded numbers are on', async () => {
+    expect((await add({ code: 'c_dup_num', label_en: 'Dup number', field_type: 'number' })).status).toBe(201);
+    expect((await warn('c_dup_num', true)).status).toBe(422);
+    const seeded = await q<{ code: string }>(db, `SELECT register_key || '.' || code AS code FROM register_fields WHERE warn_duplicates AND register_key IN ('procurement', 'gecol', 'car_dispatcher', 'tools_equipment', 'invoices') ORDER BY 1`);
+    const have = seeded.map((r) => r.code);
+    for (const k of ['procurement.pr_no', 'procurement.po_wo_no', 'gecol.pr_no']) expect(have).toContain(k);
+  });
 });
 
 describe('structure by template (0560): the Structure sheet, the proposal, the review and the approval', () => {
@@ -647,3 +703,4 @@ describe('structure by template (0560): the Structure sheet, the proposal, the r
     expect(bad.body.code).toBe('template_rejected');
   });
 });
+
