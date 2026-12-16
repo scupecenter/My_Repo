@@ -3,7 +3,7 @@ import ExcelJS from 'exceljs';
 import type { Client as PgClient } from 'pg';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { applyLimits, resetLimits } from '../src/ops/ops-limits';
+import { applyLimits, resetLimits } from '../src/common/ops-limits';
 import { q } from './calc-helpers';
 import { Api, delegate, loggedIn, makeUser, startApp, superDbHrap } from './helpers';
 import { day } from './tpl-helpers';
