@@ -3,9 +3,10 @@ import { RequiredMark } from './RequiredMark';
 import { Camera, Download, Eye, FilePlus2, FileUp, History, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState, type DragEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { ApiError } from '@/api/client';
 import { downloadGenerated, generatedHtml, printHtml, useArchiveRows, useLibraryForms } from '@/api/library';
-import { GenerateDialog } from '@/pages/library/Forms';
+import { GenerateDialog } from '@/components/GenerateDialog';
 import { downloadDocument, openDocument, suggestSlots, taskTarget, useAddSlot, useSlotUpload, useWithdrawFile, type DocumentSlot, type SlotSuggestion, type SlotTarget } from '@/api/documents';
 import type { TaskDetail } from '@/api/types';
 import { taskErrorMessage } from '@/lib/taskErrors';
@@ -13,31 +14,34 @@ import { AnnotatePhoto } from './AnnotatePhoto';
 import { RecordVideo } from './RecordVideo';
 import { LabelPicker } from './LabelPicker';
 import { useToast } from './Toast';
+import { LoadingSkeleton } from '@/components/States';
+import { useAdvancedOps } from '@/api/advancedOps';
+import { DocumentReview } from './DocumentReview';
 
 const SLOT_TONE: Record<string, string> = { approved: 'bg-doneBg text-doneInk', uploaded: 'bg-openBg text-openInk', in_review: 'bg-waitBg text-waitInk', rejected: 'bg-lateBg text-lateInk', missing: 'bg-lockBg text-lockInk', not_required: 'bg-lockBg text-lockInk' };
 const IMAGE_FORMATS = new Set(['jpg', 'jpeg', 'png', 'heic', 'webp']);
 const MB = 1024 * 1024;
 
-export const slotUploadable = (s: DocumentSlot, edit: boolean): boolean =>
+const slotUploadable = (s: DocumentSlot, edit: boolean): boolean =>
   s.can_upload ?? (edit && (s.status === 'missing' || s.status === 'uploaded' || s.status === 'rejected'));
 
 /** Plain words for a refused upload: the reason the server gives for a rejected file, the limit for a large one. */
-export function uploadMessage(t: (k: string, o?: Record<string, unknown>) => string, e: unknown, slot?: DocumentSlot): string {
+export function uploadMessage(t: TFunction<'translation', undefined>, e: unknown, slot?: DocumentSlot): string {
   if (e instanceof ApiError) {
     const p = e.problem as unknown as { reason?: string; max_size_mb?: number; allowed?: string[] };
     if (e.code === 'file_too_large') return t('docs.err.too_large', { mb: p.max_size_mb ?? slot?.max_size_mb ?? 20 });
     if (e.code === 'file_rejected') {
       const key = `docs.rej.${p.reason ?? 'unknown_type'}`;
-      const txt = t(key, { formats: (p.allowed ?? slot?.formats ?? []).join(', ') });
+      const txt = t(key, { formats: (p.allowed ?? slot?.formats ?? []).join(', '), defaultValue: key });
       return txt === key ? t('docs.rej.unknown_type') : txt;
     }
     if (e.code === 'invalid_transition' || e.code === 'not_eligible_holder') return t(`taskErrors.${e.code}`);
   }
-  return taskErrorMessage(t as never, e) || t('drawer.upload_failed');
+  return taskErrorMessage(t, e) || t('drawer.upload_failed');
 }
 
 /** The checks the browser can make before sending (the server checks the bytes again): size and the extension against the document's formats. */
-export function precheck(t: (k: string, o?: Record<string, unknown>) => string, slot: DocumentSlot, f: File): string | null {
+export function precheck(t: TFunction<'translation', undefined>, slot: DocumentSlot, f: File): string | null {
   const max = (slot.max_size_mb ?? 20) * MB;
   if (f.size > max) return t('docs.err.too_large', { mb: slot.max_size_mb ?? 20 });
   if (f.size === 0) return t('docs.rej.empty');
@@ -95,6 +99,10 @@ function SlotCard({ slot, canUpload, onFile, onReplace, onWithdraw, onDeclare, o
   const { t, i18n } = useTranslation();
   const [over, setOver] = useState(false);
   const [history, setHistory] = useState(false);
+  // GAP2-08: review stamps and version compare show only when the area is on in Settings > Advanced operations
+  const adv = useAdvancedOps();
+  const reviewOn = adv.data?.config.document_review.enabled === true;
+  const [reviewFile, setReviewFile] = useState<string | null>(null);
   const [label, setLabel] = useState('');
   const camRef = useRef<HTMLInputElement>(null);
   const annRef = useRef<HTMLInputElement>(null);
@@ -132,6 +140,8 @@ function SlotCard({ slot, canUpload, onFile, onReplace, onWithdraw, onDeclare, o
       {f.unknown_capture_date && <span className="chip bg-waitBg text-waitInk" data-testid={`file-unknown-date-${f.id}`}>{t('docs.unknown_capture')}</span>}
       {f.capture_date && <span className="text-xs" data-testid={`file-capture-${f.id}`}>{t('docs.captured', { date: f.capture_date.slice(0, 10) })}</span>}
       {canUpload && !old && <button type="button" className="btn ms-auto min-h-6 min-w-6 px-2 py-1 text-xs" aria-label={t('docs.withdraw')} data-testid={`file-withdraw-${f.id}`} disabled={busy} onClick={() => onWithdraw(f.id)}><Trash2 size={12} /></button>}
+      {reviewOn && <button type="button" className="btn min-h-6 min-w-6 px-2 py-1 text-xs" aria-expanded={reviewFile === f.id} data-testid={`file-review-${f.id}`} onClick={() => setReviewFile(reviewFile === f.id ? null : f.id)}>{t('docReview.review')}</button>}
+      {reviewOn && reviewFile === f.id && <DocumentReview file={f} others={slot.files.filter((x) => x.id !== f.id)} />}
     </li>
   );
   return (
@@ -235,7 +245,7 @@ function SuggestDialog({ task, files, slots, onClose, onUpload }: { task: string
   return (
     <FormDialog open onClose={onClose} title={t('docs.suggest_title')} description={t('docs.suggest_help')} testid="suggest-dialog" withReason={false} wide
       submitTestid="suggest-confirm" submitLabel={t('docs.upload_n', { count: rows?.filter((r) => r.slotId).length ?? 0 })} disabled={loading || !rows || !rows.some((r) => r.slotId)} onSubmit={() => rows && onUpload(rows.filter((r) => r.slotId))}>
-      {loading || !rows ? <p>{t('common.loading')}</p> : (
+      {loading || !rows ? <LoadingSkeleton rows={3} /> : (
             <ul className="space-y-2">
               {rows.map((r, i) => (
                 <li key={`${r.file.name}-${i}`} className="flex flex-wrap items-center gap-2">
