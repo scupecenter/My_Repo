@@ -12,8 +12,10 @@ interface Entry { at: number; value: Json }
  * delegation change takes effect on the next request and an entry can never serve another scope. The rights check itself runs on every request,
  * before the cache is asked.
  *
- * Staleness (stated in the docs): task and register data changes show within the TTL (30 s by default); a change to settings, goals, weights,
- * calendars, SLA rules, delay periods, imports, portfolios or a data reset clears the cache at once (DashboardCacheInvalidator). DASHBOARD_CACHE_TTL_MS=0 turns it off.
+ * Staleness (stated in the docs): an execution write (a task or site write, PMO item 8) and a change to settings, goals, weights,
+ * calendars, SLA rules, delay periods, imports, portfolios or a data reset clear the cache at once (DashboardCacheInvalidator), so the
+ * dashboard and the portfolio rollup return the live execution figure on the next read; other register data shows within the TTL
+ * (30 s by default). DASHBOARD_CACHE_TTL_MS=0 turns it off.
  */
 @Injectable()
 export class DashboardCacheService {
@@ -62,8 +64,9 @@ export class DashboardCacheService {
   }
 }
 
-/** The requests whose success changes what the dashboard computes from configuration (not from task rows): they clear the cache once they have committed. */
-export const CLEARING = /^\/api\/v1\/(settings|dashboard|goals|weights|workflow|matrix|roles|delegations|regions|master-import|import-batches|data-hub|templates|custom-fields|list-catalogues|project-portfolios)(\/|\?|$)|^\/api\/v1\/tasks\/[^/]+\/delay-periods/;
+/** The requests whose success changes what the dashboard and the portfolio rollup compute — configuration writes and execution writes
+ * (task transitions and site writes, PMO item 8): they clear the cache once they have committed. */
+export const CLEARING = /^\/api\/v1\/(settings|dashboard|goals|weights|workflow|matrix|roles|delegations|regions|master-import|import-batches|data-hub|templates|custom-fields|list-catalogues|project-portfolios|tasks|sites)(\/|\?|$)/;
 
 /** Registered before TxInterceptor, so it runs after the request's transaction has committed. */
 @Injectable()

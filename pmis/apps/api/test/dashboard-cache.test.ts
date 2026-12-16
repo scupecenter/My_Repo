@@ -3,7 +3,7 @@ import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CLEARING, DashboardCacheService } from '../src/dashboard/dashboard-cache.service';
 import { startApp, superDb } from './helpers';
-import { Actor, actor, makeSite, plainAdmin } from './wf-helpers';
+import { Actor, actor, makeSite, makeTask, plainAdmin } from './wf-helpers';
 
 /**
  * The short /dashboard cache (30 s, scope-keyed, single-flight, cleared by configuration writes). The checks that matter: an entry never serves another
@@ -16,13 +16,14 @@ let admin: Actor;
 let reg1: Actor;
 let reg2: Actor;
 let none: Actor;
+let site1: Awaited<ReturnType<typeof makeSite>>;
 const G = [['dashboard', 'view'], ['issues', 'view'], ['sites', 'view']] as [string, string][];
 
 beforeAll(async () => {
   process.env.DASHBOARD_CACHE_TTL_MS = '30000';
   app = await startApp();
   db = await superDb();
-  await makeSite(db, 1);
+  site1 = await makeSite(db, 1);
   await makeSite(db, 2);
   admin = await plainAdmin(app, db);
   reg1 = await actor(app, db, { regions: [1], grants: G });
@@ -70,6 +71,17 @@ describe('GET /dashboard cache', () => {
     const after = await get(reg1);
     expect(after.meta.as_of).not.toBe(before.meta.as_of); // recomputed
     await admin.api.call('put', '/dashboard/pipeline-variant', { variant: before.meta.pipeline_variant, reason: 'Cache test back' });
+  });
+
+  it('an execution write clears the cache at once, so the next read returns the live figure (PMO item 8)', async () => {
+    const tid = await makeTask(db, site1, 'A1', 'open');
+    const editor = await actor(app, db, { level: 'entry', grants: [['sites', 'view'], ['sites', 'edit']], regions: [1], modules: null });
+    const before = await get(reg1);
+    expect((await get(reg1)).meta.as_of).toBe(before.meta.as_of); // served from the cache
+    const write = await editor.api.call('post', `/tasks/${tid}/checklist`, { label: 'Earthing checked' });
+    expect(write.status, JSON.stringify(write.body).slice(0, 300)).toBe(201);
+    const after = await get(reg1);
+    expect(after.meta.as_of).not.toBe(before.meta.as_of); // recomputed after the execution write, not after the TTL
   });
 });
 
@@ -133,11 +145,19 @@ describe('DashboardCacheInvalidator CLEARING pattern', () => {
     expect(CLEARING.test('/api/v1/project-portfolios?x=1')).toBe(true);
   });
 
+  it('matches the execution write paths, so live execution returns to the dashboard and the rollup (PMO item 8)', () => {
+    expect(CLEARING.test('/api/v1/tasks/123/approve')).toBe(true);
+    expect(CLEARING.test('/api/v1/tasks/123/delay-periods')).toBe(true);
+    expect(CLEARING.test('/api/v1/sites/123')).toBe(true);
+    expect(CLEARING.test('/api/v1/sites')).toBe(true);
+  });
+
   it('does not match unrelated paths', () => {
     expect(CLEARING.test('/api/v1/portfolios')).toBe(false);
     expect(CLEARING.test('/api/v1/portfolios/assign')).toBe(false);
     expect(CLEARING.test('/api/v1/project-portfolios-extra')).toBe(false);
     expect(CLEARING.test('/api/v1/projects')).toBe(false);
-    expect(CLEARING.test('/api/v1/tasks/123')).toBe(false);
+    expect(CLEARING.test('/api/v1/tasks-extra/123')).toBe(false);
+    expect(CLEARING.test('/api/v1/sites-extra')).toBe(false);
   });
 });
