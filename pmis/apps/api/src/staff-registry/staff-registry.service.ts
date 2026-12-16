@@ -331,13 +331,13 @@ export class StaffRegistryService {
     if (!file || file.size === 0) {
       throw new ProblemException(422, 'validation_failed', { detail: 'Send the filled TPL-STAFF template as the form field "file".', errors: [{ path: '/file', code: 'required', message: 'A file is required.' }] });
     }
-    const reject = async (reasonCode: string, detail: string): Promise<never> => {
+    const reject = async (reasonCode: string, detail: string, ctx: Record<string, unknown> = {}): Promise<never> => {
       await this.syslog.write('warn', `template upload rejected: ${reasonCode}`,
-        { reason: reasonCode, detail, template_id: 'TPL-STAFF', file_name: file.originalname.slice(0, 200), size: file.size }, auth.user.id, requestId, 'template-check');
+        { reason: reasonCode, detail, template_id: 'TPL-STAFF', file_name: file.originalname.slice(0, 200), size: file.size, ...ctx }, auth.user.id, requestId, 'template-check');
       throw new ProblemException(422, 'template_rejected', { detail, extra: { reason: reasonCode }, commit: true });
     };
     // Item 9: through the one engine — gate (scan + rate), allowlist guard, isolated worker probe.
-    const wb = await openWorkbook(file, (code, detail) => reject(code, detail), {
+    const wb = await openWorkbook(file, (code, detail, ctx) => reject(code, detail, ctx), {
       guardFallback: 'The file is not accepted.',
       gate: { userId: auth.user.id, source: 'staff-registry-import' },
       repack: normalizeSpreadsheetPrefixes,
