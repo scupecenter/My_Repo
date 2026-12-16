@@ -1,7 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { resetLimits } from '../src/ops/ops-limits';
+import { resetLimits } from '../src/common/ops-limits';
 import { sha256Hex } from '../src/auth/session.service';
 import { loggedIn, makeUser, startApp, superDb } from './helpers';
 import { plainAdmin } from './wf-helpers';
