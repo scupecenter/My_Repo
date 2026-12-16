@@ -1,7 +1,7 @@
 # Containment / review report — 2026-12-05
 
 Items: F5-23-DUP-CLAIM-GROUPS, F5-88-CONTRACT-COLLISIONS, MIG-37-COLLISIONS,
-R-2, DAY1-23, REVIEW-LEFT-23D. Committee mapping is in
+R-2, REVIEW-LEFT-23D. Committee mapping is in
 `committee-policy-mapping.md` beside this file.
 Checked live 2026-12-05 ~23:15 EET against `main` `fe0e4b9b36`, the master
 list (4,304 rows: 583 done, 3,693 in progress, 21 replaced, 4 closed-carried,
@@ -73,32 +73,10 @@ collision cluster**, and it is a stack, not a conflict:
 Research question: duplicates, conflicts, gaps across the whole system.
 Findings are now documented in this file and `committee-policy-mapping.md`:
 duplicate claims contained (F5-23), contract collisions none live (F5-88),
-migration collisions one stack (MIG-37), committee policies mapped, visual
-review below, gallery below. Master state at check: 4,304 rows, 583 done,
+migration collisions one stack (MIG-37), committee policies mapped, gallery
+below. Master state at check: 4,304 rows, 583 done,
 3,693 in progress. No new build item arises from R-2 itself; remaining work
 lives in its own rows. **Close R-2 as documented.**
-
-## DAY1-23 — visual design review executed (static + gate evidence)
-
-Screenshots EN/AR are produced by the existing visual gate
-(`apps/web/e2e/visual-gate.spec.ts`, `docs/spec/visual-gate.md`): 8
-combinations (en/ar × light/dark × 1440/390px), axe serious/critical = fail,
-sideways-scroll and past-edge checks; `KNOWN_FINDINGS` is currently **empty**
-on main, i.e. no known visual defect is being waived. Static audit
-2026-12-05 on main:
-
-- Design tokens are a single source (`apps/web/src/styles/tokens.css`,
-  semantic layer only in screens, fixed status colours).
-- **Zero** physical spacing/alignment utilities (`ml-`, `mr-`, `pl-`, `pr-`,
-  `text-left/right`) in `apps/web/src` TSX — RTL-safe logical layout.
-- Hard-coded hex colours: 33 occurrences in 6 files, all deliberate
-  (label dot palette, login accent choices, annotation red, chart/contrast
-  helpers) — none is a theme surface that should follow tokens.
-- i18n guards exist as tests: `missingKeys`, `noDupKeys`, `arOrphans`,
-  `arPlurals` in `apps/web/src/i18n/`.
-- Nothing was changed visually (per the item: "nothing changes without his
-  OK"); no defect requiring a fix was found. **Close DAY1-23 as reviewed**;
-  the gate keeps enforcing it in CI.
 
 ## REVIEW-LEFT-23D — gallery piece (#421): keep, work continues
 
