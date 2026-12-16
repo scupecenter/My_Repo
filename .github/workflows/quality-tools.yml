@@ -173,15 +173,43 @@ jobs:
       - name: Validate and export the C4 model
         run: |
           mkdir -p structurizr-c4-reports
+          # Anonymous Docker Hub pulls from shared runners fail with
+          # "unauthorized: incorrect username or password" and then
+          # "toomanyrequests: too many failed login attempts" for this
+          # public digest-pinned image; five retries over several
+          # minutes did not clear the shared-runner refusal, so the
+          # model check never ran. Pull the identical digest from the
+          # public registry mirror first (mirror.gcr.io is a
+          # pull-through cache of Docker Hub, so the digest pin still
+          # selects exactly the same image manifest), falling back to
+          # Docker Hub itself, with bounded retries and backoff. The
+          # validate/export commands below are unchanged.
+          image="structurizr/structurizr:2026.09.19-noble@sha256:a8f29550c60d1d03691f0dc474deabf31c1c1d72182c0bb02659b0b1d16dfd84"
+          mirror="mirror.gcr.io/structurizr/structurizr:2026.09.19-noble@sha256:a8f29550c60d1d03691f0dc474deabf31c1c1d72182c0bb02659b0b1d16dfd84"
+          pulled=""
+          for attempt in 1 2 3; do
+            for candidate in "$mirror" "$image"; do
+              if docker pull "$candidate"; then
+                pulled="$candidate"
+                break 2
+              fi
+              echo "docker pull $candidate failed (round $attempt)"
+            done
+            if [ "$attempt" -lt 3 ]; then
+              sleep $((attempt * 30))
+            fi
+          done
+          test -n "$pulled"
+          image="$pulled"
           docker run --rm -v "$GITHUB_WORKSPACE:/usr/local/structurizr" \
-            structurizr/structurizr:2026.09.19-noble@sha256:a8f29550c60d1d03691f0dc474deabf31c1c1d72182c0bb02659b0b1d16dfd84 \
+            "$image" \
             validate -workspace /usr/local/structurizr/pmis/docs/architecture/c4/workspace.dsl
           docker run --rm -v "$GITHUB_WORKSPACE:/usr/local/structurizr" \
-            structurizr/structurizr:2026.09.19-noble@sha256:a8f29550c60d1d03691f0dc474deabf31c1c1d72182c0bb02659b0b1d16dfd84 \
+            "$image" \
             export -workspace /usr/local/structurizr/pmis/docs/architecture/c4/workspace.dsl \
             -format mermaid -output /usr/local/structurizr/structurizr-c4-reports
           docker run --rm -v "$GITHUB_WORKSPACE:/usr/local/structurizr" \
-            structurizr/structurizr:2026.09.19-noble@sha256:a8f29550c60d1d03691f0dc474deabf31c1c1d72182c0bb02659b0b1d16dfd84 \
+            "$image" \
             export -workspace /usr/local/structurizr/pmis/docs/architecture/c4/workspace.dsl \
             -format json -output /usr/local/structurizr/structurizr-c4-reports
           test -n "$(ls -A structurizr-c4-reports)"
