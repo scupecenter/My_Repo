@@ -596,13 +596,65 @@ BEGIN
       'Which punches are still missing an explicit task, Permit to Work, contractors team, EHS photo or team count?'));
 END $$;
 
--- Data reset: links go with their punch (entry cascade); name the table in the cascaded list too.
+
+-- CI completeness (exact-head API failures on this carrier): the PTW kinds 4136 writes join
+-- mail_kind_catalogue() here, not in 4136, because 0824 re-creates the catalogue after 4136 in
+-- lexicographic order and would drop them; the ehs.ptw settings key 4136 seeds is declared in the
+-- central settings registry (9639, which also lands after 4136); and the link table, being
+-- site-bound, carries the restrictive project_isolation policy like every other such table.
+DO $$
+DECLARE def text; before text; k text;
+BEGIN
+  def := pg_get_functiondef('public.mail_kind_catalogue()'::regprocedure);
+  FOREACH k IN ARRAY ARRAY['ptw_approval_requested', 'ptw_status_changed', 'ptw_extended', 'ptw_stop_work'] LOOP
+    IF position(quote_literal(k) IN def) = 0 THEN
+      before := def;
+      def := replace(def, ']) WITH ORDINALITY', ', ' || quote_literal(k) || ']) WITH ORDINALITY');
+      IF def = before THEN RAISE EXCEPTION 'mail_kind_catalogue: the end of the kind list was not found'; END IF;
+    END IF;
+  END LOOP;
+  EXECUTE def;
+  FOREACH k IN ARRAY ARRAY['ptw_approval_requested', 'ptw_status_changed', 'ptw_extended', 'ptw_stop_work'] LOOP
+    IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(public.mail_kind_catalogue()) c WHERE c ->> 'kind' = k) THEN
+      RAISE EXCEPTION 'mail_kind_catalogue: % is still missing after the patch', k;
+    END IF;
+  END LOOP;
+END $$;
+
+INSERT INTO public.settings_registry
+  (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
+  ('ehs.ptw', 'ehs', 'object', '{"require_separation": true, "require_executor_separation": true, "max_validity_days": 7, "require_toolbox": true, "require_certificates": true, "require_ppe": true, "allow_extension": true, "max_extensions": 2, "expiry_lead_days": [30, 14, 7]}'::jsonb, 'admin_save_setting', '/settings/registry', 'Permit to Work (4136): requester/approver and executor separation, longest validity in days, which checks must be Done before approval, extensions and expiry lead days. The PTW guard reads it on every write.',
+   'attendance field link (9957): key seeded by 4136, declared with its seed default', now(), ARRAY['global'], '{"required_keys":["require_separation","max_validity_days"]}'::jsonb, '{"control":"json","section":"data/registry","label_en":"Permit to Work settings","label_ar":"إعدادات تصاريح العمل","order":140}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/data/registry","en":"Settings registry","ar":"سجل الإعدادات"},{"surface":"db","route":"ehs_ptw_guard()","en":"Permit to Work guard","ar":"حارس تصاريح العمل"}]'::jsonb)
+ON CONFLICT (key) DO NOTHING;
+
+DO $$ BEGIN
+  IF to_regprocedure('public.app_project_isolation_on()') IS NOT NULL
+     AND to_regprocedure('public.app_site_project_visible(uuid)') IS NOT NULL
+     AND to_regprocedure('public.app_is_seeding()') IS NOT NULL THEN
+    EXECUTE 'DROP POLICY IF EXISTS project_isolation ON public.attendance_field_links';
+    EXECUTE 'CREATE POLICY project_isolation ON public.attendance_field_links AS RESTRICTIVE FOR ALL USING (NOT (SELECT public.app_project_isolation_on()) OR public.app_is_seeding() OR public.app_site_project_visible(site_id)) WITH CHECK (NOT (SELECT public.app_project_isolation_on()) OR public.app_is_seeding() OR public.app_site_project_visible(site_id))';
+  END IF;
+END $$;
+
+-- Data reset: links go with their punch (entry cascade); name the table in the cascaded list too, and
+-- classify it in data_reset_plan() (delete/sites, before the entries it cascades from) like 9416 did
+-- for attendance_entries, so the reset completeness check has a decision for the table.
 DO $$
 DECLARE def text;
 BEGIN
   def := pg_get_functiondef('public.data_reset_core(boolean,text,jsonb,uuid,uuid,text[],uuid[])'::regprocedure);
   IF position('''attendance_field_links''' IN def) = 0 AND position('''attendance_entries''' IN def) > 0 THEN
     EXECUTE replace(def, '''attendance_entries'',', '''attendance_field_links'', ''attendance_entries'',');
+  END IF;
+END $$;
+
+DO $$
+DECLARE def text; anchor text := '(''attendance_entries'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),';
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''attendance_field_links''' IN def) = 0 THEN
+    IF position(anchor IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the attendance_entries row was not found'; END IF;
+    EXECUTE replace(def, anchor, '(''attendance_field_links'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), ' || anchor);
   END IF;
 END $$;
 

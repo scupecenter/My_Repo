@@ -93,7 +93,7 @@ export class EhsPtwController {
     let draft: Record<string, unknown> | null;
     try {
       draft = await this.dbCall.call<Record<string, unknown> | null>(auth,
-        Prisma.sql`SELECT ehs_ptw_ai_draft(${record_id}::uuid, ${regions}::int[]) AS r`,
+        Prisma.sql`SELECT ehs_ptw_ai_draft(${record_id}::uuid, ${regions === null ? Prisma.sql`NULL::int[]` : Prisma.sql`${regions}::int[]`}) AS r`,
       );
     } catch (e) {
       const p = mapDbError(e);
