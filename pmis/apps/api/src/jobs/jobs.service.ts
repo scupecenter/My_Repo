@@ -586,18 +586,6 @@ Open the app or reply to this email to answer.
     return n;
   }
 
-  /** 9734: the daily sweep of expired ask sessions (owner working memory, 24-hour expiry); the turns go with them. Idempotent by nature. */
-  private async aiAskMemory(): Promise<number> {
-    if (!(await this.jobEnabled('ai_ask_memory'))) return 0;
-    const n = await this.runs.run('ai_ask_memory', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT ai_ask_memory_tick() AS n`)[0]?.n ?? 0));
-    if (n === null) {
-      this.log.warn('ai ask memory sweep failed');
-      await this.syslog.write('error', 'ai ask memory sweep failed', {});
-      return 0;
-    }
-    return n;
-  }
-
   /** 12232 (ISDP-09): daily visual-inspection tick - expire stale drafts, escalate pending once, purge by retention. Never decides a draft. */
   private async aiVisualRetention(): Promise<number> {
     if (!(await this.jobEnabled('ai_visual_retention'))) return 0;
