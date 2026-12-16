@@ -8,7 +8,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Summary
 - Title: docs: ARCHITECTURE.md diagram shows the jobs, sessions and standby as they are
 - Base branch: `main`
-- Size: 1 file changed, 5 insertions(+)
+- Size: 4 files changed (docs only)
 - Class: No runtime change beyond strings and docs.
 - Migration: none
 - Contract (`contracts/openapi.yaml`): unchanged
@@ -39,4 +39,7 @@ Code:
 Tests:
 - none
 Docs:
-- `docs/changelog-fragments/2026-11-30-architecture-diagram.md`
+- `ARCHITECTURE.md`
+- `pmis/docs/changelog-fragments/2026-11-30-architecture-diagram.md`
+- `pmis/docs/plans/2026-12-04-pr-1332-docs-architecture-md-diagram-shows-the-j.md`
+- `pmis/docs/plans/specs/pr-1332-docs-architecture-md-diagram-shows-the-j.md`
