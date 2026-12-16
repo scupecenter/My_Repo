@@ -10,7 +10,7 @@ import { guardXlsx } from './xlsx-guard';
 import { verifyTemplateIdentity } from './excel-identity';
 import { excelSecuritySettings } from './excel-security';
 import { ExcelWorkerError, probeWorkbookInWorker } from './excel-worker';
-import { ExcelGateError, runExcelUploadGate, type ExcelGateVerdict } from './excel-upload-gate';
+import { gateExcelUploadOrReject, type ExcelGateVerdict } from './excel-upload-gate';
 
 /**
  * U-08: one runner for the importers that take one of the approved templates. Each importer is an ImportProfile (what is different about it); the runner
@@ -78,23 +78,6 @@ export const cellText = (cell: ExcelJS.Cell, dates: boolean): string => {
  * The first two steps every upload shares: the xlsx guard, then the workbook load. `repack` is the optional second chance for a file written with
  * spreadsheet-prefixed XML (the structure upload uses it); the other importers refuse such a file as `not_xlsx`.
  */
-/** Item 7: rate limit + the existing virus scanner, before the guard or any parser. */
-async function gateOrReject(
-  buffer: Buffer,
-  gate: { userId: string; source: string },
-  reject: (code: string, detail: string, ctx?: Record<string, unknown>) => Promise<never>,
-  onVerdict?: (verdict: ExcelGateVerdict) => void,
-): Promise<void> {
-  try {
-    const verdict = await runExcelUploadGate({ userId: gate.userId, source: gate.source, buffer });
-    onVerdict?.(verdict);
-  } catch (e) {
-    if (e instanceof ExcelGateError) {
-      return reject(e.code, e.message, { scan_status: e.code, retry_after_seconds: e.retryAfterSeconds ?? null });
-    }
-    throw e;
-  }
-}
 
 /** Item 6: the first full parse runs in the isolated worker; only a clean probe lets the engine parse. */
 async function probeOrReject(
@@ -118,14 +101,15 @@ export async function openWorkbook(
   opts: {
     guardFallback: string; unreadable?: string; repack?: (buffer: Buffer) => Buffer | null;
     /** Item 7: who is uploading, for the virus-scan + rate-limit gate; omit only for system-generated files. */
-    gate?: { userId: string; source: string };
+    gate?: { userId: string; source: string; skipRateLimit?: boolean };
     onGateVerdict?: (verdict: ExcelGateVerdict) => void;
     /** Words the refusal for an unreadable file (the register batches explain strict OOXML and shared formulas). */
     unreadableWith?: (buffer: Buffer, error: unknown) => { detail: string; ctx?: Record<string, unknown> };
   },
 ): Promise<ExcelJS.Workbook> {
   const name = file.originalname ?? '';
-  if (opts.gate) await gateOrReject(file.buffer, opts.gate, reject, opts.onGateVerdict);
+  // Item 7: rate limit + the existing virus scanner, before the guard, the worker or any parser.
+  if (opts.gate) await gateExcelUploadOrReject(file.buffer, opts.gate, reject, opts.onGateVerdict);
   const guard = guardXlsx(name, file.buffer);
   if (!guard.ok) return reject(guard.reason ?? 'not_xlsx', guard.detail ?? opts.guardFallback);
   await probeOrReject(file.buffer, reject).catch(async (e: unknown) => {
@@ -438,10 +422,10 @@ export function inboxToStagedRows(input: InboxImportInput): StagedRow<Record<str
 export async function guardedWorkbookSource(
   file: { originalname?: string; buffer: Buffer },
   reject: (code: string, detail: string) => Promise<never>,
-  opts: { guardFallback: string; repack: (buffer: Buffer) => Buffer | null; gate?: { userId: string; source: string }; onGateVerdict?: (verdict: ExcelGateVerdict) => void },
+  opts: { guardFallback: string; repack: (buffer: Buffer) => Buffer | null; gate?: { userId: string; source: string; skipRateLimit?: boolean }; onGateVerdict?: (verdict: ExcelGateVerdict) => void },
 ): Promise<Buffer> {
   const name = file.originalname ?? '';
-  if (opts.gate) await gateOrReject(file.buffer, opts.gate, reject, opts.onGateVerdict);
+  if (opts.gate) await gateExcelUploadOrReject(file.buffer, opts.gate, reject, opts.onGateVerdict);
   const guard = guardXlsx(name, file.buffer);
   if (!guard.ok) return reject(guard.reason ?? 'not_xlsx', guard.detail ?? opts.guardFallback);
   const repacked = opts.repack(file.buffer);
