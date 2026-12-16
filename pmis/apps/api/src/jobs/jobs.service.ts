@@ -586,7 +586,7 @@ Open the app or reply to this email to answer.
     return n;
   }
 
-  /** 12232 (ISDP-09): daily visual-inspection tick - expire stale drafts, escalate pending once, purge by retention. Never decides a draft. */
+  /** 12233 (ISDP-09): daily visual-inspection tick - expire stale drafts, escalate pending once, purge by retention. Never decides a draft. */
   private async aiVisualRetention(): Promise<number> {
     if (!(await this.jobEnabled('ai_visual_retention'))) return 0;
     const n = await this.runs.run('ai_visual_retention', async (tx) => {

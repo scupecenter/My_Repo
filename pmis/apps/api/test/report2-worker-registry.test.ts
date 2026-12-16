@@ -17,7 +17,7 @@ const seed4297 = readFileSync(join(root, 'db', 'sql', '4297_automation_flows.sql
 const seed9673 = readFileSync(join(root, 'db', 'sql', '9673_pmo_scheduled_ticks.sql'), 'utf8');
 const seed9734 = readFileSync(join(root, 'db', 'sql', '9734_ai_ask_memory.sql'), 'utf8');
 const seed9968 = readFileSync(join(root, 'db', 'sql', '9968_signed_license_protection.sql'), 'utf8');
-const seed12232 = readFileSync(join(root, 'db', 'sql', '12232_ai_visual_inspection.sql'), 'utf8');
+const seed12233 = readFileSync(join(root, 'db', 'sql', '12233_ai_visual_inspection.sql'), 'utf8');
 const seed9735 = readFileSync(join(root, 'db', 'sql', '9735_ai_semantic_index.sql'), 'utf8');
 
 const seeded = (sql: string): string[] => {
@@ -68,8 +68,8 @@ describe('job registry completeness (Report2 A2, 8040)', () => {
   it('the migration and its db/sql mirror are byte-identical', () => {
     expect(mirror).toBe(migration);
   });
-  it('1097 seeds plus 8040 seeds plus the 1662 ai_retention seed plus the 4297 automation_flows seed plus the 9673 pmo_ticks seed plus the 9649 pmo_report_schedules seed plus the 9734 ai_ask_memory seed plus the 9735 ai_semantic seeds plus the 12232 ai_visual_retention seed plus the 9968 sales_readiness seed are exactly the canonical code list (9968 seeded OFF by design)', () => {
-    const all = [...seeded(seed1097), ...seeded(migration), ...seeded(seed1662), ...seeded(seed4297), ...seeded(seed9673), ...seeded(migration9649), ...seeded(seed9734), ...seeded(seed9735), ...seeded(seed12232), ...seeded(seed9968)];
+  it('1097 seeds plus 8040 seeds plus the 1662 ai_retention seed plus the 4297 automation_flows seed plus the 9673 pmo_ticks seed plus the 9649 pmo_report_schedules seed plus the 9734 ai_ask_memory seed plus the 9735 ai_semantic seeds plus the 12233 ai_visual_retention seed plus the 9968 sales_readiness seed are exactly the canonical code list (9968 seeded OFF by design)', () => {
+    const all = [...seeded(seed1097), ...seeded(migration), ...seeded(seed1662), ...seeded(seed4297), ...seeded(seed9673), ...seeded(migration9649), ...seeded(seed9734), ...seeded(seed9735), ...seeded(seed12233), ...seeded(seed9968)];
     expect(seeded(seed9968)).toEqual(['sales_readiness']);
     expect(seed9968).toMatch(/'hourly', false\)/);
     expect(new Set(all).size).toBe(all.length);

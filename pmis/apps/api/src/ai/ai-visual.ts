@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 /**
- * ISDP-09 (migration 12232): AI visual inspection as a human reviewer's assistant, first and only.
+ * ISDP-09 (migration 12233): AI visual inspection as a human reviewer's assistant, first and only.
  * The model produces a DRAFT (findings, evidence, confidence, diff against the checklist); a person
  * approves or rejects that draft. Nothing here accepts a photo, a task or a quality record, sends
  * anything onward, or deletes anything: auto_accepted is always false and the decision door only

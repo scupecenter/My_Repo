@@ -1,23 +1,23 @@
 -- ---------------------------------------------------------------------------------------------------------------------
--- 9970_ai_visual_late_binding: late binding for 12232_ai_visual_inspection (ISDP-09, carrier #3811).
+-- 9970_ai_visual_late_binding: late binding for 12233_ai_visual_inspection (ISDP-09, carrier #3811).
 -- Mirror: db/sql/9970_ai_visual_late_binding.sql (kept identical to prisma/migrations/9970_ai_visual_late_binding/migration.sql).
 --
 -- WHY. Migrations apply in lexicographic name order (migration-reservations.md, 2026-12-14), so
--- 12232 replays before 1661 creates ai_calls, before 9639 creates settings_registry, and before
+-- 12233 replays before 1661 creates ai_calls, before 9639 creates settings_registry, and before
 -- the later definers of ai_cfg / admin_set_ai_config / ai_call_begin (9937, patched by 9941/9945),
--- ai_state (9735) and notif_catalogue. On a fresh install the guarded steps in 12232 therefore
+-- ai_state (9735) and notif_catalogue. On a fresh install the guarded steps in 12233 therefore
 -- skip, and the shared-function versions it carries are overwritten without visual_inspection.
 -- This migration sorts after all of them and installs exactly those bindings, once: the
 -- call_id foreign key, the widened ai_calls feature check, the settings_registry and
 -- job_registry rows, the union shared functions (9937 shape + visual_inspection, write-block
 -- preservation kept), the notification catalogue kinds and the data-reset coverage.
--- Every step is guarded and idempotent: on an existing install where 12232 applied last,
+-- Every step is guarded and idempotent: on an existing install where 12233 applied last,
 -- each step finds its work already in place. No new table, role, grant or default; every
 -- switch still defaults off.
 -- ---------------------------------------------------------------------------------------------------------------------
 SELECT set_config('app.region_ids', '*', true);
 
--- The draft's audit row: foreign key to ai_calls, late-bound (12232 replays before 1661).
+-- The draft's audit row: foreign key to ai_calls, late-bound (12233 replays before 1661).
 DO $$
 BEGIN
   IF to_regclass('public.ai_visual_inspections') IS NOT NULL
@@ -28,7 +28,7 @@ BEGIN
   END IF;
 END $$;
 
--- The audit rows may name the new feature (12232 guarded step, applied here on a fresh install).
+-- The audit rows may name the new feature (12233 guarded step, applied here on a fresh install).
 DO $$
 BEGIN
   IF to_regclass('public.ai_calls') IS NOT NULL THEN
@@ -37,21 +37,21 @@ BEGIN
   END IF;
 END $$;
 
--- Central settings registry declaration for ai.visual (9639; 12232 guarded step, 12230 pattern).
+-- Central settings registry declaration for ai.visual (9639; 12233 guarded step, 12230 pattern).
 INSERT INTO public.settings_registry
   (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
-  ('ai.visual', 'ai', 'object', '{"scope_kinds": ["quality_photo", "site", "task", "kcp"], "model": "", "max_images": 4, "max_image_mb": 10, "min_confidence": 0.6, "retention_days": 365, "draft_ttl_days": 30, "daily_cost_cap": 0, "cost_per_call": 0, "cost_unit": "USD", "allow_external": false, "emergency_stop": false, "auto_request_on_photo": false, "notify_reviewers": true, "require_different_reviewer": true, "escalation_hours": 48}'::jsonb, 'admin_set_ai_visual', '/settings/ai', 'AI visual inspection (migration 12232): the human-first photo review assistant settings.',
-   'settings registry ai visual (12232): key seeded by 12232, declared with its complete seed default', now(), ARRAY['global'], '{"required_keys":["scope_kinds","model","max_images","max_image_mb","min_confidence","retention_days","draft_ttl_days","daily_cost_cap","cost_per_call","cost_unit","allow_external","emergency_stop","auto_request_on_photo","notify_reviewers","require_different_reviewer","escalation_hours"]}'::jsonb, '{"control":"json","section":"ai","label_en":"AI visual inspection","label_ar":"الفحص البصري بالذكاء الاصطناعي","order":102}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"api","route":"/settings/ai/visual","en":"AI visual inspection settings","ar":"إعدادات الفحص البصري"}]'::jsonb)
+  ('ai.visual', 'ai', 'object', '{"scope_kinds": ["quality_photo", "site", "task", "kcp"], "model": "", "max_images": 4, "max_image_mb": 10, "min_confidence": 0.6, "retention_days": 365, "draft_ttl_days": 30, "daily_cost_cap": 0, "cost_per_call": 0, "cost_unit": "USD", "allow_external": false, "emergency_stop": false, "auto_request_on_photo": false, "notify_reviewers": true, "require_different_reviewer": true, "escalation_hours": 48}'::jsonb, 'admin_set_ai_visual', '/settings/ai', 'AI visual inspection (migration 12233): the human-first photo review assistant settings.',
+   'settings registry ai visual (12233): key seeded by 12233, declared with its complete seed default', now(), ARRAY['global'], '{"required_keys":["scope_kinds","model","max_images","max_image_mb","min_confidence","retention_days","draft_ttl_days","daily_cost_cap","cost_per_call","cost_unit","allow_external","emergency_stop","auto_request_on_photo","notify_reviewers","require_different_reviewer","escalation_hours"]}'::jsonb, '{"control":"json","section":"ai","label_en":"AI visual inspection","label_ar":"الفحص البصري بالذكاء الاصطناعي","order":102}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"api","route":"/settings/ai/visual","en":"AI visual inspection settings","ar":"إعدادات الفحص البصري"}]'::jsonb)
 ON CONFLICT (key) DO NOTHING;
 
--- Daily retention job row (12232 guarded step).
+-- Daily retention job row (12233 guarded step).
 INSERT INTO public.job_registry (code, label_en, label_ar, cadence) VALUES
   ('ai_visual_retention', 'AI visual inspection: expiry, escalation and retention', 'الفحص البصري بالذكاء الاصطناعي: الانتهاء والتصعيد والاحتفاظ', 'daily')
 ON CONFLICT (code) DO NOTHING;
 
 -- Union shared functions: the 9937 shape plus visual_inspection, re-applied after every
 -- later-sorting definer so a fresh install ends with the same functions an existing
--- install gets from 12232 applying last.
+-- install gets from 12233 applying last.
 CREATE OR REPLACE FUNCTION public.ai_cfg() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE v jsonb; d jsonb := '{"access": "off", "provider": "local", "providers": {"local": {"endpoint_url": "", "models": [], "default_model": "", "timeout_ms": 30000, "embeddings_model": ""}, "external": {"endpoint_url": "", "models": [], "default_model": "", "timeout_ms": 30000, "embeddings_model": ""}}, "external_allowed": false, "fallback": true, "features": {"draft_text": false, "summarize": false, "nl_search": false, "data_quality": false, "doc_reading": false, "ask": false, "ask_memory": false, "semantic_index": false, "visual_inspection": false, "report_summary": false, "report_anomaly": false, "report_variance": false, "report_nl_query": false}, "per_user_daily": 30, "global_daily": 2000, "keep_text": false, "redact": [], "retention_days": 365, "ask": {"max_records": 0, "max_answer_chars": 8000, "allow_unanchored": true, "scope_kinds": [], "temperature": 0.2, "system_prompt_extra": ""}, "governance": {"evaluation": {"enabled": false, "min_pass_rate": 0.9, "max_cases": 20, "block_on_fail": false, "gate_on_change": false, "borderline_margin": 0.1, "require_human_review": false, "golden_sets": []}, "registry": {"enabled": false, "require_approved": false, "approved_models": [], "blocked_models": [], "entries": []}, "versioning": {"enabled": false, "prompt_version": "v1", "agent_version": "v1", "prompt_versions": []}, "analytics": {"enabled": false, "group_by": "feature", "alert_error_rate": 0, "alert_daily_cost": 0, "alert_latency_p95_ms": 0, "alert_min_calls": 1}, "feedback": {"enabled": false, "require_reason_for_negative": true, "min_rating_count": 1, "allow_correction": true, "feed_eval": true, "retention_days": 365}, "observability": {"enabled": false, "sample_rate": 1, "include_prompt_hash": false}, "knowledge": {"enabled": false, "allowed_source_kinds": [], "blocked_source_kinds": [], "require_sources": false, "require_approved_source": false, "block_stale": false, "deindex_on_expiry": true, "citation_freshness": true, "stale_after_days": 90, "sources": []}, "routing": {"enabled": false, "strategy": "configured", "fallback_chain": [], "max_attempts": 2, "sensitive_local_only": true, "rules": []}, "capabilities": {"enabled": false, "enforced": false, "switches": {"qc": {"enabled": false, "approval": "human", "allow_auto_publish": false, "allow_delete": false, "allow_financial_approval": false}, "automation": {"enabled": false, "approval": "human", "allow_auto_publish": false, "allow_delete": false, "allow_financial_approval": false}, "operations_manager": {"enabled": false, "approval": "human", "allow_auto_publish": false, "allow_delete": false, "allow_financial_approval": false}, "contracts": {"enabled": false, "approval": "human", "allow_auto_publish": false, "allow_delete": false, "allow_financial_approval": false}, "meetings": {"enabled": false, "approval": "human", "allow_auto_publish": false, "allow_delete": false, "allow_financial_approval": false}, "images": {"enabled": false, "approval": "human", "allow_auto_publish": false, "allow_delete": false, "allow_financial_approval": false}, "scheduling": {"enabled": false, "approval": "human", "allow_auto_publish": false, "allow_delete": false, "allow_financial_approval": false}, "finance": {"enabled": false, "approval": "human", "allow_auto_publish": false, "allow_delete": false, "allow_financial_approval": false}, "training": {"enabled": false, "approval": "human", "allow_auto_publish": false, "allow_delete": false, "allow_financial_approval": false}, "monitoring": {"enabled": false, "approval": "human", "allow_auto_publish": false, "allow_delete": false, "allow_financial_approval": false}, "writing": {"enabled": false, "approval": "human", "allow_auto_publish": false, "allow_delete": false, "allow_financial_approval": false}}}, "automation": {"enabled": false, "mode": "simulate", "max_actions_per_hour": 20, "require_approval_high_impact": true, "idempotency_required": true}}, "memory": {"session_ttl_hours": 24, "max_turns": 50, "max_sessions": 20, "context_turns": 10, "context_chars": 6000, "emergency_stop": false, "context_max_selection": 100, "clarification_enabled": true, "proposals_enabled": true}}'::jsonb;
@@ -190,14 +190,14 @@ BEGIN
   RETURN res;
 END $$;
 
--- Central notification catalogue kinds (12232): wrap the catalogue as it stands here unless
+-- Central notification catalogue kinds (12233): wrap the catalogue as it stands here unless
 -- it already carries the visual kinds, de-duplicated by code. Dynamic SQL because the wrapped
 -- core only exists once the rename below has run.
 DO $$
 DECLARE def text;
 BEGIN
   def := pg_get_functiondef('public.notif_catalogue()'::regprocedure);
-  IF position('notif_catalogue_extra_12232' IN def) = 0 THEN
+  IF position('notif_catalogue_extra_12233' IN def) = 0 THEN
     IF EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'notif_catalogue_core_9970' AND pronamespace = 'public'::regnamespace) THEN
       DROP FUNCTION public.notif_catalogue_core_9970();
     END IF;
@@ -206,7 +206,7 @@ BEGIN
 CREATE OR REPLACE FUNCTION public.notif_catalogue() RETURNS jsonb
 LANGUAGE sql IMMUTABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $body$
   SELECT coalesce(public.notif_catalogue_core_9970(), '[]'::jsonb) || coalesce((
-    SELECT jsonb_agg(x) FROM jsonb_array_elements(public.notif_catalogue_extra_12232()) x
+    SELECT jsonb_agg(x) FROM jsonb_array_elements(public.notif_catalogue_extra_12233()) x
     WHERE NOT EXISTS (SELECT 1 FROM jsonb_array_elements(public.notif_catalogue_core_9970()) c WHERE c ->> 'code' = x ->> 'code')), '[]'::jsonb)
 $body$
 $fn$;

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { AI_VISUAL_DEFAULTS, parseVisualReply, visualCostAllowed, visualPrompt } from '../src/ai/ai-visual';
 
-/** ISDP-09 (12232): the pure draft pipeline against a fake provider reply - no model, no database. */
+/** ISDP-09 (12233): the pure draft pipeline against a fake provider reply - no model, no database. */
 const checklist = [
   { code: 'antenna', label: 'Antenna mounted', expected: 'Two antennas visible' },
   { code: 'cable', label: 'Cable dressed', expected: 'No loose cable' },

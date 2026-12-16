@@ -17222,16 +17222,16 @@ export interface paths {
     "/settings/ai/visual": {
         parameters: { query?: never; header?: never; path?: never; cookie?: never };
         get?: never;
-        /** Save the AI visual inspection settings (0.15.12232, ISDP-09) */
+        /** Save the AI visual inspection settings (0.15.12233, ISDP-09) */
         put: operations["putAiVisual"];
         post?: never; delete?: never; options?: never; head?: never; patch?: never; trace?: never;
     };
     "/ai/visual-inspection": {
         parameters: { query?: never; header?: never; path?: never; cookie?: never };
-        /** List visual-inspection drafts in my regions (0.15.12232) */
+        /** List visual-inspection drafts in my regions (0.15.12233) */
         get: operations["listAiVisualInspections"];
         put?: never;
-        /** Draft an AI visual inspection for human review (0.15.12232, ISDP-09); no automatic acceptance. */
+        /** Draft an AI visual inspection for human review (0.15.12233, ISDP-09); no automatic acceptance. */
         post: operations["postAiVisualInspection"];
         delete?: never; options?: never; head?: never; patch?: never; trace?: never;
     };
@@ -22156,6 +22156,243 @@ export interface paths {
          */
         put: operations["setWarrantyDefaultMonths"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/perf/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's effective safe-performance settings (PERF-20261213-08/09/10)
+         */
+        get: operations["getPerfSettings"];
+        /**
+         * Save one stored safe-performance settings layer (PERF-20261213-08/09/10)
+         */
+        put: operations["savePerfSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/perf/settings/rollback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Roll one safe-performance settings layer back to a stored version
+         */
+        post: operations["rollbackPerfSettings"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/perf/settings/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export the effective safe-performance settings and their layers
+         */
+        get: operations["exportPerfSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/perf/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Compute-only safe-performance decision under the caller's effective settings
+         */
+        post: operations["perfPlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/design48/mobile/surface": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The persisted Connect Mobile surface, its items, grants and effective settings (migration 12231)
+         */
+        get: operations["getDesign48MobileSurface"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/design48/mobile/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's effective Connect Mobile settings (migration 12231)
+         */
+        get: operations["getDesign48MobileSettings"];
+        /**
+         * Save one stored Connect Mobile settings layer (migration 12231)
+         */
+        put: operations["saveDesign48MobileSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/design48/mobile/settings/rollback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Roll one Connect Mobile settings layer back to a stored version (migration 12231)
+         */
+        post: operations["rollbackDesign48MobileSettings"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/design48/mobile/settings/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export the effective Connect Mobile settings and their layers (migration 12231)
+         */
+        get: operations["exportDesign48MobileSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/design48/mobile/records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's persisted Connect Mobile records for one surface item (migration 12231)
+         */
+        get: operations["listDesign48MobileRecords"];
+        put?: never;
+        /**
+         * Save one persisted Connect Mobile record (migration 12231)
+         */
+        post: operations["createDesign48MobileRecord"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/design48/mobile/records/{id}/transition": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move one persisted Connect Mobile record to a new status (migration 12231)
+         */
+        post: operations["transitionDesign48MobileRecord"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/design48/mobile/tick": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run the Connect Mobile trigger tick now (migration 12231)
+         */
+        post: operations["tickDesign48Mobile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/design48/mobile/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run one Connect Mobile operation under the caller's effective settings (migration 12231)
+         */
+        post: operations["runDesign48Mobile"];
         delete?: never;
         options?: never;
         head?: never;
@@ -106511,6 +106748,468 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getPerfSettings: {
+        parameters: {
+            query: {
+                project?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Effective settings, defaults, layers, scopes and operations. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                    [key: string]: unknown;
+                };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    savePerfSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    scope: "global" | "tenant" | "project" | "role" | "user";
+                    scopeId?: string;
+                    value: { [key: string]: unknown };
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The saved layer with its new version. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                    [key: string]: unknown;
+                };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    rollbackPerfSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    scope: "global" | "tenant" | "project" | "role" | "user";
+                    scopeId?: string;
+                    toVersion: number;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The rolled-back layer with its new version. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                    [key: string]: unknown;
+                };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    exportPerfSettings: {
+        parameters: {
+            query: {
+                project?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The export payload. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                    [key: string]: unknown;
+                };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    perfPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    op: "dedupe-key" | "debounce-plan" | "skeleton-plan" | "image-plan";
+                    body?: { [key: string]: unknown };
+                };
+            };
+        };
+        responses: {
+            /** @description The computed plan. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                    [key: string]: unknown;
+                };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getDesign48MobileSurface: {
+        parameters: {
+            query: {
+                project?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The surface, its items, operations, out-of-scope rules and effective settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                    [key: string]: unknown;
+                };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getDesign48MobileSettings: {
+        parameters: {
+            query: {
+                project?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The resolved layers and the effective settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                    [key: string]: unknown;
+                };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    saveDesign48MobileSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    scope: "global" | "tenant" | "project" | "role" | "user";
+                    scopeId?: string;
+                    value: { [key: string]: unknown };
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The saved layer with its new version. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                    [key: string]: unknown;
+                };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    rollbackDesign48MobileSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    scope: "global" | "tenant" | "project" | "role" | "user";
+                    scopeId?: string;
+                    toVersion: number;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The rolled-back layer with its new version. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                    [key: string]: unknown;
+                };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    exportDesign48MobileSettings: {
+        parameters: {
+            query: {
+                project?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The export payload with its export time. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                    [key: string]: unknown;
+                };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listDesign48MobileRecords: {
+        parameters: {
+            query: {
+                item: string;
+                kind?: string;
+                status?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The records in scope. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                    [key: string]: unknown;
+                };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    createDesign48MobileRecord: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    item: string;
+                    kind: string;
+                    id?: string;
+                    title?: string;
+                    payload?: { [key: string]: unknown };
+                    links?: { type: string; id: string }[];
+                    project?: string;
+                    region?: number;
+                    status?: string;
+                    idempotencyKey?: string;
+                    dueAt?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The saved record. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                    [key: string]: unknown;
+                };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    transitionDesign48MobileRecord: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    to: string;
+                    reason: string;
+                    patch?: { [key: string]: unknown };
+                };
+            };
+        };
+        responses: {
+            /** @description The transitioned record. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                    [key: string]: unknown;
+                };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    tickDesign48Mobile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The tick result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                    [key: string]: unknown;
+                };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    runDesign48Mobile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    op: string;
+                    body?: { [key: string]: unknown };
+                };
+            };
+        };
+        responses: {
+            /** @description The operation result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                    [key: string]: unknown;
+                };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getResolvedSetting: {
