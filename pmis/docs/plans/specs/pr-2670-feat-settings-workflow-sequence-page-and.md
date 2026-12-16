@@ -15,6 +15,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Files
 API:
 Web:
+- `apps/web/src/pages/settings/SequenceSettings.tsx` (on main; this carrier adds the changelog fragment and this spec note only)
 ## Tests
 ## Docs
 - `docs/changelog-fragments/2026-12-04-workflow-sequence-page.md`

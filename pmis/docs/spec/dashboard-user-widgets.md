@@ -1,6 +1,6 @@
 # feat(dashboard): per-user dashboard widgets, arrange, hide and layout templates (migration 0713, contract 0.15.585)
 
-Status: BUILT in PR #577. Product: Telecom Site Delivery Workspace.
+Status: BUILT in PR #577. Product: Sham PMIS.
 
 Per-user dashboard widgets: each user arranges and hides the cards of their own dashboard tabs (PMO, CW, TE) and keeps named layout templates. Migration 0713 (mirror db/sql/712), contract 0.15.585. Draft until CI is 8/8.
 
