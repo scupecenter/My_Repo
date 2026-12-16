@@ -38,6 +38,33 @@ describe('ai48 automation persisted core', () => {
     await db.query('ROLLBACK');
   });
 
+  it('never rolls back another user\'s settings history into the caller\'s layer', async () => {
+    const key = `${KEY}-stranger`;
+    await db.query('BEGIN');
+    const victim = await makeUser(db, { status: 'active' });
+    const stranger = await makeUser(db, { status: 'active' });
+    await grantProfile(db, victim.id, [['ai', 'view']]);
+    await grantProfile(db, stranger.id, [['ai', 'view']]);
+    await beginAs(db, victim.id);
+    await db.query('SELECT ai48_settings_save($1,$2,$3,$4::jsonb,$5)', ['user', victim.id, key, JSON.stringify({ enabled: true, limit: 777 }), 'victim private layer']);
+    await beginAs(db, stranger.id);
+    await db.query('SAVEPOINT stranger_rollback');
+    await expect(db.query('SELECT ai48_settings_rollback($1,$2,$3,$4,$5)', ['user', victim.id, key, 1, 'steal victim layer']))
+      .rejects.toThrow(/no such settings version/);
+    await db.query('ROLLBACK TO SAVEPOINT stranger_rollback');
+    const resolved = (await db.query('SELECT ai48_settings_resolve($1, NULL) AS j', [key])).rows[0].j;
+    expect(resolved.found).toBe(false);
+    expect(resolved.value).toBeNull();
+    // The shared layers ignore a forged scope_id the same way: global history
+    // is read from the '' layer, and only an admin may roll it back.
+    await beginAs(db, adminId);
+    await db.query('SELECT ai48_settings_save($1,$2,$3,$4::jsonb,$5)', ['global', 'forged-scope-id', `${key}-global`, JSON.stringify({ enabled: true, limit: 3 }), 'global layer']);
+    const rolled = (await db.query('SELECT ai48_settings_rollback($1,$2,$3,$4,$5) AS j', ['global', 'forged-scope-id', `${key}-global`, 1, 'global rollback ignores forged scope id'])).rows[0].j;
+    expect(rolled.scope_id).toBe('');
+    expect(rolled.value.limit).toBe(3);
+    await db.query('ROLLBACK');
+  });
+
   it('keeps records owner-scoped and rejects a user without the grid grant', async () => {
     await db.query('BEGIN');
     const owner = await makeUser(db, { status: 'active' });

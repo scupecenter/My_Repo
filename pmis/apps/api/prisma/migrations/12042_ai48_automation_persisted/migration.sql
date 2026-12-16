@@ -185,6 +185,10 @@ BEGIN
     RAISE EXCEPTION 'ai48: edit on admin.settings required for shared layers' USING ERRCODE = 'insufficient_privilege';
   END IF;
   IF p_scope IN ('global','tenant') THEN sid := ''; END IF;
+  -- Serialize first creation of this exact layer: SELECT ... FOR UPDATE locks
+  -- nothing while the row is absent, so concurrent first saves could both
+  -- compute version 1 and overwrite each other through ON CONFLICT.
+  PERFORM pg_advisory_xact_lock(hashtext('ai48_settings:' || p_scope || ':' || sid || ':' || p_key));
   SELECT * INTO old FROM public.ai48_settings WHERE scope = p_scope AND scope_id = sid AND key = p_key FOR UPDATE;
   v := coalesce(old.version, 0) + 1;
   INSERT INTO public.ai48_settings (scope, scope_id, key, value, version, reason, updated_by, updated_at)
@@ -201,13 +205,20 @@ END $$;
 
 CREATE OR REPLACE FUNCTION public.ai48_settings_rollback(p_scope text, p_scope_id text, p_key text, p_to_version int, p_reason text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-DECLARE h record;
+DECLARE actor uuid := public.app_actor(); sid text := coalesce(p_scope_id, ''); h record;
 BEGIN
+  IF actor IS NULL THEN RAISE EXCEPTION 'ai48: signed-in actor required' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF p_scope IS NULL OR p_scope NOT IN ('global','tenant','project','role','user') THEN RAISE EXCEPTION 'ai48: bad scope' USING ERRCODE = 'raise_exception'; END IF;
+  -- Server-derived layer identity, enforced before any history read: a
+  -- client-supplied scope_id must never select another user's history, or
+  -- the save below would copy that value into the caller's own layer.
+  IF p_scope = 'user' THEN sid := actor::text;
+  ELSIF p_scope IN ('global','tenant') THEN sid := ''; END IF;
   SELECT * INTO h FROM public.ai48_settings_history
-   WHERE scope = p_scope AND scope_id = coalesce(p_scope_id,'') AND key = p_key AND version = p_to_version
+   WHERE scope = p_scope AND scope_id = sid AND key = p_key AND version = p_to_version
    ORDER BY id DESC LIMIT 1;
   IF h IS NULL THEN RAISE EXCEPTION 'ai48: no such settings version' USING ERRCODE = 'raise_exception'; END IF;
-  RETURN public.ai48_settings_save(p_scope, p_scope_id, p_key, h.value, p_reason);
+  RETURN public.ai48_settings_save(p_scope, sid, p_key, h.value, p_reason);
 END $$;
 
 CREATE OR REPLACE FUNCTION public.ai48_record_json(r public.ai48_records) RETURNS jsonb
