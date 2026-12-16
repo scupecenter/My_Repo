@@ -96,6 +96,20 @@ describe('Workflow Studio', () => {
     expect(screen.getByTestId('studio-task-A1')).toHaveTextContent('Site acceptance report');
   }, 60_000);
 
+  it('flags a task for the claim pool with a reason: the amber dot and the pending count go up (N-097)', async () => {
+    const u = userEvent.setup();
+    await open();
+    await expand(u, 'MS1');
+    await u.click(screen.getByTestId('studio-task-A1'));
+    const cb = await screen.findByTestId('studio-claim-pool');
+    expect(cb).not.toBeChecked();
+    await u.click(cb);
+    await u.click(screen.getByTestId('studio-general-save'));
+    await reasonAndSave(u);
+    expect(await screen.findByTestId('studio-edited-A1')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId('studio-pending')).toHaveTextContent('1 pending change'));
+  }, 60_000);
+
   it('opens the add menu: the Site Master column is on (it is not part of the draft); task, milestone and gate are off while the structure is locked', async () => {
     const u = userEvent.setup();
     await open();
