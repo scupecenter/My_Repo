@@ -9,6 +9,7 @@ const sql = readdirSync(join(api, 'prisma', 'migrations'), { withFileTypes: true
   .filter((d) => d.isDirectory()).map((d) => readFileSync(join(api, 'prisma', 'migrations', d.name, 'migration.sql'), 'utf8')).join('\n');
 const contract = readFileSync(join(api, '..', '..', 'contracts', 'openapi.yaml'), 'utf8');
 const appModule = readFileSync(join(api, 'src', 'app.module.ts'), 'utf8');
+const warehouseArea = readFileSync(join(api, 'src', 'warehouse', 'warehouse-area.providers.ts'), 'utf8');
 
 describe('ISDP-04 Site Sign wiring', () => {
   it('every SQL door the service calls is defined by a migration', () => {
@@ -25,7 +26,12 @@ describe('ISDP-04 Site Sign wiring', () => {
       expect(contract, `${p} missing`).toContain(`  ${p}:`);
   });
   it('classes registered in app module', () => {
-    for (const c of ['SiteSignController', 'SiteSignService']) expect(appModule).toContain(c);
+    // Registration runs through the warehouse area list (app.module import ceiling):
+    // the classes sit in WAREHOUSE_AREA_CONTROLLERS / WAREHOUSE_AREA_PROVIDERS and
+    // app.module spreads both lists.
+    for (const c of ['SiteSignController', 'SiteSignService']) expect(warehouseArea, `${c} is not in warehouse-area.providers.ts`).toContain(c);
+    expect(appModule).toContain('...WAREHOUSE_AREA_CONTROLLERS');
+    expect(appModule).toContain('...WAREHOUSE_AREA_PROVIDERS');
   });
 });
 describe('ISDP-04 rules', () => {

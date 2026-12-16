@@ -14,6 +14,7 @@ const sql = readdirSync(migrationsDir, { withFileTypes: true })
   .join('\n');
 const contract = readFileSync(join(api, '..', '..', 'contracts', 'openapi.yaml'), 'utf8');
 const appModule = readFileSync(join(api, 'src', 'app.module.ts'), 'utf8');
+const warehouseArea = readFileSync(join(api, 'src', 'warehouse', 'warehouse-area.providers.ts'), 'utf8');
 
 describe("WH-2 PO receipt check", () => {
   it('every SQL door the service calls is defined by a migration', () => {
@@ -28,6 +29,11 @@ describe("WH-2 PO receipt check", () => {
     }
   });
   it('the classes are registered in the app module', () => {
-    for (const c of ["PoReceiptCheckController", "PoReceiptCheckService"]) expect(appModule, `${c} is not in app.module.ts`).toContain(c);
+    // Registration runs through the warehouse area list (app.module import ceiling):
+    // the classes sit in WAREHOUSE_AREA_CONTROLLERS / WAREHOUSE_AREA_PROVIDERS and
+    // app.module spreads both lists.
+    for (const c of ["PoReceiptCheckController", "PoReceiptCheckService"]) expect(warehouseArea, `${c} is not in warehouse-area.providers.ts`).toContain(c);
+    expect(appModule).toContain('...WAREHOUSE_AREA_CONTROLLERS');
+    expect(appModule).toContain('...WAREHOUSE_AREA_PROVIDERS');
   });
 });
