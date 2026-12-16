@@ -17199,6 +17199,65 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/ai/semantic": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save the semantic index settings (0.15.9735)
+         * @description The five per-source doors (each off on its own) and the chunking knobs (embedding_dim 384..3072, chunk_chars 500..4000, chunk_overlap 0..400 below chunk_chars, max_candidates 1..100). Reason, If-Match and step-up, audited (ai_semantic_update). A dim change invalidates every stored vector; the answer carries reindex_required and the next ingestion ticks rebuild the index.
+         */
+        put: operations["putAiSemantic"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/ai/visual": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        get?: never;
+        /** Save the AI visual inspection settings (0.15.12234, ISDP-09) */
+        put: operations["putAiVisual"];
+        post?: never; delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+    };
+    "/ai/visual-inspection": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        /** List visual-inspection drafts in my regions (0.15.12234) */
+        get: operations["listAiVisualInspections"];
+        put?: never;
+        /** Draft an AI visual inspection for human review (0.15.12234, ISDP-09); no automatic acceptance. */
+        post: operations["postAiVisualInspection"];
+        delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+    };
+    "/ai/visual-inspection/stats": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        get: operations["getAiVisualStats"];
+        put?: never; post?: never; delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+    };
+    "/ai/visual-inspection/{id}": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        get: operations["getAiVisualInspection"];
+        put?: never; post?: never; delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+    };
+    "/ai/visual-inspection/{id}/run": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        get?: never; put?: never;
+        post: operations["runAiVisualInspection"];
+        delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+    };
+    "/ai/visual-inspection/{id}/decision": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        get?: never; put?: never;
+        /** Approve or reject the draft only; approving accepts no photo or task. */
+        post: operations["decideAiVisualInspection"];
+        delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+    };
     "/ai/ask/convert": {
         parameters: {
             query?: never;
@@ -69216,6 +69275,159 @@ export interface components {
                 "application/json": components["schemas"]["TransitionResult"];
             };
         };
+        AiSemanticSources: {
+            documents: boolean;
+            messages: boolean;
+            mail: boolean;
+            calendar: boolean;
+            dashboards: boolean;
+        };
+        AiAskTurn: {
+            seq: number;
+            question: string;
+            answer: string;
+            sources: components["schemas"]["AiSource"][];
+            /** Format: date-time */
+            created_at: string;
+        };
+        AiAskSessionSummary: {
+            /** Format: uuid */
+            id: string;
+            /** @description The first question, trimmed to 120 characters. */
+            title: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            /**
+             * Format: date-time
+             * @description 24 hours after the last turn.
+             */
+            expires_at: string;
+            state?: {
+                [key: string]: unknown;
+            };
+        };
+        /** @description INT-02 unified result bundle: version, request_id, execution_status, answer, deterministic table/chart, openable citations, query plan, QC warnings, clarification, proposed actions, visible state. */
+        /** @description INT-02 unified result bundle: version, request_id, execution_status, answer, deterministic table/chart, openable citations, query plan, QC warnings, clarification, proposed actions, visible state. */
+        AiAskBundle: {
+            [key: string]: unknown;
+        };
+        /** @description The free-form ask answer with its unified bundle; id is null on a clarification. */
+        /** @description The free-form ask answer with its unified bundle; id is null on a clarification. */
+        AiAskAnswer: {
+            /** Format: uuid */
+            id: string | null;
+            text: string;
+            sources: components["schemas"]["AiSource"][];
+            bundle: components["schemas"]["AiAskBundle"];
+        };
+        AiAskSession: components["schemas"]["AiAskSessionSummary"] & {
+            turns: components["schemas"]["AiAskTurn"][];
+        };
+    };
+    responses: {
+        /** @description Malformed request. */
+        /** @description Not signed in, session expired, `mfa_required`, or `step_up_required` (with `step_up_url`). Carries the `WWW-Authenticate: Bearer` challenge (RFC 9110). */
+        /** @description Signed in but not allowed (`pending_assignment`, `module_forbidden`, `action_forbidden`, `field_read_only`, `self_beneficiary`, `delegate_forbidden`, `not_eligible_holder`). */
+        /** @description Not found, or outside the caller's visibility. */
+        /** @description State conflict (`already_claimed`, `invalid_transition`, `last_admin`, `already_assigned`, `override_not_revertible`, `migration_not_revertible`, `stale_preview`, `duplicate`, `freeze_active`, `role_in_use`, `legal_hold`). */
+        /** @description The resource existed but has expired (`export_expired`). */
+        /** @description `If-Match` does not match the current version (`precondition_failed`). Re-read and retry. */
+        /** @description `If-Match` is missing (`precondition_required`). */
+        /** @description File larger than the slot allows (`file_too_large`). */
+        /** @description Validation failed (`validation_failed`, `list_parent_mismatch`, `note_required`, `mandatory_slots_missing`, `mandatory_fields_missing`, `open_snags`, `empty_cell`, `workflow_invalid`, `master_impact_unconfirmed`, `file_rejected`, `template_rejected`, `insufficient_stock`, `confirmation_mismatch`). */
+        /** @description 0.15.62. A project data reset is running (`maintenance`); try again after `Retry-After` seconds. */
+        /** @description Rate limited or account locked (`rate_limited`, `account_locked`). */
+        /** @description Transition applied; the task after the transition and what happened. */
+        AiSemanticSettings: {
+            sources: components["schemas"]["AiSemanticSources"];
+            /** @description The embeddings dimension; a change invalidates every stored vector (reindex_required). */
+            embedding_dim: number;
+            chunk_chars: number;
+            /** @description Stays below chunk_chars. */
+            chunk_overlap: number;
+            /** @description The most index hits one ask may re-read. */
+            max_candidates: number;
+        };
+        AiSemanticSourceState: {
+            indexed_count?: number;
+            /** Format: date-time */
+            last_seen_at?: string | null;
+            /** Format: date-time */
+            last_run_at?: string | null;
+            /** @enum {string} */
+            last_status?: "never" | "ok" | "not_configured" | "error";
+        };
+        AiSemanticState: {
+            settings?: components["schemas"]["AiSemanticSettings"];
+            version?: number;
+            sources?: {
+                [key: string]: components["schemas"]["AiSemanticSourceState"];
+            };
+            /** @description Present on the save answer: true when the vector size changed and the index rebuilds on the next ticks. */
+            reindex_required?: boolean;
+        };
+        AiVisualSettings: {
+            scope_kinds: ("quality_photo" | "site" | "task" | "kcp")[];
+            /** @description Empty = provider default. */
+            model: string;
+            max_images: number;
+            max_image_mb: number;
+            min_confidence: number;
+            retention_days: number;
+            draft_ttl_days: number;
+            /** @description 0 = no cap. */
+            daily_cost_cap: number;
+            cost_per_call: number;
+            cost_unit: string;
+            /** @description Off removes the external provider before any model call, fallback included. */
+            allow_external: boolean;
+            emergency_stop: boolean;
+            /** @description Queues a requested row on photo upload only; never runs or settles. */
+            auto_request_on_photo: boolean;
+            notify_reviewers: boolean;
+            require_different_reviewer: boolean;
+            escalation_hours: number;
+        };
+        AiVisualState: {
+            settings?: components["schemas"]["AiVisualSettings"];
+            version?: number;
+            counts?: { [key: string]: number };
+        };
+        AiVisualImage: { filename: string; mime: "image/jpeg" | "image/png" | "image/webp"; content_base64: string };
+        AiVisualChecklistItem: { code: string; label: string; expected?: string };
+        AiVisualRequest: {
+            site_id?: string; task_id?: string; slot_id?: string; document_file_id?: string;
+            quality_ref?: string; kcp_code?: string; region_id?: number;
+            checklist: components["schemas"]["AiVisualChecklistItem"][];
+            instruction?: string;
+            images: components["schemas"]["AiVisualImage"][];
+        };
+        AiVisualFinding: { code?: string; status?: "pass" | "fail" | "unclear"; confidence?: number | null; evidence?: string; note?: string };
+        AiVisualDiff: { code?: string; label?: string; expected?: string | null; observed?: "pass" | "fail" | "unclear"; confidence?: number | null; evidence?: string };
+        AiVisualSource: { entity?: "quality_photo" | "site" | "task" | "kcp" | "upload"; id?: string; display?: string };
+        AiVisualInspection: {
+            id?: string; status?: "requested" | "draft" | "approved" | "rejected" | "expired";
+            region_id?: number | null; site_id?: string | null; task_id?: string | null; slot_id?: string | null;
+            document_file_id?: string | null; quality_ref?: string | null; kcp_code?: string | null;
+            site_code?: string | null; task_code?: string | null; photo_name?: string | null;
+            checklist?: components["schemas"]["AiVisualChecklistItem"][];
+            summary?: string | null;
+            findings?: components["schemas"]["AiVisualFinding"][];
+            diff?: components["schemas"]["AiVisualDiff"][];
+            sources?: components["schemas"]["AiVisualSource"][];
+            overall_confidence?: number | null; low_confidence?: string[];
+            provider?: string | null; model?: string | null; cost_estimate?: number | null;
+            human_decision_required?: boolean; auto_accepted?: false;
+            created_at?: string; expires_at?: string | null;
+        };
+        AiVisualStats: {
+            counts?: { [key: string]: number }; pending?: number; avg_confidence?: number | null;
+            cost_today?: number;
+            by_site?: { site_id?: string | null; site_code?: string | null; total?: number; pending?: number }[];
+            auto_accepted?: false;
+        };
     };
     parameters: {
         /** @description 0.15.68 (W8 item 5). The search box of a site-data list. One token: contains, ignoring case, on the Site ID, the Site Owner ID and the name (and the other text columns the list names). Two or more tokens separated by spaces, new lines, tabs, commas or semicolons (cells copied from Excel): a pasted list, each token matches the Site ID or the Site Owner ID exactly, ignoring case, one row per site, duplicates ignored. At most 1000 distinct codes: 422 `validation_failed` with `too_many_codes` at `/q`. The caller's regions and row security still apply; the answer carries `search` for a list. */
@@ -98475,6 +98687,100 @@ export interface operations {
                 };
                 content?: never;
             };
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    putAiSemantic: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag of the semantic settings (the version of the semantic block of GET /settings/ai). */
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiSemanticSettings"] & {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved; reindex_required is true when the vector size changed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiSemanticState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    putAiVisual: {
+        parameters: { query?: never; header: { "If-Match": string }; path?: never; cookie?: never };
+        requestBody: { content: { "application/json": components["schemas"]["AiVisualSettings"] & { reason: string } } };
+        responses: {
+            200: { headers: { [name: string]: unknown }; content: { "application/json": components["schemas"]["AiVisualState"] } };
+            401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"]; 412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    postAiVisualInspection: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        requestBody: { content: { "application/json": components["schemas"]["AiVisualRequest"] } };
+        responses: {
+            200: { headers: { [name: string]: unknown }; content: { "application/json": components["schemas"]["AiVisualInspection"] } };
+            401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"]; 422: components["responses"]["Unprocessable"];
+        };
+    };
+    listAiVisualInspections: {
+        parameters: { query?: { status?: "requested" | "draft" | "approved" | "rejected" | "expired" }; header?: never; path?: never; cookie?: never };
+        responses: {
+            200: { headers: { [name: string]: unknown }; content: { "application/json": { items?: components["schemas"]["AiVisualInspection"][] } } };
+            401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"];
+        };
+    };
+    getAiVisualStats: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        responses: {
+            200: { headers: { [name: string]: unknown }; content: { "application/json": components["schemas"]["AiVisualStats"] } };
+            401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"];
+        };
+    };
+    getAiVisualInspection: {
+        parameters: { query?: never; header?: never; path: { id: string }; cookie?: never };
+        responses: {
+            200: { headers: { [name: string]: unknown }; content: { "application/json": components["schemas"]["AiVisualInspection"] } };
+            401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    runAiVisualInspection: {
+        parameters: { query?: never; header?: never; path: { id: string }; cookie?: never };
+        requestBody: { content: { "application/json": { instruction?: string; images: components["schemas"]["AiVisualImage"][] } } };
+        responses: {
+            200: { headers: { [name: string]: unknown }; content: { "application/json": components["schemas"]["AiVisualInspection"] } };
+            401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"]; 422: components["responses"]["Unprocessable"];
+        };
+    };
+    decideAiVisualInspection: {
+        parameters: { query?: never; header?: never; path: { id: string }; cookie?: never };
+        requestBody: { content: { "application/json": { decision: "approved" | "rejected"; reason?: string } } };
+        responses: {
+            200: { headers: { [name: string]: unknown }; content: { "application/json": components["schemas"]["AiVisualInspection"] } };
+            401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"]; 409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
         };
     };

@@ -1,4 +1,4 @@
-workspace "Telecom PMO over PMIS" "C4 model extracted statically from main 275133388a55c54944156fc66691a3a390e511a3 merged into the quality-tools carrier (2026-12-16); approved for continuous checking. Known problems C4-20261215-01..22 are tracked in the Master; this model describes the actual structure, not the target. Inventory re-measured 2026-12-16 restacked on main fb6947cf8a97: 8044 files; all container/component counts below unchanged." {
+workspace "Telecom PMO over PMIS" "C4 model extracted statically from main 275133388a55c54944156fc66691a3a390e511a3 merged into the quality-tools carrier (2026-12-16); approved for continuous checking. Known problems C4-20261215-01..22 are tracked in the Master; this model describes the actual structure, not the target. Inventory re-measured 2026-12-16 restacked on main d607851e9413 (#3811 AI semantic index and visual inspection merged): 8089 files; all container/component counts below unchanged." {
 
     model {
         admin = person "System Administrator" "Configures settings, permissions, PMO type; activates features"
@@ -16,8 +16,8 @@ workspace "Telecom PMO over PMIS" "C4 model extracted statically from main 27513
         weather = softwareSystem "Weather Service" "apps/api/src/weather" "External"
 
         product = softwareSystem "Telecom PMO over PMIS" "One product: PMO governance over PMIS project/site execution; settings-driven; no mandatory programme layer" {
-            web = container "Web App" "855 page files, 194 API client files, EN/AR RTL; Capacitor shell for Android/iOS" "React, TypeScript, Vite, Capacitor" {
-                webPages = component "Pages" "src/pages (855 files)" "React"
+            web = container "Web App" "858 page files, 194 API client files, EN/AR RTL; Capacitor shell for Android/iOS" "React, TypeScript, Vite, Capacitor" {
+                webPages = component "Pages" "src/pages (858 files)" "React"
                 webApi = component "API Clients" "src/api (194 files) + generated schema.d.ts from OpenAPI" "TypeScript"
                 webMocks = component "Mocks" "src/mocks (85 files) - dev/test only, must not ship as behaviour" "MSW"
             }
@@ -26,15 +26,15 @@ workspace "Telecom PMO over PMIS" "C4 model extracted statically from main 27513
                 cmPush = component "Push" "src/push.ts" "TypeScript"
                 cmMarket = component "Marketplace Client" "src/marketplace.ts - app file from own App Marketplace" "TypeScript"
             }
-            api = container "API" "259 controllers, 314 services, 125 module folders, 1 app.module.ts (519 imports)" "NestJS, TypeScript" {
+            api = container "API" "260 controllers, 315 services, 125 module folders, 1 app.module.ts (500 imports)" "NestJS, TypeScript" {
                 identity = component "Identity & Access" "auth, users, roles, permissions, matrix, security, delegations (auth 27, security 22 files)" "NestJS"
                 pmo = component "PMO Layer" "pmo, pmo-foundation, pmo-baseline, pmo-allocation, pmo-benefits, pmo-demand, pmo-wbs, pmo-wbs21, pmo14, pmo-reports, pmo-exports, pmo-features, pmo-governance, pmo-integration, pmo-path, pmo-risk, pmo-predictive, rollout-plan, sales-readiness, portfolios, portfolio-insight, board-pack" "NestJS"
                 pmisExec = component "PMIS Execution" "sites, site-master, workflow (17), registers (32), contractors, warehouse, gis, maps, qc, sla, schedules, templates, master-import (15)" "NestJS"
                 engines = component "Engines" "engines (10) + engines-hub (4) + template-engine; intended: 1 unified engine per concern" "NestJS"
                 settings = component "Settings Engine" "settings (76 files) + scattered settings controllers in pmo-foundation/connect-mobile/messages/dashboard" "NestJS"
                 notifications = component "Central Notifications" "notifications (15): notification-center.service is the 1 writer; channel-registry; escalation; dedupe" "NestJS"
-                reports = component "Report Center" "reports (12) + pmo-reports (6) + bi (12) + dashboard (80) + exports (12) + insights" "NestJS"
-                aiAsk = component "AI / Ask" "ai (25) + ask (9) + connect-ask (3) + ai-design48 (34) + ai-governance52 + ai-qal22" "NestJS"
+                reports = component "Report Center" "reports (12) + pmo-reports (6) + bi (12) + dashboard (81) + exports (12) + insights" "NestJS"
+                aiAsk = component "AI / Ask" "ai (29) + ask (9) + connect-ask (3) + ai-design48 (34) + ai-governance52 + ai-qal22" "NestJS"
                 documents = component "Documents & Media" "documents (27), library, media, file-limits" "NestJS"
                 integrations = component "Integrations" "integrations (15): ERP, GitHub, inbound/outbound, channels" "NestJS"
                 jobs = component "Jobs & Automation" "jobs (10): in-process timers, hourly policy tick; no Redis/BullMQ on main" "NestJS"
@@ -42,9 +42,9 @@ workspace "Telecom PMO over PMIS" "C4 model extracted statically from main 27513
                 connectApi = component "Connect Mobile API" "connect-mobile (6), push, connect-advanced, connect-ask" "NestJS"
             }
             worker = container "Worker" "Same API binary, PROCESS_ROLE=worker, no HTTP port (src/main.ts)" "NestJS"
-            db = container "Database" "PostgreSQL 16, RLS, definer functions, audit; 236 Prisma models, 35 enums; 927 migrations + 926 numbered db/sql mirrors" "PostgreSQL 16" "Database"
+            db = container "Database" "PostgreSQL 16, RLS, definer functions, audit; 236 Prisma models, 35 enums; 931 migrations + 930 numbered db/sql mirrors" "PostgreSQL 16" "Database"
             objectStore = container "Object Storage" "Documents/photos; MinIO template in infra, @aws-sdk/client-s3 in api deps" "S3 / MinIO" "Database"
-            contract = container "OpenAPI Contract" "pmis/contracts/openapi.yaml: 1851 paths, 2328 operations, 4.98 MB" "OpenAPI 3.1"
+            contract = container "OpenAPI Contract" "pmis/contracts/openapi.yaml: 1858 paths, 2336 operations, 5.00 MB" "OpenAPI 3.1"
             contractsPkg = container "Shared Contracts Package" "pmis/packages/contracts: 15 files, src/index.ts 11 KB" "TypeScript"
         }
 

@@ -12,26 +12,7 @@ import { Design48Ask29Controller } from './ai-design48/ask29.controller';
 import { Design48Ask29Service } from './ai-design48/ask29.service';
 import { Design48FoundationService } from './ai-design48/foundation.service';
 import { DashboardFlowController, DashboardFlowSettingsController } from './dashboard/dashboard-flow.controller';
-import { AiController } from './ai/ai.controller';
-import { AiFeaturesController } from './ai/ai-features.controller';
-import { AiReaderController } from './ai/ai-reader.controller';
-import { AiAskController } from './ai/ai-ask.controller';
-import { AiReaderService } from './ai/ai-reader.service';
-import { AiAskService } from './ai/ai-ask.service';
-import { AiAnswersController } from './ai/ai-answers.controller';
-import { AiAnswersService } from './ai/ai-answers.service';
-import { Design48ReportQalController } from './ai-design48/report-qal.controller';
-import { Design48ReportQalService } from './ai-design48/report-qal.service';
-import { AiQal22Controller } from './ai-qal22/qal22.controller';
-import { AiQal22Service } from './ai-qal22/qal22.service';
-import { AiGovernance52Controller } from './ai-governance52/governance52.controller';
-import { AiSearch14Controller } from './ai-design48/search14.controller';
-import { AiPlcAsk11Controller } from './ai-design48/plcask11.controller';
-import { AiGovernance52Service } from './ai-governance52/governance52.service';
-import { AiSearch14Service } from './ai-design48/search14.service';
-import { AiPlcAsk11Service } from './ai-design48/plcask11.service';
-import { AiService } from './ai/ai.service';
-import { AiFeaturesService } from './ai/ai-features.service';
+import { AI_CONTROLLERS, AI_PROVIDERS } from './ai/ai-area.providers';
 import { MaskedFieldsController } from './auth/masked-fields.controller';
 import { MaskedFieldsService } from './auth/masked-fields.service';
 import { DashboardFlowService } from './dashboard/dashboard-flow.service';
@@ -528,7 +509,7 @@ export function appModuleFor(config: AppConfig) {
       Design48FoundationController, // ai-design48 foundation wiring
       Design48DomainController, // ai-design48 domain wiring
       ...BI_CONTROLLERS,
-      AiController, AiFeaturesController, AiReaderController, AiAskController, AiAnswersController, Design48ReportQalController, AiQal22Controller, AiGovernance52Controller, AiSearch14Controller, AiPlcAsk11Controller, MaskedFieldsController, // 1661/1843/9586 (own line)
+      ...AI_CONTROLLERS, MaskedFieldsController, // 1661/1843/9586 (own line)
       ConnectMobileSettingsController, ConnectMobileController, // 9732 (0.15.9732, Connect Mobile settings, devices, sync): own line
       ...PMO_REPORTS_CONTROLLERS, // 0.15.9649 (own line)
       CustomWidgetsController, // 0.15.594 (own line)
@@ -658,7 +639,7 @@ GuestAccessController,
       ...PERF_UI_PROVIDERS, // perf ui + ai-design48 mobile wiring (perf-ui.providers)
       Design48ConnectService, // ai-design48 connect wiring
       Design48DomainService, // ai-design48 domain wiring
-      AiService, AiFeaturesService, AiReaderService, AiAskService, AiAnswersService, Design48ReportQalService, AiQal22Service, AiGovernance52Service, AiSearch14Service, AiPlcAsk11Service, MaskedFieldsService, // 1661/1843/9586 (own line)
+      ...AI_PROVIDERS, MaskedFieldsService, // 1661/1843/9586 (own line)
       Design48FoundationService, // ai-design48 foundation wiring
       ...BI_PROVIDERS,
       ...PMO_REPORTS_PROVIDERS, // 0.15.9649 (own line)

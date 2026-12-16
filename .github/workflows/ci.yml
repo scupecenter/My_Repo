@@ -79,7 +79,7 @@ jobs:
     timeout-minutes: 60
     services:
       postgres:
-        image: postgres:16
+        image: pgvector/pgvector:pg16 # PostgreSQL 16 + pgvector (migration 9735 semantic index)
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: ${{ env.CI_PG_SUPERUSER_PASSWORD }}
@@ -115,6 +115,22 @@ jobs:
           SELECT format('CREATE ROLE pmis_app NOLOGIN')
           WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') \gexec
           SQL
+
+      # Prisma engines cache (isolated-test item 13): `npm ci` runs the api postinstall
+      # (`prisma generate`), which downloads the Prisma engines from the default CDN; a
+      # network reset there fails an otherwise clean install (seen 3x ECONNRESET). Cache
+      # ~/.cache/prisma keyed by the api lockfile so a warm cache needs no engine download.
+      # If the default CDN is unreachable from a runner or an install host, point Prisma at
+      # a mirror instead of retrying blindly: set PRISMA_ENGINES_MIRROR to the mirror base
+      # URL (the engines are fetched from $PRISMA_ENGINES_MIRROR/<commit>/<platform>/...)
+      # for the install step; the cache above then stores the mirrored engines the same way.
+      - name: Cache the Prisma engines
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4, pinned by commit (S-5)
+        with:
+          path: ~/.cache/prisma
+          key: prisma-engines-${{ runner.os }}-${{ hashFiles('pmis/apps/api/package-lock.json') }}
+          restore-keys: |
+            prisma-engines-${{ runner.os }}-
 
       - name: Install dependencies
         working-directory: pmis/apps/api
