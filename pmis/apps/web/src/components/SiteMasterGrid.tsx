@@ -828,7 +828,7 @@ export function SiteMasterGrid({
                             ref: (el: HTMLInputElement | null) => { if (el && !el.dataset.focused) { el.dataset.focused = '1'; el.focus(); } },
                             "aria-label": col.header,
                             "data-testid": `${testid}-input-${row.site_code}-${ord}`,
-                            className: "h-6 w-full bg-transparent text-xs outline-none",
+                            className: "h-6 w-full bg-transparent text-xs outline-hidden",
                             value: editing.draft,
                             onChange: (e: { target: { value: string } }) =>
                               setEditing({ ...editing, draft: e.target.value }),
