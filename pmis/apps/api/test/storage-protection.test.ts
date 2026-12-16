@@ -30,7 +30,7 @@ const NEED_MB = 1024;
 function freeMb(dir: string): number {
   try {
     const s = statfsSync(dir);
-    return Math.floor((s.bfree * s.bsize) / (1024 * 1024));
+    return Math.floor((s.bavail * s.bsize) / (1024 * 1024));
   } catch {
     return 0;
   }
@@ -38,6 +38,7 @@ function freeMb(dir: string): number {
 let testTmpRoot: string | null = null;
 let savedTmpdir: string | undefined;
 let redirectedTmpdir = false;
+let ownedTmpRoot = false;
 function testTempDir(prefix: string): string {
   const root = testTmpRoot ?? tmpdir();
   return mkdtempSync(join(root, prefix));
@@ -123,6 +124,9 @@ describe('storage protection', () => {
       testTmpRoot = envRoot;
     } else if (freeMb(sysTmp) < NEED_MB) {
       testTmpRoot = mkdtempSync(join(process.cwd(), '.tmp-sham-store-'));
+      ownedTmpRoot = true;
+    }
+    if (testTmpRoot) {
       savedTmpdir = process.env.TMPDIR;
       process.env.TMPDIR = testTmpRoot;
       redirectedTmpdir = true;
@@ -135,13 +139,14 @@ describe('storage protection', () => {
     // Guarded so a beforeAll failure still cleans up the temp root instead of throwing on the undefined clamd.
     if (clamd) await clamd.close();
     if (sockDir) rmSync(sockDir, { recursive: true, force: true });
-    if (redirectedTmpdir && testTmpRoot) {
+    if (redirectedTmpdir) {
       if (savedTmpdir === undefined) delete process.env.TMPDIR;
       else process.env.TMPDIR = savedTmpdir;
-      rmSync(testTmpRoot, { recursive: true, force: true });
     }
+    if (ownedTmpRoot && testTmpRoot) rmSync(testTmpRoot, { recursive: true, force: true });
     testTmpRoot = null;
     redirectedTmpdir = false;
+    ownedTmpRoot = false;
   });
 
   beforeEach(() => {
@@ -152,7 +157,7 @@ describe('storage protection', () => {
   });
 
   afterEach(() => {
-    // The store dir used to leak (every test left its pmis-store-* behind); the 200 MB test alone left ~400 MB in /tmp, which is
+    // The store dir used to leak (every test left its sham-store-* behind); the 200 MB test alone left ~400 MB in /tmp, which is
     // what filled the 512 MB tmpfs and made the next run fail with ENOSPC.
     if (dir) rmSync(dir, { recursive: true, force: true });
   });

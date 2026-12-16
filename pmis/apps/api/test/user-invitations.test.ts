@@ -26,11 +26,12 @@ let seq = 0;
 const fresh = (): string => `inv.${Date.now().toString(36)}${seq++}${Math.random().toString(36).slice(2, 6)}@example.test`;
 // A 4-digit employee id that no user and no pending invitation holds: the suites share one database, so a fixed id can already belong to another suite's user (invite answers 409).
 const freeEmployeeId = async (): Promise<string> => {
-  for (;;) {
+  for (let attempt = 0; attempt < 100; attempt++) {
     const id = String(9100 + Math.floor(Math.random() * 400));
     const used = await db.query(`SELECT 1 FROM users WHERE trim(employee_id) = $1 UNION ALL SELECT 1 FROM user_invitations WHERE employee_id = $1 AND status = 'pending'`, [id]);
     if (used.rowCount === 0) return id;
   }
+  throw new Error('no free employee id in the invitation test range');
 };
 const STRONG = 'Violet-Harbor-Lantern-77';
 const tokenOf = (to: string): string => {
