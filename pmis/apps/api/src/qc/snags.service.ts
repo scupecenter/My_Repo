@@ -603,7 +603,7 @@ export class SnagsService {
   async transition(auth: AuthContext, id: string, action: 'submit' | 'review' | 'approve' | 'reject', ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown>> {
     const version = parseIfMatch(ifMatch);
     await this.snagRow(auth, id);
-    let note: string | null = null;
+    let note: string | null;
     let photos: string | null = null;
     if (action === 'reject') {
       const b = (raw ?? {}) as { note?: unknown };

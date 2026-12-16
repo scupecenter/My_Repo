@@ -82,7 +82,7 @@ export function validateCustomChannel(def: Partial<CustomChannelDefinition>): st
     errs.push("/key: custom_ followed by a lower-case slug; never a built-in channel.");
   if (!def.label_en?.trim() || def.label_en.length > 80) errs.push("/label_en: 1 to 80 characters.");
   if (!def.label_ar?.trim() || def.label_ar.length > 80) errs.push("/label_ar: 1 to 80 characters.");
-  let url: URL | null = null;
+  let url: URL | null;
   try {
     url = new URL(def.endpoint ?? "");
   } catch {

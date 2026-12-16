@@ -156,7 +156,7 @@ export async function inspectKeystore(buffer: Buffer, password: string): Promise
       out = await runOpenssl(['pkcs12', '-in', p12Path, '-passin', 'stdin', '-nokeys', '-clcerts'], password);
     } catch (e) {
       if (e instanceof Error && e.message.includes('openssl is not installed')) throw e;
-      throw new Error('The keystore could not be opened: the password is wrong or the file is not a PKCS#12 (.p12) keystore.');
+      throw new Error('The keystore could not be opened: the password is wrong or the file is not a PKCS#12 (.p12) keystore.', { cause: e });
     }
     const pem = out.match(/-----BEGIN CERTIFICATE-----[\s\S]*?-----END CERTIFICATE-----/)?.[0];
     if (!pem) throw new Error('The keystore holds no signing certificate.');

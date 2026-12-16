@@ -6,7 +6,7 @@ export function evmAnalysis(input: EvmInput, method: EacMethod = 'cpi_spi') {
   const { bac, pv, ev, ac } = input;
   const cpi = ac > 0 ? ev / ac : null;
   const spi = pv > 0 ? ev / pv : null;
-  let eac: number | null = null;
+  let eac: number | null;
   if (method === 'cpi') eac = cpi && cpi > 0 ? bac / cpi : null;
   else if (method === 'budget_rate') eac = ac + (bac - ev);
   else if (method === 'bottom_up') eac = input.bottomUpEtc != null ? ac + input.bottomUpEtc : null;

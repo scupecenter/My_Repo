@@ -152,8 +152,8 @@ export class AuthService {
     const ipKey = `login:ip:${ip ?? 'unknown'}`;
     // Reserved before the first await: parallel attempts from one address count as failures until they end, so they cannot all pass the check below.
     const release = this.limiter.progressiveBegin(ipKey);
-    let ipWait = 0;
-    let idWait = 0;
+    let ipWait: number;
+    let idWait: number;
     try {
       ipWait = await this.limiter.progressiveWait(ipKey, loginLimits().perIp, loginLimits().windowMs, loginLimits().baseSeconds, loginLimits().maxSeconds, 1);
       idWait = ipWait ? 0 : await this.limiter.hit(`login:id:${masked}`, loginLimits().perIdentifier);
