@@ -16,9 +16,9 @@ VALUES
   -- expense / returned) are all LYD by the register rule; one currency field
   -- in the Advance section governs them.
   ('financial_advances', 'currency', 'Currency', 'العملة', 'list', false, false, false, '["LYD", "USD", "EUR"]'::jsonb, false, 'Advance', 85, NULL, '"LYD"'::jsonb),
-  -- GECOL: connection_fee / deposit (#3026).
+  -- Grid power: connection_fee / deposit (#3026).
   ('gecol', 'currency', 'Currency', 'العملة', 'list', false, false, false, '["LYD", "USD", "EUR"]'::jsonb, false, 'Notice and works', 88, NULL, '"LYD"'::jsonb),
-  -- HLC: service_cost (#3027).
+  -- Optical fiber: service_cost (#3027).
   ('hlc', 'currency', 'Currency', 'العملة', 'list', false, false, false, '["LYD", "USD", "EUR"]'::jsonb, false, 'Installation and test', 78, NULL, '"LYD"'::jsonb),
   -- Quality: rework_cost (#3031).
   ('quality', 'currency', 'Currency', 'العملة', 'list', false, false, false, '["LYD", "USD", "EUR"]'::jsonb, false, 'Result and closure', 116, NULL, '"LYD"'::jsonb),

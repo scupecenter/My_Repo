@@ -20,8 +20,8 @@ value.
 | Register | Money field | Currency section / sort |
 |---|---|---|
 | financial_advances | requested / approved / disbursed / expense / returned amounts | Advance / 85 (one field governs all five amounts, which are all LYD by the register rule) |
-| gecol | connection_fee / deposit | Notice and works / 88 |
-| hlc | service_cost | Installation and test / 78 |
+| grid_power | connection_fee / deposit | Notice and works / 88 |
+| optical_fiber | service_cost | Installation and test / 78 |
 | quality | rework_cost | Result and closure / 116 |
 | risks | contingency_cost | Response / 116 |
 | change_control | cost_impact | Values / 63 |
