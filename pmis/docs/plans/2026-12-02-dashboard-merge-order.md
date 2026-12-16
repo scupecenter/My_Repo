@@ -1,5 +1,7 @@
 # N-026 — merge order for the open Dashboard PRs
 
+> Historical snapshot (2026-12-02), restacked 2026-12-16 for the record: this order is superseded as the current merge order by the integration-wave checking/merging now in progress; do not merge from this list without re-running the analysis against live main.
+
 Successor of master-list row N-026 (the original 14 dashboard PRs; #663 and #1258 are merged). Written for the merge manager: merge in this order, then freeze, then split.
 
 Snapshot: 2026-12-02, 58 open draft PRs against the live GitHub listing. Ordered so a PR whose branch contains another PR's head comes later (stacked bases first); ties break by PR number. Re-run the analysis before each merge session - the list drifts daily.
