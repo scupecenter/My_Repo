@@ -4,9 +4,9 @@ import type { components } from './schema';
 
 /** Contract 0.15.640 (migration 0760): the expiry radar of Settings > Alerts. */
 export type ExpiryRadarSetting = components['schemas']['ExpiryRadarSetting'];
-export type ExpiryRadarRegister = components['schemas']['ExpiryRadarRegister'];
-export type ExpiryRadarCandidate = components['schemas']['ExpiryRadarCandidate'];
-export interface ExpiryRadarInput { enabled: boolean; registers: { register_key: string; field: string; lead_days: number[]; enabled?: boolean; recipients?: 'matrix' | 'responsible' | 'both'; repeat_days?: number; overdue_days?: number }[] }
+export type ExpiryRadarContractPayments = components['schemas']['ExpiryRadarContractPayments'];
+export type ExpiryRadarDelegationEnds = components['schemas']['ExpiryRadarDelegationEnds'];
+export interface ExpiryRadarInput { enabled: boolean; registers: { register_key: string; field: string; lead_days: number[]; enabled?: boolean; recipients?: 'matrix' | 'responsible' | 'both'; repeat_days?: number; overdue_days?: number }[]; contract_payments: ExpiryRadarContractPayments; delegation_ends: ExpiryRadarDelegationEnds }
 
 export const useExpiryRadar = () => useQuery({ queryKey: ['expiry-radar'], queryFn: () => api.get<ExpiryRadarSetting>('/settings/expiry-radar') });
 
