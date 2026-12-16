@@ -1,4 +1,4 @@
--- Grid power (gecol) P0 fields (records review 2026-12-05, docs/plans/2026-12-05-gecol-p0-fields.md). Additive data seeds; no table, no contract path.
+-- Grid power P0 fields (records review 2026-12-05, docs/plans/2026-12-05-gecol-p0-fields.md). Additive data seeds; no table, no contract path.
 -- Mirror: apps/api/prisma/migrations/8008_gecol_p0_fields/migration.sql (byte-identical).
 -- Capacity (kW/kVA/voltage/phase), utility references, meter details, costs, an evidence file, the contractor as a register link,
 -- and the register's own status as a Settings list (pending, open: values the owner fixes in Settings).
@@ -14,7 +14,7 @@ INSERT INTO list_values (catalogue_code, code, label_en, label_ar, sort_order) V
 ON CONFLICT (catalogue_code, code) DO NOTHING;
 
 INSERT INTO list_catalogues (code, name_en, name_ar, critical, status, allow_other, description) VALUES
-  ('GecolStatus', 'Grid power status', 'حالة كهرباء GECOL', false, 'pending', true, 'The grid power record own status (records review P0); open until the owner fixes the values in Settings.')
+  ('GecolStatus', 'Grid power status', 'حالة كهرباء الشبكة', false, 'pending', true, 'The grid power record own status (records review P0); open until the owner fixes the values in Settings.')
 ON CONFLICT (code) DO NOTHING;
 
 INSERT INTO list_values (catalogue_code, code, label_en, label_ar, sort_order) VALUES
@@ -26,7 +26,7 @@ INSERT INTO list_values (catalogue_code, code, label_en, label_ar, sort_order) V
 ON CONFLICT (catalogue_code, code) DO NOTHING;
 
 INSERT INTO register_fields (register_key, code, label_en, label_ar, field_type, required, is_actual, derived, options, in_list, section, sort_order, list_catalogue) VALUES
-  ('gecol', 'gecol_status',        'GECOL Status',               'حالة GECOL',              'list_code', false, false, false, NULL, true,  'Request',            5,   'GecolStatus'),
+  ('gecol', 'gecol_status',        'Grid Power Status',               'حالة كهرباء الشبكة',              'list_code', false, false, false, NULL, true,  'Request',            5,   'GecolStatus'),
   ('gecol', 'application_no',      'Utility Application No.',    'رقم طلب الكهرباء',        'text',      false, false, false, NULL, false, 'Request',            15,  NULL),
   ('gecol', 'quote_ref',           'Quotation / Calculation Ref','مرجع العرض / الحساب',     'text',      false, false, false, NULL, false, 'Request',            16,  NULL),
   ('gecol', 'utility_account_no',  'Utility Account No.',        'رقم حساب المشترك',        'text',      false, false, false, NULL, false, 'Request',            17,  NULL),
