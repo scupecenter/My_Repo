@@ -99,14 +99,14 @@ export class S3Storage implements ObjectStorage {
   }
   async put(key: string, body: Buffer): Promise<void> {
     checkKey(key);
-    await this.client.send(new PutObjectCommand({ Bucket: this.cfg.bucket, Key: key, Body: body, ContentLength: body.length, ContentType: 'application/octet-stream' }));
+    await this.client.send(new PutObjectCommand({ Bucket: this.cfg.bucket, Key: key, Body: body, ContentLength: body.length, ContentType: 'application/octet-stream', ContentDisposition: 'attachment', CacheControl: 'no-store' }));
   }
   async putFile(key: string, path: string, size: number): Promise<void> {
     await this.putStream(key, createReadStream(path), size);
   }
   async putStream(key: string, body: Readable, size: number): Promise<void> {
     checkKey(key);
-    await this.client.send(new PutObjectCommand({ Bucket: this.cfg.bucket, Key: key, Body: body, ContentLength: size, ContentType: 'application/octet-stream' }));
+    await this.client.send(new PutObjectCommand({ Bucket: this.cfg.bucket, Key: key, Body: body, ContentLength: size, ContentType: 'application/octet-stream', ContentDisposition: 'attachment', CacheControl: 'no-store' }));
   }
   async get(key: string): Promise<Readable> {
     checkKey(key);

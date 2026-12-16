@@ -121,7 +121,7 @@ BEGIN
   RETURN QUERY EXECUTE format(
     'SELECT m.storage_key FROM public.stored_object_meta m
       WHERE m.created_at < clock_timestamp() - make_interval(days => $1)
-        AND (m.scan_status IN (''infected'', ''pending_rescan'') OR (%s))
+        AND (%s)   -- unreferenced only: a referenced object is never returned, whatever its scan status
       ORDER BY m.created_at, m.storage_key LIMIT greatest(1, least($2, 1000))',
     coalesce(ref_check, 'true'))
     USING p_days, p_limit;

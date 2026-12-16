@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { storageDirProblem } from '../src/config/config';
 import { mintDownloadLink, verifyDownloadLink } from '../src/documents/download-link';
+import { attachmentHeader } from '../src/documents/naming';
 import { purgeByRetention } from '../src/documents/storage-maintenance';
 import {
   applyStorageProtectionSettings, resetStorageProtectionSettings, storageProtectionSettings,
@@ -45,6 +46,14 @@ describe('signed download links', () => {
     const now = new Date('2026-12-16T10:00:00Z');
     expect(mintDownloadLink(SECRET, FILE, 99999, now).expires_at).toBe('2026-12-17T10:00:00.000Z');
     expect(mintDownloadLink(SECRET, FILE, 0, now).expires_at).toBe('2026-12-16T10:15:00.000Z');
+  });
+});
+
+describe('safe download name', () => {
+  it('attachment header strips path, quotes and leading dots', () => {
+    expect(attachmentHeader('../../etc/passwd')).toBe('attachment; filename="_._etc_passwd"');
+    expect(attachmentHeader('..')).toBe('attachment; filename="download"');
+    expect(attachmentHeader('a"b.html')).toBe('attachment; filename="a_b.html"');
   });
 });
 

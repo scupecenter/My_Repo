@@ -872,12 +872,26 @@ export class DocumentsService {
     void auth;
     const regions = await this.downloadRegions();
     if (!uuidSchema.safeParse(fileId).success) throw problems.notFound();
-    const rows = await this.db.tx.$queryRaw<{ region_id: number | null }[]>(Prisma.sql`
-      SELECT s.region_id FROM document_files f JOIN document_slots s ON s.id = f.slot_id WHERE f.id = ${fileId}::uuid
-      UNION ALL SELECT s.region_id FROM snag_photos p JOIN snags s ON s.id = p.snag_id WHERE p.id = ${fileId}::uuid
-      UNION ALL SELECT NULL::int FROM document_blank_forms b WHERE b.id = ${fileId}::uuid`);
-    const row = rows[0];
-    if (!row || (regions !== null && row.region_id !== null && !regions.includes(row.region_id))) throw problems.notFound();
+    // The mint gate is the download gate: register scope for document files, the Quality module for
+    // snag photos, and a non-empty download region set for blank forms. A link must never widen access.
+    const doc = await this.db.tx.$queryRaw<{ region_id: number | null }[]>(Prisma.sql`
+      SELECT s.region_id FROM document_files f JOIN document_slots s ON s.id = f.slot_id
+      WHERE f.id = ${fileId}::uuid AND ${await this.registerScopeSql()}`);
+    if (doc[0]) {
+      if (regions !== null && doc[0].region_id !== null && !regions.includes(doc[0].region_id)) throw problems.notFound();
+    } else {
+      const snag = await this.db.tx.$queryRaw<{ region_id: number }[]>(Prisma.sql`
+        SELECT s.region_id FROM snag_photos p JOIN snags s ON s.id = p.snag_id WHERE p.id = ${fileId}::uuid`);
+      if (snag[0]) {
+        if (regions !== null && !regions.includes(snag[0].region_id)) throw problems.notFound();
+        const quality = await this.access.regions('quality', 'view');
+        if (quality !== null && !quality.includes(snag[0].region_id)) throw problems.notFound();
+      } else {
+        const blank = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`
+          SELECT b.id::text AS id FROM document_blank_forms b WHERE b.id = ${fileId}::uuid`);
+        if (!blank[0] || (regions !== null && regions.length === 0)) throw problems.notFound();
+      }
+    }
     const settings = storageProtectionSettings();
     const link = mintDownloadLink(this.config.contextKey, fileId, settings.download_link_ttl_minutes);
     await this.db.tx.$executeRaw(Prisma.sql`SELECT download_link_create(${link.nonce}::uuid, ${fileId}::uuid, ${link.expires_at}::timestamptz)`);
@@ -902,7 +916,10 @@ export class DocumentsService {
     const stream = await this.storage.store.get(f.storage_key);
     return {
       file: new StreamableFile(stream, { type: f.mime_type, disposition: attachmentHeader(name), length: Number(f.size_bytes) }),
-      headers: { 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' },
+      headers: {
+        'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store',
+        'Content-Security-Policy': 'sandbox', 'Referrer-Policy': 'no-referrer',
+      },
     };
   }
 
