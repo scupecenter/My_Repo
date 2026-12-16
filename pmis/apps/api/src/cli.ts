@@ -3,7 +3,7 @@ import { PASSWORD_MAX, PASSWORD_MIN, passwordPolicyErrors } from './auth/passwor
 import { hashPassword } from './auth/password.service';
 import { generateEnrolCode, hashEnrolCode, normaliseEnrolCode } from './auth/totp';
 import { parseEncKey } from './common/enc-key';
-import { readEnvWithFallback } from './config/env-fallback';
+import { readEnvWithFallback } from './common/env-fallback';
 
 async function readStdin(): Promise<string> {
   const chunks: Buffer[] = [];

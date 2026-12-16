@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { parseEncKey } from '../common/enc-key';
 import { MasterKeys, parseMasterKeys } from '../common/master-keys';
 import { parseContextKey } from '../common/session-context';
-import { readEnvWithFallback } from './env-fallback';
+import { readEnvWithFallback } from '../common/env-fallback';
 
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('production'),
