@@ -24,8 +24,8 @@ $blk$;
 BEGIN
   src := pg_get_functiondef('public.ui_features_seed()'::regprocedure);
   IF position('cost_budget' IN src) = 0 THEN
-    IF position('"templates": true}, "settle_warn_days"' IN src) = 0 THEN RAISE EXCEPTION 'ui_features_seed(): the finance_hub seed is missing'; END IF;
-    EXECUTE replace(src, '"templates": true}, "settle_warn_days"', '"templates": true, "cost": true}, "cost_budget": {}, "settle_warn_days"');
+    IF position('"outstanding": true}, "settle_warn_days"' IN src) = 0 THEN RAISE EXCEPTION 'ui_features_seed(): the finance_hub seed is missing'; END IF;
+    EXECUTE replace(src, '"outstanding": true}, "settle_warn_days"', '"outstanding": true, "cost": true}, "cost_budget": {}, "settle_warn_days"');
   END IF;
   src := pg_get_functiondef('public.ui_features_validate(jsonb)'::regprocedure);
   IF position('cost_budget' IN src) = 0 THEN

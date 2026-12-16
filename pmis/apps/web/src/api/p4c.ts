@@ -15,6 +15,8 @@ export type GecolOrderWarnings = S['GecolOrderWarnings'];
 export type GecolOrderWarningsInput = S['GecolOrderWarningsInput'];
 export type DeriveRules = S['DeriveRules'];
 export type DeriveRule = S['DeriveRule'];
+export type ReadyNotify = S['ReadyNotify'];
+export type ReadyNotifyRule = S['ReadyNotifyRule'];
 
 /** PUT /registers/hlc/records/{id}/purchase-requests (If-Match = record version). */
 export function useSetHlcPurchaseRequests() {
@@ -75,6 +77,16 @@ export const useRiskIssues = (entityId: string | null | undefined) =>
     queryFn: () => api.get<{ items: S['RiskRealisedIssue'][] }>(`/registers/risks/${entityId}/issues`).then((r) => r.items),
   });
 
+/** POST /registers/risks/{entity_id}/create-issues: "Create issue" on a Materialized risk, one Issue draft per affected site that has none (migration 5139). */
+export type RiskCreateIssuesResult = { created: { entity_id: string; record_id: string; site_id: string; site_code: string }[]; existing: { entity_id: string; site_id: string; site_code: string }[] };
+export function useRiskCreateIssues(entityId: string) {
+  const qc = useQueryClient();
+  return useMutation<RiskCreateIssuesResult, ApiError, void>({
+    mutationFn: () => api.post<RiskCreateIssuesResult>(`/registers/risks/${entityId}/create-issues`, { body: {} }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['risk-issues', entityId] }); void qc.invalidateQueries({ queryKey: ['register-records', 'issues'] }); },
+  });
+}
+
 /** GET /registers/procurement/{entity_id}/receipts: the warehouse receipts against an order. */
 export const useOrderReceipts = (entityId: string | null | undefined) =>
   useQuery({
@@ -120,6 +132,16 @@ export function useSetDeriveRules() {
   });
 }
 
+/** 0.15.4997: who is told when an approved record lets the next register start (Settings, Registers). */
+export const useReadyNotify = () => useQuery({ queryKey: ['readyNotify'], queryFn: () => api.get<ReadyNotify>('/settings/ready-notify') });
+export function useSetReadyNotify() {
+  const qc = useQueryClient();
+  return useMutation<ReadyNotify, ApiError, { version: number; body: { rules: ReadyNotifyRule[]; reason: string } }>({
+    mutationFn: ({ version, body }) => api.put('/settings/ready-notify', { version, body }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['readyNotify'] }),
+  });
+}
+
 /** D60: the declared links of a register (GET /registers/{key}/links): the fields that name a record of another register. */
 export type RegisterLink = { field: string; target_register: string; target_source?: string | null; target_record_type?: string | null; same_site: boolean; enforce: boolean };
 export const useRegisterLinks = (key: string) =>
@@ -150,7 +172,7 @@ export const useSiteRelations = (siteId: string, enabled = true) =>
   useQuery({ queryKey: ['site-relations', siteId], enabled, queryFn: () => api.get<SiteRelations>(`/registers/site-relations/${siteId}`) });
 
 /** D60 phase 3: GET /registers/site-linked/{site_id}: the records of a site per register with the records they point to. */
-export type SiteLinkedItem = { entity_id: string; record_id?: string; record_type?: string; state?: string; title?: string; links: { field: string; target_register: string; entity_id: string; label: string; state?: string }[] };
+type SiteLinkedItem = { entity_id: string; record_id?: string; record_type?: string; state?: string; title?: string; links: { field: string; target_register: string; entity_id: string; label: string; state?: string }[] };
 export type SiteLinkedRegister = { register_key: string; name_en: string; name_ar?: string | null; count: number; linked: boolean; items: SiteLinkedItem[] };
 export const useSiteLinked = (siteId: string, enabled = true) =>
   useQuery({ queryKey: ['site-linked', siteId], enabled, queryFn: () => api.get<{ items: SiteLinkedRegister[] }>(`/registers/site-linked/${siteId}`).then((r) => r.items) });
@@ -164,3 +186,9 @@ export const useRegisterSaveWarnings = (key: string, siteId: string | null | und
     queryFn: () => api.get<{ warnings: SaveWarning[] }>(`/registers/${key}/save-warnings`, { query: { ...(siteId ? { site_id: siteId } : {}), data: json } }).then((r) => r.warnings),
   });
 };
+/** L3: GET /registers/links/health: per declared link the rows, the dangling ids and the rows with no value, with example records (System Admin only). */
+type LinkHealthExample = { record_id: string; entity_id: string; site_id?: string | null; value?: string };
+export type RegisterLinkHealth = { register_key: string; field_code: string; target_register: string; rows: number; with_value: number; orphan_rows: number; empty_rows: number; orphans: LinkHealthExample[]; empties: LinkHealthExample[] };
+export const useRegisterLinkHealth = (enabled = true) =>
+  useQuery({ queryKey: ['register-link-health'], enabled, staleTime: 60_000, retry: false, queryFn: () => api.get<{ items: RegisterLinkHealth[] }>('/registers/links/health').then((r) => r.items) });
+
