@@ -40,10 +40,10 @@ describe('applyBrand', () => {
 });
 
 describe('Settings > Identity & themes', () => {
-  it('shows the six designs with previews, the current default, the choice toggle and the locked status colours', async () => {
+  it('shows the seven designs with previews, the current default, the choice toggle and the locked status colours', async () => {
     await signIn('pm');
     settings();
-    for (const b of ['current', 'sapphire', 'executive', 'field', 'obsidian', 'sahara']) {
+    for (const b of ['current', 'sapphire', 'executive', 'field', 'obsidian', 'sahara', 'primer']) {
       expect(await screen.findByTestId(`identity-card-${b}`)).toBeInTheDocument();
       expect(screen.getByTestId(`identity-preview-${b}`)).toBeInTheDocument();
     }
