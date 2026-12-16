@@ -339,6 +339,7 @@ historical exceptions so the gate can run on any tree.
 | 12225 | notification_transport_settings | #3889 |
 | 12226 | pmo_competing_decision_rights | #3916 |
 | 12230 | system_footer | #4024 |
+| 9971 | automation_flow_fire_alias | #4047 (repair record-kind fire: register_definitions alias shadowed the record variable d) |
 | 12231 | ai48_mobile_persisted | #2610 (renumbered from 12046 above main 12226; 12227 contract of 9799 and 12230 in #4024 skipped) |
 | 12232 | perf_ui_persisted | #2610 (renumbered from 12088) |
 | 12233 | site_sign_logistics | #2506 (renumbered 2026-12-16 from 12231 after #2610 landed 12231 ai48_mobile_persisted and 12232 perf_ui_persisted on main a63efae; #3811 ai_visual_inspection, formerly coordinated as 12232, must renumber above 12233 when it restacks) |
