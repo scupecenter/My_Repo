@@ -33,7 +33,7 @@ jobs:
     runs-on: xcode-27 # Capacitor 9 requires Xcode 27; macos-15/26 images stop at Xcode 16/26
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0, pinned by commit (S-5)
         with:
           persist-credentials: false
 
