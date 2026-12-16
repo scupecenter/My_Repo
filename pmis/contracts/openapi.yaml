@@ -866,6 +866,8 @@ tags:
     description: Versioned workflow definition and site migration (ADR 0010).
   - name: pmo
     description: "PMO stage gates, decision rights and the maturity ladder (PMO-03, migration 9795); PMO demand intake, scoring, funding decisions and funding scenarios (PMO-02, 0.15.9612)."
+  - name: pmo-risk
+    description: "PMO portfolio risk (0.15.9905): Risks register roll-up, responses, exposure snapshots and pmo.risk settings in the caller's risks regions."
   - name: audit
     description: Read-only Audit Log (ADR 0006). Append-only hash chain; `GET /audit-log/integrity` verifies it.
   - name: mailbox
@@ -52986,6 +52988,7 @@ paths:
                           - object
                           - array
                           - 'null'
+                          items: {}
                   triggers:
                     type: array
                     items:
@@ -53110,6 +53113,7 @@ paths:
                     - object
                     - array
                     - 'null'
+                    items: {}
                 proposed:
                   type: object
                   additionalProperties:
@@ -53120,6 +53124,7 @@ paths:
                     - object
                     - array
                     - 'null'
+                    items: {}
                 attributes:
                   type: object
                   additionalProperties:
@@ -53130,6 +53135,7 @@ paths:
                     - object
                     - array
                     - 'null'
+                    items: {}
                 relations:
                   type: object
                   additionalProperties:
@@ -53197,6 +53203,7 @@ paths:
                       - object
                       - array
                       - 'null'
+                      items: {}
                   review_roles:
                     type: array
                     items:
@@ -53280,6 +53287,7 @@ paths:
                     - object
                     - array
                     - 'null'
+                    items: {}
                 proposed:
                   type: object
                   additionalProperties:
@@ -53290,6 +53298,7 @@ paths:
                     - object
                     - array
                     - 'null'
+                    items: {}
                 attributes:
                   type: object
                   additionalProperties:
@@ -53300,6 +53309,7 @@ paths:
                     - object
                     - array
                     - 'null'
+                    items: {}
                 relations:
                   type: object
                   additionalProperties:
@@ -53405,6 +53415,7 @@ paths:
                           - object
                           - array
                           - 'null'
+                          items: {}
                       diff:
                         type: array
                         items:
@@ -53417,6 +53428,7 @@ paths:
                             - object
                             - array
                             - 'null'
+                            items: {}
                       revert_patch:
                         type:
                         - object
@@ -53429,6 +53441,7 @@ paths:
                           - object
                           - array
                           - 'null'
+                          items: {}
                       base_version:
                         type: integer
                       row_version:
@@ -53530,6 +53543,7 @@ paths:
       - pmo
       operationId: listInitiationRiskDrafts
       summary: List saved initiation risk AI drafts (12221)
+      description: "Saved initiation risk AI drafts visible to the caller (own drafts, or the review/approve scope); approval is a separate human door."
       parameters:
       - name: initiation_card_ref
         in: query
@@ -53606,6 +53620,7 @@ paths:
                             - object
                             - array
                             - 'null'
+                            items: {}
                         diff:
                           type: array
                           items:
@@ -53618,6 +53633,7 @@ paths:
                               - object
                               - array
                               - 'null'
+                              items: {}
                         revert_patch:
                           type:
                           - object
@@ -53630,6 +53646,7 @@ paths:
                             - object
                             - array
                             - 'null'
+                            items: {}
                         base_version:
                           type: integer
                         row_version:
@@ -53708,6 +53725,7 @@ paths:
       - pmo
       operationId: getInitiationRiskDraft
       summary: One saved initiation risk AI draft (12221)
+      description: "One saved initiation risk AI draft, visible only within the caller's risks view or admin.settings scope."
       parameters:
       - name: id
         in: path
@@ -53768,6 +53786,7 @@ paths:
                       - object
                       - array
                       - 'null'
+                      items: {}
                   diff:
                     type: array
                     items:
@@ -53780,6 +53799,7 @@ paths:
                         - object
                         - array
                         - 'null'
+                        items: {}
                   revert_patch:
                     type:
                     - object
@@ -53792,6 +53812,7 @@ paths:
                       - object
                       - array
                       - 'null'
+                      items: {}
                   base_version:
                     type: integer
                   row_version:
@@ -53955,6 +53976,7 @@ paths:
                       - object
                       - array
                       - 'null'
+                      items: {}
                   diff:
                     type: array
                     items:
@@ -53967,6 +53989,7 @@ paths:
                         - object
                         - array
                         - 'null'
+                        items: {}
                   revert_patch:
                     type:
                     - object
@@ -53979,6 +54002,7 @@ paths:
                       - object
                       - array
                       - 'null'
+                      items: {}
                   base_version:
                     type: integer
                   row_version:
@@ -54208,6 +54232,7 @@ paths:
                       - object
                       - array
                       - 'null'
+                      items: {}
                   holders:
                     type: object
                     additionalProperties:
@@ -54218,6 +54243,7 @@ paths:
                       - object
                       - array
                       - 'null'
+                      items: {}
                   verdict:
                     type:
                     - object
@@ -54230,6 +54256,7 @@ paths:
                       - object
                       - array
                       - 'null'
+                      items: {}
                 required:
                 - matrix
                 - holders
@@ -55195,6 +55222,7 @@ paths:
       - settings
       operationId: pmoRiskAppetiteSettings
       summary: Risk appetite settings
+      description: "The stored risk appetite and reserve settings with their version; reading needs admin.settings view."
       x-db-path: pmo_risk_appetite_settings_state
       responses:
         '200':
@@ -55262,6 +55290,7 @@ paths:
       - settings
       operationId: pmoRiskAppetiteSettingsSave
       summary: Save risk appetite settings (audited)
+      description: "Save the risk appetite and reserve settings; admin.settings edit, a reason and the If-Match version are required, audited in the database door."
       x-db-path: admin_set_pmo_risk_appetite_settings
       requestBody:
         required: true
@@ -55388,6 +55417,7 @@ paths:
       - settings
       operationId: pmoRiskAppetite
       summary: Risk appetite and reserves
+      description: "Risk appetite, reserve and reserve-draw records for callers with risks view regions or admin.settings view."
       x-db-path: pmo_risk_appetite_json
       responses:
         '200':
@@ -55580,6 +55610,7 @@ paths:
       - settings
       operationId: pmoRiskAppetiteSave
       summary: Save appetite, reserve or a reserve draw (audited)
+      description: "Save one appetite, reserve or reserve-draw record; admin.settings edit and a reason are required, audited in the database door."
       x-db-path: pmo_risk_appetite_save
       parameters:
       - name: kind
@@ -55782,6 +55813,7 @@ paths:
       - settings
       operationId: pmoRiskAppetiteCheck
       summary: Check exposure against appetite and reserve adequacy
+      description: "Check a scope's exposure and critical-risk count against the stored appetite limits and reserve adequacy."
       x-db-path: pmo_risk_appetite_check
       parameters:
       - name: scope_kind
@@ -55863,6 +55895,7 @@ paths:
       - pmo-risk
       operationId: getPmoRiskAggregation
       summary: Portfolio roll-up of the Risks register
+      description: "Portfolio roll-up of the Risks register in the caller's risks view regions, with band counts, exposure, top risks and response totals."
       parameters:
       - name: portfolio_id
         in: query
@@ -55900,6 +55933,7 @@ paths:
       - pmo-risk
       operationId: getPmoRiskExposureTrend
       summary: Weekly exposure trend from snapshots plus the live reading
+      description: "Weekly risk exposure trend from stored snapshots plus the live reading, scoped to the caller's risks view regions."
       parameters:
       - name: portfolio_id
         in: query
@@ -55937,6 +55971,7 @@ paths:
       - pmo-risk
       operationId: capturePmoRiskExposureSnapshot
       summary: Freeze today's exposure as one snapshot row
+      description: "Freeze today's scoped risk exposure as one snapshot row; risks edit regions are required."
       requestBody:
         required: true
         content:
@@ -55962,6 +55997,7 @@ paths:
       - pmo-risk
       operationId: getPmoRiskSettings
       summary: Effective pmo.risk settings plus the PMO type
+      description: "The effective pmo.risk settings (stored values over the catalogue defaults) plus the PMO type; admin.settings view."
       responses:
         '200':
           description: The effective settings.
@@ -55978,6 +56014,7 @@ paths:
       - pmo-risk
       operationId: savePmoRiskSettings
       summary: Save the pmo.risk settings (admin.settings, reason, audited)
+      description: "Save the pmo.risk settings; admin.settings edit, a reason and the If-Match version are required, audited in the database door."
       requestBody:
         required: true
         content:
@@ -56005,6 +56042,7 @@ paths:
       - pmo-risk
       operationId: listPmoRiskResponses
       summary: Responses of one risk, newest first
+      description: "Responses of one risk, newest first, within the caller's risks view regions."
       parameters:
       - name: risk_id
         in: path
@@ -56032,6 +56070,7 @@ paths:
       - pmo-risk
       operationId: createPmoRiskResponse
       summary: Create one response to a risk
+      description: "Create one response to a risk; risks edit regions are required and the database door re-checks visibility."
       parameters:
       - name: risk_id
         in: path
@@ -56072,6 +56111,7 @@ paths:
       - pmo-risk
       operationId: updatePmoRiskResponse
       summary: Update one response (If-Match via row_version in the body)
+      description: "Update one risk response; risks edit regions and the row_version (If-Match) in the body are required."
       parameters:
       - name: response_id
         in: path
@@ -56108,6 +56148,7 @@ paths:
       - pmo
       operationId: getPmoPredictiveSettings
       summary: Predictive and control tower settings (11721)
+      description: "The stored predictive warning, health and control-tower settings with their version; admin.settings view, off by default."
       responses:
         '401':
           $ref: '#/components/responses/Unauthorized'
@@ -56209,6 +56250,7 @@ paths:
       - pmo
       operationId: setPmoPredictiveSettings
       summary: Save predictive settings
+      description: "Save the predictive warning, health and control-tower settings; admin.settings edit, a reason and the If-Match version are required."
       parameters:
       - name: If-Match
         in: header
@@ -56399,8 +56441,11 @@ paths:
                 - version
   /pmo/risks/predictive:
     get:
+      tags:
+      - pmo
       operationId: getPmoPredictive
       summary: Predictive early warning and explainable health
+      description: "Predictive early warning from the scoped exposure trend and explainable portfolio health from live readings only; dashboard view, off by default."
       responses:
         '401':
           $ref: '#/components/responses/Unauthorized'
@@ -56529,6 +56574,7 @@ paths:
       - pmo
       operationId: listPmoControlTower
       summary: Control tower exceptions with SLA state
+      description: "Control-tower exceptions with their SLA state, scoped to the caller's risks view regions; dashboard view, off by default."
       responses:
         '401':
           $ref: '#/components/responses/Unauthorized'
@@ -56666,6 +56712,7 @@ paths:
       - pmo
       operationId: savePmoControlTowerException
       summary: Save a control tower exception
+      description: "Save one control-tower exception; admin.settings edit and a reason are required."
       requestBody:
         required: true
         content:
@@ -56807,6 +56854,7 @@ paths:
       - pmo
       operationId: actPmoControlTowerException
       summary: Acknowledge, escalate or resolve an exception
+      description: "Acknowledge, escalate or resolve one control-tower exception; admin.settings edit and a reason are required, and the stored escalation cap binds."
       requestBody:
         required: true
         content:

@@ -153,7 +153,7 @@ describe("predictive warning, health and control tower (11721)", () => {
   it("reading settings needs admin.settings view, never dashboard alone", async () => {
     const seen: string[] = [];
     const svc = new PmoPredictiveService(
-      { rawDoorResult: async () => { settings: { enabled: false }, version: 0 } } as never,
+      { rawDoorResult: async () => ({ settings: { enabled: false }, version: 0 }) } as never,
       { requireModuleView: async (_a: unknown, module: string) => { seen.push(module); },
         requireAdmin: async () => undefined, regions: async () => null } as never);
     await svc.getSettings({ user: { id: "x" } } as never);
@@ -182,7 +182,7 @@ describe("predictive warning, health and control tower (11721)", () => {
   });
   it("stays off by default", async () => {
     const svc = new PmoPredictiveService(
-      { rawDoorResult: async () => { settings: { enabled: false }, version: 0 } } as never,
+      { rawDoorResult: async () => ({ settings: { enabled: false }, version: 0 }) } as never,
       { requireModuleView: async () => undefined, requireAdmin: async () => undefined, regions: async () => null } as never);
     await expect(svc.tower({ user: { id: "x" } } as never)).rejects.toMatchObject({ status: 404 });
   });
