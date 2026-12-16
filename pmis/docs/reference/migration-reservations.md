@@ -340,4 +340,5 @@ historical exceptions so the gate can run on any tree.
 | 12225 | notification_transport_settings | #3889 |
 | 12226 | pmo_competing_decision_rights | #3916 |
 | 12230 | system_footer | #4024 |
+| 12231 | ai48_tick_lock_wait | #4026 (renumbered from 12226, pmo_competing_decision_rights keeper) |
 | 9799 | rollout_one_plan | #3916 |

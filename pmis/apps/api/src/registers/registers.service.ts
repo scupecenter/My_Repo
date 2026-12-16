@@ -1072,7 +1072,7 @@ export class RegistersService {
         detail: `A critical non-conformance is still open for this site (${blockers.join(', ')}); acceptance stays blocked until its CAPA closure is verified.` });
     }
     if (key === 'corrective_work_orders' && ['submit', 'approve'].includes(action)) {
-      await this.workOrderGuard(key, { data: transRow.data });
+      await this.workOrderGuard(key, { data: row.data });
     }
     await setVia(this.db.tx, body.via);
     const stepOk = Boolean(await this.stepUp.validUntil(auth));
