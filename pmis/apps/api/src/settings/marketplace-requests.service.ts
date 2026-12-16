@@ -10,7 +10,6 @@ import {
   marketplaceReleaseRescanSchema, marketplaceRequestPostSchema, marketplaceWithdrawSchema,
 } from './marketplace-requests.schema';
 import { APP_CONFIG, type AppConfig } from '../config/config';
-import { problems } from '../common/problem';
 import { quarantineSettings, scanBytes, scannerFromConfig, sha256Hex } from '../documents/quarantine';
 import { StorageService, newObjectKey } from '../documents/storage.service';
 
