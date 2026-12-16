@@ -18,7 +18,7 @@
 
 ## 2. من يستخدم النظام
 
-- **موظفو الجيل (Company) فقط** يدخلون النظام عبر Microsoft 365. **المقاولون والموردون وGECOL وHLC لا يدخلون أبداً**؛ الموظفون يُدخلون بياناتهم ويرفعون مستنداتهم نيابة عنهم، وتُظهر كل مهمة الجهة الخارجية المسؤولة (مثل A&T Global) حتى يُنسب التأخير بصورة صحيحة. (owner-answers-2026-11-04.md)
+- **موظفو شام (Company) فقط** يدخلون النظام عبر Microsoft 365. **المقاولون والموردون وGECOL وHLC لا يدخلون أبداً**؛ الموظفون يُدخلون بياناتهم ويرفعون مستنداتهم نيابة عنهم، وتُظهر كل مهمة الجهة الخارجية المسؤولة (مثل A&T Global) حتى يُنسب التأخير بصورة صحيحة. (owner-answers-2026-11-04.md)
 - **الأدوار الرئيسية الستة:** Project Manager، وRF & Design / Acquisition Team Lead، وCW Team Lead، وTE Team Lead، وInventory Supervisor، وProject Support. (owner-answers-2026-11-04.md)
 - **الأدوار الفرعية** (بيانات أولية قابلة للتعديل من الواجهة): RF Engineer وMW Engineer وAcquisition Team تحت RF & Design؛ Power Engineer وGECOL Power Team وHLC Fiber Team وSite Engineers (CW) تحت CW TL؛ Site Engineers (TE) وHOTO Engineer تحت TE TL؛ Project Procurement Team تحت Project Support. *ملاحظة: المصدر يذكر «9 أدوار فرعية» لكن القائمة المكتوبة فيه تحوي 10 أسماء؛ العدد النهائي يُؤكَّد لاحقاً.* (owner-answers-2026-11-04.md)
 - **مشرفو Company الميدانيون (AAT SE)** يشرفون فقط، وخطوات تركيب TE حتى On-Air مسؤولية مورد TE (A&T Global). (owner-answers-2026-11-04.md)
@@ -177,7 +177,7 @@
 - تسجيل تطبيق Entra لدى IT (B1)، والخادم والنطاق وTLS والنسخ الاحتياطي. (HANDOVER.md)
 - تأكيد تواريخ العطل الدينية وعدد أيام العيد. (HANDOVER.md)
 - السجل الحقيقي للموظفين وبيانات الـMaster الحقيقية. (HANDOVER.md)
-- مستندات المراحل 4–10، وأسماء الأشخاص لكل دور، والهوية النهائية. (owner-answers-2026-11-04.md «Still open»)
+- مستندات المراحل 4–10. (owner-answers-2026-11-04.md «Still open»)
 - الأسئلة Q1–Q18 في `docs/spec/open-questions.md` لكلٍّ منها افتراض مقترح قابل للضبط.
 
 ---
@@ -286,7 +286,7 @@ Separate modules, each with its own menu: **Procurement (PR/PO/WO), Contractors,
 - **Local sign-in** (employee ID or phone + Workspace password) is **deferred to a later phase**; the proposed design is kept in ADR 0002 §10, and the staff registry is used now so no rework is needed. (owner-answers-2026-11-04.md)
 - **MFA:** enforced through Entra Conditional Access. The API checks the token's `amr` claim behind an admin toggle that is **off until IT enables MFA**. Step-up re-authentication is required for final approval, role/matrix/group changes, delegation, deletes and admin overrides. One break-glass local admin account (TOTP, internal network only) exists; every use is logged and emailed. (owner-answers-2026-11-04.md)
 - **Per-user MFA exemption (owner request 2026-10-25):** a System Admin (or delegate) can remove Workspace MFA requirement for a registered user, until revoked or until an end date, with a reason and the admin's own step-up. Nobody exempts themselves; it is audited, the user is emailed, and an "MFA exempt" badge shows. **It does not change MFA enforced by Entra**, which IT changes in Entra. (owner-answers-2026-11-04.md)
-- UI language: English by default, Arabic (RTL) as an instant switch; light and dark themes; Cairo font; ERPNext (frappe-ui) colours without the ERPNext logo or name. The final Company brand is **to be confirmed**. (owner-answers-2026-11-04.md)
+- UI language: English by default, Arabic (RTL) as an instant switch; light and dark themes; Cairo font; ERPNext (frappe-ui) colours without the ERPNext logo or name. (owner-answers-2026-11-04.md)
 
 ![Sign-in](../../design/screens/latest/01-login.png)
 ![Approvals, Arabic, dark](../../design/screens/latest/12-approvals-ar-dark.png)
@@ -356,5 +356,5 @@ Every create, rename, edit, deactivate or delete of configuration is a System Ad
 - Entra app registration by IT (B1), plus the server, domain, TLS and backups. (HANDOVER.md)
 - Confirmation of religious holiday dates and the number of Eid days. (HANDOVER.md)
 - The real staff registry and real Master data. (HANDOVER.md)
-- Documents for stages 4–10, real names per role, and the final brand. (owner-answers-2026-11-04.md "Still open")
+- Documents for stages 4–10. (owner-answers-2026-11-04.md "Still open")
 - Questions Q1–Q18 in `docs/spec/open-questions.md`, each with a proposed configurable default.

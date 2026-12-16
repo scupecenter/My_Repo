@@ -20,3 +20,5 @@ Web:
 - `apps/api/test/warranty-dlp-radar-seed.test.ts`
 ## Docs
 - `docs/changelog-fragments/2026-11-30-warranty-dlp-radar.md`
+
+Note (wave5 restack): historical spec note of closed PR #2568, carried as documents only; the files listed above are not added by this carrier.
