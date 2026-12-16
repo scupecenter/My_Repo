@@ -257,6 +257,8 @@ import { DataQualityController } from './data-quality/data-quality.controller';
 import { DataQualityService } from './data-quality/data-quality.service';
 import { EmailIntakeController } from './email-intake/email-intake.controller';
 import { EmailIntakeService } from './email-intake/email-intake.service';
+import { AttachmentIntakeController } from './documents/attachment-intake.controller';
+import { AttachmentIntakeSettingsService } from './documents/attachment-intake-settings.service';
 import { MediaController } from './media/media.controller';
 import { MediaService } from './media/media.service';
 import { MediaGeoController } from './media/geo.controller';
@@ -422,6 +424,7 @@ GuestAccessController,
       MediaGeoController, // 0.15.539 (own line)
       DataQualityController, // 0.15.538
       EmailIntakeController, // C5-7 (10520, own line)
+      AttachmentIntakeController, // file protection item 10 (own line)
       SnapshotWeekdayController, // 0.15.430 (own line)
       DashboardTabActivitiesController, // 0.15.1220 (own line)
       DashboardSiteComplexityController, // 0.15.4682 (own line)
@@ -511,6 +514,7 @@ GuestAccessService,
       GeoService, // 0.15.539 (own line)
       DataQualityService, // 0.15.538
       EmailIntakeService, // C5-7 (10520, own line)
+      AttachmentIntakeSettingsService, // file protection item 10 (own line)
       SnapshotWeekdayService, // 0.15.430 (own line)
       DashboardTabActivitiesService, // 0.15.1220 (own line)
       DashboardSiteComplexityService, // 0.15.4682 (own line)
