@@ -1,7 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { makeUser, startApp, superDb } from './helpers';
+import { makeUser, notificationSettingsLock, releaseNotificationSettingsLock, startApp, superDb } from './helpers';
 import { G } from './reg-helpers';
 import { Actor, actor, plainAdmin } from './wf-helpers';
 
@@ -11,6 +11,7 @@ import { Actor, actor, plainAdmin } from './wf-helpers';
  */
 let app: NestExpressApplication;
 let db: PgClient;
+let settingsLock: PgClient;
 let admin: Actor;
 let a: Actor;
 let b: Actor;
@@ -24,6 +25,10 @@ const setOrg = (v: Record<string, unknown>) =>
   db.query(`INSERT INTO settings (key, value, description, updated_at) VALUES ('notifications.personal', $1::jsonb, 'test', now()) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, [JSON.stringify({ version: 0, ...v })]);
 
 beforeAll(async () => {
+  // Serialise with the other suites that switch/read the shared notification settings (see helpers):
+  // this file turns allow_personal off and rewrites the dedupe window on the shared row, which 403s
+  // a parallel suite's personal PUT and changes its insert gate while it runs.
+  settingsLock = await notificationSettingsLock();
   app = await startApp();
   db = await superDb();
   admin = await plainAdmin(app, db);
@@ -31,12 +36,13 @@ beforeAll(async () => {
   b = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [5], modules: null });
   const r = await db.query(`SELECT value FROM settings WHERE key = 'notifications.personal'`);
   savedOrg = { had: r.rowCount === 1, value: r.rows[0]?.value };
-});
+}, 600_000);   // waiting for the notification-settings lock can outlast the 120 s hook timeout
 afterAll(async () => {
   if (savedOrg.had) await db.query(`UPDATE settings SET value = $1::jsonb WHERE key = 'notifications.personal'`, [JSON.stringify(savedOrg.value)]);
   else await db.query(`DELETE FROM settings WHERE key = 'notifications.personal'`);
   await db.end();
   await app.close();
+  await releaseNotificationSettingsLock(settingsLock);
 });
 
 describe('own type choices', () => {
@@ -175,7 +181,7 @@ describe('data reset and grants', () => {
     const plan = (await db.query(`SELECT tbl, action FROM data_reset_plan() WHERE tbl IN ('notification_user_prefs', 'notification_decisions')`)).rows as { tbl: string; action: string }[];
     expect(plan.map((r) => r.tbl).sort()).toEqual(['notification_decisions', 'notification_user_prefs']);
     for (const t of ['notification_user_prefs', 'notification_decisions']) {
-      expect((await db.query(`SELECT has_table_privilege('pmis_app', $1, 'INSERT') AS w, has_table_privilege('pmis_reset_owner', $1, 'SELECT') AS r`, [t])).rows[0]).toEqual({ w: false, r: true });
+      expect((await db.query(`SELECT has_table_privilege('sham_app', $1, 'INSERT') AS w, has_table_privilege('sham_reset_owner', $1, 'SELECT') AS r`, [t])).rows[0]).toEqual({ w: false, r: true });
     }
     const u = await makeUser(db, { status: 'active' });
     await db.query(`INSERT INTO notification_decisions (user_id, kind, channel, reason, created_at) VALUES ($1, 'task_assigned', 'in_app', 'duplicate', now() - interval '40 days'), ($1, 'task_assigned', 'in_app', 'duplicate', now())`, [u.id]);
