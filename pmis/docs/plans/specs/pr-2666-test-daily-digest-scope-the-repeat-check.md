@@ -18,3 +18,5 @@ Web:
 ## Tests
 ## Docs
 - `docs/changelog-fragments/2026-12-04-page-help-bubble.md`
+
+Note (wave5 restack): this carrier contains documents only; no daily-digest test file is in its diff.
