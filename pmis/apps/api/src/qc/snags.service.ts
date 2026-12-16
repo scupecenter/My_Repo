@@ -27,9 +27,9 @@ import { MatrixAssigneeDto, TaskViewService, accountStatus } from '../documents/
  * snag (D230b), all-members L2 (Q231), the EXIF tolerance setting and pending evidence (Q232), and the link with the Quality register record (Q234).
  * Every write is a SECURITY DEFINER function (qc_*); this service only checks the bytes and reads.
  */
-export const QC_MODULE = 'quality';
+const QC_MODULE = 'quality';
 /** Default of the setting qc.exif_tolerance_hours (Q232); the database reads the setting itself. */
-export const EXIF_TOLERANCE_HOURS_DEFAULT = 24;
+const EXIF_TOLERANCE_HOURS_DEFAULT = 24;
 
 const STATE_OUT: Record<string, string> = { open: 'open', fix_uploaded: 'fix_submitted', in_review: 'in_review', closed: 'closed', cancelled: 'cancelled' };
 const STATE_IN: Record<string, string> = { open: 'open', fix_submitted: 'fix_uploaded', in_review: 'in_review', closed: 'closed', cancelled: 'cancelled' };

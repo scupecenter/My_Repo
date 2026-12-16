@@ -6,9 +6,9 @@ import { createCipheriv, createDecipheriv, createHmac, hkdfSync, randomBytes, ra
  */
 export const TOTP_PERIOD_S = 30;
 export const TOTP_DIGITS = 6;
-export const TOTP_WINDOW = 1;
+const TOTP_WINDOW = 1;
 export const TOTP_ISSUER = 'GSDN Workspace';
-export const RECOVERY_CODE_COUNT = 10;
+const RECOVERY_CODE_COUNT = 10;
 
 const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 
@@ -148,7 +148,7 @@ export function hashRecoveryCode(encKey: Buffer, code: string): string {
 
 // Enrolment codes (ADR 0014 amendment): 8 characters from the same 32-letter alphabet (40 bits), shown as XXXX-XXXX. An admin hands one to
 // a user who has not enrolled yet; without it the password alone cannot put a phone on the account.
-export const ENROL_CODE_LENGTH = 8;
+const ENROL_CODE_LENGTH = 8;
 
 export function generateEnrolCode(): string {
   let c = '';

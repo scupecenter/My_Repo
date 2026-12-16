@@ -25,7 +25,7 @@ const signInCtx = (ip: string | null, userAgent: string | undefined, requestId: 
   ip, userAgent: userAgent ? userAgent.slice(0, UA_MAX) : null, requestId: requestId || null, sessionId: sessionId ?? null, authMethod: 'local', via: 'manual',
 });
 
-export const loginSchema = z.object({ identifier: z.string().min(1).max(254), password: z.string().min(1).max(128) }).strict();
+const loginSchema = z.object({ identifier: z.string().min(1).max(254), password: z.string().min(1).max(128) }).strict();
 const codeFields = {
   code: z.string().trim().max(16).optional(),
   recovery_code: z.string().trim().max(32).optional(),
@@ -33,7 +33,7 @@ const codeFields = {
 const eitherCode = (b: { code?: string; recovery_code?: string }): boolean => (b.code === undefined) !== (b.recovery_code === undefined);
 const eitherMsg = { message: 'Send code or recovery_code, not both.', path: ['code'] };
 /** POST /auth/local/2fa: a TOTP code or one recovery code. */
-export const twoFactorSchema = z.object(codeFields).strict().refine(eitherCode, eitherMsg);
+const twoFactorSchema = z.object(codeFields).strict().refine(eitherCode, eitherMsg);
 const stepUpSchema = z.object({ password: z.string().max(128), ...codeFields }).strict();
 const confirmSchema = z.object({ code: z.string().trim().min(1).max(16) }).strict();
 /** The one-time enrolment code an admin handed over (XXXX-XXXX; spaces and a missing dash are fine). A missing one is a 422 and counts for nothing. */
@@ -51,7 +51,7 @@ const employeeIdSchema = z.object({ employee_id: z.string().regex(/^[0-9]{4}$/) 
 const changePasswordSchema =z.object({ current_password: z.string().max(128), new_password: z.string().max(1024) }).strict();
 
 /** Sign-in rate limits (Q168, progressive per address): the numbers are in Settings > Security > Limits (migration 0563); the defaults are 10 failures over 15 minutes, then a wait that doubles from 2 s up to 60 s, and 5 attempts per account. */
-export const PASSWORD_CHANGE_LIMIT = 10;
+const PASSWORD_CHANGE_LIMIT = 10;
 
 interface LookupRow {
   user_id: string;
@@ -214,13 +214,16 @@ export class AuthService {
     if (ok) {
       const paused = await this.db.client.$transaction(async (tx) => {
         await applyContext(tx, { ...ctx, userId: row.user_id });
-        const b = await tx.$queryRaw<{ b: boolean }[]>`SELECT signin_block_refused() AS b`;
-        return b[0]?.b === true;
+        const b = await tx.$queryRaw<{ b: boolean; t: string }[]>`SELECT signin_block_refused() AS b, client_trial_enforcement(${row.user_id}::uuid) AS t`;
+        return b[0]?.b === true ? 'paused' : b[0]?.t === 'block_signin' ? 'trial' : '';
       });
       if (paused) {
-        await this.syslog.write('warn', 'local_sign_in_paused', { identifier_hmac: masked, ip }, row.user_id, requestId);
-        await this.securityLog.write({ event: 'sign_in_failed', outcome: 'failure', userId: row.user_id, identifier, ctx, detail: { reason: 'sign_in_paused' } });
-        throw problems.forbidden('sign_in_paused', 'Sign-ins are paused for maintenance. A System Admin can still sign in.');
+        const trial = paused === 'trial';
+        await this.syslog.write('warn', trial ? 'local_sign_in_trial_expired' : 'local_sign_in_paused', { identifier_hmac: masked, ip }, row.user_id, requestId);
+        await this.securityLog.write({ event: 'sign_in_failed', outcome: 'failure', userId: row.user_id, identifier, ctx, detail: { reason: trial ? 'trial_expired' : 'sign_in_paused' } });
+        throw trial
+          ? problems.forbidden('trial_expired', 'The trial period has ended. A System Admin can still sign in.')
+          : problems.forbidden('sign_in_paused', 'Sign-ins are paused for maintenance. A System Admin can still sign in.');
       }
     }
 
@@ -369,16 +372,22 @@ export class AuthService {
     return { userId: p.userId };
   }
 
+  /** The two-factor gate: per-IP then per-user rate limit around the pending sign-in, in that order. */
+  private async twoFactorGate(pendingToken: string | undefined, ip: string | null): Promise<string> {
+  const ipWait = await this.limiter.hit(`2fa:ip:${ip ?? 'unknown'}`, loginLimits().perIp);
+  if (ipWait) throw problems.rateLimited(ipWait);
+  const { userId } = await this.pendingOf(pendingToken, 'two_factor');
+  const userWait = await this.limiter.hit(`2fa:user:${userId}`, loginLimits().perIp);
+  if (userWait) throw problems.rateLimited(userWait);
+    return userId;
+  }
+
   /** POST /auth/local/2fa: the code (or one recovery code) after the password. Creates the session; the pending sign-in is single use. */
   async twoFactorSignIn(pendingToken: string | undefined, rawBody: unknown, ip: string | null, userAgent: string | undefined, requestId: string): Promise<{ token: string; body: SessionBody }> {
     const body = parse(twoFactorSchema, rawBody);
     const input = codeInput(body);
     if (!input) throw problems.validation([{ path: '/code', code: 'required' }]);
-    const ipWait = await this.limiter.hit(`2fa:ip:${ip ?? 'unknown'}`, loginLimits().perIp);
-    if (ipWait) throw problems.rateLimited(ipWait);
-    const { userId } = await this.pendingOf(pendingToken, 'two_factor');
-    const userWait = await this.limiter.hit(`2fa:user:${userId}`, loginLimits().perIp);
-    if (userWait) throw problems.rateLimited(userWait);
+    const userId = await this.twoFactorGate(pendingToken, ip);
 
     const out = await this.asUser(userId, async () => {
       const r = await this.twoFactor.check(userId, input);
@@ -405,11 +414,7 @@ export class AuthService {
 
   /** POST /auth/local/2fa/passkey/options: the passkey challenge for the pending two-factor sign-in (empty when the account has none or the feature is off). */
   async passkeySignInOptions(pendingToken: string | undefined, ip: string | null, requestId: string): Promise<{ available: boolean; options: Record<string, unknown> | null }> {
-    const ipWait = await this.limiter.hit(`2fa:ip:${ip ?? 'unknown'}`, loginLimits().perIp);
-    if (ipWait) throw problems.rateLimited(ipWait);
-    const { userId } = await this.pendingOf(pendingToken, 'two_factor');
-    const userWait = await this.limiter.hit(`2fa:user:${userId}`, loginLimits().perIp);
-    if (userWait) throw problems.rateLimited(userWait);
+    const userId = await this.twoFactorGate(pendingToken, ip);
     const options = await this.asUser(userId, () => this.passkeys.signInOptions(userId), signInCtx(ip, undefined, requestId));
     return { available: options !== null, options };
   }
@@ -417,11 +422,7 @@ export class AuthService {
   /** POST /auth/local/2fa/passkey: a passkey instead of the code. Same pending sign-in, same single use, same session as the code path. */
   async passkeySignIn(pendingToken: string | undefined, rawBody: unknown, ip: string | null, userAgent: string | undefined, requestId: string): Promise<{ token: string; body: SessionBody }> {
     const body = parse(passkeySignInBody, rawBody);
-    const ipWait = await this.limiter.hit(`2fa:ip:${ip ?? 'unknown'}`, loginLimits().perIp);
-    if (ipWait) throw problems.rateLimited(ipWait);
-    const { userId } = await this.pendingOf(pendingToken, 'two_factor');
-    const userWait = await this.limiter.hit(`2fa:user:${userId}`, loginLimits().perIp);
-    if (userWait) throw problems.rateLimited(userWait);
+    const userId = await this.twoFactorGate(pendingToken, ip);
     const out = await this.asUser(userId, async () => {
       const r = await this.passkeys.signInVerify(userId, body.response);
       if (r !== 'ok') {

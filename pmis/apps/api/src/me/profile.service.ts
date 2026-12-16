@@ -24,12 +24,12 @@ import { DepartmentRef, UserRef, UsersRepo } from './users.repo';
  * list in 0058 (D156): it is a sign-in identifier and changes through a request an admin approves (POST /me/phone-change). 0130: `ui_brand`, the personal
  * UI design (null = the organization default), refused while the admin does not allow a personal choice.
  */
-export const SELF_EDITABLE = ['display_name', 'locale', 'theme', 'ui_brand', 'ui_prefs'] as const;
+const SELF_EDITABLE = ['display_name', 'locale', 'theme', 'ui_brand', 'ui_prefs'] as const;
 /**
  * Admin-owned fields a client might try to send: refused with 403 field_read_only (email has its own approval flow). Any other unknown
  * key is a plain 422.
  */
-export const ADMIN_OWNED = [
+const ADMIN_OWNED = [
   'email', 'employee_id', 'status', 'team', 'teams', 'region', 'region_id', 'region_ids', 'regions', 'role', 'roles', 'role_ids', 'assignments',
   'department', 'department_id', 'manager', 'manager_id', 'position', 'title', 'groups', 'is_system_admin', 'local_sign_in', 'two_factor',
 ] as const;
@@ -65,12 +65,12 @@ const disableSchema = z.object({ password: z.string().min(1).max(128), ...codeFi
   .refine((b) => (b.code === undefined) !== (b.recovery_code === undefined), { message: 'Send code or recovery_code, not both.', path: ['code'] });
 const confirmSchema = z.object({ code: z.string().trim().min(1).max(16) }).strict();
 
-export const EMAIL_CHANGE_LIMIT = 5;
-export const PHONE_CHANGE_LIMIT = 5;
+const EMAIL_CHANGE_LIMIT = 5;
+const PHONE_CHANGE_LIMIT = 5;
 /** Codes sent again for one user (per rate window). */
-export const EMAIL_VERIFY_RESEND_LIMIT = 3;
-export const EMAIL_VERIFY_LIMIT = 10;
-export const SELF_TWO_FACTOR_LIMIT = 10;
+const EMAIL_VERIFY_RESEND_LIMIT = 3;
+const EMAIL_VERIFY_LIMIT = 10;
+const SELF_TWO_FACTOR_LIMIT = 10;
 
 export interface EmailChangeDto {
   id: string;
@@ -221,7 +221,7 @@ export class ProfileService {
     if (!user) throw problems.unauthenticated();
     const assignments = (await this.repo.assignmentsOf(auth.user.id)).filter((a) => a.is_active_now);
     const roles = [...new Map(assignments.map((a) => [a.role.id, a.role])).values()].sort((a, b) => (a.code < b.code ? -1 : a.code > b.code ? 1 : 0));
-    const teams = [...new Set(assignments.map((a) => a.team).filter((t) => t !== 'none'))].sort();
+    const teams = [...new Set(assignments.map((a) => a.team).filter((t) => t !== 'none'))].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0));
     let regionIds: 'all' | number[] = [];
     if (assignments.some((a) => a.region_ids === 'all')) regionIds = 'all';
     else regionIds = [...new Set(assignments.flatMap((a) => a.region_ids as number[]))].sort((a, b) => a - b);
@@ -271,7 +271,7 @@ export class ProfileService {
   async patch(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<ProfileDto> {
     if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) throw problems.validation([{ path: '/', code: 'type', message: 'Send an object.' }]);
     const keys = Object.keys(raw as Record<string, unknown>);
-    const adminOwned = keys.filter((k) => (ADMIN_OWNED as readonly string[]).includes(k) || k === 'phone').sort();
+    const adminOwned = keys.filter((k) => (ADMIN_OWNED as readonly string[]).includes(k) || k === 'phone').sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0));
     if (adminOwned.length > 0) {
       const errors: FieldError[] = adminOwned.map((k) => ({
         path: `/${k}`, code: 'read_only',
@@ -531,6 +531,17 @@ function statusParam(q: Record<string, unknown>): string | null {
   return raw === 'all' ? null : raw;
 }
 
+/** The one change-requests list page: users edit, status filter, first 200. */
+async function changeListPage<D>(
+  access: AccessService,
+  q: Record<string, unknown>,
+  rows: (status: string | null) => Promise<D[]>,
+): Promise<{ items: D[]; page: { limit: number; next_cursor: null; total: number } }> {
+  await access.requireAdmin('users', 'edit');
+  const items = (await rows(statusParam(q))).slice(0, 200);
+  return { items, page: { limit: 200, next_cursor: null, total: items.length } };
+}
+
 /** GET /email-change-requests and POST /email-change-requests/{id}/decide (System Admin, or a delegate holding users.edit for all regions). */
 @Injectable()
 export class EmailChangesService {
@@ -556,10 +567,8 @@ export class EmailChangesService {
     }));
   }
 
-  async list(q: Record<string, unknown>): Promise<{ items: EmailChangeAdminDto[]; page: { limit: number; next_cursor: null; total: number } }> {
-    await this.access.requireAdmin('users', 'edit');
-    const items = (await this.rows(statusParam(q))).slice(0, 200);
-    return { items, page: { limit: 200, next_cursor: null, total: items.length } };
+  list(q: Record<string, unknown>): Promise<{ items: EmailChangeAdminDto[]; page: { limit: number; next_cursor: null; total: number } }> {
+    return changeListPage(this.access, q, (status) => this.rows(status));
   }
 
   /**
@@ -619,10 +628,8 @@ export class PhoneChangesService {
     }));
   }
 
-  async list(q: Record<string, unknown>): Promise<{ items: PhoneChangeAdminDto[]; page: { limit: number; next_cursor: null; total: number } }> {
-    await this.access.requireAdmin('users', 'edit');
-    const items = (await this.rows(statusParam(q))).slice(0, 200);
-    return { items, page: { limit: 200, next_cursor: null, total: items.length } };
+  list(q: Record<string, unknown>): Promise<{ items: PhoneChangeAdminDto[]; page: { limit: number; next_cursor: null; total: number } }> {
+    return changeListPage(this.access, q, (status) => this.rows(status));
   }
 
   async decide(auth: AuthContext, id: string, raw: unknown): Promise<PhoneChangeAdminDto> {

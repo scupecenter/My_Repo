@@ -100,6 +100,7 @@ export const WHERE_USED: Readonly<Record<string, WhereUsed>> = {
   'data/rollout-plan': { en: 'Rollout Plan / One Plan: versioned network-planning import with preview Diff, governed approval and idempotent generation of each site tasks and WBS nodes. System administrators only.', ar: 'خطة الإطلاق / الخطة الواحدة: استيراد تخطيط شبكة بإصدارات مع معاينة فروق واعتماد محكوم وتوليد مهام كل موقع وعقد هيكل العمل دون تكرار. لمسؤولي النظام فقط.' },
   'data/pmo-baseline': { en: 'Baseline and measurement: the chosen baseline writer with a cut-off date, cost matching and the earned-value gate, financial periods, the unavailable state, the timesheet actuals feed and the shared scenario identity. System administrators only.', ar: 'خط الأساس والقياس: كاتب خط الأساس المختار مع تاريخ القطع، ومطابقة التكاليف وبوابة القيمة المكتسبة، والفترات المالية، وحالة عدم التوفر، وتغذية الساعات الفعلية، والهوية المشتركة للسيناريوهات. لمسؤولي النظام فقط.' },
   'data/engines': { en: 'The switches of the unified engines: import (on/off, paste row cap, inbox alignment), export and print (door on/off, notify on done, retention days) and templates and forms (on/off, render preview, HTML sanitizer). System administrators only. The search, scoring, validation, labels and attachments engines: live status and registered corpora, profiles, schemas, labels and attachment profiles. Each engine is off by default and is turned on in System values; nothing activates by itself. System administrators only.', ar: 'مفاتيح المحركات الموحدة: الاستيراد (تشغيل وإيقاف وحدّ صفوف اللصق ومحاذاة البريد الوارد) والتصدير والطباعة (تشغيل الباب وإيقافه والإشعار عند الانتهاء وأيام الاحتفاظ) والقوالب والنماذج (التشغيل وإيقافه ومعاينة العرض ومعقّم HTML). لمسؤولي النظام فقط. محركات البحث والتقييم والتحقق والتسميات والمرفقات: الحالة الحية والمدونات والملفات والمخططات والتسميات وملفات المرفقات المسجلة. كل محرك معطّل افتراضياً ويُفعَّل من قيم النظام؛ لا شيء يعمل وحده. لمسؤولي النظام فقط.' },
+  'data/sales': { en: 'Sales readiness of this on-prem installation: the installed version and the upgrade journal, the license key, the setup wizard, the backup and restore journal, the sealed audit exports, and the support SLA. System administrators only.', ar: 'جاهزية البيع لهذا التركيب على خوادم العميل: الإصدار المركَّب وسجل الترقيات، ومفتاح الترخيص، ومعالج الإعداد، وسجل النسخ الاحتياطي والاستعادة، والصادرات المختومة لسجل التدقيق، ودعم SLA. لمسؤولي النظام فقط.' },
   'data/features': { en: 'PMO features: programmes, cross-project dependencies, change control, Monte Carlo, optimization, capacity, AI planning, stakeholders, audit packages, roadmap, lessons, benefits rollup, comments, controlled documents and the executive portal. System administrators only.', ar: 'مزايا مكتب إدارة المشاريع: البرامج، والتبعيات بين المشاريع، وضبط التغيير، ومونت كارلو، والتحسين، والسعة، وتخطيط الذكاء الاصطناعي، وأصحاب المصلحة، وحزم التدقيق، وخارطة الطريق، والدروس، وتجميع المنافع، والتعليقات، والوثائق المضبوطة، وبوابة التنفيذيين. لمسؤولي النظام فقط.' },
   'data/file-limits': { en: 'Four numbers that sat in the code: the largest company file, the most items in one media export, the minutes a person counts as online, and the rows the finance controls list. Import limits from the server environment are shown read-only.', ar: 'أربعة أرقام كانت ثابتة في الشيفرة: أكبر ملف للشركة، وأكبر عدد عناصر في تصدير وسائط واحد، ودقائق الاتصال، وعدد صفوف الضوابط المالية. حدود الاستيراد من بيئة الخادم تظهر للقراءة فقط.' },
   'data/scoped': { en: 'The settings lists: system defaults, and the values of one project, one user or one device. A person sees the first value found: user, device, project, global, system. The global list is read only.', ar: 'قوائم الإعدادات: افتراضيات النظام، وقيم مشروع أو مستخدم أو جهاز واحد. يرى الشخص أول قيمة يجدها: المستخدم ثم الجهاز ثم المشروع ثم العام ثم النظام. القائمة العامة للقراءة فقط.' },
@@ -150,6 +151,7 @@ export const WHERE_USED: Readonly<Record<string, WhereUsed>> = {
   'screens/ask': { en: 'The Ask page: whether it is on, the answer tier and the query confirmation step.', ar: 'صفحة اسأل: تشغيلها ومستوى الإجابة وخطوة تأكيد الاستعلام.', to: '/ask' },
   'screens/goals': { en: 'The goals and targets shown in the goals progress card.', ar: 'الأهداف والمستهدفات في بطاقة تقدم الأهداف.' },
   'screens/pm-schedules': { en: 'The preventive maintenance schedules and the tasks they generate.', ar: 'جداول الصيانة الوقائية والمهام التي تولدها.' },
+  'screens/pmo-risk': { en: 'The cross-project risk settings: the exposure trend window, the snapshot weekday, how many top risks the portfolio roll-up lists, and whether closed risks count. System administrators only.', ar: 'إعدادات مخاطر المشاريع المتقاطعة: نافذة اتجاه التعرض، ويوم لقطة الأسبوع، وعدد أعلى المخاطر في ملخص المحفظة، وهل تُحسب المخاطر المغلقة. لمديري النظام فقط.' },
   'screens/motion': { en: 'Animation on every screen. Reduces motion for people who prefer it.', ar: 'الحركة في كل الشاشات. تقليلها لمن يفضل ذلك.' },
   'screens/login': { en: 'The text and notice on the sign-in page.', ar: 'نص وإشعار صفحة تسجيل الدخول.' },
   'screens/interface': { en: 'The initials avatar in the top bar and lists, and the New badges beside features.', ar: 'صورة الأحرف الأولى في الشريط العلوي والقوائم وشارات جديد بجانب الميزات.' },
@@ -178,27 +180,8 @@ export const WHERE_USED: Readonly<Record<string, WhereUsed>> = {
   'access': { en: 'Users, assignments, roles, permission profiles, groups, delegation and the responsibility matrix.', ar: 'المستخدمون والإسنادات والأدوار وملفات الصلاحيات والمجموعات والتفويض ومصفوفة المسؤوليات.' },
   'identity': { en: 'The workspace name, logo and design shown to everyone.', ar: 'اسم مساحة العمل وشعارها وتصميمها الظاهر للجميع.' },
   'connect/mobile': { en: 'The Connect Mobile app for every employee: distribution (APK/AAB and IPA), sign-in and device rules, offline work, GPS attendance, push notifications, the marketplace cards and the release settings. Off by default; nothing changes for anyone while it is off.', ar: 'تطبيق Connect Mobile لكل موظف: التوزيع (APK/AAB وIPA) وقواعد تسجيل الدخول والأجهزة والعمل دون اتصال وحضور GPS وإشعارات الدفع وبطاقات المتجر وإعدادات الإصدار. متوقف افتراضيًا؛ لا يتغير شيء لأي شخص ما دام متوقفًا.', to: '/admin/settings/connect/mobile' },
+  'client-setup/branding': { en: 'The client fingerprint at installation: client name, logo and colours on the sign-in page, in the app, in reports and in emails.', ar: 'بصمة العميل عند التركيب: اسم العميل وشعاره وألوانه في صفحة الدخول وفي التطبيق وفي التقارير وفي الإيميلات.' },
+  'client-setup/trial': { en: 'The trial period: duration, demo data, the banner the trial client sees, and what happens at expiry.', ar: 'الفترة التجريبية: المدة والبيانات التجريبية والشريط الذي يراه العميل التجريبي وما يحدث عند الانتهاء.' },
+  'client-setup/footer': { en: 'The standard system footer: fixed footer notice with the current year, legal and support links, built-in pages, and where it shows.', ar: 'تذييل النظام القياسي: إشعار التذييل الثابت مع السنة الحالية وروابط قانونية ودعم وصفحات مدمجة ومواضع الظهور.' },
 };
 
-/** One generated where-used row of GET /settings/engine/where-used (9640). */
-interface RegistryWhereUsedRow {
-  key: string;
-  group: string;
-  section: string | null;
-  screen: string | null;
-  consumers: { surface: string; route: string | null; en: string | null; ar: string | null }[];
-}
-
-/** Build the section where-used map from the registry-generated rows, overriding the static seed per section. */
-export function whereUsedFromRegistry(rows: readonly RegistryWhereUsedRow[]): Readonly<Record<string, WhereUsed>> {
-  const out: Record<string, WhereUsed> = { ...WHERE_USED };
-  for (const row of rows) {
-    if (!row.section) continue;
-    const en = row.consumers.map((c) => c.en).filter(Boolean).join(' ');
-    const ar = row.consumers.map((c) => c.ar).filter(Boolean).join(' ');
-    if (!en && !ar) continue;
-    const to = row.consumers.find((c) => c.route)?.route ?? undefined;
-    out[row.section] = { en: en || out[row.section]?.en || '', ar: ar || out[row.section]?.ar || '', ...(to ? { to } : {}) };
-  }
-  return out;
-}

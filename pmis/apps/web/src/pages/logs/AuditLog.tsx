@@ -30,7 +30,7 @@ const DEFS: ColDef[] = [
 ];
 
 /** Before and after side by side; a changed key is highlighted and marked for screen readers. */
-export function Diff({ before, after }: { before?: Record<string, unknown> | null; after?: Record<string, unknown> | null }) {
+function Diff({ before, after }: { before?: Record<string, unknown> | null; after?: Record<string, unknown> | null }) {
   const { t } = useTranslation();
   const keys = [...new Set([...Object.keys(before ?? {}), ...Object.keys(after ?? {})])];
   if (!keys.length) return <p className="text-mute" data-testid="diff-empty">{t('logs.no_diff')}</p>;

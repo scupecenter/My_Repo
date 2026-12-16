@@ -8,7 +8,7 @@
  */
 export interface OpsHistoryEvent { at: string; kind: string; record_id?: string; detail?: string }
 export interface ExistingAutomation { id: string; trigger: string; action: string; target?: string }
-export interface OpsStep {
+interface OpsStep {
   step: number; kind: string; detail: string; depends_on: number[];
   approval_required: boolean; high_impact: boolean; idempotency_key: string;
   retry: { max_attempts: number; backoff_seconds: number; safe: boolean };
@@ -63,9 +63,10 @@ export function detectLoops(existing: ExistingAutomation[], proposed: { trigger:
   for (const node of edges.keys()) visit(node);
   return [...new Set(loops)];
 }
+const DEFAULT_OPTS = { requester_id: "requester" };
 export function planOps(
   instruction: string,
-  opts: { requester_id: string; history?: OpsHistoryEvent[]; existing?: ExistingAutomation[]; max_records?: number } = { requester_id: "requester" },
+  opts: { requester_id: string; history?: OpsHistoryEvent[]; existing?: ExistingAutomation[]; max_records?: number } = DEFAULT_OPTS,
 ): OpsPlan {
   const text = instruction.toLowerCase();
   const trigger = TRIGGERS.find(([, words]) => words.some((w) => text.includes(w)))?.[0] ?? "manual";

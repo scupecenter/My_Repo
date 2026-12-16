@@ -3,8 +3,8 @@ import type { ReactNode } from 'react';
 /** Adapted Primer foundation: a banner (Primer flash). Tones read the existing status and
  *  info tokens only, so status meaning and every brand keep working unchanged. A danger
  *  banner is an alert; the others are a status. Dismissing only reports to the caller. */
-export type BannerTone = 'info' | 'success' | 'warning' | 'danger';
-export interface BannerProps {
+type BannerTone = 'info' | 'success' | 'warning' | 'danger';
+interface BannerProps {
   tone?: BannerTone;
   title?: ReactNode;
   children?: ReactNode;
@@ -35,5 +35,3 @@ export function Banner({ tone = 'info', title, children, onDismiss, dismissLabel
   );
 }
 
-/** Primer calls the same surface a flash; one component, two names, no second behaviour. */
-export const Flash = Banner;

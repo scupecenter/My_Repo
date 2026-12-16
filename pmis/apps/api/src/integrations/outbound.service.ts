@@ -75,7 +75,7 @@ function parseIpv6(addr: string): number[] | null {
     const out: number[] = [];
     for (const g of part.split(":")) {
       if (!/^[0-9a-f]{1,4}$/.test(g)) return null;
-      out.push(parseInt(g, 16));
+      out.push(Number.parseInt(g, 16));
     }
     return out;
   };

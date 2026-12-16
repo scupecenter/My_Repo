@@ -13,17 +13,11 @@
 export const PMO_TYPES = ["supportive", "controlling", "directive", "strategic"] as const;
 export type PmoType = (typeof PMO_TYPES)[number];
 
-/** The global settings key that holds the type (the `settings` table, global layer). */
-export const PMO_TYPE_KEY = "pmo.type";
-
-/** The type a fresh system starts in. */
-export const PMO_TYPE_DEFAULT: PmoType = "controlling";
-
 /** Who approves: the project itself, the PMO, the PMO deciding outright, or the portfolio board. */
-export type PmoApprovalRouting = "project" | "pmo_approval" | "pmo_decides" | "portfolio_board";
+type PmoApprovalRouting = "project" | "pmo_approval" | "pmo_decides" | "portfolio_board";
 
 /** Who holds the decision rights for the type. */
-export type PmoDecisionRights = "project" | "pmo" | "portfolio_board";
+type PmoDecisionRights = "project" | "pmo" | "portfolio_board";
 
 export interface PmoGovernance {
   type: PmoType;
@@ -83,21 +77,12 @@ export const PMO_GOVERNANCE: Record<PmoType, PmoGovernance> = {
   },
 };
 
-/** The governance behavior of one type. */
-export function pmoGovernance(type: PmoType): PmoGovernance {
-  return PMO_GOVERNANCE[type];
-}
-
-export function isPmoType(value: unknown): value is PmoType {
-  return typeof value === "string" && (PMO_TYPES as readonly string[]).includes(value);
-}
-
 /** Approver roles in rank order (the financial delegation bands use the same four). */
-export const PMO_APPROVER_ROLES = ["project_manager", "programme_manager", "pmo", "portfolio_board"] as const;
-export type PmoApproverRole = (typeof PMO_APPROVER_ROLES)[number];
+const PMO_APPROVER_ROLES = ["project_manager", "programme_manager", "pmo", "portfolio_board"] as const;
+type PmoApproverRole = (typeof PMO_APPROVER_ROLES)[number];
 
 /** The role a type routes approval to (mirror of pmo_approver_role in migration 9629). */
-export const PMO_APPROVER_ROLE: Record<PmoType, PmoApproverRole> = {
+const PMO_APPROVER_ROLE: Record<PmoType, PmoApproverRole> = {
   supportive: "project_manager",
   controlling: "pmo",
   directive: "pmo",

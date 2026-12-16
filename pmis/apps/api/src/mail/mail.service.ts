@@ -30,7 +30,7 @@ export interface MailMessage {
   dedupKey?: string;
 }
 
-export const MAIL_EVERY_MS = 60_000;
+const MAIL_EVERY_MS = 60_000;
 const BATCH = 20;
 const OUTCOMES = ['queued', 'retrying', 'sending', 'sent', 'dead', 'logged', 'suppressed'] as const;
 
@@ -147,7 +147,12 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
     }
     try {
       // One template/form engine (10900): {{app_url}} and the shared placeholder grammar; unknown placeholders stay as written.
-      const text = renderTemplate(m.body_text, { app_url: this.config.appBaseUrl ?? '' }, { mode: 'text', missing: 'keep' });
+      const rendered = renderTemplate(m.body_text, { app_url: this.config.appBaseUrl ?? '' }, { mode: 'text', missing: 'keep' });
+      // 10860: the client fingerprint (name, short name, footer text, support email, website) closes every
+      // outbound email while branding is on and may show in emails; '' otherwise, so nothing changes.
+      const foot = await this.db.client.$queryRaw<{ f: string }[]>(Prisma.sql`SELECT client_branding_email_footer() AS f`);
+      const footer = foot[0]?.f?.trim() ?? '';
+      const text = footer && !rendered.trimEnd().endsWith(footer) ? `${rendered.trimEnd()}\n\n--\n${footer}\n` : rendered;
       const r = await smtpSend(this.cfg, { to: m.to_address, subject: m.subject, text, kind: m.kind, messageId: `${m.id}@${this.cfg.fromAddress.split('@')[1] ?? 'sham'}` });
       return { outcome: 'sent', error: null, messageId: r.messageId };
     } catch (e) {
@@ -259,7 +264,7 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
   }
 }
 
-export function maskAddress(a: string): string {
+function maskAddress(a: string): string {
   const i = a.indexOf('@');
   return i < 1 ? '***' : `${a[0]}***${a.slice(i)}`;
 }

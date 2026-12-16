@@ -1,10 +1,11 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Button, type ButtonPriority, type ButtonSize } from './Button';
+import { useFloatingPanel } from './useFloatingPanel';
 
 /** Adapted Primer foundation: a popover panel anchored to its trigger. Escape and an
  *  outside press close it and return focus to the trigger; alignment is logical
  *  (inline start/end), so it mirrors in RTL. The panel content is the caller's. */
-export interface PopoverProps {
+interface PopoverProps {
   label: ReactNode;
   title: string;
   children: ReactNode;
@@ -16,16 +17,7 @@ export interface PopoverProps {
 }
 
 export function Popover({ label, title, children, align = 'start', priority = 'secondary', size = 'md', className = '', testid }: PopoverProps) {
-  const [open, setOpen] = useState(false);
-  const root = useRef<HTMLSpanElement>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
-  const uid = useId();
-  useEffect(() => {
-    if (!open) return;
-    const away = (e: MouseEvent) => { if (!root.current?.contains(e.target as Node)) setOpen(false); };
-    document.addEventListener('mousedown', away);
-    return () => document.removeEventListener('mousedown', away);
-  }, [open ]);
+  const { open, setOpen, root, trigger, uid } = useFloatingPanel();
   return (
     <span ref={root} className={['ui-menu-root', className].filter(Boolean).join(' ')}>
       <Button ref={trigger} priority={priority} size={size} data-testid={testid} aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? uid : undefined}

@@ -21,7 +21,7 @@ export interface AiSource {
 }
 
 /** Stamp citation freshness (source version/owner/review date) onto sources by entity kind. */
-export function enrichSources(sources: AiSource[], knowledge: ({ kind: string; source_version: string | null; owner: string | null; review_due: string | null; fresh: boolean } | null)[]): AiSource[] {
+function enrichSources(sources: AiSource[], knowledge: ({ kind: string; source_version: string | null; owner: string | null; review_due: string | null; fresh: boolean } | null)[]): AiSource[] {
   return sources.map((src) => {
     const k = knowledge.find((x) => x && x.kind === src.entity);
     return k ? { ...src, source_version: k.source_version, owner: k.owner, review_due: k.review_due, fresh: k.fresh } : src;
@@ -161,10 +161,12 @@ export class AiFeaturesService {
 
   /** The model's strict JSON, or the plain-text fallback: the question itself as the search text. */
   private parseFilter(text: string, question: string): SiteFilter {
-    const m = text.replace(/```[a-z]*|```/gi, "").match(/\{[\s\S]*\}/);
+    const cleaned = text.replace(/```[a-z]*|```/gi, "");
+    const start = cleaned.indexOf('{'), end = cleaned.lastIndexOf('}');
+    const m = start >= 0 && end > start ? cleaned.slice(start, end + 1) : null;
     if (m) {
       try {
-        const parsed = filterSchema.safeParse(JSON.parse(m[0]));
+        const parsed = filterSchema.safeParse(JSON.parse(m));
         if (parsed.success) return parsed.data;
       } catch {
         // malformed JSON: fall back to the plain text search

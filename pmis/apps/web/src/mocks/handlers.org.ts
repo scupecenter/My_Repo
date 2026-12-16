@@ -98,7 +98,7 @@ const realUrlHash = async (u: string) => [...new Uint8Array(await crypto.subtle.
 const linkPreviewsOf = (x: MockMsg) => {
   if (!lpOn() || x.deleted_at) return [];
   const f = linkPreviewFeaturesState();
-  const urls = [...new Set((x.body.match(/https?:\/\/[^\s<>"']+/g) ?? []).map((u) => u.replace(/[.,!?;:]+$/, '')))];
+  const urls = [...new Set((x.body.match(/https?:\/\/[^\s<>"']+/g) ?? []).map((u) => u.replace(/^[.,!?;:]+$/, '').replace(/([^.,!?;:])[.,!?;:]+$/, '$1')))];
   const hidden = O().linkPreviewHides[x.id] ?? [];
   return urls.filter((u) => {
     let host: string; try { host = new URL(u).hostname; } catch { return false; }
@@ -159,7 +159,7 @@ const meetingDetail = (m: MockMeetingRow, me: string) => ({
 });
 const myMeeting = (id: string, me: string) => O().meetings.find((m) => m.id === id && (m.created_by === me || m.participants.some((p) => p.user_id === me)));
 const msgFeaturesState = () => ({ ...msgFeaturesDefault, ...(O().msgFeatures ?? {}), version: O().msgFeaturesVersion ?? 1, can_edit: isAdmin(), updated_at: O().msgFeaturesUpdated?.at ?? null, updated_by: O().msgFeaturesUpdated?.by ? refOf(O().msgFeaturesUpdated!.by) : null });
-const lastOf = (t: MockThreadRow) => [t.original, ...t.replies].filter((x) => !x.system_kind).reduce((a, b) => (b.created_at >= a.created_at ? b : a));
+const lastOf = (t: MockThreadRow) => [t.original, ...t.replies].filter((x) => !x.system_kind).reduce((a, b) => (b.created_at >= a.created_at ? b : a), t.original);
 function threadBody(t: MockThreadRow, me: string): MessageThread {
   // Original first, replies newest first.
   return { id: t.id, following: (O().threadFollows[me] ?? []).includes(t.id), parent_channel_id: t.parent_channel_id ?? null, root_message_id: t.root_message_id ?? null, kind: t.kind ?? 'direct', archived: !!t.archived, muted: (t.mutedBy ?? []).includes(me), subject: t.subject, participants: memberIdsOf(t).map(refOf), original: msgBody(t.original, t), replies: [...t.replies].reverse().map((x) => msgBody(x, t)), last_read_at: t.read[me] ?? null, pinned_ids: O().messagePins.filter((p) => p.thread_id === t.id && ![t.original, ...t.replies].find((x) => x.id === p.message_id)?.deleted_at).sort((a, b) => b.at.localeCompare(a.at)).map((p) => p.message_id), my_draft: draftOf(t, me), is_external: !!t.is_external } as MessageThread;
@@ -794,7 +794,7 @@ export const orgHandlers = [
     if (!t.is_external) return problem(422, 'validation_failed', 'Not an external channel');
     if (t.started_by !== me && !isAdmin()) return problem(403, 'action_forbidden', 'Not allowed to invite guests');
     const b = (await request.json()) as { email?: string };
-    if (!b.email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(b.email)) return bad('/email', 'invalid');
+    if (!b.email || !/^[^@\s]+@[^@\s.]+(?:\.[^@\s.]+)+$/.test(b.email)) return bad('/email', 'invalid');
     if (O().externalInvites.some((i) => i.channel_id === t.id && i.email === b.email!.toLowerCase() && !i.accepted && !i.revoked)) return problem(409, 'duplicate', 'An open invitation exists');
     const inv = { id: crypto.randomUUID(), channel_id: t.id, email: b.email.toLowerCase(), created_at: now(), accepted: false, revoked: false };
     O().externalInvites.push(inv); save();
@@ -989,7 +989,7 @@ export const orgHandlers = [
     if (found.x.author !== me) return problem(403, 'action_forbidden', 'Only the author hides a card');
     const b = (await request.json()) as { url_hash?: string; hidden?: boolean };
     if (typeof b.url_hash !== 'string' || typeof b.hidden !== 'boolean') return bad('/url_hash', 'required');
-    const urls = (found.x.body.match(/https?:\/\/[^\s<>"']+/g) ?? []).map((u) => u.replace(/[.,!?;:]+$/, ''));
+    const urls = (found.x.body.match(/https?:\/\/[^\s<>"']+/g) ?? []).map((u) => u.replace(/^[.,!?;:]+$/, '').replace(/([^.,!?;:])[.,!?;:]+$/, '$1'));
     let hit: string | undefined;
     for (const u of urls) { if (mockUrlHash(u) === b.url_hash || (await realUrlHash(u)) === b.url_hash) { hit = u; break; } }
     if (!hit) return bad('/url_hash', 'invalid', 'The link is not in this message');

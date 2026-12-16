@@ -1,6 +1,6 @@
 // WBS structures (migration 9921): pure coding, RACI and settings rules shared by the API and the web.
 export interface CodingSettings { separator: string; pad: number; auto_code: boolean; max_depth: number }
-export const DEFAULT_CODING: CodingSettings = { separator: '.', pad: 2, auto_code: false, max_depth: 6 };
+const DEFAULT_CODING: CodingSettings = { separator: '.', pad: 2, auto_code: false, max_depth: 6 };
 
 export function nextWbsCode(parentCode: string | null, childCount: number, coding: CodingSettings = DEFAULT_CODING): string {
   const seg = String(childCount + 1).padStart(Math.max(1, Math.min(4, coding.pad)), '0');
@@ -11,7 +11,7 @@ export function wbsDepth(code: string, coding: CodingSettings = DEFAULT_CODING):
   return code.split(coding.separator).filter(Boolean).length;
 }
 
-export type RaciRole = 'R' | 'A' | 'C' | 'I';
+type RaciRole = 'R' | 'A' | 'C' | 'I';
 export interface RaciEntry { user_id: string; role: RaciRole }
 
 /** Exactly one Accountable, at least one Responsible, no duplicate user+role. */
@@ -29,11 +29,11 @@ export function raciErrors(entries: RaciEntry[]): string[] {
 }
 
 /** The one editable definition of the sequence: workflow steps, phases, gates, milestones and tasks. */
-export interface WorkflowEntry { code: string; name_en: string; name_ar?: string; order: number }
-export const WORKFLOW_LISTS = ['sequence', 'phases', 'gates', 'milestones', 'tasks'] as const;
-export type WorkflowList = (typeof WORKFLOW_LISTS)[number];
-export const STRUCTURE_KINDS = ['obs', 'cbs', 'rbs', 'wps'] as const;
-export type StructureKind = (typeof STRUCTURE_KINDS)[number];
+interface WorkflowEntry { code: string; name_en: string; name_ar?: string; order: number }
+const WORKFLOW_LISTS = ['sequence', 'phases', 'gates', 'milestones', 'tasks'] as const;
+type WorkflowList = (typeof WORKFLOW_LISTS)[number];
+const STRUCTURE_KINDS = ['obs', 'cbs', 'rbs', 'wps'] as const;
+type StructureKind = (typeof STRUCTURE_KINDS)[number];
 
 export interface WbsStructuresSettings {
   enabled: boolean;

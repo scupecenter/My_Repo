@@ -1,3 +1,4 @@
+import { makeSetParams } from "@/lib/searchParams";
 import { Download, FilePlus2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -11,7 +12,7 @@ import { useToast } from '@/components/Toast';
 import { LibraryTabs } from './LibraryTabs';
 import { GenerateDialog, errText } from '@/components/GenerateDialog';
 
-export { GenerateDialog, SitePicker } from '@/components/GenerateDialog';
+export { SitePicker } from '@/components/GenerateDialog';
 
 /** Library > Forms (W5): every approved form, with the document type it produces, its triggering task, numbering and version. */
 export function LibraryForms() {
@@ -28,7 +29,7 @@ export function LibraryForms() {
   const open = all.find((f) => f.id === openId && f.kind === 'html') ?? null;
   const siteParam = sp.get('site');
   const siteCode = sp.get('site_code');
-  const setParam = (kv: Record<string, string>) => setSp((p) => { const n = new URLSearchParams(p); for (const [k, v] of Object.entries(kv)) { if (v) n.set(k, v); else n.delete(k); } return n; }, { replace: true });
+  const setParam = makeSetParams(setSp);
   return (
     <div data-testid="page-library-forms">
       <PageHeader title={t('lib.forms_title')} subtitle={t('lib.forms_sub')} settings="library_forms" context={forms.data?.can_configure ? (

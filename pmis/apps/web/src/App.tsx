@@ -33,6 +33,7 @@ import { PmoDemands } from '@/pages/PmoDemands';
 import { Portfolios } from '@/pages/Portfolios';
 import { PortfolioDetail } from '@/pages/PortfolioDetail';
 import { Dashboard } from '@/pages/Dashboard';
+import { PmoRiskPage } from '@/pages/PmoRisk';
 import { Ask } from '@/pages/Ask';
 import { AiGovernance52 } from '@/pages/AiGovernance52';
 import { AiSearch14 } from '@/pages/AiSearch14';
@@ -126,6 +127,7 @@ import { SettingsRoutes } from '@/pages/settings/Settings';
 import { AiPlcExternal } from '@/pages/AiPlcExternal';
 import { FaviconSync } from '@/components/PublicLogo';
 import { ConnectManifestSync } from '@/components/ConnectManifestSync';
+import { SystemFooterPage } from '@/pages/SystemFooterPage';
 
 /** `/settings/...` is not a route of its own: Settings live under /admin/settings (review item 11), so the short address opens the same page instead of the placeholder. */
 export function SettingsAlias() {
@@ -152,7 +154,7 @@ function Soon() {
 }
 
 /** /login, with the page asked for as ?next= when it is an internal path other than the landing page. */
-export function shareLoginTarget(loc: { pathname: string; search: string; hash: string }): string {
+function shareLoginTarget(loc: { pathname: string; search: string; hash: string }): string {
   const want = safeNext(`${loc.pathname}${loc.search}${loc.hash}`);
   return want && want !== '/' ? `/login?next=${encodeURIComponent(want)}` : '/login';
 }
@@ -239,6 +241,7 @@ function staffRoutes() {
         <Route path="reports/contractors" element={<Navigate to="/companies?tab=ranking" replace />} />
         <Route path="status-updates" element={<StatusUpdates />} />
         <Route path="dashboard" element={<Dashboard />} />
+        <Route path="pmo/risks" element={<PmoRiskPage />} />
         <Route path="ask" element={<Ask />} />
         <Route path="ai/governance" element={<AiGovernance52 />} />
         <Route path="ai/search-knowledge" element={<AiSearch14 />} />
@@ -357,6 +360,7 @@ export function App() {
     <ConnectManifestSync />
     <Routes>
       <Route path="/login" element={<Login />} />
+      <Route path="/legal/:key" element={<SystemFooterPage />} />
       <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/reset-password" element={<ResetPassword />} />
       <Route path="/invite/:token" element={<InviteAccept />} />

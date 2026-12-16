@@ -161,7 +161,7 @@ const toDto = (r: Row): InvitationDto => ({
 });
 
 /** The text of the invitation mail. It carries the link, which is the secret: the mail is stored as sensitive and never reaches a log. */
-export const INVITE_MAIL = {
+const INVITE_MAIL = {
   invite: (name: string, token: string, until: Date) => ({
     kind: "identity.user_invitation",
     subject: "Sham PMIS: you are invited to join",

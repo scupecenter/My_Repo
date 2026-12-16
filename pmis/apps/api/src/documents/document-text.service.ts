@@ -14,8 +14,8 @@ import { extractText } from './text-extract';
 import { OCR_MAX_BYTES, ocrWorkerFactory, pdfPageRenders } from './ocr-extract';
 import { StorageService } from './storage.service';
 
-export const TEXT_INDEX_EVERY_MS = 5 * 60 * 1000;
-export const TEXT_INDEX_BATCH = 20;
+const TEXT_INDEX_EVERY_MS = 5 * 60 * 1000;
+const TEXT_INDEX_BATCH = 20;
 
 interface Pending { file_id: string; storage_key: string; original_name: string; mime_type: string; size_bytes: bigint | number }
 

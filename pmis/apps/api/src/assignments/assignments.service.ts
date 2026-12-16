@@ -79,7 +79,7 @@ interface Scope { allRegions: boolean; regions: number[]; allModules: boolean; m
 interface Held extends Scope { id: string; userId: string; roleId: string; from: Date; to: Date | null }
 
 /** Two scopes overlap when they share at least one region and at least one module ("all" shares everything). */
-export function scopesOverlap(a: Scope, b: Scope): boolean {
+function scopesOverlap(a: Scope, b: Scope): boolean {
   const regions = a.allRegions || b.allRegions || a.regions.some((r) => b.regions.includes(r));
   const modules = a.allModules || b.allModules || a.modules.some((m) => b.modules.includes(m));
   return regions && modules;

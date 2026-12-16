@@ -16,7 +16,7 @@ import { TaskViewService, type UserRefDto } from '../documents/task-view.service
 import { formData, renderForm } from './render';
 import { checkTemplate, sanitizeHtml } from './sanitize';
 
-export const ARCHIVE_SCREEN = 'library-archive';
+const ARCHIVE_SCREEN = 'library-archive';
 const STATUSES = ['due', 'generated', 'signed_uploaded', 'in_review', 'approved', 'rejected', 'superseded'] as const;
 const MAX_LIMIT = 200;
 

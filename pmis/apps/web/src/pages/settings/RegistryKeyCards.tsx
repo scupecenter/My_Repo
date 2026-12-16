@@ -85,7 +85,7 @@ export function RequireMfaCard() {
         const dirty = v !== cur;
         return (
           <>
-            <label className="flex items-start gap-2 text-sm">
+            <label aria-label={t('registryCards.mfa_enable')} className="flex items-start gap-2 text-sm">
               <input type="checkbox" className="mt-1" data-testid="require-mfa-enabled" checked={v} onChange={(e) => setDraft(e.target.checked)} />
               <span><span className="font-semibold">{t('registryCards.mfa_enable')}</span>
                 <span className="block text-xs text-mute">{t('registryCards.mfa_hint')}</span></span>
