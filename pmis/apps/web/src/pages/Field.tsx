@@ -302,6 +302,7 @@ export function Field() {
   if (!cfg.enabled) {
     return (
       <div className="space-y-3" data-testid="page-field">
+      <p><Link className="underline" to="/ai/design48/mobile">Connect Mobile AI</Link></p>
         <PageHeader title={t('field.title')} settings="field_pwa" />
         <p className="card p-4 text-mute" data-testid="field-off">{t('field.off')}</p>
       </div>
