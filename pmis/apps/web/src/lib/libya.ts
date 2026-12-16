@@ -5,7 +5,7 @@
  * [longitude, latitude]. The legacy file does not record where the outline came from; it is a coarse land outline (about 200 points) that is used
  * for orientation only, never for measurement. See the decision for the licence note and the Natural Earth alternative.
  */
-export const LIBYA_RING: [number, number][] = [
+const LIBYA_RING: [number, number][] = [
   [11.566, 33.18], [11.56, 33.144], [11.53, 33.084], [11.52, 32.984], [11.488, 32.892], [11.505, 32.849], [11.489, 32.769], [11.497, 32.703],
   [11.484, 32.655], [11.511, 32.605], [11.562, 32.576], [11.604, 32.522], [11.608, 32.459], [11.554, 32.41], [11.523, 32.401], [11.42, 32.352],
   [11.35, 32.315], [11.167, 32.263], [11.067, 32.22], [10.979, 32.179], [10.859, 32.104], [10.855, 32.082], [10.791, 31.999], [10.756, 31.986],
@@ -44,7 +44,7 @@ export const CITIES: { key: string; lon: number; lat: number }[] = [
 ];
 
 /** Valid coordinates on the map (OV-12): exclusive bounds, the same rule as the API (`has_coordinates`). */
-export const BOUNDS = { latMin: 18, latMax: 34.5, lonMin: 8, lonMax: 26 } as const;
+const BOUNDS = { latMin: 18, latMax: 34.5, lonMin: 8, lonMax: 26 } as const;
 export const validCoords = (lat: number | null | undefined, lon: number | null | undefined): boolean =>
   typeof lat === 'number' && typeof lon === 'number' && lat > BOUNDS.latMin && lat < BOUNDS.latMax && lon > BOUNDS.lonMin && lon < BOUNDS.lonMax;
 
