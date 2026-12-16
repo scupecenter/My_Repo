@@ -3355,10 +3355,10 @@ export const settingsHandlers = [
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
     const p = ver(request, secOpts.version); if (p) return p;
     if (!stepUpValid()) return stepUp();
-    const { reason: _r, malware_retro_scan_now: _retro, ...fields } = b as Record<string, unknown>; void _r; void _retro;
-    if (Object.entries(fields).every(([k, v]) => JSON.stringify((secOpts as Record<string, unknown>)[k]) === JSON.stringify(v)) && !(b as Record<string, unknown>).malware_retro_scan_now) return problem(409, 'invalid_transition', 'These are already the options in force.');
+    const { reason: _r, malware_retro_scan_now: _retro, ...patch } = b as Record<string, unknown>; void _r; void _retro;
+    if (Object.entries(patch).every(([k, v]) => JSON.stringify((secOpts as Record<string, unknown>)[k]) === JSON.stringify(v)) && !(b as Record<string, unknown>).malware_retro_scan_now) return problem(409, 'invalid_transition', 'These are already the options in force.');
     const v = viewer()!;
-    Object.assign(secOpts, fields, { version: secOpts.version + 1, updated_at: new Date().toISOString(),
+    Object.assign(secOpts, patch, { version: secOpts.version + 1, updated_at: new Date().toISOString(),
       updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } });
     const j = secOptsView();
     return HttpResponse.json(j, tag(j.version));

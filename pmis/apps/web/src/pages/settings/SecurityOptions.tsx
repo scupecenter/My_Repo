@@ -37,7 +37,7 @@ export function SecurityOptions() {
   const ro = !cur.can_edit;
   const ar = i18n.language === 'ar';
   const onWord = (b: boolean) => t(b ? 'locks.on' : 'locks.off');
-  const rows: { key: keyof Draft; id: 'scan' | 'csp'; usable: boolean; unusable?: string }[] = [
+  const rows: { key: 'scan' | 'csp'; id: 'scan' | 'csp'; usable: boolean; unusable?: string }[] = [
     { key: 'scan', id: 'scan', usable: cur.malware_scanner_installed, unusable: 'secopt.scan_not_installed' },
     { key: 'csp', id: 'csp', usable: true },
   ];

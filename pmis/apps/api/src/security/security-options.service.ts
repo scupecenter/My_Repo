@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { writeFile } from 'node:fs/promises';
 import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
@@ -8,7 +8,7 @@ import { parseIfMatch } from '../common/etag';
 import { ProblemException } from '../common/problem';
 import { parse } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
-import { DbService } from '../db/db.service';
+import { DbCallService } from '../db/db-call.service';
 import { StorageJobsService } from '../documents/storage-jobs.service';
 
 const putBody = z.object({
@@ -77,7 +77,7 @@ type Row = Omit<SecurityOptionsDto, 'malware_scanner_installed' | 'notices'>;
 export class SecurityOptionsService {
   private readonly log = new Logger('SecurityOptions');
 
-  constructor(private readonly db: DbService, private readonly stepUp: StepUpService, @Inject(APP_CONFIG) private readonly config: AppConfig,
+  constructor(private readonly dbCall: DbCallService, private readonly stepUp: StepUpService, @Inject(APP_CONFIG) private readonly config: AppConfig,
     private readonly storageJobs: StorageJobsService) {}
 
   private dto(r: Row): SecurityOptionsDto {
@@ -89,20 +89,19 @@ export class SecurityOptionsService {
     return { ...r, malware_scanner_installed: this.config.scan.mode === 'clamd', notices };
   }
 
-  private async one(sql: Prisma.Sql): Promise<SecurityOptionsDto> {
-    const rows = await this.db.tx.$queryRaw<{ r: Row }[]>(sql);
-    return this.dto(rows[0]!.r);
+  private async one(auth: AuthContext, sql: Prisma.Sql): Promise<SecurityOptionsDto> {
+    return this.dto(await this.dbCall.call<Row>(auth, sql));
   }
 
-  get(): Promise<SecurityOptionsDto> {
-    return this.one(Prisma.sql`SELECT security_options_state() AS r`);
+  get(auth: AuthContext): Promise<SecurityOptionsDto> {
+    return this.one(auth, Prisma.sql`SELECT security_options_state() AS r`);
   }
 
   async set(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<SecurityOptionsDto> {
     const b = parse(putBody, raw);
     const etag = parseIfMatch(ifMatch);
     await this.stepUp.require(auth);
-    const before = await this.get();
+    const before = await this.get(auth);
     const { reason, ...rest } = b;
     const merged = {
       malware_scan: rest.malware_scan, csp_enforce: rest.csp_enforce,
@@ -120,8 +119,8 @@ export class SecurityOptionsService {
       malware_alerts_enabled: rest.malware_alerts_enabled ?? before.malware_alerts_enabled,
       malware_retro_scan_now: rest.malware_retro_scan_now ?? false,
     };
-    const r = await this.one(Prisma.sql`SELECT admin_set_malware_scan_settings(${JSON.stringify(merged)}::jsonb, ${reason}::text, ${etag}::int) AS r`);
-    if (b.csp_enforce !== before.csp_enforce) await this.applyCsp(b.csp_enforce, before, r);
+    const r = await this.one(auth, Prisma.sql`SELECT admin_set_malware_scan_settings(${JSON.stringify(merged)}::jsonb, ${reason}::text, ${etag}::int) AS r`);
+    if (b.csp_enforce !== before.csp_enforce) await this.applyCsp(auth, b.csp_enforce, before, r);
     return r;
   }
 
@@ -131,7 +130,7 @@ export class SecurityOptionsService {
   async rescanNow(auth: AuthContext, raw: unknown): Promise<{ done: number; infected: number; still_pending: number; failed: number; signature_version: string | null; signature_changed: boolean; marked: number }> {
     parse(rescanBody, raw);
     await this.stepUp.require(auth);
-    const state = await this.get();
+    const state = await this.get(auth);
     if (!state.can_edit) throw new ProblemException(403, 'action_forbidden', { detail: 'Only a System Admin runs the file scan.' });
     if (!state.malware_scanner_installed) {
       throw new ProblemException(503, 'malware_scan_unavailable', { detail: 'The virus scanner is not installed on this server (tools/install/install-clamav.sh).' });
@@ -143,14 +142,14 @@ export class SecurityOptionsService {
   }
 
   /** Flips the served page policy on this server through the state file the sham-pmis-csp.path unit watches. A failed write reverts the setting and answers 503. */
-  private async applyCsp(on: boolean, before: SecurityOptionsDto, after: SecurityOptionsDto): Promise<void> {
+  private async applyCsp(auth: AuthContext, on: boolean, before: SecurityOptionsDto, after: SecurityOptionsDto): Promise<void> {
     const file = this.config.cspStateFile ?? '/etc/sham/csp-mode';
     try {
       await writeFile(file, on ? 'enforce\n' : 'report-only\n', 'utf8');
     } catch (e) {
       this.log.error(`the page policy mode could not be written to ${file}: ${(e as Error).message}`);
       try {
-        await this.one(Prisma.sql`SELECT admin_set_security_options(${before.malware_scan}::boolean, ${before.csp_enforce}::boolean, ${'revert: the page policy switch could not be applied on this server'}::text, ${after.version}::int)`);
+        await this.one(auth, Prisma.sql`SELECT admin_set_security_options(${before.malware_scan}::boolean, ${before.csp_enforce}::boolean, ${'revert: the page policy switch could not be applied on this server'}::text, ${after.version}::int)`);
       } catch (e2) {
         this.log.error(`the revert of the page policy option failed too: ${(e2 as Error).message}`);
       }

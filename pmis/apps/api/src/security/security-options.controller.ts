@@ -11,8 +11,8 @@ export class SecurityOptionsController {
   constructor(private readonly svc: SecurityOptionsService) {}
 
   @Get()
-  async get(@Res({ passthrough: true }) res: Response): Promise<SecurityOptionsDto> {
-    const r = await this.svc.get();
+  async get(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response): Promise<SecurityOptionsDto> {
+    const r = await this.svc.get(auth);
     res.setHeader('ETag', etagHeader(r.version));
     return r;
   }

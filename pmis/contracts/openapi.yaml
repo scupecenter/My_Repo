@@ -25465,26 +25465,6 @@ paths:
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '503': {$ref: '#/components/responses/ServiceUnavailable'}
-  /settings/view-log:
-    get:
-      tags: [settings]
-      operationId: getViewLog
-      summary: The who-viewed log rows (System Admin only) (0.15.899)
-      description: |
-        The recent `record_view` rows (newest first, at most 500), optionally one entity type. Rows exist only for the types the setting records.
-        N-092, read-only part (migration 0899).
-      x-db-path: security_view_log
-      parameters:
-      - { name: entity_type, in: query, required: false, schema: { type: string, enum: [staff, site, audit] } }
-      - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 500, default: 100 } }
-      responses:
-        '200':
-          description: The rows.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/ViewLog'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
   /settings/security-pages-access:
     get:
       tags: [settings]
