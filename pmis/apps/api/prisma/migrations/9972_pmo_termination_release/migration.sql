@@ -211,6 +211,25 @@ BEGIN
   SELECT * INTO d FROM public.pmo_demands WHERE id = p_demand_id;
   IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
   amount := coalesce(nullif(d.funding_amount, 0), d.requested_amount);
+  -- No policy attached to this amount means no block (9676), and it must not
+  -- need a signed-in actor: approval_quorum_evaluate raises 'no signed-in
+  -- actor' before it ever looks for a policy, so a direct/system accept of a
+  -- demand with no policy attached was refused for the wrong reason. The
+  -- band test below is the evaluate policy match for area pmo_demand with a
+  -- null register_key, so the short-circuit can never skip an attached
+  -- policy: with one attached, the evaluation (and its actor requirement)
+  -- still decides, and dropping the actor cannot bypass the gate.
+  IF NOT EXISTS (SELECT 1 FROM public.approval_quorum_policies pol
+                 WHERE pol.is_active AND pol.area = 'pmo_demand'
+                   AND pol.register_key IS NULL
+                   AND (pol.value_min IS NULL OR amount >= pol.value_min)
+                   AND (pol.value_max IS NULL OR amount <= pol.value_max)) THEN
+    RETURN jsonb_build_object('demand_id', p_demand_id, 'may_fund', true,
+      'state', 'no_policy',
+      'evaluation', jsonb_build_object('state', 'no_policy', 'round', 1,
+        'branches', '[]'::jsonb,
+        'enabled', public.advanced_ops_enabled('approval_quorum')));
+  END IF;
   ev := public.approval_quorum_evaluate(jsonb_build_object(
     'area', 'pmo_demand', 'register_key', NULL,
     'subject_type', 'pmo_demand', 'subject_id', p_demand_id::text,
@@ -221,12 +240,140 @@ BEGIN
     'state', state, 'evaluation', ev);
 END $$;
 
+-- The portfolio rollup, late-bound: 9972 sorts after 9796 (the last previous
+-- definition), so this is the definition in force. The 2640/9796 body read
+-- its figures from the dashboard temp tables (_dic/_dwi) built inside the
+-- STABLE rollup by dash_build_items; in the API path those rows never
+-- reached the aggregation, so every project/region progress_pct, planned_pct
+-- and spi came back null and best/worst site were always null, even with
+-- measured execution on the sites (PMO item 8). This body keeps the exact
+-- scope (the _dsite facts the runnable door built for the caller's regions,
+-- membership and the 12085 activation contract), the exact weighting (item
+-- weights inside the activity, activity weights across activities, central
+-- items excluded as before) and the exact answer shape, but computes the
+-- per-site item counts directly from task_instances and the weight set in
+-- force, so the live execution figure cannot be lost between temp tables.
+-- Planned still needs a baseline for every applicable unit of the item.
+CREATE OR REPLACE FUNCTION public.portfolio_rollup(p_ref date DEFAULT NULL) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE ref date := coalesce(p_ref, current_date); ws uuid; out_ jsonb;
+BEGIN
+  ws := public.weight_set_in_force('project_status', ref);
+  WITH s0 AS (
+    SELECT ds.id AS site_id, s.site_code, s.region_id, s.project_id, s.workflow_version_id AS wf
+    FROM _dsite ds JOIN public.sites s ON s.id = ds.id
+    WHERE NOT ds.cancelled
+      AND (s.project_id IS NULL OR public.app_actor_is_system_admin()
+           OR EXISTS (SELECT 1 FROM public.project_members m WHERE m.project_id = s.project_id AND m.user_id = public.app_actor()))
+      AND (s.project_id IS NULL OR EXISTS (SELECT 1 FROM public.projects px
+             WHERE px.id = s.project_id AND px.status = 'active' AND px.is_active))
+  ),
+  wi AS (
+    SELECT a.code AS act, a.weight AS aw, i.code AS item, coalesce(i.weight, 0) AS iw,
+           i.measure_rule ->> 'plan' AS plan, tc AS task_code
+    FROM public.weight_activities a
+    JOIN public.weight_items i ON i.activity_id = a.id
+    CROSS JOIN LATERAL jsonb_array_elements_text(
+      CASE WHEN jsonb_typeof(i.measure_rule) = 'object'
+            AND jsonb_typeof(i.measure_rule -> 'tasks') = 'array'
+           THEN i.measure_rule -> 'tasks' ELSE '[]'::jsonb END) tc
+    WHERE a.weight_set_id = ws
+      AND i.measure_rule ->> 'method' = 'tasks'
+      AND coalesce(i.weight, 0) > 0
+      AND NOT coalesce((i.measure_rule ->> 'central')::boolean, false)
+  ),
+  base AS (
+    SELECT DISTINCT ON (be.site_id, be.milestone_code)
+           be.site_id, be.milestone_code AS code, be.baseline_date AS base
+    FROM public.baseline_entries be
+    JOIN public.baseline_versions bv ON bv.id = be.version_id AND bv.status = 'approved'
+    WHERE be.site_id IN (SELECT site_id FROM s0)
+    ORDER BY be.site_id, be.milestone_code, bv.version DESC
+  ),
+  ic AS (
+    SELECT coalesce(s0.project_id::text, '') AS proj, s0.region_id, s0.site_code,
+           wi.act, wi.item, wi.iw, wi.aw,
+           count(*) FILTER (WHERE t.state NOT IN ('na', 'skipped') AND NOT t.is_na) AS applic,
+           count(*) FILTER (WHERE t.state = 'approved' AND NOT t.is_na
+                              AND coalesce(t.actual_date, t.approved_date, t.updated_at::date) <= ref) AS done,
+           count(*) FILTER (WHERE t.state NOT IN ('na', 'skipped') AND NOT t.is_na
+                              AND b.base IS NOT NULL AND b.base <= ref) AS planned,
+           count(*) FILTER (WHERE t.state NOT IN ('na', 'skipped') AND NOT t.is_na
+                              AND b.base IS NOT NULL) AS plan_known
+    FROM s0
+    JOIN wi ON true
+    JOIN public.task_definitions td ON td.workflow_id = s0.wf AND td.code = wi.task_code
+    JOIN public.task_instances t ON t.site_id = s0.site_id AND t.task_def_id = td.id
+    LEFT JOIN base b ON b.site_id = s0.site_id AND b.code = wi.plan
+    GROUP BY 1, 2, 3, 4, 5, 6, 7
+  ),
+  it AS (
+    SELECT proj, region_id, site_code, act, iw, aw,
+           least(1, done::numeric / applic) AS pct,
+           CASE WHEN plan_known = applic THEN least(1, planned::numeric / applic) END AS ppct
+    FROM ic WHERE applic > 0
+  ),
+  act AS (
+    SELECT proj, region_id, site_code, act, max(aw) AS aw, sum(iw) AS sw,
+           sum(iw * pct) / sum(iw) AS apct,
+           CASE WHEN count(*) FILTER (WHERE ppct IS NULL) = 0 THEN sum(iw * ppct) / sum(iw) END AS pplan
+    FROM it GROUP BY 1, 2, 3, 4
+  ),
+  cp AS (SELECT coalesce(project_id::text, '') AS proj, count(*) AS sites FROM s0 GROUP BY 1),
+  cr AS (SELECT coalesce(project_id::text, '') AS proj, region_id, count(*) AS sites FROM s0 GROUP BY 1, 2),
+  ap AS (
+    SELECT proj, sum(aw * apct) / sum(aw) AS actual,
+           CASE WHEN count(*) FILTER (WHERE pplan IS NULL) = 0 THEN sum(aw * pplan) / sum(aw) END AS planned
+    FROM act GROUP BY proj
+  ),
+  ar AS (
+    SELECT proj, region_id, sum(aw * apct) / sum(aw) AS actual,
+           CASE WHEN count(*) FILTER (WHERE pplan IS NULL) = 0 THEN sum(aw * pplan) / sum(aw) END AS planned
+    FROM act GROUP BY proj, region_id
+  ),
+  tp AS (SELECT cp.proj, cp.sites, ap.actual, ap.planned FROM cp LEFT JOIN ap ON ap.proj = cp.proj),
+  tr AS (SELECT cr.proj, cr.region_id, cr.sites, ar.actual, ar.planned FROM cr LEFT JOIN ar ON ar.proj = cr.proj AND ar.region_id = cr.region_id),
+  ts AS (
+    SELECT proj, site_code, sum(aw * apct) / sum(aw) AS actual
+    FROM act GROUP BY proj, site_code
+  ),
+  bw AS (
+    SELECT DISTINCT ON (proj, kind) proj, kind, site_code, actual
+    FROM (SELECT proj, site_code, actual, 'best' AS kind FROM ts
+          UNION ALL SELECT proj, site_code, actual, 'worst' AS kind FROM ts) x
+    ORDER BY proj, kind, CASE WHEN kind = 'best' THEN -actual ELSE actual END, site_code
+  )
+  SELECT jsonb_build_object('ref_date', ref, 'weight_set_id', ws,
+    'definition_version', public.pmo_metric_definition_version(),
+    'excluded_projects', public.pmo_rollup_excluded_projects(),
+    'projects', coalesce((
+    SELECT jsonb_agg(jsonb_build_object(
+      'project', CASE WHEN tp.proj = '' THEN NULL ELSE jsonb_build_object('id', p.id, 'code', p.code, 'name_en', p.name_en, 'name_ar', p.name_ar) END,
+      'sites', tp.sites,
+      'progress_pct', round(tp.actual * 100, 3),
+      'planned_pct', round(tp.planned * 100, 3),
+      'spi', CASE WHEN tp.planned > 0 THEN round(tp.actual / tp.planned, 3) END,
+      'regions', coalesce((SELECT jsonb_agg(jsonb_build_object(
+                 'region_id', r.id, 'code', r.code, 'name_en', r.name_en, 'name_ar', r.name_ar,
+                 'sites', tr.sites,
+                 'progress_pct', round(tr.actual * 100, 3),
+                 'planned_pct', round(tr.planned * 100, 3),
+                 'spi', CASE WHEN tr.planned > 0 THEN round(tr.actual / tr.planned, 3) END
+               ) ORDER BY r.id) FROM tr JOIN public.regions r ON r.id = tr.region_id WHERE tr.proj = tp.proj), '[]'::jsonb),
+      'best_site', (SELECT jsonb_build_object('site_code', b.site_code, 'progress_pct', round(b.actual * 100, 3)) FROM bw b WHERE b.proj = tp.proj AND b.kind = 'best'),
+      'worst_site', (SELECT jsonb_build_object('site_code', w2.site_code, 'progress_pct', round(w2.actual * 100, 3)) FROM bw w2 WHERE w2.proj = tp.proj AND w2.kind = 'worst')
+    ) ORDER BY p.code NULLS LAST) FROM tp LEFT JOIN public.projects p ON p.id::text = tp.proj
+  ), '[]'::jsonb)) INTO out_;
+  RETURN out_;
+END
+$$;
+
 DO $$
 DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['pmo_termination_release(uuid,text)',
                            'pmo_terminate_project(uuid,text)', 'pmo_termination_rerun(uuid,text)',
-                           'pmo_funding_quorum_check(uuid)'] LOOP
+                           'pmo_funding_quorum_check(uuid)', 'portfolio_rollup(date)'] LOOP
     EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_definer', f);
@@ -235,6 +382,7 @@ BEGIN
     GRANT EXECUTE ON FUNCTION public.pmo_terminate_project(uuid, text) TO pmis_app;
     GRANT EXECUTE ON FUNCTION public.pmo_termination_rerun(uuid, text) TO pmis_app;
     GRANT EXECUTE ON FUNCTION public.pmo_funding_quorum_check(uuid) TO pmis_app;
+    GRANT EXECUTE ON FUNCTION public.portfolio_rollup(date) TO pmis_app;
     REVOKE ALL ON FUNCTION public.pmo_termination_release(uuid, text) FROM pmis_app;
   END IF;
 END $$;
