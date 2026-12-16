@@ -342,5 +342,5 @@ historical exceptions so the gate can run on any tree.
 | 9972 | pmo_termination_release | #4026 |
 | 12231 | ai48_mobile_persisted | #2610 (renumbered from 12046 above main 12226; 12227 contract of 9799 and 12230 in #4024 skipped) |
 | 12232 | perf_ui_persisted | #2610 (renumbered from 12088) |
-| 12233 | ai48_tick_lock_wait | #4026 (renumbered from 12231 after #2610 took 12231/12232 on main; earlier renumbered from 12226, pmo_competing_decision_rights keeper) |
+| 12235 | ai48_tick_lock_wait | #4026 (renumbered 2026-12-16 from 12233, site_sign_logistics keeper in #2506; earlier renumbered from 12231 after #2610 took 12231/12232 on main; earlier renumbered from 12226, pmo_competing_decision_rights keeper) |
 | 9799 | rollout_one_plan | #3916 |
