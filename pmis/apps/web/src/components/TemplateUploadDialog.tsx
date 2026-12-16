@@ -98,7 +98,7 @@ export function TemplateUploadDialog({ open, onClose, templateId, templateName, 
                 <fieldset className="space-y-1 text-sm" data-testid="template-upload-mode">
                   <legend className="font-semibold">{t('tpl.mode')}</legend>
                   {(['submit', 'draft'] as const).map((m) => (
-                    <label key={m} className="flex items-start gap-2">
+                    <label key={m} aria-label={t(`tpl.mode_${m}`)} className="flex items-start gap-2">
                       <input type="radio" name="tpl-mode" value={m} data-testid={`template-upload-mode-${m}`} checked={mode === m} onChange={() => setMode(m)} />
                       <span><span className="font-semibold">{t(`tpl.mode_${m}`)}</span><span className="block text-mute">{t(`tpl.mode_${m}_hint`)}</span></span>
                     </label>
