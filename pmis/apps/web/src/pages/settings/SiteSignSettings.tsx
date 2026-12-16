@@ -5,6 +5,7 @@ import { useSaveSiteSignSetting, useSiteSignSetting, type SiteSignConfig } from 
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { UnsavedGuard } from '@/lib/unsavedGuard';
 
 const SWITCHES = ['enabled', 'require_signature', 'require_photo', 'require_gps', 'allow_partial', 'allow_over_receipt', 'notify_discrepancy', 'notify_outside_geofence', 'packaging_required', 'boq_check', 'auto_claim', 'notify_claim'] as const;
 
@@ -39,6 +40,8 @@ export function SiteSignSettings() {
       <label className="block text-sm font-semibold">{t('siteSign.set_claim_due_days')}
         <input type="number" min={1} max={90} step={1} className="input mt-1 w-40 font-normal" data-testid="site-sign-set-claim-days"
           value={val('claim_due_days')} onChange={(e) => setDraft({ ...draft, claim_due_days: Number(e.target.value) })} /></label>
+      <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('siteSign.settings_title')}
+        onSave={(reason) => new Promise<boolean>((res) => save.mutate({ version: cur.version, reason, ...draft }, { onSuccess: () => { setDraft({}); res(true); }, onError: () => res(false) }))} />
       <button className="btn btn-accent" data-testid="site-sign-settings-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="site-sign-settings-dialog" title={t('siteSign.settings_title')} busy={save.isPending}

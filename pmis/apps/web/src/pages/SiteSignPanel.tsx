@@ -7,6 +7,7 @@ import {
 } from '@/api/siteSign';
 import { errText } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
+import { Table } from '@/components/ui/Table';
 
 async function sha256(text: string): Promise<string> {
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
@@ -147,7 +148,7 @@ export function SiteSignPanel() {
               <label className="btn cursor-pointer">{t('siteSign.photos', { count: photos.length })}
                 <input type="file" accept="image/*" capture="environment" multiple className="hidden" data-testid="site-sign-photos" onChange={(e) => void addPhotos(e.target.files)} /></label>
             </div>
-            <div className="overflow-x-auto"><table className="w-full text-sm">
+            <div className="overflow-x-auto"><Table className="w-full text-sm">
               <thead><tr className="border-b border-line bg-card2 text-mute">
                 {[t('wh.code'), t('siteSign.expected'), t('siteSign.boq'), t('siteSign.received'), t('siteSign.damaged')].map((h) => <th key={h} className="px-3 py-2 text-start font-semibold">{h}</th>)}
               </tr></thead>
@@ -159,7 +160,7 @@ export function SiteSignPanel() {
                   <td className="px-3 py-2"><input type="number" min={0} step="any" className="input w-28" aria-label={t('siteSign.received')} value={qty[l.item_id] ?? ''} onChange={(e) => setQty({ ...qty, [l.item_id]: e.target.value })} /></td>
                   <td className="px-3 py-2"><input type="number" min={0} step="any" className="input w-28" aria-label={t('siteSign.damaged')} value={dmg[l.item_id] ?? ''} onChange={(e) => setDmg({ ...dmg, [l.item_id]: e.target.value })} /></td>
                 </tr>))}
-              </tbody></table></div>
+              </tbody></Table></div>
             <div className="grid gap-2 sm:grid-cols-3">
               {(['signer_name', 'signer_role', 'contract_ref', 'project_ref', 'work_order_ref', 'shipment_ref', 'task_ref', 'vehicle', 'driver'] as const).map((k) => (
                 <label key={k} className="text-sm font-semibold">{t(`siteSign.${k}`)}
@@ -190,7 +191,7 @@ export function SiteSignPanel() {
           {['signed', 'partial', 'discrepancy'].map((s) => <option key={s} value={s}>{t(`siteSign.st_${s}`)}</option>)}
         </select>
       </div>
-      <div className="card overflow-x-auto"><table className="w-full text-sm">
+      <div className="card overflow-x-auto"><Table className="w-full text-sm">
         <thead><tr className="border-b border-line bg-card2 text-mute">
           {['pod', 'dn', 'site', 'status', 'signer', 'geo', 'when'].map((c) => <th key={c} className="px-3 py-2 text-start font-semibold">{t(`siteSign.col_${c}`)}</th>)}
         </tr></thead>
@@ -205,11 +206,11 @@ export function SiteSignPanel() {
               <td className="px-3 py-2"><button type="button" className="btn" data-testid={`site-sign-raise-claim-${r.pod_no}`} onClick={() => { void postSiteSignClaim({ receipt_id: r.id, description: t('siteSign.claim_manual'), client_op_id: newClientOpId() }).then(() => claims.refetch()).catch((e: unknown) => setErr(errText(e, t))); }}>{t('siteSign.claim_raise')}</button></td>
             </tr>
           ))}
-        </tbody></table>
+        </tbody></Table>
         {list.isSuccess && !list.data?.items.length && <p className="p-6 text-center text-mute" data-testid="site-sign-empty">{t('siteSign.empty')}</p>}
       </div>
       {(claims.data?.items.length ?? 0) > 0 && (
-        <div className="card mt-3 overflow-x-auto" data-testid="site-sign-claims"><table className="w-full text-sm">
+        <div className="card mt-3 overflow-x-auto" data-testid="site-sign-claims"><Table className="w-full text-sm">
           <thead><tr className="border-b border-line bg-card2 text-mute">
             {[t('siteSign.claim'), t('siteSign.col_pod'), t('siteSign.col_site'), t('siteSign.claim_kind'), t('siteSign.claim_qty'), t('wh.status')].map((h) => <th key={h} className="px-3 py-2 text-start font-semibold">{h}</th>)}
           </tr></thead>
@@ -220,7 +221,7 @@ export function SiteSignPanel() {
               <td className="px-3 py-2">{c.qty_claimed}</td><td className="px-3 py-2">{t(`siteSign.claim_st_${c.status}`)}</td>
               <td className="px-3 py-2">{c.status === 'open' && <button type="button" className="btn" data-testid={`site-sign-claim-ack-${c.claim_no}`} onClick={() => { void postSiteSignClaimStatus(c.id, { status: 'acknowledged' }).then(() => claims.refetch()).catch((e: unknown) => setErr(errText(e, t))); }}>{t('siteSign.claim_ack')}</button>}
               {(c.status === 'open' || c.status === 'acknowledged') && <button type="button" className="btn" data-testid={`site-sign-claim-resolve-${c.claim_no}`} onClick={() => { void postSiteSignClaimStatus(c.id, { status: 'resolved' }).then(() => claims.refetch()).catch((e: unknown) => setErr(errText(e, t))); }}>{t('siteSign.claim_resolve')}</button>}</td>
-            </tr>))}</tbody></table></div>
+            </tr>))}</tbody></Table></div>
       )}
     </div>
   );

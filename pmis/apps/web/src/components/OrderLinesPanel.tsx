@@ -7,6 +7,7 @@ import { QueryFallback } from '@/components/States';
 import { Tip } from '@/components/Tip';
 import { useToast } from '@/components/Toast';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { Table } from '@/components/ui/Table';
 
 const MAX_LINES = 40;
 
@@ -39,7 +40,7 @@ export function OrderLinesPanel({ entityId }: { entityId: string }) {
       </div>
       {st.lines.length === 0 && !draft && <p className="text-sm text-mute" data-testid="order-lines-empty">{t('poLines.empty')}</p>}
       {rows.length > 0 && (
-        <table className="w-full text-sm" data-testid="order-lines-table">
+        <Table className="w-full text-sm" data-testid="order-lines-table">
           <thead><tr className="text-start text-xs text-mute">
             <th className="p-1 text-start">{t('poLines.item')}</th>
             {editable && <th className="p-1 text-start">{t('poLines.name')}</th>}
@@ -77,7 +78,7 @@ export function OrderLinesPanel({ entityId }: { entityId: string }) {
               );
             })}
           </tbody>
-        </table>
+        </Table>
       )}
       {editable && (
         <div className="flex items-center gap-2">

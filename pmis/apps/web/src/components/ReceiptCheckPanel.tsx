@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { TriangleAlert } from 'lucide-react';
 import { useOrderLineStatus, usePoReceiptCheckSwitch } from '@/api/poReceipt';
 import { QueryFallback } from '@/components/States';
+import { Table } from '@/components/ui/Table';
 
 /**
  * WH-2 (migration 1484, contract 0.15.1484): the receipt side of the receipt-vs-order check. Shown in the Warehouse document form while the
@@ -29,7 +30,7 @@ export function ReceiptCheckPanel({ orderId }: { orderId: string }) {
       </div>
       {st.lines.length === 0 && <p className="text-sm text-mute" data-testid="receipt-check-empty">{t('poRcpt.no_lines')}</p>}
       {st.lines.length > 0 && (
-        <table className="w-full text-sm" data-testid="receipt-check-table">
+        <Table className="w-full text-sm" data-testid="receipt-check-table">
           <thead><tr className="text-start text-xs text-mute">
             <th className="p-1 text-start">{t('poLines.item')}</th>
             <th className="p-1 text-start">{t('poLines.name')}</th>
@@ -52,7 +53,7 @@ export function ReceiptCheckPanel({ orderId }: { orderId: string }) {
               </tr>
             ))}
           </tbody>
-        </table>
+        </Table>
       )}
       {full && (
         <p role="alert" className="flex items-center gap-2 rounded-md bg-lateBg p-3 text-sm text-lateInk" data-testid="receipt-check-warn">

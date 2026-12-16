@@ -4267,12 +4267,12 @@ export const settingsHandlers = [
     const g = needAdmin(); if (g) return g;
     if (!stepUpValid()) return stepUp();
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
-    const p = ver(request, PC.version); if (p) return p;
+    const p = ver(request, PRC.version); if (p) return p;
     const b = await body<{ reason?: string; enabled?: boolean }>(request);
     const r = reasonErr(b.reason); if (r) return r;
     if (typeof b.enabled !== 'boolean') return fields({ path: '/enabled', code: 'required' });
-    Object.assign(PC, { enabled: b.enabled, version: PC.version + 1 });
-    return HttpResponse.json(pcJson(), tag(PC.version));
+    Object.assign(PRC, { enabled: b.enabled, version: PRC.version + 1 });
+    return HttpResponse.json(pcJson(), tag(PRC.version));
   }),
 
   // ------------------------------------------------------------------ freeze
