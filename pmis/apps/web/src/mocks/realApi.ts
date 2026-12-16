@@ -871,6 +871,15 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/settings/marketplace/releases'],
   ['put', '/settings/marketplace/releases/:id/enabled'],
   // Contract 0.15.41 (migration 0130; apps/api: settings): the organization default UI design (Settings, Identity & themes).
+  ['get', '/settings/client-setup'],
+  ['put', '/settings/client-setup/branding'],
+  ['put', '/settings/client-setup/trial'],
+  ['get', '/settings/client-setup/trial/status'],
+  ['get', '/ui/public/client-branding'],
+  // Contract 0.15.12230 (migration 12230; apps/api: settings): the standard system footer.
+  ['get', '/settings/client-setup/footer'],
+  ['put', '/settings/client-setup/footer'],
+  ['get', '/ui/public/system-footer'],
   ['get', '/settings/identity'],
   ['put', '/settings/identity'],
   // Contract 0.15.1496 (migration 1496; apps/api: field-forms): field forms (kinds, fill, list, signature).

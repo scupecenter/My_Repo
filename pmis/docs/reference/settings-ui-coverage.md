@@ -33,7 +33,7 @@ Every Settings page that registers the unsaved-changes guard. Enforced by
 `pages/settings/settingsGuardInventory.test.ts`: the test fails if a page registers or
 unregisters without updating this table.
 
-### Registered with onSave (104)
+### Registered with onSave (106)
 
 AlertSettings.tsx, ApiTokens.tsx, ArchiveSettings.tsx, BiFeed.tsx, Calendar.tsx,
 CapacitySettings.tsx, CommentThreadsSettings.tsx, ContractorPerfThresholds.tsx, ContractorRules.tsx,
@@ -49,7 +49,7 @@ SecurityLocks.tsx, SecurityPages.tsx, SigninBlock.tsx, SlaE2eBounds.tsx,
 SlaRules.tsx, StaffVisibility.tsx, SupportAccess.tsx,
 SystemValues.tsx, TaskSourceRules.tsx, TeamScopeMatch.tsx, TrainingMode.tsx,
 ViewLog.tsx, WarrantyDefaultMonths.tsx, WeatherSettings.tsx, WikiPagesSettings.tsx,
-AiSettings.tsx, ApprovalLimits.tsx, CompanyScoreSettings.tsx, ConnectMobileSettings.tsx, DataHubSettings.tsx, DuplicateRows.tsx, FieldPwaSettings.tsx, FinanceHubSettings.tsx, MapSettings.tsx, MaskedFields.tsx, MultiProjectSettings.tsx, PmoAdvancedSettings.tsx, PmoAllocationSettings.tsx, PmoExportSettings.tsx, PmoIntegrationSettings.tsx, PmoMetricsSettings.tsx, PmoReportsSettings.tsx, PmoRiskSettings.tsx, PmoType.tsx, PortfolioSettings.tsx, RegistryKeyCards.tsx, Retention.tsx, StructurePolicyCard.tsx, ChannelsSettings.tsx, ConnectAdvancedSettings.tsx, ConnectAskSettings.tsx, ConnectChannelThreadsSettings.tsx, ConnectDraftsSettings.tsx, ConnectExternalSettings.tsx, ConnectLinkPreviewsSettings.tsx, ConnectPinsSettings.tsx, ConnectPresenceSettings.tsx, ConnectSearchSettings.tsx, MeetingsSettings.tsx, MessagingSettings.tsx, ReactionsSettings.tsx, StageGatesSettings.tsx, AskSettings.tsx, ReportCalendarPanel.tsx, PmoBenefitsSettings.tsx, MilestoneWeightSuggestionSettings.tsx, CompanyCodeList.tsx, DashSwitchSettings.tsx,
+AiSettings.tsx, ApprovalLimits.tsx, CompanyScoreSettings.tsx, ConnectMobileSettings.tsx, DataHubSettings.tsx, DuplicateRows.tsx, FieldPwaSettings.tsx, FinanceHubSettings.tsx, MapSettings.tsx, MaskedFields.tsx, MultiProjectSettings.tsx, PmoAdvancedSettings.tsx, PmoAllocationSettings.tsx, PmoExportSettings.tsx, PmoIntegrationSettings.tsx, PmoMetricsSettings.tsx, PmoReportsSettings.tsx, PmoRiskSettings.tsx, PmoType.tsx, PortfolioSettings.tsx, RegistryKeyCards.tsx, Retention.tsx, StructurePolicyCard.tsx, ChannelsSettings.tsx, ConnectAdvancedSettings.tsx, ConnectAskSettings.tsx, ConnectChannelThreadsSettings.tsx, ConnectDraftsSettings.tsx, ConnectExternalSettings.tsx, ConnectLinkPreviewsSettings.tsx, ConnectPinsSettings.tsx, ConnectPresenceSettings.tsx, ConnectSearchSettings.tsx, MeetingsSettings.tsx, MessagingSettings.tsx, ReactionsSettings.tsx, StageGatesSettings.tsx, AskSettings.tsx, ReportCalendarPanel.tsx, PmoBenefitsSettings.tsx, ClientSetup.tsx, MilestoneWeightSuggestionSettings.tsx, CompanyCodeList.tsx, DashSwitchSettings.tsx,
 RagSettingsShell.tsx, VersionedSelectSetting.tsx (shared shells registering the guard
 for the pages that use them).
 
@@ -91,7 +91,7 @@ Label undo: ticking or unticking a label in `LabelPicker` toasts what happened w
 ## S2-4 — layout, save bar, PMO group
 
 - The Settings home page (welcome, goals, stars, attention, recent) is the index route; "All settings" stays at `/admin/settings/all`.
-- Groups: core (workflow, sla, registers, documents), experience (screens, alerts, mail, connect), administration (data, access, identity, security, ai), pmo (the pmo tab: overview, export, allocation, reports, advanced).
+- Groups: core (workflow, sla, registers, documents), experience (screens, alerts, mail, connect), administration (client-setup, data, access, identity, security, ai), pmo (the pmo tab: overview, export, allocation, reports, advanced).
 - The save bar (`SettingsSaveBar`) lists every dirty Settings page and saves through each page's own `onSave`. The two dirty-only pages above (ExpiryRadar, WarehouseLots) are shown as "cannot be saved from here". The Security tab keeps its own controls and never gets the bar.
 - Every Settings page's Save button carries `data-sui-save`, hidden while the save bar is on screen (CSS rule in `styles/settingsUi.css`).
 - The star toggle (`settings-star`) on every section stores the starred sections in the person's server draft `form.viewpref.settings-stars` (max 12).

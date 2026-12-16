@@ -7,17 +7,18 @@ import { PasswordResetService } from '../src/auth/password-reset.service';
 import { API, Api, makeAdmin, makeUser, startApp, superDbFor } from './helpers';
 import { RESET_MIN_MS } from '../src/auth/password-reset.service';
 
+/**
+ * Runs on its own database (TEST_DATABASE_URL_PWRESET): the per-IP limits live in rate_limit_events, and the
+ * rl_reset door parallel suites call on the shared database wipes those windows mid-assertion, so the exact
+ * limit would never answer 429. On its own database the limits are asserted exactly, attempt by attempt.
+ */
 let app: NestExpressApplication;
 let db: Pg;
 let ipSeq = 100;
 
-// Own database (TEST_DATABASE_URL_PWRST, see global-setup): this suite asserts the exact
-// per-IP limits, and on the shared database a parallel suite's rl_reset() deletes every
-// rate_limit_events row mid-loop, so the count never reaches the limit (the confirm 429
-// red on #2610). Same isolation as rate-limiter-db.
 beforeAll(async () => {
-  app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_PWRST as string });
-  db = await superDbFor('PWRST');
+  app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_PWRESET as string });
+  db = await superDbFor('PWRESET');
 });
 afterAll(async () => {
   await app.close();

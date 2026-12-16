@@ -440,14 +440,6 @@ async function setupInner(): Promise<() => Promise<void>> {
   process.env.TEST_SUPER_URL_AUDRET = audretDb.superUrl;
   process.env.TEST_DATABASE_URL_RL = rlDb.appUrl;
   process.env.TEST_SUPER_URL_RL = rlDb.superUrl;
-  // The password-reset database: the suite asserts the exact per-IP limits (10 requests and 20
-  // confirms per hour); on the shared database a parallel suite's rl_reset() deletes every
-  // rate_limit_events row mid-loop, so the count never reaches the limit (the confirm 429 red
-  // on #2610, 2026-12-15). It shares no database.
-  const pwrst = `${dbName}_pwrst`;
-  const pwrstDb = await buildDatabase(adminUrl, pwrst, appPassword);
-  process.env.TEST_DATABASE_URL_PWRST = pwrstDb.appUrl;
-  process.env.TEST_SUPER_URL_PWRST = pwrstDb.superUrl;
   // The AI databases (migrations 1661/1843): the foundation and features suites each rewrite ai.config (and the features
   // suite the masking list) and delete ai_calls; on the shared database they switch each other's features off mid-test,
   // and the session-context suite rotates the context key under their beginAs calls. Each shares no database.
@@ -459,6 +451,21 @@ async function setupInner(): Promise<() => Promise<void>> {
   const aifDb = await buildDatabase(adminUrl, aif, appPassword);
   process.env.TEST_DATABASE_URL_AIF = aifDb.appUrl;
   process.env.TEST_SUPER_URL_AIF = aifDb.superUrl;
+  // The client-setup database (migration 10860): the suite enables an expired trial with block_signin, a global
+  // setting that refuses every non-admin sign-in; on the shared database a parallel suite's test setup meets
+  // 403 trial_expired while that window is open (the site-master-rows red of 2026-12-16). It shares no database.
+  const csetup = `${dbName}_csetup`;
+  const csetupDb = await buildDatabase(adminUrl, csetup, appPassword);
+process.env.TEST_DATABASE_URL_CSETUP = csetupDb.appUrl;
+  process.env.TEST_SUPER_URL_CSETUP = csetupDb.superUrl;
+  // The password-reset database (migration 0162): its per-IP request/confirm limits live in rate_limit_events,
+  // and the rl_reset door other suites call on the shared database is an unfiltered DELETE, so a parallel suite
+  // wipes this suite's windows mid-assertion and the exact limit never answers 429 (the confirm red of
+  // 2026-12-16, the same lesson as the rate-limiter database above). It shares no database.
+  const pwreset = `${dbName}_pwreset`;
+  const pwresetDb = await buildDatabase(adminUrl, pwreset, appPassword);
+process.env.TEST_DATABASE_URL_PWRESET = pwresetDb.appUrl;
+  process.env.TEST_SUPER_URL_PWRESET = pwresetDb.superUrl;
   // The Connect databases: each Connect suite toggles global settings switches (messaging/meetings/channels/search/
   // presence/pins/drafts/external/ask/advanced...). On the shared database they switch each other on/off mid-test
   // (open messaging leaking into the manager-rule suite, pins changing list cursors), so each gets its own clone,
@@ -538,6 +545,8 @@ async function setupInner(): Promise<() => Promise<void>> {
     await a.query(`DROP DATABASE IF EXISTS ${pwrst} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${ai} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${aif} WITH (FORCE)`);
+    await a.query(`DROP DATABASE IF EXISTS ${csetup} WITH (FORCE)`);
+    await a.query(`DROP DATABASE IF EXISTS ${pwreset} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${audret} WITH (FORCE)`);
     for (const name of connectDbs) await a.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
     await a.end();

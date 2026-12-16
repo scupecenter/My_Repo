@@ -136,6 +136,7 @@ const MailDelivery = lazy(() => import('@/pages/logs/MailDelivery').then((m) => 
 const IntegrityRuns = lazy(() => import('@/pages/logs/IntegrityRuns').then((m) => ({ default: m.IntegrityRuns })));
 const SystemLog = lazy(() => import('@/pages/logs/SystemLog').then((m) => ({ default: m.SystemLog })));
 const SettingsRoutes = lazy(() => import('@/pages/settings/Settings').then((m) => ({ default: m.SettingsRoutes })));
+const SystemFooterPage = lazy(() => import('@/pages/SystemFooterPage').then((m) => ({ default: m.SystemFooterPage })));
 
 /** `/settings/...` is not a route of its own: Settings live under /admin/settings (review item 11), so the short address opens the same page instead of the placeholder. */
 export function SettingsAlias() {
@@ -376,6 +377,7 @@ export function App() {
     <RouteErrorBoundary><Suspense fallback={<ScreenSkeleton />}>
     <Routes>
       <Route path="/login" element={<Login />} />
+      <Route path="/legal/:key" element={<SystemFooterPage />} />
       <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/reset-password" element={<ResetPassword />} />
       <Route path="/invite/:token" element={<InviteAccept />} />
