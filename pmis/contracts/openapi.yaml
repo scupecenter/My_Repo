@@ -4,6 +4,7 @@ info:
   version: 0.15.12234
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - R2-15 (2026-12-16): the site health score chip of the Site page (docs/spec/health-chip.md). Additive, no migration, no new permission key. `GET /dashboard/site-health/{site_id}` (`getDashboardSiteHealth`, `dashboard.view` and `sites.view`, the site in a region of both, else 404) answers `SiteHealth`: the score 0 to 100 (null while the site is not scored yet), its band from the existing `dashboard.health_bands` setting, and the four factors (tasks, documents, snags, delay; weights 40, 25, 20, 15, re-scaled over the factors that have a value). The personal switch "Health score chip" (Settings > Screens > Interface > On this device) is stored on the device only.
     - 0.15.12234 (2026-12-15, migration 12234, ISDP-09): AI visual inspection as a human reviewer's assistant only. Feature `visual_inspection` (default off) drafts findings over quality photos with evidence, confidence, checklist diff and sources; a person approves or rejects the draft. No automatic acceptance, sending or deletion (`auto_accepted` always false). `PUT /settings/ai/visual` (scope/model/limits/confidence/retention/cost/external lock/emergency stop/auto-request/maker-checker/escalation; reason, If-Match, step-up, audit), `POST/GET /ai/visual-inspection`, `GET /ai/visual-inspection/stats`, `GET /ai/visual-inspection/{id}`, `POST /ai/visual-inspection/{id}/run`, `POST /ai/visual-inspection/{id}/decision`; region-membership scoped, quality photo/slot/site/task/KCP relations, central notifications, daily expiry/escalation/retention job, forced-RLS door table.
     - 0.15.9735 (2026-12-16, migration 9735): semantic index (embeddings ranking behind the reader gates; the index never answers, it only ranks, every hit re-read as the caller). Feature `semantic_index` default off; `PUT /settings/ai/semantic` per-source doors and chunking knobs, reason/If-Match/step-up/audit; ask gains `semantic: true`. Deploy prerequisite: pgvector on PostgreSQL 16.
     - 0.15.1510 (2026-12-15): KCP and Smart QC control points (ISDP-05, migration 1510, mirror `db/sql/1510_kcp_smart_qc.sql`), on the visit checklists of 0.15.1507 and the existing Quality register. Additive. A `check` field may carry `qc` {kind kcp|smart_qc, severity, on_fail none|snag|ncr|snag_ncr, blocking} and the form `quality` settings; a required control point is answered pass/fail with a mandatory photo (an optional non-critical point may be skipped; sampling and acceptance limits are form settings; measurement limits fail a point; the template version and snapshots are pinned per point), a failed point creates its Snag (configured active snag_type_code/snag_scope, System-raised, executor as finder) and/or its Quality NCR record (configured ncr_stage/ncr_target_days, entry state) at once in the submission transaction, linked from the point (unique links, replay creates nothing twice, an unusable follow-up configuration refuses the submission), approval/rejection/rework is per point by somebody other than the executor (`POST /field-forms/{id}/qc-decision`, Quality approve right), `GET /field-forms/{id}/qc`, `GET /sites/{site_id}/field-forms/qc-report`, `POST /field-forms/{id}/qc-ai-draft` (draft only). `FieldFormSubmit.links` links task/work order/acceptance. `DashboardOpsQuality.qc_points` shows the points live on the dashboard quality card (`field_form_qc_dashboard`, quality view); `NotificationKind` gains `quality_qc_submitted`, `quality_qc_decided`, `quality_qc_followup`. Forms without a qc point are unchanged.
@@ -43219,6 +43220,32 @@ paths:
               schema: {$ref: '#/components/schemas/SiteMap'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /dashboard/site-health/{site_id}:
+    get:
+      tags: [dashboard]
+      operationId: getDashboardSiteHealth
+      summary: The health score of one site, for the chip on the Site page (R2-15)
+      description: |
+        R2-15. One score 0 to 100 for the site, coloured by the health index bands of Settings > Dashboard
+        (`dashboard.health_bands`, green from 85 and amber from 70 by default). The factors are the approved
+        share of the site's counting tasks (weight 40), the approved share of its document slots (25, null when
+        the site has no slot), the closed share of its snags (20, 100 when there is none) and 100 minus the late
+        share of its open tasks (15, 100 when none is open); the weights are re-scaled over the factors that have
+        a value. `score` and `band` are null while the site is not scored yet (no counting task, or none has
+        started). Needs `dashboard.view` (403 `module_forbidden` otherwise) and `sites.view`, and the site must
+        sit in a region of both: an unknown, inactive or out-of-scope site is 404 `not_found`. Not audited (a
+        read, like `GET /dashboard`).
+      parameters:
+      - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The score of the site.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SiteHealth'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /dashboard/activity-calendar:
     get:
       tags: [dashboard]
@@ -82146,6 +82173,29 @@ components:
           description: "0.15.1239: contractor team safety certificates expired or ending within the contractor safety-certificate lead time. Null when the caller cannot view the Contractors register or nothing is due."
           required: [expired, soon, lead_days]
           properties: {expired: {type: integer}, soon: {type: integer}, lead_days: {type: integer}}
+    SiteHealth:
+      type: object
+      description: 'R2-15: the health score of one site (the chip on the Site page).'
+      required: [site_id, score, band, factors, bands, as_of]
+      properties:
+        site_id: {type: string, format: uuid}
+        score: {type: [number, 'null'], description: '0 to 100 with one decimal; null while the site is not scored yet.'}
+        band: {type: [string, 'null'], enum: [green, amber, red, null], description: 'From the dashboard.health_bands setting; null with the score.'}
+        factors:
+          type: object
+          required: [tasks, documents, snags, delay]
+          properties:
+            tasks: {type: [number, 'null'], description: 'Approved share of the counting tasks, weight 40.'}
+            documents: {type: [number, 'null'], description: 'Approved share of the document slots, weight 25; null when the site has no slot.'}
+            snags: {type: [number, 'null'], description: 'Closed share of the snags, weight 20; 100 when there is none.'}
+            delay: {type: [number, 'null'], description: '100 minus the late share of the open tasks, weight 15; 100 when none is open.'}
+        bands:
+          type: object
+          required: [green, amber]
+          properties:
+            green: {type: integer, description: 'The score from which the band is green.'}
+            amber: {type: integer, description: 'The score from which the band is amber; red below.'}
+        as_of: {type: string, format: date-time}
     ActivityCalendar:
       type: object
       description: '0.15.803: the activity heat calendar of the dashboard (item 9).'

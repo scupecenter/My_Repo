@@ -10548,6 +10548,17 @@
     "minRange": "Enter a number from 0.05 to 1.",
     "maxRange": "Enter a number from 1 to 20."
   },
+  "healthChip": {
+    "aria": "Site health score {{score}}, {{band}}",
+    "title": "Site health score {{score}} ({{band}})",
+    "band_green": "Green",
+    "band_amber": "Amber",
+    "band_red": "Red",
+    "factor_tasks": "Tasks",
+    "factor_documents": "Documents",
+    "factor_snags": "Snags",
+    "factor_delay": "Delay"
+  },
   "healthBands": {
     "title": "Health index bands",
     "note": "The score from which the health index is green and the score from which it is amber. Below amber it is red. The change colours the live index from the save on; the stored weekly and month-end snapshots are not rewritten. Own save, reason and audit row.",
@@ -15294,6 +15305,8 @@
     "extra_chart_polish_hint": "A chart fills in once when it first appears. When its numbers refresh, the bars and lines slide to the new values instead of drawing again. Off by default; reduced motion always wins.",
     "extra_totals_row": "Totals row in grids",
     "extra_totals_row_hint": "Shows a totals row (sum, average, count, min or max, your choice per column) at the foot of a register grid with number columns.",
+    "extra_health_chip": "Health score chip",
+    "extra_health_chip_hint": "Shows the site health score beside the site name on the Site page. Clicking it opens the Dashboard.",
     "guard_title": "Unsaved changes",
     "guard_note": "Ask before anything with unsaved input is closed or left: the choices are Save and leave, Discard and leave, or Stay.",
     "guard_enabled": "Ask before leaving unsaved changes",

@@ -233,3 +233,15 @@ export const useOnAirBoard = (enabled = true) =>
     enabled,
     queryFn: () => api.get<OnAirBoard>('/dashboard/on-air-board'),
   });
+
+// ---------------------------------------------------------------- R2-15: the health score of one site (the chip on the Site page)
+export type SiteHealth = S['SiteHealth'];
+/** Read only; needs dashboard.view and sites.view on the server (403/404 hide the chip, so no retry). */
+export const useSiteHealth = (siteId: string, enabled = true) =>
+  useQuery({
+    queryKey: ['dashboard-site-health', siteId],
+    staleTime: 60_000,
+    enabled: enabled && !!siteId,
+    retry: false,
+    queryFn: () => api.get<SiteHealth>(`/dashboard/site-health/${encodeURIComponent(siteId)}`),
+  });
