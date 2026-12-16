@@ -19,8 +19,8 @@ import { SessionService } from './session.service';
 import { inSsoDoor } from './sso-door';
 import { SyslogService } from './syslog.service';
 import { UserStateService } from './user-state.service';
-import { SecurityLogService } from '../logs/security-log.service';
-import { UA_MAX, applyContext } from '../logs/context';
+import { SecurityLogService } from '../common/security-log.service';
+import { UA_MAX, applyContext } from '../common/context';
 
 const reason = z.string().trim().min(3).max(500);
 const httpsUrl = z.string().trim().regex(/^https:\/\/[^/\s]+/, 'An https URL.');
