@@ -22,6 +22,8 @@ import { useWeatherForecast } from '@/api/weather';
 import { WeatherCredit } from '@/components/WeatherBadge';
 import { accessOf, daysOf } from '@/lib/weather';
 import { formatDistance, nearestFirst, type LatLon } from '@/lib/geoDistance';
+import { checkUpload } from '@/lib/uploadPrecheck';
+import { isNative, takePhotoFile } from '@/lib/mobile';
 
 /**
  * Field mode (contract 0.15.340, migration 0411): a narrow screen for site teams with a weak connection. It shows the person's tasks and the snags of a site,
@@ -192,6 +194,10 @@ export function Field() {
   const wxDays = siteId && fc.data ? daysOf(fc.data, siteId) : [];
   async function add(snag: Snag, kind: 'photo' | 'submit', file?: File, inApp = false) {
     if (!store) return;
+    if (kind === 'photo' && file) {
+      const pre = checkUpload(file, { maxMb: cfg.max_photo_mb, formats: ['jpg', 'png', 'webp', 'heic'] });
+      if (!pre.ok) { toast(t('field.too_large', { max: cfg.max_photo_mb })); return; }
+    }
     const pos = file ? await geo() : null;
     const r = await enqueue(store, kind === 'photo'
       ? { kind: 'snag_photo', snagId: snag.id, snagLabel: `${snag.site_code} ${snag.title ?? ''}`.trim(), blob: file, fileName: file?.name, capturedAt: new Date().toISOString(), lat: pos?.lat ?? null, lon: pos?.lon ?? null, inAppCamera: inApp, ...(inApp ? { stamp: stampOf(snag, pos, coords.data?.data[snag.site_id] ?? null, me?.user.display_name ?? '') } : {}) }
@@ -397,8 +403,12 @@ export function Field() {
               {can && <p className="text-xs text-mute" data-testid="field-photo-limits">{t('field.photo_limits', { mb: cfg.max_photo_mb })}</p>}
               {can ? (
                 <div className="flex flex-wrap gap-2">
-                  <label className="btn cursor-pointer" data-testid="field-take"><Camera size={14} aria-hidden />{t('field.take_photo')}
-                    <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void add(s, 'photo', f, true); }} /></label>
+                  {isNative() ? (
+                    <button type="button" className="btn cursor-pointer" data-testid="field-take" onClick={() => { void takePhotoFile().then((r) => { if (r.supported) void add(s, 'photo', r.file, true); }); }}><Camera size={14} aria-hidden />{t('field.take_photo')}</button>
+                  ) : (
+                    <label className="btn cursor-pointer" data-testid="field-take"><Camera size={14} aria-hidden />{t('field.take_photo')}
+                      <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void add(s, 'photo', f, false); }} /></label>
+                  )}
                   <label className="btn cursor-pointer" data-testid="field-gallery"><ImageIcon size={14} aria-hidden />{t('field.from_gallery')}
                     <input type="file" accept="image/*" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void add(s, 'photo', f, false); }} /></label>
                   <button type="button" className="btn btn-accent" data-testid="field-submit" onClick={() => void add(s, 'submit')}><Send size={14} aria-hidden />{t('field.submit_fix')}</button>

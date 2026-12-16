@@ -10,6 +10,8 @@ import { GenerateDialog } from '@/components/GenerateDialog';
 import { downloadDocument, openDocument, suggestSlots, taskTarget, useAddSlot, useSlotUpload, useWithdrawFile, type DocumentSlot, type SlotSuggestion, type SlotTarget } from '@/api/documents';
 import type { TaskDetail } from '@/api/types';
 import { taskErrorMessage } from '@/lib/taskErrors';
+import { checkUpload } from '@/lib/uploadPrecheck';
+import { isNative, takePhotoFile } from '@/lib/mobile';
 import { AnnotatePhoto } from './AnnotatePhoto';
 import { RecordVideo } from './RecordVideo';
 import { LabelPicker } from './LabelPicker';
@@ -42,13 +44,11 @@ export function uploadMessage(t: TFunction<'translation', undefined>, e: unknown
 
 /** The checks the browser can make before sending (the server checks the bytes again): size and the extension against the document's formats. */
 export function precheck(t: TFunction<'translation', undefined>, slot: DocumentSlot, f: File): string | null {
-  const max = (slot.max_size_mb ?? 20) * MB;
-  if (f.size > max) return t('docs.err.too_large', { mb: slot.max_size_mb ?? 20 });
-  if (f.size === 0) return t('docs.rej.empty');
-  const ext = (f.name.split('.').pop() ?? '').toLowerCase().replace('jpeg', 'jpg');
-  const ok = (slot.formats ?? []).map((x) => x.toLowerCase().replace('jpeg', 'jpg'));
-  if (ok.length > 0 && ext && f.type !== '' && !ok.includes(ext) && !(f.type.startsWith('image/') && ok.includes(f.type.slice(6).replace('jpeg', 'jpg')))) return t('docs.rej.format_not_allowed', { formats: (slot.formats ?? []).join(', ') });
-  return null;
+  const r = checkUpload(f, { maxMb: slot.max_size_mb ?? 20, formats: slot.formats ?? [] });
+  if (r.ok) return null;
+  if (r.code === 'too_large') return t('docs.err.too_large', { mb: r.maxMb ?? slot.max_size_mb ?? 20 });
+  if (r.code === 'empty') return t('docs.rej.empty');
+  return t('docs.rej.format_not_allowed', { formats: (slot.formats ?? []).join(', ') });
 }
 
 const acceptOf = (s: DocumentSlot): string => (s.formats ?? []).map((x) => `.${x}`).join(',');
@@ -190,7 +190,7 @@ function SlotCard({ slot, canUpload, onFile, onReplace, onWithdraw, onDeclare, o
           </label>
           {camera(slot) && (
             <>
-              <button type="button" className="btn text-sm" data-testid={`slot-camera-btn-${slot.id}`} onClick={() => camRef.current?.click()}><Camera size={14} />{t('docs.camera')}</button>
+              <button type="button" className="btn text-sm" data-testid={`slot-camera-btn-${slot.id}`} onClick={() => { if (isNative()) { void takePhotoFile().then((r) => { if (r.supported) give(r.file); }); } else camRef.current?.click(); }}><Camera size={14} />{t('docs.camera')}</button>
               <input ref={camRef} type="file" accept="image/*" capture="environment" className="sr-only" tabIndex={-1} aria-hidden="true" data-testid={`slot-camera-${slot.id}`}
                 onChange={(e) => { const f = e.target.files?.[0]; if (f) give(f); e.target.value = ''; }} />
             </>

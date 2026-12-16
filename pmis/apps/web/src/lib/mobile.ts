@@ -4,6 +4,7 @@ import { Geolocation } from '@capacitor/geolocation';
 import { Preferences } from '@capacitor/preferences';
 import { PushNotifications } from '@capacitor/push-notifications';
 import { registerConnectMobileDevice } from '../api/connectMobile';
+import { captureNativePhoto, type NativePhotoResult } from './nativeCamera';
 import { MOBILE_PERF, measureMobileRequest, mobileRequests } from './mobilePerf';
 
 /**
@@ -50,6 +51,31 @@ export async function takePhoto(): Promise<PhotoResult> {
   });
   if (!photo.dataUrl) return notSupported('no-data');
   return { supported: true, dataUrl: photo.dataUrl };
+}
+
+export type { NativePhotoResult };
+
+/**
+ * Take a photo with the in-app camera and return it as an uploadable File
+ * (file protection item 8): permission is checked and requested first, the
+ * source is forced to the device camera (never the gallery), and the result
+ * feeds the same upload path as a picked file. This is the capture the Field,
+ * DocSlots and SiteSnags surfaces use on native; only its result may be
+ * marked `in_app_camera: true` for `qc.require_in_app_camera`.
+ */
+export function takePhotoFile(): Promise<NativePhotoResult> {
+  return captureNativePhoto({
+    isNative,
+    checkPermissions: () => Camera.checkPermissions(),
+    requestPermissions: () => Camera.requestPermissions({ permissions: ['camera'] }),
+    getPhoto: () => Camera.getPhoto({
+      quality: MOBILE_PERF.photoQuality,
+      width: MOBILE_PERF.photoMaxEdgePx,
+      allowEditing: false,
+      resultType: CameraResultType.DataUrl,
+      source: CameraSource.Camera,
+    }),
+  });
 }
 
 export type LocationResult =

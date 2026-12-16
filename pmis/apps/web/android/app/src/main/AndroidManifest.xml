@@ -55,6 +55,11 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Camera: @capacitor/camera (in-app photo evidence, MB-04) -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Microphone: voice notes and field video (getUserMedia in the WebView) -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Media read: picking an existing photo/video from the gallery (Android 13+) -->
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <!-- Location: @capacitor/geolocation (photo geofence, MB-03) -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />

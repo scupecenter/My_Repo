@@ -18,9 +18,10 @@ import { LabelPicker } from './LabelPicker';
 import { useToast } from './Toast';
 import { VoiceNotes } from './VoiceNotes';
 import { LoadingSkeleton } from './States';
+import { checkUpload } from '@/lib/uploadPrecheck';
+import { isNative, takePhotoFile } from '@/lib/mobile';
 
 const STATE_TONE: Record<string, string> = { open: 'bg-lateBg text-lateInk', fix_submitted: 'bg-openBg text-openInk', in_review: 'bg-waitBg text-waitInk', closed: 'bg-doneBg text-doneInk', cancelled: 'bg-lockBg text-lockInk' };
-const MB = 1024 * 1024;
 const SNAG_DEFS = [{ id: 'snag', w: 400 }];
 
 /** The words of a refused photo: the EXIF date before the raise, the format, the size, or the server's message. */
@@ -60,7 +61,8 @@ function SnagCard({ snag, siteId, highlight }: { snag: Snag; siteId: string; hig
   const sevName = (i18n.language === 'ar' && snag.severity_label?.name_ar) || snag.severity_label?.name_en || snag.severity;
   const accept = (rules.formats ?? ['JPG', 'PNG', 'HEIC']).map((f) => `.${f.toLowerCase()}`).join(',');
   const send = (f: File) => {
-    if (rules.max_size_mb && f.size > rules.max_size_mb * MB) { toast(t('snags.err.too_large', { mb: rules.max_size_mb }), 'err'); return; }
+    const pre = checkUpload(f, { maxMb: rules.max_size_mb ?? 20, formats: rules.formats ?? [] });
+    if (!pre.ok) { toast(pre.code === 'too_large' ? t('snags.err.too_large', { mb: pre.maxMb ?? rules.max_size_mb ?? 20 }) : t('snags.err.format', { formats: (rules.formats ?? []).join(', ') }), 'err'); return; }
     up.mutate({ snag, file: f, shot_type: shot || null }, { onSuccess: () => toast(t('snags.photo_added')), onError: (e) => toast(`${f.name}: ${snagError(t, e)}`, 'err') });
   };
 
@@ -129,7 +131,7 @@ function SnagCard({ snag, siteId, highlight }: { snag: Snag; siteId: string; hig
             <FileUp size={14} />{t('snags.add_photo')}
             <input type="file" className="sr-only" accept={accept} data-testid={`snag-input-${snag.id}`} onChange={(e) => { const f = e.target.files?.[0]; if (f) send(f); e.target.value = ''; }} />
           </label>
-          <button type="button" className="btn text-sm" onClick={() => camRef.current?.click()}><Camera size={14} />{t('docs.camera')}</button>
+          <button type="button" className="btn text-sm" data-testid={`snag-camera-btn-${snag.id}`} onClick={() => { if (isNative()) { void takePhotoFile().then((r) => { if (r.supported) send(r.file); }); } else camRef.current?.click(); }}><Camera size={14} />{t('docs.camera')}</button>
           <input ref={camRef} type="file" accept="image/*" capture="environment" className="sr-only" tabIndex={-1} aria-hidden="true"
             onChange={(e) => { const f = e.target.files?.[0]; if (f) send(f); e.target.value = ''; }} />
           <button type="button" className="btn text-sm" data-testid={`snag-annotate-open-${snag.id}`} title={t('capture.annotate_title')} onClick={() => annRef.current?.click()}><Pencil size={14} />{t('capture.annotate')}</button>
