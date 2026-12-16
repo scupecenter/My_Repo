@@ -18,7 +18,6 @@ import { DocumentSearchIndex } from './DocumentSearchIndex';
 import { Notifications } from './Notifications';
 import { CommentThreadsSettings } from './CommentThreadsSettings';
 import { MessagingSettings } from './MessagingSettings';
-import { CallsSettings } from './CallsSettings';
 import { ChannelsSettings } from './ChannelsSettings';
 import { ReactionsSettings } from './ReactionsSettings';
 import { ConnectSearchSettings } from './ConnectSearchSettings';
@@ -460,7 +459,6 @@ export function SettingsRoutes() {
           <Route path="external" element={<ConnectExternalSettings />} />
           <Route path="advanced" element={<ConnectAdvancedSettings />} />
           <Route path="meetings" element={<MeetingsSettings />} />
-          <Route path="calls" element={<CallsSettings />} />
           <Route path="mobile" element={<ConnectMobileSettings />} />
         </Route>
         <Route path="identity" element={<><WhereUsed id="identity" /><Identity /></>} />
