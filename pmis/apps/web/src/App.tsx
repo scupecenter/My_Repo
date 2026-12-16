@@ -33,6 +33,7 @@ import { PmoDemands } from '@/pages/PmoDemands';
 import { Portfolios } from '@/pages/Portfolios';
 import { PortfolioDetail } from '@/pages/PortfolioDetail';
 import { Dashboard } from '@/pages/Dashboard';
+import { PmoRiskPage } from '@/pages/PmoRisk';
 import { Ask } from '@/pages/Ask';
 import { AiGovernance52 } from '@/pages/AiGovernance52';
 import { AiSearch14 } from '@/pages/AiSearch14';
@@ -240,6 +241,7 @@ function staffRoutes() {
         <Route path="reports/contractors" element={<Navigate to="/companies?tab=ranking" replace />} />
         <Route path="status-updates" element={<StatusUpdates />} />
         <Route path="dashboard" element={<Dashboard />} />
+        <Route path="pmo/risks" element={<PmoRiskPage />} />
         <Route path="ask" element={<Ask />} />
         <Route path="ai/governance" element={<AiGovernance52 />} />
         <Route path="ai/search-knowledge" element={<AiSearch14 />} />

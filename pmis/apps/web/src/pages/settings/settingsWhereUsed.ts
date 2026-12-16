@@ -151,6 +151,7 @@ export const WHERE_USED: Readonly<Record<string, WhereUsed>> = {
   'screens/ask': { en: 'The Ask page: whether it is on, the answer tier and the query confirmation step.', ar: 'صفحة اسأل: تشغيلها ومستوى الإجابة وخطوة تأكيد الاستعلام.', to: '/ask' },
   'screens/goals': { en: 'The goals and targets shown in the goals progress card.', ar: 'الأهداف والمستهدفات في بطاقة تقدم الأهداف.' },
   'screens/pm-schedules': { en: 'The preventive maintenance schedules and the tasks they generate.', ar: 'جداول الصيانة الوقائية والمهام التي تولدها.' },
+  'screens/pmo-risk': { en: 'The cross-project risk settings: the exposure trend window, the snapshot weekday, how many top risks the portfolio roll-up lists, and whether closed risks count. System administrators only.', ar: 'إعدادات مخاطر المشاريع المتقاطعة: نافذة اتجاه التعرض، ويوم لقطة الأسبوع، وعدد أعلى المخاطر في ملخص المحفظة، وهل تُحسب المخاطر المغلقة. لمديري النظام فقط.' },
   'screens/motion': { en: 'Animation on every screen. Reduces motion for people who prefer it.', ar: 'الحركة في كل الشاشات. تقليلها لمن يفضل ذلك.' },
   'screens/login': { en: 'The text and notice on the sign-in page.', ar: 'نص وإشعار صفحة تسجيل الدخول.' },
   'screens/interface': { en: 'The initials avatar in the top bar and lists, and the New badges beside features.', ar: 'صورة الأحرف الأولى في الشريط العلوي والقوائم وشارات جديد بجانب الميزات.' },
