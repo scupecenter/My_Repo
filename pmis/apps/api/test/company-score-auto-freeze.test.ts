@@ -3,7 +3,7 @@ import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { freezeLastMonth } from '../src/contractors/company-score-freeze.job';
 import { DbService } from '../src/db/db.service';
-import { applyContext, jobContext } from '../src/logs/context';
+import { applyContext, jobContext } from '../src/common/context';
 import { loggedIn, makeAdmin, startApp, superDb } from './helpers';
 
 /** K7b (migration 1600): the month-end freeze runs in the job context only, once, with the score the screens show. */
