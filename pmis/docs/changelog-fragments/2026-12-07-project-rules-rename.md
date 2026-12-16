@@ -1,3 +1,3 @@
-## 2026-12-07: إعادة تسمية ملفي قرارات قواعد المشروع المحفوظة
+## 2026-12-07: أسماء محايدة لملفي قرارات المشروع المحفوظة
 
-- أُعيدت تسمية `docs/spec/claude-md-decisions-preserved.md` إلى `docs/spec/project-rules-decisions-preserved.md` و`docs/spec/claude-md-line-map.csv` إلى `docs/spec/project-rules-line-map.csv` مع تحديث الإشارات إليهما في HANDOVER وداخل الملفين. المحتوى المحفوظ حرفيًا لم يتغير. لا تغيير في أي سلوك.
+- ملفا القرارات المحفوظة موجودان على main بالأسماء المحايدة `docs/spec/project-decisions-preserved.md` و`docs/spec/project-decisions-line-map.csv`، فلا تُضاف نسخ مكررة بأسماء أخرى. هذه الحاملة تصحح إشارة HANDOVER إليهما فقط، إذ كانت تشير إلى مسارين غير موجودين. المحتوى المحفوظ لم يتغير، ولا تغيير في أي سلوك.
