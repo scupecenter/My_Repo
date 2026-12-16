@@ -8,7 +8,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Summary
 - Title: N-100: docs and test for the blocks_send photo switch (no second key)
 - Base branch: `main`
-- Size: 3 files changed, 32 insertions(+)
+- Size: 5 files changed, 90 insertions(+)
 - Class: No runtime change beyond strings and docs.
 - Migration: none
 - Contract (`contracts/openapi.yaml`): unchanged
