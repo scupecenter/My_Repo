@@ -669,7 +669,7 @@ BEGIN
       public.ai_visual_cost_today(), public.ai_visual_request(jsonb), public.ai_visual_record_draft(uuid, jsonb),
       public.ai_visual_list(text, integer), public.ai_visual_get(uuid), public.ai_visual_decide(uuid, text, text),
       public.ai_visual_stats(), public.ai_visual_tick() TO pmis_app;
-    GRANT EXECUTE ON FUNCTION public.ai_state(), public.ai_cfg(), public.admin_set_ai_config(jsonb, text, integer) TO pmis_app;
+    GRANT EXECUTE ON FUNCTION public.ai_cfg(), public.admin_set_ai_config(jsonb, text, integer) TO pmis_app;
   END IF;
   SELECT string_agg(rolname, ', ' ORDER BY rolname) INTO app_roles
     FROM pg_roles WHERE rolname IN ('sham_app', 'pmis_app');
@@ -701,8 +701,17 @@ BEGIN
     'semantic', public.ai_semantic_status(),
     'visual', public.ai_visual_status());
 END $$;
-
-
+-- ai_state is defined above, after the ownership/grants block, so its own
+-- ownership and grants are applied here (granting it earlier fails on a fresh
+-- replay, where no earlier migration has created it yet).
+ALTER FUNCTION public.ai_state() OWNER TO pmis_definer;
+REVOKE ALL ON FUNCTION public.ai_state() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.ai_state() TO pmis_definer;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    GRANT EXECUTE ON FUNCTION public.ai_state() TO pmis_app;
+  END IF;
+END $$;
 
 CREATE OR REPLACE FUNCTION public.ai_call_begin(p_feature text, p_provider text, p_model text, p_request_bytes integer, p_prompt text) RETURNS uuid
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
