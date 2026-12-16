@@ -12,7 +12,7 @@ import { mapDbError } from '../common/db-errors';
 import { problems, ProblemException } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { applyContext, jobContext } from '../logs/context';
+import { applyContext, jobContext } from '../common/context';
 
 // Calls (migration 8064, contract 0.15.8064): voice, video and group calls in Connect, over LiveKit, behind
 // calls.features (off by default). The database keeps the ledger and the configuration; this service mints the
