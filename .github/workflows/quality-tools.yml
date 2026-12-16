@@ -4,10 +4,12 @@
 # contract) on every pull request and push to main; SonarQube Community
 # (bugs, vulnerabilities, code smells, complexity, duplication) weekly and on
 # manual dispatch as a temporary server inside the job, with no account and
-# no stored secret. First measurement is advisory: findings are counted on
-# the run page and uploaded as artifacts; a job fails only when a tool
-# crashes or a report is missing. Tighten to a shrink-only ratchet once the
-# baseline is recorded (pmis/tools/quality/README.md); never raise a baseline.
+# no stored secret. Since 2026-12-16 every tool is a shrink-only ratchet
+# gate, not advisory: counts are compared with the baseline measured on main
+# in pmis/tools/quality/ratchet-baseline.json and any growth fails the job.
+# When a fix lowers a count, lower the baseline in the same pull request;
+# never raise a baseline. SonarQube coverage is measured from lcov generated
+# by the real API and web test suites in the sonar job.
 name: Code quality tools
 
 on:
@@ -61,7 +63,7 @@ concurrency:
 
 jobs:
   quality:
-    name: Knip + jscpd + Spectral (advisory)
+    name: Knip + jscpd + Spectral (shrink-only ratchet gate)
     if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -121,6 +123,16 @@ jobs:
           npm run spectral
           test -s quality-reports/spectral.json
 
+      - name: Ratchet gate tests
+        working-directory: pmis/tools/quality
+        run: node --test check-ratchet.test.mjs
+
+      # Shrink-only ratchet: any Knip/jscpd/Spectral count above the baseline
+      # measured on main (ratchet-baseline.json) fails the job.
+      - name: Ratchet gate (Knip + jscpd + Spectral counts vs baseline)
+        working-directory: pmis/tools/quality
+        run: node check-ratchet.mjs
+
       # Always publish, even when an architecture gate above failed before
       # any report was generated: summarize.mjs names missing reports in the
       # summary instead of throwing, and still exits non-zero for them.
@@ -138,7 +150,7 @@ jobs:
           mkdir -p pmis/tools/quality/quality-reports
           if [ ! -s pmis/tools/quality/quality-reports/summary.md ]; then
             printf '%s\n' \
-              '## Code quality tools (advisory measurement)' \
+              '## Code quality tools (shrink-only ratchet gate)' \
               '' \
               'Summary was not generated: an earlier step failed before the quality reports were produced. See the failed step above for the cause.' \
               > pmis/tools/quality/quality-reports/summary.md
@@ -200,10 +212,29 @@ jobs:
           retention-days: 30
 
   sonar:
-    name: SonarQube Community (temporary in-job server, advisory)
+    name: SonarQube Community (temporary in-job server, ratchet gate)
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'quality-sonar')
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 90
+    # Same throwaway CI-only PostgreSQL test values as ci.yml (never reused
+    # outside CI); the API suite needs PostgreSQL 16 to produce real lcov.
+    env:
+      CI_PG_SUPERUSER_PASSWORD: ci-only-postgres-test-value
+      CI_SHAM_APP_PASSWORD: ci-only-sham-app-test-value
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci-only-postgres-test-value
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4, pinned by commit (S-5)
         with:
@@ -245,6 +276,52 @@ jobs:
           test -n "$token" && test "$token" != "null"
           echo "::add-mask::$token"
           echo "SONAR_TOKEN=$token" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v4, pinned by commit (S-5)
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: |
+            pmis/apps/api/package-lock.json
+            pmis/apps/web/package-lock.json
+
+      # Real coverage for SonarQube (was structural 0.0 with no lcov wired):
+      # run the actual API suite on PostgreSQL 16 and the web unit suite with
+      # the v8 coverage provider matching the locked vitest version, emitting
+      # lcov where sonar-project.properties points. The provider is installed
+      # --no-save in this job only, pinned to the exact locked vitest version.
+      - name: Create the sham_app and pmis_app roles (CI test values)
+        env:
+          PGPASSWORD: ${{ env.CI_PG_SUPERUSER_PASSWORD }}
+        run: |
+          psql -h 127.0.0.1 -p 5432 -U postgres -v ON_ERROR_STOP=1 \
+            -v app_pw="$CI_SHAM_APP_PASSWORD" <<'SQL'
+          SELECT format('CREATE ROLE sham_app LOGIN PASSWORD %L', :'app_pw')
+          WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') \gexec
+          SELECT format('CREATE ROLE pmis_app NOLOGIN')
+          WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') \gexec
+          SQL
+
+      - name: API tests with lcov coverage
+        working-directory: pmis/apps/api
+        env:
+          TEST_PG_ADMIN_URL: postgresql://postgres:${{ env.CI_PG_SUPERUSER_PASSWORD }}@127.0.0.1:5432/postgres
+          TEST_PG_APP_PASSWORD: ${{ env.CI_SHAM_APP_PASSWORD }}
+        run: |
+          npm ci --no-audit --no-fund
+          vitest_version="$(node -p "require('./node_modules/vitest/package.json').version")"
+          npm install --no-save --ignore-scripts --no-audit --no-fund "@vitest/coverage-v8@$vitest_version"
+          npx vitest run --coverage --coverage.provider=v8 --coverage.reporter=lcov --coverage.reportsDirectory=coverage --exclude test/dashboard-perf.test.ts --exclude test/settings-data-reset.test.ts
+          test -s coverage/lcov.info
+
+      - name: Web unit tests with lcov coverage
+        working-directory: pmis/apps/web
+        run: |
+          npm ci --no-audit --no-fund
+          vitest_version="$(node -p "require('./node_modules/vitest/package.json').version")"
+          npm install --no-save --ignore-scripts --no-audit --no-fund "@vitest/coverage-v8@$vitest_version"
+          npx vitest run --coverage --coverage.provider=v8 --coverage.reporter=lcov --coverage.reportsDirectory=coverage
+          test -s coverage/lcov.info
 
       - name: Scan with SonarScanner
         run: |
@@ -309,6 +386,12 @@ jobs:
               for value in facet.get('values', []):
                   print(f"| {facet['property']}:{value['val']} | {value['count']} |")
           PY
+
+      # Shrink-only SonarQube gate: total issues and every severity measure
+      # at the recorded 0 baseline, duplication density not above baseline,
+      # and coverage a real measured value above 0 (lcov wired above).
+      - name: SonarQube ratchet gate
+        run: node pmis/tools/quality/check-ratchet.mjs --sonar sonar-reports
 
       - name: Upload the SonarQube reports
         if: always()
