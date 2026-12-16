@@ -3,7 +3,7 @@ import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { IdempotencyService } from '../src/common/idempotency.service';
 import { DbService } from '../src/db/db.service';
-import { applyLimits, limit, resetLimits } from '../src/ops/ops-limits';
+import { applyLimits, limit, resetLimits } from '../src/common/ops-limits';
 import { startApp, superDb } from './helpers';
 
 // 9514: the write doors refuse a session without the signed idempotency job context; run the direct call as that job, then clear it.
