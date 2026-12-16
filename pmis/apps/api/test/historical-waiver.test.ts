@@ -5,7 +5,7 @@ import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { q } from './calc-helpers';
 import { Api, beginAs, delegate, loggedIn, makeUser, startApp, superDbHw } from './helpers';
-import { JobRunsService } from '../src/logs/job-runs.service';
+import { JobRunsService } from '../src/jobs/job-runs.service';
 import { G } from './reg-helpers';
 import { day, uploadFile } from './tpl-helpers';
 import { SITE_APPROVE_GRANTS, filled } from './tpl-stream-helpers';
@@ -343,7 +343,7 @@ describe('the historical load through the P3 Master import', () => {
   const uploadMaster = (api: Api, buf: Buffer): request.Test => {
     const t = api.raw('post', '/master-import/runs');
     if (api.csrf) t.set('X-CSRF-Token', api.csrf);
-    return t.attach('file', buf, { filename: 'GSDN_Site_Master.xlsx', contentType: 'application/octet-stream' });
+    return t.attach('file', buf, { filename: 'PMIS_Site_Master.xlsx', contentType: 'application/octet-stream' });
   };
   const apply = (api: Api, run: { id: string; version: number }, body: Record<string, unknown>) =>
     api.call('post', `/master-import/runs/${run.id}/apply`, { mode: 'submit', reason: 'Initial load of the Master', ...body }, { 'If-Match': `"${run.version}"` });
@@ -610,7 +610,7 @@ describe('the direct database paths refuse the flag and the mark unless the waiv
     ]) {
       await db.query('BEGIN');
       try {
-        await db.query('SET LOCAL ROLE pmis_app');
+        await db.query('SET LOCAL ROLE sham_app');
         await beginAs(db, t.admin.user.id, { stepupUntil: new Date(Date.now() + 300_000) });
         await expect(db.query(sql)).rejects.toThrow(/written only by hw_waiver_set/);
       } finally {
