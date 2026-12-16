@@ -5,7 +5,7 @@ import { Prisma } from '../generated/prisma/client';
 import { applyContext, contextFromRequest } from '../common/context';
 import type { AuthContext } from '../common/auth.types';
 import { ProblemException } from '../common/problem';
-import { DbService } from '../db/db.service';
+import { DbDoorService } from '../platform/db-door';
 import { licenseModuleForPath } from './license-entitlements.rules';
 
 export const LICENSE_MODULE_KEY = 'license_module';
@@ -43,7 +43,7 @@ export const LicenseModule = (module: string) => SetMetadata(LICENSE_MODULE_KEY,
 export class LicenseModuleGuard implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
-    private readonly db: DbService,
+    private readonly door: DbDoorService,
   ) {}
 
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
@@ -59,26 +59,18 @@ export class LicenseModuleGuard implements CanActivate {
     const auth = req.auth;
     let gate: { allowed?: boolean; reason?: string | null } | undefined;
     if (auth) {
-      gate = await this.db.client.$transaction(async (tx) => {
-        await applyContext(tx, { ...contextFromRequest(req, auth), userId: auth.user.id });
-        const rows = await tx.$queryRaw<{ j: { allowed?: boolean; reason?: string | null } }[]>(
-          Prisma.sql`SELECT public.license_gate_check('module', ${module}::text) AS j`);
-        const j = rows[0]?.j;
-        if (j?.allowed === false) {
-          try {
-            await tx.$queryRaw(
-              Prisma.sql`SELECT public.protection_record_event('gate_refused'::text,
-                ${`Module '${module}' refused: ${j.reason ?? 'module_not_licensed'}.`}::text, ${null}::text) AS j`);
-          } catch {
-            /* the refusal stands even if recording fails */
-          }
-        }
-        return j;
-      });
+      gate = await this.door.gateJInOwnTransaction(
+        async (tx) => {
+          await applyContext(tx, { ...contextFromRequest(req, auth), userId: auth.user.id });
+        },
+        Prisma.sql`SELECT public.license_gate_check('module', ${module}::text) AS j`,
+        (j) => Prisma.sql`SELECT public.protection_record_event('gate_refused'::text,
+          ${`Module '${module}' refused: ${j.reason ?? 'module_not_licensed'}.`}::text, ${null}::text) AS j`,
+      );
     } else {
-      const rows = await this.db.tx.$queryRaw<{ j: { allowed?: boolean; reason?: string | null } }[]>(
-        Prisma.sql`SELECT public.license_gate_check('module', ${module}::text) AS j`);
-      gate = rows[0]?.j;
+      gate = (await this.door.rawDoorJ(
+        Prisma.sql`SELECT public.license_gate_check('module', ${module}::text) AS j`,
+      )) as { allowed?: boolean; reason?: string | null } | undefined;
     }
     if (gate?.allowed === false) {
       throw new ProblemException(403, 'license_module_not_licensed', {

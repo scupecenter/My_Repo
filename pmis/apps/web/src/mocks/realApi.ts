@@ -1,6 +1,6 @@
 import { http, HttpResponse, passthrough } from 'msw';
 import { API_BASE } from '@/api/client';
-import { HYBRID, isHybrid, isRealJob } from '@/lib/hybrid';
+import { HYBRID, isRealJob } from '@/lib/hybrid';
 
 /**
  * Hybrid mode: `VITE_USE_MOCKS=true` and `VITE_REAL_API=auth-users`. MSW lets exactly these method + path patterns
@@ -2598,8 +2598,6 @@ export const REAL_API_AUTH_USERS = [
 
 /** `GET /users/deleted` and `GET /users/picker` are other operations that the `:id` pattern would swallow; they stay mocked. */
 const NOT_AN_ID = new Set(['deleted', 'picker']); // picker has its own line above
-
-export { HYBRID, isHybrid };
 
 /** MSW handlers that pass the listed calls through to the network. Empty unless hybrid. */
 export function realApiHandlers(on = HYBRID) {

@@ -4,7 +4,7 @@ import { cloneElement, isValidElement, useId, type ReactElement, type ReactNode 
  *  message are wired to the single control child (aria-describedby / aria-invalid /
  *  aria-required) so every screen announces fields the same way in Arabic RTL and English.
  *  Presentation and accessibility only: value, saving and validation rules stay with the caller. */
-export interface FormControlProps {
+interface FormControlProps {
   label: ReactNode;
   caption?: ReactNode;
   /** Validation message; `tone: 'error'` marks the control invalid, `'success'` confirms it. */

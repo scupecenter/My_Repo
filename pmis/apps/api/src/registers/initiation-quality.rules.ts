@@ -22,6 +22,7 @@ import {
   severityOpensNcr,
   type QualityCapaSettings,
 } from './quality-capa.rules';
+import { assertInitiationDraftApproved, assessInitiationRoleHolders, buildInitiationAiDraft, effectiveInitiationSettings, initiationAuthority, initiationPlanVerdict, transitionInitiationAiDraft, validateInitiationSettings, INITIATION_ROLE_MATRIX, type InitiationAiDraft, type InitiationDraftConfig, type InitiationDraftInput, type InitiationTrigger as CoreInitiationTrigger } from '../common/initiation';
 
 export const INITIATION_QUALITY_PERMISSIONS = {
   view: 'quality.initiation.view',
@@ -41,7 +42,7 @@ export interface InitiationQualitySettings {
   ai_draft_enabled: boolean;
   notify_on_blocked: boolean;
 }
-export const INITIATION_QUALITY_SETTINGS_DEFAULTS: InitiationQualitySettings = {
+const INITIATION_QUALITY_SETTINGS_DEFAULTS: InitiationQualitySettings = {
   enabled: true,
   plan_required: true,
   min_acceptance_criteria: 1,
@@ -51,30 +52,17 @@ export const INITIATION_QUALITY_SETTINGS_DEFAULTS: InitiationQualitySettings = {
   ai_draft_enabled: false,
   notify_on_blocked: true,
 };
-/** Unknown or wrongly-typed keys refuse; empty list = valid patch. */
 export function validateInitiationQualitySettings(patch: unknown): string[] {
-  if (!patch || typeof patch !== 'object' || Array.isArray(patch)) return ['settings_object_required'];
-  const bad: string[] = [];
-  for (const [k, v] of Object.entries(patch as Record<string, unknown>)) {
-    if (!(k in INITIATION_QUALITY_SETTINGS_DEFAULTS)) bad.push(k);
-    else if (typeof v !== typeof INITIATION_QUALITY_SETTINGS_DEFAULTS[k as keyof InitiationQualitySettings]) bad.push(k);
-  }
-  return bad;
+  return validateInitiationSettings(INITIATION_QUALITY_SETTINGS_DEFAULTS, patch);
 }
 export function effectiveInitiationQualitySettings(stored: unknown): InitiationQualitySettings {
-  const out = { ...INITIATION_QUALITY_SETTINGS_DEFAULTS };
-  if (stored && typeof stored === 'object' && !Array.isArray(stored)) {
-    for (const k of Object.keys(out) as (keyof InitiationQualitySettings)[]) {
-      const v = (stored as Record<string, unknown>)[k];
-      if (typeof v === typeof out[k]) (out as Record<string, unknown>)[k] = v;
-    }
-  }
-  out.min_acceptance_criteria = Math.min(200, Math.max(0, Math.trunc(out.min_acceptance_criteria)));
-  out.min_qc_checkpoints = Math.min(200, Math.max(0, Math.trunc(out.min_qc_checkpoints)));
-  return out;
+  return effectiveInitiationSettings(INITIATION_QUALITY_SETTINGS_DEFAULTS, stored, (out) => {
+    out.min_acceptance_criteria = Math.min(200, Math.max(0, Math.trunc(out.min_acceptance_criteria)));
+    out.min_qc_checkpoints = Math.min(200, Math.max(0, Math.trunc(out.min_qc_checkpoints)));
+  });
 }
 
-export interface InitiationAcceptanceCriterion {
+interface InitiationAcceptanceCriterion {
   ref: string;
   statement: string;
   /** Measurable target, e.g. "VSWR <= 1.5 on 100% of feeders". */
@@ -84,7 +72,7 @@ export interface InitiationAcceptanceCriterion {
   gate_ref: string | null;
   requirement_ref: string | null;
 }
-export interface InitiationQcCheckpoint {
+interface InitiationQcCheckpoint {
   ref: string;
   title: string;
   record_type: 'qc' | 'itp' | 'snag';
@@ -109,12 +97,7 @@ export interface InitiationQualityPlan {
   declared_ncr_severities: string[];
 }
 
-export interface InitiationTrigger {
-  kind: string;
-  dedupe_key: string;
-  audit_event: string;
-  notify: boolean;
-}
+export type InitiationTrigger = CoreInitiationTrigger;
 
 /** Completeness verdict for the initiation Quality/Acceptance plan.
  * Problems block initiation approval; warnings never do. The dashboard
@@ -168,33 +151,23 @@ export function assessInitiationQualityPlan(
       plan.effectiveness_reviewer_id === plan.acceptance_owner_id
     ) problems.push('effectiveness_reviewer_not_independent');
   }
-  const ready = problems.length === 0;
   const base = `initiation-quality:${plan.initiation_card_ref}`;
-  const triggers: InitiationTrigger[] = [{
-    kind: ready ? 'initiation_quality_plan_ready' : 'initiation_quality_plan_blocked',
-    dedupe_key: `${base}:${ready ? 'ready' : 'blocked'}:${problems.join(',')}`,
-    audit_event: ready ? 'quality.initiation.plan_ready' : 'quality.initiation.plan_blocked',
-    notify: cfg.notify_on_blocked && !ready,
-  }];
-  for (const sev of plan.declared_ncr_severities.filter((s) => severityOpensNcr(capaCfg, s))) {
-    triggers.push({
+  const extraTriggers: InitiationTrigger[] = plan.declared_ncr_severities
+    .filter((s) => severityOpensNcr(capaCfg, s))
+    .map((sev) => ({
       kind: 'initiation_ncr_sla_declared',
       dedupe_key: `${base}:ncr-sla:${sev}:${capaDueDate(capaCfg, sev, todayIso)}`,
       audit_event: 'quality.initiation.ncr_sla_declared',
       notify: false,
-    });
-  }
-  return {
-    ready,
-    problems,
-    warnings,
-    dashboard_row: {
-      project_ref: plan.project_ref,
-      initiation_card_ref: plan.initiation_card_ref,
-      plc_stage_ref: plan.plc_stage_ref,
-      plc_gate_ref: plan.plc_gate_ref,
-      surface: 'pmo_dashboard',
-      ready,
+    }));
+  return initiationPlanVerdict({
+    plan, problems, warnings,
+    notifyOnBlocked: cfg.notify_on_blocked,
+    base: 'initiation-quality',
+    kindPrefix: 'initiation_quality_plan',
+    auditPrefix: 'quality.initiation',
+    extraTriggers,
+    dashboardFields: {
       acceptance_criteria: plan.criteria.length,
       qc_checkpoints: plan.checkpoints.length,
       hold_points: plan.checkpoints.filter((q) => q.hold_point).length,
@@ -202,235 +175,47 @@ export function assessInitiationQualityPlan(
       critical_blocks_acceptance: capaCfg.critical_blocks_acceptance,
       plan_owner_id: plan.plan_owner_id,
       acceptance_owner_id: plan.acceptance_owner_id,
-      blockers: problems,
     },
-    triggers,
-  };
+  });
 }
 
-/* --- Governed AI draft: plan or quality/acceptance record ------------ */
-export type InitiationQualityDraftStatus = 'draft' | 'in_review' | 'approved' | 'rejected' | 'undone';
-export interface InitiationQualityAiDraft {
-  status: InitiationQualityDraftStatus;
-  official: false; // a draft is never the official record or acceptance
-  target_place: string; // where approval would write, e.g. quality.initiation_plan
-  target_ref: string;
-  initiation_card_ref: string;
-  project_ref: string;
-  plc_stage_ref: string | null;
-  plc_gate_ref: string | null;
-  values: Record<string, unknown>;
-  attributes: Record<string, unknown>;
-  relations: Record<string, string[]>;
-  owner_id: string | null;
-  dates: Record<string, string | null>;
-  dependencies: string[];
-  evidence_refs: string[];
-  sources: Record<string, string>; // per field: source ref or 'inference'
-  diff: { field: string; before: unknown; after: unknown; source: string }[];
-  base_version: number;
-  idempotency_key: string;
-  audit_event: string;
-  proposed_by: string;
-  reviewed_by: string | null;
-  approved_by: string | null;
-}
+export type InitiationQualityAiDraft = InitiationAiDraft;
 
-export function buildInitiationQualityAiDraft(input: {
-  target_place: string;
-  target_ref: string;
-  initiation_card_ref: string;
-  project_ref: string;
-  plc_stage_ref?: string | null;
-  plc_gate_ref?: string | null;
-  current: Record<string, unknown>;
-  proposed: Record<string, unknown>;
-  attributes?: Record<string, unknown>;
-  relations?: Record<string, string[]>;
-  owner_id?: string | null;
-  dates?: Record<string, string | null>;
-  dependencies?: string[];
-  evidence_refs?: string[];
-  sources: Record<string, string>;
-  base_version: number;
-  proposed_by: string;
-  settings?: Partial<InitiationQualitySettings>;
-}): InitiationQualityAiDraft {
+const DRAFT_CFG: InitiationDraftConfig = {
+  permissions: INITIATION_QUALITY_PERMISSIONS,
+  auditPrefix: 'quality.initiation',
+  idempotencyPrefix: 'initiation-quality-draft',
+  disabledMessage: 'ai_draft_disabled: an admin enables initiation quality AI drafts first',
+  assertMessage: 'no official record, acceptance or sending before approval',
+};
+
+export function buildInitiationQualityAiDraft(
+  input: InitiationDraftInput & { settings?: Partial<InitiationQualitySettings> },
+): InitiationQualityAiDraft {
   const cfg = effectiveInitiationQualitySettings({ ...INITIATION_QUALITY_SETTINGS_DEFAULTS, ...(input.settings ?? {}) });
-  if (!cfg.ai_draft_enabled) throw new Error('ai_draft_disabled: an admin enables initiation quality AI drafts first');
-  if (!input.target_place?.trim() || !input.target_ref?.trim()) throw new Error('draft_target_required');
-  if (!input.initiation_card_ref?.trim() || !input.project_ref?.trim()) throw new Error('draft_relation_required');
-  const diff = Object.keys(input.proposed)
-    .filter((f) => JSON.stringify(input.current[f] ?? null) !== JSON.stringify(input.proposed[f] ?? null))
-    .sort()
-    .map((field) => {
-      const source = input.sources[field];
-      if (!source?.trim()) throw new Error(`draft_source_required:${field}`);
-      return { field, before: input.current[field] ?? null, after: input.proposed[field], source };
-    });
-  if (!diff.length) throw new Error('draft_empty: proposed values change nothing');
-  return {
-    status: 'draft',
-    official: false,
-    target_place: input.target_place,
-    target_ref: input.target_ref,
-    initiation_card_ref: input.initiation_card_ref,
-    project_ref: input.project_ref,
-    plc_stage_ref: input.plc_stage_ref ?? null,
-    plc_gate_ref: input.plc_gate_ref ?? null,
-    values: { ...input.proposed },
-    attributes: input.attributes ?? {},
-    relations: input.relations ?? {},
-    owner_id: input.owner_id ?? null,
-    dates: input.dates ?? {},
-    dependencies: input.dependencies ?? [],
-    evidence_refs: input.evidence_refs ?? [],
-    sources: { ...input.sources },
-    diff,
-    base_version: input.base_version,
-    idempotency_key: `initiation-quality-draft:${input.initiation_card_ref}:${input.target_ref}:v${input.base_version}`,
-    audit_event: 'quality.initiation.ai_draft_created',
-    proposed_by: input.proposed_by,
-    reviewed_by: null,
-    approved_by: null,
-  };
+  return buildInitiationAiDraft(DRAFT_CFG, cfg.ai_draft_enabled, input);
 }
 
-/** Review/approve/reject/undo with current-permission re-check. AI
- * actors may only propose; approval needs the approve permission and a
- * human who is not the proposer. No official use, acceptance
- * commitment, NCR closure or sending before that. */
+/** Review/approve/reject/undo with current-permission re-check (one owner
+ * in common/initiation). AI actors may only propose; no official use,
+ * commitment or sending before a permitted human approves. */
 export function transitionInitiationQualityAiDraft(
   draft: InitiationQualityAiDraft,
   action: 'submit_review' | 'approve' | 'reject' | 'undo',
   actor: { id: string; kind: 'human' | 'ai'; permissions: readonly string[] },
   currentVersion?: number,
 ): InitiationQualityAiDraft & { revert_patch?: Record<string, unknown> } {
-  const need = action === 'approve' || action === 'undo'
-    ? INITIATION_QUALITY_PERMISSIONS.approve
-    : INITIATION_QUALITY_PERMISSIONS.review;
-  if (actor.kind === 'ai') throw new Error('ai_cannot_decide: AI drafts, a permitted human decides');
-  if (!actor.permissions.includes(need)) throw new Error(`missing_current_permission:${need}`);
-  if (action === 'submit_review') {
-    if (draft.status !== 'draft') throw new Error(`draft_not_submittable:${draft.status}`);
-    return { ...draft, status: 'in_review', audit_event: 'quality.initiation.ai_draft_in_review' };
-  }
-  if (action === 'approve') {
-    if (draft.status !== 'in_review') throw new Error(`draft_not_approvable:${draft.status}`);
-    if (actor.id === draft.proposed_by) throw new Error('approver_must_differ_from_proposer');
-    if (currentVersion !== undefined && currentVersion !== draft.base_version) {
-      throw new Error('draft_stale: the record changed since the draft; re-draft on the current version');
-    }
-    if (!draft.owner_id) throw new Error('draft_owner_required');
-    return { ...draft, status: 'approved', reviewed_by: actor.id, approved_by: actor.id, audit_event: 'quality.initiation.ai_draft_approved' };
-  }
-  if (action === 'reject') {
-    if (draft.status !== 'in_review' && draft.status !== 'draft') throw new Error(`draft_not_rejectable:${draft.status}`);
-    return { ...draft, status: 'rejected', reviewed_by: actor.id, audit_event: 'quality.initiation.ai_draft_rejected' };
-  }
-  if (draft.status !== 'approved') throw new Error(`draft_not_undoable:${draft.status}`);
-  const revert_patch: Record<string, unknown> = {};
-  for (const d of draft.diff) revert_patch[d.field] = d.before;
-  return { ...draft, status: 'undone', audit_event: 'quality.initiation.ai_draft_undone', revert_patch };
+  return transitionInitiationAiDraft(DRAFT_CFG, draft, action, actor, currentVersion);
 }
 
-/** Gate for every official/acceptance/send use of a drafted plan/record. */
+/** Gate for every official/commitment/send use of a drafted plan/record. */
 export function assertInitiationQualityDraftApproved(draft: InitiationQualityAiDraft): void {
-  if (draft.status !== 'approved') {
-    throw new Error(`draft_not_approved:${draft.status} — no official record, acceptance or sending before approval`);
-  }
+  assertInitiationDraftApproved(DRAFT_CFG, draft);
 }
 
-/* --- Role authority (decisions 318-320) -------------------------------
- * One role model per project: Users Admin, Steering Board/Committee,
- * Executive/Sponsor, PMO (controlling), Project Manager, Senior User,
- * Senior Supplier, independent Assurance, engineers, Quality, Finance,
- * Acceptance, Operations and Contractor. PMO Controlling governs above
- * the PM, but never overrides the Sponsor/Board, independent Assurance
- * or independent Acceptance. The PM decides inside stage tolerances;
- * beyond tolerance escalates. Senior User owns benefits and user
- * acceptance; Senior Supplier owns feasibility, resources and supplier
- * quality; Assurance is independent of delivery. Settings name the
- * holders per project; this verdict is the one authority calculator. */
-export type InitiationQualityRole =
-  | 'users_admin' | 'steering_board' | 'executive_sponsor' | 'pmo_controlling'
-  | 'project_manager' | 'senior_user' | 'senior_supplier' | 'assurance'
-  | 'engineer' | 'quality' | 'finance' | 'acceptance' | 'operations'
-  | 'contractor' | 'team_member';
-export type InitiationQualityAction =
-  | 'manage_users' | 'approve_initiation' | 'set_tolerance' | 'exceed_tolerance'
-  | 'accept_benefits' | 'accept_deliverable' | 'assure' | 'assign_work_package'
-  | 'commit_resource' | 'approve_quality' | 'close_ncr' | 'release_finance'
-  | 'accept_operations' | 'deliver_work' | 'override_decision'
-  | 'review_draft' | 'approve_draft' | 'waive_qualification';
-export const INITIATION_QUALITY_ROLE_MATRIX: Record<InitiationQualityRole,
-  { governance_rank: number; responsibilities: string[]; may: InitiationQualityAction[]; may_not: string[] }> = {
-  users_admin: { governance_rank: 1, responsibilities: ['user accounts, membership and role assignment'], may: ['manage_users'], may_not: ['approve_initiation', 'accept_deliverable', 'assure'] },
-  steering_board: { governance_rank: 100, responsibilities: ['project direction, gate and exception decisions'], may: ['approve_initiation', 'set_tolerance', 'exceed_tolerance', 'override_decision', 'approve_draft', 'waive_qualification'], may_not: ['assure_own_decision'] },
-  executive_sponsor: { governance_rank: 95, responsibilities: ['business case, benefits ownership with Senior User, tolerance escalation'], may: ['approve_initiation', 'set_tolerance', 'exceed_tolerance', 'accept_benefits', 'approve_draft', 'waive_qualification'], may_not: ['assure_own_decision'] },
-  pmo_controlling: { governance_rank: 80, responsibilities: ['controlling governance above the PM: standards, stage control, exception routing'], may: ['review_draft', 'approve_draft', 'assign_work_package', 'commit_resource'], may_not: ['override_sponsor_or_board', 'override_assurance', 'override_independent_acceptance', 'waive_qualification'] },
-  project_manager: { governance_rank: 60, responsibilities: ['delivery inside stage tolerances, team and Work Packages'], may: ['assign_work_package', 'deliver_work', 'review_draft'], may_not: ['exceed_tolerance_without_escalation', 'accept_own_deliverable', 'assure_own_project'] },
-  senior_user: { governance_rank: 85, responsibilities: ['benefits, user needs and user acceptance'], may: ['accept_benefits', 'accept_deliverable', 'review_draft', 'approve_draft'], may_not: ['commit_supplier_resources'] },
-  senior_supplier: { governance_rank: 85, responsibilities: ['feasibility, resources and supplier quality'], may: ['commit_resource', 'approve_quality', 'review_draft', 'approve_draft'], may_not: ['accept_benefits', 'assure_own_supply'] },
-  assurance: { governance_rank: 90, responsibilities: ['independent assurance of viability, quality and control'], may: ['assure', 'review_draft'], may_not: ['deliver_work', 'approve_own_assurance'] },
-  engineer: { governance_rank: 40, responsibilities: ['technical delivery of assigned Work Packages'], may: ['deliver_work'], may_not: ['accept_own_work'] },
-  quality: { governance_rank: 55, responsibilities: ['quality plan, inspection, NCR/CAPA effectiveness'], may: ['approve_quality', 'close_ncr', 'review_draft'], may_not: ['close_own_capa_without_independent_reviewer'] },
-  finance: { governance_rank: 55, responsibilities: ['budget, reserve and financial release'], may: ['release_finance', 'review_draft'], may_not: ['accept_deliverable'] },
-  acceptance: { governance_rank: 70, responsibilities: ['independent acceptance against criteria and evidence'], may: ['accept_deliverable', 'review_draft', 'approve_draft'], may_not: ['accept_own_work'] },
-  operations: { governance_rank: 55, responsibilities: ['operational readiness and handover acceptance'], may: ['accept_operations', 'review_draft'], may_not: ['approve_initiation'] },
-  contractor: { governance_rank: 30, responsibilities: ['contracted delivery and evidence'], may: ['deliver_work'], may_not: ['accept_own_work', 'close_own_ncr', 'approve_draft'] },
-  team_member: { governance_rank: 35, responsibilities: ['assigned Work Package tasks'], may: ['deliver_work'], may_not: ['accept_own_work'] },
-};
-export function initiationQualityAuthority(input: {
-  role: InitiationQualityRole; action: InitiationQualityAction;
-  within_stage_tolerance?: boolean; actor_id?: string | null;
-  owner_id?: string | null; proposer_id?: string | null;
-}): { allowed: boolean; escalate_to: InitiationQualityRole | null; reason: string } {
-  const no = (escalate_to: InitiationQualityRole | null, reason: string) => ({ allowed: false, escalate_to, reason });
-  const yes = (reason: string) => ({ allowed: true, escalate_to: null, reason });
-  if (input.action === 'override_decision' && input.role === 'pmo_controlling') {
-    return no('executive_sponsor', 'PMO Controlling governs above the PM but never overrides Sponsor/Board, Assurance or independent Acceptance');
-  }
-  if ((input.action === 'accept_deliverable' || input.action === 'accept_benefits' || input.action === 'assure')
-      && input.actor_id && input.owner_id && input.actor_id === input.owner_id) {
-    return no('assurance', 'independent acceptance/assurance: the owner cannot accept or assure own work');
-  }
-  if (input.action === 'approve_draft' && input.actor_id && input.proposer_id && input.actor_id === input.proposer_id) {
-    return no(null, 'draft approver must differ from the proposer; AI never approves');
-  }
-  if (input.role === 'project_manager' && input.within_stage_tolerance === false
-      && ['assign_work_package', 'commit_resource', 'exceed_tolerance'].includes(input.action)) {
-    return no('pmo_controlling', 'PM decides inside stage tolerances; beyond tolerance escalates to PMO Controlling, then Sponsor/Board');
-  }
-  const cell = INITIATION_QUALITY_ROLE_MATRIX[input.role];
-  if (!cell) return no(null, `unknown role:${String(input.role)}`);
-  if (cell.may.includes(input.action)) return yes(`${input.role} may ${input.action}`);
-  const owner: Partial<Record<InitiationQualityAction, InitiationQualityRole>> = {
-    manage_users: 'users_admin', approve_initiation: 'steering_board', set_tolerance: 'executive_sponsor',
-    exceed_tolerance: 'steering_board', accept_benefits: 'senior_user', accept_deliverable: 'acceptance',
-    assure: 'assurance', assign_work_package: 'project_manager', commit_resource: 'senior_supplier',
-    approve_quality: 'quality', close_ncr: 'quality', release_finance: 'finance',
-    accept_operations: 'operations', deliver_work: 'engineer', override_decision: 'steering_board',
-    review_draft: 'pmo_controlling', approve_draft: 'executive_sponsor', waive_qualification: 'steering_board',
-  };
-  return no(owner[input.action] ?? null, `${input.role} may not ${input.action}; escalate to ${owner[input.action] ?? 'the accountable role'}`);
-}
-/** Role holders named per project in settings; missing accountable
- * roles block initiation approval, deputies only warn. */
-export function assessInitiationQualityRoleHolders(
-  holders: Partial<Record<InitiationQualityRole, string | null>>,
-): { ready: boolean; problems: string[]; warnings: string[] } {
-  const required: InitiationQualityRole[] = ['executive_sponsor', 'pmo_controlling', 'project_manager',
-    'senior_user', 'senior_supplier', 'assurance', 'quality', 'finance', 'acceptance', 'operations'];
-  const problems = required.filter((r) => !holders[r]?.trim()).map((r) => `role_holder_required:${r}`);
-  const ids = required.map((r) => holders[r]).filter(Boolean) as string[];
-  if (holders.assurance && (holders.assurance === holders.project_manager || holders.assurance === holders.pmo_controlling)) {
-    problems.push('assurance_must_be_independent_of_delivery_and_pmo');
-  }
-  if (holders.acceptance && holders.acceptance === holders.project_manager) problems.push('acceptance_must_be_independent_of_pm');
-  const warnings = ids.length !== new Set(ids).size ? ['one_person_holds_multiple_accountable_roles'] : [];
-  return { ready: problems.length === 0, problems, warnings };
-}
+export const INITIATION_QUALITY_ROLE_MATRIX = INITIATION_ROLE_MATRIX;
+export const initiationQualityAuthority = initiationAuthority;
+export const assessInitiationQualityRoleHolders = assessInitiationRoleHolders;
 
 /* --- NCR report, recurrence and overdue escalation (PMI-02) ---------- */
 export interface NcrReportRow {

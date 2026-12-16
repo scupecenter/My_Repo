@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
-import type { AuthContext } from '../auth/auth.types';
 import { problems } from '../common/problem';
 import { boolParam } from '../common/query';
 import { DbService } from '../db/db.service';
@@ -24,7 +23,7 @@ export interface MatrixAssigneeDto {
 export type LevelCode = 'L1' | 'L2';
 export const levelCode = (kind: string): LevelCode => (kind === 'entry' ? 'L1' : 'L2');
 
-export interface BallInCourtDto {
+interface BallInCourtDto {
   level: number;
   level_kind: 'entry' | 'review' | 'approve';
   level_code: LevelCode;
@@ -190,7 +189,7 @@ export interface TaskRow {
 }
 
 /** The task states the stale flag looks at: the open ones, as the dashboard counter of stale tasks (F20) counts them. */
-export const STALE_STATES = ['open', 'entry', 'in_review', 'in_approval', 'rejected'];
+const STALE_STATES = ['open', 'entry', 'in_review', 'in_approval', 'rejected'];
 
 /** F2: the SLA overrun of a task, in working days, from the elapsed working days and the SLA maximum (min = green, max = limit, above = late). */
 export function slaOverrun(state: string, elapsed: number | null, max: number | null, measured: boolean): { late_wd: number | null; left_wd: number | null } {
@@ -551,4 +550,3 @@ export function accountStatus(status: string | null, deleted: boolean | null): '
   return status === 'suspended' || status === 'disabled' ? 'deactivated' : 'active';
 }
 
-export type { AuthContext };

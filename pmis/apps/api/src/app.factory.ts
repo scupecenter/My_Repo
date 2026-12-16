@@ -10,7 +10,7 @@ import { requestIdMiddleware, securityHeaders } from './common/request-id';
 import { MaintenanceService } from './settings/maintenance.service';
 import type { AppConfig } from './config/config';
 
-export const API_PREFIX = 'api/v1';
+const API_PREFIX = 'api/v1';
 
 /** Builds the HTTP app. main.ts listens on it; the tests call it with a test configuration. */
 export async function createApp(config: AppConfig, opts: { logger?: boolean } = {}): Promise<NestExpressApplication> {

@@ -2,17 +2,6 @@ import { ApiError, api, type RequestOptions } from '@/api/client';
 import type { RegisterRecordInput, RegisterRecordPatch } from '@/api/types';
 import { OFFLINE_KINDS, type FieldAction, type FieldActionKind } from './fieldOutbox';
 import { outcomeOfError, registerFieldSender, type Sender, type SendOutcome } from './fieldSync';
-import {
-  conflictInboxItem,
-  planOfflineConflictRecovery,
-  resolveConflictInboxItem,
-  type ConflictChoice,
-  type ConflictInboxItem,
-  type ConflictResolution,
-  type FieldValues,
-  type OfflineConflictRecoverySettings,
-  type OfflineRecoveryPlan,
-} from './offlineConflictRecovery';
 
 /**
  * FT-01: offline register-record entry + task completion (features best-practice review §FT-01). The three outbox kinds, sent through the
@@ -36,10 +25,6 @@ export interface FieldOfflineClient {
   post<T>(path: string, opts?: RequestOptions): Promise<T>;
   patch<T>(path: string, opts?: RequestOptions): Promise<T>;
 }
-
-export interface RecordCreatePayload { registerKey: string; input: RegisterRecordInput }
-export interface RecordEditPayload { registerKey: string; recordId: string; version: number; patch: RegisterRecordPatch }
-export interface TaskCompletePayload { taskId: string; version: number }
 
 const refused = (reason: string, message: string): SendOutcome => ({ kind: 'refused', reason, message });
 
@@ -113,36 +98,6 @@ export const createFieldOfflineSenders = (client: FieldOfflineClient = api): Rec
   record_edit: recordEdit(client),
   task_complete: taskComplete(client),
 });
-
-/** The field-level recovery plan for a queued edit whose server version moved on (off by
- *  default: manual review, exactly as the senders above behave). Nothing is overwritten here;
- *  an auto-merged plan only rebases non-overlapping fields for a fresh send. */
-export const planRecordEditRecovery = (
-  settings: Partial<OfflineConflictRecoverySettings> | null | undefined,
-  base: FieldValues,
-  local: FieldValues,
-  server: FieldValues,
-): OfflineRecoveryPlan => planOfflineConflictRecovery(settings, base, local, server);
-
-/** One conflict-inbox item for a queued edit (same shape on mobile and web). */
-export const recordEditConflictInboxItem = (
-  settings: Partial<OfflineConflictRecoverySettings> | null | undefined,
-  id: string,
-  recordId: string,
-  serverVersion: number,
-  base: FieldValues,
-  local: FieldValues,
-  server: FieldValues,
-): ConflictInboxItem =>
-  conflictInboxItem(settings, id, recordId, serverVersion, planOfflineConflictRecovery(settings, base, local, server));
-
-/** Resolve an inbox item by per-field choice; audit + owner notify ride in the result. */
-export const resolveRecordEditConflict = (
-  settings: Partial<OfflineConflictRecoverySettings> | null | undefined,
-  item: ConflictInboxItem,
-  server: FieldValues,
-  choices: Record<string, ConflictChoice>,
-): ConflictResolution => resolveConflictInboxItem(settings, item, server, choices);
 
 /** Registers the three FT-01 senders with the outbox (a later registration replaces them, as with any kind). */
 export const registerFieldOfflineSenders = (client: FieldOfflineClient = api): void => {

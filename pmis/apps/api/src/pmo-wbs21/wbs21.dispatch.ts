@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import type { Ai48Ctx, Ai48Op, Ai48Store } from '../ai-design48/persisted';
 import {
   approveAiDraft, approveInitiationScope, assertInitiationScopeStatement,
@@ -6,6 +5,7 @@ import {
   reviewAiDraft, undoAiDraftEdit,
   type AiDraftKind, type AiDraftProposal, type AiDraftRole,
 } from '../pmo-wbs/initiation-scope-ai-draft-rules';
+import { type Body, str, opt, csvText, num, hash, lines } from '../ai-design48/dispatch-helpers';
 
 /**
  * WBS-21 persisted completion on carrier #3873 (feat/pmo-06-wbs-scheduling):
@@ -154,24 +154,8 @@ export const WBS21_OPS: Ai48Op[] = [
     F('requestedBy', 'Requested by (original requester; actor is the signed-in user)', 'طلبها'),
     F('reason', 'Reason (reject)', 'السبب'), F('idempotencyKey', 'Idempotency key', 'مفتاح عدم التكرار')] },
 ];
-export const WBS21_KIND: Record<string, string> = Object.fromEntries(WBS21_OPS.map((o) => [o.op, o.op]));
 
-type Body = Record<string, unknown>;
-const str = (b: Body, k: string): string => {
-  const v = b[k];
-  if (typeof v !== 'string' || !v.trim()) throw new Error(`missing field ${k}`);
-  return v.trim();
-};
-const opt = (b: Body, k: string): string => (typeof b[k] === 'string' ? (b[k] as string).trim() : '');
-const num = (b: Body, k: string): number => {
-  const v = Number(b[k]);
-  if (!Number.isFinite(v)) throw new Error(`field ${k} must be a number`);
-  return v;
-};
-const lines = (s: string): string[] => s.split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
-const csv = (s: string): string[] => s.split(',').map((x) => x.trim()).filter(Boolean);
 const rows = (s: string): string[][] => lines(s).map((l) => l.split('|').map((x) => x.trim()));
-const hash = (s: string): string => createHash('sha256').update(s).digest('hex');
 
 /** Critical-path forward pass; returns finish day, critical codes and float per task. */
 export function criticalPath(tasks: Array<{ code: string; duration: number; preds: string[] }>) {
@@ -205,7 +189,7 @@ export function criticalPath(tasks: Array<{ code: string; duration: number; pred
 }
 const parseTasks = (s: string) => rows(s).map((r) => {
   if (!r[0] || !Number.isFinite(Number(r[1]))) throw new Error(`task row must be code|durationDays|predecessors: ${r.join('|')}`);
-  return { code: r[0], duration: Number(r[1]), preds: csv(r[2] ?? '') };
+  return { code: r[0], duration: Number(r[1]), preds: csvText(r[2] ?? '') };
 });
 
 /** Pure decision logic per operation; exported for unit tests. */
@@ -236,9 +220,9 @@ export function parseAiDraftBody(body: Body): {
         const i = l.indexOf(':');
         return { type: l.slice(0, i).trim(), id: l.slice(i + 1).trim() };
       }),
-      ownerId: str(body, 'owner'), assignees: csv(opt(body, 'assignees')),
+      ownerId: str(body, 'owner'), assignees: csvText(opt(body, 'assignees')),
       startDate: str(body, 'start'), finishDate: str(body, 'finish'),
-      dependencies: csv(opt(body, 'dependencies')), evidence: lines(str(body, 'evidence')),
+      dependencies: csvText(opt(body, 'dependencies')), evidence: lines(str(body, 'evidence')),
       sources: lines(str(body, 'sources')),
     },
     current: kv(opt(body, 'current')),
@@ -295,9 +279,9 @@ export function wbs21Decide(kind: string, body: Body, settings: Record<string, u
         throw new Error('a blocked task needs a reason, an unblock owner and a follow-up date');
       }
       if (num(body, 'effortHours') < 0) throw new Error('effort cannot be negative');
-      return { decision: 'task-defined', owner: str(body, 'owner'), assignees: csv(str(body, 'assignees')),
+      return { decision: 'task-defined', owner: str(body, 'owner'), assignees: csvText(str(body, 'assignees')),
         reviewer: str(body, 'reviewer'), due: str(body, 'due'), priority: str(body, 'priority'),
-        effortHours: num(body, 'effortHours'), status, dependencies: csv(opt(body, 'dependencies')),
+        effortHours: num(body, 'effortHours'), status, dependencies: csvText(opt(body, 'dependencies')),
         evidence: lines(opt(body, 'evidence')), linksRecorded: true,
         block: status === 'blocked' ? { reason: opt(body, 'blockReason'), unblockOwner: opt(body, 'unblockOwner'), followUp: opt(body, 'followUp') } : null };
     }
@@ -351,10 +335,10 @@ export function wbs21Decide(kind: string, body: Body, settings: Record<string, u
       const days = Math.round((Date.parse(str(body, 'newDate')) - Date.parse(str(body, 'oldDate'))) / 86_400_000);
       if (!Number.isFinite(days)) throw new Error('dates must be ISO dates');
       const tolerance = Number(cfg.toleranceDays ?? 5);
-      const material = Math.abs(days) > tolerance || csv(opt(body, 'milestones')).length > 0 || Boolean(opt(body, 'gate'));
+      const material = Math.abs(days) > tolerance || csvText(opt(body, 'milestones')).length > 0 || Boolean(opt(body, 'gate'));
       return { decision: material ? 'impact-shown-approval-required' : 'impact-shown-within-tolerance',
         node: str(body, 'node'), shiftDays: days, toleranceDays: tolerance,
-        dependents: csv(opt(body, 'dependents')), milestones: csv(opt(body, 'milestones')),
+        dependents: csvText(opt(body, 'dependents')), milestones: csvText(opt(body, 'milestones')),
         gate: opt(body, 'gate') || null, impactShownBeforeSave: true, approvalRequired: material };
     }
     case 'workflow-lifecycle': {
@@ -369,7 +353,7 @@ export function wbs21Decide(kind: string, body: Body, settings: Record<string, u
         rollbackPlan: opt(body, 'rollbackPlan') || null };
     }
     case 'workflow-transition': {
-      const role = str(body, 'role'); const allowed = csv(str(body, 'allowedRoles'));
+      const role = str(body, 'role'); const allowed = csvText(str(body, 'allowedRoles'));
       const shape = str(body, 'shape');
       if (shape === 'controlled-loop' && !(num(body, 'loopBound') > 0)) throw new Error('a controlled loop needs a positive bound');
       const ok = allowed.includes(role) && str(body, 'guard') === 'pass'
@@ -405,7 +389,7 @@ export function wbs21Decide(kind: string, body: Body, settings: Record<string, u
     case 'launch-waves': {
       const sites = rows(str(body, 'sites')).map((r) => ({ site: r[0]!, wave: r[1]!, readiness: Number(r[2] ?? 0) }));
       const min = Number(cfg.waveGateMinReadiness ?? 90);
-      const waves = [...new Set(sites.map((s) => s.wave))].sort().map((wave) => {
+      const waves = [...new Set(sites.map((s) => s.wave))].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)).map((wave) => {
         const inWave = sites.filter((s) => s.wave === wave);
         const ready = inWave.filter((s) => s.readiness >= min).length;
         return { wave, sites: inWave.length, ready, gate: ready === inWave.length ? 'pass' : 'hold',

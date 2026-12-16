@@ -28,7 +28,7 @@ const submitBody = z.object({
   captured_at: z.string().datetime({ offset: true }),
 }).strict();
 
-export interface FieldFormField { key: string; label_en: string; label_ar: string; type: 'text' | 'longtext' | 'number' | 'yesno' | 'choice'; required: boolean; options: string[] }
+interface FieldFormField { key: string; label_en: string; label_ar: string; type: 'text' | 'longtext' | 'number' | 'yesno' | 'choice'; required: boolean; options: string[] }
 export interface FieldForm { code: string; name_en: string; name_ar: string; enabled: boolean; signature: boolean; fields: FieldFormField[] }
 export interface FieldFormsDto {
   forms: FieldForm[]; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null; version: number; can_edit: boolean;

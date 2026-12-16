@@ -1,18 +1,3 @@
-/**
- * Workflow observability: the one read-only analysis over workflow and
- * automation runs. Execution stays with the workflow engine and the
- * orchestration registry; client-error observability stays with its carrier.
- * What is new is only this analysis: from run records the system already keeps
- * (state, step, started/finished, outcome) it derives stuck runs, the
- * bottleneck step, failure rate, p95 duration and runs at risk of breaching
- * their SLA, each as a finding an admin can act on. It never transitions,
- * assigns or writes anything. Everything is OFF by default; while disabled
- * the analysis returns no findings, exactly as before.
- *
- * Complete settings (setting key `workflow.observability`): an admin only
- * chooses, activates and adds data; no coding is ever needed.
- */
-export const WORKFLOW_OBSERVABILITY_SETTINGS_KEY = 'workflow.observability';
 
 export interface WorkflowObservabilitySettings {
   /** Master switch. Default off: no findings are derived. */
@@ -35,7 +20,7 @@ export interface WorkflowObservabilitySettings {
   maxReplayAttempts: number;
 }
 
-export const WORKFLOW_OBSERVABILITY_DEFAULTS: WorkflowObservabilitySettings = {
+const WORKFLOW_OBSERVABILITY_DEFAULTS: WorkflowObservabilitySettings = {
   enabled: false,
   stuckAfterMinutes: 1440,
   failureRateAlert: 20,
@@ -52,7 +37,7 @@ const clamp = (v: unknown, min: number, max: number, fallback: number): number =
   return Math.min(max, Math.max(min, n));
 };
 
-export function resolveWorkflowObservabilitySettings(
+function resolveWorkflowObservabilitySettings(
   stored: Partial<WorkflowObservabilitySettings> | null | undefined,
 ): WorkflowObservabilitySettings {
   const s = stored ?? {};
@@ -95,9 +80,9 @@ export interface WorkflowRunRecord {
   idempotencyKey?: string;
 }
 
-export type WorkflowFindingKind = 'stuck_run' | 'step_failure_rate' | 'bottleneck_step' | 'sla_risk';
+type WorkflowFindingKind = 'stuck_run' | 'step_failure_rate' | 'bottleneck_step' | 'sla_risk';
 
-export interface WorkflowFinding {
+interface WorkflowFinding {
   kind: WorkflowFindingKind;
   /** Run id for run findings, step key for step findings. */
   subject: string;

@@ -1,5 +1,5 @@
-import { createHash } from 'node:crypto';
 import type { Ai48Ctx, Ai48Op, Ai48Store } from '../ai-design48/persisted';
+import { hash, type Body, str, opt, csvText, num, lines } from '../ai-design48/dispatch-helpers';
 
 /**
  * QAL-22 quick-access layer (QAL-01..07,09..18,20,21,23,26,27 on carrier
@@ -37,22 +37,8 @@ export const QAL22_OPS: Ai48Op[] = [
   { op: "single-component", item: "QAL-26", write: true, fields: [{ name: "centre", label_en: "Centre", label_ar: "المركز", type: "text" }, { name: "channel", label_en: "Channel", label_ar: "القناة", type: "select", options: ["web", "connect", "mobile", "voice"] }] },
   { op: "pattern-references", item: "QAL-27", write: true, fields: [{ name: "reference", label_en: "Pattern reference", label_ar: "مرجع النمط", type: "select", options: ["github-command-palette", "notion-ai", "other"] }] },
 ];
-export const QAL22_KIND: Record<string, string> = {"layer-resolve": "layer", "domain-tool": "domain", "context-envelope": "context", "context-bar": "contextbar", "suggestions": "suggest", "global-search": "search", "quick-action": "quick", "non-blocking": "perf", "visibility-resolve": "visibility", "permission-check": "permission", "context-limits": "limits", "channel-toggle": "channel", "wide-layout": "layout", "mobile-entry": "mobile", "header-button": "header", "contextual-action": "contextual", "panel-geometry": "panel", "shortcut-check": "shortcut", "appearance-settings": "appearance", "accessibility-check": "a11y", "single-component": "component", "pattern-references": "references"};
+const QAL22_KIND: Record<string, string> = {"layer-resolve": "layer", "domain-tool": "domain", "context-envelope": "context", "context-bar": "contextbar", "suggestions": "suggest", "global-search": "search", "quick-action": "quick", "non-blocking": "perf", "visibility-resolve": "visibility", "permission-check": "permission", "context-limits": "limits", "channel-toggle": "channel", "wide-layout": "layout", "mobile-entry": "mobile", "header-button": "header", "contextual-action": "contextual", "panel-geometry": "panel", "shortcut-check": "shortcut", "appearance-settings": "appearance", "accessibility-check": "a11y", "single-component": "component", "pattern-references": "references"};
 
-type Body = Record<string, unknown>;
-const str = (b: Body, k: string): string => {
-  const v = b[k];
-  if (typeof v !== 'string' || !v.trim()) throw new Error(`missing field ${k}`);
-  return v.trim();
-};
-const opt = (b: Body, k: string): string => (typeof b[k] === 'string' ? (b[k] as string).trim() : '');
-const num = (b: Body, k: string): number => {
-  const v = Number(b[k]);
-  if (!Number.isFinite(v)) throw new Error(`field ${k} must be a number`);
-  return v;
-};
-const lines = (s: string): string[] => s.split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
-const csv = (s: string): string[] => s.split(',').map((x) => x.trim()).filter(Boolean);
 const SENSITIVE = ['password', 'secret', 'token', 'salary', 'national_id', 'iban'];
 
 /** Pure decision logic per operation kind; exported for unit tests. */
@@ -88,11 +74,11 @@ export function qal22Decide(kind: string, body: Body, settings: Record<string, u
         filteredByGrants: grants.length > 0 };
     }
     case 'search':
-      return { decision: 'unified-search', queryHash: createHash('sha256').update(str(body, 'query')).digest('hex'),
-        kinds: csv(opt(body, 'kinds') || 'records,documents,reports,knowledge,settings'),
+      return { decision: 'unified-search', queryHash: hash(str(body, 'query')),
+        kinds: csvText(opt(body, 'kinds') || 'records,documents,reports,knowledge,settings'),
         permissionTrimBeforeRanking: true, askAboutResults: true, questionContentStored: false };
     case 'quick': {
-      const selection = csv(opt(body, 'selection'));
+      const selection = csvText(opt(body, 'selection'));
       const max = Number(cfg.maxSelection ?? 50);
       if (selection.length > max) throw new Error(`selection exceeds the context limit of ${max} ids`);
       return { decision: 'quick-action', action: str(body, 'action'), selectionCount: selection.length,

@@ -1,5 +1,6 @@
 import { Injectable } from "@nestjs/common";
-import { DbService } from "../db/db.service";
+import { Prisma } from "../generated/prisma/client";
+import { DbDoorService } from "../platform/db-door";
 import { AccessService } from "../access/access.service";
 import type { AuthContext } from "../auth/auth.types";
 import { effectivePmoRiskSettings } from "./pmo-risk.rules";
@@ -39,7 +40,7 @@ import {
 @Injectable()
 export class PmoRiskService {
   constructor(
-    private readonly db: DbService,
+    private readonly door: DbDoorService,
     private readonly access: AccessService,
   ) {}
 
@@ -63,10 +64,10 @@ export class PmoRiskService {
   ) {
     const regions = await this.viewRegions();
     if (regions && regions.length === 0) return this.unavailable();
-    const [row] = await this.db.tx.$queryRaw<{ result: unknown }[]>`
+    const result = await this.door.rawDoorResult<unknown>(Prisma.sql`
       SELECT public.pmo_risk_aggregation(${portfolioId}, ${siteId}, ${regions}, ${top}) AS result
-    `;
-    return row!.result;
+    `);
+    return result;
   }
 
   async exposureTrend(
@@ -77,19 +78,19 @@ export class PmoRiskService {
   ) {
     const regions = await this.viewRegions();
     if (regions && regions.length === 0) return this.unavailable();
-    const [row] = await this.db.tx.$queryRaw<{ result: unknown }[]>`
+    const result = await this.door.rawDoorResult<unknown>(Prisma.sql`
       SELECT public.pmo_risk_exposure_trend(${portfolioId}, ${siteId}, ${regions}, ${weeks}) AS result
-    `;
-    return row!.result;
+    `);
+    return result;
   }
 
   async responses(_auth: AuthContext, riskId: string) {
     const regions = await this.viewRegions();
     if (regions && regions.length === 0) return { risk_id: riskId, items: [] };
-    const [row] = await this.db.tx.$queryRaw<{ result: unknown }[]>`
+    const result = await this.door.rawDoorResult<unknown>(Prisma.sql`
       SELECT public.pmo_risk_responses_json(${riskId}, ${regions}) AS result
-    `;
-    return row!.result;
+    `);
+    return result;
   }
 
   async createResponse(
@@ -106,12 +107,12 @@ export class PmoRiskService {
     },
   ) {
     const regions = await this.editRegions();
-    const [row] = await this.db.tx.$queryRaw<{ result: string }[]>`
+    const result = await this.door.rawDoorResult<string>(Prisma.sql`
       SELECT public.pmo_risk_response_create(${riskId}, ${body.strategy}, ${body.status ?? null},
         ${body.owner ?? null}, ${body.due_date ?? null}, ${body.notes ?? null},
         ${body.portfolio_id ?? null}, ${body.site_id ?? null}, ${regions}) AS result
-    `;
-    return { id: row!.result };
+    `);
+    return { id: result };
   }
 
   async updateResponse(
@@ -132,12 +133,12 @@ export class PmoRiskService {
       });
     }
     const regions = await this.editRegions();
-    const [row] = await this.db.tx.$queryRaw<{ result: unknown }[]>`
+    const result = await this.door.rawDoorResult<unknown>(Prisma.sql`
       SELECT public.pmo_risk_response_update(${responseId}, ${body.strategy ?? null}, ${body.status ?? null},
         ${body.owner ?? null}, ${body.due_date ?? null}, ${body.notes ?? null},
         ${body.row_version}, ${regions}) AS result
-    `;
-    return row!.result;
+    `);
+    return result;
   }
 
   async captureSnapshot(
@@ -145,18 +146,18 @@ export class PmoRiskService {
     body: { scope: string; site_id?: string | null; portfolio_id?: string | null },
   ) {
     const regions = await this.editRegions();
-    const [row] = await this.db.tx.$queryRaw<{ result: unknown }[]>`
+    const result = await this.door.rawDoorResult<unknown>(Prisma.sql`
       SELECT public.pmo_risk_exposure_capture(${body.scope}, ${body.site_id ?? null}, ${body.portfolio_id ?? null}, ${regions}) AS result
-    `;
-    return row!.result;
+    `);
+    return result;
   }
 
   async settings(auth: AuthContext) {
     await this.access.requireModuleView(auth, "admin.settings");
-    const [row] = await this.db.tx.$queryRaw<{ result: unknown }[]>`
+    const result = await this.door.rawDoorResult<unknown>(Prisma.sql`
       SELECT public.pmo_risk_settings() AS result
-    `;
-    return effectivePmoRiskSettings(row!.result);
+    `);
+    return effectivePmoRiskSettings(result);
   }
 
   async saveSettings(
@@ -188,10 +189,10 @@ export class PmoRiskService {
           ? body.settings.include_closed
           : current.include_closed,
     };
-    const [row] = await this.db.tx.$queryRaw<{ result: unknown }[]>`
+    const result = await this.door.rawDoorResult<unknown>(Prisma.sql`
       SELECT public.admin_save_pmo_risk_settings(${JSON.stringify(merged)}::jsonb, ${body.reason}, ${body.version}) AS result
-    `;
-    return effectivePmoRiskSettings(row!.result);
+    `);
+    return effectivePmoRiskSettings(result);
   }
 
 
@@ -544,27 +545,27 @@ export class PmoRiskService {
     await this.editRegions();
     const preview = await this.initiationAiDraft(auth, body) as unknown as { draft: Record<string, unknown> };
     const payload = { ...preview.draft, surface_link: "/pmo/risks" };
-    const [row] = await this.db.tx.$queryRaw<{ result: unknown }[]>`
-      SELECT public.initiation_draft_save('risk', ${JSON.stringify(payload)}::jsonb) AS result`;
-    return { preview_only: false, writes: true, draft: row!.result,
+    const result = await this.door.rawDoorResult<unknown>(Prisma.sql`
+      SELECT public.initiation_draft_save('risk', ${JSON.stringify(payload)}::jsonb) AS result`);
+    return { preview_only: false, writes: true, draft: result,
       permissions: INITIATION_RISK_PERMISSIONS,
       caller_scope: { user_id: auth.user.id } };
   }
   async initiationDraftList(auth: AuthContext, q: Record<string, unknown>) {
     await this.requireRisksViewOrAdminSettings(auth);
-    const [row] = await this.db.tx.$queryRaw<{ result: unknown }[]>`
+    const result = await this.door.rawDoorResult<unknown>(Prisma.sql`
       SELECT public.initiation_draft_list('risk',
         ${typeof q.initiation_card_ref === "string" ? q.initiation_card_ref : null},
-        ${typeof q.status === "string" ? q.status : null}) AS result`;
-    return row!.result;
+        ${typeof q.status === "string" ? q.status : null}) AS result`);
+    return result;
   }
   async initiationDraftGet(auth: AuthContext, id: string) {
     // View (risks regions or admin.settings) before the SQL door,
     // which additionally enforces draft visibility (audit 5).
     await this.requireRisksViewOrAdminSettings(auth);
-    const [row] = await this.db.tx.$queryRaw<{ result: unknown }[]>`
-      SELECT public.initiation_draft_get(${id}::uuid) AS result`;
-    return row!.result;
+    const result = await this.door.rawDoorResult<unknown>(Prisma.sql`
+      SELECT public.initiation_draft_get(${id}::uuid) AS result`);
+    return result;
   }
   async initiationDraftTransition(auth: AuthContext, id: string, body: Record<string, unknown>) {
     const action = String(body.action ?? "");
@@ -614,12 +615,12 @@ export class PmoRiskService {
       // Draft not readable through the view door: the SQL transition
       // door still enforces visibility and separation at apply time.
     }
-    const [row] = await this.db.tx.$queryRaw<{ result: unknown }[]>`
+    const result = await this.door.rawDoorResult<unknown>(Prisma.sql`
       SELECT public.initiation_draft_transition(${id}::uuid,
         ${action},
         ${body.current_version as number},
-        ${typeof body.reason === "string" ? body.reason : null}) AS result`;
-    return row!.result;
+        ${typeof body.reason === "string" ? body.reason : null}) AS result`);
+    return result;
   }
 
   // --- PLC risk writing doors + stored settings (9924, same carrier) ---
@@ -628,9 +629,9 @@ export class PmoRiskService {
   // version at apply time. AI/Ask has no writing method here.
   /** Raw stored PLC settings for internal door checks (no caller). */
   private async storedPlcSettings(): Promise<{ settings?: unknown; version?: unknown }> {
-    const [row] = await this.db.tx.$queryRaw<{ result: unknown }[]>`
-      SELECT public.pmo_risk_plc_settings_state() AS result`;
-    return (row!.result ?? {}) as { settings?: unknown; version?: unknown };
+    const result = await this.door.rawDoorResult<unknown>(Prisma.sql`
+      SELECT public.pmo_risk_plc_settings_state() AS result`);
+    return (result ?? {}) as { settings?: unknown; version?: unknown };
   }
   /** Stored PLC settings read: admin.settings view (audit 5). */
   async plcSettings(auth: AuthContext) {
@@ -654,61 +655,61 @@ export class PmoRiskService {
     // The version the caller read still guards the write in SQL.
     const current = await this.storedPlcSettings();
     const merged = mergePlcRiskDoorSettings(current?.settings, body.settings);
-    const [row] = await this.db.tx.$queryRaw<{ result: unknown }[]>`
-      SELECT public.admin_set_pmo_risk_plc_settings(${JSON.stringify(merged)}::jsonb, ${body.reason}, ${body.version}) AS result`;
-    return row!.result;
+    const result = await this.door.rawDoorResult<unknown>(Prisma.sql`
+      SELECT public.admin_set_pmo_risk_plc_settings(${JSON.stringify(merged)}::jsonb, ${body.reason}, ${body.version}) AS result`);
+    return result;
   }
   async plcLinks(_auth: AuthContext, projectId: string | null) {
     const regions = await this.viewRegions();
     if (regions && regions.length === 0) return { items: [], exceptions: [] };
     await this.requireStoredPlcSwitch("gate_assessment_enabled");
-    const [row] = await this.db.tx.$queryRaw<{ result: unknown }[]>`
-      SELECT public.plc_risk_links_json(${projectId}, ${regions}) AS result`;
-    return row!.result;
+    const result = await this.door.rawDoorResult<unknown>(Prisma.sql`
+      SELECT public.plc_risk_links_json(${projectId}, ${regions}) AS result`);
+    return result;
   }
   async plcLinkSave(_auth: AuthContext, body: Record<string, unknown>, reason: string) {
     const regions = await this.editRegions();
     await this.requireStoredPlcSwitch("gate_assessment_enabled");
-    const [row] = await this.db.tx.$queryRaw<{ result: unknown }[]>`
-      SELECT public.plc_risk_link_save(${JSON.stringify(body)}::jsonb, ${regions}, ${reason}) AS result`;
-    return row!.result;
+    const result = await this.door.rawDoorResult<unknown>(Prisma.sql`
+      SELECT public.plc_risk_link_save(${JSON.stringify(body)}::jsonb, ${regions}, ${reason}) AS result`);
+    return result;
   }
   async plcRegisterBind(_auth: AuthContext, body: Record<string, unknown>, reason: string) {
     const regions = await this.editRegions();
     await this.requireStoredPlcSwitch("gate_assessment_enabled");
-    const [row] = await this.db.tx.$queryRaw<{ result: unknown }[]>`
-      SELECT public.plc_risk_register_bind(${JSON.stringify(body)}::jsonb, ${regions}, ${reason}) AS result`;
-    return row!.result;
+    const result = await this.door.rawDoorResult<unknown>(Prisma.sql`
+      SELECT public.plc_risk_register_bind(${JSON.stringify(body)}::jsonb, ${regions}, ${reason}) AS result`);
+    return result;
   }
   async plcRealise(_auth: AuthContext, body: Record<string, unknown>, reason: string) {
     const regions = await this.editRegions();
     await this.requireStoredPlcSwitch("realise_preview_enabled");
-    const [row] = await this.db.tx.$queryRaw<{ result: unknown }[]>`
-      SELECT public.plc_risk_realise(${JSON.stringify(body)}::jsonb, ${regions}, ${reason}) AS result`;
-    return row!.result;
+    const result = await this.door.rawDoorResult<unknown>(Prisma.sql`
+      SELECT public.plc_risk_realise(${JSON.stringify(body)}::jsonb, ${regions}, ${reason}) AS result`);
+    return result;
   }
   async plcClose(_auth: AuthContext, body: Record<string, unknown>, reason: string) {
     const regions = await this.editRegions();
     await this.requireStoredPlcSwitch("close_preview_enabled");
-    const [row] = await this.db.tx.$queryRaw<{ result: unknown }[]>`
-      SELECT public.plc_risk_close_by_verification(${JSON.stringify(body)}::jsonb, ${regions}, ${reason}) AS result`;
-    return row!.result;
+    const result = await this.door.rawDoorResult<unknown>(Prisma.sql`
+      SELECT public.plc_risk_close_by_verification(${JSON.stringify(body)}::jsonb, ${regions}, ${reason}) AS result`);
+    return result;
   }
   async plcExceptionSave(_auth: AuthContext, body: Record<string, unknown>, reason: string) {
     const regions = await this.editRegions();
     await this.requireStoredPlcSwitch("gate_assessment_enabled");
-    const [row] = await this.db.tx.$queryRaw<{ result: unknown }[]>`
-      SELECT public.plc_risk_exception_save(${JSON.stringify(body)}::jsonb, ${regions}, ${reason}) AS result`;
-    return row!.result;
+    const result = await this.door.rawDoorResult<unknown>(Prisma.sql`
+      SELECT public.plc_risk_exception_save(${JSON.stringify(body)}::jsonb, ${regions}, ${reason}) AS result`);
+    return result;
   }
 
   // --- Risk appetite and reserve (9924) ---
   /** Appetite settings read: admin.settings view (audit 5). */
   async appetiteSettings(auth: AuthContext) {
     await this.access.requireModuleView(auth, "admin.settings");
-    const [row] = await this.db.tx.$queryRaw<{ result: unknown }[]>`
-      SELECT public.pmo_risk_appetite_settings_state() AS result`;
-    return row!.result;
+    const result = await this.door.rawDoorResult<unknown>(Prisma.sql`
+      SELECT public.pmo_risk_appetite_settings_state() AS result`);
+    return result;
   }
   async saveAppetiteSettings(auth: AuthContext, body: { settings: Record<string, unknown>; reason: string; version: number }) {
     if (!Number.isInteger(body.version) || body.version < 0) {
@@ -718,9 +719,9 @@ export class PmoRiskService {
     }
     await this.access.requireAdmin("admin.settings", "edit");
     void auth;
-    const [row] = await this.db.tx.$queryRaw<{ result: unknown }[]>`
-      SELECT public.admin_set_pmo_risk_appetite_settings(${JSON.stringify(body.settings)}::jsonb, ${body.reason}, ${body.version}) AS result`;
-    return row!.result;
+    const result = await this.door.rawDoorResult<unknown>(Prisma.sql`
+      SELECT public.admin_set_pmo_risk_appetite_settings(${JSON.stringify(body.settings)}::jsonb, ${body.reason}, ${body.version}) AS result`);
+    return result;
   }
   /**
    * Appetite/reserve read: risks view regions or admin.settings view
@@ -729,9 +730,9 @@ export class PmoRiskService {
    */
   async appetite(auth: AuthContext) {
     await this.requireRisksViewOrAdminSettings(auth);
-    const [row] = await this.db.tx.$queryRaw<{ result: unknown }[]>`
-      SELECT public.pmo_risk_appetite_json() AS result`;
-    return row!.result;
+    const result = await this.door.rawDoorResult<unknown>(Prisma.sql`
+      SELECT public.pmo_risk_appetite_json() AS result`);
+    return result;
   }
   async saveAppetite(auth: AuthContext, kind: string, body: { record: Record<string, unknown>; reason: string }) {
     if (!["appetite", "reserve", "reserve_draw"].includes(kind)) {
@@ -741,9 +742,9 @@ export class PmoRiskService {
     }
     await this.access.requireAdmin("admin.settings", "edit");
     void auth;
-    const [row] = await this.db.tx.$queryRaw<{ result: unknown }[]>`
-      SELECT public.pmo_risk_appetite_save(${kind}, ${JSON.stringify(body.record)}::jsonb, ${body.reason}) AS result`;
-    return row!.result;
+    const result = await this.door.rawDoorResult<unknown>(Prisma.sql`
+      SELECT public.pmo_risk_appetite_save(${kind}, ${JSON.stringify(body.record)}::jsonb, ${body.reason}) AS result`);
+    return result;
   }
   async appetiteCheck(auth: AuthContext, q: Record<string, unknown>) {
     await this.requireRisksViewOrAdminSettings(auth);
@@ -786,10 +787,10 @@ export class PmoRiskService {
       if (impact === null) throw bad(`risks[${i}].impact_amount is required.`);
       return { probability_pct: pct, impact_amount: impact };
     });
-    const [row] = await this.db.tx.$queryRaw<{ result: unknown }[]>`
+    const result = await this.door.rawDoorResult<unknown>(Prisma.sql`
       SELECT public.pmo_risk_appetite_check(${scopeKind as string}, ${q.scope_ref},
-        ${exposure}, ${critical}, ${JSON.stringify(cleanRisks)}::jsonb) AS result`;
-    return row!.result;
+        ${exposure}, ${critical}, ${JSON.stringify(cleanRisks)}::jsonb) AS result`);
+    return result;
   }
 
 }

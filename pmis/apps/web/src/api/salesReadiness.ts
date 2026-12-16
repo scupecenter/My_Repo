@@ -31,6 +31,12 @@ export type SalesReadinessReasonInput = S["SalesReadinessReasonInput"];
 
 const KEY = "salesReadiness";
 
+/** Reload every sales-readiness query through the query client (pages never fetch directly). */
+export function useSalesReadinessReload() {
+  const qc = useQueryClient();
+  return () => qc.invalidateQueries({ queryKey: [KEY] });
+}
+
 export const useSalesReadinessStatus = () =>
   useQuery({ queryKey: [KEY, "status"], queryFn: () => api.get<SalesReadinessStatus>("/sales-readiness/status") });
 

@@ -42,7 +42,7 @@ describe("PMO governance wiring (11720)", () => {
   });
   it("keeps every section off by default behind the settings switch", async () => {
     const svc = new PmoGovernanceService(
-      { tx: { $queryRaw: async () => [{ j: { settings: { enabled: false }, version: 0 } }] } } as never,
+      { rawDoorResult: async () => ({ settings: { enabled: false }, version: 0 }) } as never,
       { requireModuleView: async () => undefined, requireAdmin: async () => undefined } as never);
     const auth = { user: { id: "00000000-0000-4000-8000-000000000001" } } as never;
     await expect(svc.listBusinessCases(auth)).rejects.toMatchObject({ status: 404 });

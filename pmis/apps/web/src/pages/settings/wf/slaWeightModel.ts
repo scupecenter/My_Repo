@@ -14,7 +14,7 @@ export function projectedTotal(totals: WeightTotal[], group: string, current: We
 export function groupWarnings(totals: WeightTotal[], current: WeightState, next: WeightState): { group: string; total: number }[] {
   const groups = new Set(totals.map((x) => x.group));
   if (next.counts && next.group) groups.add(next.group);
-  return [...groups].sort().map((g) => ({ group: g, total: projectedTotal(totals, g, current, next) })).filter((x) => x.total !== 100);
+  return [...groups].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)).map((g) => ({ group: g, total: projectedTotal(totals, g, current, next) })).filter((x) => x.total !== 100);
 }
 
 /** Migration 10030 (M5-2): a milestone's explicit weight that differs from the sum of the weights of its counting tasks. A warning only: the weight is display only. */

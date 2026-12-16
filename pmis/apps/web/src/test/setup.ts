@@ -25,7 +25,7 @@ for (const proto of [Request.prototype, Object.getPrototypeOf(Request.prototype)
   } });
 }
 
-const readBytes = (blob: Blob) => new Promise<ArrayBuffer>((ok, bad) => { const r = new FileReader(); r.onload = () => ok(r.result as ArrayBuffer); r.onerror = () => bad(r.error); r.readAsArrayBuffer(blob); });
+const readBytes = (blob: Blob) => new Promise<ArrayBuffer>((ok, bad) => { const r = new FileReader(); r.onload = () => ok(r.result as ArrayBuffer); r.onerror = () => bad(r.error ?? new Error('File read failed')); r.readAsArrayBuffer(blob); });
 beforeAll(async () => {
   server.listen({ onUnhandledFrame: 'error' });
   // jsdom files do not survive a Node 24 fetch (Vitest issue 9135, 11587): the part arrives empty and fetch fails. Seen on jsdom 29; the

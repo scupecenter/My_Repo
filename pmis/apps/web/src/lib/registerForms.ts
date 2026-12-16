@@ -54,7 +54,7 @@ export function sectionsFor(def: RegisterDefinition, data: Data): FormSection[] 
 }
 
 /** Migration 0042: the scope whose purchase request is entered by the HLC Fiber Team in Procurement. */
-export const HLC_SCOPE = 'HLC';
+const HLC_SCOPE = 'HLC';
 const isHlcScope = (d: Data) => d.scope === HLC_SCOPE;
 
 /**
@@ -62,7 +62,7 @@ const isHlcScope = (d: Data) => d.scope === HLC_SCOPE;
  * the HLC approval date on a Procurement scope other than HLC, and the HLC record's pointer to its purchase request (shown as a link instead).
  */
 /** Q111: the old free text of a meeting, read-only until its conversion; shown only on a record that has it. */
-export const MEETING_LEGACY = ['attendees', 'linked_sites', 'minutes_ref', 'action_items', 'legacy_converted_at', 'legacy_converted_by'];
+const MEETING_LEGACY = ['attendees', 'linked_sites', 'minutes_ref', 'action_items', 'legacy_converted_at', 'legacy_converted_by'];
 
 export function isHidden(key: string, code: string, d: Data, def?: RegisterDefinition) {
   if (key === 'meetings' && MEETING_LEGACY.includes(code)) return d[code] === undefined || d[code] === null || d[code] === '';
@@ -174,7 +174,7 @@ export function forEntry(def: RegisterDefinition, d: Data = {}): RegisterDefinit
 }
 
 /** 0.12.2 (Q222): what the catalogue says about the permit type of the form (null when the caller may not enter that type, or the list is missing). */
-export const permitMeta = (def: RegisterDefinition | undefined, d: Data): PermitEntryType | null =>
+const permitMeta = (def: RegisterDefinition | undefined, d: Data): PermitEntryType | null =>
   (typeof d.permit_type === 'string' && def?.entry_permit_types?.find((t) => t.code === d.permit_type)) || null;
 
 /**

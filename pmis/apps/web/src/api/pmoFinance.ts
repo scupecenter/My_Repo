@@ -18,7 +18,6 @@ export type PmoFxRateInput = S["PmoFxRateInput"];
 export type PmoCostClass = S["PmoCostClass"];
 export type PmoCostClassList = S["PmoCostClassList"];
 export type PmoCostClassInput = S["PmoCostClassInput"];
-export type PmoLedgerMatch = S["PmoLedgerMatch"];
 export type PmoLedgerEntry = S["PmoLedgerEntry"];
 export type PmoLedgerList = S["PmoLedgerList"];
 export type PmoLedgerEntryInput = S["PmoLedgerEntryInput"];

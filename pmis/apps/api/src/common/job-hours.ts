@@ -11,7 +11,7 @@ export const JOB_HOUR_DEFAULTS = {
 } as const;
 
 export type JobHourKey = keyof typeof JOB_HOUR_DEFAULTS;
-export const JOB_HOUR_KEYS = Object.keys(JOB_HOUR_DEFAULTS) as JobHourKey[];
+const JOB_HOUR_KEYS = Object.keys(JOB_HOUR_DEFAULTS) as JobHourKey[];
 
 /** The jobs an admin can run on demand (the keys of job_runs, plus the hourly policy step). */
 export const RUN_NOW_CODES = ['daily', 'notification_policy', 'storage_purge', 'malware_rescan', 'integrity'] as const;

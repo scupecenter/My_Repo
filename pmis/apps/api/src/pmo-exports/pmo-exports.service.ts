@@ -1,26 +1,20 @@
-import { Injectable, Logger, StreamableFile } from '@nestjs/common';
+import { Injectable, StreamableFile } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { createReadStream, promises as fs } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { zipSync } from 'fflate';
 import { z } from 'zod';
-import { AccessService } from '../access/access.service';
-import { RateLimiter } from '../auth/rate-limiter';
 import type { AuthContext } from '../auth/auth.types';
-import { SyslogService } from '../auth/syslog.service';
-import { decodeCursor, encodeCursor, parseLimit } from '../common/cursor';
 import { parseIfMatch } from '../common/etag';
-import { IdempotencyService } from '../db/idempotency.service';
-import { limit } from '../common/ops-limits';
 import { ProblemException, problems } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
-import { DbService } from '../db/db.service';
-import { attachmentHeader } from '../documents/naming';
-import { StorageService, newObjectKey } from '../documents/storage.service';
-import { loadRegisterMaps, type RegisterMap } from '../master-import/register-sheets';
+import { newObjectKey } from '../documents/storage.service';
 import { MailService } from '../mail/mail.service';
-import { applyContext, jobContext } from '../common/context';
+import {
+  AccessService, DbService, ExportJobService, IdempotencyService,
+  RateLimiter, StorageService, SyslogService,
+} from '../exports/export-job';
 import { MasterExportService, type ExportPartDto } from '../exports/master-export.service';
 import { RegistersService } from '../registers/registers.service';
 import { SitesService } from '../sites/sites.service';
@@ -122,28 +116,21 @@ const LIST_PAGE = '200';
  * is available in every type.
  */
 @Injectable()
-export class PmoExportsService {
-  private readonly log = new Logger('PmoExports');
-  private readonly running = new Set<Promise<void>>();
-  private maps: Map<string, RegisterMap> | null = null;
-
+export class PmoExportsService extends ExportJobService {
   constructor(
-    private readonly db: DbService,
-    private readonly access: AccessService,
-    private readonly storage: StorageService,
-    private readonly idem: IdempotencyService,
-    private readonly syslog: SyslogService,
-    private readonly limiter: RateLimiter,
+    db: DbService,
+    access: AccessService,
+    storage: StorageService,
+    idem: IdempotencyService,
+    syslog: SyslogService,
+    limiter: RateLimiter,
     private readonly mail: MailService,
     private readonly pdf: PdfService,
     private readonly master: MasterExportService,
     private readonly registers: RegistersService,
     private readonly sites: SitesService,
-  ) {}
-
-  /** Waits for the jobs started by this process (tests, shutdown). */
-  async idle(): Promise<void> {
-    while (this.running.size > 0) await Promise.all([...this.running]);
+  ) {
+    super(db, access, storage, idem, syslog, limiter, 'pmo_export', 'PmoExports');
   }
 
   // ------------------------------------------------------------------ settings
@@ -173,32 +160,6 @@ export class PmoExportsService {
   }
 
   // ------------------------------------------------------------------ start
-  private async rateLimit(auth: AuthContext): Promise<void> {
-    const perMinute = limit('rate.export_per_minute'); // 0913 (S-3)
-    if (perMinute > 0) {
-      const wait = await this.limiter.hit(`export:${auth.user.id}`, perMinute);
-      if (wait > 0) {
-        await this.syslog.write('warn', 'export_rate_limited', { limit: perMinute }, auth.user.id);
-        throw new ProblemException(429, 'rate_limited', { detail: 'Too many exports were started in the last minute. Try again later.', headers: { 'Retry-After': String(wait) }, commit: true });
-      }
-    }
-  }
-
-  private async today(): Promise<string> {
-    return (await this.db.tx.$queryRaw<{ d: string }[]>(Prisma.sql`SELECT cal_today()::text AS d`))[0]?.d ?? new Date().toISOString().slice(0, 10);
-  }
-
-  private registerMaps(): Map<string, RegisterMap> {
-    if (!this.maps) {
-      try {
-        this.maps = new Map(loadRegisterMaps().map((m) => [m.register, m]));
-      } catch {
-        this.maps = new Map();
-      }
-    }
-    return this.maps;
-  }
-
   private async tplColumns(register: string): Promise<TplCol[]> {
     const r = await this.db.tx.$queryRaw<{ cols: TplCol[] | null }[]>(Prisma.sql`SELECT tpl_columns(${register}) AS cols`);
     return r[0]?.cols ?? [];
@@ -307,7 +268,7 @@ export class PmoExportsService {
   }
 
   // ------------------------------------------------------------------ list and download
-  private toDto(j: JobRow): Record<string, unknown> {
+  protected jobDto(j: JobRow): Record<string, unknown> {
     const expired = j.status === 'done' && j.expires_at !== null && j.expires_at.getTime() < Date.now();
     return {
       id: j.id,
@@ -321,68 +282,23 @@ export class PmoExportsService {
       created_at: j.created_at,
       status: expired ? 'expired' : j.status,
       as_of: j.scope.as_of,
-      row_count: j.status === 'done' ? j.file_count : null,
-      expires_at: j.status === 'done' ? j.expires_at : null,
-      progress: Number(j.progress),
-      ...(j.status === 'failed' && j.error ? { error: j.error } : {}),
+      ...this.jobDtoTail(j),
     };
-  }
-
-  /** GET /pmo/exports: the caller's own PMO exports, newest first (only the requester sees a job). */
-  async list(auth: AuthContext, q: Record<string, unknown>): Promise<{ items: unknown[]; page: { limit: number; next_cursor: string | null } }> {
-    const limit = parseLimit(typeof q.limit === 'string' ? q.limit : undefined);
-    const cursor = decodeCursor(typeof q.cursor === 'string' ? q.cursor : undefined, 2);
-    const rows = await this.db.tx.$queryRaw<JobRow[]>(Prisma.sql`
-      SELECT * FROM document_export_jobs
-      WHERE requested_by = ${auth.user.id}::uuid AND scope ->> 'kind' = 'pmo_export' AND purged_at IS NULL
-        AND (expires_at IS NULL OR expires_at > now() - interval '1 day')
-        ${cursor ? Prisma.sql`AND (created_at, id) < (${cursor[0] as string}::timestamptz, ${cursor[1] as string}::uuid)` : Prisma.empty}
-      ORDER BY created_at DESC, id DESC LIMIT ${limit + 1}`);
-    const page = rows.slice(0, limit);
-    const last = page[page.length - 1];
-    return { items: page.map((j) => this.toDto(j)), page: { limit, next_cursor: rows.length > limit && last ? encodeCursor([last.created_at.toISOString(), last.id]) : null } };
   }
 
   /** GET /pmo/exports/{id}/download: the requester's own finished file only (anyone else: 404), audited before the first byte. */
   async download(auth: AuthContext, rawId: string): Promise<{ file: StreamableFile; headers: Record<string, string> }> {
-    if (!uuidSchema.safeParse(rawId).success) throw problems.notFound('The export does not exist.');
-    const rows = await this.db.tx.$queryRaw<JobRow[]>(Prisma.sql`SELECT * FROM document_export_jobs WHERE id = ${rawId}::uuid`);
-    const j = rows[0];
-    if (!j || j.scope?.kind !== 'pmo_export' || j.requested_by !== auth.user.id) throw problems.notFound('The export does not exist.');
-    if (j.status !== 'done' || !j.storage_key) throw new ProblemException(409, 'invalid_transition', { detail: `The export is ${j.status}.` });
-    if ((j.expires_at && j.expires_at.getTime() < Date.now()) || (j as unknown as { purged_at: Date | null }).purged_at) {
-      throw new ProblemException(410, 'export_expired', { detail: 'The export has expired: start it again.' });
-    }
+    const j = await this.ownedJob<JobRow>(auth, rawId);
     const name = j.scope.export_kind === 'bulk' ? bulkExportFileName(j.created_at) : sitePackageFileName(j.scope.site_code ?? 'site', j.created_at, j.scope.format);
     await this.db.tx.$queryRaw(Prisma.sql`SELECT log_audit_write('pmo_export.download', 'pmo_export', ${j.id}::text, NULL,
       ${JSON.stringify({ export_id: j.id, download_name: name, kind: j.scope.export_kind, format: j.scope.format, site_id: j.scope.site_id ?? null, site_ids: j.scope.site_ids ?? null, row_count: j.file_count, size_bytes: j.size_bytes === null ? null : Number(j.size_bytes) })}::jsonb, NULL)`);
     const mime = j.scope.export_kind === 'bulk' ? 'application/zip' : PMO_EXPORT_FORMAT_DEFS[j.scope.format].mime;
-    return {
-      file: new StreamableFile(await this.storage.store.get(j.storage_key), { type: mime, disposition: attachmentHeader(name), length: Number(j.size_bytes) }),
-      headers: { 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' },
-    };
+    return this.downloadFile(j, name, mime);
   }
 
   // ------------------------------------------------------------------ the worker
   private schedule(id: string, auth: AuthContext, scope: PmoScope): void {
-    const p = this.work(id, auth, scope).catch((e) => this.log.warn(`pmo export ${id}: ${e instanceof Error ? e.message : String(e)}`)).finally(() => this.running.delete(p));
-    this.running.add(p);
-  }
-
-  /** A transaction that carries the requester's verified context, exactly like a request (via = job). */
-  private inContext<T>(auth: AuthContext, fn: () => Promise<T>, timeout = 30_000): Promise<T> {
-    return this.db.client.$transaction(async (tx) => {
-      await applyContext(tx, { ...jobContext('pmo_export'), userId: auth.user.id, sessionId: auth.session?.id });
-      return this.db.runIn(tx, fn);
-    }, { maxWait: 10_000, timeout });
-  }
-
-  /** Progress in its own short transaction, so the dialog sees it while the long read runs. */
-  private async progress(id: string, auth: AuthContext, value: number): Promise<void> {
-    await this.db.client.$transaction(async (tx) => {
-      await applyContext(tx, { ...jobContext('pmo_export'), userId: auth.user.id, sessionId: auth.session?.id });
-      await tx.$executeRaw(Prisma.sql`SELECT doc_job_update(${id}::uuid, 'running', ${Math.min(0.99, value)}::numeric, NULL, NULL, NULL, NULL)`);
-    }, { maxWait: 10_000, timeout: 10_000 }).catch(() => undefined);
+    this.scheduleWork(id, 'pmo export', () => this.work(id, auth, scope));
   }
 
   private async work(id: string, auth: AuthContext, scope: PmoScope): Promise<void> {

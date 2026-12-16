@@ -51,7 +51,7 @@ export function ocrReview(spans: readonly OcrSpan[], threshold = 0.85): { accept
 /** AI-08.02 photo QC: duplicate / GPS / time / quality as review flags,
  * never a silent rejection; EXIF privacy fields stripped before sharing. */
 export interface PhotoMeta { hash: string; gps?: { lat: number; lon: number }; taken_at?: string; width: number; height: number; exif_keys: string[] }
-export const EXIF_PRIVATE_KEYS = ['gps', 'device_serial', 'owner_name'] as const;
+const EXIF_PRIVATE_KEYS = ['gps', 'device_serial', 'owner_name'] as const;
 export function photoQc(photo: PhotoMeta, knownHashes: readonly string[], visit: { lat: number; lon: number; from: string; to: string }, maxDistanceM = 500): { flags: string[]; silent_reject: false; strip_exif: string[] } {
   const flags: string[] = [];
   if (knownHashes.includes(photo.hash)) flags.push('duplicate_of_previous');

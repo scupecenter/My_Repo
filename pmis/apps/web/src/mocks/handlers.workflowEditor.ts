@@ -190,7 +190,7 @@ export const workflowEditorHandlers = [
     v.tasks.push({ ...t(b.code!, b.stage_code!, 0, b.name_en ?? '', '', b.predecessors ?? []), sort_order: n, name_ar: b.name_ar ?? null, counts_toward_milestone: b.counts_toward_milestone ?? true });
     for (const r of pl.rewiring) {
       const s = v.tasks.find((x) => x.task_code === r.successor)!;
-      s.predecessors = [...r.predecessors_after, b.code!].sort();
+      s.predecessors = [...r.predecessors_after, b.code!].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0));
     }
     v.etag += 1;
     return HttpResponse.json({ task_code: b.code, warnings: pl.warnings, rewiring: pl.rewiring, open_sites_added: b.add_to_open_sites && v.status === 'published' ? 12 : 0, version: json(v) }, { status: 201, headers: { ETag: `"${v.etag}"` } });
@@ -283,7 +283,7 @@ export const workflowEditorHandlers = [
     for (const k of w.v.tasks) {
       const has = k.predecessors.includes(x.task_code);
       if (has && !list.includes(k.task_code)) k.predecessors = k.predecessors.filter((c) => c !== x.task_code);
-      if (!has && list.includes(k.task_code)) k.predecessors = [...k.predecessors, x.task_code].sort();
+      if (!has && list.includes(k.task_code)) k.predecessors = [...k.predecessors, x.task_code].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0));
     }
     w.v.etag += 1;
     return reply(w.v);
@@ -325,7 +325,7 @@ export const workflowEditorHandlers = [
     if (list.includes(x.task_code)) return fieldErr('/predecessors', 'self');
     if (list.some((p) => !w.v.tasks.some((k) => k.task_code === p))) return fieldErr('/predecessors', 'unknown');
     if (list.some((p) => reaches(w.v, p, x.task_code))) return fieldErr('/predecessors', 'cycle');
-    x.predecessors = [...list].sort();
+    x.predecessors = [...list].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0));
     w.v.etag += 1;
     return reply(w.v);
   }),

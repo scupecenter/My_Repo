@@ -63,11 +63,11 @@ export function canTransition(from: VersionStatus, to: VersionStatus): boolean {
 export function definitionDiff(before: Record<string, unknown>, after: Record<string, unknown>): {
   added: string[]; removed: string[]; changed: { key: string; before: unknown; after: unknown }[];
 } {
-  const added = Object.keys(after).filter((k) => !(k in before)).sort();
-  const removed = Object.keys(before).filter((k) => !(k in after)).sort();
+  const added = Object.keys(after).filter((k) => !(k in before)).sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0));
+  const removed = Object.keys(before).filter((k) => !(k in after)).sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0));
   const changed = Object.keys(after)
     .filter((k) => k in before && JSON.stringify(before[k]) !== JSON.stringify(after[k]))
-    .sort()
+    .sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0))
     .map((key) => ({ key, before: before[key], after: after[key] }));
   return { added, removed, changed };
 }

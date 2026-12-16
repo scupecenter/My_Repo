@@ -1,22 +1,3 @@
-/**
- * Unified search completion: the completion layer above the search engine.
- * The corpus registry, the index doors and per-corpus ranking already exist
- * in this carrier, and the global search screen and unified query screen stay
- * where they are. What is new is only the completion decision:
- *   - coverage: which required corpora are missing or disabled, so a search
- *     surface never silently searches half the platform;
- *   - synonym expansion: admin-added Arabic/English synonym groups expand a
- *     query term, data only, no coding;
- *   - cross-corpus merge: hits from every corpus merge into one ranked,
- *     de-duplicated list under admin corpus weights, with the caller's
- *     region scope enforced again here so a hit outside scope never surfaces.
- * Read-only and OFF by default: while disabled, coverage reports nothing
- * missing, expansion is identity and the merge keeps input order.
- *
- * Complete settings (setting key `search.unified_completion`): an admin only
- * chooses, activates and adds data; no coding is ever needed.
- */
-export const UNIFIED_SEARCH_COMPLETION_SETTINGS_KEY = 'search.unified_completion';
 
 export interface UnifiedSearchCompletionSettings {
   /** Master switch. Default off: identity behaviour, as before. */
@@ -33,7 +14,7 @@ export interface UnifiedSearchCompletionSettings {
   enforceRegionScope: boolean;
 }
 
-export const UNIFIED_SEARCH_COMPLETION_DEFAULTS: UnifiedSearchCompletionSettings = {
+const UNIFIED_SEARCH_COMPLETION_DEFAULTS: UnifiedSearchCompletionSettings = {
   enabled: false,
   requiredCorpora: [],
   synonymGroups: [],
@@ -52,7 +33,7 @@ const cleanKeys = (values: unknown, cap: number): string[] =>
     ? [...new Set(values.filter((v): v is string => typeof v === 'string' && v.trim().length > 0).map((v) => v.trim()))].slice(0, cap)
     : [];
 
-export function resolveUnifiedSearchCompletionSettings(
+function resolveUnifiedSearchCompletionSettings(
   stored: Partial<UnifiedSearchCompletionSettings> | null | undefined,
 ): UnifiedSearchCompletionSettings {
   const s = stored ?? {};
