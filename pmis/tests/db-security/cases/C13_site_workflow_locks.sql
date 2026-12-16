@@ -121,7 +121,7 @@ SELECT site_workflow_locks_set(ARRAY['{{SITE_TRI}}']::uuid[], false, ' ');
 -- @case WL-17
 -- @title The System Admin with a step-up names no site
 -- @category workflow-locks
--- @expect error P0001 Choose 1 to 5000 sites
+-- @expect error P0001 Choose at least one site
 \ctx ADMIN stepup=300
 SELECT site_workflow_locks_set(ARRAY[]::uuid[], false, 'Nothing chosen');
 -- @end

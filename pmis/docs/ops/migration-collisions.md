@@ -18,7 +18,7 @@ Every migration folder of the change that is not identical to the base (same num
 
 A number used twice inside one tree also fails. The check only reads files and git objects and changes nothing. `bash pmis/tools/checks/test-migration-collisions.sh` tests it on a throwaway repository.
 
-## Known duplicates (MIG-COLLISIONS)
+## Known duplicates (MIG-COLLISIONS, snapshot of 2026-12-07; re-run the check for the current state)
 
 The keeper is the lowest change number that carries the migration. A later change that carries the same migration on top of main is contained by the audit before anything is superseded; nothing is closed because of this table. Security-range changes are not touched.
 
