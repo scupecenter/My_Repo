@@ -45261,6 +45261,7 @@ paths:
     get:
       tags: [approvals]
       summary: Approval engine state (switch, escalate_workdays, areas, stages, separation of duties, version; settings view)
+      description: Returns the approval engine switch, escalation working days, registered areas and stages, separation-of-duties policy and current version for the settings screen.
       operationId: getApprovalEngine
       responses:
         '200':
@@ -45275,6 +45276,7 @@ paths:
     put:
       tags: [approvals]
       summary: Set approval engine switch and stages (all-regions settings admin, reason, step-up, If-Match)
+      description: Updates the approval engine switch, escalation working days, stages and separation-of-duties policy; requires an all-regions settings admin, a reason, step-up and a matching If-Match version.
       operationId: putApprovalEngine
       parameters:
         - {name: If-Match, in: header, required: true, schema: {type: string}}
@@ -45302,6 +45304,7 @@ paths:
     get:
       tags: [approvals]
       summary: One decision record, newest first (approvals view, region-filtered)
+      description: Lists approval decision records newest first, optionally filtered by area, register, subject and time, within the caller region scope.
       operationId: getApprovalDecisions
       parameters:
         - {name: area, in: query, schema: {type: string}}
@@ -45316,6 +45319,7 @@ paths:
     get:
       tags: [approvals]
       summary: One approvals inbox (workflow tasks and quorum subjects waiting on the caller)
+      description: Returns the single approvals inbox of workflow tasks and quorum subjects currently waiting on the signed-in caller.
       operationId: getApprovalInbox
       responses:
         '200': {description: Inbox items, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
@@ -45324,6 +45328,7 @@ paths:
     post:
       tags: [approvals]
       summary: Run the approval escalation tick now (settings admin, step-up)
+      description: Runs one approval escalation tick immediately, notifying holders of decisions waiting beyond the configured working days; requires a settings admin and step-up.
       operationId: postApprovalEscalationTick
       responses:
         '200':
