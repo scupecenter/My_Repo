@@ -16,7 +16,6 @@ import { ProblemException, problems } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
 import { ProjectStatusService } from '../dashboard/project-status.service';
 import { storeExcelSurfaceWorkbookStream } from '../excel/excel-gateway';
-import { newObjectKey } from '../documents/storage.service';
 import { MailService } from '../mail/mail.service';
 import type { RegisterMap } from '../master-import/register-sheets';
 import { RegistersService } from '../registers/registers.service';

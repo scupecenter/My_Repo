@@ -111,7 +111,7 @@ function excelEnginePath(): { enginePath: string; tsLoaderPath: string | null } 
   const here = join(dirname(__filename), '..', 'excel');
   const compiled = join(here, 'excel-engine.js');
   if (existsSync(compiled)) return { enginePath: compiled, tsLoaderPath: null };
-  let tsLoaderPath: string | null = null;
+  let tsLoaderPath: string | null;
   try {
     tsLoaderPath = createRequire(`${process.cwd()}/package.json`).resolve('tsx/cjs');
   } catch {
@@ -521,7 +521,7 @@ async function runReader(
       )));
       child.once('exit', (code, signal) => finish(() => {
         if (killReason) { reject(killReason); return; }
-        let reply: ReaderReply | null = null;
+        let reply: ReaderReply | null;
         try { reply = JSON.parse(Buffer.concat(out).toString('utf8')) as ReaderReply; } catch { reply = null; }
         if (!reply) {
           // No inventory and no clean exit: the reader was stopped by its heap cap or crashed.
@@ -600,6 +600,6 @@ export async function probeWorkbookInWorker(
   settings: ExcelSecuritySettings = excelSecuritySettings(),
   opts: WorkbookExtractOptions = {},
 ): Promise<WorkbookProbe> {
-  const { read: _read, ...probe } = await runReader(buf, settings, opts, false);
-  return probe;
+  const { sheets, cells_total, formula_cells, cpu_ms, peak_rss_mb, duration_ms } = await runReader(buf, settings, opts, false);
+  return { sheets, cells_total, formula_cells, cpu_ms, peak_rss_mb, duration_ms };
 }

@@ -1,5 +1,4 @@
 import { createHash } from 'node:crypto';
-import { Prisma } from '../generated/prisma/client';
 import { ProblemException } from '../common/problem';
 import { newObjectKey } from '../documents/storage.service';
 import { excelSecuritySettings, type ExcelSecuritySettings } from '../imports/excel-security';
