@@ -46,6 +46,18 @@ for (const file of walk(repo)) {
     text = text.split('\n').filter((l) => !l.startsWith('    - 0.')).join('\n');
   }
   if (text.includes('Sham PMIS')) problems.push(`${rel}: visible name must be Sham EPM, not Sham PMIS`);
+  // Visible display names carry Sham EPM, never the bare code identifier.
+  // Calendar clients show X-WR-CALNAME/X-WR-CALDESC and PRODID to the user,
+  // so a bare Sham there (e.g. a calendar called "Sham My Work") is a
+  // visible-name leak even though the identifier itself stays Sham in code.
+  const bareVisibleName = [
+    /X-WR-CAL(?:NAME|DESC):Sham(?! EPM\b)/,
+    /PRODID:-\/\/Sham(?! EPM\/\/)/,
+    /\bSham My (?:Work|dates)\b/,
+  ];
+  if (bareVisibleName.some((re) => re.test(text))) {
+    problems.push(`${rel}: visible name must be Sham EPM, not the bare identifier Sham`);
+  }
   if (/'current', 'sham', 'executive'/.test(text) || /data-brand=.?sham/.test(text)) {
     problems.push(`${rel}: the UI design list carries sapphire, not sham`);
   }

@@ -33,10 +33,10 @@ describe('iCalendar writer', () => {
     expect(ics).not.toContain('No date');
     expect(ics.endsWith('END:VCALENDAR\r\n')).toBe(true);
   });
-  it('uses the Sham name in the calendar header and keeps the event UID spelling', () => {
+  it('uses the Sham EPM name in the calendar header and keeps the event UID spelling', () => {
     const ics = buildIcs([{ id: 'a', site_code: 'S1', task_code: 'T1', name_en: 'x', stage_code: 'CW', state: 'open', due: '2026-12-31' }], new Date('2026-11-26T00:00:00Z'));
     expect(ics).toContain('PRODID:-//Sham EPM//My Work//EN');
-    expect(ics).toContain('X-WR-CALNAME:Sham My Work');
+    expect(ics).toContain('X-WR-CALNAME:Sham EPM My Work');
     expect(ics).toContain('UID:a@gsdn-workspace');
     expect(TASK_UID_SUFFIX).toBe('@gsdn-workspace');
   });

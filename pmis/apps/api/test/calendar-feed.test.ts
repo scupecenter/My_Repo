@@ -24,7 +24,7 @@ describe('feed writer', () => {
     expect(ics).toContain('DTSTART;VALUE=DATE:20261201');
     expect(ics).toContain('SUMMARY:S1 Install\\, test');
     expect(ics).toContain('PRODID:-//Sham EPM//Personal feed//EN');
-    expect(ics).toContain('X-WR-CALNAME:Sham My dates');
+    expect(ics).toContain('X-WR-CALNAME:Sham EPM My dates');
     expect(ics).toContain('UID:task-1@gsdn-feed');
     expect(ics.endsWith('\r\n')).toBe(true);
   });
