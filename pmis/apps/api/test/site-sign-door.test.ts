@@ -118,29 +118,32 @@ describe('site sign doors (direct database)', () => {
     });
   });
 
-  it('grants SELECT and EXECUTE to both application roles alike, writes to neither', async () => {
+  it('grants SELECT and EXECUTE to the application role, writes to neither role', async () => {
+    // The migration grants both sham_app and pmis_app alike (asserted in site-sign-wiring); the deployment
+    // sweep (9403) then consolidates the pmis_app alias rights into sham_app, the role that actually connects.
     const tables = ['site_sign_receipts', 'site_sign_lines', 'site_sign_claims', 'site_sign_links'];
     const doors = [
       'site_sign_settings_json()', 'admin_save_site_sign_settings(jsonb, text, integer)', 'site_sign_create(jsonb)',
       'site_sign_receipt_json(uuid)', 'site_sign_list(text, uuid, integer)', 'site_sign_dn(uuid)', 'site_sign_summary()',
       'site_sign_boq_qty(uuid, text)', 'site_sign_claim_create(jsonb)',
-      'site_sign_claim_set_status(uuid, text, text, integer)', 'site_sign_claims_list(text, integer)',
+      'site_sign_claim_set_status(uuid, text, text, integer)', 'site_sign_claims_list(text, integer)', 'site_sign_require_view()',
     ];
-    for (const role of ['sham_app', 'pmis_app']) {
-      for (const t of tables) {
-        const r = await db.query(
-          `SELECT has_table_privilege($1, 'public.' || $2, 'SELECT') AS sel,
-                  has_table_privilege($1, 'public.' || $2, 'INSERT') AS ins,
-                  has_table_privilege($1, 'public.' || $2, 'UPDATE') AS upd,
-                  has_table_privilege($1, 'public.' || $2, 'DELETE') AS del`,
-          [role, t],
-        );
-        expect(r.rows[0], `${role} ${t}`).toEqual({ sel: true, ins: false, upd: false, del: false });
-      }
-      for (const d of doors) {
-        const r = await db.query(`SELECT has_function_privilege($1, 'public.' || $2, 'EXECUTE') AS ok`, [role, d]);
-        expect(r.rows[0].ok, `${role} ${d}`).toBe(true);
-      }
+    for (const t of tables) {
+      const r = await db.query(
+        `SELECT has_table_privilege('sham_app', 'public.' || $1, 'SELECT') AS sel,
+                has_table_privilege('sham_app', 'public.' || $1, 'INSERT') AS ins,
+                has_table_privilege('sham_app', 'public.' || $1, 'UPDATE') AS upd,
+                has_table_privilege('sham_app', 'public.' || $1, 'DELETE') AS del,
+                has_table_privilege('pmis_app', 'public.' || $1, 'INSERT') AS pins,
+                has_table_privilege('pmis_app', 'public.' || $1, 'UPDATE') AS pupd,
+                has_table_privilege('pmis_app', 'public.' || $1, 'DELETE') AS pdel`,
+        [t],
+      );
+      expect(r.rows[0], t).toEqual({ sel: true, ins: false, upd: false, del: false, pins: false, pupd: false, pdel: false });
+    }
+    for (const d of doors) {
+      const r = await db.query(`SELECT has_function_privilege('sham_app', 'public.' || $1, 'EXECUTE') AS ok`, [d]);
+      expect(r.rows[0].ok, `sham_app ${d}`).toBe(true);
     }
   });
 

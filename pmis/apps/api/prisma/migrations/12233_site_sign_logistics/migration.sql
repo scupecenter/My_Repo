@@ -20,7 +20,7 @@
 --      signed POD, to the DN creator and the system admins, deduped by title.
 --   4. Reads: site_sign_list(status, site) and site_sign_dn(movement) and site_sign_summary() (dashboard/report counts: pending
 --      DNs, signed today, partial, discrepancy, outside geofence) and site_sign_claims_list(status) need the warehouse view
---      grant (reg_require_grant, repeated in the API service), SECURITY INVOKER so RLS and region rules also apply to the caller.
+--      grant (site_sign_require_view, repeated in the API service), SECURITY INVOKER so RLS and region rules also apply to the caller.
 --      Table SELECT and door EXECUTE are granted to both application roles (sham_app and pmis_app) alike.
 --   5. Completion (same carrier): BOQ matching per line against the contract_boq register (warehouse_item_id + contract_ref),
 --      explicit claims (site_sign_claims: auto-opened on short/damaged/over/BOQ-over when the setting is on, or raised by hand;
@@ -524,12 +524,20 @@ BEGIN
   RETURN public.site_sign_receipt_json(r.id);
 END $$;
 
+-- The one warehouse-view check of the read doors. SECURITY DEFINER because reg_require_grant itself is not
+-- executable by the application roles (only definer doors call it); the invoker read doors call this instead.
+CREATE OR REPLACE FUNCTION site_sign_require_view() RETURNS void
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  PERFORM public.reg_require_grant('warehouse', NULL, 'view');
+END $$;
+
 CREATE OR REPLACE FUNCTION site_sign_receipt_json(p_id uuid) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path = pg_catalog, public AS $$
 BEGIN
   -- Direct reads need warehouse view; site_sign_create (SECURITY DEFINER, owner pmis_definer) returns the POD it just
   -- signed to its warehouse-create caller without a second view check.
-  IF current_user <> 'pmis_definer' THEN PERFORM public.reg_require_grant('warehouse', NULL, 'view'); END IF;
+  IF current_user <> 'pmis_definer' THEN PERFORM public.site_sign_require_view(); END IF;
   RETURN (SELECT to_jsonb(r) || jsonb_build_object(
     'site_code', (SELECT s.site_code FROM public.sites s WHERE s.id = r.site_id),
     'lines', coalesce((SELECT jsonb_agg(jsonb_build_object(
@@ -546,7 +554,7 @@ END $$;
 CREATE OR REPLACE FUNCTION site_sign_list(p_status text DEFAULT NULL, p_site uuid DEFAULT NULL, p_limit integer DEFAULT 100) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path = pg_catalog, public AS $$
 BEGIN
-  PERFORM public.reg_require_grant('warehouse', NULL, 'view');
+  PERFORM public.site_sign_require_view();
   RETURN (SELECT coalesce(jsonb_agg(x ORDER BY x.signed_at DESC), '[]'::jsonb) FROM (
     SELECT r.id, r.pod_no, r.movement_id, r.site_id, s.site_code, r.dn_no, r.status, r.signer_name, r.signed_at,
            r.geofence_result, r.distance_m, r.packaging_condition, r.contract_ref, r.project_ref, r.work_order_ref,
@@ -564,7 +572,7 @@ CREATE OR REPLACE FUNCTION site_sign_dn(p_movement uuid) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path = pg_catalog, public AS $$
 DECLARE m public.wh_movements%ROWTYPE;
 BEGIN
-  PERFORM public.reg_require_grant('warehouse', NULL, 'view');
+  PERFORM public.site_sign_require_view();
   SELECT * INTO m FROM public.wh_movements x WHERE x.id = p_movement AND x.record_type IN ('te_dn', 'cw_dn');
   IF NOT FOUND THEN RETURN NULL; END IF;
   RETURN jsonb_build_object(
@@ -594,7 +602,7 @@ END $$;
 CREATE OR REPLACE FUNCTION site_sign_summary() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path = pg_catalog, public AS $$
 BEGIN
-  PERFORM public.reg_require_grant('warehouse', NULL, 'view');
+  PERFORM public.site_sign_require_view();
   RETURN (SELECT jsonb_build_object(
     'pending_dns', (SELECT count(*) FROM public.wh_movements m WHERE m.record_type IN ('te_dn', 'cw_dn') AND m.status = 'posted'
         AND NOT EXISTS (SELECT 1 FROM public.site_sign_receipts r WHERE r.movement_id = m.id AND r.status = 'signed')),
@@ -671,7 +679,7 @@ END $$;
 CREATE OR REPLACE FUNCTION site_sign_claims_list(p_status text DEFAULT NULL, p_limit integer DEFAULT 100) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path = pg_catalog, public AS $$
 BEGIN
-  PERFORM public.reg_require_grant('warehouse', NULL, 'view');
+  PERFORM public.site_sign_require_view();
   RETURN (SELECT coalesce(jsonb_agg(x ORDER BY x.created_at DESC), '[]'::jsonb) FROM (
     SELECT c.*, r.pod_no, r.dn_no, s.site_code FROM public.site_sign_claims c
     JOIN public.site_sign_receipts r ON r.id = c.receipt_id JOIN public.sites s ON s.id = c.site_id
@@ -708,7 +716,7 @@ BEGIN
                            'site_sign_list(text, uuid, integer)', 'site_sign_dn(uuid)', 'site_sign_summary()',
                            'site_sign_boq_qty(uuid, text)', 'site_sign_claim_create(jsonb)',
                            'site_sign_claim_set_status(uuid, text, text, integer)', 'site_sign_claims_list(text, integer)',
-                           'site_sign_after_insert()', 'site_sign_claim_after_insert()'] LOOP
+                           'site_sign_after_insert()', 'site_sign_claim_after_insert()', 'site_sign_require_view()'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
@@ -719,7 +727,7 @@ BEGIN
       EXECUTE format('GRANT EXECUTE ON FUNCTION site_sign_settings_json(), admin_save_site_sign_settings(jsonb, text, integer), '
         || 'site_sign_create(jsonb), site_sign_receipt_json(uuid), site_sign_list(text, uuid, integer), '
         || 'site_sign_dn(uuid), site_sign_summary(), site_sign_boq_qty(uuid, text), site_sign_claim_create(jsonb), '
-        || 'site_sign_claim_set_status(uuid, text, text, integer), site_sign_claims_list(text, integer) TO %I', f);
+        || 'site_sign_claim_set_status(uuid, text, text, integer), site_sign_claims_list(text, integer), site_sign_require_view() TO %I', f);
     END IF;
   END LOOP;
 END $$;

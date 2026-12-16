@@ -18,6 +18,10 @@ describe('ISDP-04 Site Sign wiring', () => {
     expect(sql).toContain('site_sign_receipts');
     for (const t of ['site_sign_claims', 'site_sign_links', 'contract_boq', 'task_consumption', 'reservation', 'boq_over', 'site_sign_claim'])
       expect(sql, `${t} missing`).toContain(t);
+    expect(sql).toContain('site_sign_require_view');
+    // SELECT and EXECUTE are granted to both application roles alike in the migration (the deployment
+    // sweep later consolidates the pmis_app alias into sham_app).
+    expect(sql.split("ARRAY['sham_app', 'pmis_app']").length - 1).toBeGreaterThanOrEqual(2);
     expect(sql).toContain('notify_emit');
     expect(sql).toContain('FORCE ROW LEVEL SECURITY');
   });
