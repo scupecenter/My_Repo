@@ -13,6 +13,10 @@ import { actor, makeSite, plainAdmin, type Actor } from "./wf-helpers";
  * is refused before the quorum, refused after one of two votes, and still
  * does not happen by itself once the quorum approves: only the explicit
  * human accept by a System Admin, with a reason and If-Match, decides it.
+ * The decide door is held to the same gate: no step-up is 401, no reason is
+ * 422, a stepped-up admin is still refused 422 before the quorum, an
+ * ineligible voter's vote does not count, and the accepted decision is
+ * audited. (Merged from the duplicate item-6 test formerly in #3983.)
  * The policy band starts at 777001 so no other suite's demand meets it, and
  * the accepted demand is terminated again in the cleanup so its funding
  * never stays committed in the shared test database.
@@ -54,6 +58,8 @@ describe("pmo funding quorum, human gate and termination release", () => {
     const requester = await actor(app, db, { level: "entry", grants: [["sites", "view"]], regions: [9], modules: null });
     const voter1 = await actor(app, db, { level: "approve", regions: [9], modules: null });
     const voter2 = await actor(app, db, { level: "approve", regions: [9], modules: null });
+    const outsider = await actor(app, db, { level: "approve", regions: [9], modules: null });
+    const noStepUpAdmin = await plainAdmin(app, db, false);
     const site = await makeSite(db, 9, { prefix: "PMOQ" });
 
     const settings = await admin.api.call("get", "/settings/advanced-ops");
@@ -84,6 +90,9 @@ describe("pmo funding quorum, human gate and termination release", () => {
       const accept = (who: Actor) =>
         who.api.call("post", `/pmo/demands/${demandId}/accept`,
           { reason: REASON, funding_amount: 800000 }, { "If-Match": '"1"' });
+      const decide = (who: Actor, body: Record<string, unknown>) =>
+        who.api.call("post", `/pmo-demands/${demandId}/decide`, body, { "If-Match": '"1"' });
+      const decideBody = { decision: "accept", funding_amount: 800000, reason: REASON };
 
       // before any vote the quorum has not approved: may_fund is false and
       // the human accept itself is refused by the database guard
@@ -93,21 +102,34 @@ describe("pmo funding quorum, human gate and termination release", () => {
       expect((await accept(admin)).status).toBeGreaterThanOrEqual(400);
       expect(await demandRow(demandId)).toMatchObject({ status: "scored", funding_amount: null });
 
-      // one of two votes is not the quorum: still pending, still refused
-      const vote1 = await voter1.api.call("post", "/approval-quorum/votes", {
+      // the explicit human gate on the decide door: a System Admin without
+      // step-up is refused, no reason is refused, and even after step-up a
+      // reasoned decision is still refused before the quorum
+      expect((await decide(noStepUpAdmin, decideBody)).status).toBe(401);
+      expect((await noStepUpAdmin.api.stepUp(noStepUpAdmin.user.password)).status).toBe(200);
+      expect((await decide(noStepUpAdmin, decideBody)).status).toBe(422);
+      expect((await decide(admin, { decision: "accept", funding_amount: 800000 })).status).toBe(422);
+      expect(await demandRow(demandId)).toMatchObject({ status: "scored", funding_amount: null });
+
+      // only eligible voters count toward the quorum
+      const vote = (who: Actor, note: string) => who.api.call("post", "/approval-quorum/votes", {
         policy_id: policyId, subject_type: "pmo_demand", subject_id: demandId,
-        decision: "approve", value_amount: 888000, note: "first funding vote",
+        decision: "approve", value_amount: 888000, note,
       });
+      expect((await vote(outsider, "ineligible funding vote")).status).toBeGreaterThanOrEqual(400);
+
+      // one of two votes is not the quorum: still pending, still refused
+      const vote1 = await vote(voter1, "first funding vote");
       expect(vote1.status).toBe(200);
       expect(vote1.body.evaluation.state).toBe("pending");
+      const qMid = await admin.api.call("get", `/pmo/demands/${demandId}/funding-quorum`);
+      expect(qMid.body).toMatchObject({ demand_id: demandId, may_fund: false, state: "pending" });
+      expect((await decide(admin, decideBody)).status).toBe(422);
       expect((await accept(admin)).status).toBeGreaterThanOrEqual(400);
       expect(await demandRow(demandId)).toMatchObject({ status: "scored", funding_amount: null });
 
       // the second vote reaches the quorum
-      const vote2 = await voter2.api.call("post", "/approval-quorum/votes", {
-        policy_id: policyId, subject_type: "pmo_demand", subject_id: demandId,
-        decision: "approve", value_amount: 888000, note: "second funding vote",
-      });
+      const vote2 = await vote(voter2, "second funding vote");
       expect(vote2.status).toBe(200);
       expect(vote2.body.evaluation.state).toBe("approved");
       const q1 = await admin.api.call("get", `/pmo/demands/${demandId}/funding-quorum`);
@@ -127,6 +149,8 @@ describe("pmo funding quorum, human gate and termination release", () => {
       const row = await demandRow(demandId);
       expect(row.status).toBe("accepted");
       expect(Number(row.funding_amount)).toBe(800000);
+      const audit = await db.query("SELECT count(*)::int AS c FROM audit_log WHERE entity_id = $1", [demandId]);
+      expect(audit.rows[0].c).toBeGreaterThan(0);
     } finally {
       // release the accepted funding again (item 27) so the shared database
       // never keeps this demand committed for the other suites
