@@ -8,6 +8,8 @@ import {
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { Table, TBody, Th, THead, Tr } from '@/components/ui/Table';
+import { useUnsavedGuard } from '@/lib/unsavedGuard';
 
 const P = 'client-setup-checklist';
 const STATUSES: ChecklistStatus[] = ['pending', 'in_progress', 'done', 'blocked', 'not_applicable'];
@@ -32,6 +34,7 @@ function SettingsCard({ cur }: { cur: CommercialChecklistSettings }) {
   const [draft, setDraft] = useState(cur);
   const [open, setOpen] = useState(false);
   const strip = (s: CommercialChecklistSettings) => JSON.stringify({ ...s, version: 0, can_edit: true, updated_at: null, updated_by: null });
+  useUnsavedGuard({ scope: 'settings', dirty: strip(draft) !== strip(cur), label: t('clientSetup.checklist_title') });
   const bool = (key: 'enabled' | 'require_owner' | 'require_evidence' | 'notify_overdue' | 'allow_custom_steps', label: string) => (
     <label className="flex items-center gap-2 text-sm">
       <input type="checkbox" data-testid={`${P}-${key}`} checked={draft[key]} disabled={!cur.can_edit}
@@ -85,6 +88,7 @@ function StepRow({ item }: { item: ChecklistItem }) {
   const description = ar ? (item.description_ar || item.description_en) : item.description_en;
   const dirty = status !== item.status || ownerId !== (item.owner_id ?? '') || dueDate !== (item.due_date?.slice(0, 10) ?? '')
     || evidence !== (item.evidence_link ?? '') || notes !== (item.notes ?? '');
+  useUnsavedGuard({ scope: 'settings', dirty, label: title });
   const link = STEP_LINKS[item.step_key];
   return (
     <tr data-testid={`${P}-step-${item.step_key}`} className="border-t border-line align-top">
@@ -145,6 +149,7 @@ function AddStep({ allowCustom }: { allowCustom: boolean }) {
   const reset = useResetChecklist();
   const [form, setForm] = useState({ step_key: '', title_en: '', title_ar: '', description_en: '', description_ar: '', sort_order: 100 });
   const [dialog, setDialog] = useState<'add' | 'reset' | null>(null);
+  useUnsavedGuard({ scope: 'settings', dirty: Boolean(form.step_key || form.title_en || form.title_ar || form.description_en || form.description_ar), label: t('clientSetup.add_step') });
   const field = (key: keyof typeof form, label: string) => (
     <label className="text-sm">
       <span className="font-semibold">{label}</span>
@@ -223,17 +228,17 @@ export function ClientSetupChecklist() {
       </section>
       <SettingsCard key={`${cur.version}-${cur.updated_at ?? ''}`} cur={cur} />
       <section className="card overflow-x-auto p-4" data-testid={`${P}-steps`}>
-        <table className="w-full text-sm">
-          <thead><tr className="text-mute">
-            <th className="p-2 text-start">{t('clientSetup.step')}</th><th className="p-2 text-start">{t('clientSetup.status')}</th>
-            <th className="p-2 text-start">{t('clientSetup.owner')}</th><th className="p-2 text-start">{t('clientSetup.due_date')}</th>
-            <th className="p-2 text-start">{t('clientSetup.evidence')}</th><th className="p-2 text-start">{t('clientSetup.notes')}</th>
-            <th className="p-2 text-start">{t('clientSetup.verify')}</th><th className="p-2" />
-          </tr></thead>
-          <tbody>
+        <Table className="w-full text-sm">
+          <THead><Tr className="text-mute">
+            <Th className="p-2 text-start">{t('clientSetup.step')}</Th><Th className="p-2 text-start">{t('clientSetup.status')}</Th>
+            <Th className="p-2 text-start">{t('clientSetup.owner')}</Th><Th className="p-2 text-start">{t('clientSetup.due_date')}</Th>
+            <Th className="p-2 text-start">{t('clientSetup.evidence')}</Th><Th className="p-2 text-start">{t('clientSetup.notes')}</Th>
+            <Th className="p-2 text-start">{t('clientSetup.verify')}</Th><Th className="p-2" />
+          </Tr></THead>
+          <TBody>
             {items.data.items.map((item) => <StepRow key={`${item.id}-${item.version}`} item={item} />)}
-          </tbody>
-        </table>
+          </TBody>
+        </Table>
       </section>
       <AddStep allowCustom={cur.allow_custom_steps} />
     </div>

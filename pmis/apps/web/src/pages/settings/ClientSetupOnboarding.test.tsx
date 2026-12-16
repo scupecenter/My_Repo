@@ -11,9 +11,9 @@ import { SETTINGS_TABS, SettingsRoutes } from './Settings';
 const page = (route: string) => renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route });
 
 describe('Settings, Client Setup labels', () => {
-  it('is the first tab, with all four sections, and is labelled in English and Arabic', () => {
+  it('is the first tab, with all five sections, and is labelled in English and Arabic', () => {
     expect(SETTINGS_TABS[0].key).toBe('client-setup');
-    expect(SETTINGS_TABS[0].sections.map((s) => s.key)).toEqual(['branding', 'trial', 'import', 'checklist']);
+    expect(SETTINGS_TABS[0].sections.map((s) => s.key)).toEqual(['branding', 'trial', 'import', 'checklist', 'footer']);
     expect(en.settings['tab_client-setup']).toBe('Client Setup');
     expect(ar.settings['tab_client-setup']).toBe('إعداد العميل');
     for (const key of ['index_client-setup', 'section_client-setup_branding', 'section_client-setup_trial', 'section_client-setup_import', 'section_client-setup_checklist'] as const) {

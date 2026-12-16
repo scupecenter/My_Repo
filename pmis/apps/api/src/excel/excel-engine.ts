@@ -2348,8 +2348,25 @@ export class ExcelColumnModel {
   key?: string;
   header?: string;
   bestFit?: boolean;
-  constructor(readonly number: number) {}
+  constructor(readonly number: number, private readonly rowsOf?: () => Map<number, ExcelRowModel>) {}
   get letter(): string { return colLetter(this.number); }
+  /** Visits this column's cells in row order, as the row face visits a row's cells. */
+  eachCell(
+    optionsOrCb: { includeEmpty?: boolean } | ((cell: ExcelCellModel, row: number) => void),
+    maybeCb?: (cell: ExcelCellModel, row: number) => void,
+  ): void {
+    const cb = typeof optionsOrCb === 'function' ? optionsOrCb : maybeCb;
+    const includeEmpty = typeof optionsOrCb === 'object' && optionsOrCb.includeEmpty === true;
+    if (!cb || !this.rowsOf) return;
+    const rows = this.rowsOf();
+    const last = Math.max(0, ...rows.keys());
+    for (let n = 1; n <= last; n++) {
+      const cell = rows.get(n)?.peekCell(this.number);
+      if (!cell) { if (includeEmpty) cb((rows.get(n) ?? new ExcelRowModel(n)).getCell(this.number), n); continue; }
+      if (!includeEmpty && (cell.value === null || cell.value === undefined)) continue;
+      cb(cell, n);
+    }
+  }
 }
 
 export class ExcelWorksheetModel {
@@ -2430,7 +2447,7 @@ export class ExcelWorksheetModel {
     const c = typeof col === 'string' ? colIndex(col) : col;
     if (!Number.isInteger(c) || c < 1 || c > MAX_COL) invalid(`column ${String(col)} is out of range`);
     let column = this.cols.get(c);
-    if (!column) { column = new ExcelColumnModel(c); this.cols.set(c, column); }
+    if (!column) { column = new ExcelColumnModel(c, () => this.rows); this.cols.set(c, column); }
     return column;
   }
   get columns(): ExcelColumnModel[] {

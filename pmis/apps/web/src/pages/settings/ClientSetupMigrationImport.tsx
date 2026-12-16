@@ -8,6 +8,8 @@ import {
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { Table, TBody, Td, Th, THead, Tr } from '@/components/ui/Table';
+import { useUnsavedGuard } from '@/lib/unsavedGuard';
 
 const ENTITIES: ClientImportEntity[] = ['sites', 'users', 'companies', 'document_types'];
 const P = 'client-setup-import';
@@ -36,6 +38,7 @@ function SettingsCard({ cur }: { cur: MigrationImportSettings }) {
   const [open, setOpen] = useState(false);
   const dirty = JSON.stringify({ ...draft, version: 0, can_edit: true, updated_at: null, updated_by: null })
     !== JSON.stringify({ ...cur, version: 0, can_edit: true, updated_at: null, updated_by: null });
+  useUnsavedGuard({ scope: 'settings', dirty, label: t('clientSetup.import_title') });
   const bool = (key: 'enabled' | 'allow_update_existing' | 'require_reason' | 'allow_undo' | 'notify_on_complete', label: string) => (
     <label className="flex items-center gap-2 text-sm">
       <input type="checkbox" data-testid={`${P}-${key}`} checked={draft[key]} disabled={!cur.can_edit}
@@ -125,22 +128,22 @@ function RunView({ run }: { run: ClientImportRun }) {
       </div>
       {rows.length > 0 && (
         <div className="overflow-x-auto">
-          <table className="w-full text-sm" data-testid={`${P}-rows`}>
-            <thead><tr className="text-start text-mute">
-              <th className="p-1 text-start">{t('clientSetup.row_no')}</th><th className="p-1 text-start">{t('clientSetup.source_key')}</th>
-              <th className="p-1 text-start">{t('clientSetup.action')}</th><th className="p-1 text-start">{t('clientSetup.status')}</th>
-              <th className="p-1 text-start">{t('clientSetup.errors')}</th><th className="p-1 text-start">{t('clientSetup.target_id')}</th>
-            </tr></thead>
-            <tbody>
+          <Table className="w-full text-sm" data-testid={`${P}-rows`}>
+            <THead><Tr className="text-start text-mute">
+              <Th className="p-1 text-start">{t('clientSetup.row_no')}</Th><Th className="p-1 text-start">{t('clientSetup.source_key')}</Th>
+              <Th className="p-1 text-start">{t('clientSetup.action')}</Th><Th className="p-1 text-start">{t('clientSetup.status')}</Th>
+              <Th className="p-1 text-start">{t('clientSetup.errors')}</Th><Th className="p-1 text-start">{t('clientSetup.target_id')}</Th>
+            </Tr></THead>
+            <TBody>
               {rows.map((r) => (
-                <tr key={r.row_no} data-testid={`${P}-row-${r.row_no}`} className="border-t border-line">
-                  <td className="p-1">{r.row_no}</td><td className="p-1">{r.source_key ?? ''}</td>
-                  <td className="p-1">{label('action', r.action)}</td><td className="p-1">{label('row_status', r.status)}</td>
-                  <td className="p-1 text-lateInk">{errList(r.errors)}</td><td className="p-1">{r.target_id ?? ''}</td>
-                </tr>
+                <Tr key={r.row_no} data-testid={`${P}-row-${r.row_no}`} className="border-t border-line">
+                  <Td className="p-1">{r.row_no}</Td><Td className="p-1">{r.source_key ?? ''}</Td>
+                  <Td className="p-1">{label('action', r.action)}</Td><Td className="p-1">{label('row_status', r.status)}</Td>
+                  <Td className="p-1 text-lateInk">{errList(r.errors)}</Td><Td className="p-1">{r.target_id ?? ''}</Td>
+                </Tr>
               ))}
-            </tbody>
-          </table>
+            </TBody>
+          </Table>
         </div>
       )}
       {dialog && (
