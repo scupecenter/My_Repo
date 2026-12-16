@@ -1,4 +1,4 @@
-workspace "Telecom PMO over PMIS" "C4 model extracted statically from main 275133388a55c54944156fc66691a3a390e511a3 merged into the quality-tools carrier (2026-12-16); approved for continuous checking. Known problems C4-20261215-01..22 are tracked in the Master; this model describes the actual structure, not the target. Inventory re-measured 2026-12-16 on #4025 restacked onto main 2737fac88eb5: 8016 files; Excel engine module, Client Setup migration/import and checklist added." {
+workspace "Telecom PMO over PMIS" "C4 model extracted statically from main 275133388a55c54944156fc66691a3a390e511a3 merged into the quality-tools carrier (2026-12-16); approved for continuous checking. Known problems C4-20261215-01..22 are tracked in the Master; this model describes the actual structure, not the target. Inventory re-measured 2026-12-16 on #4025 restacked onto main 2737fac88eb5: 8015 files; Excel engine module, Client Setup migration/import and checklist added." {
 
     model {
         admin = person "System Administrator" "Configures settings, permissions, PMO type; activates features"
@@ -30,7 +30,7 @@ workspace "Telecom PMO over PMIS" "C4 model extracted statically from main 27513
                 identity = component "Identity & Access" "auth, users, roles, permissions, matrix, security, delegations (auth 27, security 22 files)" "NestJS"
                 pmo = component "PMO Layer" "pmo, pmo-foundation, pmo-baseline, pmo-allocation, pmo-benefits, pmo-demand, pmo-wbs, pmo-wbs21, pmo14, pmo-reports, pmo-exports, pmo-features, pmo-governance, pmo-integration, pmo-path, pmo-risk, pmo-predictive, rollout-plan, sales-readiness, portfolios, portfolio-insight, board-pack" "NestJS"
                 pmisExec = component "PMIS Execution" "sites, site-master, workflow (17), registers (32), contractors, warehouse, qc, sla, schedules, templates, master-import (15)" "NestJS"
-                engines = component "Engines" "engines (10) + engines-hub (4) + excel (5: one internal Excel engine/gateway/surfaces) + template-engine; intended: 1 unified engine per concern" "NestJS"
+                engines = component "Engines" "engines (10) + engines-hub (4) + excel (3: one internal Excel engine/gateway/surfaces) + template-engine; intended: 1 unified engine per concern" "NestJS"
                 settings = component "Settings Engine" "settings (76 files) + scattered settings controllers in pmo-foundation/connect-mobile/messages/dashboard" "NestJS"
                 notifications = component "Central Notifications" "notifications (15): notification-center.service is the 1 writer; channel-registry; escalation; dedupe" "NestJS"
                 reports = component "Report Center" "reports (12) + pmo-reports (6) + bi (12) + dashboard (80) + exports (12) + insights" "NestJS"

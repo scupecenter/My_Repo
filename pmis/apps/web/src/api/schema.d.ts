@@ -12451,10 +12451,80 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/settings/client-setup/migration-import/runs/{run_id}
-    "/settings/client-setup/migration-import/runs/{run_id}
-    "/settings/client-setup/migration-import/runs/{run_id}
-    "/settings/client-setup/migration-import/runs/{run_id}
+    "/settings/client-setup/migration-import/runs/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One migration/import run with its rows */
+        get: operations["getClientSetupImportRun"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/client-setup/migration-import/runs/{run_id}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply a previewed run, row by row
+         * @description 0.15.10870. Each row applies in its own savepoint: a bad row is recorded with its error and never corrupts the good rows. Reason and If-Match required; audited.
+         */
+        post: operations["applyClientSetupImportRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/client-setup/migration-import/runs/{run_id}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo an applied run
+         * @description 0.15.10870. Rows the run created are deactivated and rows it updated are restored from their before-snapshot; nothing is hard-deleted. Reason required; audited.
+         */
+        post: operations["undoClientSetupImportRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/client-setup/migration-import/runs/{run_id}/report.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The run report as CSV (what imported, what failed and why) */
+        get: operations["getClientSetupImportReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/client-setup/commercial-checklist": {
         parameters: {
             query?: never;
@@ -12497,7 +12567,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/settings/client-setup/commercial-checklist/items/{item_id}
+    "/settings/client-setup/commercial-checklist/items/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update a checklist step (status, owner, due date, evidence; reason, audited) */
+        patch: operations["updateClientSetupChecklistItem"];
+        trace?: never;
+    };
     "/settings/client-setup/commercial-checklist/reset": {
         parameters: {
             query?: never;

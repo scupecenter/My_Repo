@@ -71820,19 +71820,6 @@ components:
         notes: { type: [string, 'null'], maxLength: 2000 }
         reason: { type: string, minLength: 3, maxLength: 1000 }
         version: { type: integer }
-    ImportsSettings:
-      type: object
-      description: '0.14.6. The setting `imports.async_rows`: above this number of rows a send or a decision of a batch runs in the background.'
-      required: [async_rows, default_async_rows, min, max, version, can_edit]
-      properties:
-        async_rows: { type: integer, minimum: 10, maximum: 500 }
-        default_async_rows: { type: integer, description: 'The default (50).' }
-        min: { type: integer, description: '10' }
-        max: { type: integer, description: '500' }
-        updated_at: { type: [string, 'null'], format: date-time }
-        updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }], description: 'Who changed it last (null: the value of the installation).' }
-        version: { type: integer, description: The ETag value. }
-        can_edit: { type: boolean }
     ExcelSecuritySettings:
       type: object
       description: '0.15.10910. The guarded setting `imports.excel_security`: activation, signed/legacy template acceptance, size, decompression, sheet, row, column and cell limits, worker isolation, virus scan, rate limit, retention and audit switches.'

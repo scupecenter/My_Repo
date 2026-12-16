@@ -31,13 +31,13 @@ export interface MigrationImportSettings {
   updated_at: string | null;
   updated_by: { id: string; display_name: string } | null;
 }
-export type MigrationImportSettingsInput = Omit<MigrationImportSettings, 'version' | 'can_edit' | 'updated_at' | 'updated_by'>;
+type MigrationImportSettingsInput = Omit<MigrationImportSettings, 'version' | 'can_edit' | 'updated_at' | 'updated_by'>;
 
-export interface ClientImportField { code: string; required: boolean; type: string }
-export interface ClientImportEntityDef { entity: ClientImportEntity; natural_key: string; fields: ClientImportField[] }
+interface ClientImportField { code: string; required: boolean; type: string }
+interface ClientImportEntityDef { entity: ClientImportEntity; natural_key: string; fields: ClientImportField[] }
 
-export interface ClientImportCounts { total: number; create: number; update: number; skip: number; error: number }
-export interface ClientImportRow {
+interface ClientImportCounts { total: number; create: number; update: number; skip: number; error: number }
+interface ClientImportRow {
   row_no: number;
   source_key: string | null;
   action: string;
@@ -61,7 +61,7 @@ export interface ClientImportRun {
   created_at: string;
   created_by: { id: string; display_name: string } | null;
 }
-export interface ClientImportPreviewInput {
+interface ClientImportPreviewInput {
   entity: ClientImportEntity;
   source_name: string;
   file_name: string;
@@ -131,7 +131,7 @@ export interface CommercialChecklistSettings {
   updated_at: string | null;
   updated_by: { id: string; display_name: string } | null;
 }
-export type CommercialChecklistSettingsInput = Omit<CommercialChecklistSettings, 'version' | 'can_edit' | 'updated_at' | 'updated_by'>;
+type CommercialChecklistSettingsInput = Omit<CommercialChecklistSettings, 'version' | 'can_edit' | 'updated_at' | 'updated_by'>;
 
 export interface ChecklistItem {
   id: string;
@@ -153,16 +153,16 @@ export interface ChecklistItem {
   version: number;
   updated_at: string;
 }
-export interface ChecklistSummary { total: number; done: number; blocked: number; overdue: number; percent: number }
-export interface ChecklistItems { items: ChecklistItem[]; summary: ChecklistSummary }
-export interface ChecklistItemPatch {
+interface ChecklistSummary { total: number; done: number; blocked: number; overdue: number; percent: number }
+interface ChecklistItems { items: ChecklistItem[]; summary: ChecklistSummary }
+interface ChecklistItemPatch {
   status?: ChecklistStatus;
   owner_id?: string | null;
   due_date?: string | null;
   evidence_link?: string | null;
   notes?: string | null;
 }
-export interface ChecklistCustomStep {
+interface ChecklistCustomStep {
   step_key: string;
   title_en: string;
   title_ar: string;

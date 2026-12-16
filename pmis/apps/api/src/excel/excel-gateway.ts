@@ -197,7 +197,7 @@ export async function authorizeExcelSurface(
   return found;
 }
 
-/** The audit port: the request transaction of DbService, whose `log_audit_write` door is the one audit writer. */
+/** The audit port: the request transaction, whose `log_audit_write` door is the one audit writer. */
 export interface ExcelAuditPort {
   tx: { $queryRaw<T>(query: Prisma.Sql): Promise<T> };
 }

@@ -1,6 +1,6 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
-import type { DbService } from '../db/db.service';
+import type { Tx } from '../db/tx';
 import { IMPORT_PROFILES, ImportProfileRegistry, type ImportRowAction, type StagedRow, type StagingImportProfile } from '../imports/import-runner';
 import { exportCsvCell } from '../exports/kinds';
 
@@ -30,7 +30,7 @@ export interface ClientSetupPreviewInput {
 }
 
 export function clientSetupImportProfile(
-  db: DbService,
+  db: { tx: Tx },
   input: ClientSetupPreviewInput,
   applyCtx: { version?: number; reason?: string | null } = {},
 ): StagingImportProfile<{ row_no: number; values: Record<string, string> }, ClientSetupRunJson> {
