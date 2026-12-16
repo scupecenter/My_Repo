@@ -2,10 +2,10 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
-import { mapDbError } from '../common/db-errors';
 import { ProblemException } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
+import { DoorService } from '../platform/db-door';
 
 type Json = Record<string, unknown>;
 
@@ -101,23 +101,19 @@ const escSchema = z
 
 /** Personal notification choices, snooze, test notice and decisions (contract 0.15.531, migration 0583). The database decides; every door works on the caller's own row. */
 @Injectable()
-export class NotificationPersonalService {
-  constructor(private readonly db: DbService) {}
-
-  private async run<T>(sql: Prisma.Sql): Promise<T> {
-    try {
-      const rows = await this.db.tx.$queryRaw<{ r: T }[]>(sql);
-      return rows[0]?.r as T;
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : '';
-      if (/precondition_failed/.test(msg)) throw new ProblemException(412, 'precondition_failed', { detail: 'The settings changed since you read them. Reload and try again.' });
-      if (/wait 30 seconds/.test(msg)) throw new ProblemException(429, 'rate_limited', { detail: 'Wait 30 seconds between tests.' });
-      if (/switched off by the administrator/.test(msg)) throw new ProblemException(403, 'field_read_only', { detail: 'The administrator switched personal notification settings off.' });
-      const p = mapDbError(e);
-      if (p) throw p;
-      throw e;
-    }
+export class NotificationPersonalService extends DoorService {
+  constructor(db: DbService) {
+    super(db, {
+      preconditionDetail: 'The settings changed since you read them. Reload and try again.',
+      extra: (msg) =>
+        /wait 30 seconds/.test(msg)
+          ? new ProblemException(429, 'rate_limited', { detail: 'Wait 30 seconds between tests.' })
+          : /switched off by the administrator/.test(msg)
+            ? new ProblemException(403, 'field_read_only', { detail: 'The administrator switched personal notification settings off.' })
+            : null,
+    });
   }
+
 
   async mine(_auth: AuthContext): Promise<Json> {
     void _auth; // the request context already carries the caller; kept for a uniform service signature

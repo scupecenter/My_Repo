@@ -389,6 +389,7 @@ export function HeaderRow({
           <div
             key={c.id}
             role="columnheader"
+            tabIndex={-1}
             data-col={c.id}
             data-testid={colTestId?.(c.id)}
             draggable={!c.pinned}
@@ -422,8 +423,8 @@ export function HeaderRow({
               <HeaderMenu col={c.id} name={label(c.id)} items={colMenu(c.id)} />
             )}
             <span
-              role="separator"
-              aria-orientation="vertical"
+              role="slider"
+              aria-orientation="horizontal"
               tabIndex={0}
               aria-label={t("table.resize", { col: label(c.id) })}
               aria-valuenow={c.px}

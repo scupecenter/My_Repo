@@ -8,7 +8,7 @@ import { parseIfMatch } from '../common/etag';
 import { problems } from '../common/problem';
 import { oneParam, type Query } from '../common/query';
 import { parse } from '../common/zod';
-import { DbService } from '../db/db.service';
+import { DbDoorService } from '../platform/db-door';
 
 /**
  * Engine F (migration 9920, contract 0.15.9920): one state/approval engine surface.
@@ -47,12 +47,12 @@ export interface ApprovalEngineState {
 
 @Injectable()
 export class ApprovalEngineService {
-  constructor(private readonly db: DbService, private readonly access: AccessService, private readonly stepUp: StepUpService) {}
+  constructor(private readonly door: DbDoorService, private readonly access: AccessService, private readonly stepUp: StepUpService) {}
 
   /** Settings readers only: the state carries the separation-of-duties configuration. */
   async getState(): Promise<ApprovalEngineState> {
     await this.access.requireAdmin('settings', 'view');
-    return (await this.db.tx.$queryRaw<{ r: ApprovalEngineState }[]>(Prisma.sql`SELECT approval_engine_state() AS r`))[0]!.r;
+    return this.door.rawDoorR<ApprovalEngineState>(Prisma.sql`SELECT approval_engine_state() AS r`);
   }
 
   async setState(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<ApprovalEngineState> {
@@ -61,7 +61,7 @@ export class ApprovalEngineService {
     if (body.separation_of_duties) {
       // Scopes are register keys plus the two named scopes; anything else is refused, never stored
       // (admin_set_approval_engine repeats the check for direct SQL callers).
-      const rows = await this.db.tx.$queryRaw<{ register_key: string }[]>(
+      const rows = await this.door.rawRows<{ register_key: string }>(
         Prisma.sql`SELECT register_key FROM public.register_definitions`);
       const known = new Set(['workflow_tasks', 'site_creation', ...rows.map((r) => r.register_key)]);
       const unknown = body.separation_of_duties.registers.filter((k) => !known.has(k));
@@ -74,8 +74,8 @@ export class ApprovalEngineService {
     }
     const etag = parseIfMatch(ifMatch);
     await this.stepUp.require(auth);
-    return (await this.db.tx.$queryRaw<{ r: ApprovalEngineState }[]>(
-      Prisma.sql`SELECT admin_set_approval_engine(${JSON.stringify(body)}::jsonb, ${reason}::text, ${etag}::int) AS r`))[0]!.r;
+    return this.door.rawDoorR<ApprovalEngineState>(
+      Prisma.sql`SELECT admin_set_approval_engine(${JSON.stringify(body)}::jsonb, ${reason}::text, ${etag}::int) AS r`);
   }
 
   async decisions(q: Query) {
@@ -85,7 +85,7 @@ export class ApprovalEngineService {
     if (before !== undefined && !WHEN.safeParse(before).success) throw problems.validation([{ path: '/before', code: 'invalid', message: 'before is a date and time.' }]);
     const limit = limitRaw === undefined ? 50 : Number(limitRaw);
     if (!Number.isInteger(limit) || limit < 1 || limit > 200) throw problems.validation([{ path: '/limit', code: 'invalid', message: 'limit is a whole number from 1 to 200.' }]);
-    return (await this.db.tx.$queryRaw<{ r: unknown }[]>(Prisma.sql`SELECT approval_decisions_list(${area ?? null}::text, ${reg ?? null}::text, ${subject ?? null}::text, ${before ?? null}::timestamptz, ${limit}::int) AS r`))[0]!.r;
+    return this.door.rawDoorR<unknown>(Prisma.sql`SELECT approval_decisions_list(${area ?? null}::text, ${reg ?? null}::text, ${subject ?? null}::text, ${before ?? null}::timestamptz, ${limit}::int) AS r`);
   }
 
   /** One inbox over workflow tasks and quorum subjects waiting on the caller (delegation already resolved). */
@@ -93,14 +93,14 @@ export class ApprovalEngineService {
     const limitRaw = oneParam(q, 'limit');
     const limit = limitRaw === undefined ? 50 : Number(limitRaw);
     if (!Number.isInteger(limit) || limit < 1 || limit > 200) throw problems.validation([{ path: '/limit', code: 'invalid', message: 'limit is a whole number from 1 to 200.' }]);
-    return (await this.db.tx.$queryRaw<{ r: unknown }[]>(Prisma.sql`SELECT approval_inbox_json(${limit}::int) AS r`))[0]!.r;
+    return this.door.rawDoorR<unknown>(Prisma.sql`SELECT approval_inbox_json(${limit}::int) AS r`);
   }
 
   /** Admin run-now for the approval_escalation scheduler tick (also registered in job_registry). */
   async escalationTick(auth: AuthContext): Promise<{ notified: number }> {
     await this.access.requireAdmin('settings', 'edit');
     await this.stepUp.require(auth);
-    const r = (await this.db.tx.$queryRaw<{ n: number }[]>(Prisma.sql`SELECT approval_escalation_tick() AS n`))[0]!;
+    const r = (await this.door.rawRows<{ n: number }>(Prisma.sql`SELECT approval_escalation_tick() AS n`))[0]!;
     return { notified: Number(r.n) };
   }
 }

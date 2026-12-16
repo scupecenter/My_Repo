@@ -6,7 +6,6 @@ import type { components } from './schema';
 type S = components['schemas'];
 export type PmoWbsTree = S['PmoWbsTree'];
 export type PmoWbsNode = S['PmoWbsNode'];
-export type PmoWbsDependency = S['PmoWbsDependency'];
 export type PmoWbsCpm = S['PmoWbsCpm'];
 export type PmoWbsSimulateResult = S['PmoWbsSimulateResult'];
 export type PmoWbsLevel = S['PmoWbsLevel'];

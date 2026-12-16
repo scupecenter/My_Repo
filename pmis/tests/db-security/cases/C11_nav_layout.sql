@@ -198,11 +198,11 @@ SELECT nav_layout_clean('{"headings": []}'::jsonb);
 -- @end
 
 -- @case NL-31
--- @title Control: Alice reads the layout (the default: null), the catalogue (74 keys in all: 42 of 0081, logs.system of 0082, daily_plan of 0149, library.forms and library.archive of 0151, library.wiki and library.docs of 8066, mail of 2200, library.templates and library.media of 0981, site_daily_reports of 1770, sms_connectors and calendar_connectors of 3830, and the keys added by later migrations), and may not edit it
+-- @title Control: Alice reads the layout (the default: null), the catalogue (80 keys in all: corrective_work_orders of 8102, portfolios of 4253, benefits_realization and benefit_reviews of 9628, contract_lifecycle of 9636, ask of 3210, 42 of 0081, logs.system of 0082, daily_plan of 0149, library.forms and library.archive of 0151, library.wiki and library.docs of 8066, mail of 2200, library.templates and library.media of 0981, site_daily_reports of 1770, sms_connectors and calendar_connectors of 3830, and the keys added by later migrations), and may not edit it
 -- @category nav-layout
 -- @actor ALICE
 -- @region 1
--- @expect output true|false|74
+-- @expect output true|false|80
 SELECT (nav_layout_json() ->> 'is_default') || '|' || (nav_layout_json() ->> 'can_edit') || '|' || jsonb_array_length(nav_layout_json() -> 'catalogue');
 -- @end
 

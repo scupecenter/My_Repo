@@ -1,7 +1,7 @@
 import { Prisma } from '../generated/prisma/client';
 import type { AuthContext } from '../auth/auth.types';
 import { ProblemException } from '../common/problem';
-import type { DbService } from '../db/db.service';
+import type { DbDoorService } from '../platform/db-door';
 
 export const SOD_DEFAULT = {
   enabled: false, // off by default (full-settings rule); an admin enables it in Settings > Approval engine
@@ -17,11 +17,11 @@ export const SOD_DEFAULT = {
  * explicit reason + step-up and is written into the decision note. Returns the note to record.
  */
 export async function assertSeparationOfDuties(
-  db: DbService, auth: AuthContext, scopeKey: string, creatorId: string | null,
+  door: DbDoorService, auth: AuthContext, scopeKey: string, creatorId: string | null,
   breakGlassReason: string | undefined, stepOk: boolean, note: string | null,
 ): Promise<string | null> {
   if (!creatorId || creatorId !== auth.user.id) return note;
-  const rows = await db.tx.$queryRaw<{ value: Record<string, unknown> }[]>(
+  const rows = await door.rawRows<{ value: Record<string, unknown> }>(
     Prisma.sql`SELECT value FROM settings WHERE key = 'approvals.separation_of_duties'`);
   const cfg = rows[0]?.value ?? SOD_DEFAULT;
   const regs = Array.isArray(cfg.registers) ? cfg.registers : [];

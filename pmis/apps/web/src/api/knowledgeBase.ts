@@ -14,7 +14,6 @@ export type KbSettingsInput = S['KbSettingsInput'];
 export type KbStatus = KbArticleSummary['status'];
 export type KbGovernanceSettings = S['KbGovernanceSettings'];
 export type KbGovernanceSettingsInput = S['KbGovernanceSettingsInput'];
-export type KbGovernanceVerdict = S['KbGovernanceVerdict'];
 export type KbGovernanceCitable = S['KbGovernanceCitable'];
 export type KbGovernanceDeindex = S['KbGovernanceDeindex'];
 

@@ -8,13 +8,13 @@ import { StepUpService } from '../auth/step-up.service';
 import { decodeCursor, encodeCursor, parseLimit } from '../common/cursor';
 import { parseSiteSearch, pastedSearchResult, siteScope, siteSearchCond } from '../common/site-search';
 import { FilterCatalogService } from '../views/filter-catalog.service';
-import { IdempotencyService } from '../common/idempotency.service';
+import { IdempotencyService } from '../db/idempotency.service';
 import { ProblemException, problems } from '../common/problem';
 import { TS_TEXT, boolParam, oneParam } from '../common/query';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { setVia, viaSchema } from '../common/via';
-import { TaskViewService, UserRefDto, taskSelect, timingFilters } from './task-view.service';
+import { setVia, viaSchema } from '../db/via';
+import { TaskViewService, UserRefDto, taskSelect, timingFilters } from '../documents/task-view.service';
 import { WorkflowService } from './workflow.service';
 
 const bulkSchema = z
@@ -177,7 +177,7 @@ export class ApprovalsService {
     const arr = Array.isArray(v) ? v : [v];
     const out: number[] = [];
     for (const x of arr) {
-      const n = typeof x === 'string' && /^[0-9]+$/.test(x) ? Number(x) : NaN;
+      const n = typeof x === 'string' && /^[0-9]+$/.test(x) ? Number(x) : Number.NaN;
       if (!Number.isInteger(n) || n < 1 || n > 99) throw problems.validation([{ path: `/${key}`, code: 'invalid', message: `${key} is a region id from 1 to 99.` }]);
       out.push(n);
     }

@@ -299,7 +299,7 @@ export function mapDbError(e: unknown): ProblemException | null {
         return new ProblemException(401, 'step_up_required', { detail: 'Confirm your password to continue.', step_up_method: 'password' });
       }
       // Delegation rules: only a System Admin delegates (a delegate may pass on only what the admin allowed, never wider).
-      if (/can create a delegation|re-delegation needs|cannot delegate (wider|more|%)|cannot delegate \S+\.\S+ ?:|cannot outlive the parent|only a System Admin or the delegator/i.test(msg)) {
+      if (/can create a delegation|re-delegation needs|cannot delegate (wider|more|%)|cannot outlive the parent|only a System Admin or the delegator/i.test(msg) || /cannot delegate [^\s.:]+(?:\.[^\s.:]+)+ ?:/i.test(msg)) {
         return new ProblemException(403, 'delegate_forbidden', { detail: 'A delegate cannot delegate or revoke beyond what the System Admin allowed.' });
       }
       // Nobody changes their own rights: assigning to oneself, a profile that gives the actor rights, field rules that apply to the actor.
@@ -388,7 +388,7 @@ export function mapDbError(e: unknown): ProblemException | null {
         return new ProblemException(422, 'validation_failed', { detail: 'A guest leaves through the external channel doors.' });
       }
       if (/an external channel stays external|a guest mark never changes|guests belong to external channels only|a guest carries the invited email|only a guest carries an invited email|the guest email is not an email address/.test(msg)) {
-        return new ProblemException(422, 'validation_failed', { detail: msg.trim().charAt(0).toUpperCase() + msg.trim().slice(1).replace(/[.!?]*$/, '') + '.' });
+        return new ProblemException(422, 'validation_failed', { detail: msg.trim().charAt(0).toUpperCase() + msg.trim().slice(1).replace(/^[.!?]+$/, '').replace(/([^.!?])[.!?]+$/, '$1') + '.' });
       }
       if (/a removed message cannot be pinned/.test(msg)) {
         return new ProblemException(422, 'validation_failed', { detail: 'A removed message cannot be pinned.' });
@@ -506,7 +506,7 @@ export function mapDbError(e: unknown): ProblemException | null {
       if (/phone: already used by another account/i.test(msg)) {
         return new ProblemException(409, 'duplicate', { detail: 'This phone is already used by another account.', errors: [{ path: '/phone', code: 'duplicate', message: 'Already used by another account.' }] });
       }
-      if (/^email: |\bemail: /i.test(msg)) {
+      if (/(^email: )|(\bemail: )/i.test(msg)) {
         return new ProblemException(422, 'validation_failed', {
           detail: /already your email/i.test(msg) ? 'This is already your email.' : 'The email is not valid.',
           errors: [{ path: '/new_email', code: /already your email/i.test(msg) ? 'same_as_current' : 'invalid', message: /already your email/i.test(msg) ? 'This is already your email.' : 'Not a valid email address.' }],
@@ -525,7 +525,7 @@ export function mapDbError(e: unknown): ProblemException | null {
         });
       }
       if (/this invitation is not pending/i.test(msg)) return new ProblemException(409, 'invalid_transition', { detail: 'This invitation is not pending any more.' });
-      if (/^(assignments|groups): |the manager must be an active user/i.test(msg.trim())) return problems.validation([{ path: '/' + (msg.trim().split(':')[0] ?? ''), code: 'invalid', message: msg.trim().replace(/^[a-z_]+: /, '').split('\n')[0] }]);
+      if (/(^(assignments|groups): )|(the manager must be an active user)/i.test(msg.trim())) return problems.validation([{ path: '/' + (msg.trim().split(':')[0] ?? ''), code: 'invalid', message: msg.trim().replace(/^[a-z_]+: /, '').split('\n')[0] }]);
       if (/not found/i.test(msg)) return new ProblemException(404, 'not_found', { detail: 'The resource does not exist.' });
       if (/at least one active System Admin/i.test(msg)) return new ProblemException(409, 'last_admin', { detail: 'At least one active System Admin must remain.' });
       return new ProblemException(422, 'validation_failed', { detail: 'The request is not valid.' });

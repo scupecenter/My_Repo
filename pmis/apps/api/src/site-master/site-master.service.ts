@@ -10,11 +10,11 @@ import { AccessService } from '../access/access.service';
 import { DbService } from '../db/db.service';
 import { FilterCatalogService } from '../views/filter-catalog.service';
 import { BUCKETS, siteLocksGapsConds, siteStageIds } from '../sites/sites.service';
-import { COLUMNS_SQL } from './site-master-columns-sql';
 import { evidenceDot, type EvidenceDot } from './evidence-dot';
 
 export { evidenceDot, type EvidenceDot };
-import { buildMenu, buildSiteMaster, SITE_MASTER_MOVABLE, type SiteMasterColumnRow, type SiteMasterMenu, type SiteMasterMenuItem, type SiteMasterSourceKind } from './site-master-sections';
+import { COLUMNS_SQL } from '../views/site-master-columns-sql';
+import { buildMenu, buildSiteMaster, SITE_MASTER_MOVABLE, type SiteMasterColumnRow, type SiteMasterMenu, type SiteMasterMenuItem, type SiteMasterSourceKind } from '../views/site-master-sections';
 
 const setSchema = z.object({
   sections: z.array(z.enum(SITE_MASTER_MOVABLE)).min(1).max(7),
@@ -465,7 +465,7 @@ function oneString(q: Record<string, unknown>, key: string): string | undefined 
 function intParam(q: Record<string, unknown>, key: string, min: number, max: number, dflt: number): number {
   const v = oneString(q, key);
   if (v === undefined) return dflt;
-  const n = /^[0-9]+$/.test(v) ? Number(v) : NaN;
+  const n = /^[0-9]+$/.test(v) ? Number(v) : Number.NaN;
   if (!Number.isInteger(n) || n < min || n > max) throw new ProblemException(422, 'validation_failed', { detail: `${key} is out of range.`, errors: [{ path: `/${key}`, code: 'invalid' }] });
   return n;
 }
@@ -507,10 +507,10 @@ interface TaskRef { id: string; code: string; name_en: string; name_ar: string |
 interface RecordRef { id: string; register_key: string; version_no: number; state: string; historical: boolean }
 
 /** How a value got into the system: an approved register record (or one still in review), the workflow, the historical import, a manual or admin entry, a formula. */
-export type SiteMasterOrigin = 'approved_record' | 'pending_record' | 'workflow' | 'historical_import' | 'manual' | 'calculated';
+type SiteMasterOrigin = 'approved_record' | 'pending_record' | 'workflow' | 'historical_import' | 'manual' | 'calculated';
 
 /** The source of one Master cell (contract SiteMasterCellSource). */
-export interface SiteMasterCellSource {
+interface SiteMasterCellSource {
   ord: number;
   letter: string;
   header: string;

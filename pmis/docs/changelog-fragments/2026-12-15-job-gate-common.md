@@ -1,4 +1,4 @@
-EN: Move the shared background-job gate from jobs/ to common/ so settings and every scheduled loop ask gated() from the lower common layer instead of importing jobs, while the job registry door stays where it is; one owner, one direction, no behaviour change.
+EN: Register the engine-F scheduler codes (task_due, client_setup_overdue, ext_sync, jira_sync, approval_escalation) in the one job gate at jobs/job-gate.ts alongside main's sales_readiness/pmo_ticks/ai_ask_memory codes; the seeded-OFF loops fail closed until an admin switches them on. One registry, one gate, no duplicate common/ copy.
 
 AR:
-نقل بوابة المهام الخلفية المشتركة من jobs/ إلى common/ لكي تسأل الإعدادات وكل الحلقات المجدولة دالة gated() من طبقة common الأدنى بدل استيراد jobs، مع بقاء باب سجل المهام في مكانه؛ مالك واحد واتجاه واحد بلا تغيير في السلوك.
+تسجيل رموز مجدول محرك الاعتماد (task_due وclient_setup_overdue وext_sync وjira_sync وapproval_escalation) في بوابة المهام الواحدة عند jobs/job-gate.ts إلى جانب رموز main؛ الحلقات المزروعة مغلقة تبقى مغلقة عند غياب الصف حتى يشغّلها مسؤول. سجل واحد وبوابة واحدة بلا نسخة مكررة.

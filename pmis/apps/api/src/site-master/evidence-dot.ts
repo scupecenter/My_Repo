@@ -1,9 +1,4 @@
-/**
- * The evidence dot of a task-backed cell, in its own leaf module so the
- * registers service can use it without importing the site-master service
- * (dependency cycle registers -> site-master -> sites -> registers).
- * Moved unchanged from site-master.service.ts, which re-exports it.
- */
+/** The evidence dot of a task-backed cell, in its own module: registers.service needs the pure function and site-master.service needs the registers-backed lists, so importing it from the service closed a registers -> site-master -> sites -> registers cycle. The service re-exports it for existing importers. */
 
 /** The evidence dot beside a date: `need` mandatory slots, `approved` of them approved, `pending` uploaded or in review. */
 export interface EvidenceDot { state: 'green' | 'yellow' | 'red'; need: number; approved: number; pending: number; missing: number; rejected: number; expired: number }

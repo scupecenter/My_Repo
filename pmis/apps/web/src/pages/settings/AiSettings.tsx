@@ -9,7 +9,7 @@ import { fmtDateTime } from '@/lib/time';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { AiWriteSettings } from './AiWriteSettings';
 
-const FEATURES = ['draft_text', 'summarize', 'nl_search', 'data_quality', 'doc_reading', 'ask'] as const;
+const FEATURES = ['draft_text', 'summarize', 'nl_search', 'data_quality', 'doc_reading', 'ask', 'ask_memory'] as const;
 /** Ready-made connections: picking one fills only the endpoint; the admin adds model names and the sealed key.
  * Local servers and paid providers share this screen; Anthropic/Azure wire shapes are detected server-side. */
 const PRESETS: Record<AiProviderKind, { key: string; endpoint: string }[]> = {
@@ -33,7 +33,7 @@ const trimCfg = (c: AiConfig): AiConfig => ({
   },
   redact: c.redact.map((r) => r.trim()).filter(Boolean),
 });
-const pick = (s: AiConfig): AiConfig => trimCfg({ access: s.access, provider: s.provider, providers: { local: { ...s.providers.local, models: [...s.providers.local.models] }, external: { ...s.providers.external, models: [...s.providers.external.models] } }, external_allowed: s.external_allowed, fallback: s.fallback, features: { ...s.features }, per_user_daily: s.per_user_daily, global_daily: s.global_daily, keep_text: s.keep_text, redact: [...s.redact], retention_days: s.retention_days, ask: { ...AI_ASK_DEFAULTS, ...(s.ask ?? {}), scope_kinds: [...(s.ask?.scope_kinds ?? [])] },
+const pick = (s: AiConfig): AiConfig => trimCfg({ access: s.access, provider: s.provider, providers: { local: { ...s.providers.local, models: [...s.providers.local.models] }, external: { ...s.providers.external, models: [...s.providers.external.models] } }, external_allowed: s.external_allowed, fallback: s.fallback, features: { ...s.features }, per_user_daily: s.per_user_daily, global_daily: s.global_daily, keep_text: s.keep_text, redact: [...s.redact], retention_days: s.retention_days, memory: { session_ttl_hours: 24, max_turns: 50, max_sessions: 20, context_turns: 10, context_chars: 6000, emergency_stop: false, context_max_selection: 100, clarification_enabled: true, proposals_enabled: true, ...(s.memory ?? {}) }, ask: { ...AI_ASK_DEFAULTS, ...(s.ask ?? {}), scope_kinds: [...(s.ask?.scope_kinds ?? [])] },
   governance: {
     evaluation: { ...AI_GOVERNANCE_DEFAULTS.evaluation, ...(s.governance?.evaluation ?? {}), golden_sets: [...(s.governance?.evaluation?.golden_sets ?? [])] },
     registry: { ...AI_GOVERNANCE_DEFAULTS.registry, ...(s.governance?.registry ?? {}), approved_models: [...(s.governance?.registry?.approved_models ?? [])], blocked_models: [...(s.governance?.registry?.blocked_models ?? [])], entries: [...(s.governance?.registry?.entries ?? [])] },
@@ -145,7 +145,7 @@ export function AiSettings() {
           </select>
         </label>
         <label className="block space-y-1 text-sm"><span>{t('aiset.endpoint')}</span>
-          <input className="input" dir="ltr" maxLength={200} placeholder={kind === 'local' ? 'http://gpu-box:11434/v1' : 'https://api.example.com/v1'} data-testid={`aiset-endpoint-${kind}`} value={p.endpoint_url} onChange={(e) => setP(kind, { endpoint_url: e.target.value })} />
+          <input className="input" dir="ltr" maxLength={200} placeholder={kind === 'local' ? 'http://localhost:11434/v1' : 'https://api.example.com/v1'} data-testid={`aiset-endpoint-${kind}`} value={p.endpoint_url} onChange={(e) => setP(kind, { endpoint_url: e.target.value })} />
         </label>
         <label className="block space-y-1 text-sm"><span>{t('aiset.models')}</span>
           <textarea className="input" dir="ltr" rows={2} data-testid={`aiset-models-${kind}`} value={p.models.join('\n')} onChange={(e) => setP(kind, { models: e.target.value.split('\n').map((m) => m.trim()).filter(Boolean), default_model: p.default_model })} />
@@ -219,6 +219,24 @@ export function AiSettings() {
       <label className="block space-y-1 text-sm" title={t('aiset.retention_tip')}><span>{t('aiset.retention')}</span>
         <input className="input w-40" dir="ltr" type="number" min={7} max={3650} data-testid="aiset-retention" value={cfg.retention_days} onChange={(e) => setC({ retention_days: Number(e.target.value) })} />
       </label>
+      <fieldset className="space-y-2 rounded border border-line p-3" data-testid="aiset-memory">
+        <legend className="px-1 text-sm font-medium">{t('aiset.memory')}</legend>
+        <div className="grid gap-2 sm:grid-cols-3">
+          {(['session_ttl_hours', 'max_turns', 'max_sessions', 'context_turns', 'context_chars', 'context_max_selection'] as const).map((k) => (
+            <label key={k} className="space-y-1 text-sm"><span>{t(`aiset.memory_${k}`)}</span>
+              <input className="input" dir="ltr" type="number" data-testid={`aiset-memory-${k}`} value={cfg.memory?.[k] ?? 0} onChange={(e) => setC({ memory: { session_ttl_hours: 24, max_turns: 50, max_sessions: 20, context_turns: 10, context_chars: 6000, emergency_stop: false, ...(cfg.memory ?? {}), [k]: Number(e.target.value) } })} />
+            </label>
+          ))}
+        </div>
+        {(['clarification_enabled', 'proposals_enabled'] as const).map((k) => (
+          <label key={k} className="flex items-center gap-2 text-sm">
+            <input type="checkbox" data-testid={`aiset-memory-${k}`} checked={cfg.memory?.[k] !== false} onChange={(e) => setC({ memory: { session_ttl_hours: 24, max_turns: 50, max_sessions: 20, context_turns: 10, context_chars: 6000, emergency_stop: false, context_max_selection: 100, clarification_enabled: true, proposals_enabled: true, ...(cfg.memory ?? {}), [k]: e.target.checked } })} />{t(`aiset.memory_${k}`)}
+          </label>
+        ))}
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" data-testid="aiset-memory-emergency-stop" checked={!!cfg.memory?.emergency_stop} onChange={(e) => setC({ memory: { session_ttl_hours: 24, max_turns: 50, max_sessions: 20, context_turns: 10, context_chars: 6000, ...(cfg.memory ?? {}), emergency_stop: e.target.checked } })} />{t('aiset.memory_emergency_stop')}
+        </label>
+      </fieldset>
       <label className="flex items-center gap-2 text-sm" title={t('aiset.keep_text_tip')}>
         <input type="checkbox" data-testid="aiset-keep-text" checked={cfg.keep_text} onChange={(e) => setC({ keep_text: e.target.checked })} />{t('aiset.keep_text')}
       </label>
@@ -418,3 +436,4 @@ export function AiSettings() {
     </section>
   );
 }
+

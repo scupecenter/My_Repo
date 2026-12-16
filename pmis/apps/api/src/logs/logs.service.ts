@@ -9,7 +9,7 @@ import { StepUpService } from '../auth/step-up.service';
 import { SyslogService } from '../auth/syslog.service';
 import { decodeCursor, encodeCursor, parseLimit } from '../common/cursor';
 import { parseIfMatch } from '../common/etag';
-import { IdempotencyService } from '../common/idempotency.service';
+import { IdempotencyService } from '../db/idempotency.service';
 import { FieldError, ProblemException, problems } from '../common/problem';
 import { Query, isCalendarDate, oneParam } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
@@ -18,19 +18,17 @@ import { DbService } from '../db/db.service';
 import { StorageService, newObjectKey } from '../documents/storage.service';
 import { attachmentHeader } from '../documents/naming';
 import { FilterCatalogService } from '../views/filter-catalog.service';
-import { applyContext, jobContext, parseDevice } from './context';
+import { applyContext, jobContext, parseDevice } from '../common/context';
 import { WorkbookInput, activityWorkbook } from './activity-workbook';
-import { limit } from '../ops/ops-limits';
+import { limit } from '../common/ops-limits';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TS_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:?\d{2})$/;
-export const VIAS = ['manual', 'template', 'bulk', 'api', 'job'] as const;
+const VIAS = ['manual', 'template', 'bulk', 'api', 'job'] as const;
 const SEC_EVENTS = ['sign_in_started', 'sign_in_succeeded', 'callback_account_mismatch', 'sign_in_failed', 'sign_in_locked', 'sign_in_rate_limited', 'signed_out',
   'session_expired', 'session_ended', 'session_revoked_by_admin', 'mfa_exemption_granted', 'mfa_exemption_revoked', 'step_up_passed', 'step_up_failed',
   'break_glass_used', 'two_factor_passed', 'two_factor_failed', 'recovery_code_used', 'two_factor_enrolled', 'password_changed', 'password_reset', 'project_data_reset'];
 /** "Online" = real activity inside this window (contract ActiveSession.status). */
-/** Default minutes a person counts as online; the limit an admin sets (Settings > Data > Files and exports limits) is read through fileLimit('presence_minutes'). */
-export const PRESENCE_MINUTES = 5;
 /** Rows per log export file (owner answer Q170): a larger export is refused with 422 `too_many_rows`, never cut. */
 const SEVERITIES = ['info', 'low', 'medium', 'high', 'critical'] as const;
 

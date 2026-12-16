@@ -1,10 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
-import { mapDbError } from '../common/db-errors';
 import { problems } from '../common/problem';
-import { parse, uuidSchema } from '../common/zod';
+import { parse, roleAssignmentShape, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
+import { DoorService } from '../platform/db-door';
 import type { AuthContext } from '../auth/auth.types';
 import { RateLimiter } from '../auth/rate-limiter';
 import { levelWbsSchedule, type LevelWbsNode } from './pmo-wbs-levelling';
@@ -18,6 +18,11 @@ import {
   assessInit03AiDraft, init03AiDraftSettingsFromStored,
   type Init03Action, type Init03Role,
 } from './init03-ai-draft.rules';
+import { assertSinglePlcBinding, validatePlcWbsAssignment } from './plc-wbs-assignment';
+import {
+  canPromote, LAUNCH_SCENARIO_LABELS, readinessBand, readinessPct, scenarioDeltas, scenarioScores,
+  type ScenarioMetrics,
+} from './launch-scenario.rules';
 
 const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const nodeSchema = z.object({
@@ -74,13 +79,7 @@ const init03DraftSchema = z.object({
   schedule_shift_days: z.number().min(-3650).max(3650).optional(),
   existing_ids: z.array(z.string().trim().min(1).max(200)).max(2000).optional(),
   assignments: z.array(z.object({
-    user_id: z.string().trim().min(1).max(100),
-    role: z.string().trim().min(1).max(40),
-    project_id: z.string().trim().min(1).max(100),
-    stage_code: z.string().trim().min(1).max(80).nullable().optional(),
-    work_package_id: z.string().trim().min(1).max(100).nullable().optional(),
-    is_primary: z.boolean().optional(),
-    deputy_user_id: z.string().trim().min(1).max(100).nullable().optional(),
+    ...roleAssignmentShape,
     actions: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
   }).strict()).max(200),
   items: z.array(z.object({
@@ -123,6 +122,22 @@ const init03DraftSchema = z.object({
     current: z.record(z.string(), init03Scalar).nullable().optional(),
   }).strict()).min(1).max(200),
 }).strict();
+const launchScenarioPreviewSchema = z.object({
+  material_lines: z.array(z.object({
+    required: z.number().min(0), delivered: z.number().min(0),
+  }).strict()).max(2000).optional(),
+  scenarios: z.array(z.object({
+    code: z.string().trim().min(1).max(80),
+    cost: z.number().nullable().optional(),
+    finish_date: dateSchema.nullable().optional(),
+    site_count: z.number().int().min(0).nullable().optional(),
+    risk_score: z.number().nullable().optional(),
+    benefit_score: z.number().nullable().optional(),
+    status: z.string().trim().min(1).max(40).optional(),
+  }).strict()).min(1).max(50),
+  baseline_code: z.string().trim().min(1).max(80).optional(),
+  can_approve: z.boolean().optional(),
+}).strict();
 const plcSequencePreviewSchema = z.object({
   nodes: z.array(z.object({
     id: z.string().trim().min(1).max(200),
@@ -155,8 +170,10 @@ const plcSequencePreviewSchema = z.object({
  * shapes the call. A simulation never writes the plan; the level moves are suggestions only.
  */
 @Injectable()
-export class PmoWbsService {
-  constructor(private readonly db: DbService, private readonly limiter: RateLimiter) {}
+export class PmoWbsService extends DoorService {
+  constructor(db: DbService, private readonly limiter: RateLimiter) {
+    super(db);
+  }
 
   /** A run materialises the schedule; cap it per user so it cannot be used to exhaust the database. */
   private async limit(auth: AuthContext): Promise<void> {
@@ -165,20 +182,20 @@ export class PmoWbsService {
   }
 
   async tree(site: string): Promise<unknown> {
-    return this.call(Prisma.sql`SELECT pmo_wbs_nodes_json(${site}::uuid) AS j`);
+    return this.callJ(Prisma.sql`SELECT pmo_wbs_nodes_json(${site}::uuid) AS j`);
   }
 
   async saveNode(site: string, id: string | null, body: unknown): Promise<unknown> {
     const b = parse(nodeSchema, body ?? {});
     if (id !== null && b.version === undefined) throw problems.validation([{ path: '/version', code: 'required', message: 'Send the version you read.' }]);
-    return this.call(Prisma.sql`SELECT pmo_wbs_node_save(${site}::uuid, ${id}::uuid, ${b.parent_id ?? null}::uuid, ${b.code}::text,
+    return this.callJ(Prisma.sql`SELECT pmo_wbs_node_save(${site}::uuid, ${id}::uuid, ${b.parent_id ?? null}::uuid, ${b.code}::text,
       ${b.name}::text, ${b.name_ar ?? null}::text, ${b.milestone_code ?? null}::text, ${b.planned_start ?? null}::date,
       ${b.duration_days}::integer, ${b.effort_days ?? 0}::integer, ${b.skill_code ?? null}::text, ${b.status ?? 'planned'}::text,
       ${b.actual_start ?? null}::date, ${b.actual_finish ?? null}::date, ${b.version ?? null}::integer) AS j`);
   }
 
   async hideNode(id: string): Promise<void> {
-    await this.call(Prisma.sql`SELECT pmo_wbs_node_hide(${id}::uuid)::text AS j`);
+    await this.callJ(Prisma.sql`SELECT pmo_wbs_node_hide(${id}::uuid)::text AS j`);
   }
 
   async saveDependency(site: string, body: unknown): Promise<unknown> {
@@ -193,16 +210,16 @@ export class PmoWbsService {
         { path: '/to_node_id', code: 'cycle', message: `This dependency would close a cycle: ${cycle.join(' -> ')}` },
       ]);
     }
-    return this.call(Prisma.sql`SELECT pmo_wbs_dependency_save(${site}::uuid, ${b.from_node_id}::uuid, ${b.to_node_id}::uuid,
+    return this.callJ(Prisma.sql`SELECT pmo_wbs_dependency_save(${site}::uuid, ${b.from_node_id}::uuid, ${b.to_node_id}::uuid,
       ${b.kind ?? 'FS'}::text, ${b.lag_days ?? 0}::integer) AS j`);
   }
 
   async hideDependency(id: string): Promise<void> {
-    await this.call(Prisma.sql`SELECT pmo_wbs_dependency_hide(${id}::uuid)::text AS j`);
+    await this.callJ(Prisma.sql`SELECT pmo_wbs_dependency_hide(${id}::uuid)::text AS j`);
   }
 
   async cpm(site: string, baselineVersion: string | undefined): Promise<unknown> {
-    const cpm = (await this.call(Prisma.sql`SELECT pmo_wbs_cpm(${site}::uuid, ${baselineVersion ?? null}::uuid) AS j`)) as Record<string, unknown>;
+    const cpm = (await this.callJ(Prisma.sql`SELECT pmo_wbs_cpm(${site}::uuid, ${baselineVersion ?? null}::uuid) AS j`)) as Record<string, unknown>;
     // Order, cycle and the critical duration+lag chain come from the one graph engine;
     // the CPM dates/float above stay the working-day domain layer over that graph.
     const tree = (await this.tree(site)) as { nodes: WbsGraphNode[]; dependencies: WbsGraphEdge[] };
@@ -212,14 +229,14 @@ export class PmoWbsService {
   async simulate(auth: AuthContext, site: string, body: unknown): Promise<unknown> {
     await this.limit(auth);
     const b = parse(simulateSchema, body ?? {});
-    return this.call(Prisma.sql`SELECT pmo_wbs_simulate(${site}::uuid, ${b.baseline_version_id ?? null}::uuid,
+    return this.callJ(Prisma.sql`SELECT pmo_wbs_simulate(${site}::uuid, ${b.baseline_version_id ?? null}::uuid,
       ${JSON.stringify(b.adjustments ?? [])}::jsonb, ${b.scenario_id ?? null}::uuid) AS j`);
   }
 
   async level(auth: AuthContext, site: string, body: unknown): Promise<unknown> {
     await this.limit(auth);
     const b = parse(levelSchema, body ?? {});
-    const preview = (await this.call(Prisma.sql`SELECT pmo_wbs_level_preview(${site}::uuid, ${b.baseline_version_id ?? null}::uuid,
+    const preview = (await this.callJ(Prisma.sql`SELECT pmo_wbs_level_preview(${site}::uuid, ${b.baseline_version_id ?? null}::uuid,
       ${b.horizon_weeks ?? null}::integer) AS j`)) as {
         site_id: string; site_code: string;
         levelling_enabled: boolean; max_moves: number; horizon_weeks: number; weeks: string[];
@@ -253,7 +270,26 @@ export class PmoWbsService {
         explicitStageCode: b.explicit_stage_code ?? null,
         explicitWbsPackageId: b.explicit_wbs_package_id ?? null,
       });
-      return { context: ctx, writes: false };
+      // PLC <-> WBS binding: one stage of the project copy and one WBS package of the
+      // same project; a package planned under another stage stops the save.
+      const assignment = ctx.wbsPackageId
+        ? validatePlcWbsAssignment({
+            projectId: b.project_id,
+            copyStageCodes: b.copy_stage_codes,
+            lifecycleVersion: 1,
+            assignment: {
+              projectId: b.project_id, stageCode: ctx.stageCode,
+              wbsPackageId: ctx.wbsPackageId, kind: 'task',
+            },
+            wbsPackage: {
+              id: ctx.wbsPackageId,
+              projectId: b.origin.wbs_package_project_id ?? b.project_id,
+              code: b.origin.origin_id, stageCode: b.origin.stage_code,
+            },
+          })
+        : null;
+      if (assignment) assertSinglePlcBinding([], assignment);
+      return { context: ctx, assignment, writes: false };
     } catch (e) {
       throw problems.validation([{ path: '/origin', code: 'plc_task_context', message: (e as Error).message }]);
     }
@@ -347,9 +383,39 @@ export class PmoWbsService {
     }
   }
 
+  /**
+   * Launch waves, material readiness and scenario compare/promote (10946):
+   * compute only, mirroring the DB doors. The site tree read runs first, so
+   * the pmo_wbs switch and the caller's regions decide; nothing is written
+   * and promotion itself stays with the existing approved-plan save.
+   */
+  async launchScenarioPreview(auth: AuthContext, site: string, body: unknown): Promise<unknown> {
+    await this.limit(auth);
+    const b = parse(launchScenarioPreviewSchema, body ?? {});
+    await this.tree(site);
+    const metrics: ScenarioMetrics[] = b.scenarios.map((s) => ({
+      code: s.code, cost: s.cost ?? null, finishDate: s.finish_date ?? null,
+      siteCount: s.site_count ?? null, riskScore: s.risk_score ?? null,
+      benefitScore: s.benefit_score ?? null,
+    }));
+    const baseline = metrics.find((m) => m.code === b.baseline_code) ?? metrics[0]!;
+    const pct = readinessPct(b.material_lines ?? []);
+    return {
+      labels: LAUNCH_SCENARIO_LABELS,
+      readiness: { pct, band: readinessBand(pct) },
+      baseline: baseline.code,
+      deltas: metrics.map((m) => scenarioDeltas(baseline, m)),
+      scores: scenarioScores(metrics),
+      promote: b.scenarios.map((s) => ({
+        code: s.code, can_promote: canPromote(s.status ?? 'draft', b.can_approve === true),
+      })),
+      writes: false,
+    };
+  }
+
   // --- WBS structures (9921): dictionary, coding, OBS/CBS/RBS/RACI, control accounts ---
   async structuresSettings(): Promise<unknown> {
-    return this.call(Prisma.sql`SELECT pmo_wbs_structures_settings_state() AS j`);
+    return this.callJ(Prisma.sql`SELECT pmo_wbs_structures_settings_state() AS j`);
   }
   async saveStructuresSettings(body: unknown): Promise<unknown> {
     const b = parse(z.object({ settings: z.record(z.string(), z.unknown()), reason: z.string().trim().min(3).max(1000),
@@ -361,39 +427,29 @@ export class PmoWbsService {
       notify: { ...d.notify, ...(b.settings.notify as object ?? {}) } };
     const errs = wbsStructuresSettingsErrors(merged);
     if (errs.length) throw problems.validation(errs.map((e) => ({ path: `/settings/${e}`, code: 'invalid', message: 'The WBS structures settings are not well formed.' })));
-    return this.call(Prisma.sql`SELECT admin_set_pmo_wbs_structures_settings(${JSON.stringify(merged)}::jsonb, ${b.reason}::text, ${b.version ?? null}::integer) AS j`);
+    return this.callJ(Prisma.sql`SELECT admin_set_pmo_wbs_structures_settings(${JSON.stringify(merged)}::jsonb, ${b.reason}::text, ${b.version ?? null}::integer) AS j`);
   }
   async structures(site: string): Promise<unknown> {
-    return this.call(Prisma.sql`SELECT pmo_structure_nodes_json(${site}::uuid) AS j`);
+    return this.callJ(Prisma.sql`SELECT pmo_structure_nodes_json(${site}::uuid) AS j`);
   }
   async saveStructureNode(site: string, body: unknown): Promise<unknown> {
     const b = parse(z.object({ node: z.record(z.string(), z.unknown()), reason: z.string().trim().min(3).max(1000) }).strict(), body ?? {});
-    return this.call(Prisma.sql`SELECT pmo_structure_node_save(${site}::uuid, ${JSON.stringify(b.node)}::jsonb, ${b.reason}::text) AS j`);
+    return this.callJ(Prisma.sql`SELECT pmo_structure_node_save(${site}::uuid, ${JSON.stringify(b.node)}::jsonb, ${b.reason}::text) AS j`);
   }
   async dictionary(site: string): Promise<unknown> {
-    return this.call(Prisma.sql`SELECT pmo_wbs_dictionary_json(${site}::uuid) AS j`);
+    return this.callJ(Prisma.sql`SELECT pmo_wbs_dictionary_json(${site}::uuid) AS j`);
   }
   async saveNodeStructure(site: string, id: string, body: unknown): Promise<unknown> {
     const b = parse(z.object({ structure: z.record(z.string(), z.unknown()), reason: z.string().trim().min(3).max(1000) }).strict(), body ?? {});
-    return this.call(Prisma.sql`SELECT pmo_wbs_node_structure_save(${site}::uuid, ${id}::uuid, ${JSON.stringify(b.structure)}::jsonb, ${b.reason}::text) AS j`);
+    return this.callJ(Prisma.sql`SELECT pmo_wbs_node_structure_save(${site}::uuid, ${id}::uuid, ${JSON.stringify(b.structure)}::jsonb, ${b.reason}::text) AS j`);
   }
   async saveControlAccount(site: string, body: unknown): Promise<unknown> {
     const b = parse(z.object({ account: z.record(z.string(), z.unknown()), reason: z.string().trim().min(3).max(1000) }).strict(), body ?? {});
-    return this.call(Prisma.sql`SELECT pmo_control_account_save(${site}::uuid, ${JSON.stringify(b.account)}::jsonb, ${b.reason}::text) AS j`);
+    return this.callJ(Prisma.sql`SELECT pmo_control_account_save(${site}::uuid, ${JSON.stringify(b.account)}::jsonb, ${b.reason}::text) AS j`);
   }
   async codingNext(site: string, parent: string | undefined): Promise<unknown> {
-    return this.call(Prisma.sql`SELECT pmo_wbs_coding_next(${site}::uuid, ${parent ?? null}::uuid) AS j`);
+    return this.callJ(Prisma.sql`SELECT pmo_wbs_coding_next(${site}::uuid, ${parent ?? null}::uuid) AS j`);
   }
 
-  private async call(sql: Prisma.Sql): Promise<unknown> {
-    try {
-      const rows = await this.db.tx.$queryRaw<{ j: unknown }[]>(sql);
-      return rows[0]?.j ?? null;
-    } catch (e) {
-      const p = mapDbError(e);
-      if (p) throw p;
-      throw e;
-    }
-  }
 }
 

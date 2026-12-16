@@ -31,11 +31,6 @@ export interface AssuranceRecord {
   conditions: string | null;
 }
 
-export interface AssuranceCheck {
-  ok: boolean;
-  errors: string[];
-}
-
 /** One assurance record checked: independent assurer, outcome, conditions named. */
 export function assuranceErrors(
   r: AssuranceRecord,
@@ -76,7 +71,7 @@ export function assuranceCoverage(
 
 // ------------------------------------------------------------------ 25 unified decision register
 
-export type DecisionKind = "gate" | "waiver" | "reprioritization" | "investment" | "other";
+type DecisionKind = "gate" | "waiver" | "reprioritization" | "investment" | "other";
 
 export interface DecisionRecord {
   id: string;

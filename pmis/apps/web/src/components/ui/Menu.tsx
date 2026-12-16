@@ -1,13 +1,14 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { Button, type ButtonPriority, type ButtonSize } from './Button';
+import { useFloatingPanel } from './useFloatingPanel';
 
 /** Adapted Primer foundation: a simple dropdown menu. The trigger is the one Button;
  *  the panel uses the existing floating-panel tokens (.pop) and logical alignment, so it
  *  opens from the inline start (or end) and mirrors in RTL. Escape and an outside press
  *  close it; arrows move between items. Choosing an item only calls the caller's handler. */
-export interface MenuItem { id: string; label: ReactNode; hint?: ReactNode; disabled?: boolean; danger?: boolean; onSelect: () => void }
-export interface MenuProps {
+interface MenuItem { id: string; label: ReactNode; hint?: ReactNode; disabled?: boolean; danger?: boolean; onSelect: () => void }
+interface MenuProps {
   label: ReactNode;
   items: MenuItem[];
   align?: 'start' | 'end';
@@ -17,17 +18,8 @@ export interface MenuProps {
   testid?: string;
 }
 export function Menu({ label, items, align = 'start', priority = 'secondary', size = 'md', className = '', testid }: MenuProps) {
-  const [open, setOpen] = useState(false);
-  const root = useRef<HTMLSpanElement>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
+  const { open, setOpen, root, trigger, uid } = useFloatingPanel();
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
-  const uid = useId();
-  useEffect(() => {
-    if (!open) return;
-    const away = (e: MouseEvent) => { if (!root.current?.contains(e.target as Node)) setOpen(false); };
-    document.addEventListener('mousedown', away);
-    return () => document.removeEventListener('mousedown', away);
-  }, [open ]);
   const focusItem = (i: number) => itemRefs.current[i]?.focus();
   const step = (from: number, delta: number) => {
     for (let n = 1; n <= items.length; n++) {

@@ -31,7 +31,7 @@ export interface IntegrityAlertSettings {
   alert_on_unsigned_update: boolean;
 }
 
-export const CODE_INTEGRITY_DEFAULTS: CodeIntegritySettings = {
+const CODE_INTEGRITY_DEFAULTS: CodeIntegritySettings = {
   enabled: true,
   strict_mode: false,
   check_interval_minutes: 60,
@@ -41,7 +41,7 @@ export const CODE_INTEGRITY_DEFAULTS: CodeIntegritySettings = {
   code_root: '',
 };
 
-export const INTEGRITY_ALERT_DEFAULTS: IntegrityAlertSettings = {
+const INTEGRITY_ALERT_DEFAULTS: IntegrityAlertSettings = {
   enabled: true,
   channels: ['in_app', 'email'],
   recipient_user_ids: [],
@@ -51,7 +51,7 @@ export const INTEGRITY_ALERT_DEFAULTS: IntegrityAlertSettings = {
   alert_on_unsigned_update: true,
 };
 
-export const INTEGRITY_CHANNELS = ['in_app', 'email', 'sms', 'whatsapp', 'push'] as const;
+const INTEGRITY_CHANNELS = ['in_app', 'email', 'sms', 'whatsapp', 'push'] as const;
 
 /** Bilingual labels for every integrity setting (Settings registry, security section). */
 export const INTEGRITY_SETTING_LABELS: Record<string, { en: string; ar: string }> = {
@@ -119,7 +119,7 @@ export function parseIntegrityAlertSettings(raw: unknown): IntegrityAlertSetting
   };
 }
 
-export const MANIFEST_FORMAT = 'sham-integrity-manifest/1';
+const MANIFEST_FORMAT = 'sham-integrity-manifest/1';
 
 export interface IntegrityManifest {
   format: string;
@@ -129,7 +129,7 @@ export interface IntegrityManifest {
   signature?: { algorithm: 'Ed25519'; value: string };
 }
 
-export type IntegrityFindingKind =
+type IntegrityFindingKind =
   | 'modified'
   | 'missing'
   | 'added'
@@ -145,18 +145,18 @@ export interface IntegrityFinding {
   actual?: string;
 }
 
-export const CODE_EXTENSIONS = new Set([
+const CODE_EXTENSIONS = new Set([
   '.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.sql', '.sh', '.json', '.yml', '.yaml',
   '.css', '.html', '.prisma', '.toml', '.md',
 ]);
 const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', '.next', 'coverage', 'uploads', 'storage', '.turbo']);
 
-export function sha256Hex(data: Buffer | string): string {
+function sha256Hex(data: Buffer | string): string {
   return createHash('sha256').update(data).digest('hex');
 }
 
 /** Exclusion patterns: a trailing slash or plain prefix matches a tree; `*` matches within one segment, `**` across segments. */
-export function isExcluded(path: string, exclusions: string[]): boolean {
+function isExcluded(path: string, exclusions: string[]): boolean {
   const p = path.split(sep).join('/');
   for (const raw of exclusions) {
     const pat = raw.split(sep).join('/').replace(/^\.\//, '');
@@ -175,10 +175,10 @@ export function isExcluded(path: string, exclusions: string[]): boolean {
 }
 
 /** The SHA-256 of every code file under root, keyed by slash-separated relative path, sorted. */
-export function collectCodeFiles(root: string, exclusions: string[] = []): Record<string, string> {
+function collectCodeFiles(root: string, exclusions: string[] = []): Record<string, string> {
   const out: Record<string, string> = {};
   const walk = (dir: string): void => {
-    for (const name of readdirSync(dir).sort()) {
+    for (const name of readdirSync(dir).sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0))) {
       if (SKIP_DIRS.has(name)) continue;
       const full = join(dir, name);
       const rel = relative(root, full).split(sep).join('/');
@@ -197,7 +197,7 @@ export function collectCodeFiles(root: string, exclusions: string[] = []): Recor
 
 function canonical(m: Omit<IntegrityManifest, 'signature'>): string {
   const files: Record<string, string> = {};
-  for (const k of Object.keys(m.files).sort()) files[k] = m.files[k] as string;
+  for (const k of Object.keys(m.files).sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0))) files[k] = m.files[k] as string;
   return JSON.stringify({ format: m.format, generated_at: m.generated_at, algorithm: m.algorithm, files });
 }
 
@@ -213,7 +213,7 @@ export function buildSignedManifest(
   return { ...base, signature: { algorithm: 'Ed25519', value } };
 }
 
-export function verifyManifestSignature(manifest: IntegrityManifest, publicKeyPem: string): boolean {
+function verifyManifestSignature(manifest: IntegrityManifest, publicKeyPem: string): boolean {
   if (!manifest.signature || manifest.signature.algorithm !== 'Ed25519' || !manifest.signature.value) return false;
   try {
     return verify(null, Buffer.from(canonical(manifest)), createPublicKey(publicKeyPem), Buffer.from(manifest.signature.value, 'base64'));

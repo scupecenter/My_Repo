@@ -5,7 +5,7 @@ import type { AnnouncementAudience, MessageThread } from '@/api/types';
 import { accountKeyOf, db, save, stepUpValid, viewer } from './db';
 import { detail, uref, userBy } from './handlers.admin';
 import { guard, page, problem, stepUp } from './handlers';
-import type { MockAnnRow, MockMeetingRow, MockMsg, MockThreadRow } from './orgData';
+import type { MockAnnRow, MockMeetingRow, MockMsg, MockTaskProposal, MockThreadRow } from './orgData';
 import { O } from './orgState';
 import { uid } from './ids';
 
@@ -98,7 +98,7 @@ const realUrlHash = async (u: string) => [...new Uint8Array(await crypto.subtle.
 const linkPreviewsOf = (x: MockMsg) => {
   if (!lpOn() || x.deleted_at) return [];
   const f = linkPreviewFeaturesState();
-  const urls = [...new Set((x.body.match(/https?:\/\/[^\s<>"']+/g) ?? []).map((u) => u.replace(/[.,!?;:]+$/, '')))];
+  const urls = [...new Set((x.body.match(/https?:\/\/[^\s<>"']+/g) ?? []).map((u) => u.replace(/^[.,!?;:]+$/, '').replace(/([^.,!?;:])[.,!?;:]+$/, '$1')))];
   const hidden = O().linkPreviewHides[x.id] ?? [];
   return urls.filter((u) => {
     let host: string; try { host = new URL(u).hostname; } catch { return false; }
@@ -159,7 +159,7 @@ const meetingDetail = (m: MockMeetingRow, me: string) => ({
 });
 const myMeeting = (id: string, me: string) => O().meetings.find((m) => m.id === id && (m.created_by === me || m.participants.some((p) => p.user_id === me)));
 const msgFeaturesState = () => ({ ...msgFeaturesDefault, ...(O().msgFeatures ?? {}), version: O().msgFeaturesVersion ?? 1, can_edit: isAdmin(), updated_at: O().msgFeaturesUpdated?.at ?? null, updated_by: O().msgFeaturesUpdated?.by ? refOf(O().msgFeaturesUpdated!.by) : null });
-const lastOf = (t: MockThreadRow) => [t.original, ...t.replies].filter((x) => !x.system_kind).reduce((a, b) => (b.created_at >= a.created_at ? b : a));
+const lastOf = (t: MockThreadRow) => [t.original, ...t.replies].filter((x) => !x.system_kind).reduce((a, b) => (b.created_at >= a.created_at ? b : a), t.original);
 function threadBody(t: MockThreadRow, me: string): MessageThread {
   // Original first, replies newest first.
   return { id: t.id, following: (O().threadFollows[me] ?? []).includes(t.id), parent_channel_id: t.parent_channel_id ?? null, root_message_id: t.root_message_id ?? null, kind: t.kind ?? 'direct', archived: !!t.archived, muted: (t.mutedBy ?? []).includes(me), subject: t.subject, participants: memberIdsOf(t).map(refOf), original: msgBody(t.original, t), replies: [...t.replies].reverse().map((x) => msgBody(x, t)), last_read_at: t.read[me] ?? null, pinned_ids: O().messagePins.filter((p) => p.thread_id === t.id && ![t.original, ...t.replies].find((x) => x.id === p.message_id)?.deleted_at).sort((a, b) => b.at.localeCompare(a.at)).map((p) => p.message_id), my_draft: draftOf(t, me), is_external: !!t.is_external } as MessageThread;
@@ -305,6 +305,48 @@ export const orgHandlers = [
     };
     O().threads.push(t); save();
     return HttpResponse.json(threadBody(t, me), { status: 201 });
+  }),
+  // ---- MSG-1 GAP-3 (2895): task proposals
+  http.post(`${B}/messages/actions/:id/task-proposals`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const me = meId(), hit = findMsg(me, params.id as string);
+    if (!hit || hit.x.deleted_at) return problem(404, 'not_found', 'Message not found');
+    const b = (await request.json()) as { title?: string };
+    const title = (b.title ?? '').trim() || hit.x.body.trim().slice(0, 200);
+    if (!lenOk(title, 200)) return bad('/title', 'required');
+    const r: MockTaskProposal = { id: crypto.randomUUID(), thread_id: hit.t.id, message_id: hit.x.id, proposed_by: me, title, status: 'pending', task_id: null, linked_by: null, linked_at: null, created_at: now() };
+    O().taskProposals.push(r); save();
+    return HttpResponse.json(r, { status: 201 });
+  }),
+  http.get(`${B}/messages/threads/:id/task-proposals`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const me = meId(), t = thread(params.id as string, me);
+    if (!t) return problem(404, 'not_found', 'Thread not found');
+    return HttpResponse.json(O().taskProposals.filter((r) => r.thread_id === t.id).sort((a, b) => b.created_at.localeCompare(a.created_at)));
+  }),
+  http.post(`${B}/messages/task-proposals/:id/withdraw`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const me = meId(), r = O().taskProposals.find((x) => x.id === params.id);
+    if (!r || !thread(r.thread_id, me)) return problem(404, 'not_found', 'Proposal not found');
+    if (r.proposed_by !== me) return problem(403, 'action_forbidden', 'Only the proposer withdraws');
+    if (r.status !== 'pending') return bad('/status', 'invalid');
+    r.status = 'withdrawn'; save();
+    return new HttpResponse(null, { status: 204 });
+  }),
+  http.post(`${B}/messages/task-proposals/:id/link-task`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const me = meId(), r = O().taskProposals.find((x) => x.id === params.id);
+    if (!r || !thread(r.thread_id, me)) return problem(404, 'not_found', 'Proposal not found');
+    if (r.status !== 'pending') return bad('/status', 'invalid');
+    const b = (await request.json()) as { task_id?: string };
+    if (!b.task_id) return bad('/task_id', 'required');
+    r.status = 'linked'; r.task_id = b.task_id; r.linked_by = me; r.linked_at = now(); save();
+    return new HttpResponse(null, { status: 204 });
+  }),
+  http.get(`${B}/messages/task-proposals-for-task/:task_id`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const me = meId();
+    return HttpResponse.json(O().taskProposals.filter((r) => r.task_id === params.task_id && r.status === 'linked' && !!thread(r.thread_id, me)));
   }),
   http.get(`${B}/messages/threads/:id`, ({ params }) => {
     const g = guard(); if (g) return g;
@@ -752,7 +794,7 @@ export const orgHandlers = [
     if (!t.is_external) return problem(422, 'validation_failed', 'Not an external channel');
     if (t.started_by !== me && !isAdmin()) return problem(403, 'action_forbidden', 'Not allowed to invite guests');
     const b = (await request.json()) as { email?: string };
-    if (!b.email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(b.email)) return bad('/email', 'invalid');
+    if (!b.email || !/^[^@\s]+@[^@\s.]+(?:\.[^@\s.]+)+$/.test(b.email)) return bad('/email', 'invalid');
     if (O().externalInvites.some((i) => i.channel_id === t.id && i.email === b.email!.toLowerCase() && !i.accepted && !i.revoked)) return problem(409, 'duplicate', 'An open invitation exists');
     const inv = { id: crypto.randomUUID(), channel_id: t.id, email: b.email.toLowerCase(), created_at: now(), accepted: false, revoked: false };
     O().externalInvites.push(inv); save();
@@ -947,7 +989,7 @@ export const orgHandlers = [
     if (found.x.author !== me) return problem(403, 'action_forbidden', 'Only the author hides a card');
     const b = (await request.json()) as { url_hash?: string; hidden?: boolean };
     if (typeof b.url_hash !== 'string' || typeof b.hidden !== 'boolean') return bad('/url_hash', 'required');
-    const urls = (found.x.body.match(/https?:\/\/[^\s<>"']+/g) ?? []).map((u) => u.replace(/[.,!?;:]+$/, ''));
+    const urls = (found.x.body.match(/https?:\/\/[^\s<>"']+/g) ?? []).map((u) => u.replace(/^[.,!?;:]+$/, '').replace(/([^.,!?;:])[.,!?;:]+$/, '$1'));
     let hit: string | undefined;
     for (const u of urls) { if (mockUrlHash(u) === b.url_hash || (await realUrlHash(u)) === b.url_hash) { hit = u; break; } }
     if (!hit) return bad('/url_hash', 'invalid', 'The link is not in this message');

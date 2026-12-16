@@ -68,7 +68,7 @@ export function ConnectExternalAccept() {
         </div>
         {conflict && <p role="alert" className="text-sm text-lateInk" data-testid="ext-accept-conflict">{t('ext_accept.conflict')}</p>}
         {limited && <p role="alert" className="text-sm text-lateInk" data-testid="ext-accept-rate">{t('login.rate')}</p>}
-        <button className="btn btn-accent" data-testid="ext-accept-submit" disabled={!name.trim() || !pw || accept.isPending}>{t('ext_accept.submit')}</button>
+        <button type="submit" className="btn btn-accent" data-testid="ext-accept-submit" disabled={!name.trim() || !pw || accept.isPending}>{t('ext_accept.submit')}</button>
       </div>
     </form>
   );

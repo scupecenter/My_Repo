@@ -3,17 +3,18 @@ import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { RateLimiter } from '../auth/rate-limiter';
-import { decryptSecret, encryptSecret, parseEncKey } from '../auth/totp';
+import { decryptSecret, encryptSecret, parseEncKey } from '../common/totp';
+import { runDbDoor } from '../platform/db-door';
 import { mapDbError } from '../common/db-errors';
 import { ProblemException, problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
-import { applyContext, jobContext } from '../logs/context';
+import { applyContext, jobContext } from '../common/context';
 import { checkWebhookUrl } from './outbound.service';
 
 type Json = Record<string, unknown>;
-export const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams'] as const;
+const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams'] as const;
 export type ExtKind = (typeof EXT_KINDS)[number];
 
 const reason = z.string().trim().min(3).max(1000);
@@ -131,37 +132,10 @@ export class ExternalIntegrationsService {
     return k;
   }
 
-  private async door(sql: Prisma.Sql): Promise<Json> {
-    // Public endpoints (SCIM, webhooks) run without a request transaction
-    // (TxInterceptor only wraps authenticated requests), so a SAVEPOINT
-    // there is "SAVEPOINT can only be used in transaction blocks" (P2010).
-    // Run the statement in its own transaction instead; inside a request
-    // transaction keep the savepoint so a database error does not abort it.
-    if (!this.db.inRequestTx) {
-      try {
-        return await this.db.client.$transaction(async (tx) => {
-          const rows = await tx.$queryRaw<{ r: Json | null }[]>(sql);
-          return rows[0]?.r ?? {};
-        });
-      } catch (e) {
-        if (e instanceof ProblemException) throw e;
-        const p = mapDbError(e);
-        if (!p) throw e;
-        throw p;
-      }
-    }
-    await this.db.tx.$executeRaw`SAVEPOINT ext_int`;
-    try {
-      const rows = await this.db.tx.$queryRaw<{ r: Json | null }[]>(sql);
-      await this.db.tx.$executeRaw`RELEASE SAVEPOINT ext_int`;
-      return rows[0]?.r ?? {};
-    } catch (e) {
-      if (e instanceof ProblemException) throw e;
-      const p = mapDbError(e);
-      if (!p) throw e;
-      await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT ext_int`;
-      throw p;
-    }
+  private door(sql: Prisma.Sql): Promise<Json> {
+    // Public endpoints run without a request transaction, so the door
+    // runs in its own transaction there (see platform/db-door).
+    return runDbDoor(this.db, 'ext_int', sql, {}, true);
   }
 
   /**

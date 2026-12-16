@@ -1,5 +1,5 @@
 import { createCipheriv, createDecipheriv, createSign, hkdfSync, randomBytes } from 'node:crypto';
-import { parseEncKey } from '../auth/totp';
+import { parseEncKey } from '../common/totp';
 
 /**
  * Connect Mobile push provider keys (migration 9732). An admin enters the APNs .p8 key or the FCM service-account

@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, Param, Post, Put, Query, Res } from "@nestjs/common";
+import { Body, Controller, Get, Headers, HttpCode, Param, Post, Put, Query, Res } from "@nestjs/common";
 import type { Response } from "express";
 import type { AuthContext } from "../auth/auth.types";
 import { Auth } from "../auth/decorators";
@@ -66,6 +66,12 @@ export class PortfolioInsightController {
   @Get("portfolio/insight/lessons")
   lessons(@Auth() auth: AuthContext, @Query("project") project?: string, @Query("category") category?: string) {
     return this.svc.lessons(auth, project, category);
+  }
+
+  @Post("portfolio/insight/assess")
+  @HttpCode(200)
+  assess(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.assess(auth, body);
   }
 
   @Post("portfolio/insight/:kind")

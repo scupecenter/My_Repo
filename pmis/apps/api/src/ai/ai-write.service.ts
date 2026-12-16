@@ -4,7 +4,7 @@ import { z } from "zod";
 import { AccessService } from "../access/access.service";
 import type { AuthContext } from "../auth/auth.types";
 import { StepUpService } from "../auth/step-up.service";
-import { encryptSecret } from "../auth/totp";
+import { encryptSecret } from "../common/totp";
 import { parseIfMatch } from "../common/etag";
 import { problems } from "../common/problem";
 import { parse } from "../common/zod";
@@ -16,8 +16,10 @@ import { AiService } from "./ai.service";
 import { evaluateOutputQc, evaluateQc, QC_DEFAULTS, type QcConfig } from "./ai-qc";
 import { planOps } from "./ai-ops";
 import { plcExternalAssess, PLC_EXTERNAL_SETTINGS_DEFAULT, PLC_EXTERNAL_STORAGE, type PlcExternalSettings } from "./plc-external-read.rules";
+import { meetingTranscriptionGate } from "./meeting-mail-guard";
+import { APPROVED_TONE_PROFILES } from "./writing-translation-tone";
 
-export const WRITE_SCOPES = ["draft_records", "comments", "status_moves", "documents"] as const;
+const WRITE_SCOPES = ["draft_records", "comments", "status_moves", "documents"] as const;
 export type WriteScope = (typeof WRITE_SCOPES)[number];
 
 const scopeBody = z.object({
@@ -147,8 +149,23 @@ export class AiWriteService {
     return rows[0]!.r;
   }
 
-  state(): Promise<Record<string, unknown>> {
-    return this.one(Prisma.sql`SELECT ai_write_state() AS r`);
+  async state(): Promise<Record<string, unknown>> {
+    const r = await this.one<Record<string, unknown>>(Prisma.sql`SELECT ai_write_state() AS r`);
+    // AI-07/AI-13 guardrails ride the same state door: transcription is off
+    // until notice/consent settings say otherwise, and writing uses only the
+    // centrally approved tone profiles.
+    return {
+      ...r,
+      meeting_mail_guard: {
+        transcription: meetingTranscriptionGate({
+          settings: { transcriptionEnabled: false, mode: "consent" },
+          participantIds: [], notifiedParticipantIds: [], consentedParticipantIds: [],
+        }),
+        inbound_mail_is_untrusted: true,
+        triage_is_proposal_only: true,
+      },
+      writing: { approved_tone_profiles: APPROVED_TONE_PROFILES.map((p) => p.id) },
+    };
   }
 
   async set(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown>> {
@@ -379,9 +396,10 @@ export class AiWriteService {
   }
 
   private parseProposal(scope: WriteScope, text: string): Proposal {
-    const m = /\{[\s\S]*\}/.exec(text);
+    const start = text.indexOf('{'), end = text.lastIndexOf('}');
+    const m = start >= 0 && end > start ? text.slice(start, end + 1) : null;
     let json: unknown;
-    try { json = m ? JSON.parse(m[0]) : null; } catch { json = null; }
+    try { json = m ? JSON.parse(m) : null; } catch { json = null; }
     const r = proposals[scope].safeParse(json);
     if (!r.success) throw problems.validation([{ path: "/instruction", code: "invalid", message: "The assistant could not turn this into a request it is allowed to make. Say what to do more exactly." }]);
     return r.data as Proposal;

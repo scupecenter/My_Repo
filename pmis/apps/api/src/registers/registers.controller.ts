@@ -3,7 +3,7 @@ import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
-import { IdempotencyService } from '../common/idempotency.service';
+import { IdempotencyService } from '../db/idempotency.service';
 import { RegisterTransition, RegistersService } from './registers.service';
 
 /** The register framework: Procurement, GECOL, HLC and Permits & HSE through the generic contract paths (tag registers). */
@@ -24,6 +24,17 @@ export class RegistersController {
   @Get('contractor-companies')
   contractorCompanies(@Auth() auth: AuthContext) {
     return this.registers.contractorCompanies(auth);
+  }
+
+  @Get('corrective_work_orders/summary')
+  workOrderSummary(@Auth() auth: AuthContext) {
+    return this.registers.workOrderSummary(auth);
+  }
+
+  @Post('corrective_work_orders/records/:id/ai-draft')
+  @HttpCode(200)
+  workOrderAiDraft(@Auth() auth: AuthContext, @Param('id') id: string) {
+    return this.registers.workOrderAiDraft(auth, id);
   }
 
   @Get(':key/duplicate-check')

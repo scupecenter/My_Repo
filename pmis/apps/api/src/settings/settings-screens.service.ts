@@ -204,8 +204,8 @@ export class SettingsScreensService {
   /** GET /settings/due-date-escalation (view on admin.settings): the stored policy (9886)
    * with the pure-helper preview the screen shows — labels, the seeded default, whether the
    * current hour is inside quiet hours, and the notify/escalate action per overdue day. */
-  async dueDateEscalation(): Promise<Record<string, unknown>> {
-    const stored = await this.one<Record<string, unknown>>(Prisma.sql`SELECT due_date_escalation_json() AS j`);
+  async dueDateEscalation(): Promise<{ version: number } & Record<string, unknown>> {
+    const stored = await this.one<{ version: number } & Record<string, unknown>>(Prisma.sql`SELECT due_date_escalation_json() AS j`);
     const policy: DueDateEscalationPolicy = {
       ...DUE_DATE_ESCALATION_DEFAULT,
       ...(stored as Partial<DueDateEscalationPolicy>),
@@ -213,7 +213,7 @@ export class SettingsScreensService {
         ...((stored.channels ?? {}) as Partial<DueDateEscalationPolicy['channels']>) },
     };
     const hour = new Date().getUTCHours();
-    return { ...stored, labels: DUE_DATE_LABELS, default_policy: DUE_DATE_ESCALATION_DEFAULT,
+    return { ...stored, labels: DUE_DATE_LABELS, defaults: DUE_DATE_ESCALATION_DEFAULT, default_policy: DUE_DATE_ESCALATION_DEFAULT,
       quiet_now: inQuietHours(hour, policy),
       preview: policy.overdue_days.map((d) => ({ days_overdue: d, ...overdueAction(d, hour, policy) })) };
   }

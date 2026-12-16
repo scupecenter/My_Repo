@@ -107,6 +107,7 @@ import { PmoExportSettings } from './PmoExportSettings';
 import { PmoReportsSettings } from './PmoReportsSettings';
 import { PmoSettings } from './PmoSettings';
 import { Identity } from './Identity';
+import { ClientBrandingSettings, ClientFooterSettings, ClientTrialSettings } from './ClientSetup';
 import { SecurityLocks } from './SecurityLocks';
 import { SecurityPages } from './SecurityPages';
 import { EmailInSettingsPage } from './EmailIn';
@@ -116,6 +117,13 @@ import { ScopedSettings } from './ScopedSettings';
 import { PmoType } from './PmoType';
 import { MeetingCarrySettings } from './MeetingCarrySettings';
 import { SystemValues } from './SystemValues';
+import { PmoPathSettings } from './PmoPathSettings';
+import { RolloutPlanSettings } from './RolloutPlanSettings';
+import { PmoBaselineSettings } from './PmoBaselineSettings';
+import { PmoRiskSettings } from './PmoRiskSettings';
+import { EnginesSettings } from './EnginesSettings';
+import { SalesReadinessSettings } from './SalesReadinessSettings';
+import { PmoFeaturesSettings } from './PmoFeaturesSettings';
 import { OpsLimits } from './OpsLimits';
 import { SchedulesSettings } from './SchedulesSettings';
 import { SupportAccess } from './SupportAccess';
@@ -161,6 +169,7 @@ import { PmoFinanceSettings } from './PmoFinanceSettings';
 import { StartChecklist } from './StartChecklist';
 import { FinanceHubSettings } from './FinanceHubSettings';
 import { ContractLifecycleSettings } from './ContractLifecycleSettings';
+import { PmoIntegrationSettings } from './PmoIntegrationSettings';
 import { InterfaceSettings } from './InterfaceSettings';
 import { ExpiryRadar } from './ExpiryRadar';
 import { AlertsOverview } from './AlertsOverview';
@@ -183,6 +192,9 @@ import { ApprovalEngineSettings } from './ApprovalEngineSettings';
 import { SettingsSidebar } from './SettingsSidebar';
 import { SettingsHome } from './SettingsHome';
 import { SettingsGroupPage } from './SettingsGroupPage';
+import { SETTINGS_TABS, type SettingsTab } from './settingsTabs';
+
+export { SETTINGS_TABS } from './settingsTabs';
 import { SettingsSaveBar } from './SettingsSaveBar';
 import { SettingsUnsavedBanner } from './SettingsSaveBar';
 import { createRecorder } from '@/lib/controlChanges';
@@ -194,43 +206,11 @@ import { SettingsRegistryScreen } from './SettingsRegistry';
 import { ExternalServicesSettings } from './ExternalServicesSettings';
 import { SettingsHealth } from './SettingsHealth';
 import { ReportLibrarySettings } from './ReportLibrarySettings';
+import { SystemFooter } from '@/components/SystemFooter';
+import { PmoBenefitsSettings } from './PmoBenefitsSettings';
 import { PmoWbsSettings } from './PmoWbsSettings';
 import { PmoAllocationSettings } from './PmoAllocationSettings';
-import { EnginesSettings } from './EnginesSettings';
 import { PmoMetricsSettings } from './PmoMetricsSettings';
-
-export interface SettingsSection { key: string; adminOnly?: boolean }
-/** `advanced`: a rarely used tab; Basic mode (the personal settings_mode) hides it behind "Show advanced". The URL and the rights are unchanged, and the search still finds it. */
-export interface SettingsTab { key: string; sections: SettingsSection[]; advanced?: boolean }
-
-/** The tabs of Administration > Settings (F19, and the dashboard tab of F20). Tabs with sections show a sub-navigation inside the tab. */
-export const SETTINGS_TABS: readonly SettingsTab[] = [
-  // Settings merge (owner approved 2026-11-25): Calendar + SLA rules + Weights all feed the SLA clock
-  { key: 'sla', sections: [{ key: 'rules' }, { key: 'calendar' }, { key: 'weights' }, { key: 'scope-flags' }] },
-  { key: 'workflow', sections: [{ key: 'editor' }, { key: 'columns' }, { key: 'sequence' }, { key: 'freeze' }, { key: 'idle' }, { key: 'board' }, { key: 'coverage', adminOnly: true }, { key: 'simulate', adminOnly: true }, { key: 'levels', adminOnly: true }, { key: 'advanced-ops', adminOnly: true }, { key: 'approval-limits', adminOnly: true }] },
-  // Lists (the dropdown catalogues, old ddl tab) now sit next to the register columns that use them
-  { key: 'registers', sections: [{ key: 'columns' }, { key: 'custom' }, { key: 'intake' }, { key: 'lists' }, { key: 'warehouse-lots' }, { key: 'contractors' }, { key: 'gecol' }, { key: 'derive' }, { key: 'ready' }, { key: 'team-scope' }, { key: 'issue-map' }, { key: 'link-health', adminOnly: true }, { key: 'final-check', adminOnly: true }, { key: 'acceptance' }, { key: 'entity-kinds', adminOnly: true }, { key: 'link-types', adminOnly: true }, { key: 'file-sources', adminOnly: true }, { key: 'recycle', adminOnly: true }] },
-  // W5: the Document Library section is now named Document types (the old documents/library route redirects); Form templates and Archive are new
-  { key: 'documents', sections: [{ key: 'types' }, { key: 'forms' }, { key: 'archive' }, { key: 'media' }, { key: 'pages' }, { key: 'numbering' }, { key: 'legal-holds' }, { key: 'search', adminOnly: true }] },
-  { key: 'data', advanced: true, sections: [{ key: 'start', adminOnly: true }, { key: 'imports' }, { key: 'mapping' }, { key: 'historical' }, { key: 'counts', adminOnly: true }, { key: 'export' }, { key: 'bundle', adminOnly: true }, { key: 'bi', adminOnly: true }, { key: 'structure', adminOnly: true }, { key: 'masking', adminOnly: true }, { key: 'quality' }, { key: 'reset', adminOnly: true }, { key: 'health', adminOnly: true }, { key: 'pmo-metrics', adminOnly: true }, { key: 'changes', adminOnly: true }, { key: 'training', adminOnly: true }, { key: 'file-limits', adminOnly: true }, { key: 'scoped', adminOnly: true }, { key: 'pmo-type', adminOnly: true }, { key: 'schedules', adminOnly: true }, { key: 'values', adminOnly: true }, { key: 'registry', adminOnly: true }, { key: 'external-services', adminOnly: true }, { key: 'settings-health', adminOnly: true }, { key: 'report-library', adminOnly: true }, { key: 'engines', adminOnly: true }, { key: 'coverage', adminOnly: true }, { key: 'client-errors', adminOnly: true }, { key: 'api-perf', adminOnly: true }] },
-  // M5 (2200): the Mail section: the module switch and the shared inboxes are System Admin; the mailbox is personal
-  { key: 'mail', sections: [{ key: 'mailbox' }, { key: 'module', adminOnly: true }, { key: 'shared', adminOnly: true }] },
-  // Notification policy + Mail kinds (admin only): both are what is sent to people
-  { key: 'alerts', sections: [{ key: 'overview' }, { key: 'policy' }, { key: 'expiry', adminOnly: true }, { key: 'threads' }, { key: 'mail', adminOnly: true }, { key: 'automation', adminOnly: true }, { key: 'automation-flows', adminOnly: true }, { key: 'orchestration', adminOnly: true }, { key: 'outbound', adminOnly: true }, { key: 'inbound', adminOnly: true }, { key: 'access-requests', adminOnly: true }, { key: 'rules', adminOnly: true }, { key: 'triggers', adminOnly: true }, { key: 'push', adminOnly: true }, { key: 'approval-engine', adminOnly: true }] },
-  // DLP months is a data-protection rule, so it moved here from SLA
-  // N-050: the whole tab is hidden from view-only roles (useSecurityVisible); 'pages' is where a System Admin allows a role
-  { key: 'security', advanced: true, sections: [{ key: 'staff' }, { key: 'retention' }, { key: 'dlp' }, { key: 'locks' }, { key: 'limits' }, { key: 'alerts' }, { key: 'support' }, { key: 'guests' }, { key: 'newdevice' }, { key: 'passkeys' }, { key: 'pages' }, { key: 'tokens' }, { key: 'integrations', adminOnly: true }, { key: 'explain' }, { key: 'review', adminOnly: true }, { key: 'viewlog', adminOnly: true }, { key: 'emailin', adminOnly: true }, { key: 'signinblock', adminOnly: true }] },
-  // Screens: what users see by default (Dashboard, Display menu of the tables, My Work Daily Plan). Records (V5) is personal: each user sets their own
-  // Connect Mobile (9732): the one settings screen of the Connect Mobile module (full contract). The other Connect sections (messaging, channels, meetings, calls) join with their modules.
-  { key: 'connect', sections: [{ key: 'messaging' }, { key: 'channels' }, { key: 'reactions' }, { key: 'search' }, { key: 'pins' }, { key: 'channel-threads' }, { key: 'presence' }, { key: 'link-previews' }, { key: 'drafts' }, { key: 'ask' }, { key: 'external' }, { key: 'advanced' }, { key: 'meetings' }, { key: 'mobile' }] },
-  { key: 'screens', sections: [{ key: 'dashboard' }, { key: 'tables' }, { key: 'records' }, { key: 'daily-plan' }, { key: 'goals' }, { key: 'pm-schedules' }, { key: 'motion' }, { key: 'login' }, { key: 'capacity' }, { key: 'wbs', adminOnly: true }, { key: 'pmo-allocation', adminOnly: true }, { key: 'contract-lifecycle' }, { key: 'pmo-demand', adminOnly: true }, { key: 'interface' }, { key: 'time-tracking' }, { key: 'data-hub' }, { key: 'finance-hub' }, { key: 'knowledge-base' }, { key: 'field-mode' }, { key: 'attendance' }, { key: 'field-forms' }, { key: 'map' }, { key: 'weather' }, { key: 'marketplace-approvals', adminOnly: true }, { key: 'rag' }, { key: 'projects' }, { key: 'voice' }] },
-  // People and access: Users, Assignments, Roles, Permission profiles, Groups, Delegation and the Responsibility Matrix stay their own screens; Settings lists them so there is one place to start
-  { key: 'pmo', sections: [{ key: 'overview' }, { key: 'export' }, { key: 'allocation' }, { key: 'reports' }, { key: 'advanced' }] },
-    // AI foundation (1661): one tab, one page; the page itself blocks anyone without the `ai` edit right (aiset.blocked).
-  { key: 'ai', advanced: true, sections: [{ key: 'config' }] },
-  { key: 'access', sections: [] },
-  { key: 'identity', advanced: true, sections: [] },
-];
 
 /**
  * Old tab routes (before F19) and the new tab and section each one now opens. Old keys that are also new tab keys
@@ -269,13 +249,13 @@ export const LEGACY_SETTINGS_PATHS: Readonly<Record<string, string>> = {
 };
 
 /** N-050: may the signed-in user open the security settings pages? Undefined (still loading) reads as visible, so the nav does not jump for admins; the API blocks either way. */
-export function useSecurityVisible(): boolean {
+function useSecurityVisible(): boolean {
   const acc = useSecurityPagesAccess();
   return acc.data?.may_view !== false;
 }
 
 /** N-050: a security settings page for a role that may not see it. The API answers 403 the same way; this is the UI half of the same rule. */
-export function RequireSecurity({ children }: { children: ReactNode }) {
+function RequireSecurity({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   const visible = useSecurityVisible();
   if (!visible) return <p className="card p-4 text-mute" data-testid="security-blocked">{t('settings.security_blocked')}</p>;
@@ -283,7 +263,7 @@ export function RequireSecurity({ children }: { children: ReactNode }) {
 }
 
 /** Basic or Advanced Settings (N-051): a personal choice (ui_prefs.settings_mode). Basic hides the tabs marked `advanced`; the link shows them again. */
-export function useSettingsMode() {
+function useSettingsMode() {
   const q = useMyProfile();
   const save = useUpdateMyProfile();
   const toast = useToast();
@@ -390,6 +370,7 @@ function TabFrame({ tab }: { tab: string }) {
       <WhereUsed id={`${tab}/${section}`} />
       {/* R3-6: a draft of what is typed on a Settings page, except the security tab (nothing of it is kept in the browser) */}
       {tab === 'security' ? <Outlet /> : <DraftRegion id={`settings.${tab}.${section}`} scope="settings"><Outlet /></DraftRegion>}
+      <div className="mt-8"><SystemFooter surface="settings" /></div>
     </div>
   );
 }
@@ -482,6 +463,12 @@ export function SettingsRoutes() {
           <Route path="mobile" element={<ConnectMobileSettings />} />
         </Route>
         <Route path="identity" element={<><WhereUsed id="identity" /><Identity /></>} />
+        <Route path="client-setup" element={<TabFrame tab="client-setup" />}>
+          <Route index element={<Navigate to="branding" replace />} />
+          <Route path="branding" element={<ClientBrandingSettings />} />
+          <Route path="trial" element={<ClientTrialSettings />} />
+          <Route path="footer" element={<ClientFooterSettings />} />
+        </Route>
         <Route path="screens" element={<TabFrame tab="screens" />}>
           <Route index element={<Navigate to="dashboard" replace />} />
           <Route path="dashboard" element={<><DashboardScreenSettings /><DashboardSettings /><DashNumberFormatSettings /><DashEmptyStateSettings /><DashDefaultFilterSettings /><DashCompareAllSettings /><DashKeyboardSettings /><DashPrintSettings /></>} />
@@ -495,6 +482,7 @@ export function SettingsRoutes() {
           <Route path="login" element={<LoginPageSettings />} />
           <Route path="capacity" element={<CapacitySettings />} />
           <Route path="pmo-demand" element={<PmoDemandSettings />} />
+          <Route path="pmo-risk" element={<PmoRiskSettings />} />
           <Route path="interface" element={<><InterfaceSettings /><RowQuickSettings /></>} />
           <Route path="data-hub" element={<DataHubSettings />} />
           <Route path="field-mode" element={<FieldPwaSettings />} />
@@ -508,8 +496,10 @@ export function SettingsRoutes() {
           <Route path="marketplace-approvals" element={<MarketplaceApprovals />} />
           <Route path="rag" element={<RagThresholds />} />
           <Route path="finance-hub" element={<><FinanceHubSettings /><FinanceBudgets /><PmoFinanceSettings /></>} />
+          <Route path="pmo-integration" element={<PmoIntegrationSettings />} />
           <Route path="wbs" element={<PmoWbsSettings />} />
           <Route path="contract-lifecycle" element={<ContractLifecycleSettings />} />
+          <Route path="pmo-benefits" element={<PmoBenefitsSettings />} />
           <Route path="pmo-allocation" element={<PmoAllocationSettings />} />
         </Route>
         <Route path="pmo" element={<TabFrame tab="pmo" />}>
@@ -624,12 +614,18 @@ export function SettingsRoutes() {
           <Route path="scoped" element={<ScopedSettings />} />
           <Route path="pmo-type" element={<PmoType />} />
           <Route path="values" element={<SystemValues />} />
+          <Route path="pmo-baseline" element={<PmoBaselineSettings />} />
+          <Route path="engines" element={<EnginesSettings />} />
           <Route path="registry" element={<SettingsRegistryScreen />} />
+          <Route path="sales" element={<SalesReadinessSettings />} />
+          <Route path="pmo-path" element={<PmoPathSettings />} />
+          <Route path="rollout-plan" element={<RolloutPlanSettings />} />
+          <Route path="features" element={<PmoFeaturesSettings />} />
           <Route path="changes" element={<ConfigChanges />} />
+                  <Route path="pmo-export" element={<PmoExportSettings />} />
                   <Route path="external-services" element={<ExternalServicesSettings />} />
                   <Route path="settings-health" element={<SettingsHealth />} />
                   <Route path="report-library" element={<ReportLibrarySettings />} />
-          <Route path="engines" element={<EnginesSettings />} />
         </Route>
         <Route path="security" element={<TabFrame tab="security" />}>
           <Route index element={<Navigate to="staff" replace />} />

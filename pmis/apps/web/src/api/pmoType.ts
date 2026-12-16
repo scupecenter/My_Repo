@@ -6,7 +6,6 @@ type S = components["schemas"];
 
 /** PMO-13 (decision PMO-D01): the PMO type setting — the effective type with its governance behavior. */
 export type PmoType = S["PmoType"];
-export type PmoGovernance = S["PmoGovernance"];
 export type PmoTypeSetting = S["PmoTypeSetting"];
 export type PmoTypeSaveResult = S["PmoTypeSaveResult"];
 export type PmoGovernanceLimits = S["PmoGovernanceLimits"];

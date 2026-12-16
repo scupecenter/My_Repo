@@ -126,9 +126,11 @@ describe('pmo demand scoring and decisions', () => {
     expect(decided.body.decision_source).toBe('pmo_direct');
     const audit = await db.query(`SELECT count(*)::int AS c FROM audit_log WHERE entity_id = $1`, [made.body.id]);
     expect(audit.rows[0].c).toBeGreaterThan(0);
-    // the ceiling: 800 is already committed, so a second accept of 300 breaks a ceiling of 1000
+    // the ceiling: relative to everything already committed in the shared database,
+    // a second accept of 300 breaks it and 200 fits exactly
+    const committed = Number((await db.query(`SELECT coalesce(sum(funding_amount),0) AS s FROM pmo_demands WHERE status='accepted'`)).rows[0].s);
     const v = (await settingsOf(ad.api)).version;
-    expect((await ad.api.call('put', '/settings/pmo-demand', { ...cur, funding_ceiling: 1000, reason: REASON }, { 'If-Match': `"${v}"` })).status).toBe(200);
+    expect((await ad.api.call('put', '/settings/pmo-demand', { ...cur, funding_ceiling: committed + 200, reason: REASON }, { 'If-Match': `"${v}"` })).status).toBe(200);
     const second = await requester.api.call('post', '/pmo-demands', { title: 'Second build', site_id: s.id, requested_amount: 500 });
     expect(second.status).toBe(201);
     const scored2 = await ad.api.call('post', `/pmo-demands/${second.body.id}/score`, { scores: full, reason: REASON }, { 'If-Match': '"1"' });

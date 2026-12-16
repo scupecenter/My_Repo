@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { ApiError } from '@/api/client';
 import { downloadGenerated, generatedHtml, printHtml, useArchiveRows, useLibraryForms } from '@/api/library';
-import { GenerateDialog } from '@/pages/library/Forms';
+import { GenerateDialog } from '@/components/GenerateDialog';
 import { downloadDocument, openDocument, suggestSlots, taskTarget, useAddSlot, useSlotUpload, useWithdrawFile, type DocumentSlot, type SlotSuggestion, type SlotTarget } from '@/api/documents';
 import type { TaskDetail } from '@/api/types';
 import { taskErrorMessage } from '@/lib/taskErrors';
@@ -22,7 +22,7 @@ const SLOT_TONE: Record<string, string> = { approved: 'bg-doneBg text-doneInk', 
 const IMAGE_FORMATS = new Set(['jpg', 'jpeg', 'png', 'heic', 'webp']);
 const MB = 1024 * 1024;
 
-export const slotUploadable = (s: DocumentSlot, edit: boolean): boolean =>
+const slotUploadable = (s: DocumentSlot, edit: boolean): boolean =>
   s.can_upload ?? (edit && (s.status === 'missing' || s.status === 'uploaded' || s.status === 'rejected'));
 
 /** Plain words for a refused upload: the reason the server gives for a rejected file, the limit for a large one. */

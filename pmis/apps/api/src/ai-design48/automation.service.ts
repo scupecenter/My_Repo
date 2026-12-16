@@ -4,7 +4,7 @@ import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
 import { ProblemException } from '../common/problem';
 import { parse } from '../common/zod';
-import { DbService } from '../db/db.service';
+import { DbDoorService } from '../platform/db-door';
 import { Ai48Store, ai48Module, rejectForgedScope } from './persisted';
 import { AUTOMATION_OPS, runAutomation } from './automation.dispatch';
 
@@ -38,8 +38,8 @@ const transitionBody = z.object({ to: z.string().min(1).max(32), reason: z.strin
 export class Design48AutomationService implements OnModuleInit, OnModuleDestroy {
   private readonly store: Ai48Store;
   private timer: NodeJS.Timeout | undefined;
-  constructor(private readonly db: DbService, private readonly access: AccessService) {
-    this.store = new Ai48Store(db, access);
+  constructor(door: DbDoorService, private readonly access: AccessService) {
+    this.store = new Ai48Store(door.underlyingDb(), access);
   }
   onModuleInit(): void {
     if (process.env.AI48_TICK_DISABLED === '1' || process.env.NODE_ENV === 'test') return;

@@ -12,15 +12,13 @@ import { parse, uuidSchema } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService, Tx } from '../db/db.service';
 import { nextRunAt } from '../jobs/jobs.service';
-import { gated } from '../common/job-gate';
-import { jobHour, onJobHoursChange } from '../schedules/job-hours';
-import { applyContext, jobContext } from './context';
+import { gated } from '../jobs/job-gate';
+import { jobHour, onJobHoursChange } from '../common/job-hours';
+import { applyContext, jobContext } from '../common/context';
 
 export type LogName = 'audit' | 'security';
 /** Positions checked per step (one transaction each), so a large chain never holds one long transaction. */
-export const STEP_ROWS = 20_000;
-/** The nightly check runs at 03:00 project time (after the daily job at 02:00). */
-export const INTEGRITY_HOUR = 3;
+const STEP_ROWS = 20_000;
 
 interface RunRow {
   id: string; job_run_id: string | null; log: LogName; trigger: 'nightly' | 'manual'; requested_by: string | null; started_text: string; finished_text: string | null;

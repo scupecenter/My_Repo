@@ -7,8 +7,8 @@ import { startApp, superDb } from './helpers';
 import { G } from './reg-helpers';
 import { Actor, actor, plainAdmin } from './wf-helpers';
 import { SOD_DEFAULT, assertSeparationOfDuties } from '../src/approvals-engine/sod';
+import type { DbDoorService } from '../src/platform/db-door';
 import type { AuthContext } from '../src/auth/auth.types';
-import type { DbService } from '../src/db/db.service';
 
 /** Migration 9920 (engine F), contract 0.15.9920: one approval record/inbox, scheduler registry codes, cal_* wrappers, entity_lock_state. */
 let app: NestExpressApplication;
@@ -117,11 +117,11 @@ describe('approval engine (9920)', () => {
   it('missing separation_of_duties setting falls back to SOD_DEFAULT (off), never on', async () => {
     expect(SOD_DEFAULT.enabled).toBe(false);
     const auth = { user: { id: 'creator-1' }, state: { isAdmin: false } } as unknown as AuthContext;
-    const noRow = { tx: { $queryRaw: async () => [] } } as unknown as DbService;
+    const noRow = { rawRows: async () => [] } as unknown as DbDoorService;
     // Creator reviewing/approving their own record is allowed while the setting row is absent (seeded off).
     await expect(assertSeparationOfDuties(noRow, auth, 'risks', 'creator-1', undefined, false, 'note')).resolves.toBe('note');
     // The same call is refused once the stored setting enables SoD for the register.
-    const onRow = { tx: { $queryRaw: async () => [{ value: { enabled: true, registers: [], apply_to_admins: true, break_glass_allowed: true } }] } } as unknown as DbService;
+    const onRow = { rawRows: async () => [{ value: { enabled: true, registers: [], apply_to_admins: true, break_glass_allowed: true } }] } as unknown as DbDoorService;
     await expect(assertSeparationOfDuties(onRow, auth, 'risks', 'creator-1', undefined, false, 'note')).rejects.toMatchObject({ code: 'self_approval_forbidden' });
   });
 

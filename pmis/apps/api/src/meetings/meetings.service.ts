@@ -10,7 +10,11 @@ import { parse, uuidSchema } from '../common/zod';
 import { mapDbError } from '../common/db-errors';
 import { parseIfMatch } from '../common/etag';
 import { DbService } from '../db/db.service';
-import type { UserRef } from '../users/users.repo';
+import { FeatureSettingsService } from '../platform/feature-settings.service';
+import type { UserRef } from '../me/users.repo';
+import type { SiteMeetingSummary, SiteMeetingView } from './meetings.types';
+
+export type { SiteMeetingSummary, SiteMeetingView };
 
 // M3 (migration 2120, contract 0.15.2120): meetings in Connect, behind meetings.features (off by default).
 
@@ -37,13 +41,8 @@ const presenceSchema = z.object({
   message: z.string().trim().max(140).nullable().optional(),
   until: z.iso.datetime().nullable().optional(),
 }).strict();
-const featuresBody = z.object({
-  reason: z.string().trim().min(3).max(500),
-  value: z.record(z.string(), z.unknown()),
-}).strict();
-
-export interface MeetingParticipantDto { user: UserRef; role: string; rsvp: string; responded_at: Date | null }
-export interface MeetingDecisionDto { id: string; position: number; body: string; task_id: string | null; created_by: UserRef | null; created_at: Date; linked_by: UserRef | null; linked_at: Date | null }
+interface MeetingParticipantDto { user: UserRef; role: string; rsvp: string; responded_at: Date | null }
+interface MeetingDecisionDto { id: string; position: number; body: string; task_id: string | null; created_by: UserRef | null; created_at: Date; linked_by: UserRef | null; linked_at: Date | null }
 export interface MeetingDto {
   id: string; title: string; body: string; site_id: string | null; site_code: string | null;
   starts_at: Date; ends_at: Date; provider: string; join_url: string | null; location: string | null;
@@ -60,15 +59,15 @@ export type PresenceMap = Record<string, { status: string; message: string | nul
 
 const ref = (id: string, name: string, emp: string | null): UserRef => ({ id, display_name: name, employee_id: emp });
 
-/** 2121: one row of the site-level meetings list (the Site page section). `mine` = the caller organizes or attends it. */
-export interface SiteMeetingSummary { id: string; title: string; starts_at: string; ends_at: string; status: string; has_minutes: boolean; minutes_at: string | null; mine: boolean }
-
-/** 2121: the site-level minutes read: the meeting header and the minutes, no participants or decisions (those stay participant-only). */
-export interface SiteMeetingView { id: string; title: string; body: string; site_id: string | null; starts_at: string; ends_at: string; status: string; minutes: string | null; minutes_at: string | null; minutes_by: { id: string; name: string } | null }
-
 @Injectable()
-export class MeetingsService {
-  constructor(private readonly db: DbService, private readonly stepUp: StepUpService) {}
+export class MeetingsService extends FeatureSettingsService {
+  constructor(db: DbService, stepUp: StepUpService) {
+    super(db, stepUp, {
+      stateSql: Prisma.sql`SELECT meetings_features_state() AS r`,
+      saveSql: (value, reason, etag) =>
+        Prisma.sql`SELECT admin_set_meetings_features(${JSON.stringify(value)}::jsonb, ${reason}::text, ${etag}::int) AS r`,
+    });
+  }
 
   /** The meeting read: detail for one id, or the caller's list. RLS keeps both inside the caller's meetings. */
   async get(auth: AuthContext, id: string): Promise<MeetingDto> {
@@ -254,26 +253,8 @@ export class MeetingsService {
     return rows[0]?.f ?? { enabled: false };
   }
 
-  async settingsState(): Promise<Record<string, unknown>> {
-    try {
-      const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>`SELECT meetings_features_state() AS r`;
-      return rows[0]!.r;
-    } catch (e) {
-      throw mapDbError(e) ?? e;
-    }
-  }
-
-  async setSettings(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown>> {
-    const b = parse(featuresBody, raw);
-    const etag = parseIfMatch(ifMatch);
-    await this.stepUp.require(auth);
-    try {
-      const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>(
-        Prisma.sql`SELECT admin_set_meetings_features(${JSON.stringify(b.value)}::jsonb, ${b.reason}::text, ${etag}::int) AS r`);
-      return rows[0]!.r;
-    } catch (e) {
-      throw mapDbError(e) ?? e;
-    }
+  settingsState(): Promise<Record<string, unknown>> {
+    return this.featureState();
   }
 
   /** My availability status (the M7 picker, shipped with M3). */

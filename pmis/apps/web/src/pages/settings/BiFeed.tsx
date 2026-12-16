@@ -29,7 +29,7 @@ export function BiFeed() {
   if (!setting.data) return <QueryFallback queries={[setting]} testid="bi-loading" />;
   const cur = setting.data;
   const v = draft ?? { enabled: cur.enabled, row_cap: cur.row_cap, daily_calls: cur.daily_calls, owners: cur.owners.map((o) => ({ id: o.id, display_name: o.display_name, employee_id: o.employee_id })) };
-  const sameOwners = (a: string[], b: string[]) => [...a].sort().join(',') === [...b].sort().join(',');
+  const sameOwners = (a: string[], b: string[]) => [...a].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)).join(',') === [...b].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)).join(',');
   const dirty = v.enabled !== cur.enabled || v.row_cap !== cur.row_cap || v.daily_calls !== cur.daily_calls || !sameOwners(v.owners.map((o) => o.id), cur.owner_ids);
   const valid = Number.isInteger(v.row_cap) && v.row_cap >= 100 && v.row_cap <= 5000 && Number.isInteger(v.daily_calls) && v.daily_calls >= 0 && v.daily_calls <= 100000 && v.owners.length <= 20;
   const body = (reason: string) => ({ version: cur.version, enabled: v.enabled, row_cap: v.row_cap, daily_calls: v.daily_calls, owner_ids: v.owners.map((o) => o.id), reason });
@@ -42,7 +42,7 @@ export function BiFeed() {
       </div>
 
       <div className="space-y-3" data-testid="bi-setting">
-        <label className="flex items-start gap-2 text-sm">
+        <label aria-label={t('bifeed.enable')} className="flex items-start gap-2 text-sm">
           <input type="checkbox" className="mt-1" data-testid="bi-enabled" checked={v.enabled} onChange={(e) => setDraft({ ...v, enabled: e.target.checked })} />
           <span><span className="font-semibold">{t('bifeed.enable')}</span><span className="block text-xs text-mute">{t('bifeed.enable_note')}</span></span>
         </label>

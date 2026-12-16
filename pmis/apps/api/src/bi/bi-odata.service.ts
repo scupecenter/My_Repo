@@ -1,10 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { Prisma } from '../generated/prisma/client';
 import type { AuthContext } from '../auth/auth.types';
 import { problems } from '../common/problem';
 import { DbService } from '../db/db.service';
+import { BiGateService } from './bi-gate';
 import { BI_DATASET_SOURCE, BI_SINCE_RE, type BiColumn, type BiDatasetRead, type BiDatasetSource } from './bi-dataset-source';
-import { MaskedFieldsService, maskRun } from '../common/masked-fields.service';
+import { MaskedFieldsService, maskRun } from '../auth/masked-fields.service';
 import { applyQuery, metadataXml, ODataError, parseQuery, serviceDocument as serviceDocJson } from './odata';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -65,16 +65,13 @@ function nextLink(base: string, setName: string, raw: Record<string, unknown>, s
  * nextLink) and one audit row per read. Same gate as the JSON feed: every call passes bi_feed_gate() first. Nothing here writes.
  */
 @Injectable()
-export class BiODataService {
-  constructor(private readonly db: DbService, @Inject(BI_DATASET_SOURCE) private readonly source: BiDatasetSource, private readonly masked: MaskedFieldsService) {}
-
-  private async gate(): Promise<number> {
-    const rows = await this.db.tx.$queryRaw<{ cap: number }[]>(Prisma.sql`SELECT bi_feed_gate() AS cap`);
-    return Number(rows[0]?.cap ?? 0);
+export class BiODataService extends BiGateService {
+  constructor(db: DbService, @Inject(BI_DATASET_SOURCE) private readonly source: BiDatasetSource, private readonly masked: MaskedFieldsService) {
+    super(db);
   }
 
-  private async audit(dataset: string, rows: number, page: number): Promise<void> {
-    await this.db.tx.$executeRaw(Prisma.sql`SELECT bi_feed_audit_read(${dataset}::text, ${rows}::integer, ${page}::integer)`);
+  private audit(dataset: string, rows: number, page: number): Promise<void> {
+    return this.auditRead(dataset, rows, page);
   }
 
   /** The datasets the caller may read as OData set names: the sanitised form of each key, unique in list order, so metadata and requests map the same way. */

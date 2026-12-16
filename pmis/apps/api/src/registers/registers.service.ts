@@ -1,3 +1,5 @@
+import { historyPage, historyPageQuery } from '../workflow/history-page';
+import { transitionNoteSchema } from '../workflow/note-schema';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
@@ -6,20 +8,21 @@ import type { AuthContext } from '../auth/auth.types';
 import { StepUpService } from '../auth/step-up.service';
 import { decodeCursor, encodeCursor, likePattern, parseLimit } from '../common/cursor';
 import { parseSiteSearch, pastedSearchResult, siteScope, type PastedSearchDto } from '../common/site-search';
-import { mapDbError } from '../common/db-errors';
 import { parseIfMatch } from '../common/etag';
 import { RISK_DEFAULT, riskThresholdsOf, type RiskThresholds } from '../common/rag';
 import { ProblemException, problems } from '../common/problem';
 import { TS_TEXT, oneParam } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
+import { DbCallService } from '../db/db-call.service';
 import { acceptanceSettings, shouldOpenSnag, snagText } from '../acceptance/acceptance-rules';
 import { FilterCatalogService } from '../views/filter-catalog.service';
-import { setVia, viaSchema } from '../common/via';
-import { resolveMentions } from '../common/mentions';
+import { setVia } from '../db/via';
+import { resolveMentions } from '../db/mentions';
 import { commentRowById, commentSchema, commentPostSql, listCommentRows } from '../comments/comment-engine';
 import { evidenceDot } from '../site-master/evidence-dot';
 import { normaliseNumber } from './duplicate-numbers';
+import { withSlaDueDate, workOrderAiDraft, workOrderErrors, workOrderSettings, workOrderSummary, type WorkOrderSettings } from './work-orders.rules';
 import { blockingNcrs, capaClosureErrorsFor, capaDueDate, failureEventKey, qualityCapaSettings, reinspectionGate, severityOpensNcr, type QualityCapaSettings } from './quality-capa.rules';
 import {
   INITIATION_QUALITY_PERMISSIONS, INITIATION_QUALITY_ROLE_MATRIX, assessInitiationQualityPlan,
@@ -31,8 +34,9 @@ import { riskBand, riskScore } from '../dashboard/dashboard-extras.rules';
 import { DocumentsService } from '../documents/documents.service';
 import { FinanceControlsService } from '../finance-hub/finance-controls.service';
 import { WorkflowService } from '../workflow/workflow.service';
-import { MatrixAssigneeDto, TaskViewService, UserRefDto, accountStatus, levelCode } from '../workflow/task-view.service';
+import { MatrixAssigneeDto, TaskViewService, UserRefDto, accountStatus, levelCode } from '../documents/task-view.service';
 import { assertSeparationOfDuties } from '../approvals-engine/sod';
+import { DbDoorService } from '../platform/db-door';
 
 export type RegisterTransition = 'submit' | 'review' | 'approve' | 'reject';
 
@@ -73,15 +77,9 @@ const patchSchema = z
   })
   .strict()
   .refine((v) => Object.keys(v).length > 0, 'send at least one field');
-const noteSchema = z
-  .object({
-    note: z.string().max(2000).optional(),
-    via: viaSchema.optional(),
+const noteSchema = transitionNoteSchema.extend({
     break_glass_reason: z.string().trim().min(10).max(1000).optional(),
-    // Q131: a rejection may name document slots of the record, as for a task (RejectRequest.rejected_slots)
-    rejected_slots: z.array(z.object({ slot_id: z.guid(), reason: z.string().trim().min(1).max(500) }).strict()).max(100).optional(),
-  })
-  .strict();
+  }).strict();
 const transferSchema = z.object({ note: z.string().trim().max(2000).optional() }).strict();
 const convertSchema = z
   .object({
@@ -223,6 +221,8 @@ const PERMIT_STREAMS: Record<string, { label_en: string; label_ar: string }> = {
 export class RegistersService {
   constructor(
     private readonly db: DbService,
+    private readonly dbCall: DbCallService,
+    private readonly door: DbDoorService,
     private readonly access: AccessService,
     private readonly stepUp: StepUpService,
     private readonly view: TaskViewService,
@@ -238,6 +238,64 @@ export class RegistersService {
     const d = (rec.data ?? {}) as Record<string, unknown>;
     if (d.invoice_state !== 'Paid') return;
     await this.finance.assertPaymentAllowed(typeof d.procurement_record_id === 'string' ? d.procurement_record_id : null);
+  }
+
+  private async loadWorkOrderSettings(): Promise<WorkOrderSettings> {
+    const rows = await this.db.tx.$queryRaw<{ rules: unknown }[]>(Prisma.sql`
+      SELECT rules FROM register_definitions WHERE register_key = 'corrective_work_orders'`);
+    return workOrderSettings(rows[0]?.rules);
+  }
+
+  /**
+   * ISDP-02 (8102): `sla_due_date` is derived from `reported_date` + the
+   * priority `sla_hours` policy and stored on the record at create and at
+   * every update, so the expiry radar always reads the policy date. On a
+   * partial update the derivation reads the merged record (stored values
+   * under the patch), and only the derived date is added to the patch.
+   */
+  private async workOrderData(
+    key: string,
+    data: Record<string, unknown>,
+    existing?: Record<string, unknown>,
+  ): Promise<Record<string, unknown>> {
+    if (key !== 'corrective_work_orders') return data;
+    const derived = withSlaDueDate(await this.loadWorkOrderSettings(), { ...(existing ?? {}), ...data });
+    return derived.sla_due_date && derived.sla_due_date !== data.sla_due_date
+      ? { ...data, sla_due_date: derived.sla_due_date } : data;
+  }
+
+  /** ISDP-02/03 (8102): a field work order is refused while a gate fails (evidence, independent verifier, ESAR, subcontractor chain, contract/PR/PO/budget/payment); the save rolls back with the request. */
+  private async workOrderGuard(key: string, rec: Record<string, unknown>): Promise<void> {
+    if (key !== 'corrective_work_orders') return;
+    const errors = workOrderErrors(await this.loadWorkOrderSettings(), (rec.data ?? {}) as Record<string, unknown>);
+    if (errors.length) throw new ProblemException(422, 'validation_failed', {
+      detail: `This work order cannot be saved yet: ${errors.join(', ')}.`,
+      errors: errors.map((code) => ({ path: '/data', code, message: code })),
+    });
+  }
+
+  /** ISDP-02/03: dashboard/report figures and the AI/Ask draft, read under the caller's own register view scope; neither writes. */
+  async workOrderSummary(auth: AuthContext): Promise<Record<string, unknown>> {
+    void auth; // region scope is read from the request context by requireRegions
+    const def = await this.definition('corrective_work_orders');
+    const regs = await this.access.requireRegions(def.module_key, 'view');
+    const rows = await this.db.tx.$queryRaw<{ data: Record<string, unknown> }[]>(Prisma.sql`
+      SELECT r.data FROM register_records r
+       WHERE r.register_key = 'corrective_work_orders' AND r.is_current AND r.state <> 'voided'
+         AND ${this.visibility(regs)}`);
+    const ruleRows = await this.db.tx.$queryRaw<{ rules: unknown }[]>(Prisma.sql`
+      SELECT rules FROM register_definitions WHERE register_key = 'corrective_work_orders'`);
+    return { ...workOrderSummary(rows.map((r) => r.data ?? {}), new Date().toISOString().slice(0, 10), workOrderSettings(ruleRows[0]?.rules)) };
+  }
+
+  async workOrderAiDraft(auth: AuthContext, id: string): Promise<Record<string, unknown>> {
+    const { row } = await this.rowFor(auth, 'corrective_work_orders', id);
+    const rows = await this.db.tx.$queryRaw<{ rules: unknown }[]>(Prisma.sql`
+      SELECT rules FROM register_definitions WHERE register_key = 'corrective_work_orders'`);
+    const settings = workOrderSettings(rows[0]?.rules);
+    if (!settings.ai_draft_enabled) throw new ProblemException(403, 'action_forbidden', {
+      detail: 'The work order AI draft is off in the register rules (work_orders.ai_draft_enabled).' });
+    return workOrderAiDraft(settings, row.data ?? {}, new Date().toISOString().slice(0, 10));
   }
 
   // ------------------------------------------------------------------ catalogue
@@ -552,9 +610,7 @@ export class RegistersService {
 
   async history(auth: AuthContext, key: string, id: string, q: Record<string, unknown>): Promise<{ items: unknown[]; page: { limit: number; next_cursor: string | null } }> {
     const { row } = await this.rowFor(auth, key, id);
-    const limit = parseLimit(oneParam(q, 'limit'));
-    const cursor = decodeCursor(oneParam(q, 'cursor'), 2);
-    const after = cursor ? Prisma.sql`AND (w.created_at, w.id) > (${cursor[0] as string}::timestamptz, ${cursor[1] as string}::uuid)` : Prisma.empty;
+    const { limit, after } = historyPageQuery(q);
     const rows = await this.db.tx.$queryRaw<
       { id: string; level: number; action: string; acted_by: string | null; note: string | null; before_state: string | null; after_state: string | null; self_approval: boolean; stepup_verified: boolean; batch_row_id: string | null; previous_path: boolean; created_at: Date; ts: string }[]
     >(Prisma.sql`
@@ -563,29 +619,7 @@ export class RegistersService {
         EXISTS (SELECT 1 FROM levels_conversions c WHERE c.entity_type = 'register_record' AND c.entity_id = w.record_id AND c.levels_before = 3
                 AND w.level >= 2 AND w.created_at <= c.converted_at) AS previous_path
       FROM register_steps w WHERE w.record_id = ${row.id}::uuid ${after} ORDER BY w.created_at, w.id LIMIT ${limit + 1}`);
-    const page = rows.slice(0, limit);
-    const refs = await this.view.userRefs([...new Set(page.map((r) => r.acted_by).filter((x): x is string => !!x))]);
-    const last = page[page.length - 1];
-    return {
-      items: page.map((r) => {
-        const item: Record<string, unknown> = {
-          id: r.id,
-          level: r.level,
-          action: r.action,
-          note: r.note,
-          self_approval: r.self_approval,
-          stepup_verified: r.stepup_verified,
-          batch_row_id: r.batch_row_id,
-          previous_path: r.previous_path,
-          created_at: r.created_at,
-        };
-        if (r.acted_by && refs.get(r.acted_by)) item.acted_by = refs.get(r.acted_by);
-        if (r.before_state) item.before_state = r.before_state;
-        if (r.after_state) item.after_state = r.after_state;
-        return item;
-      }),
-      page: { limit, next_cursor: rows.length > limit && last ? encodeCursor([last.ts, last.id]) : null },
-    };
+    return historyPage(this.view, rows, limit, false);
   }
 
   // ------------------------------------------------------------------ DTOs
@@ -944,45 +978,22 @@ export class RegistersService {
   // ------------------------------------------------------------------ writes
   /** The database decides every transition; a savepoint keeps the request transaction usable after a refusal. */
   async call<T>(auth: AuthContext, sql: Prisma.Sql): Promise<T> {
-    await this.db.tx.$executeRaw`SAVEPOINT reg_call`;
-    try {
-      const rows = await this.db.tx.$queryRaw<{ r: T }[]>(sql);
-      const r = rows[0]?.r;
-      if (r === undefined || r === null) throw new ProblemException(500, 'internal_error', {});
-      await this.db.tx.$executeRaw`RELEASE SAVEPOINT reg_call`;
-      return r;
-    } catch (e) {
-      if (e instanceof ProblemException) throw e;
-      const p = mapDbError(e);
-      if (!p) throw e;
-      await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT reg_call`;
-      if (p.code === 'step_up_required') {
-        throw new ProblemException(401, 'step_up_required', {
-          detail: 'Confirm your password to continue.',
-          step_up_method: auth.session.authMethod === 'local' ? 'password' : 'm365',
-        });
-      }
-      if (p.code === 'already_claimed') {
-        const id = (p.opts.extra?.claimed_by as { id?: string } | undefined)?.id;
-        const ref: UserRefDto | undefined = id ? (await this.view.userRefs([id])).get(id) : undefined;
-        if (ref) throw new ProblemException(409, 'already_claimed', { ...p.opts, extra: { claimed_by: ref } });
-      }
-      throw p;
-    }
+    return this.dbCall.call<T>(auth, sql, async (id) => (await this.view.userRefs([id])).get(id));
   }
 
   async create(auth: AuthContext, key: string, rawBody: unknown): Promise<Record<string, unknown>> {
     const def = await this.definition(key);
     const body = parse(createSchema, rawBody);
+    const data = await this.workOrderData(key, body.data);
     const id = await this.call<string>(
       auth,
-      Prisma.sql`SELECT reg_save_record(${key}::text, NULL::uuid, NULL::int, ${body.site_id ?? null}::uuid, ${body.record_type ?? null}::text, ${JSON.stringify(body.data)}::jsonb,
+      Prisma.sql`SELECT reg_save_record(${key}::text, NULL::uuid, NULL::int, ${body.site_id ?? null}::uuid, ${body.record_type ?? null}::text, ${JSON.stringify(data)}::jsonb,
         ${body.custom ? JSON.stringify(body.custom) : null}::jsonb, ${body.external_party_id ?? null}::uuid, false)::text AS r`,
     );
     void def;
     const made = await this.get(auth, key, id);
     await this.paymentGuard(key, made);
-    return made;
+    await this.workOrderGuard(key, made);
     await this.acceptanceFollowUps(auth, key, id);
     await this.acceptanceRefresh(auth, key, id);
     return this.get(auth, key, id);
@@ -991,15 +1002,16 @@ export class RegistersService {
   async update(auth: AuthContext, key: string, id: string, ifMatch: string | undefined, rawBody: unknown): Promise<Record<string, unknown>> {
     const version = parseIfMatch(ifMatch);
     const body = parse(patchSchema, rawBody);
-    await this.rowFor(auth, key, id);
+    const { row } = await this.rowFor(auth, key, id);
+    const data = body.data ? await this.workOrderData(key, body.data, row.data ?? {}) : undefined;
     await this.call<string>(
       auth,
-      Prisma.sql`SELECT reg_save_record(${key}::text, ${id}::uuid, ${version}::int, NULL::uuid, NULL::text, ${body.data ? JSON.stringify(body.data) : null}::jsonb,
+      Prisma.sql`SELECT reg_save_record(${key}::text, ${id}::uuid, ${version}::int, NULL::uuid, NULL::text, ${data ? JSON.stringify(data) : null}::jsonb,
         ${body.custom ? JSON.stringify(body.custom) : null}::jsonb, ${body.external_party_id ?? null}::uuid, ${body.external_party_id === null}::boolean)::text AS r`,
     );
     const saved = await this.get(auth, key, id);
     await this.paymentGuard(key, saved);
-    return saved;
+    await this.workOrderGuard(key, saved);
     await this.acceptanceFollowUps(auth, key, id);
     await this.acceptanceRefresh(auth, key, id);
     return this.get(auth, key, id);
@@ -1059,13 +1071,16 @@ export class RegistersService {
       if (blockers.length) throw new ProblemException(409, 'conflict', {
         detail: `A critical non-conformance is still open for this site (${blockers.join(', ')}); acceptance stays blocked until its CAPA closure is verified.` });
     }
+    if (key === 'corrective_work_orders' && ['submit', 'approve'].includes(action)) {
+      await this.workOrderGuard(key, { data: transRow.data });
+    }
     await setVia(this.db.tx, body.via);
     const stepOk = Boolean(await this.stepUp.validUntil(auth));
     // Separation of duties (approvals.separation_of_duties, seeded by 9920): the one shared helper
     // (approvals-engine/sod.ts) — a missing setting falls back to SOD_DEFAULT (off, as seeded), never on.
     // Break-glass needs an explicit reason + step-up and is written into the decision note.
     if (action === 'approve' || action === 'review') {
-      body.note = (await assertSeparationOfDuties(this.db, auth, key, row.created_by, body.break_glass_reason, stepOk, body.note ?? null)) ?? undefined;
+      body.note = (await assertSeparationOfDuties(this.door, auth, key, row.created_by, body.break_glass_reason, stepOk, body.note ?? null)) ?? undefined;
     }
     if (body.rejected_slots && action !== 'reject') {
       throw problems.validation([{ path: '/rejected_slots', code: 'invalid', message: 'Slots are named only with a rejection.' }]);
@@ -1467,7 +1482,7 @@ export class RegistersService {
 
 /** A2 (0780): the derived risk score (probability x impact) and its band, added on read to the data of a risk; never stored, never typed. ENG-19 (0.15.4918): the band edges come from the risk_matrix context of the shared thresholds store. */
 export function withRiskScore(data: Record<string, unknown>, th: RiskThresholds = RISK_DEFAULT): Record<string, unknown> {
-  const num = (v: unknown) => (typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN);
+  const num = (v: unknown) => (typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : Number.NaN);
   const score = riskScore(num(data.probability), num(data.impact));
   if (score === null) return data;
   const band = riskBand(score, th);

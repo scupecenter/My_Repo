@@ -1,24 +1,26 @@
+import { historyPage, historyPageQuery } from './history-page';
+import { transitionNoteSchema } from './note-schema';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
 import { StepUpService } from '../auth/step-up.service';
-import { decodeCursor, encodeCursor, parseLimit } from '../common/cursor';
 import { mapDbError } from '../common/db-errors';
 import { parseIfMatch } from '../common/etag';
 import { blockingPhotoGaps, photoGapLabels } from '../documents/photo-send-gate';
 import { ProblemException, problems } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
-import { TS_TEXT, oneParam } from '../common/query';
+import { TS_TEXT } from '../common/query';
 import { DbService } from '../db/db.service';
-import { setVia, viaSchema } from '../common/via';
-import { resolveMentions } from '../common/mentions';
+import { setVia, viaSchema } from '../db/via';
+import { resolveMentions } from '../db/mentions';
 import { adminSetCommentThreadsSql, commentRowById, commentSchema, commentThreadActionSql, commentThreadsStateSql, listCommentRows, postComment } from '../comments/comment-engine';
 import { DocumentsService } from '../documents/documents.service';
 import { assertListParents } from './list-parent';
 import { TaskDetailDto, TaskDetailService } from './task-detail.service';
-import { TaskViewService, UserRefDto } from './task-view.service';
+import { TaskViewService, UserRefDto } from '../documents/task-view.service';
 import { assertSeparationOfDuties } from '../approvals-engine/sod';
+import { DbDoorService } from '../platform/db-door';
 
 export type TransitionAction = 'submit' | 'review' | 'approve';
 
@@ -40,13 +42,7 @@ const dateSchema = z
   .refine((v) => !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) && new Date(`${v}T00:00:00Z`).toISOString().startsWith(v), 'not a calendar date');
 const noteSchema = z.object({ note: z.string().max(2000).optional(), via: viaSchema.optional(), break_glass_reason: z.string().trim().min(10).max(1000).optional() }).strict();
 const startSchema = z.object({ actual_start: dateSchema.optional(), via: viaSchema.optional() }).strict();
-const rejectSchema = z
-  .object({
-    note: z.string().max(2000).optional(),
-    via: viaSchema.optional(),
-    rejected_slots: z.array(z.object({ slot_id: z.guid(), reason: z.string().trim().min(1).max(500) }).strict()).max(100).optional(),
-  })
-  .strict();
+const rejectSchema = transitionNoteSchema;
 const patchSchema = z
   .object({
     actual_start: dateSchema.nullable().optional(),
@@ -77,7 +73,7 @@ export interface CommentThreadSettingsDto {
   can_edit: boolean;
 }
 
-export interface CommentReactionDto {
+interface CommentReactionDto {
   emoji: string;
   count: number;
   mine: boolean;
@@ -101,6 +97,7 @@ export interface CommentDto {
 export class WorkflowService {
   constructor(
     private readonly db: DbService,
+    private readonly door: DbDoorService,
     private readonly stepUp: StepUpService,
     private readonly detail: TaskDetailService,
     private readonly view: TaskViewService,
@@ -186,7 +183,7 @@ export class WorkflowService {
       const sub = await this.db.tx.$queryRaw<{ acted_by: string | null }[]>(Prisma.sql`
         SELECT acted_by::text AS acted_by FROM workflow_steps
         WHERE task_id = ${taskId}::uuid AND action::text = 'submit' ORDER BY created_at DESC, id DESC LIMIT 1`);
-      note = await assertSeparationOfDuties(this.db, auth, 'workflow_tasks', sub[0]?.acted_by ?? null, breakGlassReason, stepOk, note);
+      note = await assertSeparationOfDuties(this.door, auth, 'workflow_tasks', sub[0]?.acted_by ?? null, breakGlassReason, stepOk, note);
     }
     const fn = action === 'submit' ? Prisma.sql`wf_submit` : action === 'review' ? Prisma.sql`wf_review` : Prisma.sql`wf_approve`;
     return this.call(auth, Prisma.sql`SELECT ${fn}(${taskId}::uuid, ${version}::int, ${note}::text, ${stepOk}::boolean) AS r`);
@@ -274,9 +271,7 @@ export class WorkflowService {
   // ------------------------------------------------------------------ history and comments
   async history(auth: AuthContext, taskId: string, q: Record<string, unknown>): Promise<{ items: unknown[]; page: { limit: number; next_cursor: string | null } }> {
     await this.visible(auth, taskId);
-    const limit = parseLimit(oneParam(q, 'limit'));
-    const cursor = decodeCursor(oneParam(q, 'cursor'), 2);
-    const after = cursor ? Prisma.sql`AND (w.created_at, w.id) > (${cursor[0] as string}::timestamptz, ${cursor[1] as string}::uuid)` : Prisma.empty;
+    const { limit, after } = historyPageQuery(q);
     const rows = await this.db.tx.$queryRaw<
       {
         id: string; level: number; action: string; acted_by: string | null; on_behalf_of: string | null; note: string | null; before_state: string | null; after_state: string | null;
@@ -289,34 +284,7 @@ export class WorkflowService {
         EXISTS (SELECT 1 FROM levels_conversions c WHERE c.entity_type = 'task' AND c.entity_id = w.task_id AND c.levels_before = 3
                 AND w.level >= 2 AND w.created_at <= c.converted_at) AS previous_path
       FROM workflow_steps w WHERE w.task_id = ${taskId}::uuid ${after} ORDER BY w.created_at, w.id LIMIT ${limit + 1}`);
-    const page = rows.slice(0, limit);
-    const refs = await this.view.userRefs([...new Set(page.flatMap((r) => [r.acted_by, r.on_behalf_of]).filter((x): x is string => !!x))]);
-    const last = page[page.length - 1];
-    return {
-      items: page.map((r) => {
-        const item: Record<string, unknown> = {
-          id: r.id,
-          level: r.level,
-          action: r.action,
-          note: r.note,
-          self_approval: r.self_approval,
-          admin_override: r.admin_override,
-          stepup_verified: r.stepup_verified,
-          batch_row_id: r.batch_row_id,
-          previous_path: r.previous_path,
-          created_at: r.created_at,
-        };
-        if (r.acted_by && refs.get(r.acted_by)) item.acted_by = refs.get(r.acted_by);
-        if (r.on_behalf_of && refs.get(r.on_behalf_of)) {
-          item.on_behalf_of = refs.get(r.on_behalf_of);
-          item.on_behalf_kind = 'assignee'; // 0140: only "lead on behalf of the assignee" (B12b) writes on_behalf_of on a step
-        }
-        if (r.before_state) item.before_state = r.before_state;
-        if (r.after_state) item.after_state = r.after_state;
-        return item;
-      }),
-      page: { limit, next_cursor: rows.length > limit && last ? encodeCursor([last.ts, last.id]) : null },
-    };
+    return historyPage(this.view, rows, limit, true);
   }
 
   async commentDtos(

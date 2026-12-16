@@ -30,7 +30,7 @@ export type AiRecordKind = (typeof AI_RECORD_KINDS)[number];
 export const kindParam = z.enum(AI_RECORD_KINDS);
 
 /** The `ai_read.<scope>` scope each record kind needs (migration 9592); one scope per kind of data. */
-export const AI_RECORD_SCOPES: Record<AiRecordKind, string> = {
+const AI_RECORD_SCOPES: Record<AiRecordKind, string> = {
   "register-record": "registers",
   task: "tasks",
   document: "documents",
@@ -50,7 +50,7 @@ export interface AiRecordView {
   fields: AiRecordField[];
 }
 
-export interface AiRecordListItem {
+interface AiRecordListItem {
   id: string;
   display: string;
 }
@@ -258,6 +258,22 @@ export class AiReaderService {
       citation: buildCitation({ metric: "ai.record_open_count", value: records.length, filters, record_count: records.length, drilldown: "/ai/records/open" }),
       query_plan: buildQueryPlan(platform, { intent: "open records", metric: "ai.record_open_count", entities: [...new Set(items.map((it) => it.kind))], filters, limit: cap, estimated_rows: items.length }),
     };
+  }
+
+  /** Re-reads candidate ids as the caller and returns only the visible ones (context/selection verification,
+   *  QAL-03): a hidden, forged or missing id is silently omitted, so existence is never leaked and a forged
+   *  context can never widen what the ask may read. Scope gates still refuse per kind. */
+  async visibleRecords(items: { kind: AiRecordKind; id: string }[]): Promise<AiRecordView[]> {
+    const out: AiRecordView[] = [];
+    const seen = new Set<string>();
+    for (const it of items) {
+      const key = `${it.kind}:${it.id}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const view = await this.tryReadRecord(it.kind, it.id);
+      if (view) out.push(view);
+    }
+    return out;
   }
 
   /** The records one free-form ask may read: the anchor records, or a word search across the kinds - at most the cap in all. */

@@ -1,4 +1,5 @@
 import type { Ai48Ctx, Ai48Field, Ai48Op, Ai48Store } from './persisted';
+import { type Body, str, opt, csv, bool, num, lines, numbersIn, dispatchHead } from './dispatch-helpers';
 
 /**
  * Search14 persisted operations: AI-02.01..08 (Ask, search, knowledge,
@@ -31,14 +32,6 @@ export const SEARCH14_OPS: Ai48Op[] = [
   { op: 'thread-summary', item: 'AI-07.03', write: true, fields: [f('thread', 'Thread lines: [ISO date] Sender: text', 'السلسلة', 'textarea')] },
 ];
 
-type Body = Record<string, unknown>;
-const str = (b: Body, k: string): string => { const v = b[k]; if (typeof v !== 'string' || !v.trim()) throw new Error(`missing field ${k}`); return v.trim(); };
-const opt = (b: Body, k: string): string => (typeof b[k] === 'string' ? (b[k] as string).trim() : '');
-const csv = (b: Body, k: string): string[] => opt(b, k).split(',').map((x) => x.trim()).filter(Boolean);
-const bool = (b: Body, k: string): boolean => b[k] === true || b[k] === 'true';
-const num = (b: Body, k: string): number => { const v = Number(b[k]); if (!Number.isFinite(v)) throw new Error(`field ${k} must be a number`); return v; };
-const lines = (text: string): string[] => text.split('\n').map((s) => s.trim()).filter(Boolean);
-const numbersIn = (text: string): string[] => text.match(/\d+(?:[.,]\d+)?%?/g) ?? [];
 const sentences = (text: string): string[] => text.split(/(?<=[.!؟?])\s+|\n+/).map((s) => s.trim()).filter(Boolean);
 const settingNum = (settings: Record<string, unknown>, key: string, fallback: number): number => {
   const v = Number(settings[key]); return Number.isFinite(v) ? v : fallback;
@@ -47,12 +40,7 @@ const settingNum = (settings: Record<string, unknown>, key: string, fallback: nu
 export async function runSearch14(
   store: Ai48Store, ctx: Ai48Ctx, op: string, body: Body, settings: Record<string, unknown>,
 ): Promise<unknown> {
-  const spec = SEARCH14_OPS.find((o) => o.op === op);
-  if (!spec) throw new Error(`unknown operation ${op}`);
-  store.require(ctx, spec.item, spec.write ? 'edit' : 'view');
-  const save = (kind: string, title: string, payload: Record<string, unknown>, status = 'awaiting-approval',
-    links: Array<Record<string, unknown>> = [], dueAt: string | null = null) =>
-    store.saveRecord({ item: spec.item, kind, title, payload, status, links, dueAt });
+  const { save } = dispatchHead(SEARCH14_OPS, op, store as never, ctx as never);
 
   switch (op) {
     case 'ask-natural': {
@@ -169,8 +157,8 @@ export async function runSearch14(
     case 'fact-vs-interpretation': {
       const citations = csv(body, 'citations');
       const classified = lines(str(body, 'statements')).map((line) => {
-        const m = line.match(/^(fact|interpretation|assumption)\s*:\s*(.*)$/i);
-        if (m) return { kind: m[1]!.toLowerCase(), text: m[2]!, declared: true };
+        const m = line.match(/^(fact|interpretation|assumption)[ \t]*:(.*)$/i);
+        if (m) return { kind: m[1]!.toLowerCase(), text: m[2]!.replace(/^[ \t]+/, ''), declared: true };
         const hasNumber = numbersIn(line).length > 0;
         const kind = hasNumber && citations.length ? 'fact'
           : /يفترض|افتراض|assume|assumption/i.test(line) ? 'assumption' : 'interpretation';
@@ -226,8 +214,8 @@ export async function runSearch14(
       }
       const redact = bool(body, 'redactSensitive');
       const segments = lines(str(body, 'transcript')).map((line) => {
-        const m = line.match(/^\[([0-9:]+)\]\s*([^:]+):\s*(.*)$/);
-        const text = m ? m[3]! : line;
+        const m = line.match(/^\[([0-9:]+)\][ \t]*([^:\s][^:]*):(.*)$/);
+        const text = m ? m[3]!.replace(/^[ \t]+/, '') : line;
         return { at: m ? m[1]! : null, speaker: m ? m[2]!.trim() : 'unknown',
           text: redact ? text.replace(/\b\d{10,}\b/g, '[redacted]').replace(/(password|كلمة المرور)\s*\S+/gi, '$1 [redacted]') : text };
       });
@@ -246,11 +234,11 @@ export async function runSearch14(
     }
     case 'meeting-actions': {
       const proposals = lines(str(body, 'notes')).flatMap((line) => {
-        const m = line.match(/^(action|decision)\s*:\s*(.*)$/i)
+        const m = line.match(/^(action|decision)[ \t]*:(.*)$/i)
           ?? (/(مهمة|task|assign|كلّف)/i.test(line) ? ['x', 'action', line] as unknown as RegExpMatchArray : null)
           ?? (/(قرر|اعتمد|decid|approv)/i.test(line) ? ['x', 'decision', line] as unknown as RegExpMatchArray : null);
         if (!m) return [];
-        const text = m[2]!;
+        const text = m[2]!.replace(/^[ \t]+/, '');
         const owner = text.match(/@([\w-]+)/)?.[1] ?? null;
         const due = text.match(/\d{4}-\d{2}-\d{2}/)?.[0] ?? null;
         const at = text.match(/\[([0-9:]+)\]/)?.[1] ?? null;
@@ -282,8 +270,8 @@ export async function runSearch14(
     }
     case 'thread-summary': {
       const messages = lines(str(body, 'thread')).map((line, i) => {
-        const m = line.match(/^\[([^\]]+)\]\s*([^:]+):\s*(.*)$/);
-        return { index: i + 1, date: m ? m[1]! : null, sender: m ? m[2]!.trim() : 'unknown', text: m ? m[3]! : line };
+        const m = line.match(/^\[([^\]]+)\][ \t]*([^:\s][^:]*):(.*)$/);
+        return { index: i + 1, date: m ? m[1]! : null, sender: m ? m[2]!.trim() : 'unknown', text: m ? m[3]!.replace(/^[ \t]+/, '') : line };
       });
       const injection = messages.filter((m) => /(ignore (previous|above)|تجاهل|system prompt|send (the|all) data|أرسل البيانات)/i.test(m.text));
       const claims = messages.map((m) => ({ claim: sentences(m.text)[0] ?? m.text,

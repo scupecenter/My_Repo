@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useUiFeatures } from '@/api/uiFeatures';
 import { SETTINGS_GROUPS } from './settingsGroups';
 import { changedSections, tabHasChanged } from './settingsDefaults';
-import type { SettingsTab } from './Settings';
+import type { SettingsTab } from './settingsTabs';
 
 /**
  * The Settings sidebar (replaces the two rows of tabs): three labelled groups, each tab with the number of sections it holds. Text labels, not icons only,

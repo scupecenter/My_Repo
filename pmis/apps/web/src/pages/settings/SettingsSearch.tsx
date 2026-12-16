@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { useMe } from "@/api/hooks";
 import { WHERE_USED } from "./settingsWhereUsed";
-import { SETTINGS_TABS } from "./Settings";
+import { SETTINGS_TABS } from "./settingsTabs";
 
 export interface SettingsHit { tab: string; section: string | null; to: string; haystack: string }
 
@@ -18,7 +18,7 @@ export const matches = (query: string, haystack: string): boolean => {
 };
 
 /** The search index of Settings, built from the real tabs and sections (admin-only ones only for system administrators). */
-export function settingsIndex(t: (k: string) => string, lang: string, isAdmin: boolean): SettingsHit[] {
+function settingsIndex(t: (k: string) => string, lang: string, isAdmin: boolean): SettingsHit[] {
   const whereUsed = (k: string) => (lang === "ar" ? WHERE_USED[k]?.ar : WHERE_USED[k]?.en) ?? "";
   const out: SettingsHit[] = [];
   for (const tab of SETTINGS_TABS) {

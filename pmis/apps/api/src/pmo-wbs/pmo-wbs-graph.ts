@@ -14,7 +14,7 @@ export interface WbsGraphEdge { id?: string; from_node_id: string; to_node_id: s
 
 const TYPES: readonly string[] = ["FS", "SS", "FF", "SF"];
 
-export function wbsGraph(nodes: WbsGraphNode[], edges: WbsGraphEdge[]): { nodes: GraphNode[]; edges: GraphEdge[] } {
+function wbsGraph(nodes: WbsGraphNode[], edges: WbsGraphEdge[]): { nodes: GraphNode[]; edges: GraphEdge[] } {
   return {
     nodes: nodes.map((n) => ({ id: n.id, duration: Math.max(0, n.duration_days ?? 0) })),
     edges: edges.map((e) => ({

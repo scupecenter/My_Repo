@@ -4,12 +4,12 @@ import type { AnnouncementAudience } from '@/api/types';
 import { uid } from './ids';
 import { STAFF } from './staff';
 
-export type MockDept = { id: string; code: string; name_en: string; name_ar: string | null; is_active: boolean };
-export type MockAtt = { id: string; original_name: string; ext: string; mime_type: string; size_bytes: number };
-export type MockLink = { kind: 'site' | 'register' | 'record'; label: string; site_id?: string; register_key?: string; entity_id?: string };
+type MockDept = { id: string; code: string; name_en: string; name_ar: string | null; is_active: boolean };
+type MockAtt = { id: string; original_name: string; ext: string; mime_type: string; size_bytes: number };
+type MockLink = { kind: 'site' | 'register' | 'record'; label: string; site_id?: string; register_key?: string; entity_id?: string };
 export type MockMsg = { id: string; author: string; body: string; created_at: string; edited_at?: string | null; deleted_at?: string | null; forwarded_from?: string | null; atts?: MockAtt[]; links?: MockLink[]; system_kind?: 'pin' | 'unpin' | null; system_message_id?: string | null };
 /** 8069: a pin/unpin system line (content-free) and the per-thread pin rows. */
-export type MockPin = { message_id: string; thread_id: string; by: string; at: string };
+type MockPin = { message_id: string; thread_id: string; by: string; at: string };
 export type MockMeetingRow = {
   id: string; title: string; body: string; site_id: string | null; starts_at: string; ends_at: string;
   provider: 'none' | 'zoom' | 'google_meet' | 'teams' | 'other'; join_url: string | null; location: string | null;
@@ -18,6 +18,7 @@ export type MockMeetingRow = {
   minutes: string | null; minutes_at: string | null; minutes_by: string | null;
   decisions: { id: string; position: number; body: string; task_id: string | null; created_by: string; created_at: string; linked_by: string | null; linked_at: string | null }[];
 };
+export type MockTaskProposal = { id: string; thread_id: string; message_id: string; proposed_by: string; title: string; status: 'pending' | 'linked' | 'withdrawn'; task_id: string | null; linked_by: string | null; linked_at: string | null; created_at: string };
 export type MockThreadRow = { id: string; subject: string; a: string; b: string; started_by: string; original: MockMsg; replies: MockMsg[]; read: Record<string, string | null>; kind?: 'direct' | 'channel'; is_external?: boolean; /* 8078 */ members?: string[]; archived?: boolean; mutedBy?: string[]; parent_channel_id?: string | null; root_message_id?: string | null };
 export type MockAnnRow = {
   id: string; title: string; body: string; created_at: string; created_by: string; audience: AnnouncementAudience; recipients: string[];
@@ -25,7 +26,7 @@ export type MockAnnRow = {
 };
 
 const did = (n: number) => `96000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
-export const DEPARTMENTS: MockDept[] = [
+const DEPARTMENTS: MockDept[] = [
   { id: did(1), code: 'PMO', name_en: 'Project Management Office', name_ar: 'مكتب إدارة المشروع', is_active: true },
   { id: did(2), code: 'RF_DESIGN', name_en: 'RF & Design', name_ar: 'التصميم والترددات', is_active: true },
   { id: did(3), code: 'CIVIL', name_en: 'Civil Works', name_ar: 'الأعمال المدنية', is_active: true },
@@ -99,7 +100,7 @@ export function initOrg() {
     channelsFeaturesUpdated: undefined as { by: string; at: string } | undefined,
     meetingsFeatures: undefined as Record<string, unknown> | undefined, meetingsFeaturesVersion: undefined as number | undefined,
     meetingsFeaturesUpdated: undefined as { by: string; at: string } | undefined,
-    meetings: [] as MockMeetingRow[], presence: {} as Record<string, { status: string; message: string | null; until: string | null; last_active?: string }>,
+    meetings: [] as MockMeetingRow[], taskProposals: [] as MockTaskProposal[], presence: {} as Record<string, { status: string; message: string | null; until: string | null; last_active?: string }>,
     presenceFeatures: undefined as Record<string, unknown> | undefined, presenceFeaturesVersion: undefined as number | undefined,
     linkPreviewFeatures: undefined as Record<string, unknown> | undefined, linkPreviewFeaturesVersion: undefined as number | undefined,
     linkPreviewFeaturesUpdated: undefined as { by: string; at: string } | undefined,
@@ -118,4 +119,3 @@ export function initOrg() {
     presenceFeaturesUpdated: undefined as { by: string; at: string } | undefined,
     presenceVisibility: {} as Record<string, 'everyone' | 'organization' | 'nobody'> };
 }
-export type OrgDb = ReturnType<typeof initOrg>;

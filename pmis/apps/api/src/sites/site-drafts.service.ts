@@ -1,18 +1,20 @@
+import { offsetPage } from './list-page';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
-import { decodeCursor, encodeCursor, likePattern, parseLimit } from '../common/cursor';
+import { encodeCursor, likePattern } from '../common/cursor';
 import { mapDbError } from '../common/db-errors';
 import { parseIfMatch } from '../common/etag';
 import { problems } from '../common/problem';
 import { oneParam } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { TaskViewService } from '../workflow/task-view.service';
+import { TaskViewService } from '../documents/task-view.service';
 import { StepUpService } from '../auth/step-up.service';
 import { assertSeparationOfDuties } from '../approvals-engine/sod';
+import { DbDoorService } from '../platform/db-door';
 
 const DRAFT_STATUSES = ['entry', 'in_approval', 'approved', 'rejected', 'discarded'];
 
@@ -50,6 +52,7 @@ interface DraftRow {
 export class SiteDraftsService {
   constructor(
     private readonly db: DbService,
+    private readonly door: DbDoorService,
     private readonly access: AccessService,
     private readonly view: TaskViewService,
     private readonly stepUp: StepUpService,
@@ -131,10 +134,7 @@ export class SiteDraftsService {
 
   async list(auth: AuthContext, q: Record<string, unknown>): Promise<unknown> {
     const regions = await this.access.requireRegions('sites', 'view');
-    const limit = parseLimit(oneParam(q, 'limit'));
-    const cursor = decodeCursor(oneParam(q, 'cursor'), 1);
-    const offset = cursor ? Number(cursor[0]) : 0;
-    if (!Number.isInteger(offset) || offset < 0) throw problems.badRequest('The cursor is not valid.');
+    const { limit, offset } = offsetPage(q);
     const status = oneParam(q, 'status');
     if (status !== undefined && !DRAFT_STATUSES.includes(status)) throw problems.validation([{ path: '/status', code: 'invalid', message: `status is one of ${DRAFT_STATUSES.join(', ')}.` }]);
     const region = oneParam(q, 'region_id');
@@ -200,7 +200,7 @@ export class SiteDraftsService {
       const rows = await this.db.tx.$queryRaw<{ created_by: string }[]>(
         Prisma.sql`SELECT created_by::text AS created_by FROM site_drafts WHERE id = ${id}::uuid`);
       const stepOk = Boolean(await this.stepUp.validUntil(auth));
-      note = await assertSeparationOfDuties(this.db, auth, 'site_creation', rows[0]?.created_by ?? null, body.break_glass_reason, stepOk, note);
+      note = await assertSeparationOfDuties(this.door, auth, 'site_creation', rows[0]?.created_by ?? null, body.break_glass_reason, stepOk, note);
     }
     const r = await this.call(Prisma.sql`SELECT site_draft_decide(${id}::uuid, ${version}::int, ${body.action}::text, ${note}::text) AS r`);
     return this.withWarnings(auth, r);
