@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { FormDialog } from '@/components/FormDialog';
 import { useEntityRelated, type EntityKind, type EntityRelatedGroup } from '@/api/entityRelated';
+import { LoadingSkeleton } from '@/components/States';
 
 /** 0.15.904: the records linked to a site, company, task, snag, document or warehouse item, read from the links that already exist (one reader on the
  *  server, nothing stored). It reuses the layout of the register's Related records panel and is shown only when there is something to show; a group the
@@ -47,7 +48,7 @@ export function EntityRelated({ kind, id }: { kind: EntityKind; id: string }) {
 function EntityRelatedBody({ kind, id }: { kind: EntityKind; id: string }) {
   const { t } = useTranslation();
   const q = useEntityRelated(kind, id);
-  if (q.isLoading) return <p className="text-mute">{t('common.loading')}</p>;
+  if (q.isLoading) return <LoadingSkeleton rows={3} />;
   if (q.isError) return <p className="text-mute" data-testid="entity-related-error">{t('related.error')}</p>;
   if (!q.data?.length) return <p className="text-mute" data-testid="entity-related-empty">{t('related.empty')}</p>;
   return <div className="text-sm" data-testid={`entity-related-${kind}`}><Groups groups={q.data} /></div>;

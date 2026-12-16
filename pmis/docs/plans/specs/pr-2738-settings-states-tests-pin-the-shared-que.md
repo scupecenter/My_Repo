@@ -15,8 +15,8 @@ No separate spec document covers this slice; this note is its spec.
 ## Files
 API:
 Web:
-- `apps/web/src/components/States.test.tsx`
+- `apps/web/src/components/queryFallback.test.tsx`
 ## Tests
-- `apps/web/src/components/States.test.tsx`
+- `apps/web/src/components/queryFallback.test.tsx`
 ## Docs
 - `docs/changelog-fragments/2026-12-04-settings-states-tests.md`
