@@ -297,7 +297,8 @@ describe('isolated worker probe (item 6)', () => {
   }, 30000);
 });
 
-import { checkExcelRateLimit, resetExcelRateLimit, runExcelUploadGate } from '../src/imports/excel-upload-gate';
+import { checkExcelRateLimit, gateExcelUploadOrReject, resetExcelRateLimit, runExcelUploadGate } from '../src/imports/excel-upload-gate';
+import { ProblemException } from '../src/common/problem';
 import { ScannerUnavailable, type Scanner } from '../src/documents/clamav';
 
 describe('virus scan and rate limit gate (item 7)', () => {
@@ -334,5 +335,36 @@ describe('virus scan and rate limit gate (item 7)', () => {
     expect(checkExcelRateLimit('other', 'test', cfg, 3000)).toBe(1);
     expect(checkExcelRateLimit('u3', 'test', cfg, 1000 + 61_000)).toBe(1);
     expect(checkExcelRateLimit('u3', 'test', { ...cfg, rate_limit_per_minute: 0 }, 3000)).toBeNull();
+  });
+
+  it('the shared refusal door audits first, then answers 422/503/429 with the true code', async () => {
+    resetExcelRateLimit();
+    const audited: { code: string; ctx?: Record<string, unknown> }[] = [];
+    const reject = async (code: string, detail: string, ctx?: Record<string, unknown>): Promise<never> => {
+      audited.push({ code, ctx });
+      throw new ProblemException(422, 'template_rejected', { detail, extra: { reason: code }, commit: true });
+    };
+    // malware: 422 file_rejected, signature only in the audit context
+    await expect(gateExcelUploadOrReject(Buffer.from('x'), { userId: 'u9', source: 'test' }, reject, undefined,
+      { settings: EXCEL_SECURITY_DEFAULTS, scanner: infected }))
+      .rejects.toMatchObject({ code: 'file_rejected', opts: { extra: { reason: 'malware' } } });
+    expect(audited[0]).toMatchObject({ code: 'malware', ctx: { signature: 'Eicar-Test', scan_status: 'malware' } });
+    // scanner down + fail_closed: 503
+    await expect(gateExcelUploadOrReject(Buffer.from('x'), { userId: 'u9', source: 'test' }, reject, undefined,
+      { settings: EXCEL_SECURITY_DEFAULTS, scanner: down }))
+      .rejects.toMatchObject({ code: 'malware_scan_unavailable' });
+    // rate limit: 429 with Retry-After, and the refused attempt is audited
+    const cfg = { ...EXCEL_SECURITY_DEFAULTS, rate_limit_per_minute: 1 };
+    await gateExcelUploadOrReject(Buffer.from('x'), { userId: 'u10', source: 'test' }, reject, undefined,
+      { settings: cfg, scanner: clean });
+    const err = await gateExcelUploadOrReject(Buffer.from('x'), { userId: 'u10', source: 'test' }, reject, undefined,
+      { settings: cfg, scanner: clean }).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ProblemException);
+    expect((err as ProblemException).code).toBe('rate_limited');
+    expect((err as ProblemException).opts.headers?.['Retry-After']).toBeTruthy();
+    expect(audited.at(-1)?.code).toBe('rate_limited');
+    // skipRateLimit (Master import counts in the database limiter): no second counter
+    await expect(gateExcelUploadOrReject(Buffer.from('x'), { userId: 'u10', source: 'test', skipRateLimit: true },
+      reject, undefined, { settings: cfg, scanner: clean })).resolves.toMatchObject({ scan_status: 'clean' });
   });
 });
