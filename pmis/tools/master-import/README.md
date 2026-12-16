@@ -1,12 +1,12 @@
-# fill-templates.py: fill Sham PMIS register templates from the Master
+# fill-templates.py: fill EPM register templates from the Master
 
-An offline helper (gap G3 of `docs/plans/2026-11-04-master-template-data-load.md`). It copies the register sheets of the owner's Master workbook into the templates Sham PMIS issued. It never uploads anything and never creates a template: Sham PMIS still rejects any file without the embedded `_tpl` id and version, and every upload still becomes a batch that goes to L2.
+An offline helper (gap G3 of `docs/plans/2026-11-04-master-template-data-load.md`). It copies the register sheets of the owner's Master workbook into the templates the EPM platform issued. It never uploads anything and never creates a template: the EPM platform still rejects any file without the embedded `_tpl` id and version, and every upload still becomes a batch that goes to L2.
 
 Python 3 and `openpyxl` only (`pip install openpyxl`). Run it on your own computer. Keep the real Master outside the repository.
 
 ## Step by step
 
-1. **Download blank templates** from Sham PMIS (Templates page): TPL-RF, TPL-ACQUISITION, TPL-PERMITS, TPL-PROCUREMENT, TPL-GECOL, TPL-HLC, TPL-AS-BUILT, TPL-RISKS, as many as you want to load. Do not edit them. A template that already has rows, or whose header row was changed, is refused.
+1. **Download blank templates** from the EPM platform (Templates page): TPL-RF, TPL-ACQUISITION, TPL-PERMITS, TPL-PROCUREMENT, TPL-GECOL, TPL-HLC, TPL-AS-BUILT, TPL-RISKS, as many as you want to load. Do not edit them. A template that already has rows, or whose header row was changed, is refused.
 2. **Save the Master as `.xlsx`** (values only, no macros). If Excel shows an external link, break it first (Data, Edit Links, Break Link). The tool does not follow links either way.
 3. **Run the tool** with a new, empty output folder:
 

@@ -1,6 +1,6 @@
-# Sham PMIS installer (Ubuntu)
+# Telecom Site Delivery Workspace EPM installer (Ubuntu)
 
-`install-ubuntu.sh` installs or upgrades Sham PMIS on an Ubuntu 22.04 or 24.04 server. `update.sh` updates an
+`install-ubuntu.sh` installs or upgrades the EPM platform (PMO governance and PMIS project execution) on an Ubuntu 22.04 or 24.04 server. `update.sh` updates an
 existing installation from a vendor-signed update package only — there is no plain `git pull` path and no opt-out —
 then runs the installer again with every answer taken from the last run. Answers are kept in `/etc/sham/install.conf`
 (no secrets); a pre-layout server whose answers are still in `/etc/gsdn-pmis/install.conf` is accepted and brought to
