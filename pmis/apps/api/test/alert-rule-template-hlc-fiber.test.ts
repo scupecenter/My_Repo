@@ -5,7 +5,7 @@ import { startApp, superDb } from './helpers';
 import { type Actor, plainAdmin } from './wf-helpers';
 
 /**
- * D52 (HLC fiber): the ready-made rule "hlc-fiber-conflict" of the alert rules screen. It is a template over the existing result_failed kind, so it needs no new
+ * D52 (fiber): the ready-made rule "hlc-fiber-conflict" of the alert rules screen. It is a template over the existing result_failed kind, so it needs no new
  * table and no role grant: the admin reviews it, names it and saves it through the same create call, and the rule is then configurable in Settings like any other.
  */
 let app: NestExpressApplication;
@@ -30,7 +30,7 @@ afterAll(async () => {
 
 const PATH = '/settings/alert-rules';
 
-describe('alert rule template: HLC fiber scope conflict (D52)', () => {
+describe('alert rule template: fiber scope conflict (D52)', () => {
   it('is offered with the two conflicting statuses, and saves as a rule through the normal create call', async () => {
     const list = await admin.api.call('get', PATH);
     expect(list.status).toBe(200);

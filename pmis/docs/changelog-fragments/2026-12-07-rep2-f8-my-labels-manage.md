@@ -1,0 +1,3 @@
+## REP2-F8: manage labels on the My labels page
+
+The My labels page grouped the caller's records by label but could not manage a label: making one lived only in the picker on a record, and renaming one lived nowhere, even though the empty state said "make one below". The page now has a new-label form (name and colour) at the top and Rename and Hide on every label group, using the existing labels API (`POST /labels`, `PATCH /labels/{id}`, `POST /labels/{id}/archive`, contract 0.15.620). No migration, no permission, RLS or grant change, no new API. Test: `labels.test.tsx` makes, renames and hides a label from the page itself.
