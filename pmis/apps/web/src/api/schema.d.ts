@@ -40097,6 +40097,184 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/attendance/field-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getAttendanceFieldOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/attendance/clock-in-field": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["attendanceClockInField"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/attendance/entries/{id}/field-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["linkAttendanceField"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/attendance/field-link/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getAttendanceFieldLinkConfig"];
+        put: operations["setAttendanceFieldLinkConfig"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/attendance/distance-report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getAttendanceDistanceReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/attendance/distance-report.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getAttendanceDistanceReportCsv"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/attendance/field-dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getAttendanceFieldDashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/attendance/field-ask-draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["attendanceFieldAskDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dashboard/ehs-ptw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * EHS / Permit to Work live card, active permits, stop-work, expiring certificates and PPE inspection due (0.15.4136)
+         * @description 0.15.4136 (ISDP-06). Read only, live figures, no hand-written numbers: the latest version of each
+         *     `permit_to_work`, `ehs_certificates` and `ppe_issues` record (a voided latest version counts for nothing),
+         *     counted inside the caller's scope only: `dashboard.view` regions intersected with each register's view
+         *     regions, passed to `ehs_ptw_dashboard`. Needs `dashboard.view` (403 `module_forbidden`); a register the
+         *     caller cannot view answers null figures for its part, never counts from outside the scope. `available` is
+         *     false when the caller can view none of the three registers. The card code `ehs_ptw` joins the dashboard
+         *     settings catalogue, so the card is shown, hidden and ordered per tab like every other card.
+         */
+        get: operations["getDashboardEhsPtw"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dashboard/ehs-ptw/ai-draft/{record_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * AI/Ask draft summary of one Permit to Work, read only, never an approval (0.15.4136)
+         * @description 0.15.4136 (ISDP-06). The read-only draft source for AI/Ask: a summary of one Permit to Work (number, work
+         *     type, hazard level, status, validity and the safety checks) for a person to review. It writes nothing and
+         *     never approves; `draft` is always true and the note says so. Needs `permit_to_work.view` (403
+         *     `module_forbidden`); a permit outside the caller's `permit_to_work` regions, a voided permit or an unknown
+         *     id answers 404 `not_found`, like every row outside the caller's regions.
+         */
+        get: operations["getEhsPtwAiDraft"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -43852,7 +44030,7 @@ export interface components {
          * @description Part key. Every register key used by `/registers` (including `dismantle`), plus the four non-register parts.
          * @enum {string}
          */
-        ExportPartKey: "procurement" | "contractors" | "gecol" | "hlc" | "permits_hse" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "dismantle" | "car_dispatcher" | "financial_advances" | "incidents" | "lessons_learned" | "invoices" | "deliverables" | "tools_equipment" | "sms_connectors" | "calendar_connectors" | "site_daily_reports" | "contract_boq" | "acceptance_tests" | "warranty_dlp" | "tenders" | "corrective_work_orders" | "sites" | "milestones" | "tasks" | "project_status" | "rf_design" | "acquisition";
+        ExportPartKey: "procurement" | "contractors" | "gecol" | "hlc" | "permits_hse" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "dismantle" | "car_dispatcher" | "financial_advances" | "incidents" | "lessons_learned" | "invoices" | "deliverables" | "tools_equipment" | "sms_connectors" | "calendar_connectors" | "site_daily_reports" | "contract_boq" | "acceptance_tests" | "warranty_dlp" | "tenders" | "corrective_work_orders" | "sites" | "milestones" | "tasks" | "project_status" | "rf_design" | "acquisition" | "permit_to_work" | "ehs_certificates" | "ppe_issues";
         ExportPart: {
             key: components["schemas"]["ExportPartKey"];
             label_en: string;
@@ -53052,7 +53230,7 @@ export interface components {
             };
         };
         /** @enum {string} */
-        RegisterKey: "procurement" | "contractors" | "gecol" | "hlc" | "permits_hse" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "dismantle" | "car_dispatcher" | "financial_advances" | "incidents" | "lessons_learned" | "invoices" | "deliverables" | "tools_equipment" | "sms_connectors" | "calendar_connectors" | "site_daily_reports" | "contract_boq" | "acceptance_tests" | "warranty_dlp" | "tenders" | "corrective_work_orders";
+        RegisterKey: "procurement" | "contractors" | "gecol" | "hlc" | "permits_hse" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "dismantle" | "car_dispatcher" | "financial_advances" | "incidents" | "lessons_learned" | "invoices" | "deliverables" | "tools_equipment" | "sms_connectors" | "calendar_connectors" | "site_daily_reports" | "contract_boq" | "acceptance_tests" | "warranty_dlp" | "tenders" | "corrective_work_orders" | "permit_to_work" | "ehs_certificates" | "ppe_issues";
         RegisterField: {
             code: string;
             label_en: string;
@@ -68568,6 +68746,113 @@ export interface components {
             configurationBaseline?: {
                 [key: string]: number | string;
             };
+        };
+        AttendanceFieldLinkConfig: {
+            enabled: boolean; require_task: boolean; require_site: boolean; require_ptw: boolean;
+            require_ehs_photo: boolean; require_contractor_team: boolean; require_team_count: boolean;
+            require_ptw_valid_on_punch_date: boolean; require_team_active: boolean;
+            max_team_count: number; link_window_days: number; offline_enabled: boolean;
+            notify_on_link: boolean; notify_out_of_range: boolean; auto_flag_out_of_range: boolean;
+            distance_report_enabled: boolean; ai_draft_enabled: boolean;
+        };
+        AttendanceFieldLinkConfigState: { version: number; field_link: components["schemas"]["AttendanceFieldLinkConfig"] };
+        AttendanceFieldLinkConfigInput: {
+            enabled?: boolean; require_task?: boolean; require_site?: boolean; require_ptw?: boolean;
+            require_ehs_photo?: boolean; require_contractor_team?: boolean; require_team_count?: boolean;
+            require_ptw_valid_on_punch_date?: boolean; require_team_active?: boolean;
+            max_team_count?: number; link_window_days?: number; offline_enabled?: boolean;
+            notify_on_link?: boolean; notify_out_of_range?: boolean; auto_flag_out_of_range?: boolean;
+            distance_report_enabled?: boolean; ai_draft_enabled?: boolean; reason: string;
+        };
+        AttendanceFieldLinkInput: {
+            task_id?: string; ptw_record_id?: string; team_record_id?: string; ehs_attachment_id?: string;
+            team_count?: number; team_member_user_ids?: string[]; client_action_id?: string;
+            source?: "online" | "offline" | "mobile";
+        };
+        AttendanceClockInFieldInput: {
+            site_id?: string; latitude: number; longitude: number; accuracy_m: number;
+            reason?: string; captured_at?: string; client_action_id?: string;
+            task_id?: string; ptw_record_id?: string; team_record_id?: string; ehs_attachment_id?: string;
+            team_count?: number; team_member_user_ids?: string[]; link_client_action_id?: string;
+            source?: "online" | "offline" | "mobile";
+        };
+        AttendanceFieldLink: { [key: string]: unknown };
+        AttendanceFieldOptions: {
+            enabled: boolean; field_link: components["schemas"]["AttendanceFieldLinkConfig"]; site_id: string;
+            tasks: { [key: string]: unknown }[]; permits_to_work: { [key: string]: unknown }[];
+            contractor_teams: { [key: string]: unknown }[];
+        };
+        AttendanceDistanceReport: {
+            from: string; to: string; totals: { [key: string]: unknown };
+            by_site: { [key: string]: unknown }[]; by_day: { [key: string]: unknown }[];
+            by_task: { [key: string]: unknown }[]; by_ptw: { [key: string]: unknown }[];
+            by_team: { [key: string]: unknown }[]; rows: { [key: string]: unknown }[];
+        };
+        AttendanceFieldDashboard: {
+            date: string; enabled: boolean; punches: number; linked: number; open: number;
+            out_of_range: number; avg_distance_m: number | null; team_people: number; ehs_photos: number;
+            permits_to_work: number; contractor_teams: number; tasks: number;
+        };
+        DashboardEhsPtw: {
+            /** @description False when the caller can view none of permit_to_work, ehs_certificates and ppe_issues. */
+            available: boolean;
+            /** @description The caller dashboard.view regions; null means every region. */
+            scope_regions: number[] | null;
+            /** @description Permits to Work by status in scope; null without permit_to_work.view. */
+            ptw_by_status: {
+                status: string;
+                count: number;
+            }[] | null;
+            /** @description Active permits; null without permit_to_work.view. */
+            ptw_active: number | null;
+            /** @description Permits under stop-work and not closed; null without permit_to_work.view. */
+            ptw_stop_work: number | null;
+            /** @description Approved, active or suspended permits past their validity; null without permit_to_work.view. */
+            ptw_expired_open: number | null;
+            /** @description Total permit extensions in scope; null without permit_to_work.view. */
+            ptw_extensions: number | null;
+            /** @description Approved or active permits whose validity ends within 7 days; null without permit_to_work.view. */
+            ptw_expiring_7d: number | null;
+            /** @description EHS certificates expiring within 30 days; null without ehs_certificates.view. */
+            certificates_expiring_30d: number | null;
+            /** @description Expired EHS certificates; null without ehs_certificates.view. */
+            certificates_expired: number | null;
+            /** @description Issued PPE whose inspection falls due within 30 days; null without ppe_issues.view. */
+            ppe_inspection_due_30d: number | null;
+        };
+        EhsPtwAiDraft: {
+            /**
+             * @description Always true: a draft for a person to review, never an approval.
+             * @enum {boolean}
+             */
+            draft: true;
+            /** @enum {string} */
+            register_key: "permit_to_work";
+            /** Format: uuid */
+            record_id: string;
+            ptw_no: string | null;
+            work_type: string | null;
+            hazard_level: string | null;
+            status: string | null;
+            /** Format: date */
+            valid_from: string | null;
+            /** Format: date */
+            valid_to: string | null;
+            hazards: string | null;
+            controls: string | null;
+            /** @description The named executor user id. */
+            executor: string | null;
+            extension_count: string | null;
+            checks: {
+                jsa_tra: string | null;
+                toolbox_talk: string | null;
+                ppe_verified: string | null;
+                certificates_verified: string | null;
+                rescue_plan: string | null;
+                loto: string | null;
+            };
+            /** @description States that a person reviews and approves and the draft never approves. */
+            note: string;
         };
     };
     responses: {
@@ -137984,6 +138269,100 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             410: components["responses"]["Gone"];
+        };
+    };
+    getAttendanceFieldOptions: {
+        parameters: { query: { site_id: string }; header?: never; path?: never; cookie?: never };
+        requestBody: never;
+        responses: { 200: { headers: { [name: string]: unknown }; content: { "application/json": components["schemas"]["AttendanceFieldOptions"] } }; 401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"]; 422: components["responses"]["Unprocessable"] };
+    };
+    attendanceClockInField: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        requestBody: { content: { "application/json": components["schemas"]["AttendanceClockInFieldInput"] } };
+        responses: { 201: { headers: { [name: string]: unknown }; content: { "application/json": components["schemas"]["AttendanceEntry"] } }; 401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"]; 409: components["responses"]["Conflict"]; 422: components["responses"]["Unprocessable"] };
+    };
+    linkAttendanceField: {
+        parameters: { query?: never; header?: never; path: { id: string }; cookie?: never };
+        requestBody: { content: { "application/json": components["schemas"]["AttendanceFieldLinkInput"] } };
+        responses: { 201: { headers: { [name: string]: unknown }; content: { "application/json": components["schemas"]["AttendanceFieldLink"] } }; 401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"]; 409: components["responses"]["Conflict"]; 422: components["responses"]["Unprocessable"] };
+    };
+    getAttendanceFieldLinkConfig: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        requestBody: never;
+        responses: { 200: { headers: { [name: string]: unknown }; content: { "application/json": components["schemas"]["AttendanceFieldLinkConfigState"] } }; 401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"]; 422: components["responses"]["Unprocessable"] };
+    };
+    setAttendanceFieldLinkConfig: {
+        parameters: { query?: never; header: { "If-Match": string }; path?: never; cookie?: never };
+        requestBody: { content: { "application/json": components["schemas"]["AttendanceFieldLinkConfigInput"] } };
+        responses: { 200: { headers: { [name: string]: unknown }; content: { "application/json": components["schemas"]["AttendanceFieldLinkConfigState"] } }; 401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"]; 422: components["responses"]["Unprocessable"] };
+    };
+    getAttendanceDistanceReport: {
+        parameters: { query: { from: string; to: string; site_id?: string }; header?: never; path?: never; cookie?: never };
+        requestBody: never;
+        responses: { 200: { headers: { [name: string]: unknown }; content: { "application/json": components["schemas"]["AttendanceDistanceReport"] } }; 401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"]; 422: components["responses"]["Unprocessable"] };
+    };
+    getAttendanceDistanceReportCsv: {
+        parameters: { query: { from: string; to: string; site_id?: string }; header?: never; path?: never; cookie?: never };
+        requestBody: never;
+        responses: { 200: { headers: { [name: string]: unknown }; content: { "text/csv": string } }; 401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"]; 422: components["responses"]["Unprocessable"] };
+    };
+    getAttendanceFieldDashboard: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        requestBody: never;
+        responses: { 200: { headers: { [name: string]: unknown }; content: { "application/json": components["schemas"]["AttendanceFieldDashboard"] } }; 401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"]; 422: components["responses"]["Unprocessable"] };
+    };
+    attendanceFieldAskDraft: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        requestBody: { content: { "application/json": { from: string; to: string } } };
+        responses: { 200: { headers: { [name: string]: unknown }; content: { "application/json": { [key: string]: unknown } } }; 401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"]; 422: components["responses"]["Unprocessable"] };
+    };
+    getDashboardEhsPtw: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The live EHS / Permit to Work figures in the caller's scope. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardEhsPtw"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getEhsPtwAiDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The Permit to Work record id. */
+                record_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The draft summary. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EhsPtwAiDraft"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
         };
     };
 }

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { API_BASE } from '@/api/client';
 import { attendanceCsvUrl, useAttendanceHolidays, useAdjustAttendance, useAttendanceConfig, useAttendanceDaily, useAttendanceExceptions, useDecideAttendance, useSaveAttendanceConfig, type AttendanceConfig, type AttendanceEntry } from '@/api/attendance';
 import { AttendanceApprovals } from './AttendanceApprovals';
+import { attendanceDistanceCsvUrl, useAttendanceDistanceReport, useAttendanceFieldAskDraft, useAttendanceFieldLinkConfig, useSaveAttendanceFieldLinkConfig, type AttendanceFieldLinkConfig } from '@/api/attendanceFieldLink';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -25,6 +26,8 @@ export function AttendanceSettings() {
       <ExceptionsCard />
       <DailyCard />
       <PayrollCard />
+      <FieldLinkCard />
+      <DistanceReportCard />
     </div>
   );
 }
@@ -245,6 +248,102 @@ function HolidaysCard() {
           <li key={`${h.date}${h.name}`} data-testid="atts-holiday-row"><span className="font-mono">{h.date}</span> {(isAr && h.name_ar) || h.name}{h.kind ? ` (${h.kind})` : ''}{h.tentative ? ` ${t('atts.tentative')}` : ''}</li>
         ))}</ul>
       )}
+    </section>
+  );
+}
+
+/** ISDP-07 field link settings (attendance.config.field_link, off by default) and the aggregated
+ * distance report. Saved with a reason, If-Match and an audit row, like every attendance setting. */
+function FieldLinkCard() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const q = useAttendanceFieldLinkConfig();
+  const save = useSaveAttendanceFieldLinkConfig();
+  const [open, setOpen] = useState(false);
+  const [v, setV] = useState<Record<string, boolean | string> | null>(null);
+  if (!q.data) return null;
+  const c = q.data.field_link;
+  const cur = v ?? { ...c, max_team_count: String(c.max_team_count), link_window_days: String(c.link_window_days) };
+  const set = (k: string, val: boolean | string) => setV({ ...cur, [k]: val });
+  const boolKeys = ['enabled', 'require_task', 'require_site', 'require_ptw', 'require_ehs_photo',
+    'require_contractor_team', 'require_team_count', 'require_ptw_valid_on_punch_date', 'require_team_active',
+    'offline_enabled', 'notify_on_link', 'notify_out_of_range', 'auto_flag_out_of_range',
+    'distance_report_enabled', 'ai_draft_enabled'] as const;
+  const bad = !/^\d{1,3}$/.test(String(cur.max_team_count)) || Number(cur.max_team_count) < 1 || Number(cur.max_team_count) > 500
+    || !/^\d{1,2}$/.test(String(cur.link_window_days)) || Number(cur.link_window_days) < 1 || Number(cur.link_window_days) > 31;
+  const body: Partial<AttendanceFieldLinkConfig> = { ...Object.fromEntries(boolKeys.map((k) => [k, cur[k] === true])),
+    max_team_count: Number(cur.max_team_count), link_window_days: Number(cur.link_window_days) };
+  return (
+    <section className="card space-y-3 p-4" data-testid="atts-field-link">
+      <div><h2 className="font-bold">{t('attfl.settings_title')}</h2><p className="text-sm text-mute">{t('attfl.settings_note')}</p></div>
+      <div className="flex flex-wrap gap-x-5 gap-y-2">
+        {boolKeys.map((k) => (
+          <label key={k} className="flex items-center gap-2 text-sm">
+            <input type="checkbox" data-testid={`atts-fl-${k}`} checked={cur[k] === true} onChange={(e) => set(k, e.target.checked)} />
+            {t(`attfl.cfg_${k}`)}
+          </label>
+        ))}
+      </div>
+      <div className="flex flex-wrap gap-3">
+        <label className="text-sm">{t('attfl.cfg_max_team_count')}
+          <input inputMode="numeric" className="input mt-1 block w-28" data-testid="atts-fl-max-team" value={String(cur.max_team_count)} onChange={(e) => set('max_team_count', e.target.value)} /></label>
+        <label className="text-sm">{t('attfl.cfg_link_window_days')}
+          <input inputMode="numeric" className="input mt-1 block w-28" data-testid="atts-fl-window" value={String(cur.link_window_days)} onChange={(e) => set('link_window_days', e.target.value)} /></label>
+      </div>
+      <button type="button" className="btn btn-accent" data-testid="atts-fl-save" disabled={bad} onClick={() => setOpen(true)}>{t('common.save')}</button>
+      {open && (
+        <FormDialog open onClose={() => setOpen(false)} testid="atts-fl-dialog" title={t('attfl.settings_title')} busy={save.isPending} error={save.isError ? errText(save.error, t) : null}
+          onSubmit={(reason) => save.mutate({ version: q.data!.version, body: { ...body, reason } }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setV(null); } })} />
+      )}
+    </section>
+  );
+}
+
+function DistanceReportCard() {
+  const { t } = useTranslation();
+  const [{ from, to }, setRange] = useState(() => ({ to: today(), from: new Date(Date.now() - 29 * 86400000).toISOString().slice(0, 10) }));
+  const q = useAttendanceDistanceReport(from, to);
+  const ask = useAttendanceFieldAskDraft();
+  const rep = q.data;
+  const groupRows = (title: string, rows: { key: string; label: string; linked: number; out: number; avg: number | null; max: number | null; people: number }[]) => (
+    <div>
+      <h3 className="font-semibold">{title}</h3>
+      <ul className="divide-y text-sm">
+        {rows.map((r) => (
+          <li key={r.key} className="flex flex-wrap justify-between gap-2 py-1">
+            <span>{r.label}</span>
+            <span className="text-mute">{t('attfl.report_line', { linked: r.linked, out: r.out, avg: r.avg ?? '—', max: r.max ?? '—', people: r.people })}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+  return (
+    <section className="card space-y-3 p-4" data-testid="atts-distance-report">
+      <div><h2 className="font-bold">{t('attfl.report_title')}</h2><p className="text-sm text-mute">{t('attfl.report_note')}</p></div>
+      <div className="flex flex-wrap items-end gap-3">
+        <label className="text-sm">{t('attfl.from')}<input type="date" className="input mt-1 block" data-testid="atts-dr-from" value={from} onChange={(e) => setRange({ from: e.target.value, to })} /></label>
+        <label className="text-sm">{t('attfl.to')}<input type="date" className="input mt-1 block" data-testid="atts-dr-to" value={to} onChange={(e) => setRange({ from, to: e.target.value })} /></label>
+        <a className="btn" data-testid="atts-dr-csv" href={attendanceDistanceCsvUrl(API_BASE, from, to)}>{t('attfl.csv')}</a>
+        <button type="button" className="btn" data-testid="atts-dr-ask" disabled={ask.isPending} onClick={() => ask.mutate({ from, to })}>{t('attfl.ask_draft')}</button>
+      </div>
+      {rep && (
+        <div className="space-y-3" data-testid="atts-dr-body">
+          <p className="text-sm">{t('attfl.report_totals', {
+            punches: rep.totals.punches, linked: rep.totals.linked, unlinked: rep.totals.unlinked,
+            out: rep.totals.out_of_range, avg: rep.totals.avg_distance_m ?? '—', max: rep.totals.max_distance_m ?? '—',
+            people: rep.totals.team_people, photos: rep.totals.ehs_photos,
+            ptw: rep.totals.permits_to_work, teams: rep.totals.contractor_teams, tasks: rep.totals.tasks,
+          })}</p>
+          {groupRows(t('attfl.by_site'), rep.by_site.map((r) => ({ key: r.site_id ?? 'none', label: r.site_code ?? '—', linked: r.linked, out: r.out_of_range, avg: r.avg_distance_m, max: r.max_distance_m, people: r.team_people })))}
+          {groupRows(t('attfl.by_day'), rep.by_day.map((r) => ({ key: r.date, label: r.date, linked: r.linked, out: r.out_of_range, avg: r.avg_distance_m, max: r.max_distance_m, people: r.team_people })))}
+          {groupRows(t('attfl.by_task'), rep.by_task.map((r) => ({ key: r.task_id, label: `${r.code ?? ''} ${r.name_en ?? ''}`.trim(), linked: r.linked, out: r.out_of_range, avg: r.avg_distance_m, max: r.max_distance_m, people: r.team_people })))}
+          {groupRows(t('attfl.by_ptw'), rep.by_ptw.map((r) => ({ key: r.ptw_entity_id, label: r.ptw_no ?? r.ptw_entity_id, linked: r.linked, out: r.out_of_range, avg: r.avg_distance_m, max: r.max_distance_m, people: r.team_people })))}
+          {groupRows(t('attfl.by_team'), rep.by_team.map((r) => ({ key: r.team_entity_id, label: `${r.contractor_name ?? ''} — ${r.team_name ?? ''}`, linked: r.linked, out: r.out_of_range, avg: r.avg_distance_m, max: r.max_distance_m, people: r.team_people })))}
+        </div>
+      )}
+      {ask.data && <pre className="overflow-auto text-xs" data-testid="atts-dr-ask-body">{JSON.stringify(ask.data, null, 2)}</pre>}
+      {ask.isError && <p role="alert" className="text-lateInk">{errText(ask.error, t)}</p>}
     </section>
   );
 }
