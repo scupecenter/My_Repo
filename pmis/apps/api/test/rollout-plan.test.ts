@@ -57,7 +57,7 @@ describe("ISDP-01 rollout plan / one plan (9799)", () => {
   });
   it("answers not_found while the rollout switch is off, settings still readable", async () => {
     const svc = new RolloutPlanService(
-      { tx: { $queryRaw: async () => [{ j: { settings: { enabled: false }, version: 1 } }] } } as never,
+      { rawDoorResult: async () => { settings: { enabled: false }, version: 1 } } as never,
       { requireModuleView: async () => undefined, requireAdmin: async () => undefined,
         regions: async () => null } as never);
     const auth = { user: { id: "00000000-0000-4000-8000-000000000001" } } as never;
@@ -69,7 +69,7 @@ describe("ISDP-01 rollout plan / one plan (9799)", () => {
   });
   it("refuses execute doors without the reassign grant", async () => {
     const svc = new RolloutPlanService(
-      { tx: { $queryRaw: async () => [{ j: { settings: { enabled: true }, version: 2 } }] } } as never,
+      { rawDoorResult: async () => { settings: { enabled: true }, version: 2 } } as never,
       { requireModuleView: async () => undefined, requireAdmin: async () => undefined,
         regions: async () => [] } as never);
     const auth = { user: { id: "00000000-0000-4000-8000-000000000001" } } as never;

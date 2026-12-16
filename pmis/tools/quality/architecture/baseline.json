@@ -1,5 +1,5 @@
 {
-  "note": "Re-measured 2026-12-15 on the quality-tools carrier merged with main b7fd4f9a275c: the pmoDirectDb and rawSqlOutsideDbEngines lists include the PMO modules that landed on main (pmo-exports, pmo-features, pmo-governance, pmo-integration, pmo-path, rollout-plan) and the shared export-job door. Shrink-only after this recording; never raise for new code.",
+  "note": "Shrunk 2026-12-16 on the quality-tools carrier merged with main dbd271d26c78: pmo-risk, pmo-predictive, rollout-plan and pmo-governance now reach the database through the platform DbDoorService (AS result door shape), so rollout-plan and pmo-governance leave rawSqlOutsideDbEngines (270 to 268) and pmo-governance leaves pmoDirectDb (21 to 20); pmo-risk and pmo-predictive never entered either list. Shrink-only after this recording; never raise for new code.",
   "appModuleImportCeiling": 521,
   "sharedTwins": {
     "pmis/apps/api/src/ask/plc-draft-ask.rules.ts": "pmis/packages/contracts/src/shared/plc-draft-ask.rules.ts",
@@ -184,7 +184,6 @@
     "pmis/apps/api/src/pmo-exports/pmo-exports.service.ts",
     "pmis/apps/api/src/pmo-features/pmo-features.service.ts",
     "pmis/apps/api/src/pmo-foundation/pmo-foundation.service.ts",
-    "pmis/apps/api/src/pmo-governance/pmo-governance.service.ts",
     "pmis/apps/api/src/pmo-integration/pmo-integration.service.ts",
     "pmis/apps/api/src/pmo-path/plc-creation22/persisted.ts",
     "pmis/apps/api/src/pmo-path/plc-foundation28/persisted.ts",
@@ -213,7 +212,6 @@
     "pmis/apps/api/src/relations/link-types.service.ts",
     "pmis/apps/api/src/reports/report-source-governance.service.ts",
     "pmis/apps/api/src/roles/roles.service.ts",
-    "pmis/apps/api/src/rollout-plan/rollout-plan.service.ts",
     "pmis/apps/api/src/scenario/scenario.service.ts",
     "pmis/apps/api/src/schedules/schedules.service.ts",
     "pmis/apps/api/src/search/search.service.ts",
@@ -294,7 +292,6 @@
     "pmis/apps/api/src/pmo-features/pmo-features.service.ts",
     "pmis/apps/api/src/pmo-features/pmo14.service.ts",
     "pmis/apps/api/src/pmo-foundation/pmo-foundation.service.ts",
-    "pmis/apps/api/src/pmo-governance/pmo-governance.service.ts",
     "pmis/apps/api/src/pmo-integration/pmo-integration.service.ts",
     "pmis/apps/api/src/pmo-path/plc-creation22/creation22.service.ts",
     "pmis/apps/api/src/pmo-path/plc-creation22/persisted.ts",

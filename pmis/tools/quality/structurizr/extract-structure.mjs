@@ -38,6 +38,14 @@ function countFilesContaining(root, files, needle) {
   return count;
 }
 
+function countFilesMatching(root, files, pattern) {
+  let count = 0;
+  for (const file of files) {
+    if (pattern.test(readFileSync(join(root, file), 'utf8'))) count += 1;
+  }
+  return count;
+}
+
 export function extract(root = repoRoot) {
   const files = listFiles(root);
   const under = (prefix) => files.filter((p) => p.startsWith(prefix));
@@ -76,12 +84,14 @@ export function extract(root = repoRoot) {
     settingsControllersOutsideSettings: apiSrc
       .filter((p) => p.endsWith('settings.controller.ts') && !p.includes('/settings/'))
       .sort(),
-    // Ratchet counts: measured on main fb0b58e99de8 (2026-12-15); only shrink.
+    // Ratchet counts: only shrink. fetchInPageFiles counts a direct fetch
+    // call only (word-boundary fetch(), the medium architecture gate's
+    // measure), never refetch() and friends.
     ratchet: {
       rawQueryFiles: countFilesContaining(root, tsApi, '$queryRaw'),
       rawExecuteFiles: countFilesContaining(root, tsApi, '$executeRaw'),
       dbServiceFiles: countFilesContaining(root, tsApi, 'DbService'),
-      fetchInPageFiles: countFilesContaining(root, tsPages, 'fetch('),
+      fetchInPageFiles: countFilesMatching(root, tsPages, /\bfetch\(/),
     },
   };
 }

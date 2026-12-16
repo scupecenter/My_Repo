@@ -1,6 +1,6 @@
 {
-  "baselineNote": "Structural counts and ratchet baselines re-measured 2026-12-16 on this carrier merged with main 8319e15cce27 (#3386 corrective work orders, migration 8102; the sales-readiness module that arrived with main 53d7c3e4a72b is declared in apiModules, api-folders.json and workspace.dsl); ratchets only shrink after this recording, never raise.",
-  "totalFiles": 7888,
+  "baselineNote": "Structural counts and ratchet baselines re-measured 2026-12-16 on this carrier merged with main dbd271d26c78 (the pmo-risk and pmo-predictive modules that arrived with main are declared in apiModules, api-folders.json and workspace.dsl); ratchets only shrink after this recording, never raise. The dbServiceFiles/rawQueryFiles ratchets shrank by converting pmo-risk, pmo-predictive, rollout-plan and pmo-governance to the platform DbDoorService (AS result door shape); fetchInPageFiles counts a direct fetch call (word-boundary fetch() only, never refetch()), re-measured 15.",
+  "totalFiles": 7939,
   "apiModules": [
     "acceptance",
     "access",
@@ -85,7 +85,9 @@
     "pmo-governance",
     "pmo-integration",
     "pmo-path",
+    "pmo-predictive",
     "pmo-reports",
+    "pmo-risk",
     "pmo-wbs",
     "pmo-wbs21",
     "pmo14",
@@ -124,18 +126,18 @@
     "wiki",
     "workflow"
   ],
-  "apiModuleCount": 121,
-  "apiControllers": 250,
-  "apiServices": 305,
-  "webPageFiles": 844,
-  "webApiClientFiles": 186,
+  "apiModuleCount": 123,
+  "apiControllers": 252,
+  "apiServices": 307,
+  "webPageFiles": 846,
+  "webApiClientFiles": 187,
   "connectMobileFiles": 25,
-  "docsFiles": 1787,
-  "prismaMigrations": 909,
-  "dbSqlFiles": 909,
+  "docsFiles": 1802,
+  "prismaMigrations": 914,
+  "dbSqlFiles": 914,
   "duplicateMigrationNumberGroups": 3,
-  "openapiPaths": 1773,
-  "openapiOperations": 2234,
+  "openapiPaths": 1803,
+  "openapiOperations": 2272,
   "settingsControllersOutsideSettings": [
     "pmis/apps/api/src/bi/bi-settings.controller.ts",
     "pmis/apps/api/src/connect-mobile/connect-mobile-settings.controller.ts",
@@ -148,9 +150,9 @@
     "pmis/apps/api/src/pmo-path/pmo-path-settings.controller.ts"
   ],
   "ratchet": {
-    "rawQueryFiles": 318,
+    "rawQueryFiles": 316,
     "rawExecuteFiles": 98,
-    "dbServiceFiles": 334,
-    "fetchInPageFiles": 57
+    "dbServiceFiles": 332,
+    "fetchInPageFiles": 15
   }
 }

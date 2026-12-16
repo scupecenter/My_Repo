@@ -28,6 +28,10 @@ import { Pmo14Service as Pmo14FeaturesService } from '../pmo-features/pmo14.serv
 import { SalesReadinessController } from '../sales-readiness/sales-readiness.controller';
 import { SalesReadinessService } from '../sales-readiness/sales-readiness.service';
 import { DbDoorService } from '../platform/db-door';
+import { PmoRiskAppetiteController, PmoRiskController, PmoRiskResponseController } from '../pmo-risk/pmo-risk.controller';
+import { PmoRiskService } from '../pmo-risk/pmo-risk.service';
+import { PmoPredictiveController } from '../pmo-predictive/pmo-predictive.controller';
+import { PmoPredictiveService } from '../pmo-predictive/pmo-predictive.service';
 import { PmoExportsController } from '../pmo-exports/pmo-exports.controller';
 import { PmoExportsService } from '../pmo-exports/pmo-exports.service';
 import { PmoExportKinds } from '../pmo-exports/pmo-export.kind'; // 0.15.10900
@@ -35,8 +39,8 @@ import { PmoExportKinds } from '../pmo-exports/pmo-export.kind'; // 0.15.10900
 /** The PMO area wiring as lists, spread into app.module.ts at the positions
  * the individual controllers/providers held, so app.module stays under its
  * import ceiling. Foundation (integration + foundation + settings), the
- * PMO bundles (path/PLC surfaces, governance, rollout, baseline, sales readiness, features)
- * and PMO exports each keep their original registration order. */
+ * PMO bundles (path/PLC surfaces, governance, rollout, baseline, sales readiness, features),
+ * PMO risk/predictive and PMO exports each keep their original registration order. */
 export const PMO_FOUNDATION_CONTROLLERS = [PmoIntegrationController, PmoSettingsController, PmoFoundationController];
 export const PMO_FOUNDATION_PROVIDERS = [PmoIntegrationService, PmoFoundationService];
 export const PMO_BUNDLE_CONTROLLERS = [
@@ -51,3 +55,7 @@ export const PMO_BUNDLE_PROVIDERS = [
 ];
 export const PMO_EXPORTS_CONTROLLERS = [PmoExportsController];
 export const PMO_EXPORTS_PROVIDERS = [PmoExportsService, PmoExportKinds];
+export const PMO_RISK_CONTROLLERS = [
+  PmoRiskController, PmoRiskResponseController, PmoRiskAppetiteController, PmoPredictiveController,
+];
+export const PMO_RISK_PROVIDERS = [PmoRiskService, PmoPredictiveService];

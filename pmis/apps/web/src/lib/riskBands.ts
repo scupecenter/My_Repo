@@ -36,6 +36,9 @@ export function riskBandOf(probability: unknown, impact: unknown, th: RiskThresh
   return riskBands(th).find((b) => s >= b.min && s <= b.max)?.band ?? null;
 }
 
+/** The bands under the catalogue default thresholds, for display helpers that read the API band of a score. */
+export const RISK_BANDS = riskBands();
+
 /** The tone classes of a band, the same as the dashboard matrix. */
 export const BAND_TONE: Record<RiskBand, string> = {
   low: 'bg-doneBg text-doneInk',

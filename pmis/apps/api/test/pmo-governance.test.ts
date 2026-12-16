@@ -4,7 +4,7 @@ import { PmoGovernanceService } from "../src/pmo-governance/pmo-governance.servi
 import { delegationDecision, irr, npv as npvFeatures, paybackPeriods as paybackPeriodsFeatures, redNarrativeErrors, withinTolerance } from '../src/pmo-features/pmo-governance.rules';
 
 describe("PMO governance wiring (11720)", () => {
-  const flows = [{ period: 0, amount: -100 }, { period: 1, amount: 60 }, { period: 2, amount: 60 }];
+  const flows = [{ period: 0, amount: -100 }, { period: 1, amount: 60 }, { period: 2, amount: 60;
   it("appraises ROI, NPV, IRR, payback and cost of delay from real cashflows", () => {
     expect(npv(flows, 10)).toBeCloseTo(4.13, 1);
     expect(irrPct(flows)).toBeGreaterThan(12);
@@ -42,7 +42,7 @@ describe("PMO governance wiring (11720)", () => {
   });
   it("keeps every section off by default behind the settings switch", async () => {
     const svc = new PmoGovernanceService(
-      { tx: { $queryRaw: async () => [{ j: { settings: { enabled: false }, version: 0 } }] } } as never,
+      { rawDoorResult: async () => { settings: { enabled: false }, version: 0 } } as never,
       { requireModuleView: async () => undefined, requireAdmin: async () => undefined } as never);
     const auth = { user: { id: "00000000-0000-4000-8000-000000000001" } } as never;
     await expect(svc.listBusinessCases(auth)).rejects.toMatchObject({ status: 404 });
@@ -51,7 +51,7 @@ describe("PMO governance wiring (11720)", () => {
 });
 
 describe('PMO governance (9922)', () => {
-  const flows = [{ period: 0, amount: -1000 }, { period: 1, amount: 400 }, { period: 2, amount: 400 }, { period: 3, amount: 400 }];
+  const flows = [{ period: 0, amount: -1000 }, { period: 1, amount: 400 }, { period: 2, amount: 400 }, { period: 3, amount: 400;
   it('computes NPV, IRR and payback', () => {
     expect(npvFeatures(flows, 0)).toBe(200);
     expect(npvFeatures(flows, 10)).toBeCloseTo(-5.26, 1);

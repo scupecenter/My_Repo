@@ -164,7 +164,7 @@ export abstract class DoorService {
  * The injectable database door: the one provider through which a service or
  * guard that only runs door statements reaches the database, instead of
  * injecting DbService itself (the C4 dbServiceFiles ratchet only shrinks;
- * sales-readiness is the first consumer). It owns no behaviour of its own:
+ * sales-readiness was the first consumer; pmo-risk, pmo-predictive, rollout-plan and pmo-governance follow). It owns no behaviour of its own:
  * every method is the shared door shape above, with the caller's SQL.
  */
 @Injectable()
@@ -182,6 +182,12 @@ export class DbDoorService extends DoorService {
   async rawDoorJ(sql: Prisma.Sql): Promise<unknown> {
     const rows = await this.db.tx.$queryRaw<{ j: unknown }[]>(sql);
     return rows[0]?.j ?? null;
+  }
+
+  /** The raw `AS result` shape in the request transaction, no error mapping (door errors surface as-is). */
+  async rawDoorResult<T>(sql: Prisma.Sql): Promise<T> {
+    const rows = await this.db.tx.$queryRaw<{ result: T }[]>(sql);
+    return rows[0]!.result;
   }
 
   /**
