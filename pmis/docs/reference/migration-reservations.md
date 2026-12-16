@@ -343,4 +343,7 @@ historical exceptions so the gate can run on any tree.
 | 9978 | rollout_contract_regprocedure_forward_fix | #805 (forward fix for the remaining to_regproc signature probes in historical 9799 and 9636; sorts after both in lexicographic order) |
 | 12231 | ai48_mobile_persisted | #2610 (renumbered from 12046 above main 12226; 12227 contract of 9799 and 12230 in #4024 skipped) |
 | 12232 | perf_ui_persisted | #2610 (renumbered from 12088) |
+| 12234 | ai_visual_inspection | #3811 (renumbered from 12232 on restack onto main a63efae46754; 12232 keeper is perf_ui_persisted in #2610 on main, 12231 keeper is ai48_mobile_persisted; originally renumbered from 12226) |
+| 9970 | ai_visual_late_binding | #3811 (late binding for 12234: ai_calls FK, feature check, registry rows, union shared functions) |
+| 9973 | pmo_no_self_approval_late_binding | #3811 (repair 12226 section 03: lexicographic order let 9674 overwrite the no-self-approval route, 9643 drop the viewer level, and the backstop triggers were never created) |
 | 9799 | rollout_one_plan | #3916 |

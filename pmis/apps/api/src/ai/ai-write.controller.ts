@@ -65,6 +65,18 @@ export class AiWriteController {
     return this.svc.qc(body);
   }
 
+  @Post("ai/write/meeting-mail/assess")
+  @HttpCode(200)
+  meetingMailAssess(@Body() body: unknown) {
+    return this.svc.meetingMailAssess(body);
+  }
+
+  @Post("ai/write/writing/assess")
+  @HttpCode(200)
+  writingAssess(@Body() body: unknown) {
+    return this.svc.writingAssess(body);
+  }
+
   @Post("ai/write/preview")
   @HttpCode(200)
   preview(@Auth() auth: AuthContext, @Body() body: unknown) {

@@ -25,6 +25,8 @@ export async function createApp(config: AppConfig, opts: { logger?: boolean } = 
   app.set('trust proxy', 'loopback');
   // The document-reading AI feature carries one image as base64 JSON (10 MB decoded, ~14 MB on the wire); that one path gets a bigger parser, everything else stays at 100kb. Registered first: body-parser skips a request a parser already read.
   app.use(`/${API_PREFIX}/ai/doc-reading`, json({ limit: '15mb' }));
+  // 12234 (ISDP-09): visual inspection carries up to 4 images as base64 JSON (10 MB each decoded); that path only.
+  app.use(`/${API_PREFIX}/ai/visual-inspection`, json({ limit: '56mb' }));
   // 4296 + FT-14 (4263): rawBody (above) keeps the exact bytes next to the parsed body, so the HMAC-signed
   // integration webhooks (inbound sync, e-sign callback, GitHub, team/channel chat) verify over the bytes the provider sent.
   // Nest 12 owns the parser's verify hook when rawBody is on, so useBodyParser no longer accepts one.
