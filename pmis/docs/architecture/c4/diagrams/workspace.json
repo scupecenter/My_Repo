@@ -1,6 +1,6 @@
 {
   "configuration" : { },
-  "description" : "C4 model extracted statically from main 275133388a55c54944156fc66691a3a390e511a3 merged into the quality-tools carrier (2026-12-16); approved for continuous checking. Known problems C4-20261215-01..22 are tracked in the Master; this model describes the actual structure, not the target. Inventory re-measured 2026-12-16 merged with main d607851e9413 (#3811 merged): 8062 files; ratchet/OWASP/lcov carrier (#4048) adds 3 quality-tool files: 8065 files; container/component counts below are the main d607851e9413 counts.",
+  "description" : "C4 model extracted statically from main 275133388a55c54944156fc66691a3a390e511a3 merged into the quality-tools carrier (2026-12-16); approved for continuous checking. Known problems C4-20261215-01..22 are tracked in the Master; this model describes the actual structure, not the target. Inventory re-measured 2026-12-16 on the saved-view pills carrier: 8022 files; merged with main fb6947cf8a97 (#4047 automation six-channel proof): 8040 files; unioned 2026-12-16 with main d607851e9413 (#3811 AI semantic index and visual inspection): 8072 files; ratchet/OWASP/lcov carrier (#4048) restacked 2026-12-16 on main 4b10d240e740 (#805 saved-view pills merged) adds 3 quality-tool files: 8075 files; all container/component counts below unchanged.",
   "documentation" : { },
   "id" : 0,
   "model" : {
@@ -569,7 +569,7 @@
         "tags" : "Element,Container",
         "technology" : "NestJS"
       }, {
-        "description" : "PostgreSQL 16, RLS, definer functions, audit; 231 Prisma models, 35 enums; 929 migrations + 928 numbered db/sql mirrors",
+        "description" : "PostgreSQL 16, RLS, definer functions, audit; 231 Prisma models, 35 enums; 932 migrations + 931 numbered db/sql mirrors",
         "documentation" : { },
         "id" : "37",
         "name" : "Database",
