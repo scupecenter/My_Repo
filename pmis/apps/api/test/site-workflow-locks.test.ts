@@ -201,10 +201,10 @@ describe('who switches the locks', () => {
     expect([403, 404]).toContain(both.status);
     expect(await locksOf(site.id)).toBe(false);
 
-    // the superuser of the test is the migration role; the API role (pmis_app) has no right on the column
-    const app_ = await q<{ ok: boolean }>(db, `SELECT has_column_privilege('pmis_app', 'sites', 'workflow_locks', 'UPDATE') AS ok`);
+    // the superuser of the test is the migration role; the API role (sham_app) has no right on the column
+    const app_ = await q<{ ok: boolean }>(db, `SELECT has_column_privilege('sham_app', 'sites', 'workflow_locks', 'UPDATE') AS ok`);
     expect(app_[0]!.ok).toBe(false);
-    const flag = await q<{ ok: boolean }>(db, `SELECT has_column_privilege('pmis_app', 'task_instances', 'lock_bypassed', 'UPDATE') AS ok`);
+    const flag = await q<{ ok: boolean }>(db, `SELECT has_column_privilege('sham_app', 'task_instances', 'lock_bypassed', 'UPDATE') AS ok`);
     expect(flag[0]!.ok).toBe(false);
   });
 

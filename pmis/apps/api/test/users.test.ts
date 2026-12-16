@@ -257,8 +257,19 @@ describe('GET /users and GET /users/{id}', () => {
     expect(all.body.items[0]).toMatchObject({ local_sign_in: true, must_change_password: false });
     expect(all.body.items[0]).not.toHaveProperty('password_hash');
 
-    const byEmp = await api.call('get', `/users?q=${made[1]!.employeeId}`);
-    expect(byEmp.body.items.map((u: { id: string }) => u.id)).toContain(made[1]!.id);
+    // Search by employee ID is a substring search across name/e-mail/employee ID/phone, and test
+    // employee IDs are short random numbers: other users can match the same digits and push the
+    // made user past the first page (default limit 50, ordered by name). Page through every
+    // result instead of assuming the first page holds it.
+    const byEmpIds: string[] = [];
+    let empCursor: string | null = null;
+    do {
+      const byEmp = await api.call('get', `/users?q=${made[1]!.employeeId}&limit=200${empCursor ? `&cursor=${encodeURIComponent(empCursor)}` : ''}`);
+      expect(byEmp.status).toBe(200);
+      byEmpIds.push(...byEmp.body.items.map((u: { id: string }) => u.id));
+      empCursor = byEmp.body.page.next_cursor;
+    } while (empCursor);
+    expect(byEmpIds).toContain(made[1]!.id);
     const pending = await api.call('get', `/users?q=${tag}&status=pending_assignment`);
     expect(pending.body.page.total).toBe(2);
     expect((await api.call('get', '/users?status=bogus')).status).toBe(422);
@@ -363,7 +374,7 @@ describe('PATCH /users/{id} (status)', () => {
     const other = await makeUser(db, { assigned: true });
     const otherDetail = (await api.call('get', `/users/${other.id}`)).body as { employee_id: string | null };
     // 9000-9999 is never given by makeUser (1000-8999), so a parallel test file cannot hold the same number; the loop also checks the table.
-    let free = '';
+    let free: string;
     do free = String(9000 + Math.floor(Math.random() * 1000));
     while ((await db.query('SELECT 1 FROM users WHERE employee_id = $1', [free])).rowCount);
     const emp = await api.call('patch', `/users/${target.id}`, { employee_id: free, display_name: 'Renamed Person', reason: 'fix typo' }, { 'If-Match': etag });
@@ -430,7 +441,7 @@ describe('the last System Admin', () => {
   });
 });
 
-describe('what pmis_app may do in the database', () => {
+describe('what sham_app may do in the database', () => {
   it('cannot read local_credentials or write users; the API still works', async () => {
     const { Client } = await import('pg');
     const c = new Client({ connectionString: process.env.TEST_DATABASE_URL });
