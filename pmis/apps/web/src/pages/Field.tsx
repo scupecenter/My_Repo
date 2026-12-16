@@ -201,11 +201,6 @@ export function Field() {
     toast(t('field.queued'));
     if (online) void sync();
   }
-  /** A filled form (0.15.1496): queued like a photo, with the site, the answers and the signature; each form is its own group so one refusal never blocks another. */
-  async function addForm(d: FormDraft): Promise<boolean> {
-    if (!store || !siteId) return false;
-    const code = sites.find((s) => s.id === siteId)?.code ?? '';
-    const r = await enqueue(store, { kind: 'form_submit', snagId: `form:${newActionId()}`, snagLabel: `${d.formLabel} ${code}`.trim(), siteId, formCode: d.formCode, answers: d.answers, signature: d.signature, signerName: d.signerName, photos: d.photos, capturedAt: new Date().toISOString() }, cfg);
   /** Queue one offline action: refusal toast, queued toast, reload, and sync when online. */
   async function queueAction(action: Parameters<typeof enqueue>[1]): Promise<boolean> {
     if (!store) return false;
@@ -220,7 +215,7 @@ export function Field() {
   async function addForm(d: FormDraft): Promise<boolean> {
     if (!store || !siteId) return false;
     const code = sites.find((s) => s.id === siteId)?.code ?? '';
-    return queueAction({ kind: 'form_submit', snagId: `form:${newActionId()}`, snagLabel: `${d.formLabel} ${code}`.trim(), siteId, formCode: d.formCode, answers: d.answers, signature: d.signature, signerName: d.signerName, capturedAt: new Date().toISOString() });
+    return queueAction({ kind: 'form_submit', snagId: `form:${newActionId()}`, snagLabel: `${d.formLabel} ${code}`.trim(), siteId, formCode: d.formCode, answers: d.answers, signature: d.signature, signerName: d.signerName, photos: d.photos, capturedAt: new Date().toISOString() });
   }
   /** A register entry (0.15.1502): a new record or a change of one, queued with the data and (for a change) the version it was read at. Each record is its own group. */
   async function addEntry(d: EntryDraft): Promise<boolean> {

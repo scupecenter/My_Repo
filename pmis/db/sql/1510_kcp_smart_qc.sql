@@ -166,7 +166,7 @@ BEGIN
               OR ((fl -> 'qc' ->> 'on_fail') IN ('ncr', 'snag_ncr') AND (
                     coalesce(fl -> 'qc' ->> 'ncr_stage', '') NOT IN ('CW QC', 'TE QC', 'CW PAC', 'CW FAC', 'TE PAC', 'TE FAC')
                     OR jsonb_typeof(fl -> 'qc' -> 'ncr_target_days') <> 'number'
-                    OR coalesce(fl -> 'qc' ->> 'ncr_target_days', '') !~ '^([0-9]|[1-9][0-9]|[12][0-9][0-9]|3[0-5][0-9]|36[0-5])$')))
+                    OR coalesce(fl -> 'qc' ->> 'ncr_target_days', '') !~ '^([0-9]|[1-9][0-9]|[12][0-9][0-9]|3[0-5][0-9]|36[0-5])$'))))
          OR ((fl ->> 'type') = 'choice' AND (jsonb_array_length(fl -> 'options') NOT BETWEEN 2 AND 20
               OR EXISTS (SELECT 1 FROM jsonb_array_elements(fl -> 'options') o WHERE jsonb_typeof(o) <> 'string' OR char_length(btrim(o #>> '{}')) NOT BETWEEN 1 AND 60)))
          OR ((fl ->> 'type') <> 'choice' AND jsonb_array_length(fl -> 'options') <> 0) THEN
