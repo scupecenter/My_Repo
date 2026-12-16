@@ -1,0 +1,8 @@
+# Regulatory approvals as gates (GR-9, migration 5062)
+
+Adds the permit types Frequency License, Aviation Height Clearance and Environmental Permit and links RF & Design to the permit records. The permit register already tracks status and expiry.
+
+Rollout: Applies to: Permits & HSE (new types, usable like every permit type) and RF & Design (three link fields, declared links with same-site check, enforce off). The old text fields frequency_license_ref and hld_ref are kept. NOT applied here, named follow-up: making each approval a condition of a phase gate. Gate conditions live in the workflow rules (phase_gate_rules.conditions) and change the workflow definition; the follow-up needs the choice of which gate each type blocks (default proposal: the gate before On-Air) and goes through the Settings gate editor, not a code change.
+
+## Approvals as phase-gate conditions (follow-up, approved)
+Every regulatory approval can be a condition of a phase gate. It is OFF by default: no gate carries one until an admin adds it. To turn it on for a gate, open Settings > Workflow, edit the gate and add a condition of type "permit" with the permit type as reference (Frequency License, Aviation Height Clearance, Environmental Permit; they are always offered in the list). The existing rule applies: the site needs a permit of that type that is approved and valid on the gate date, or marked not applicable when "accept N/A" is on. Each gate is set on its own; nothing changes for a gate you do not edit. No new table or setting: this uses the gate conditions that already exist, so the change shows in the workflow version history.
