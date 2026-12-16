@@ -13,7 +13,7 @@ import { parse } from '../common/zod';
 import { mapDbError } from '../common/db-errors';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
-import { applyContext, jobContext, UA_MAX } from '../logs/context';
+import { applyContext, jobContext, UA_MAX } from '../common/context';
 import { checkDiscovery, fetchDiscovery, newNonce, newPkce, newState, verifyIdToken } from './oidc';
 import type { OidcDiscovery } from './oidc';
 import { ldapAuthenticate, ldapBindTest } from './ldap';
@@ -21,7 +21,7 @@ import { buildAuthnRedirectUrl, buildSpMetadata, mapSamlGroups, newSamlRequestId
 import type { SamlGroupMapping } from './saml';
 import { X509Certificate } from 'node:crypto';
 import { lookup } from 'node:dns/promises';
-import { loginLimits } from '../ops/ops-limits';
+import { loginLimits } from '../common/ops-limits';
 
 type Json = Record<string, unknown>;
 

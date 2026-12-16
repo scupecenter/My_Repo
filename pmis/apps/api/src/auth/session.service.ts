@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { limit } from '../ops/ops-limits';
+import { limit } from '../common/ops-limits';
 import { Prisma } from '../generated/prisma/client';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { isIP } from 'node:net';
