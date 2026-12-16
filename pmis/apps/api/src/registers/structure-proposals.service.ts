@@ -109,10 +109,6 @@ export class StructureProposalsService {
     if (!tpl) return this.reject(auth, requestId, 'tpl_missing', 'This file is not a Workspace template: the hidden _tpl sheet is missing. Download the template from the system.', ctx);
     const kv = new Map<string, string>();
     tpl.eachRow((row) => { const k = String(row.getCell(1).value ?? '').trim(); if (k) kv.set(k, String(row.getCell(2).value ?? '').trim()); });
-    const identity = verifyTemplateIdentity(kv, wb.worksheets.map((w) => w.name));
-    if (identity.status === 'invalid' || identity.status === 'missing') {
-      return this.reject(auth, requestId, 'identity_signature_invalid', identity.detail, { ...ctx, identity_status: identity.status });
-    }
     const registerKey = kv.get('register_key') ?? '';
     const templateId = kv.get('template_id') ?? '';
     const version = /^[0-9]{1,6}$/.test(kv.get('version') ?? '') ? Number(kv.get('version')) : null;
@@ -127,6 +123,10 @@ export class StructureProposalsService {
     } catch (e) {
       if (e instanceof StructureSheetError) return this.reject(auth, requestId, e.code, e.message, { ...ctx, template_id: templateId });
       throw e;
+    }
+    const identity = verifyTemplateIdentity(kv, wb.worksheets.map((w) => w.name));
+    if (identity.status === 'invalid' || identity.status === 'missing') {
+      return this.reject(auth, requestId, 'identity_signature_invalid', identity.detail, { ...ctx, identity_status: identity.status });
     }
     return this.door(Prisma.sql`SELECT admin_structure_proposal_create(${registerKey}::text, ${JSON.stringify(rows)}::jsonb, ${body.reason}::text, 'excel'::text, ${version}::integer) AS r`);
   }

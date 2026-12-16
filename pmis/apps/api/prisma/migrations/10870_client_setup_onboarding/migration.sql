@@ -566,15 +566,15 @@ BEGIN
       IF region IS NULL THEN RAISE EXCEPTION 'unknown region'; END IF;
       SELECT id INTO wf FROM public.workflow_definitions WHERE status = 'published' ORDER BY version DESC LIMIT 1;
       IF wf IS NULL THEN RAISE EXCEPTION 'no published workflow version'; END IF;
-      INSERT INTO public.sites (site_code, name, name_ar, region_id, workflow_version_id, address, latitude, longitude, site_type, project_phase, is_active)
+      INSERT INTO public.sites (site_code, name, name_ar, region_id, workflow_version_id, address, latitude, longitude, site_type, project_phase, is_active, updated_at)
       VALUES (m ->> 'site_code', m ->> 'name', m ->> 'name_ar', region, wf, m ->> 'address',
               (m ->> 'latitude')::numeric, (m ->> 'longitude')::numeric, m ->> 'site_type', m ->> 'project_phase',
-              coalesce(public.client_setup_bool(m ->> 'is_active'), true))
+              coalesce(public.client_setup_bool(m ->> 'is_active'), true), clock_timestamp())
       RETURNING id INTO tid;
     ELSIF p_entity = 'users' THEN
-      INSERT INTO public.users (email, display_name, phone, locale, employee_id, status)
+      INSERT INTO public.users (email, display_name, phone, locale, employee_id, status, updated_at)
       VALUES (lower(m ->> 'email'), m ->> 'display_name', m ->> 'phone', lower(coalesce(m ->> 'locale', 'en')),
-              m ->> 'employee_id', 'pending_assignment')
+              m ->> 'employee_id', 'pending_assignment', clock_timestamp())
       RETURNING id INTO tid;
     ELSIF p_entity = 'companies' THEN
       INSERT INTO public.external_parties (name, type, company_type, contract_ref, contract_start, contract_end, is_active)
@@ -583,11 +583,11 @@ BEGIN
               coalesce(public.client_setup_bool(m ->> 'is_active'), true))
       RETURNING id INTO tid;
     ELSIF p_entity = 'document_types' THEN
-      INSERT INTO public.document_types (code, name_en, name_ar, kind, is_mandatory, has_expiry, is_active)
+      INSERT INTO public.document_types (code, name_en, name_ar, kind, is_mandatory, has_expiry, is_active, updated_at)
       VALUES (m ->> 'code', m ->> 'name_en', m ->> 'name_ar', coalesce(m ->> 'kind', 'scanned_document')::public."DocKind",
               coalesce(public.client_setup_bool(m ->> 'is_mandatory'), true),
               coalesce(public.client_setup_bool(m ->> 'has_expiry'), false),
-              coalesce(public.client_setup_bool(m ->> 'is_active'), true))
+              coalesce(public.client_setup_bool(m ->> 'is_active'), true), clock_timestamp())
       RETURNING id INTO tid;
     END IF;
     UPDATE public.client_import_rows SET status = 'applied', target_id = tid WHERE id = p_row.id;

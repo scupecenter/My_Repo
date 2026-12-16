@@ -1843,7 +1843,9 @@ export function readExcelWorkbook(buf: Buffer, options: ExcelReadOptions = {}): 
             // eslint-disable-next-line no-control-regex
             value = value.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '');
           }
-          if (!hasFormula && value.trim() === '') value = null;
+          // An exact empty string is a written value (the _tpl identity carries empty fields);
+          // only a whitespace-only cell reads as blank.
+          if (!hasFormula && value !== '' && value.trim() === '') value = null;
         }
         // A styled-but-empty cell (an unlocked template cell) is kept: it carries the row count and
         // the lock state a reopened template must preserve.
@@ -2376,7 +2378,7 @@ export class ExcelWorksheetModel {
   headerFooter: ExcelModelHeaderFooter = {};
   properties: { tabColor?: ExcelModelColor; outlineSummaryBelow?: boolean } = {};
   autoFilter: string | { from: string | { row: number; column: number }; to: string | { row: number; column: number } } | undefined;
-  readonly dataValidations: { add: (range: string, v: ExcelModelDataValidation) => void; model: { range: string; validation: ExcelModelDataValidation }[] };
+  readonly dataValidations: { add: (range: string, v: ExcelModelDataValidation) => void; model: Record<string, ExcelModelDataValidation> };
   private rows = new Map<number, ExcelRowModel>();
   private cols = new Map<number, ExcelColumnModel>();
   private merges: string[] = [];
@@ -2392,10 +2394,10 @@ export class ExcelWorksheetModel {
     if (options.pageSetup) this.pageSetup = { ...options.pageSetup };
     if (options.headerFooter) this.headerFooter = { ...options.headerFooter };
     if (options.state) this.state = options.state;
-    const model: { range: string; validation: ExcelModelDataValidation }[] = [];
+    const model: Record<string, ExcelModelDataValidation> = {};
     this.dataValidations = {
       model,
-      add: (range: string, v: ExcelModelDataValidation) => { model.push({ range, validation: v }); },
+      add: (range: string, v: ExcelModelDataValidation) => { model[range] = v; },
     };
   }
 
@@ -2651,7 +2653,7 @@ export class ExcelWorksheetModel {
       return base;
     };
     const out: ExcelValidation[] = [];
-    for (const { range, validation } of this.dataValidations.model) {
+    for (const [range, validation] of Object.entries(this.dataValidations.model)) {
       const v = convert(range, validation);
       if (v) out.push(v);
     }

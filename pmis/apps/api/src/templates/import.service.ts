@@ -206,12 +206,9 @@ export class ImportService extends DoorService {
       const k = this.text(row.getCell(1));
       if (k) kv.set(k, this.text(row.getCell(2)) ?? '');
     });
-    // Item 4: verify the signed identity (template/project scope/source/version/sheet set) first.
-    const identity = verifyTemplateIdentity(kv, wb.worksheets.map((w) => w.name));
-    if (identity.status === 'invalid' || identity.status === 'missing') {
-      return this.reject(auth, requestId, 'identity_signature_invalid', identity.detail, { ...ctx, identity_status: identity.status, identity_key_id: identity.key_id ?? null });
-    }
-    Object.assign(ctx, { identity_status: identity.status });
+    // Item 4: the signed identity is verified below, after the specific refusals (old or renamed
+    // template, wrong template, changed header) so each file keeps its exact reason, and always
+    // before a single row is staged.
     const templateId = kv.get('template_id') ?? '';
     const versionText = kv.get('version') ?? '';
     if (!/^TPL-[A-Z0-9_-]{2,40}$/.test(templateId) || !/^[0-9]{1,6}$/.test(versionText)) {
@@ -274,6 +271,8 @@ export class ImportService extends DoorService {
       return this.reject(auth, requestId, 'checksum_mismatch', 'The header row of the file was changed. Use the template as it was issued, without adding, moving or renaming columns.', ctx);
     }
 
+    await this.verifyIdentity(auth, requestId, ctx, kv, wb);
+
     // 5. the rows (values only; a formula is refused)
     const max = importMaxRows();
     const rows: (ParsedRow | ParsedStreamRow)[] = [];
@@ -303,6 +302,15 @@ export class ImportService extends DoorService {
     const payload = JSON.stringify(rows);
     const id = await this.stage(auth, requestId, ctx, templateId, version, issued.header_checksum, file.originalname, String(ctx.sha256), body.task_id ?? null, payload, body.mode ?? 'submit', body.historical_load_reason ?? null);
     return this.getBatch(auth, id);
+  }
+
+  /** Item 4: verify the signed identity (template/project scope/source/version/sheet set). */
+  private async verifyIdentity(auth: AuthContext, requestId: string | undefined, ctx: Record<string, unknown>, kv: Map<string, string>, wb: ExcelWorkbook): Promise<void> {
+    const identity = verifyTemplateIdentity(kv, wb.worksheets.map((w) => w.name));
+    if (identity.status === 'invalid' || identity.status === 'missing') {
+      await this.reject(auth, requestId, 'identity_signature_invalid', identity.detail, { ...ctx, identity_status: identity.status, identity_key_id: identity.key_id ?? null });
+    }
+    Object.assign(ctx, { identity_status: identity.status });
   }
 
   /** Q462: marking a batch is for a System Admin (never a delegate) with a fresh step-up; the database checks both again at the write. */
@@ -486,6 +494,7 @@ export class ImportService extends DoorService {
       }
       if (rows.length > 0) staged.push({ sheet: ws.name, header_checksum: sha256Hex(part.columns.map((c) => c.header).join(unitSeparator)), rows });
     }
+    await this.verifyIdentity(auth, requestId, ctx, kv, wb);
     if (staged.length === 0) throw this.problems.validation([{ path: '/file', code: 'empty', message: 'The file has no data rows.' }]);
 
     // 0083: a Master file with more data rows (all its sheets) than imports.async_rows is staged in the background, one part per transaction

@@ -78,6 +78,22 @@ BEGIN
   END IF;
 END $$;
 
+
+-- The deleted tables also need their place in the delete order of data_reset_core() (children
+-- before parents), or a real reset refuses them as tables without a place.
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_core(boolean,text,jsonb,uuid,uuid,text[],uuid[])'::regprocedure);
+  IF position('''client_import_rows''' IN def) = 0 THEN
+    IF position('''team_scope_checks'', ''comment_mentions'', ' IN def) = 0
+      THEN RAISE EXCEPTION 'data_reset_core: the cascaded anchor was not found'; END IF;
+    def := replace(def, '''team_scope_checks'', ''comment_mentions'', ',
+      '''team_scope_checks'', ''comment_mentions'', ''client_import_rows'', ''client_import_runs'', ');
+    EXECUTE def;
+  END IF;
+END $$;
+
 DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
