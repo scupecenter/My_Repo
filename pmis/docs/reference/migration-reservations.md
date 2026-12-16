@@ -69,6 +69,7 @@ migrations are documented exceptions below, not renames.
 | 9628 | benefits_realization | #3864 (keeper) |
 | 9629 | pmo_type_settings | #3865 |
 | 9630 | pmo_export_settings | #3866 (keeper) |
+| 9635 | google_maps_settings | #3900 |
 | 9636 | pmo_contract_lifecycle | #3867 |
 | 9639 | settings_registry | #3907 |
 | 9640 | settings_engine | #3907 |
@@ -340,4 +341,5 @@ historical exceptions so the gate can run on any tree.
 | 12230 | system_footer | #4024 |
 | 12231 | ai48_mobile_persisted | #2610 (renumbered from 12046 above main 12226; 12227 contract of 9799 and 12230 in #4024 skipped) |
 | 12232 | perf_ui_persisted | #2610 (renumbered from 12088) |
+| 12308 | gis_network_layer | #3900 |
 | 9799 | rollout_one_plan | #3916 |

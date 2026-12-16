@@ -151,7 +151,7 @@ export class MapsGoogleService {
 
   /** One GET to a fixed Google host: https only, no redirects, a timeout, the key never in a log or an error text. */
   private async googleGet(url: string): Promise<{ status: number; json: Record<string, unknown> } | { error: string }> {
-    let host = "";
+    let host: string;
     try {
       host = new URL(url).hostname;
     } catch {
