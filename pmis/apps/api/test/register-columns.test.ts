@@ -444,6 +444,23 @@ describe('prefill from the latest record of the site (0776, B3)', () => {
     const r = await rec({ pr_no: `GP-${Date.now()}`, request_date: '2026-01-05' });
     expect((r.data as Record<string, unknown>).c_pfl_text).toBeUndefined();
   });
+  it('seeds the reference-like columns on and nothing else; the door still overrides a seeded column (9624, C3-09)', async () => {
+    // the seeded set is exactly the reference-like types: no other type is flagged anywhere
+    const bad = await q<{ code: string }>(db, `SELECT register_key || '.' || code AS code FROM register_fields WHERE prefill_from_last AND field_type NOT IN ('external_team', 'list', 'list_code', 'multi_site', 'warehouse_item')`);
+    expect(bad).toEqual([]);
+    // seeded on: a team column (0776), a list column, a multi-value list column and a linked-sites column
+    const on = await q<{ ok: boolean }>(db, `SELECT prefill_from_last AS ok FROM register_fields WHERE (register_key, code) IN (('procurement', 'team_id'), ('contractors', 'company_type'), ('contract_boq', 'package'), ('meetings', 'linked_site_ids'))`);
+    expect(on.map((r) => r.ok)).toEqual([true, true, true, true]);
+    // seeded off: a file, a child list, a multi-user and a user column stay off
+    const off = await q<{ ok: boolean }>(db, `SELECT prefill_from_last AS ok FROM register_fields WHERE (register_key, code) IN (('meetings', 'minutes_file'), ('meetings', 'action_items_list'), ('meetings', 'attendee_users'), ('meetings', 'organiser'))`);
+    expect(off.map((r) => r.ok)).toEqual([false, false, false, false]);
+    // the door still overrides a seeded column: an admin switches it off and back on
+    const door = (enabled: boolean) => admin.api.call('put', '/registers/contractors/fields/company_type/prefill-from-last', { enabled, reason: REASON });
+    expect((await door(false)).status, 'door off').toBe(200);
+    expect((await q<{ ok: boolean }>(db, `SELECT prefill_from_last AS ok FROM register_fields WHERE register_key = 'contractors' AND code = 'company_type'`))[0]?.ok).toBe(false);
+    expect((await door(true)).status, 'door on').toBe(200);
+    expect((await q<{ ok: boolean }>(db, `SELECT prefill_from_last AS ok FROM register_fields WHERE register_key = 'contractors' AND code = 'company_type'`))[0]?.ok).toBe(true);
+  });
 });
 
 describe('warn about a duplicate number per column (8005, C3-19)', () => {
@@ -686,3 +703,4 @@ describe('structure by template (0560): the Structure sheet, the proposal, the r
     expect(bad.body.code).toBe('template_rejected');
   });
 });
+

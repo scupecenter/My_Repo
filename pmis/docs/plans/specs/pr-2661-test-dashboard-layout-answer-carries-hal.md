@@ -17,3 +17,6 @@ API:
 Web:
 ## Tests
 ## Docs
+
+## Wave5 audit note (2026-12-16)
+The dash card widths migration already landed on main as 1290_dash_card_widths, identical to this carrier's 9594 except the header number. The duplicate 9594 files were dropped at restack; this carrier now carries docs only.
