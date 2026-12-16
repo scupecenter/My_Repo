@@ -4,10 +4,10 @@ import { unzipSync } from 'fflate';
  * Content-type check by magic bytes (ADR 0008, owner rule "security"). The name the user typed and the content type the browser sent are never
  * trusted: the type is decided from the bytes, and the stored extension comes from that decision.
  */
-export type RejectReason = 'empty' | 'executable' | 'archive' | 'macro' | 'script' | 'html' | 'unknown_type' | 'format_not_allowed' | 'too_many_files';
+type RejectReason = 'empty' | 'executable' | 'archive' | 'macro' | 'script' | 'html' | 'unknown_type' | 'format_not_allowed' | 'too_many_files';
 
 export interface Sniffed {
-  /** Canonical lower-case extension: pdf, jpg, png, heic, gif, webp, tiff, xlsx, docx, pptx, eml, msg, svg, webm, mp4, mov. */
+  /** Canonical lower-case extension: pdf, jpg, png, heic, gif, webp, tiff, xlsx, docx, pptx, eml, msg, svg, txt, webm, mp4, mov. */
   ext: string;
   mime: string;
   image: boolean;
@@ -30,6 +30,7 @@ const MIME: Record<string, string> = {
   eml: 'message/rfc822',
   msg: 'application/vnd.ms-outlook',
   svg: 'image/svg+xml',
+  txt: 'text/plain',
   webm: 'video/webm',
   mp4: 'video/mp4',
   mov: 'video/quicktime',
@@ -57,11 +58,11 @@ const NAMED_ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quo
 /** XML parsers decode character references in attribute values, so `&#106;avascript:` is a javascript: URL to the
  *  browser while a plain text scan sees no scheme. Decode (repeatedly, for nested encodings) before scanning, and
  *  also scan with tab/newline removed, which URL parsing strips inside a scheme. */
-export function decodeEntities(text: string): string {
+function decodeEntities(text: string): string {
   let out = text;
   for (let round = 0; round < 3; round++) {
     const next = out.replace(/&#(x[0-9a-f]+|\d+);?/gi, (_m, body: string) => {
-      const code = body[0]!.toLowerCase() === 'x' ? parseInt(body.slice(1), 16) : parseInt(body, 10); // the regex body is x.. or one digit minimum, so [0] always exists
+      const code = body[0]!.toLowerCase() === 'x' ? Number.parseInt(body.slice(1), 16) : Number.parseInt(body, 10); // the regex body is x.. or one digit minimum, so [0] always exists
       return Number.isFinite(code) && code >= 0 && code <= 0x10ffff ? String.fromCodePoint(code) : _m;
     }).replace(/&([a-z]+);/gi, (m, name: string) => NAMED_ENTITIES[name.toLowerCase()] ?? m);
     if (next === out) break;
@@ -93,9 +94,24 @@ function sniffZip(data: Buffer): SniffResult {
   return no('archive', 'Archives are not accepted.');
 }
 
+/** Whole-file UTF-8 validation with a fatal decoder: malformed or overlong sequences are not text (byte scanning is not enough). */
+function isValidUtf8(data: Buffer): boolean {
+  const dec = new TextDecoder('utf-8', { fatal: true });
+  try {
+    for (let off = 0; off < data.length; off += 1048576) {
+      dec.decode(data.subarray(off, Math.min(off + 1048576, data.length)), { stream: true });
+    }
+    dec.decode();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function sniffText(data: Buffer): SniffResult {
   const head = data.subarray(0, 64 * 1024);
   if (head.includes(0)) return no('unknown_type', 'The file type is not recognised.');
+  if (!isValidUtf8(data)) return no('unknown_type', 'The file type is not recognised.');
   const text = head.toString('utf8');
   const trimmed = (text.charCodeAt(0) === 0xfeff ? text.slice(1) : text).trimStart();
   const lower = trimmed.slice(0, 2000).toLowerCase();
@@ -109,7 +125,9 @@ function sniffText(data: Buffer): SniffResult {
   }
   const headerLines = trimmed.split(/\r?\n/).slice(0, 40).filter((l) => /^(received|from|to|cc|bcc|subject|date|message-id|mime-version|return-path|delivered-to|content-type|x-[\w-]+|reply-to|in-reply-to|references):/i.test(l));
   if (headerLines.length >= 2 && /^(received|from|to|subject|date|message-id|mime-version|return-path|delivered-to|x-[\w-]+):/i.test(trimmed)) return ok('eml');
-  return no('unknown_type', 'The file type is not recognised.');
+  // NUL-free valid UTF-8 that is not svg, html or eml is plain text (txt; csv content lands here too). Served as an
+  // attachment with nosniff, so it has no execution path.
+  return ok('txt');
 }
 
 export function sniff(data: Buffer, fileName = ''): SniffResult {
