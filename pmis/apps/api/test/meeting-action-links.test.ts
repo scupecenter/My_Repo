@@ -16,8 +16,10 @@ beforeAll(async () => {
   db = await superDb();
   await db.query(`SELECT set_config('app.region_ids', '*', false)`);
   const site = await makeSite(db, 5);
-  issueId = (await db.query(`INSERT INTO issues (site_id, region_id, title, raised_date) VALUES ($1, 5, 'F3 issue', current_date) RETURNING id`, [site.id])).rows[0].id;
-  riskId = (await db.query(`INSERT INTO risks (risk_code, statement, probability, impact, region_id) VALUES ($1, 'F3 risk', 2, 2, 5) RETURNING id`, [`F3-${randomUUID().slice(0, 6)}`])).rows[0].id;
+  issueId = randomUUID();
+  await db.query(`INSERT INTO register_records (entity_id, version_no, is_current, register_key, site_id, region_id, state, data) VALUES ($1, 1, true, 'issues', $2, 5, 'approved', '{"pending_issue":"F3 issue","raised_date":"2026-12-03"}')`, [issueId, site.id]);
+  riskId = randomUUID();
+  await db.query(`INSERT INTO register_records (entity_id, version_no, is_current, register_key, is_global, state, data) VALUES ($1, 1, true, 'risks', true, 'approved', $2)`, [riskId, JSON.stringify({ risk_id: `F3-${randomUUID().slice(0, 6)}`, risk_statement: 'F3 risk', probability: '2', impact: '2' })]);
 });
 afterAll(async () => { await db.end(); });
 
