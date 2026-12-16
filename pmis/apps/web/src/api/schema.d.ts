@@ -12251,7 +12251,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/settings/marketplace/releases/{id}
+    "/settings/marketplace/releases/{id}/rescan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Re-scan the stored package bytes and record the new verdict (System Admin, reason, audited) */
+        post: operations["rescanMarketplaceRelease"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/marketplace/releases": {
         parameters: {
             query?: never;
