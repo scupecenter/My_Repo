@@ -384,7 +384,7 @@ export function appModuleFor(config: AppConfig) {
   @Module({
     controllers: [
       PoReceiptCheckController, // 0.15.1484 (own line: /warehouse/po-receipt-check-settings and /settings/warehouse-po-receipt-check)
-      SiteSignController, // 0.15.12226 ISDP-04 (own line: /warehouse/site-sign and /settings/warehouse-site-sign)
+      SiteSignController, // 0.15.12231 ISDP-04 (own line: /warehouse/site-sign and /settings/warehouse-site-sign)
       ...BI_CONTROLLERS,
       CustomWidgetsController, // 0.15.594 (own line)
       MailboxController, // 2200 (0.15.75, M5): the Mail section (own line)

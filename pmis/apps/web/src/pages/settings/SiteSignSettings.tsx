@@ -8,7 +8,7 @@ import { useToast } from '@/components/Toast';
 
 const SWITCHES = ['enabled', 'require_signature', 'require_photo', 'require_gps', 'allow_partial', 'allow_over_receipt', 'notify_discrepancy', 'notify_outside_geofence', 'packaging_required', 'boq_check', 'auto_claim', 'notify_claim'] as const;
 
-/** Settings > Registers > Site Sign (ISDP-04, migration 12226): every switch of the signed site receipt (POD) - geofence
+/** Settings > Registers > Site Sign (ISDP-04, migration 12231): every switch of the signed site receipt (POD) - geofence
  * radius, signature/photo/GPS requirements, partial and over-receipt policy, discrepancy and outside-area notifications.
  * System Admin only; saving needs a reason and step-up. */
 export function SiteSignSettings() {
