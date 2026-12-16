@@ -788,6 +788,10 @@ export class TemplatesService {
       [14, 46, 14, 8, 36, 18].forEach((w, i) => { colsSheet.getColumn(i + 1).width = w; });
     }
 
+    // Audit gap EXCEL-ROOT-04: the caller's extra sheet (the error report's Errors sheet) is added
+    // BEFORE the identity is signed, so the signed sheet set is the issued sheet set and the
+    // re-uploadable error report verifies instead of being refused for an unsigned extra sheet.
+    meta.extra?.(wb);
     // the hidden sheet that makes the file an approved template
     const kv: [string, string | number][] = [
       ['template_id', t.template_id],
@@ -875,7 +879,6 @@ export class TemplatesService {
     lines.forEach((l, i) => { const cell = ins.getCell(i + 1, 1); cell.value = l; cell.alignment = { wrapText: true, vertical: 'top' }; });
     ins.getCell(1, 1).font = { bold: true, size: 13 };
     wb.views = [{ x: 0, y: 0, width: 12000, height: 8000, firstSheet: 0, activeTab: 0, visibility: 'visible' }];
-    meta.extra?.(wb);   // P4 (migration 0365): the error report adds its Errors sheet to the re-uploadable copy
 
     return writeExcelWorkbookBuffer('templates', wb);
   }

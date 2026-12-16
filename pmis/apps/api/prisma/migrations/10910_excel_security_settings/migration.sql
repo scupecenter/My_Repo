@@ -92,16 +92,6 @@ CREATE TRIGGER b_settings_excel_security_update BEFORE UPDATE ON settings FOR EA
 CREATE TRIGGER b_settings_excel_security_delete BEFORE DELETE ON settings FOR EACH ROW
   WHEN (OLD.key = 'imports.excel_security') EXECUTE FUNCTION settings_guarded_keys();
 
-DO $$
-DECLARE f text;
-BEGIN
-  FOREACH f IN ARRAY ARRAY['excel_security_cfg()', 'excel_security_json()', 'admin_set_excel_security(jsonb, text, integer)', 'excel_retention_purge()'] LOOP
-    EXECUTE 'ALTER FUNCTION ' || f || ' OWNER TO pmis_definer';
-    EXECUTE 'REVOKE ALL ON FUNCTION ' || f || ' FROM PUBLIC';
-    EXECUTE 'GRANT EXECUTE ON FUNCTION ' || f || ' TO pmis_definer';
-    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN EXECUTE 'GRANT EXECUTE ON FUNCTION ' || f || ' TO pmis_app'; END IF;
-  END LOOP;
-END $$;
 
 -- Item 8 retention: Excel upload artefact log rows (stamped excel_artefact with the retention in
 -- force when written) are deleted once they are older than the retention_days setting. Audit rows
@@ -116,4 +106,14 @@ BEGIN
      AND created_at < now() - make_interval(days => days);
   GET DIAGNOSTICS n = ROW_COUNT;
   RETURN n;
+END $$;
+DO $$
+DECLARE f text;
+BEGIN
+  FOREACH f IN ARRAY ARRAY['excel_security_cfg()', 'excel_security_json()', 'admin_set_excel_security(jsonb, text, integer)', 'excel_retention_purge()'] LOOP
+    EXECUTE 'ALTER FUNCTION ' || f || ' OWNER TO pmis_definer';
+    EXECUTE 'REVOKE ALL ON FUNCTION ' || f || ' FROM PUBLIC';
+    EXECUTE 'GRANT EXECUTE ON FUNCTION ' || f || ' TO pmis_definer';
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN EXECUTE 'GRANT EXECUTE ON FUNCTION ' || f || ' TO pmis_app'; END IF;
+  END LOOP;
 END $$;

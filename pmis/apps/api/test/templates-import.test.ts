@@ -417,6 +417,12 @@ describe('upload: staging, classification and the preview', () => {
     expect(wbRep.getWorksheet('Data')).toBeTruthy();
     expect(wbRep.getWorksheet('Errors')).toBeTruthy();
     expect(wbRep.getWorksheet('Errors')!.rowCount).toBeGreaterThan(4);
+    // Audit gap EXCEL-ROOT-04: the Errors sheet is inside the signed sheet set, so the error
+    // report can be corrected and re-uploaded without an identity refusal.
+    const repKv = new Map<string, string>();
+    wbRep.getWorksheet('_tpl')!.eachRow((row) => { repKv.set(String(row.getCell(1).value ?? ''), String(row.getCell(2).value ?? '')); });
+    expect(repKv.get('identity_signature')).toMatch(/^v1\./);
+    expect(repKv.get('identity_sheets')?.split('|')).toContain('Errors');
     expect((await q(db, `SELECT 1 FROM audit_log WHERE action = 'import_batch.error_report' AND entity_id = $1`, [up.body.id])).length).toBe(1);
     void r1;
   });

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { createExcelWorkbook, loadExcelWorkbook, writeExcelWorkbookBuffer, type ExcelCell, type ExcelWorkbook } from '../excel/excel-gateway';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
@@ -15,7 +15,7 @@ import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { importMaxRows, type UploadedFile } from '../templates/upload.interceptor';
 import { normalizeSpreadsheetPrefixes } from '../templates/xlsx-guard';
-import { verifyTemplateIdentity } from '../imports/excel-identity';
+import { signTemplateIdentity, verifyTemplateIdentity } from '../imports/excel-identity';
 import { openWorkbook } from '../imports/import-runner';
 
 type Json = Record<string, unknown>;
@@ -315,7 +315,21 @@ export class StaffRegistryService {
     ]);
     info.columns[0]!.width = 110;
     const tpl = wb.addWorksheet('_tpl');
-    tpl.addRows([['template_id', 'TPL-STAFF'], ['version', '1']]);
+    // Audit gap EXCEL-ROOT-04: the staff issuer signs its identity like every other issuer, so the
+    // upload door's verifyTemplateIdentity sees a signature (not legacy-unsigned) over the exact
+    // sheet set and the issued header row.
+    const issuedAt = new Date().toISOString();
+    const headerChecksum = createHash('sha256').update(STAFF_IMPORT_HEADERS.join('|'), 'utf8').digest('hex');
+    tpl.addRows([
+      ['template_id', 'TPL-STAFF'], ['version', '1'], ['kind', 'staff-registry'],
+      ['header_checksum', headerChecksum], ['field_set_hash', ''],
+      ['issued_by', ''], ['issued_at', issuedAt], ['prefilled', 'no'],
+      ...signTemplateIdentity({
+        template_id: 'TPL-STAFF', version: 1, kind: 'staff-registry', project_scope: 'staff-registry',
+        source: 'staff-registry', header_checksum: headerChecksum, field_set_hash: '',
+        sheets: wb.worksheets.map((w) => w.name), issued_by: '', issued_at: issuedAt, prefilled: false,
+      }),
+    ]);
     tpl.state = 'veryHidden';
     const buffer = await writeExcelWorkbookBuffer('staff-registry', wb);
     return { buffer, fileName: 'TPL-STAFF.xlsx' };

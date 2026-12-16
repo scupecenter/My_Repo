@@ -454,6 +454,11 @@ describe('deactivate, reactivate, bulk and TPL-STAFF import (9103)', () => {
     expect(data.getRow(1).getCell(1).value).toBe('employee_id');
     expect(data.getCell(2, 1).protection?.locked).toBe(false);
     expect(wb.getWorksheet('_tpl')?.state).toBe('veryHidden');
+    // Audit gap EXCEL-ROOT-04: the issued TPL-STAFF carries a signed identity, not legacy-unsigned.
+    const tplKv = new Map<string, string>();
+    wb.getWorksheet('_tpl')!.eachRow((row) => { tplKv.set(String(row.getCell(1).value ?? ''), String(row.getCell(2).value ?? '')); });
+    expect(tplKv.get('identity_signature')).toMatch(/^v1\./);
+    expect(tplKv.get('identity_sheets')).toContain('_tpl');
   });
 
   it('lists, searches and creates through the admin doors; plain users and missing step-up refused', async () => {

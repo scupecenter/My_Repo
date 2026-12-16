@@ -496,3 +496,25 @@ describe('scan before parse on the import surface (file protection item 3)', () 
     }
   });
 });
+
+describe('migration 10910 fresh-database order (audit gap EXCEL-ROOT-08)', () => {
+  it('creates every function before the owner/grant block alters it, in both mirrors', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    const mirrors = [
+      join(__dirname, '..', 'prisma', 'migrations', '10910_excel_security_settings', 'migration.sql'),
+      join(__dirname, '..', '..', '..', 'db', 'sql', '10910_excel_security_settings.sql'),
+    ];
+    const texts = mirrors.map((p) => readFileSync(p, 'utf8'));
+    expect(texts[0]).toBe(texts[1]);
+    for (const sql of texts) {
+      const ownerBlock = sql.indexOf("ALTER FUNCTION ' || f || ' OWNER TO pmis_definer");
+      expect(ownerBlock).toBeGreaterThan(-1);
+      for (const fn of ['excel_security_cfg', 'excel_security_json', 'admin_set_excel_security', 'excel_retention_purge']) {
+        const create = sql.indexOf(`CREATE OR REPLACE FUNCTION ${fn}(`);
+        expect(create, fn).toBeGreaterThan(-1);
+        expect(create, fn).toBeLessThan(ownerBlock);
+      }
+    }
+  });
+});
