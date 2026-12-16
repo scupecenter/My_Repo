@@ -8,7 +8,7 @@ secret); its measures and issue counts are uploaded as an artifact.
 
 | Tool | What it finds | Config |
 |---|---|---|
-| Knip 6.56.0 | Unused files, exports, types and dependencies in the API and web trees | `pmis/tools/quality/knip.json` |
+| Knip 6.56.2 | Unused files, exports, types and dependencies in the API and web trees | `pmis/tools/quality/knip.json` |
 | jscpd 5.4.3 | Copy-pasted code clones across the API and web source trees | `.jscpd.json` at the repository root |
 | Spectral 6.17.1 | OpenAPI contract and route consistency (`pmis/contracts/openapi.yaml`) | `.spectral.yaml` at the repository root |
 | SonarQube Community | Bugs, vulnerabilities, code smells, complexity and duplication | `sonar-project.properties` at the repository root |
