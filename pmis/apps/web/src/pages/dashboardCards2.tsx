@@ -12,6 +12,8 @@ import { PsDetailTable } from "./dashboardPsTable";
 import { GoalsPanel } from "@/components/GoalsPanel";
 import { STATUSES, CountersPanel } from "./dashboardShared";
 import type { DashCtx } from "./dashboardCtx";
+import { RAG_TONE } from "@/lib/rag";
+import { LoadingSkeleton } from "@/components/States";
 
 export function card_ps_detail(c: DashCtx): ReactNode {
   const { ps } = c;
@@ -542,7 +544,7 @@ export function card_gates_issues_delay(c: DashCtx): ReactNode {
                               <h3 className="mb-1 text-sm font-semibold">{t("dash.issues.by_trend")}</h3>
                               <p className="mb-1 text-xs text-mute">{t("dash.issues.trend_hint")}</p>
                               {!issuesTrend.data ? (
-                                <p className="text-mute" role="status">{t("common.loading")}</p>
+                                <LoadingSkeleton rows={3} />
                               ) : issuesTrend.data.items.length === 0 ? (
                                 <p className="text-mute" data-testid="dash-issues-trend-empty">{t("dash.issues.trend_empty")}</p>
                               ) : (
@@ -708,6 +710,17 @@ export function card_regions(c: DashCtx): ReactNode {
                               data-testid={`dash-region-${r.region_id}`}
                             >
                               <td className="py-1">
+                                {/* ENG-19 (0.15.4918): the worst site health of the region (null while every site-health context is off) */}
+                                {r.site_health && r.site_health !== "null" && (
+                                  <span
+                                    className={`chip me-1 ${RAG_TONE[r.site_health]}`}
+                                    data-testid={`dash-region-site-health-${r.region_id}`}
+                                    data-colour={r.site_health}
+                                    title={t("dash.regions.site_health_hint")}
+                                  >
+                                    {t("dash.regions.site_health")}
+                                  </span>
+                                )}
                                 <Link
                                   className="font-semibold hover:underline"
                                   to={`/sites?region_id=${r.region_id}`}
