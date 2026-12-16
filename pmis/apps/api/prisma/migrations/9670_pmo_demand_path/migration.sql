@@ -182,7 +182,7 @@ BEGIN
     SELECT coalesce(sum(funding_amount), 0) INTO committed FROM public.pmo_demands WHERE status = 'accepted';
     headroom := ceiling - committed;
   END IF;
-  cap_source := CASE WHEN to_regprocedure('public.capacity_plan_state()') IS NOT NULL THEN 'capacity_plan_state' ELSE 'none' END;
+  cap_source := CASE WHEN to_regproc('public.capacity_plan_state()') IS NOT NULL THEN 'capacity_plan_state' ELSE 'none' END;
   RETURN jsonb_build_object(
     'ok', open_n < max_open AND (headroom IS NULL OR p_requested_amount IS NULL OR p_requested_amount <= headroom),
     'site_exists', true,
@@ -294,7 +294,7 @@ BEGIN
   IF NEW.status IS DISTINCT FROM 'accepted' THEN RETURN NEW; END IF;
   IF EXISTS (SELECT 1 FROM public.pmo_demand_projects WHERE demand_id = NEW.id) THEN RETURN NEW; END IF;
   pid := public.pmo_demand_create_project(NEW.id, public.app_actor());
-  IF to_regprocedure('public.pmo_automation_emit(text,jsonb)') IS NOT NULL THEN
+  IF to_regproc('public.pmo_automation_emit(text,jsonb)') IS NOT NULL THEN
     BEGIN
       PERFORM public.pmo_automation_emit('demand_accepted', jsonb_build_object(
         'occurrence_key', 'demand-accepted:' || NEW.id::text,
