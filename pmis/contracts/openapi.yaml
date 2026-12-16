@@ -262,6 +262,8 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.9948 (2026-12-16): the milestone weight suggestion settings key registered in the central registry (migration 9948, mirror `db/sql/9948_milestone_weight_suggestion_registry_guard.sql`). Additive, no new path. `workflow.milestone_weight_suggestion` (seeded by migration 10570, which replays before 9639 creates `settings_registry`, so the declaration lives here after 9640) is declared once with its exact seed default (all switches on), global scope, owner door `admin_save_milestone_weight_suggestion`, its Dashboard settings screen, Arabic/English editor labels, audit policy and where-used consumers, so the completeness check stays empty. No default changes; admin-set values are untouched. No permission, role or grant change.
+    - 0.15.10570 (2026-12-12): C5-2, milestone weight suggestion and dashboard display (migration 10570, mirror `db/sql/10570_milestone_weight_suggestion.sql`). Additive. `GET /workflow/versions/{version}/milestone-weights` items gain `suggested_weight` (the sum of the milestone's counting task weights, advice only, never applied automatically), `suggestion_diff`, `suggestion_applicable` and `task_weight_sum_is_100`, and the answer gains `suggestion_setting`. New `GET`/`PUT /settings/dashboard/milestone-weight-suggestion` (setting `workflow.milestone_weight_suggestion`, default all on: enabled, show_difference, warn_over_100, allow_apply; admin.settings edit, reason, If-Match, audited as `milestone_weight_suggestion_setting_update`). Applying a suggestion is an explicit user action through the existing milestone weight endpoint. The dashboard aggregate adds the milestone weight (latest published version, display only) next to the sum of its counting task weights: `headline.milestones[]` and `pipeline.nodes[]` gain `counts_in_weight`, `weight_value`, `weight_group`, `task_weight_sum`, `task_weight_tasks`, and each region gains `by_milestone_detail` beside the unchanged `by_milestone` counts. No progress math changes: PMO progress keeps using task weights.
     - 0.15.10030 (2026-12-12): M5-2, milestone weight, display only (spec migration 1962 renumbered to 10030, wave-0 block 10030-10039; migration 10030, mirror `db/sql/10030_milestone_weight.sql`). Additive. `stage_definitions` gains `counts_in_weight`, `weight_value` (0-100) and `weight_group`; new `PUT /workflow/versions/{version}/milestones/{milestone}/weight` (`admin_wf_milestone_weight`, draft only, weights.edit, step-up, If-Match, audited as `workflow_milestone_weight`) and `GET /workflow/versions/{version}/milestone-weights` (`wf_milestone_weight_items`). The version JSON lists each milestone's weight next to the sum of the weights of its counting tasks. Display only: the weight never enters progress math; PMO progress and EVM keep using task weights until the computational version lands (deferred to a later stage, see `docs/spec/milestone-weight-display-only.md`). The publish gate reads task weights alone. The draft cloner copies the weight columns.
     - 0.15.9649 (2026-12-11): PMO reports (migration 9649, mirror `db/sql/9649_pmo_reports.sql`). Additive. The metrics dictionary (8 seeded metrics, each with definition, formula, inputs and coverage ratio; a direct count matches its drill-down count), the portfolio aggregation over the shared report scope (region, as-of and row security applied before aggregation), three OData v4 datasets (`pmo_metrics`, `pmo_portfolio`, `pmo_report_runs`) over the BI feed gate and the `odata.datasets` allowlist seam, and scheduled reports (due schedules run when the owner opens them; an hourly unattended pass runs while the `pmo.reports` switch is on). New paths: `GET/PUT/DELETE /pmo-reports/metrics/{key}`, `GET /pmo-reports/metrics/{key}/value`, `GET /pmo-reports/metrics/{key}/drill`, `GET /pmo-reports/portfolio`, `GET/PUT /pmo-reports/settings`, `GET/PUT /pmo-reports/schedules`, `DELETE /pmo-reports/schedules/{id}`, `POST /pmo-reports/schedules/{id}/run`, `GET /pmo-reports/runs/{id}`. The three datasets are served by the existing BI OData door; no OData path is added here. New schemas PmoMetric, PmoMetricInputRef, PmoMetricInput, PmoDictionary, PmoMetricValue, PmoDrill, PmoPortfolio, PmoReportSettings, PmoReportSettingsInput, PmoReportSchedule, PmoReportScheduleInput, PmoReportRun. Report outputs only; no mail, no file, no export format. Spec `docs/specs/pmo-09-reports.md`. The dictionary and the full `pmo.reports` settings are administered at Settings > Data > PMO metrics; one value door (`pmo_metric_value_unified`) serves live-computable metrics live and stored-value metrics from the dictionary tables, naming `value_source` and answering unavailable as null with a reason; `PmoDictionary` gains `stored_items`, `source` and `value_door`, `PmoMetricValue` gains `value_source`, `status`, `unavailable_reason` and `ref_date`, and kind gains `derived`.
     - 0.15.8022 (2026-11-30): the rest of the default auto-fill rules (FINAL-S2; migration 8022, mirror `db/sql/8022_autofill_rule_seeds.sql`). Additive. The setting `registers.link_derive` (0.15.8020, first defaults in 0.15.8021) gains the remaining agreed rules, ON and editable in Settings: an extension booking starts with the engineer, the driver and the guard of the booking it continues (`car_dispatcher.parent_booking_id` -> `engineer_user_id`, `driver_user_id`, `guard_user_id`), a top-up advance starts with the custodian and the engineer of the advance it continues (`financial_advances.parent_advance_id` -> `custodian_user_id`, `engineer_user_id`), and an HLC record starts with the team of its order (`hlc.procurement_record_id` -> procurement `team_id` -> `team_id`). Three optional fields are added (`car_dispatcher.guard_user_id`, `financial_advances.engineer_user_id`, `hlc.team_id`); templates pick them up. Idempotent append: rules a site wrote or edited are kept. No route, table, grant, role or permission change.
@@ -15075,7 +15077,7 @@ paths:
       operationId: getMilestoneWeights
       tags: [workflow]
       summary: Weight of every milestone of a workflow version (display only)
-      description: 'Migration 10030 (M5-2). Per milestone: counts_in_weight, weight_value, weight_group and the sum of the weights of its counting tasks (task_weight_sum) with their count. Display only: no progress math reads it. Drafts included.'
+      description: 'Migration 10030 (M5-2) + 10570 (C5-2). Per milestone: counts_in_weight, weight_value, weight_group, the sum of the weights of its counting tasks (task_weight_sum) with their count, suggested_weight (that sum, advice only, never applied automatically), suggestion_diff, suggestion_applicable and task_weight_sum_is_100; the answer also carries suggestion_setting. Display only: no progress math reads it. Drafts included.'
       x-db-path: wf_milestone_weight_items
       parameters:
         - { name: version, in: path, required: true, schema: { type: integer, minimum: 1 } }
@@ -29523,6 +29525,53 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/dashboard/milestone-weight-suggestion:
+    get:
+      tags: [settings]
+      operationId: getMilestoneWeightSuggestion
+      summary: The milestone weight suggestion setting (0.15.10570)
+      description: |
+        0.15.10570 (C5-2). The setting `workflow.milestone_weight_suggestion`: showing the suggested milestone weight (the sum of its counting task weights, advice only, never applied automatically), its difference, the over-100 warning and the explicit apply action. Default all on.
+        `version` is 0 until the first save and moves on every save (the ETag). Reads need `dashboard.view` (403 `module_forbidden` otherwise).
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MilestoneWeightSuggestion'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setMilestoneWeightSuggestion
+      summary: Save the milestone weight suggestion setting (reason, If-Match, audited)
+      description: |
+        0.15.10570 (C5-2). System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). One audit row (`milestone_weight_suggestion_setting_update`) with before and after values and the reason.
+      x-db-path: admin_save_milestone_weight_suggestion
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/MilestoneWeightSuggestionInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MilestoneWeightSuggestion'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/dashboard/health-bands:
     get:
       tags: [settings]
@@ -75620,6 +75669,25 @@ components:
           version: { type: integer, minimum: 0 }
           updated_at: { type: [string, 'null'], format: date-time }
           updated_by: { anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+    MilestoneWeightSuggestionInput:
+      type: object
+      required: [enabled, show_difference, warn_over_100, allow_apply]
+      additionalProperties: false
+      properties:
+        enabled: { type: boolean, description: 'Show the suggested milestone weight in the workflow editor.' }
+        show_difference: { type: boolean, description: 'Show the difference from the current weight.' }
+        warn_over_100: { type: boolean, description: 'Warn when the sum of the counting task weights is over 100.' }
+        allow_apply: { type: boolean, description: 'Offer the explicit apply action (never automatic).' }
+    MilestoneWeightSuggestion:
+      description: '0.15.10570 (C5-2). The setting workflow.milestone_weight_suggestion (default all on).'
+      allOf:
+      - $ref: '#/components/schemas/MilestoneWeightSuggestionInput'
+      - type: object
+        required: [version]
+        properties:
+          version: { type: integer, minimum: 0 }
+          updated_at: { type: [string, 'null'], format: date-time }
+          updated_by: { anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
     DashboardWarehouseStockTotals:
       type: object
       required: [received, issued, returned, on_hand, reserved, available]
@@ -79962,6 +80030,11 @@ components:
         avg_overdue_days_open: { type: [number, 'null'], description: 'ENG-19 (0.15.4918): the mean calendar days the open sites of the milestone run past their planned date (null when none does).' }
         late_days: { type: [number, 'null'], description: 'ENG-19 (0.15.4918): the value the milestone_late_days context colours with — the worse of avg_overdue_days_open and the mean working-days delay of the sites done late, one decimal; null when neither figure exists.' }
         rag: { type: [string, 'null'], enum: [green, amber, red, null], description: 'ENG-19 (0.15.4918): the colour of late_days under the milestone_late_days context of Settings > RAG thresholds; null while the context is off, so nothing changes on deploy.' }
+        counts_in_weight: { type: boolean, description: '0.15.10570: the milestone counts in weight (display only).' }
+        weight_value: { type: [number, 'null'], description: '0.15.10570: milestone weight percent, display only; never enters progress math.' }
+        weight_group: { type: [string, 'null'] }
+        task_weight_sum: { type: [number, 'null'], description: '0.15.10570: sum of the weights of its counting tasks, shown next to the milestone weight.' }
+        task_weight_tasks: { type: [integer, 'null'] }
     MilestonePipeline:
       type: object
       required: [meta, nodes]
@@ -79983,6 +80056,7 @@ components:
         health_score: { type: [number, 'null'] }
         site_health: { type: [string, 'null'], enum: [green, amber, red, 'null'], description: '0.15.4918. The worst site health of the region (the same health the sites board shows; null while every site-health context is off).' }
         by_milestone: { type: object, additionalProperties: { type: integer }, description: 'Sites that reached each milestone, by code.' }
+        by_milestone_detail: { type: object, additionalProperties: { type: object, properties: { done: { type: integer }, counts_in_weight: { type: boolean }, weight_value: { type: [number, 'null'] }, weight_group: { type: [string, 'null'] }, task_weight_sum: { type: [number, 'null'] }, task_weight_tasks: { type: [integer, 'null'] } } }, description: '0.15.10570: per milestone, sites reached plus the display-only milestone weight next to the sum of its counting task weights.' }
     KpiByRegion:
       type: object
       required: [meta, items]
@@ -80479,6 +80553,11 @@ components:
         plan: {type: integer}
         vs_plan: {type: integer}
         baseline_missing: {type: integer}
+        counts_in_weight: {type: boolean, description: '0.15.10570: display only.'}
+        weight_value: {type: [number, 'null'], description: '0.15.10570: milestone weight percent, display only; never enters progress math.'}
+        weight_group: {type: [string, 'null']}
+        task_weight_sum: {type: [number, 'null'], description: '0.15.10570: sum of the weights of its counting tasks.'}
+        task_weight_tasks: {type: [integer, 'null']}
     DashboardProjectStatusItem:
       type: object
       required: [code, name_en, weight, progress_pct, measured]

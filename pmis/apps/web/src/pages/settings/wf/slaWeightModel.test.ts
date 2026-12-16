@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { groupWarnings, milestoneWeightWarning, projectedTotal } from './slaWeightModel';
+import { groupWarnings, milestoneWeightSuggestion, milestoneWeightWarning, projectedTotal } from './slaWeightModel';
 
 const totals = [
   { group: 'CW', total: 60, tasks: 3, ok: false },
@@ -41,5 +41,21 @@ describe('milestoneWeightWarning', () => {
   });
   it('warns with both numbers when the explicit weight differs from the task sum', () => {
     expect(milestoneWeightWarning({ counts: true, value: 20, group: 'CW' }, 40)).toEqual({ value: 20, sum: 40 });
+  });
+});
+
+describe('milestoneWeightSuggestion', () => {
+  const on = { enabled: true, show_difference: true, warn_over_100: true, allow_apply: true };
+  it('suggests the sum of the counting task weights with the difference, advice only', () => {
+    expect(milestoneWeightSuggestion({ counts: true, value: 20, group: 'CW' }, 40, 3, on))
+      .toEqual({ suggested: 40, diff: 20, applicable: true, over100: false, show: true, canApply: true });
+  });
+  it('is not applicable over 100 or with no counting tasks', () => {
+    expect(milestoneWeightSuggestion(off, 120, 3, on)).toMatchObject({ applicable: false, over100: true, canApply: false });
+    expect(milestoneWeightSuggestion(off, 0, 0, on)).toMatchObject({ applicable: false, canApply: false });
+  });
+  it('the setting can hide the suggestion or remove the apply action', () => {
+    expect(milestoneWeightSuggestion(off, 40, 3, { ...on, enabled: false })).toMatchObject({ show: false, canApply: false });
+    expect(milestoneWeightSuggestion(off, 40, 3, { ...on, allow_apply: false })).toMatchObject({ show: true, canApply: false });
   });
 });

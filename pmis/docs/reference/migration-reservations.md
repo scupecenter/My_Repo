@@ -183,6 +183,7 @@ migrations are documented exceptions below, not renames.
 | 9945 | ai_write_config_keep | main |
 | 9946 | ai_qc_governed_write | main |
 | 9947 | ai_ops_automation_draft | main |
+| 9948 | milestone_weight_suggestion_registry_guard | #4018 (declares workflow.milestone_weight_suggestion from 10570) |
 | 9949 | offline_conflict_inbox | main |
 | 10030 | milestone_weight | #3931 (before #4018, migration 10570) |
 | 10210 | data_quality_dq8 | main |
@@ -193,6 +194,7 @@ migrations are documented exceptions below, not renames.
 | 10321 | report_source_governance | main |
 | 10521 | data_quality_trends | main |
 | 10522 | data_quality_anomaly | main |
+| 10570 | milestone_weight_suggestion | #4018 (after #3931, migration 10030) |
 | 10800 | password_reset_min_timing | main |
 | 10860 | client_setup | #4024 (before #4025) |
 | 10870 | client_setup_onboarding | #4025 (after #4024, same Client Setup tab) |

@@ -63,6 +63,7 @@ const REGISTERED_WITH_ONSAVE: readonly string[] = [
   'StageGatesSettings.tsx',
   'ReportCalendarPanel.tsx',
   'ClientSetup.tsx',
+  'MilestoneWeightSuggestionSettings.tsx',
   // shared shells that register the guard for the pages using them (jscpd wave 3)
   'CompanyCodeList.tsx', 'DashSwitchSettings.tsx', 'RagSettingsShell.tsx', 'VersionedSelectSetting.tsx',
 ];
