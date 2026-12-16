@@ -1,7 +1,8 @@
-import { Body, Controller, Get, Header, Param, Put, Query, Res } from "@nestjs/common";
+import { Body, Controller, Get, Header, Headers, Param, Put, Query, Res } from "@nestjs/common";
 import type { Response } from "express";
 import type { AuthContext } from "../auth/auth.types";
 import { Auth } from "../auth/decorators";
+import { etagHeader } from "../common/etag";
 import { MapsGoogleService } from "./maps-google.service";
 
 /** Google Maps as a settings option (contract 0.15.9635, migration 9635). The session guard is global; the database checks the rights. The key never appears in any response here. */
@@ -31,12 +32,16 @@ export class MapsGoogleController {
   }
 
   @Get("settings/map-google-key")
-  key(@Auth() auth: AuthContext) {
-    return this.svc.keyJson(auth);
+  async key(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.keyJson(auth);
+    res.setHeader("ETag", etagHeader(r.version));
+    return r;
   }
 
   @Put("settings/map-google-key")
-  saveKey(@Auth() auth: AuthContext, @Body() body: unknown) {
-    return this.svc.saveKey(auth, body);
+  async saveKey(@Auth() auth: AuthContext, @Headers("if-match") ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.saveKey(auth, ifMatch, body);
+    res.setHeader("ETag", etagHeader(r.version));
+    return r;
   }
 }

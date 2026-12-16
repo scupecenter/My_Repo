@@ -127,6 +127,7 @@ let fbud: { budgets: { currency: string; lines: { scope: 'site' | 'party'; ref: 
 let perf = { thresholds: structuredClone(PERF_DEFAULT), version: 1 };
 /** 0.15.9635 (migration 9635): whether a Google Maps API key is stored (the key itself is never kept here, only the flag). */
 let mapGoogleKey = false;
+let mapGoogleKeyVersion = 0;
 const notificationIntelligence = { enabled: false, fatigue_cap_per_day: 50, collapse_window_minutes: 60, urgent_score_floor: 80, kind_weights: { security_alert: 90, approval_due: 70, task_rejected: 60, no_holder: 65, sla_negative_duration: 75 } as Record<string, number>, role_weights: { admin: 5, member: 0 } as Record<string, number>, deadline_window_hours: 72, deadline_boost: 20, fatigue_cap_by_role: {} as Record<string, number>, smart_send_time_enabled: false, quiet_start_hour: 22, quiet_end_hour: 7, send_step_minutes: 30, max_defer_hours: 12, conflict_notify_owner: false, conflict_dedupe_window_hours: 24, version: 1, updated_at: null as string | null };
 let PC = { enabled: false, version: 1, updated_at: null as string | null, updated_by: null as { id: string; display_name: string; employee_id: string | null } | null };
 let scoreCfg = { weights: { schedule: 25, quality: 25, snags: 10, delays: 10, cost_of_delay: 10, completed_work: 10, compliance: 5, responsiveness: 5 } as Record<string, number>, adjust_bound: 10 as number, delay_ceiling: 30, grace_days: 7, cost_ceiling_pct: 10, version: 1 };
@@ -4934,9 +4935,11 @@ export const settingsHandlers = [
     if (q.trim() === '') return problem(422, 'validation_failed', 'An address.');
     return HttpResponse.json({ results: [{ lat: 32.9, lon: 13.2, label: 'Tripoli, Libya', place_id: 'mock-tripoli' }] });
   }),
-  http.get(`${B}/settings/map-google-key`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ key_configured: mapGoogleKey }); }),
+  http.get(`${B}/settings/map-google-key`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ key_configured: mapGoogleKey, version: mapGoogleKeyVersion }, tag(mapGoogleKeyVersion)); }),
   http.put(`${B}/settings/map-google-key`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'Send the ETag you last read in If-Match.');
+    const p = ver(request, mapGoogleKeyVersion); if (p) return p;
     const b = await body<{ reason?: string; key?: string; clear?: boolean }>(request);
     const errs: { path: string; code: string }[] = [];
     if (typeof b.reason !== 'string' || b.reason.trim().length < 3) errs.push({ path: '/reason', code: 'invalid' });
@@ -4944,8 +4947,9 @@ export const settingsHandlers = [
     else if (typeof b.key !== 'string' || !/^[A-Za-z0-9_-]{20,100}$/.test(b.key)) errs.push({ path: '/key', code: 'invalid' });
     if (errs.length) return fields(...errs);
     mapGoogleKey = b.clear === true ? false : true;
+    mapGoogleKeyVersion += 1;
     save();
-    return HttpResponse.json({ key_configured: mapGoogleKey });
+    return HttpResponse.json({ key_configured: mapGoogleKey, version: mapGoogleKeyVersion }, tag(mapGoogleKeyVersion));
   }),
   // 9886: the due-date overdue escalation policy
   http.get(`${B}/settings/due-date-escalation`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(DDE(), tag(DDE().version)); }),

@@ -9,7 +9,8 @@
 --   google_region: '' (two-letter country bias, empty = none)
 -- A Google tile layer or Google geocoding needs google_enabled on. The API key itself is NEVER stored in ui.features
 -- (GET /settings/ui-features is readable by every signed-in user): it lives encrypted in the single-row table
--- map_google_key below, written only through admin_set_map_google_key and read back only as {key_configured}.
+-- map_google_key below, written only through admin_set_map_google_key (System Admin, step-up, reason, If-Match)
+-- and read back only as {key_configured, version}.
 -- The stored text of ui_features_seed() and ui_features_validate() is patched IN PLACE and idempotently (never rebuilt
 -- from an old base), so every section added by other migrations stays.
 -- The browser never contacts Google: tiles and geocoding go through the server proxy (apps/api/src/maps), so the page
@@ -70,9 +71,13 @@ END $$;
 CREATE TABLE IF NOT EXISTS public.map_google_key (
   id smallint NOT NULL PRIMARY KEY DEFAULT 1 CHECK (id = 1),
   secret_enc text NOT NULL,
+  -- The version of the stored-key state, for If-Match on the write door. Clearing keeps the row
+  -- (secret_enc = '') so the version only ever moves forward and a stale If-Match can never match again.
+  version integer NOT NULL DEFAULT 0,
   updated_at timestamptz NOT NULL DEFAULT clock_timestamp(),
   updated_by uuid
 );
+ALTER TABLE public.map_google_key ADD COLUMN IF NOT EXISTS version integer NOT NULL DEFAULT 0;
 
 ALTER TABLE public.map_google_key ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.map_google_key FORCE ROW LEVEL SECURITY;
@@ -88,12 +93,15 @@ BEGIN
   END IF;
 END $$;
 
--- Read: is a key stored? The key itself is never returned.
+-- Read: is a key stored, and the version of that state (the If-Match value for the write door)?
+-- The key itself is never returned.
 CREATE OR REPLACE FUNCTION public.map_google_key_json() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE v record;
 BEGIN
   IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'map google key: no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
-  RETURN jsonb_build_object('key_configured', EXISTS (SELECT 1 FROM public.map_google_key WHERE id = 1));
+  SELECT secret_enc, version INTO v FROM public.map_google_key WHERE id = 1;
+  RETURN jsonb_build_object('key_configured', coalesce(v.secret_enc, '') <> '', 'version', coalesce(v.version, 0));
 END $$;
 
 -- Server-side only: the encrypted key for the API process (the API decrypts it in memory; never sent to a browser).
@@ -102,19 +110,27 @@ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, p
 DECLARE v text;
 BEGIN
   IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'map google key: no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
-  SELECT secret_enc INTO v FROM public.map_google_key WHERE id = 1;
+  SELECT nullif(secret_enc, '') INTO v FROM public.map_google_key WHERE id = 1;
   RETURN v;
 END $$;
 
--- Write: System Admin or an all-regions delegate of admin.settings, with a reason. p_secret_enc is the v1 envelope
--- the API builds; the clear text never reaches the database. Clearing is refused while Google Maps is switched on
--- in ui.features (turn it off first). The audit row carries only key_configured, never the key.
-CREATE OR REPLACE FUNCTION public.admin_set_map_google_key(p_secret_enc text, p_clear boolean, p_reason text) RETURNS jsonb
+-- Write: System Admin only (never a delegate of admin.settings), with a fresh step-up, a reason and
+-- If-Match on p_version (NULL = any version, the API still requires the header). p_secret_enc is the v1
+-- envelope the API builds; the clear text never reaches the database. Clearing is refused while Google
+-- Maps is switched on in ui.features (turn it off first) and keeps a tombstone row so the version moves
+-- forward. The audit row carries only key_configured and version, never the key.
+DROP FUNCTION IF EXISTS public.admin_set_map_google_key(text, boolean, text);
+CREATE OR REPLACE FUNCTION public.admin_set_map_google_key(p_secret_enc text, p_clear boolean, p_reason text, p_version integer DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE before jsonb; after jsonb; google_on boolean;
+DECLARE before jsonb; after jsonb; google_on boolean; cur_version integer;
 BEGIN
-  PERFORM public.calc_require_admin('admin.settings', true);
+  IF NOT public.app_actor_is_system_admin() THEN RAISE EXCEPTION 'map google key: System Admin only' USING ERRCODE = 'insufficient_privilege'; END IF;
   PERFORM public.calc_require_reason(p_reason);
+  IF NOT public.app_ctx_stepup() THEN PERFORM public.wf_err('step_up_required'); END IF;
+  PERFORM 1 FROM public.map_google_key WHERE id = 1 FOR UPDATE;
+  SELECT version INTO cur_version FROM public.map_google_key WHERE id = 1;
+  cur_version := coalesce(cur_version, 0);
+  IF p_version IS NOT NULL AND p_version <> cur_version THEN PERFORM public.wf_err('precondition_failed'); END IF;
   before := public.map_google_key_json();
   IF coalesce(p_clear, false) THEN
     SELECT coalesce((value -> 'sections' -> 'map' ->> 'google_enabled')::boolean, false) INTO google_on
@@ -122,13 +138,14 @@ BEGIN
     IF coalesce(google_on, false) THEN
       PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/key', 'invalid', 'Turn Google Maps off before removing its key.')));
     END IF;
-    DELETE FROM public.map_google_key WHERE id = 1;
+    INSERT INTO public.map_google_key (id, secret_enc, version, updated_by) VALUES (1, '', cur_version + 1, public.app_actor())
+    ON CONFLICT (id) DO UPDATE SET secret_enc = '', version = EXCLUDED.version, updated_at = clock_timestamp(), updated_by = EXCLUDED.updated_by;
   ELSE
     IF p_secret_enc IS NULL OR p_secret_enc !~ '^v1:[A-Za-z0-9_-]{20,200}$' THEN
       PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/key', 'invalid', 'A key.')));
     END IF;
-    INSERT INTO public.map_google_key (id, secret_enc, updated_by) VALUES (1, p_secret_enc, public.app_actor())
-    ON CONFLICT (id) DO UPDATE SET secret_enc = EXCLUDED.secret_enc, updated_at = clock_timestamp(), updated_by = EXCLUDED.updated_by;
+    INSERT INTO public.map_google_key (id, secret_enc, version, updated_by) VALUES (1, p_secret_enc, cur_version + 1, public.app_actor())
+    ON CONFLICT (id) DO UPDATE SET secret_enc = EXCLUDED.secret_enc, version = EXCLUDED.version, updated_at = clock_timestamp(), updated_by = EXCLUDED.updated_by;
   END IF;
   after := public.map_google_key_json();
   PERFORM public.log_audit_write('map_google_key_save', 'setting', 'map.google_key', before, after, btrim(p_reason));
@@ -147,13 +164,13 @@ BEGIN
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
   END LOOP;
-  FOREACH f IN ARRAY ARRAY['map_google_key_json()', 'map_google_key_secret()', 'admin_set_map_google_key(text,boolean,text)'] LOOP
+  FOREACH f IN ARRAY ARRAY['map_google_key_json()', 'map_google_key_secret()', 'admin_set_map_google_key(text,boolean,text,integer)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    FOREACH f IN ARRAY ARRAY['map_google_key_json()', 'map_google_key_secret()', 'admin_set_map_google_key(text,boolean,text)'] LOOP
+    FOREACH f IN ARRAY ARRAY['map_google_key_json()', 'map_google_key_secret()', 'admin_set_map_google_key(text,boolean,text,integer)'] LOOP
       EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f);
     END LOOP;
   END IF;

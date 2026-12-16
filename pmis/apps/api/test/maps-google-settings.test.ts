@@ -1,7 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { delegate, releaseUiFeaturesLock, startApp, superDb, uiFeaturesLock } from './helpers';
+import { beginAs, delegate, releaseUiFeaturesLock, startApp, superDb, uiFeaturesLock } from './helpers';
 import { G } from './reg-helpers';
 import { Actor, actor, plainAdmin } from './wf-helpers';
 import { putUiFeatures } from './ui-features-write';
@@ -43,7 +43,10 @@ afterAll(async () => {
 const codes = (res: { body: any }): string[] => (res.body.errors ?? []).map((e: { path: string; code: string }) => `${e.path}:${e.code}`).sort();
 const SEED = { enabled: false, tile_url: '', min_zoom: 0, max_zoom: 18, attribution: '', center_lat: 32.9, center_lon: 13.2, default_zoom: 6, weather_mode: 'off', weather_note_en: '', weather_note_ar: '', route_link_url: '', tile_source: 'self_hosted', google_enabled: false, google_layer: 'roadmap', geocoding_provider: 'none', google_region: '', gis_enabled: true, gis_provider: 'osm', gis_layers_visible: ['networks', 'sites', 'tasks', 'geofence', 'field'], gis_cluster_radius_px: 48, gis_geofence_radius_m: 500, gis_field_collection_enabled: true, gis_offline_enabled: true, gis_require_geofence: false, gis_max_accuracy_m: 100, gis_notify_on_collection: true, gis_ai_draft_enabled: false, gis_route_max_stops: 50 };
 const KEY = 'TEST-FAKE-GOOGLE-KEY-00000000000000';
-const putKey = (who: Actor, body: unknown) => who.api.call('put', '/settings/map-google-key', body);
+const putKey = async (who: Actor, body: unknown) => {
+  const cur = await admin.api.call('get', '/settings/map-google-key');
+  return who.api.call('put', '/settings/map-google-key', body, { 'If-Match': `"${cur.body.version}"` });
+};
 
 describe('Google Maps settings (0.15.9635)', () => {
   it('is off by default: self-hosted tiles, Google off, no geocoding, no key', async () => {
@@ -55,7 +58,9 @@ describe('Google Maps settings (0.15.9635)', () => {
     expect(st.body).toEqual({ available: false, enabled: false, key_configured: false, tile_source: 'self_hosted', google_layer: 'roadmap', geocoding: false, region: '' });
     const key = await admin.api.call('get', '/settings/map-google-key');
     expect(key.status).toBe(200);
-    expect(key.body).toEqual({ key_configured: false });
+    expect(key.body.key_configured).toBe(false);
+    expect(typeof key.body.version).toBe('number');
+    expect(key.headers.etag).toBe(`"${key.body.version}"`);
     expect(JSON.stringify(key.body)).not.toContain('AIza');
   });
 
@@ -78,22 +83,55 @@ describe('Google Maps settings (0.15.9635)', () => {
 
   it('the key door: a plain user cannot save, a bad key and a missing reason are refused, a good key is stored and never returned', async () => {
     expect((await putKey(plain, { key: KEY, reason: 'Try it' })).status).toBe(403);
+    // A delegate of admin.settings (all regions, fresh step-up) is still refused: System Admin only.
+    expect((await putKey(delegateAll, { key: KEY, reason: 'Delegate tries' })).status).toBe(403);
+    expect((await putKey(delegateAll, { clear: true, reason: 'Delegate clears' })).status).toBe(403);
+    // A System Admin without a fresh step-up is refused with step_up_required.
+    const noStep = await plainAdmin(app, db, false);
+    const refusedStep = await putKey(noStep, { key: KEY, reason: 'No step-up' });
+    expect(refusedStep.status).toBe(401);
+    expect(refusedStep.body.code).toBe('step_up_required');
+    // If-Match is required, and a stale version is refused.
+    expect((await admin.api.call('put', '/settings/map-google-key', { key: KEY, reason: 'No If-Match' })).status).toBe(428);
+    const cur = await admin.api.call('get', '/settings/map-google-key');
+    expect((await admin.api.call('put', '/settings/map-google-key', { key: KEY, reason: 'Stale' }, { 'If-Match': `"${cur.body.version + 99}"` })).status).toBe(412);
     expect((await putKey(admin, { key: 'short', reason: 'Bad key' })).status).toBe(422);
     expect((await putKey(admin, { key: KEY })).status).toBe(422);
     expect((await putKey(admin, { key: KEY, clear: true, reason: 'Both' })).status).toBe(422);
     const ok = await putKey(admin, { key: KEY, reason: 'Google Maps key for the site map' });
     expect(ok.status).toBe(200);
-    expect(ok.body).toEqual({ key_configured: true });
+    expect(ok.body.key_configured).toBe(true);
+    expect(ok.body.version).toBe(cur.body.version + 1);
+    expect(ok.headers.etag).toBe(`"${ok.body.version}"`);
     expect(JSON.stringify(ok.body)).not.toContain(KEY);
     const read = await admin.api.call('get', '/settings/map-google-key');
-    expect(read.body).toEqual({ key_configured: true });
+    expect(read.body).toEqual({ key_configured: true, version: ok.body.version });
     expect(JSON.stringify(read.body)).not.toContain(KEY);
     const rows = await db.query("SELECT secret_enc FROM map_google_key WHERE id = 1");
     expect(rows.rows[0]?.secret_enc).toMatch(/^v1:/);
     expect(rows.rows[0]?.secret_enc).not.toContain(KEY);
     const audit = await db.query("SELECT after FROM audit_log WHERE action = 'map_google_key_save' ORDER BY id DESC LIMIT 1");
-    expect(audit.rows[0]?.after).toEqual({ key_configured: true });
+    expect(audit.rows[0]?.after).toEqual({ key_configured: true, version: ok.body.version });
     expect(JSON.stringify(audit.rows[0]?.after)).not.toContain(KEY);
+  });
+
+  it('the database door itself refuses a delegate, a missing step-up and a stale version', async () => {
+    const door = `SELECT admin_set_map_google_key('v1:${'A'.repeat(30)}', false, 'door test reason', $1) AS r`;
+    // Delegate of admin.settings, even with a fresh step-up: System Admin only.
+    await db.query('BEGIN');
+    await beginAs(db, delegateAll.user.id, { stepupUntil: new Date(Date.now() + 300_000) });
+    await expect(db.query(door, [null])).rejects.toThrow(/System Admin only/);
+    await db.query('ROLLBACK');
+    // System Admin without a step-up.
+    await db.query('BEGIN');
+    await beginAs(db, admin.user.id);
+    await expect(db.query(door, [null])).rejects.toThrow(/step_up_required/);
+    await db.query('ROLLBACK');
+    // System Admin with a step-up but a stale If-Match version.
+    await db.query('BEGIN');
+    await beginAs(db, admin.user.id, { stepupUntil: new Date(Date.now() + 300_000) });
+    await expect(db.query(door, [999999])).rejects.toThrow(/precondition_failed/);
+    await db.query('ROLLBACK');
   });
 
   it('Google turns on once the key is saved, and the key cannot be removed while Google is on', async () => {
@@ -102,6 +140,8 @@ describe('Google Maps settings (0.15.9635)', () => {
     expect(on.body.sections.map).toMatchObject({ tile_source: 'google', google_enabled: true, google_layer: 'satellite', geocoding_provider: 'google', google_region: 'LY' });
     const st = await plain.api.call('get', '/maps/google/status');
     expect(st.body).toMatchObject({ available: true, enabled: true, key_configured: true, tile_source: 'google', google_layer: 'satellite', geocoding: true, region: 'LY' });
+    // The tile layer is the admin's setting (satellite here): asking for roadmap is refused, nothing is spent.
+    expect((await plain.api.call('get', '/maps/google/tiles/roadmap/6/32/21')).status).toBe(404);
     const refused = await putKey(admin, { clear: true, reason: 'Remove the key' });
     expect(refused.status).toBe(422);
     expect(codes(refused)).toContain('/key:invalid');
@@ -109,9 +149,10 @@ describe('Google Maps settings (0.15.9635)', () => {
     expect(off.status).toBe(200);
     const cleared = await putKey(admin, { clear: true, reason: 'Remove the key' });
     expect(cleared.status).toBe(200);
-    expect(cleared.body).toEqual({ key_configured: false });
+    expect(cleared.body.key_configured).toBe(false);
+    expect(cleared.body.version).toBeGreaterThan(0);
     const gone = await admin.api.call('get', '/settings/map-google-key');
-    expect(gone.body).toEqual({ key_configured: false });
+    expect(gone.body).toEqual({ key_configured: false, version: cleared.body.version });
   });
 
   it('geocoding and tiles answer 404 while Google is off or has no key (nothing of Google is called)', async () => {
@@ -162,9 +203,11 @@ describe('Google paid-door guards (unit)', () => {
     const access = {
       hasGrant: async (_a: unknown, m: string) => (opts.grants ?? ['sites']).includes(m),
       isAdmin: async () => opts.admin ?? false,
+      isSystemAdmin: async () => true,
       requireAdmin: async () => undefined,
     };
-    const svc = new MapsGoogleService(dbCall as never, access as never, limiter as never, { totpEncKey: ENC_HEX } as never);
+    const stepUp = { require: async () => undefined };
+    const svc = new MapsGoogleService(dbCall as never, access as never, limiter as never, stepUp as never, { totpEncKey: ENC_HEX } as never);
     return { svc, counts };
   }
 
@@ -232,9 +275,20 @@ describe('Google paid-door guards (unit)', () => {
     await svc.tile(auth, { layer: 'roadmap', z: 6, x: 32, y: 21 });
     await svc.tile(auth, { layer: 'roadmap', z: 6, x: 33, y: 21 });
     expect(sessions()).toBe(1);
-    await svc.saveKey(auth, { key: 'OTHER-FAKE-GOOGLE-KEY-000000000000', reason: 'Rotate the key' });
+    await svc.saveKey(auth, '"0"', { key: 'OTHER-FAKE-GOOGLE-KEY-000000000000', reason: 'Rotate the key' });
     await svc.tile(auth, { layer: 'roadmap', z: 6, x: 32, y: 21 });
     expect(sessions()).toBe(2);
+  });
+
+  it('refuses a tile layer that is not the admin setting, before any Google call or spend', async () => {
+    const fn = fetchStub();
+    const { svc, counts } = fakeMaps();
+    // The setting in the fake is roadmap; satellite is the caller's choice and is refused.
+    await expect(svc.tile(auth, { layer: 'satellite', z: 6, x: 32, y: 21 })).rejects.toSatisfy((e: unknown) => statusOf(e) === 404);
+    expect(fn).not.toHaveBeenCalled();
+    expect(counts.size).toBe(0);
+    const ok = await svc.tile(auth, { layer: 'roadmap', z: 6, x: 32, y: 21 });
+    expect(ok.contentType).toBe('image/png');
   });
 
   it('serves paid tiles with a private cache header, never public', async () => {

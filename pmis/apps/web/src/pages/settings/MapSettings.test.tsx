@@ -1,6 +1,6 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Route, Routes } from 'react-router-dom';
+import { Link, Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { server } from '@/mocks/server';
 import { renderApp, signIn } from '@/test/utils';
@@ -152,5 +152,62 @@ describe('Google Maps settings (0.15.9635)', () => {
     const result = await screen.findByTestId('maps-geocode-result');
     expect(result.textContent).toMatch(/Tripoli, Libya/);
     expect(result.textContent).toMatch(/32\.9/);
+  });
+
+  it('a typed key alone is unsaved work: leaving asks, and Save in the guard writes the key', async () => {
+    await signIn('pm');
+    const keyPuts: { body: Record<string, unknown>; ifMatch: string | null }[] = [];
+    server.events.on('request:start', async ({ request }) => {
+      if (request.method === 'PUT' && request.url.endsWith('/settings/map-google-key')) {
+        keyPuts.push({ body: await request.clone().json(), ifMatch: request.headers.get('If-Match') });
+      }
+    });
+    renderApp(
+      <Routes>
+        <Route path="/x" element={<><MapSettings /><Link to="/other" data-testid="leave">leave</Link></>} />
+        <Route path="/other" element={<p data-testid="other">other</p>} />
+      </Routes>,
+      { route: '/x' },
+    );
+    await screen.findByTestId('maps-tile-source');
+    const u = userEvent.setup();
+    await u.type(screen.getByTestId('maps-google-key'), KEY);
+    await u.click(screen.getByTestId('leave'));
+    expect(await screen.findByTestId('unsaved-dialog')).toBeInTheDocument();
+    expect(screen.queryByTestId('other')).toBeNull();
+    await u.type(screen.getByTestId('unsaved-reason'), 'Key from the guard');
+    await u.click(screen.getByTestId('unsaved-save'));
+    expect(await screen.findByTestId('other')).toBeInTheDocument();
+    expect(keyPuts.length).toBe(1);
+    expect(keyPuts[0]!.body).toMatchObject({ key: KEY, reason: 'Key from the guard' });
+    expect(keyPuts[0]!.ifMatch).toMatch(/^"\d+"$/);
+  });
+
+  it('clearing and a new key can never combine: each disables the other, nothing is silently dropped', async () => {
+    await signIn('pm');
+    page();
+    await screen.findByTestId('maps-tile-source');
+    const u = userEvent.setup();
+    // Make sure a key is stored, so the clear choice exists.
+    if (!screen.queryByTestId('maps-google-key-clear')) {
+      await u.type(screen.getByTestId('maps-google-key'), KEY);
+      await u.click(screen.getByTestId('maps-save'));
+      await u.type(await screen.findByTestId('maps-dialog-reason'), 'Store a key');
+      await u.click(await screen.findByTestId('maps-dialog-submit'));
+      await screen.findByTestId('maps-google-key-clear');
+    }
+    const clear = screen.getByTestId('maps-google-key-clear');
+    const input = screen.getByTestId('maps-google-key');
+    await u.type(input, KEY);
+    expect(clear).toBeDisabled();
+    expect(clear).not.toBeChecked();
+    await u.clear(input);
+    expect(clear).toBeEnabled();
+    await u.click(clear);
+    expect(clear).toBeChecked();
+    expect(input).toBeDisabled();
+    expect(input).toHaveValue('');
+    await u.click(clear);
+    expect(input).toBeEnabled();
   });
 });

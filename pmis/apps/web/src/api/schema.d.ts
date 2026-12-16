@@ -40370,7 +40370,7 @@ export interface paths {
         };
         /**
          * One Google tile through the server
-         * @description 0.15.9635. The browser never contacts Google.
+         * @description 0.15.9635. The browser never contacts Google. The layer must equal the google_layer setting; the other layer answers 404 and spends nothing.
          */
         get: operations["googleTile"];
         put?: never;
@@ -40390,12 +40390,12 @@ export interface paths {
         };
         /**
          * Is a Google Maps key stored
-         * @description 0.15.9635. Returns only key_configured.
+         * @description 0.15.9635. Returns only key_configured and version (the If-Match value for the write), also as ETag.
          */
         get: operations["getMapGoogleKey"];
         /**
          * Save or clear the Google Maps key
-         * @description 0.15.9635. Write-only, admin.settings with a reason; clearing is refused while Google is on.
+         * @description 0.15.9635. Write-only, System Admin only (a delegate of admin.settings is refused) with a fresh step-up, a reason and If-Match on the version last read (428 missing, 412 stale); clearing is refused while Google is on.
          */
         put: operations["saveMapGoogleKey"];
         post?: never;

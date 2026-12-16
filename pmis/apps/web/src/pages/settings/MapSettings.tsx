@@ -123,14 +123,14 @@ export function MapSettings() {
           </p>
           <label className="block text-sm">
             <span className="font-semibold">{t('maps.google_key')}</span>
-            <input type="password" dir="ltr" autoComplete="off" className="input mt-1 w-full max-w-xl" disabled={!can} maxLength={100} placeholder={keyConfigured ? '••••••••••••••••••••' : ''} data-testid="maps-google-key" value={keyInput}
-              onChange={(e) => { setKeyInput(e.target.value); setClearKey(false); }} />
+            <input type="password" dir="ltr" autoComplete="off" className="input mt-1 w-full max-w-xl" disabled={!can || clearKey} maxLength={100} placeholder={keyConfigured ? '••••••••••••••••••••' : ''} data-testid="maps-google-key" value={keyInput}
+              onChange={(e) => setKeyInput(e.target.value)} />
             <span className="block text-xs text-mute">{t('maps.google_key_note')}</span>
             {keyBad && <span role="alert" className="block text-xs text-lateInk" data-testid="maps-google-key-bad">{t('maps.google_key_bad')}</span>}
           </label>
           {keyConfigured && (
             <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" disabled={!can} data-testid="maps-google-key-clear" checked={clearKey} onChange={(e) => setClearKey(e.target.checked)} />
+              <input type="checkbox" disabled={!can || keyInput.trim() !== ''} data-testid="maps-google-key-clear" checked={clearKey} onChange={(e) => setClearKey(e.target.checked)} />
               {t('maps.google_key_clear')}
             </label>
           )}
@@ -256,11 +256,22 @@ export function MapSettings() {
       {q.data.updated_by && <p className="text-xs text-mute">{t('tstd.settings_updated', { name: q.data.updated_by.display_name, at: q.data.updated_at ?? '' })}</p>}
       {can ? (
         <div className="flex gap-2">
-          <button type="button" className="btn btn-accent" data-testid="maps-save" data-sui-save="" disabled={!f && !keyDirty || urlBad || zoomBad || routeBad || googleBad} onClick={() => setOpen(true)}>{t('common.save')}</button>
+          <button type="button" className="btn btn-accent" data-testid="maps-save" data-sui-save="" disabled={!f && !keyDirty || urlBad || zoomBad || routeBad || googleBad || (keyDirty && !keyQ.data)} onClick={() => setOpen(true)}>{t('common.save')}</button>
           <button type="button" className="btn" data-testid="maps-discard" disabled={!f && !keyDirty} onClick={() => { setF(null); setKeyInput(''); setClearKey(false); }}>{t('common.cancel')}</button>
         </div>
       ) : <p className="text-sm text-mute" data-testid="maps-read-only">{t('tstd.settings_read_only')}</p>}
-      <UnsavedGuard scope="settings" dirty={!!f && !urlBad && !zoomBad && !routeBad} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => save.mutate({ sections: { ...UI_FEATURES_SEED, ...saved, map: v }, reason, version: q.data.version }, { onSuccess: () => { setF(null); res(true); }, onError: () => res(false) }))} />
+      <UnsavedGuard scope="settings" dirty={(!!f || keyDirty) && !urlBad && !zoomBad && !routeBad} needsReason label={t('ui.guard_settings')} onSave={async (reason) => {
+        if (googleBad || urlBad || zoomBad || routeBad) return false;
+        if (keyDirty) {
+          if (!keyQ.data) return false;
+          try {
+            await saveKey.mutateAsync({ key: clearKey ? undefined : keyInput.trim(), clear: clearKey, reason, version: keyQ.data.version });
+          } catch { return false; }
+          setKeyInput(''); setClearKey(false);
+        }
+        if (!f) return true;
+        return new Promise<boolean>((res) => save.mutate({ sections: { ...UI_FEATURES_SEED, ...saved, map: v }, reason, version: q.data.version }, { onSuccess: () => { setF(null); res(true); }, onError: () => res(false) }));
+      }} />
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="maps-dialog" title={t('maps.title')} busy={save.isPending || saveKey.isPending}
           error={(saveKey.isError ? errText(saveKey.error, t) : null) ?? (save.isError && !Object.keys(errs).length ? errText(save.error, t) : null)}
@@ -268,7 +279,7 @@ export function MapSettings() {
             // The key is saved first, through its own door, with the same reason; then the section saves with the same reason.
             if (keyDirty) {
               try {
-                await saveKey.mutateAsync({ key: clearKey ? undefined : keyInput.trim(), clear: clearKey, reason });
+                await saveKey.mutateAsync({ key: clearKey ? undefined : keyInput.trim(), clear: clearKey, reason, version: keyQ.data?.version ?? 0 });
               } catch {
                 return;
               }

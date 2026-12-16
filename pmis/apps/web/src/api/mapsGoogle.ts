@@ -8,7 +8,7 @@ interface GoogleStatus {
   tile_source: 'self_hosted' | 'google'; google_layer: 'roadmap' | 'satellite'; geocoding: boolean; region: string;
 }
 export interface GooglePlace extends LatLon { label: string; place_id?: string }
-interface MapGoogleKey { key_configured: boolean }
+interface MapGoogleKey { key_configured: boolean; version: number }
 
 const GOOGLE_OFF: GoogleStatus = {
   available: false, enabled: false, key_configured: false, tile_source: 'self_hosted', google_layer: 'roadmap', geocoding: false, region: '',
@@ -25,12 +25,13 @@ export function useMapGoogleKey() {
   return useQuery({ queryKey: ['mapGoogleKey'], queryFn: () => api.get<MapGoogleKey>('/settings/map-google-key'), retry: false });
 }
 
-/** Save a new key, or remove it (clear). The key is write-only: it is sent, never read back. */
+/** Save a new key, or remove it (clear). System Admin, step-up (the client prompts), reason and If-Match
+ * on the version last read. The key is write-only: it is sent, never read back. */
 export function useSaveMapGoogleKey() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (v: { key?: string; clear?: boolean; reason: string }) =>
-      api.put<MapGoogleKey>('/settings/map-google-key', { body: { key: v.key, clear: v.clear, reason: v.reason } }),
+    mutationFn: (v: { key?: string; clear?: boolean; reason: string; version: number }) =>
+      api.put<MapGoogleKey>('/settings/map-google-key', { body: { key: v.key, clear: v.clear, reason: v.reason }, version: v.version }),
     onSuccess: (r) => {
       qc.setQueryData(['mapGoogleKey'], r);
       void qc.invalidateQueries({ queryKey: ['googleMapsStatus'] });

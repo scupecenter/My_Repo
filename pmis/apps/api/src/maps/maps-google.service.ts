@@ -3,6 +3,8 @@ import { Inject, Injectable, Logger } from "@nestjs/common";
 import { Prisma } from "../generated/prisma/client";
 import { AccessService } from "../access/access.service";
 import { RateLimiter } from "../auth/rate-limiter";
+import { StepUpService } from "../auth/step-up.service";
+import { parseIfMatch } from "../common/etag";
 import type { AuthContext } from "../auth/auth.types";
 import { decryptSecret, encryptSecret, parseEncKey } from "../common/totp";
 import { parse } from "../common/zod";
@@ -97,6 +99,7 @@ export class MapsGoogleService {
     private readonly dbCall: DbCallService,
     private readonly access: AccessService,
     private readonly limiter: RateLimiter,
+    private readonly stepUp: StepUpService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
@@ -119,6 +122,12 @@ export class MapsGoogleService {
   private async keyConfigured(auth: AuthContext): Promise<boolean> {
     const j = await this.one<{ key_configured?: boolean }>(auth, Prisma.sql`SELECT map_google_key_json() AS r`);
     return j.key_configured === true;
+  }
+
+  /** Whether a key is stored, and the version of that state (the If-Match value for the write door). Never the key. */
+  private async keyState(auth: AuthContext): Promise<{ key_configured: boolean; version: number }> {
+    const j = await this.one<{ key_configured?: boolean; version?: number }>(auth, Prisma.sql`SELECT map_google_key_json() AS r`);
+    return { key_configured: j.key_configured === true, version: typeof j.version === "number" ? j.version : 0 };
   }
 
   /** The encrypted key, decrypted in memory (server-side only). Null when no key was ever saved. */
@@ -150,22 +159,28 @@ export class MapsGoogleService {
     };
   }
 
-  /** GET /settings/map-google-key (admin.settings view): only whether a key is stored. Never the key. */
-  async keyJson(auth: AuthContext): Promise<{ key_configured: boolean }> {
+  /** GET /settings/map-google-key (admin.settings view): only whether a key is stored, and its version. Never the key. */
+  async keyJson(auth: AuthContext): Promise<{ key_configured: boolean; version: number }> {
     await this.access.requireAdmin("admin.settings", "view");
-    return { key_configured: await this.keyConfigured(auth) };
+    return this.keyState(auth);
   }
 
-  /** PUT /settings/map-google-key (admin.settings edit): save a new key, or remove it. Never returns the key. */
-  async saveKey(auth: AuthContext, raw: unknown): Promise<{ key_configured: boolean }> {
+  /** PUT /settings/map-google-key: save a new key, or remove it. System Admin only (a delegate of admin.settings
+   * is refused), with a fresh step-up, a reason and If-Match on the version last read; the database door
+   * (admin_set_map_google_key) repeats all three checks. Never returns the key. */
+  async saveKey(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<{ key_configured: boolean; version: number }> {
     const b = parse(mapGoogleKeyPutSchema, raw);
-    await this.access.requireAdmin("admin.settings", "edit");
+    const version = parseIfMatch(ifMatch);
+    if (!(await this.access.isSystemAdmin())) {
+      throw new ProblemException(403, "action_forbidden", { detail: "Only a System Admin saves the Google Maps key." });
+    }
+    await this.stepUp.require(auth);
     if (b.clear === true && b.key) {
       throw problems.validation([{ path: "/key", code: "invalid", message: "Save a key, or clear it, not both." }]);
     }
     if (b.clear === true) {
-      const cleared = await this.one<{ key_configured: boolean }>(
-        auth, Prisma.sql`SELECT admin_set_map_google_key(NULL::text, TRUE, ${b.reason}::text) AS r`,
+      const cleared = await this.one<{ key_configured: boolean; version: number }>(
+        auth, Prisma.sql`SELECT admin_set_map_google_key(NULL::text, TRUE, ${b.reason}::text, ${version}::int) AS r`,
       );
       this.sessions.clear();
       return cleared;
@@ -174,8 +189,8 @@ export class MapsGoogleService {
       throw problems.validation([{ path: "/key", code: "invalid", message: "A Google Maps API key." }]);
     }
     const enc = encryptSecret(this.encKey(), "map-google", Buffer.from(b.key, "utf8"));
-    const saved = await this.one<{ key_configured: boolean }>(
-      auth, Prisma.sql`SELECT admin_set_map_google_key(${enc}::text, FALSE, ${b.reason}::text) AS r`,
+    const saved = await this.one<{ key_configured: boolean; version: number }>(
+      auth, Prisma.sql`SELECT admin_set_map_google_key(${enc}::text, FALSE, ${b.reason}::text, ${version}::int) AS r`,
     );
     this.sessions.clear();
     return saved;
@@ -304,6 +319,11 @@ export class MapsGoogleService {
     const c = await this.cfg(auth);
     if (!c.google_enabled || c.tile_source !== "google") {
       throw problems.notFound("Google tiles are off.");
+    }
+    // The layer is the admin's setting, never the caller's choice: a request for the other layer is
+    // refused before any key is read or any paid call is spent.
+    if (p.layer !== c.google_layer) {
+      throw problems.notFound("Google tiles are off for that layer.");
     }
     const key = await this.secret(auth);
     if (!key || !GOOGLE_KEY_RE.test(key)) throw problems.notFound("Google Maps has no key.");
