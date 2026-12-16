@@ -1,8 +1,11 @@
 // Real tests for the shrink-only ratchet gate: each mode is run as a child
 // process against fixture reports in a temp directory, asserting exit codes
 // for at-baseline (pass), above-baseline (fail), missing-report (fail), and
-// the fail-closed measurement checks (uncounted Knip issue types, empty or
-// exception-carrying OWASP scans, SonarQube without measured coverage).
+// the fail-closed measurement checks (uncounted Knip issue types, a jscpd
+// report with no duplicates array, Spectral info/hint findings, empty or
+// exception-carrying OWASP scans, suppressed OWASP findings above their
+// explicit limit, lookalike packages spending the exceljs allowance, and
+// SonarQube coverage below its explicit minimum).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -32,7 +35,7 @@ function run(dir, args = []) {
 
 // One Knip issue entry carrying every baselined issue type at its baseline
 // count, exactly as the real JSON reporter emits every key per entry.
-function writeQualityReports(dir, { knipOverrides = {}, extraKnipKeys = {}, suppressed = [] } = {}) {
+function writeQualityReports(dir, { knipOverrides = {}, extraKnipKeys = {}, suppressed = [], spectral = [] } = {}) {
   const reports = join(dir, 'quality-reports');
   mkdirSync(join(reports, 'jscpd'), { recursive: true });
   const issue = { file: 'pmis/apps/api/src/x.ts' };
@@ -47,7 +50,7 @@ function writeQualityReports(dir, { knipOverrides = {}, extraKnipKeys = {}, supp
     duplicates: Array.from({ length: baseline.jscpd.clones }, () => ({})),
     statistics: { total: { duplicatedLines: baseline.jscpd.duplicatedLines, percentage: baseline.jscpd.duplicatedPercentage } },
   }));
-  writeFileSync(join(reports, 'spectral.json'), '[]');
+  writeFileSync(join(reports, 'spectral.json'), JSON.stringify(spectral));
 }
 
 test('at-baseline Knip (every issue type)/jscpd/Spectral reports pass', () => {
@@ -110,7 +113,28 @@ test('missing reports fail instead of counting as zero', () => {
   assert.match(out, /report missing/);
 });
 
-function writeSonarReports(dir, { total = 0, coverage = '42.5', ncloc = '123456' } = {}) {
+test('a jscpd report with no duplicates key fails instead of counting zero clones', () => {
+  const dir = fixtureDir();
+  writeQualityReports(dir);
+  const reports = join(dir, 'quality-reports', 'jscpd', 'jscpd-report.json');
+  const jscpd = JSON.parse(readFileSync(reports, 'utf8'));
+  delete jscpd.duplicates;
+  writeFileSync(reports, JSON.stringify(jscpd));
+  const { code, out } = run(dir);
+  assert.equal(code, 1, out);
+  assert.match(out, /jscpd\.clones: not measured/);
+});
+
+test('Spectral info and hint findings count against their zero baselines', () => {
+  const dir = fixtureDir();
+  writeQualityReports(dir, { spectral: [{ severity: 2 }, { severity: 3 }] });
+  const { code, out } = run(dir);
+  assert.equal(code, 1, out);
+  assert.match(out, /spectral\.infos: measured=1 baseline=0/);
+  assert.match(out, /spectral\.hints: measured=1 baseline=0/);
+});
+
+function writeSonarReports(dir, { total = 0, coverage = String(baseline.sonar.minimumCoverage), ncloc = '123456' } = {}) {
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, 'measures.json'), JSON.stringify({ component: { measures: [
     { metric: 'bugs', value: '0' }, { metric: 'vulnerabilities', value: '0' },
@@ -121,13 +145,22 @@ function writeSonarReports(dir, { total = 0, coverage = '42.5', ncloc = '123456'
   writeFileSync(join(dir, 'issues.json'), JSON.stringify({ total, issues: [] }));
 }
 
-test('Sonar at baseline with measured coverage passes', () => {
+test('Sonar at baseline with coverage at the explicit minimum passes', () => {
   const dir = fixtureDir();
   const sonar = join(dir, 'sonar-reports');
   writeSonarReports(sonar);
   const { code, out } = run(dir, ['--sonar', sonar]);
   assert.equal(code, 0, out);
-  assert.match(out, /sonar\.coverage: 42\.5/);
+  assert.match(out, new RegExp(`sonar\\.coverage: ${baseline.sonar.minimumCoverage} >= minimum ${baseline.sonar.minimumCoverage}`));
+});
+
+test('Sonar coverage above 0 but below the explicit minimum fails', () => {
+  const dir = fixtureDir();
+  const sonar = join(dir, 'sonar-reports');
+  writeSonarReports(sonar, { coverage: String(baseline.sonar.minimumCoverage - 0.1) });
+  const { code, out } = run(dir, ['--sonar', sonar]);
+  assert.equal(code, 1, out);
+  assert.match(out, new RegExp(`sonar\\.coverage: measured=${baseline.sonar.minimumCoverage - 0.1} minimum=${baseline.sonar.minimumCoverage}`));
 });
 
 test('Sonar new issue fails', () => {
@@ -201,6 +234,7 @@ test('OWASP real scan shape with known exceljs findings at allowance passes', ()
   assert.equal(code, 0, out);
   assert.match(out, /owasp\.dependencies: \d+ enumerated/);
   assert.match(out, /owasp\.analysisExceptions: 0/);
+  assert.match(out, /owasp\.suppressedVulnerabilities: 0 <= baseline 0/);
 });
 
 test('OWASP empty scan (dependencies=1, the previous false success) fails', () => {
@@ -265,4 +299,61 @@ test('OWASP exceljs findings above the known allowance fail, duplicates by CVE c
   const { code, out } = run(dir, ['--owasp', file]);
   assert.equal(code, 1, out);
   assert.match(out, new RegExp(`owasp\\.exceljsKnownVulnerabilities: measured=${baseline.owasp.knownExceljsVulnerabilitiesAtOrAboveThreshold + 1} baseline=${baseline.owasp.knownExceljsVulnerabilitiesAtOrAboveThreshold}`));
+});
+
+test('OWASP suppressed findings above the explicit limit fail instead of passing with a note', () => {
+  const dir = fixtureDir();
+  const file = owaspReport(dir, [
+    exceljsDep([]),
+    { fileName: 'evil:1.0.0', filePath: '/repo/pmis/apps/web/node_modules/evil/package.json',
+      packages: [{ id: 'pkg:npm/evil@1.0.0' }], vulnerabilities: [],
+      suppressedVulnerabilities: [vuln('CVE-TEST-SUPPRESSED', 9.8)] },
+  ]);
+  const { code, out } = run(dir, ['--owasp', file]);
+  assert.equal(code, 1, out);
+  assert.match(out, /owasp\.suppressedVulnerabilities: measured=1 baseline=0/);
+});
+
+test('OWASP lookalike package cannot spend the exceljs allowance', () => {
+  const dir = fixtureDir();
+  const file = owaspReport(dir, [
+    exceljsDep([]),
+    { fileName: 'exceljs-helper:1.0.0', filePath: '/repo/pmis/apps/api/node_modules/exceljs-helper/package.json',
+      packages: [{ id: 'pkg:npm/exceljs-helper@1.0.0' }], vulnerabilities: [vuln('CVE-TEST-LOOKALIKE', 9.8)] },
+    { fileName: '@evil/exceljs:1.0.0', filePath: '/repo/pmis/apps/web/node_modules/@evil/exceljs/package.json',
+      packages: [{ id: 'pkg:npm/%40evil/exceljs@1.0.0' }], vulnerabilities: [vuln('CVE-TEST-SCOPED', 9.8)] },
+  ]);
+  const { code, out } = run(dir, ['--owasp', file]);
+  assert.equal(code, 1, out);
+  assert.match(out, /exceljs-helper:1\.0\.0 CVE-TEST-LOOKALIKE CVSS 9\.8/);
+  assert.match(out, /@evil\/exceljs:1\.0\.0 CVE-TEST-SCOPED CVSS 9\.8/);
+  assert.match(out, /owasp\.exceljsKnownVulnerabilities: 0 <= baseline/);
+});
+
+test('OWASP lookalike package does not fake exceljs presence', () => {
+  const dir = fixtureDir();
+  const file = owaspReport(dir, [
+    { fileName: 'exceljs-helper:1.0.0', filePath: '/repo/pmis/apps/api/node_modules/exceljs-helper/package.json',
+      packages: [{ id: 'pkg:npm/exceljs-helper@1.0.0' }], vulnerabilities: [] },
+  ]);
+  const { code, out } = run(dir, ['--owasp', file]);
+  assert.equal(code, 1, out);
+  assert.match(out, /owasp\.exceljs: exceljs is not among/);
+});
+
+test('a gate count whose baseline limit was deleted fails instead of passing', () => {
+  const dir = fixtureDir();
+  const baselineFile = join(dir, 'ratchet-baseline.json');
+  const edited = JSON.parse(readFileSync(baselineFile, 'utf8'));
+  delete edited.owasp.maximumSuppressedVulnerabilities;
+  delete edited.spectral.infos;
+  writeFileSync(baselineFile, JSON.stringify(edited));
+  const file = owaspReport(dir, [exceljsDep([])]);
+  const { code, out } = run(dir, ['--owasp', file]);
+  assert.equal(code, 1, out);
+  assert.match(out, /owasp\.suppressedVulnerabilities: no baseline limit/);
+  writeQualityReports(dir);
+  const quality = run(dir);
+  assert.equal(quality.code, 1, quality.out);
+  assert.match(quality.out, /spectral\.infos: no baseline limit/);
 });

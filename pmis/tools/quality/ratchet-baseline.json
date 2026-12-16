@@ -25,21 +25,25 @@
   "owasp": {
     "failCvssAtOrAbove": 7,
     "knownExceljsVulnerabilitiesAtOrAboveThreshold": 10,
+    "maximumSuppressedVulnerabilities": 0,
     "minimumDependencies": 500,
-    "note": "exceljs 4.4.0 carries 12 known CVEs with no fixed release, 10 of them at CVSS >= 7 as measured by the first real Dependency-Check scan (run 49790965819: 887 dependencies enumerated, exceljs 10 at CVSS >= 7 plus 2 below threshold); the expanded exceljs guard is in carrier #4025. Any other package at CVSS >= 7, or more than 10 such exceljs findings (deduplicated by CVE), fails. The scan must also enumerate at least minimumDependencies dependencies across both apps, report an NVD data source, and carry zero analysis exceptions, so an empty or failed scan can never pass. When #4025 merges and exceljs leaves the tree, lower the exceljs allowance to 0 in the same pull request."
+    "note": "exceljs 4.4.0 carries 12 known CVEs with no fixed release, 10 of them at CVSS >= 7 as measured by the first real Dependency-Check scan (run 49790965819: 887 dependencies enumerated, exceljs 10 at CVSS >= 7 plus 2 below threshold); the expanded exceljs guard is in carrier #4025. Any other package at CVSS >= 7, or more than 10 such exceljs findings (deduplicated by CVE), fails. The scan must also enumerate at least minimumDependencies dependencies across both apps, report an NVD data source, and carry zero analysis exceptions, so an empty or failed scan can never pass. When #4025 merges and exceljs leaves the tree, lower the exceljs allowance to 0 in the same pull request. Suppressed findings are gated at maximumSuppressedVulnerabilities=0 (the real scan on carrier #4048 suppressed none); any suppression above that explicit limit fails."
   },
   "recorded": "2026-12-16",
   "sonar": {
     "bugs": 0,
     "codeSmells": 0,
     "duplicatedLinesDensity": 1.0,
+    "minimumCoverage": 70,
     "securityHotspots": 0,
     "totalIssues": 0,
     "vulnerabilities": 0
   },
-  "source": "Measured on main 2737fac88eb5 (quality-tools push run 49756137568, code-quality-reports artifact) and SonarQube re-measurement on the #4046 head 044dd40f5dd7 (run 49738256473, sonarqube-reports artifact). Every Knip issue type in the JSON report is baselined, including devDependencies=1 (tailwindcss in pmis/apps/web/package.json, referenced from CSS that Knip does not parse), so no type passes uncounted; a report key with no baseline entry fails the gate. Shrink-only: a count above its baseline fails the job; when a fix lowers a count, lower the baseline in the same pull request. Never raise a baseline to make a run pass.",
+  "source": "Measured on main 2737fac88eb5 (quality-tools push run 49756137568, code-quality-reports artifact) and SonarQube re-measurement on the #4046 head 044dd40f5dd7 (run 49738256473, sonarqube-reports artifact). Every Knip issue type in the JSON report is baselined, including devDependencies=1 (tailwindcss in pmis/apps/web/package.json, referenced from CSS that Knip does not parse), so no type passes uncounted; a report key with no baseline entry fails the gate. Shrink-only: a count above its baseline fails the job; when a fix lowers a count, lower the baseline in the same pull request. Never raise a baseline to make a run pass. Spectral info (severity 2) and hint (severity 3) findings are baselined at 0 alongside errors/warnings. Sonar coverage floor minimumCoverage=70 was set 2026-12-16 against the 72.9 measured from the real API + web lcov on carrier #4048 (run 49815370787); raise the floor as coverage improves, never lower it.",
   "spectral": {
     "errors": 0,
+    "hints": 0,
+    "infos": 0,
     "warnings": 0
   }
 }

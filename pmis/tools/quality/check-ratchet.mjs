@@ -8,8 +8,11 @@
 // a missing or unparseable report, a Knip issue type with no baseline entry
 // (an uncounted type must never pass silently), an OWASP scan that
 // enumerated too few dependencies, reported no NVD data source, or carries
-// analysis exceptions, and a SonarQube run with no measured coverage all
-// fail instead of counting as zero or clean.
+// analysis exceptions, suppressed OWASP findings above their explicit
+// limit, a jscpd report with no duplicates array, Spectral info/hint
+// findings above their zero baselines, and a SonarQube run whose measured
+// coverage is below the explicit minimum in the baseline all fail instead
+// of counting as zero or clean.
 //
 // Usage:
 //   node check-ratchet.mjs                 Knip + jscpd + Spectral reports
@@ -25,7 +28,9 @@ const problems = [];
 const notes = [];
 
 function check(label, measured, limit) {
-  if (measured === undefined || measured === null || Number.isNaN(measured)) {
+  if (limit === undefined || limit === null || Number.isNaN(limit)) {
+    problems.push(`${label}: no baseline limit in ratchet-baseline.json (a count with no limit must not pass silently)`);
+  } else if (measured === undefined || measured === null || Number.isNaN(measured)) {
     problems.push(`${label}: not measured (missing or unparseable report value)`);
   } else if (measured > limit) {
     problems.push(`${label}: measured=${measured} baseline=${limit} (new findings; fix them or, if a fix lowered another count, lower that baseline — never raise this one)`);
@@ -45,6 +50,18 @@ function readJson(path, label) {
     problems.push(`${label}: report unparseable at ${path}: ${error.message}`);
     return null;
   }
+}
+
+// Exact exceljs identity only: the npm package named exactly "exceljs".
+// A substring test would also match lookalikes such as "exceljs-helper",
+// "@scope/exceljs" or a path that merely contains the word, letting a
+// different package spend the exceljs allowance (or fake its presence).
+function isExceljsDependency(dep) {
+  const packageIds = (Array.isArray(dep?.packages) ? dep.packages : []).map((pkg) => pkg?.id ?? '');
+  if (packageIds.some((id) => /^pkg:npm\/exceljs@/i.test(id))) return true;
+  if (/^exceljs[:@]/i.test(dep?.fileName ?? '')) return true;
+  const segments = (dep?.filePath ?? '').toLowerCase().split(/[\\/]/);
+  return segments.some((segment, i) => segment === 'node_modules' && segments[i + 1] === 'exceljs');
 }
 
 const mode = process.argv[2];
@@ -67,13 +84,17 @@ if (mode === '--sonar') {
   } else {
     notes.push(`sonar.ncloc: ${measures.ncloc} lines analysed`);
   }
-  // Coverage must be measured, not the old structural 0.0 from an unwired
-  // lcov path: the sonar job generates lcov from the real test suites and
-  // sonar.javascript.lcov.reportPaths points at it.
-  if (!(measures.coverage > 0)) {
-    problems.push(`sonar.coverage: measured=${measures.coverage ?? 'missing'} (lcov is not reaching SonarQube; coverage must be a real measured value above 0)`);
+  // Coverage must clear an explicit floor, not merely be above 0: the old
+  // structural 0.0 came from an unwired lcov path, and any token value
+  // above 0 would have passed while the real suites were not reaching
+  // SonarQube. minimumCoverage in ratchet-baseline.json is the floor
+  // (70, set 2026-12-16 against the 72.9 measured from the real API + web
+  // lcov on this carrier; raise it as coverage improves, never lower it).
+  const minimumCoverage = baseline.sonar.minimumCoverage;
+  if (!(measures.coverage >= minimumCoverage)) {
+    problems.push(`sonar.coverage: measured=${measures.coverage ?? 'missing'} minimum=${minimumCoverage} (coverage below the explicit floor; lcov from the real test suites is not reaching SonarQube, or coverage regressed)`);
   } else {
-    notes.push(`sonar.coverage: ${measures.coverage} (measured from lcov)`);
+    notes.push(`sonar.coverage: ${measures.coverage} >= minimum ${minimumCoverage} (measured from lcov)`);
   }
 } else if (mode === '--owasp') {
   const report = readJson(process.argv[3] ?? 'owasp-reports/dependency-check-report.json', 'OWASP Dependency-Check');
@@ -131,7 +152,7 @@ if (mode === '--sonar') {
     // scanned (the allowance drops to 0 in the pull request that removes
     // exceljs, which also disables this check).
     if (baseline.owasp.knownExceljsVulnerabilitiesAtOrAboveThreshold > 0) {
-      const exceljsPresent = dependencies.some((dep) => `${dep.fileName ?? ''} ${dep.filePath ?? ''}`.toLowerCase().includes('exceljs'));
+      const exceljsPresent = dependencies.some((dep) => isExceljsDependency(dep));
       if (!exceljsPresent) {
         problems.push('owasp.exceljs: exceljs is not among the enumerated dependencies (the API dependency tree was not really scanned)');
       }
@@ -144,6 +165,9 @@ if (mode === '--sonar') {
   let exceljsHits = 0;
   let suppressed = 0;
   for (const dep of dependencies ?? []) {
+    if ('suppressedVulnerabilities' in dep && !Array.isArray(dep.suppressedVulnerabilities)) {
+      problems.push(`owasp.suppressedVulnerabilities: present but not an array for ${dep.fileName ?? dep.filePath ?? 'unknown dependency'} (cannot prove how many findings were suppressed)`);
+    }
     suppressed += Array.isArray(dep.suppressedVulnerabilities) ? dep.suppressedVulnerabilities.length : 0;
     const identity = dep.packages?.[0]?.id ?? dep.fileName ?? dep.filePath ?? 'unknown';
     for (const vuln of dep.vulnerabilities ?? []) {
@@ -154,15 +178,18 @@ if (mode === '--sonar') {
       const score = vuln.cvssv3?.baseScore ?? vuln.cvssv4?.baseScore ?? vuln.cvssv2?.score
         ?? (/^(high|critical)$/i.test(vuln.severity ?? '') ? threshold : 0);
       if (score < threshold) continue;
-      const name = `${dep.fileName ?? ''} ${dep.filePath ?? ''}`.toLowerCase();
-      if (name.includes('exceljs')) {
+      if (isExceljsDependency(dep)) {
         exceljsHits += 1;
       } else {
         problems.push(`owasp: ${dep.fileName ?? dep.filePath} ${vuln.name} CVSS ${score} >= ${threshold} (new high-severity dependency vulnerability)`);
       }
     }
   }
-  if (suppressed > 0) notes.push(`owasp.suppressedVulnerabilities: ${suppressed} (hosted suppressions applied)`);
+  // Suppressed findings are gated, not merely noted: a suppression hides a
+  // finding from the vulnerabilities list, so any count above the explicit
+  // limit in the baseline (0; the real scan on this carrier suppressed
+  // none) fails instead of passing with a note.
+  check('owasp.suppressedVulnerabilities', dependencies ? suppressed : undefined, baseline.owasp.maximumSuppressedVulnerabilities);
   check('owasp.exceljsKnownVulnerabilities', dependencies ? exceljsHits : undefined, baseline.owasp.knownExceljsVulnerabilitiesAtOrAboveThreshold);
 } else {
   const reports = join(here, 'quality-reports');
@@ -199,13 +226,24 @@ if (mode === '--sonar') {
   }
 
   const jscpd = readJson(join(reports, 'jscpd', 'jscpd-report.json'), 'jscpd');
-  check('jscpd.clones', jscpd ? (jscpd.duplicates ?? []).length : undefined, baseline.jscpd.clones);
+  // A missing or non-array duplicates key is unmeasured, not zero clones.
+  check('jscpd.clones', Array.isArray(jscpd?.duplicates) ? jscpd.duplicates.length : undefined, baseline.jscpd.clones);
   check('jscpd.duplicatedLines', jscpd?.statistics?.total?.duplicatedLines, baseline.jscpd.duplicatedLines);
   check('jscpd.duplicatedPercentage', jscpd?.statistics?.total?.percentage, baseline.jscpd.duplicatedPercentage);
 
   const spectral = readJson(join(reports, 'spectral.json'), 'Spectral');
-  const sev = { 0: 'errors', 1: 'warnings' };
-  for (const key of Object.keys(baseline.spectral)) {
+  // Every Spectral severity is baselined (0 error, 1 warning, 2 info,
+  // 3 hint); info/hint findings count against their zero baselines instead
+  // of passing uncounted, and an unknown severity fails as uncounted.
+  const sev = { 0: 'errors', 1: 'warnings', 2: 'infos', 3: 'hints' };
+  if (Array.isArray(spectral)) {
+    for (const item of spectral) {
+      if (!(item?.severity in sev)) {
+        problems.push(`spectral.severity: unknown severity ${JSON.stringify(item?.severity)} in the report (uncounted severities must not pass silently)`);
+      }
+    }
+  }
+  for (const key of Object.values(sev)) {
     check(`spectral.${key}`, Array.isArray(spectral) ? spectral.filter((i) => sev[i.severity] === key).length : undefined, baseline.spectral[key]);
   }
 }
