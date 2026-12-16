@@ -306,7 +306,8 @@ export function parseRange(range: string): { from: { row: number; col: number };
 }
 
 const esc = (s: string): string =>
-  s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
+  s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;')
+    .replace(/\t/g, '&#9;').replace(/\n/g, '&#10;').replace(/\r/g, '&#13;');
 
 const escText = (s: string): string => esc(s).replace(/\r\n?/g, '\n');
 
@@ -375,6 +376,8 @@ class StyleBook {
 
   private fontXml(font: ExcelFont | undefined): string {
     const f = font ?? {};
+    if (f.size !== undefined && (!Number.isFinite(f.size) || f.size < 1 || f.size > 409)) invalid(`invalid font size ${f.size}`);
+    if (f.charset !== undefined && (!Number.isInteger(f.charset) || f.charset < 0 || f.charset > 255)) invalid(`invalid font charset ${f.charset}`);
     let x = '<font>';
     x += `<name val="${esc(f.name ?? f.complexName ?? 'Calibri')}"/>`;
     if (f.charset !== undefined) x += `<charset val="${f.charset}"/>`;
@@ -455,6 +458,9 @@ class StyleBook {
 
   private alignmentXml(a: ExcelAlignment | undefined): string {
     if (!a) return '';
+    if (a.indent !== undefined && (!Number.isInteger(a.indent) || a.indent < 0 || a.indent > 250)) invalid(`invalid indent ${a.indent}`);
+    if (a.textRotation !== undefined && a.textRotation !== 255 &&
+      (!Number.isInteger(a.textRotation) || a.textRotation < -90 || a.textRotation > 90)) invalid(`invalid text rotation ${a.textRotation}`);
     const attrs: string[] = [];
     if (a.horizontal) attrs.push(`horizontal="${a.horizontal}"`);
     if (a.vertical) attrs.push(`vertical="${a.vertical}"`);
@@ -528,6 +534,7 @@ const REL_NS = 'http://schemas.openxmlformats.org/officeDocument/2006/relationsh
 const PKG_REL_NS = 'http://schemas.openxmlformats.org/package/2006/relationships';
 
 function checkSheetName(name: string): string {
+  checkText(name, 'sheet name');
   if (!name || name.length > 31 || /[[\]:*?/\\]/.test(name) || name.startsWith("'") || name.endsWith("'") || name.toLowerCase() === 'history') {
     invalid(`invalid sheet name "${name}"`);
   }
@@ -555,7 +562,7 @@ function passwordAttrs(password: string | undefined): string {
   return ` algorithmName="SHA-512" hashValue="${h.hashValue}" saltValue="${h.saltValue}" spinCount="${h.spinCount}"`;
 }
 
-function sheetProtectionXml(p: ExcelSheetProtection): string {
+function sheetProtectionXml(p: ExcelSheetProtection, precomputedPasswordAttrs?: string): string {
   // Each attribute below names a refused action: 1 refuses it, 0 allows it.
   const refused: [string, boolean | undefined][] = [
     ['formatCells', p.allowFormatCells], ['formatColumns', p.allowFormatColumns], ['formatRows', p.allowFormatRows],
@@ -565,7 +572,7 @@ function sheetProtectionXml(p: ExcelSheetProtection): string {
     ['sort', p.allowSort], ['autoFilter', p.allowAutoFilter], ['pivotTables', p.allowPivotTables],
   ];
   const attrs = refused.map(([name, allow]) => `${name}="${allow ? 0 : 1}"`).join(' ');
-  return `<sheetProtection sheet="1" objects="${p.allowEditObjects ? 0 : 1}" scenarios="${p.allowEditScenarios ? 0 : 1}" ${attrs}${passwordAttrs(p.password)}/>`;
+  return `<sheetProtection sheet="1" objects="${p.allowEditObjects ? 0 : 1}" scenarios="${p.allowEditScenarios ? 0 : 1}" ${attrs}${precomputedPasswordAttrs ?? passwordAttrs(p.password)}/>`;
 }
 
 class SharedStrings {
@@ -622,8 +629,22 @@ interface PreparedSheet {
   maxCol: number;
 }
 
+/** A reference the writer may emit: a plain range, optionally qualified by a sheet of this workbook. Never external. */
+function checkLocalRef(ref: string, what: string): string {
+  if (/[\[\]]/.test(ref) || /^\s*(https?|file|ftp):/i.test(ref)) invalid(`${what} "${ref}" points outside this workbook`);
+  const bang = ref.lastIndexOf('!');
+  const rangePart = bang >= 0 ? ref.slice(bang + 1) : ref;
+  if (bang >= 0 && !ref.slice(0, bang).replace(/^'|'$/g, '').trim()) invalid(`${what} "${ref}" has no sheet name`);
+  parseRange(rangePart.replace(/\$/g, ''));
+  return ref;
+}
+
 function prepareSheets(input: ExcelWorkbookInput): PreparedSheet[] {
-  const sheets: ExcelSheet[] = [...input.sheets];
+  // Clone so resolving list ranges never mutates (or crashes on) the caller's input object.
+  const sheets: ExcelSheet[] = input.sheets.map((sheet) => ({
+    ...sheet,
+    validations: sheet.validations?.map((v) => ({ ...v, values: v.values ? [...v.values] : undefined })),
+  }));
   if (!sheets.length) invalid('a workbook needs at least one sheet');
   if (sheets.length > 250) invalid('a workbook holds at most 250 sheets here');
 
@@ -634,6 +655,10 @@ function prepareSheets(input: ExcelWorkbookInput): PreparedSheet[] {
     for (const v of sheet.validations ?? []) {
       if (v.type !== 'list' || !v.values) continue;
       if (!v.values.length) invalid(`list validation on ${sheet.name}!${v.range} has no values`);
+      for (const value of v.values) {
+        if (typeof value === 'string') checkText(value, `list value on ${sheet.name}!${v.range}`);
+        else if (!Number.isFinite(value)) invalid(`list validation on ${sheet.name}!${v.range} holds a non-finite number`);
+      }
       const key = JSON.stringify(v.values);
       if (!listRange.has(key)) {
         listColumns.push(v.values);
@@ -681,7 +706,10 @@ function prepareSheets(input: ExcelWorkbookInput): PreparedSheet[] {
       row.cells.forEach((cell, i) => {
         if (cell && typeof cell === 'object' && !(cell instanceof Date) && cell.hyperlink) {
           const link = cell.hyperlink;
-          if (link.startsWith('#')) hyperlinks.push({ ref: cellRef(rows.length + 1, i + 1), location: link.slice(1), tooltip: cell.tooltip });
+          if (link.startsWith('#')) {
+            if (/[\[\]]/.test(link)) invalid(`hyperlink "${link}" points outside this workbook`);
+            hyperlinks.push({ ref: cellRef(rows.length + 1, i + 1), location: link.slice(1), tooltip: cell.tooltip });
+          }
           else if (/^(https?|mailto|tel):/i.test(link)) hyperlinks.push({ ref: cellRef(rows.length + 1, i + 1), target: link, tooltip: cell.tooltip });
           else invalid(`hyperlink "${link}" is not an allowed link`);
         }
@@ -703,8 +731,54 @@ function prepareSheets(input: ExcelWorkbookInput): PreparedSheet[] {
       maxCol = Math.max(maxCol, to.col);
     }
     if (sheet.autoFilter) parseRange(sheet.autoFilter);
-    for (const v of sheet.validations ?? []) parseRange(v.range);
-    for (const cf of sheet.conditionalFormats ?? []) parseRange(cf.range);
+    if (sheet.selection) parseRange(sheet.selection);
+    for (const v of sheet.validations ?? []) {
+      parseRange(v.range);
+      if (v.type === 'list' && v.sourceRange && !v.values) checkLocalRef(v.sourceRange, `list source on ${sheet.name}!${v.range}`);
+      if (v.type !== 'list') {
+        const lo = v.min instanceof Date ? v.min.getTime() : v.min;
+        const hi = v.max instanceof Date ? v.max.getTime() : v.max;
+        if (lo !== undefined && !Number.isFinite(lo)) invalid(`validation ${sheet.name}!${v.range} has a non-finite minimum`);
+        if (hi !== undefined && !Number.isFinite(hi)) invalid(`validation ${sheet.name}!${v.range} has a non-finite maximum`);
+        if (lo !== undefined && hi !== undefined && lo > hi) invalid(`validation ${sheet.name}!${v.range} has minimum above maximum`);
+        if (v.type === 'textLength' && ((lo !== undefined && (!Number.isInteger(lo) || lo < 0)) ||
+          (hi !== undefined && (!Number.isInteger(hi) || hi < 0)))) invalid(`validation ${sheet.name}!${v.range} text length must be a whole number of characters`);
+      }
+    }
+    for (const cf of sheet.conditionalFormats ?? []) {
+      parseRange(cf.range);
+      if (!Number.isFinite(cf.value) || (cf.value2 !== undefined && !Number.isFinite(cf.value2))) {
+        invalid(`conditional format ${sheet.name}!${cf.range} holds a non-finite value`);
+      }
+      if ((cf.operator === 'between' || cf.operator === 'notBetween') && cf.value2 === undefined) {
+        invalid(`conditional format ${sheet.name}!${cf.range} needs a second value`);
+      }
+    }
+    const bad = (cond: boolean, what: string): void => { if (cond) invalid(`sheet "${sheet.name}" ${what}`); };
+    bad(sheet.defaultColWidth !== undefined && (!Number.isFinite(sheet.defaultColWidth) || sheet.defaultColWidth <= 0 || sheet.defaultColWidth > 255), 'has an invalid default column width');
+    bad(sheet.defaultRowHeight !== undefined && (!Number.isFinite(sheet.defaultRowHeight) || sheet.defaultRowHeight <= 0 || sheet.defaultRowHeight > 409.5), 'has an invalid default row height');
+    bad(sheet.zoom !== undefined && !Number.isFinite(sheet.zoom), 'has an invalid zoom');
+    bad(sheet.freeze !== undefined && ((sheet.freeze.x !== undefined && (!Number.isInteger(sheet.freeze.x) || sheet.freeze.x < 0 || sheet.freeze.x >= MAX_COL)) ||
+      (sheet.freeze.y !== undefined && (!Number.isInteger(sheet.freeze.y) || sheet.freeze.y < 0 || sheet.freeze.y >= MAX_ROW))), 'has an invalid freeze pane');
+    for (const col of sheet.columns ?? []) {
+      bad(col.width !== undefined && (!Number.isFinite(col.width) || col.width < 0 || col.width > 255), 'has an invalid column width');
+      bad(col.outlineLevel !== undefined && (!Number.isInteger(col.outlineLevel) || col.outlineLevel < 0 || col.outlineLevel > 7), 'has an invalid column outline level');
+    }
+    for (const row of rows) {
+      bad(row.height !== undefined && (!Number.isFinite(row.height) || row.height < 0 || row.height > 409.5), 'has an invalid row height');
+      bad(row.outlineLevel !== undefined && (!Number.isInteger(row.outlineLevel) || row.outlineLevel < 0 || row.outlineLevel > 7), 'has an invalid row outline level');
+    }
+    const print = sheet.print ?? {};
+    if (print.printArea) for (const area of print.printArea.split(',')) checkLocalRef(area.trim(), `print area on ${sheet.name}`);
+    bad(print.paperSize !== undefined && (!Number.isInteger(print.paperSize) || print.paperSize < 1), 'has an invalid paper size');
+    bad(print.scale !== undefined && (!Number.isFinite(print.scale) || print.scale < 10 || print.scale > 400), 'has an invalid print scale');
+    bad((print.fitToWidth !== undefined && (!Number.isInteger(print.fitToWidth) || print.fitToWidth < 0)) ||
+      (print.fitToHeight !== undefined && (!Number.isInteger(print.fitToHeight) || print.fitToHeight < 0)), 'has invalid fit-to-page dimensions');
+    for (const margin of Object.values(print.margins ?? {})) {
+      bad(margin !== undefined && (!Number.isFinite(margin) || margin < 0), 'has an invalid print margin');
+    }
+    for (const brk of print.rowBreaks ?? []) bad(!Number.isInteger(brk) || brk < 1 || brk >= MAX_ROW, 'has an invalid row page break');
+    for (const brk of print.colBreaks ?? []) bad(!Number.isInteger(brk) || brk < 1 || brk >= MAX_COL, 'has an invalid column page break');
     return { sheet, rows, hyperlinks, maxRow: rows.length, maxCol };
   });
 }
@@ -764,7 +838,7 @@ function validationXml(v: ExcelValidation): string {
   return `<dataValidation ${attrs.join(' ')} sqref="${esc(v.range)}"><formula1>${esc(formula1)}</formula1>${formula2}</dataValidation>`;
 }
 
-function sheetXml(p: PreparedSheet, styles: StyleBook, shared: SharedStrings, inline: boolean, protectDefault: boolean, password: string | undefined): string {
+function sheetXml(p: PreparedSheet, styles: StyleBook, shared: SharedStrings, inline: boolean, protectDefault: boolean, password: string | undefined, workbookPasswordAttrs: string): string {
   const { sheet } = p;
   const tab = argb(sheet.tabColor);
   const print = sheet.print ?? {};
@@ -813,13 +887,19 @@ function sheetXml(p: PreparedSheet, styles: StyleBook, shared: SharedStrings, in
   });
   x += '</sheetData>';
   const protection = sheet.protection === false ? null : sheet.protection ?? (protectDefault ? {} : null);
-  if (protection) x += sheetProtectionXml({ password, ...protection });
+  if (protection) {
+    const merged = { password, ...protection };
+    // The workbook password hash (100k SHA-512 spins) is computed once per workbook, not once per sheet.
+    x += sheetProtectionXml(merged, merged.password !== undefined && merged.password === password ? workbookPasswordAttrs : undefined);
+  }
   if (sheet.autoFilter) x += `<autoFilter ref="${esc(sheet.autoFilter)}"/>`;
   if (sheet.merges?.length) {
     x += `<mergeCells count="${sheet.merges.length}">${sheet.merges.map((m) => `<mergeCell ref="${esc(m)}"/>`).join('')}</mergeCells>`;
   }
+  let cfPriority = 0;
   for (const cf of sheet.conditionalFormats ?? []) {
-    x += `<conditionalFormatting sqref="${esc(cf.range)}"><cfRule type="cellIs" operator="${cf.operator}" priority="1" dxfId="${styles.dxfId(cf.style)}">` +
+    cfPriority++;
+    x += `<conditionalFormatting sqref="${esc(cf.range)}"><cfRule type="cellIs" operator="${cf.operator}" priority="${cfPriority}" dxfId="${styles.dxfId(cf.style)}">` +
       `<formula>${cf.value}</formula>${cf.value2 !== undefined ? `<formula>${cf.value2}</formula>` : ''}</cfRule></conditionalFormatting>`;
   }
   if (sheet.validations?.length) {
@@ -880,7 +960,8 @@ export function writeExcelWorkbook(input: ExcelWorkbookInput): Buffer {
   const protectSheets = input.protection?.sheets ?? true;
   const password = input.protection?.password;
   // Sheets are built before styles.xml and sharedStrings.xml so every style and string they use is registered.
-  const sheetParts = prepared.map((p) => sheetXml(p, styles, shared, inline, protectSheets, password));
+  const workbookPasswordAttrs = passwordAttrs(password);
+  const sheetParts = prepared.map((p) => sheetXml(p, styles, shared, inline, protectSheets, password, workbookPasswordAttrs));
 
   const definedNames: string[] = [];
   prepared.forEach((p, i) => {
@@ -891,18 +972,23 @@ export function writeExcelWorkbook(input: ExcelWorkbookInput): Buffer {
     if (titles) definedNames.push(`<definedName name="_xlnm.Print_Titles" localSheetId="${i}">${esc(titles)}</definedName>`);
   });
   if (input.identity) {
-    for (const key of Object.keys(input.identity)) {
+    Object.keys(input.identity).forEach((key, i) => {
+      checkText(key, 'identity key');
       if (/^[A-Za-z_][A-Za-z0-9_.]*$/.test(key)) {
-        definedNames.push(`<definedName name="${esc(key)}" hidden="1">${quoteSheet(input.identitySheetName ?? '_identity')}!$A$1</definedName>`);
+        definedNames.push(`<definedName name="${esc(key)}" hidden="1">${quoteSheet(input.identitySheetName ?? '_identity')}!$B$${i + 1}</definedName>`);
       }
-    }
+    });
   }
 
   const active = input.activeSheet ?? prepared.findIndex((p) => (p.sheet.state ?? 'visible') === 'visible');
+  if (!Number.isInteger(active) || active < 0 || active >= prepared.length ||
+    (prepared[active]?.sheet.state ?? 'visible') !== 'visible') {
+    invalid(`active sheet ${input.activeSheet} is not a visible sheet of this workbook`);
+  }
   const workbookXml = `${XML_DECL}<workbook xmlns="${MAIN_NS}" xmlns:r="${REL_NS}">` +
     '<workbookPr/>' +
     ((input.protection?.structure ?? true) || input.protection?.windows
-      ? `<workbookProtection lockStructure="${input.protection?.structure === false ? 0 : 1}" lockWindows="${input.protection?.windows ? 1 : 0}"${passwordAttrs(password)}/>`
+      ? `<workbookProtection lockStructure="${input.protection?.structure === false ? 0 : 1}" lockWindows="${input.protection?.windows ? 1 : 0}"${workbookPasswordAttrs}/>`
       : '') +
     `<bookViews><workbookView xWindow="0" yWindow="0" windowWidth="16384" windowHeight="8192" activeTab="${active}"/></bookViews>` +
     `<sheets>${prepared.map((p, i) => `<sheet name="${esc(p.sheet.name)}" sheetId="${i + 1}"${p.sheet.state && p.sheet.state !== 'visible' ? ` state="${p.sheet.state}"` : ''} r:id="rId${i + 1}"/>`).join('')}</sheets>` +
@@ -915,6 +1001,10 @@ export function writeExcelWorkbook(input: ExcelWorkbookInput): Buffer {
     (inline ? '' : `<Relationship Id="rId${prepared.length + 2}" Type="${REL_NS}/sharedStrings" Target="sharedStrings.xml"/>`) +
     '</Relationships>';
 
+  for (const [what, text] of Object.entries({
+    creator: input.creator, lastModifiedBy: input.lastModifiedBy, title: input.title, subject: input.subject,
+    keywords: input.keywords, category: input.category, description: input.description, company: input.company,
+  })) if (text !== undefined) checkText(text, what);
   const created = (input.created ?? new Date()).toISOString().replace(/\.\d{3}Z$/, 'Z');
   const modified = (input.modified ?? input.created ?? new Date()).toISOString().replace(/\.\d{3}Z$/, 'Z');
   const coreXml = `${XML_DECL}<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" ` +
