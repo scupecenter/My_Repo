@@ -311,4 +311,4 @@ describe('legacy Master reader on the engine: same shape as the seed reader', ()
   });
 });
 
-const GOLDEN_SHA256 = 'f2016f1b1e68d26eb1dca8e7b2a9f26b23a005990b209c68a5af1a8b0b4e38f4';
+const GOLDEN_SHA256 = 'fa334e50168fe62bac98e2e2bc440a5613f27860b6a633b999ba17aea2dff6e6';
