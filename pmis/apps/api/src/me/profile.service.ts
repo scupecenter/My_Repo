@@ -446,7 +446,7 @@ export class ProfileService {
     if (wait) throw problems.rateLimited(wait);
     const e = await this.twoFactor.selfBeginEnrol(auth.user.id, auth.session.id, auth.user.email);
     if (!e.ok) throw this.twoFactor.problem('locked', false);
-    return { secret: e.secret, otpauth_uri: e.otpauth_uri, issuer: TWO_FACTOR_PARAMS.issuer, account: auth.user.email, algorithm: TWO_FACTOR_PARAMS.algorithm, digits: TWO_FACTOR_PARAMS.digits, period: TWO_FACTOR_PARAMS.period };
+    return { secret: e.secret, otpauth_uri: e.otpauth_uri, issuer: e.issuer, account: auth.user.email, algorithm: TWO_FACTOR_PARAMS.algorithm, digits: TWO_FACTOR_PARAMS.digits, period: TWO_FACTOR_PARAMS.period };
   }
 
   /** POST /me/two-factor/enrol/confirm: the first code. Two-factor goes on (not enforced), recovery codes once, other sessions end. */

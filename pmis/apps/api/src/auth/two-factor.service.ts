@@ -196,13 +196,14 @@ export class TwoFactorService {
     }
   }
 
-  async beginEnrol(userId: string, account: string, pendingToken: string, enrolCode: string): Promise<{ ok: true; secret: string; otpauth_uri: string } | { ok: false; reason: EnrolFailure }> {
+  async beginEnrol(userId: string, account: string, pendingToken: string, enrolCode: string): Promise<{ ok: true; secret: string; otpauth_uri: string; issuer: string } | { ok: false; reason: EnrolFailure }> {
     const raw = generateSecret();
     // bound to the pending sign-in that started it: another sign-in cannot replace this QR code for 10 minutes
     const r = await this.db.tx.$queryRaw<{ r: string }[]>`SELECT auth_totp_begin_enrol(${userId}::uuid, ${encryptSecret(this.key, userId, raw)}, ${sha256Hex(pendingToken)}, ${this.enrolHash(userId, enrolCode)}) AS r`;
     if (r[0]?.r !== 'ok') return { ok: false, reason: enrolFailure(r[0]?.r) };
     const secret = base32Encode(raw);
-    return { ok: true, secret, otpauth_uri: otpauthUri(secret, account, await this.issuer()) };
+    const issuer = await this.issuer();
+    return { ok: true, secret, otpauth_uri: otpauthUri(secret, account, issuer), issuer };
   }
 
   /**
@@ -235,12 +236,13 @@ export class TwoFactorService {
    * Self enrolment, step 1, for a signed-in local user whose two-factor is off: a new secret stored encrypted as the pending secret of this
    * session (the database re-checks the session and its step-up). The clear secret leaves only in this answer.
    */
-  async selfBeginEnrol(userId: string, sessionId: string, account: string): Promise<{ ok: true; secret: string; otpauth_uri: string } | { ok: false; reason: 'locked' }> {
+  async selfBeginEnrol(userId: string, sessionId: string, account: string): Promise<{ ok: true; secret: string; otpauth_uri: string; issuer: string }> | { ok: false; reason: 'locked' }> {
     const raw = generateSecret();
     const r = await this.db.tx.$queryRaw<{ r: string }[]>`SELECT auth_totp_self_begin_enrol(${userId}::uuid, ${sessionId}::uuid, ${encryptSecret(this.key, userId, raw)}) AS r`;
     if (r[0]?.r !== 'ok') return { ok: false, reason: 'locked' };
     const secret = base32Encode(raw);
-    return { ok: true, secret, otpauth_uri: otpauthUri(secret, account, await this.issuer()) };
+    const issuer = await this.issuer();
+    return { ok: true, secret, otpauth_uri: otpauthUri(secret, account, issuer), issuer };
   }
 
   /** Self enrolment, step 2: the first code against this session's pending secret. A wrong code counts toward the lock. */
