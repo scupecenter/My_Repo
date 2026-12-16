@@ -1,0 +1,1 @@
+- Company Related panel (G-B15): the company anchor also matches register rows via the record party column and declared register_links, so contractor-linked registers show on the Company page.

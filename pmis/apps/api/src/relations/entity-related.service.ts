@@ -116,7 +116,10 @@ export class EntityRelatedService {
         break;
       case 'company':
         parts.push(tasks(Prisma.sql`t.external_party_id = ${id}::uuid`), snags(Prisma.sql`s.responsible_party_id = ${id}::uuid`),
-          reg(Prisma.sql`EXISTS (SELECT 1 FROM register_fields f WHERE f.register_key = r.register_key AND (f.field_type = 'external_team' OR f.code = 'supplier_party_id') AND r.data ->> f.code = ${id})`));
+          reg(Prisma.sql`r.external_party_id = ${id}::uuid
+            OR EXISTS (SELECT 1 FROM register_fields f WHERE f.register_key = r.register_key AND (f.field_type = 'external_team' OR f.code = 'supplier_party_id') AND r.data ->> f.code = ${id})
+            OR EXISTS (SELECT 1 FROM register_links l JOIN register_records cr ON cr.register_key = l.target_register AND cr.is_current AND cr.entity_id::text = r.data ->> l.field_code
+                 WHERE l.register_key = r.register_key AND l.is_active AND coalesce(r.data ->> l.field_code, '') <> '' AND cr.external_party_id = ${id}::uuid)`));
         break;
       default:
         parts.push(Prisma.sql`SELECT 'warehouse_movement' AS grp, NULL::text AS register_key, m.region_id, m.is_global, m.id::text AS id, m.record_type || ' ' || m.id::text AS title, m.status AS state,
