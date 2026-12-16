@@ -6,7 +6,7 @@ import { Prisma } from '../generated/prisma/client';
 import { ProblemException } from '../common/problem';
 import { DbService } from '../db/db.service';
 
-export const EXPORT_ACTION_KEY = 'pmis:export_action';
+const EXPORT_ACTION_KEY = 'sham:export_action';
 
 /** Only requests whose query has `name=value` count as an export (for a route that answers JSON by default and a file on request). */
 export type DownloadCategory = 'templates' | 'uploaded_files' | 'generated_documents';
@@ -28,11 +28,11 @@ export interface ExportActionOptions {
  */
 export const ExportAction = (opts: ExportActionOptions = {}) => SetMetadata(EXPORT_ACTION_KEY, opts);
 
-export const DOWNLOAD_LOCKED_DETAIL = 'This download is switched off by a System Admin (Settings > Security > Lock keys).';
-export const downloadLocked = (): ProblemException =>
+const DOWNLOAD_LOCKED_DETAIL = 'This download is switched off by a System Admin (Settings > Security > Lock keys).';
+const downloadLocked = (): ProblemException =>
   new ProblemException(403, 'action_forbidden', { detail: DOWNLOAD_LOCKED_DETAIL, errors: [{ path: '', code: 'download_locked', message: DOWNLOAD_LOCKED_DETAIL}] });
-export const EXPORT_LOCKED_DETAIL = 'Export is switched off by a System Admin (Settings > Security > Lock keys).';
-export const exportLocked = (): ProblemException =>
+const EXPORT_LOCKED_DETAIL = 'Export is switched off by a System Admin (Settings > Security > Lock keys).';
+const exportLocked = (): ProblemException =>
   new ProblemException(403, 'action_forbidden', { detail: EXPORT_LOCKED_DETAIL, errors: [{ path: '', code: 'export_locked', message: EXPORT_LOCKED_DETAIL }] });
 
 /** Runs inside the request transaction (registered after TxInterceptor), so the lock is read with the caller's context. */
