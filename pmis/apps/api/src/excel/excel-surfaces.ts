@@ -2,10 +2,11 @@
  * The Excel surface registry (item 9, Ahmed 2026-12-16, Master 8740-8749): every template, import,
  * export and report surface that touches a workbook, named once, with its relations to the settings,
  * permissions, storage and audit engines. The 15 source files below are the complete census of the
- * surfaces that mentioned the previous spreadsheet library; no surface may read or write a workbook
- * except through the Excel gateway (`excel-gateway.ts`), and no new surface may appear without a row
- * here. `test/excel-surfaces.test.ts` enforces both: it scans the source tree and refuses any direct
- * import of the old library outside the gateway, and any registry row whose file has vanished.
+ * surfaces that once mentioned the previous spreadsheet library; every one now reaches the one
+ * internal engine (`excel-engine.ts`) through the Excel gateway (`excel-gateway.ts`), and no new
+ * surface may appear without a row here. `test/excel-surfaces.test.ts` enforces both: it scans the
+ * source tree and refuses any import of the old library anywhere, and any registry row whose file
+ * has vanished.
  *
  * Relations, per surface:
  * - settings: the guarded `imports.excel_security` setting (migration 10910) governs every surface;
@@ -28,7 +29,7 @@ export interface ExcelSurface {
   file: string;
   kind: ExcelSurfaceKind;
   direction: ExcelSurfaceDirection;
-  /** How the surface reaches the engine today: gateway (buffer/stream), engine (internal OOXML), or type-only. */
+  /** How the surface reaches the one engine: through the gateway (buffer/stream), directly (the legacy Master reader), or by gateway types only. */
   via: 'gateway' | 'engine' | 'type-only';
   permission: { module: string; action: 'view' | 'create' | 'edit' | 'export' | 'import' | 'download_documents' | 'view_audit' | 'administer' };
   settings: { excelSecurity: true; opsLimits: readonly string[] };

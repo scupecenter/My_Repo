@@ -13,17 +13,19 @@ import {
 } from '../src/excel/excel-gateway';
 import { EXCEL_SURFACES, excelSurface } from '../src/excel/excel-surfaces';
 import { EXCEL_SECURITY_DEFAULTS } from '../src/imports/excel-security';
+import { streamExcelWorkbookWriter } from '../src/excel/excel-gateway';
 
 /**
  * Item 9 (Ahmed 2026-12-16, Master 8740-8749): every template, import, export and report surface
  * passes through the Excel gateway alone, with its settings, permission, storage and audit relations
- * declared once in the surface registry. This test is the guard against a parallel path: it scans
- * the whole source tree and fails if any file imports the previous spreadsheet library directly,
- * resolves it by name, or constructs a workbook outside the gateway.
+ * declared once in the surface registry, and the gateway is backed by the one internal engine. This
+ * test is the guard against a parallel path: it scans the whole source tree and fails if any file
+ * imports the previous spreadsheet library, resolves it by name, or constructs a workbook outside
+ * the gateway and the engine.
  */
 
 const SRC = join(__dirname, '..', 'src');
-const GATEWAY = join('excel', 'excel-gateway.ts');
+const ENGINE = join('excel', 'excel-engine.ts');
 
 function sourceFiles(dir: string, prefix = ''): string[] {
   const out: string[] = [];
@@ -64,23 +66,24 @@ describe('excel surface registry (item 9)', () => {
     await expect(loadExcelWorkbook('templates', Buffer.alloc(0))).rejects.toThrow(/cannot read/);
   });
 
-  it('no source file reaches the old library except through the gateway', () => {
+  it('no source file reaches the old library, and there is one engine only', () => {
     const offenders: string[] = [];
     for (const rel of sourceFiles(SRC)) {
-      if (rel === GATEWAY) continue;
       const text = readFileSync(join(SRC, rel), 'utf8');
       if (/from\s+['"]exceljs['"]|require\(\s*['"]exceljs['"]\s*\)|resolve\(\s*['"]exceljs['"]\s*\)/.test(text)) {
         offenders.push(`${rel}: direct exceljs import/resolve`);
       }
-      // The isolated worker probe (item 6) parses inside a worker thread from a source string; it
-      // receives the library path from the gateway (excelLibraryPath) and is still forbidden above
-      // from importing or resolving the library itself.
-      if (rel !== join('imports', 'excel-worker.ts') &&
-        /new\s+ExcelJS\.Workbook|\.xlsx\.load\(|\.xlsx\.writeBuffer\(|stream\.xlsx\.WorkbookWriter/.test(text)) {
-        offenders.push(`${rel}: workbook touched outside the gateway`);
+      if (/new\s+ExcelJS\.Workbook|\.xlsx\.load\(|\.xlsx\.writeBuffer\(|stream\.xlsx\.WorkbookWriter/.test(text)) {
+        offenders.push(`${rel}: workbook touched through the old library`);
+      }
+      // One engine only: no parallel xlsx engine may reappear beside excel-engine.ts.
+      if (rel !== ENGINE && /xlsx-engine/.test(text)) {
+        offenders.push(`${rel}: parallel xlsx engine`);
       }
     }
     expect(offenders).toEqual([]);
+    expect(existsSync(join(SRC, 'excel', 'xlsx-engine.ts'))).toBe(false);
+    expect(existsSync(join(SRC, 'excel', 'excel-engine.ts'))).toBe(true);
   });
 
   it('every registered surface file speaks to the gateway or the engine', () => {
@@ -167,5 +170,96 @@ describe('excel gateway relations (item 9)', () => {
     expect(key.startsWith('exports/')).toBe(true);
     await expect(readStoredExcelSurfaceWorkbook(storage, 'master-export', key)).resolves.toEqual(Buffer.from('x'));
     await expect(storeExcelSurfaceWorkbook(storage, 'dashboard-export', Buffer.from('x'), 'generated')).rejects.toThrow(/never stored/);
+  });
+});
+
+describe('one engine, real cycle through the gateway (item 9/10)', () => {
+  it('template cycle: build, protect, validate, reopen, fill, read back', async () => {
+    const wb = createExcelWorkbook('templates');
+    wb.creator = 'Sham PMIS';
+    wb.title = 'TPL-TEST v1';
+    const data = wb.addWorksheet('Data', { views: [{ state: 'frozen', ySplit: 1, xSplit: 1 }] });
+    data.columns = [{ header: 'Site ID', key: 'site', width: 14 }, { header: 'المنطقة', key: 'region', width: 18 }];
+    data.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
+    data.getCell(1, 1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1F6F83' } };
+    const lists = wb.addWorksheet('_lists');
+    lists.getCell(1, 1).value = 'region';
+    ['Tripoli', 'سبها'].forEach((v, i) => { lists.getCell(i + 2, 1).value = v; });
+    lists.state = 'veryHidden';
+    const validations = (data as unknown as { dataValidations: { add(range: string, v: object): void } }).dataValidations;
+    validations.add('B2:B100', { type: 'list', allowBlank: true, formulae: ['_lists!$A$2:$A$3'], showErrorMessage: true, errorStyle: 'stop', errorTitle: 'Region', error: 'Choose a region.' });
+    data.addRow({ site: 'XX001', region: 'سبها' });
+    for (let r = 2; r <= 3; r++) {
+      data.getCell(r, 1).protection = { locked: false };
+      data.getCell(r, 1).numFmt = '@';
+      data.getCell(r, 2).protection = { locked: false };
+    }
+    data.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: 2 } };
+    await data.protect('', { selectLockedCells: true, selectUnlockedCells: true, insertRows: true, sort: true, autoFilter: true });
+    const tpl = wb.addWorksheet('_tpl');
+    tpl.addRows([['template_id', 'TPL-TEST'], ['version', 1]]);
+    tpl.state = 'veryHidden';
+
+    const buffer = await writeExcelWorkbookBuffer('templates', wb);
+    const back = await loadExcelWorkbook('templates-import', buffer);
+    expect(back.worksheets.map((w) => [w.name, w.state])).toEqual([
+      ['Data', 'visible'], ['_lists', 'veryHidden'], ['_tpl', 'veryHidden'],
+    ]);
+    const sheet = back.getWorksheet('Data');
+    expect(sheet?.getCell('A2').value).toBe('XX001');
+    expect(sheet?.getCell('B2').value).toBe('سبها');
+    expect(sheet?.getCell('A1').font?.bold).toBe(true);
+    expect(sheet?.getCell('A2').numFmt).toBe('@');
+    expect(sheet?.getCell('A2').protection?.locked).toBe(false);
+    expect(sheet?.rowCount).toBe(3);
+    // Fill the reopened copy and write it again: formatting and identity survive the second cycle.
+    if (!sheet) throw new Error('no Data sheet');
+    sheet.getCell('A3').value = 'XX002';
+    sheet.getCell('B3').value = 'Tripoli';
+    const again = await loadExcelWorkbook('templates-import', await writeExcelWorkbookBuffer('templates', back));
+    expect(again.getWorksheet('Data')?.getCell('A3').value).toBe('XX002');
+    expect(again.getWorksheet('_tpl')?.getCell('B1').value).toBe('TPL-TEST');
+  });
+
+  it('a formula cell is reported per cell, never evaluated, and never written back', async () => {
+    const { writeExcelWorkbook } = await import('../src/excel/excel-engine');
+    const { strToU8, unzipSync, zipSync } = await import('fflate');
+    const good = writeExcelWorkbook({ protection: { structure: false, sheets: false }, sheets: [{ name: 'Data', rows: [['Site ID'], [3]] }] });
+    const files = unzipSync(new Uint8Array(good));
+    const sheet = new TextDecoder().decode(files['xl/worksheets/sheet1.xml']);
+    files['xl/worksheets/sheet1.xml'] = strToU8(sheet.replace('<c r="A2"><v>3</v></c>', '<c r="A2"><f>SUM(B2:B3)</f><v>3</v></c>'));
+    const wb = await loadExcelWorkbook('templates-import', Buffer.from(zipSync(files)));
+    expect(wb.getWorksheet('Data')?.getCell('A2').value).toMatchObject({ formula: 'SUM(B2:B3)', result: 3 });
+    await expect(writeExcelWorkbookBuffer('templates', wb)).rejects.toThrow(/formula/);
+  });
+
+  it('streaming writer: committed rows land in the file, in order, and read back', async () => {
+    const { mkdtempSync, readFileSync, rmSync } = await import('node:fs');
+    const { join: joinPath } = await import('node:path');
+    const dir = mkdtempSync(joinPath(process.cwd(), '.excel-stream-test-'));
+    try {
+      const filename = joinPath(dir, 'master.xlsx');
+      const writer = streamExcelWorkbookWriter('master-layout', filename);
+      writer.creator = 'Sham PMIS';
+      const ws = writer.addWorksheet('Master', { views: [{ state: 'frozen', xSplit: 2, ySplit: 4 }] });
+      for (let r = 1; r <= 500; r++) {
+        const row = ws.getRow(r);
+        row.getCell(1).value = r;
+        row.getCell(2).value = `XX${String(r).padStart(3, '0')}`;
+        row.getCell(3).value = r === 1 ? 'المنطقة' : 'سبها';
+        if (r === 1) row.font = { bold: true };
+        row.commit();
+      }
+      await ws.commit();
+      await writer.commit();
+      const back = await loadExcelWorkbook('weekly-pack', readFileSync(filename), { uploaded: false });
+      const master = back.getWorksheet('Master');
+      expect(master?.rowCount).toBe(500);
+      expect(master?.getCell('B500').value).toBe('XX500');
+      expect(master?.getCell('C2').value).toBe('سبها');
+      expect(master?.getCell('A1').font?.bold).toBe(true);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

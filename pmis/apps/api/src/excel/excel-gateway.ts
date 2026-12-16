@@ -1,21 +1,25 @@
 import { createHash } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import ExcelJS from 'exceljs';
+import { dirname, join } from 'node:path';
 import { Prisma } from '../generated/prisma/client';
 import { ProblemException } from '../common/problem';
 import { newObjectKey } from '../documents/storage.service';
 import { excelSecuritySettings, type ExcelSecuritySettings } from '../imports/excel-security';
+import {
+  ExcelStreamWorkbookModel, ExcelWorkbookModel,
+  type ExcelCellModel, type ExcelModelCellValue, type ExcelModelDataValidation,
+  type ExcelRowModel, type ExcelWorksheetModel,
+} from './excel-engine';
 import { excelSurface, type ExcelSurface } from './excel-surfaces';
 
 /**
  * The Excel gateway (item 9, Ahmed 2026-12-16, Master 8740-8749): the one door every template,
- * import, export and report surface passes through to touch a workbook. It is the only module in
- * the product that imports the previous spreadsheet library, and it does so only until each surface
- * is rebuilt on the internal engine (`excel-engine.ts`, whose reader the legacy Master import
- * already uses); when the last surface moves, this file drops the import and nothing else changes,
- * because every surface already speaks to the gateway, never to the library. There is no parallel
- * path: `test/excel-surfaces.test.ts` scans the source tree and fails on any direct import of the
- * old library outside this file.
+ * import, export and report surface passes through to touch a workbook, backed by the one internal
+ * engine (`excel-engine.ts`). No surface imports a spreadsheet library; the gateway's workbook,
+ * worksheet, row and cell types are the engine's own model, so every surface already speaks to the
+ * engine through this door and there is no parallel path: `test/excel-surfaces.test.ts` scans the
+ * source tree and fails on any direct import of the previous library, in this file included.
  *
  * Relations enforced here, for every registered surface (see `excel-surfaces.ts`):
  * - settings: the guarded `imports.excel_security` setting bounds every read (file size) and decides
@@ -27,14 +31,14 @@ import { excelSurface, type ExcelSurface } from './excel-surfaces';
  * - audit: `auditExcelSurface` writes through the one audit door (`log_audit_write`) with the
  *   surface id, outcome, byte size and SHA-256, never the workbook content.
  */
-export type ExcelWorkbook = ExcelJS.Workbook;
-export type ExcelWorksheet = ExcelJS.Worksheet;
-export type ExcelCell = ExcelJS.Cell;
-export type ExcelRow = ExcelJS.Row;
-export type ExcelCellValue = ExcelJS.CellValue;
-export type ExcelDataValidation = ExcelJS.DataValidation;
-export type ExcelBuffer = ExcelJS.Buffer;
-export type ExcelWorkbookWriter = ExcelJS.stream.xlsx.WorkbookWriter;
+export type ExcelWorkbook = ExcelWorkbookModel;
+export type ExcelWorksheet = ExcelWorksheetModel;
+export type ExcelCell = ExcelCellModel;
+export type ExcelRow = ExcelRowModel;
+export type ExcelCellValue = ExcelModelCellValue;
+export type ExcelDataValidation = ExcelModelDataValidation;
+export type ExcelBuffer = Buffer;
+export type ExcelWorkbookWriter = ExcelStreamWorkbookModel;
 
 export class ExcelGatewayError extends Error {
   constructor(public readonly code: 'unregistered_surface' | 'file_too_large' | 'wrong_direction', message: string) {
@@ -65,7 +69,7 @@ function surface(id: string, direction: 'read' | 'write' | 'stream-write'): Exce
 /** A new empty workbook for a writing surface (templates, exports, reports, error reports). */
 export function createExcelWorkbook(surfaceId: string): ExcelWorkbook {
   surface(surfaceId, 'write');
-  return new ExcelJS.Workbook();
+  return new ExcelWorkbookModel();
 }
 
 /**
@@ -89,34 +93,40 @@ export async function loadExcelWorkbook(
       `The file is larger than ${Math.round(settings.max_file_bytes / 1024 / 1024)} MB (Settings > Data > Imports > Excel security).`,
     );
   }
-  const wb = new ExcelJS.Workbook();
-  await wb.xlsx.load(buffer as unknown as ExcelJS.Buffer);
-  return wb;
+  return ExcelWorkbookModel.fromBuffer(buffer);
 }
 
 /** Serialises a workbook a surface built. Exports are not bounded by the upload size setting. */
 export async function writeExcelWorkbookBuffer(surfaceId: string, wb: ExcelWorkbook): Promise<Buffer> {
   surface(surfaceId, 'write');
-  return Buffer.from((await wb.xlsx.writeBuffer()) as ArrayBuffer);
+  return wb.toBuffer();
 }
 
 /** The streaming writer for the large Master export: each committed row goes to the file, nothing is kept in memory. */
 export function streamExcelWorkbookWriter(surfaceId: string, filename: string): ExcelWorkbookWriter {
   surface(surfaceId, 'stream-write');
-  return new ExcelJS.stream.xlsx.WorkbookWriter({ filename, useStyles: true, useSharedStrings: false });
+  return new ExcelStreamWorkbookModel(filename);
 }
 
 /**
- * Where the previous library lives on disk, for the isolated worker probe (item 6) which parses in a
- * separate reader process and therefore needs a path, not an import. Resolved here so the worker, like every
- * surface, never names the library itself.
+ * Where the one engine lives on disk, for the isolated worker probe (item 6) which parses in a
+ * worker thread and therefore needs a path, not an import. Resolved here so the worker, like every
+ * surface, reaches the engine through the gateway. In the built product this is the compiled
+ * `excel-engine.js` beside this file; from source (tests, dev) it is the `.ts` file and the worker
+ * registers the TypeScript loader the dev toolchain already carries.
  */
-export function excelLibraryPath(): string {
+export function excelEnginePath(): { enginePath: string; tsLoaderPath: string | null } {
+  const here = dirname(__filename);
+  const compiled = join(here, 'excel-engine.js');
+  if (existsSync(compiled)) return { enginePath: compiled, tsLoaderPath: null };
+  const source = join(here, 'excel-engine.ts');
+  let tsLoaderPath: string | null = null;
   try {
-    return createRequire(__filename).resolve('exceljs');
+    tsLoaderPath = createRequire(`${process.cwd()}/package.json`).resolve('tsx/cjs');
   } catch {
-    return createRequire(`${process.cwd()}/package.json`).resolve('exceljs');
+    tsLoaderPath = null;
   }
+  return { enginePath: source, tsLoaderPath };
 }
 
 /** The permissions-engine port the gateway needs; AccessService satisfies it as it stands. */

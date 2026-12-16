@@ -8,8 +8,9 @@
 of the partial internal OOXML reader the legacy Master import already used: `master-import/ooxml-reader.ts`
 keeps its old shape for that import and delegates the reading to the engine.
 
-The previous library stays in the product until every caller has moved to the engine and the move is proven;
-nothing is removed in this step.
+Every caller has moved to the engine: the gateway below is backed by this engine alone, the parallel
+second engine was deleted, and no source file imports the previous spreadsheet library. The library
+remains only as a test witness and a package dependency until the removal step deletes it.
 
 ## Writer
 
@@ -46,10 +47,11 @@ stamps.
 
 - The package guard runs first: macros, embedded objects, external links and zip bombs are refused before
   parsing. Prefixed SpreadsheetML from other programs is normalised and guarded again.
-- **Formulas are refused, never evaluated.** A formula cell raises `formula_not_allowed`. The one explicit
-  exception is `legacyMasterCompare`, used only by the legacy Master import: a formula cell is reported with
-  the value the file cached for it, flagged as a formula, compared and never written, and the inert parts a
-  real Master carries (tables, drawings, media, charts, comments) are tolerated.
+- **Formulas are refused, never evaluated.** A formula cell raises `formula_not_allowed`. Two explicit
+  reporting modes never evaluate either: `legacyMasterCompare` (the legacy Master import) reports a formula
+  cell with its cached value, flagged, compared and never written, tolerating the inert parts a real Master
+  carries; `reportFormulas` (the gateway load) reports formula cells the same way so each import surface
+  refuses them per cell with its own reason. Writing a formula cell back is refused.
 - **Unknown is refused.** Any package part or sheet element the engine does not know, a document type
   declaration, an external relationship, a disallowed hyperlink scheme, or a custom validation raises an
   error naming the part or element. Known inert parts a spreadsheet program adds on save (theme, thumbnail,
@@ -102,25 +104,26 @@ under the kind's expiry rule. The engine's `_identity` sheet is generic workbook
 signed template identity issued and verified by the import security layer is a separate check and
 neither replaces the other.
 
-**Not yet on the engine.** At the time of writing only the legacy Master reader delegates to the
-engine. The template builder and structure sheet, the import runner and worker probe, staff
-registry, structure proposals, Master error report, dashboard, daily plan, weekly pack, activity
-workbook and the streaming Master layout writer still use the previous library, and open carriers
-for Report Center formats, the documents grid and library output would add workbook writers of
-their own. Until every one of those surfaces moves and the move is proven, the previous library
-stays and no surface may claim the engine's guarantees (values-only reading, formula refusal,
-identity and protection defaults) for a workbook it produced or parsed outside the engine.
+**On the engine.** The template builder and structure sheet, the import runner and the isolated
+reader process, staff registry, structure proposals, Master error report, dashboard, daily plan,
+weekly pack, activity workbook and the streaming Master layout writer all build and read through
+the gateway's engine model (`ExcelWorkbookModel` / `ExcelStreamWorkbookModel` in the same file:
+the imperative face of the one engine, serialised by the writer above and parsed by the reader
+above, styles included so a generated workbook can be reopened and extended). Open carriers for
+Report Center formats, the documents grid and library output must register as surfaces and use
+the same gateway; they may not add a workbook writer of their own.
 
 ## Surfaces and relations (item 9)
 
 Every template, import, export and report surface passes through the Excel gateway
-(`apps/api/src/excel/excel-gateway.ts`) alone; there is no parallel path. The gateway is the only
-module that imports the previous spreadsheet library, and only until each surface is rebuilt on the
-engine above. The 15 source surfaces are named once in `apps/api/src/excel/excel-surfaces.ts` with
+(`apps/api/src/excel/excel-gateway.ts`) alone; there is no parallel path and no second engine.
+The gateway is backed by the engine above and no source file imports the previous spreadsheet
+library. The 15 source surfaces are named once in `apps/api/src/excel/excel-surfaces.ts` with
 their relations: the guarded `imports.excel_security` setting (migration 10910) bounds every read
 and decides audit switches, the registry module/action is checked through the permissions engine,
 produced or staged workbooks are kept in object storage under the registry prefix (encrypted and
 scanned by ProtectedStorage), and outcomes are audited through the one `log_audit_write` door with
 size and SHA-256, never content. `test/excel-surfaces.test.ts` scans the source tree and fails on
-any direct import of the old library outside the gateway, any workbook touched outside it, or any
-registered surface that is not linked to the gateway or the engine.
+any import of the old library anywhere, any parallel engine, or any registered surface that is
+not linked to the gateway or the engine, and proves the real cycle through the gateway: build,
+protect, validate, reopen, fill, read back, plus the streaming writer.

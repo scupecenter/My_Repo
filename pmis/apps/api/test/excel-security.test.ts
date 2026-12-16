@@ -68,8 +68,12 @@ describe('excel security settings (item 8 defaults and bounds)', () => {
   it('the file-size limit comes from the settings, not only from an explicit caller limit (item 8)', async () => {
     const { applyExcelSecuritySettings, resetExcelSecuritySettings } = await import('../src/imports/excel-security');
     applyExcelSecuritySettings({ max_file_bytes: 1024 });
+    const big = zip(base.map((e) => e.name.endsWith('sheet1.xml')
+      ? { ...e, data: Buffer.from(`<worksheet><sheetData><row r="1"><c r="A1"><v>${Buffer.from(Array.from({ length: 3000 }, (_, i) => (i * 2654435761) % 251)).toString('base64')}</v></c></row></sheetData></worksheet>`) }
+      : e));
+    expect(big.length).toBeGreaterThan(1024);
     try {
-      expect(guardXlsx('a.xlsx', zip(base))).toMatchObject({ ok: false, reason: 'size_or_rows_exceeded' });
+      expect(guardXlsx('a.xlsx', big)).toMatchObject({ ok: false, reason: 'size_or_rows_exceeded' });
     } finally { resetExcelSecuritySettings(); }
     expect(guardXlsx('a.xlsx', zip(base))).toEqual({ ok: true });
   });

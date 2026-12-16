@@ -93,7 +93,7 @@ describe('excel engine writer: identity, protection, lists, Arabic, print', () =
     expect(data.merges).toEqual(['A5:E5']);
     expect(data.autoFilter).toBe('A1:E1');
     expect(data.tabColor).toBe('FF1F6F83');
-    expect(data.print).toEqual({ orientation: 'landscape', paperSize: 9, fitToWidth: 1, fitToHeight: 0 });
+    expect(data.print).toEqual({ orientation: 'landscape', paperSize: 9, fitToWidth: 1, fitToHeight: 0, printTitlesRows: '1:1' });
     expect(data.validations.map((v) => v.type)).toEqual(['list', 'date', 'decimal']);
     expect(data.validations[0]?.formula1).toBe("'_lists'!$A$1:$A$3");
     for (const sheet of back.sheets) expect(sheet.protected).toBe(true);

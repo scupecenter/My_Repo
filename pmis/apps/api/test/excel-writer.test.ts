@@ -120,7 +120,7 @@ describe('excel writer golden workbook', () => {
     expect(data.freeze).toEqual({ x: 1, y: 1 });
     expect(data.merges).toEqual(['A5:E5']);
     expect(data.autoFilter).toBe('A1:E1');
-    expect(data.print).toEqual({ orientation: 'landscape', paperSize: 9, fitToWidth: 1, fitToHeight: 0 });
+    expect(data.print).toEqual({ orientation: 'landscape', paperSize: 9, fitToWidth: 1, fitToHeight: 0, printTitlesRows: '1:1' });
     expect(data.validations.map((v) => v.type)).toEqual(['list', 'date', 'decimal']);
     expect(data.validations[0]?.formula1).toBe("'_lists'!$A$1:$A$3");
     expect(sheetValues(data)[1]).toEqual(['XX001', 'طرابلس', new Date(Date.UTC(2026, 11, 16)), 1234.5, 'فتح']);

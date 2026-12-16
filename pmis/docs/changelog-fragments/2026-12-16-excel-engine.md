@@ -12,3 +12,9 @@
   module importing the previous library until each surface moves to the engine. A source-tree guard test
   refuses any parallel path.
 - Excel security settings completed (item 8): compatible older template versions accepted within the configured lag when header checksum and field set are identical, file-size and uncompressed limits enforced from the settings on every upload, audit switches and retention wired to the artefact log and the daily purge, EN/AR settings screen fields.
+- Excel engine unification (items 9/10): one engine only. The parallel second engine was deleted and
+  the gateway, all 15 registered surfaces and the isolated reader process now build and read through
+  the one internal engine's workbook model (buffered and streaming); no source file imports the
+  previous spreadsheet library. Formula cells are reported per cell to the import surfaces, never
+  evaluated and never written back; a generated workbook reopens with its styles, validations,
+  protection and identity intact.

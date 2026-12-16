@@ -1,7 +1,7 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { excelLibraryPath } from '../excel/excel-gateway';
+import { excelEnginePath } from '../excel/excel-gateway';
 import { excelSecuritySettings, type ExcelSecuritySettings } from './excel-security';
 
 /**
@@ -96,34 +96,45 @@ process.stdin.on('end', async () => {
     process.stdout.write(JSON.stringify(obj));
   };
   try {
-    const WorkbookLib = require(process.argv[2]);
-    const wb = new WorkbookLib.Workbook();
-    await wb.xlsx.load(Buffer.concat(chunks));
-    if (wb.worksheets.length > limits.maxSheets) {
+    if (process.argv[3]) require(process.argv[3]);
+    const engine = require(process.argv[2]);
+    const read = engine.readExcelWorkbook(Buffer.concat(chunks), {
+      reportFormulas: true,
+      maxCells: limits.maxCellsTotal,
+      guardLimits: {
+        max_file_bytes: limits.maxInputBytes,
+        max_sheets: limits.maxSheets,
+        max_rows_per_sheet: limits.maxRows,
+        max_columns_per_sheet: limits.maxColumns,
+        max_cells_total: limits.maxCellsTotal,
+        max_cell_chars: limits.maxCellChars,
+      },
+    });
+    if (read.sheets.length > limits.maxSheets) {
       return done({ ok: false, code: 'limits', message: 'The workbook has more than ' + limits.maxSheets + ' sheets (Settings > Data > Imports > Excel security).' });
     }
     let cellsTotal = 0;
     let formulaCells = 0;
     const sheets = [];
-    for (const w of wb.worksheets) {
-      const rowCount = w.rowCount || 0;
-      const columnCount = w.columnCount || 0;
+    for (const w of read.sheets) {
+      let rowCount = 0;
+      let columnCount = 0;
+      let over = null;
+      for (const [rowNo, cells] of w.rows) {
+        rowCount = Math.max(rowCount, rowNo);
+        for (const [letter, cell] of cells) {
+          columnCount = Math.max(columnCount, engine.colIndex(letter));
+          if (over) continue;
+          cellsTotal += 1;
+          if (cellsTotal > limits.maxCellsTotal) { over = 'The workbook has more than ' + limits.maxCellsTotal + ' filled cells (Settings > Data > Imports > Excel security).'; continue; }
+          if (cell.formula) formulaCells += 1;
+          const text = cell.value == null ? '' : cell.value instanceof Date ? cell.value.toISOString() : String(cell.value);
+          if (text.length > limits.maxCellChars) over = 'A cell in sheet "' + String(w.name).slice(0, 60) + '" is longer than ' + limits.maxCellChars + ' characters (Settings > Data > Imports > Excel security).';
+        }
+      }
       if (rowCount > limits.maxRows || columnCount > limits.maxColumns) {
         return done({ ok: false, code: 'limits', message: 'Sheet "' + String(w.name).slice(0, 60) + '" is beyond the row/column limits in Settings > Data > Imports > Excel security.' });
       }
-      let over = null;
-      w.eachRow({ includeEmpty: false }, (row) => {
-        if (over) return;
-        row.eachCell({ includeEmpty: false }, (cell) => {
-          if (over) return;
-          cellsTotal += 1;
-          if (cellsTotal > limits.maxCellsTotal) { over = 'The workbook has more than ' + limits.maxCellsTotal + ' filled cells (Settings > Data > Imports > Excel security).'; return; }
-          const v = cell.value;
-          if (v && typeof v === 'object' && 'formula' in v) formulaCells += 1;
-          const text = cell.text == null ? '' : String(cell.text);
-          if (text.length > limits.maxCellChars) over = 'A cell in sheet "' + String(w.name).slice(0, 60) + '" is longer than ' + limits.maxCellChars + ' characters (Settings > Data > Imports > Excel security).';
-        });
-      });
       if (over) return done({ ok: false, code: 'limits', message: over });
       sheets.push({ name: w.name, row_count: rowCount, column_count: columnCount });
     }
@@ -131,7 +142,7 @@ process.stdin.on('end', async () => {
   } catch (e) {
     const message = String((e && e.message) || e).slice(0, 300);
     const memory = /heap out of memory|allocation failed|out of memory/i.test(message);
-    done({ ok: false, code: memory ? 'memory' : 'parse', message });
+    done({ ok: false, code: memory ? 'memory' : e && e.code === 'size_or_rows_exceeded' ? 'limits' : 'parse', message });
   }
 });
 `;
@@ -206,7 +217,8 @@ export async function probeWorkbookInWorker(
             '--v8-pool-size=1',
             '-e', PROBE_SOURCE,
             JSON.stringify(limits),
-            excelLibraryPath(),
+            excelEnginePath().enginePath,
+            excelEnginePath().tsLoaderPath ?? '',
           ],
           {
             cwd: tmpdir(),

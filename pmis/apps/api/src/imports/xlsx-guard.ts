@@ -295,7 +295,7 @@ function checkParts(entries: Entry[], cfg: ExcelSecuritySettings): GuardResult |
       return { ok: false, reason: 'macros_not_allowed', detail: 'The workbook contains macros, embedded objects or external links, which are not accepted.' };
     }
     if (name.endsWith('/')) {
-      // A directory entry (ExcelJS writes them) carries no part, but it must still be a folder of an
+      // A directory entry (some writers emit them) carries no part, but it must still be a folder of an
       // allowlisted part: an embeddings/macros folder is refused like the part it would hold.
       if (!ALLOWED_DIRS.has(name)) {
         return { ok: false, reason: 'not_xlsx', detail: `The workbook contains a part that is not allowed in an uploaded spreadsheet (${name.slice(0, 80)}). Save it as a plain .xlsx with values only.` };
@@ -359,9 +359,12 @@ function checkXmlParts(buf: Buffer, entries: Entry[], cfg: ExcelSecuritySettings
       }
       for (const m of xml.matchAll(/<(?:[A-Za-z_][\w.-]*:)?Default\b[^>]*>/g)) {
         const ext = (attrVal(m[0], 'Extension') ?? '').toLowerCase();
-        // 'vml' is declared by default in every workbook the previous template library wrote, with no
-        // such part in the package; an actual VML part is still refused by the part allowlist above.
-        if (!['xml', 'rels', 'png', 'jpg', 'jpeg', 'gif', 'bmp', 'vml'].includes(ext)) {
+        if (['xml', 'rels', 'png', 'jpg', 'jpeg', 'gif', 'bmp'].includes(ext)) continue;
+        // The one inert declaration: writers emit a default .vml extension whether or not a drawing
+        // exists. With no .vml part in the package it smuggles nothing, and an actual VML part is
+        // still refused by the part allowlist above; every other unknown extension is refused here.
+        const inertVml = ext === 'vml' && ![...partNames].some((name) => name.toLowerCase().endsWith('.vml'));
+        if (!inertVml) {
           return { ok: false, reason: 'not_xlsx', detail: 'The workbook declares a part that is not allowed in an uploaded spreadsheet.' };
         }
       }
