@@ -3,7 +3,7 @@ import { Prisma } from "../generated/prisma/client";
 import { z } from "zod";
 import { problems } from "../common/problem";
 import { parse } from "../common/zod";
-import { DbService } from "../db/db.service";
+import { DbDoorService } from "../platform/db-door";
 import { imageMagicOk } from "./ai-governance";
 import { AiService } from "./ai.service";
 import {
@@ -51,13 +51,12 @@ type ImageIn = z.infer<typeof imageBody>;
 @Injectable()
 export class AiVisualService {
   constructor(
-    private readonly db: DbService,
+    private readonly door: DbDoorService,
     private readonly ai: AiService,
   ) {}
 
-  private async one<T>(sql: Prisma.Sql): Promise<T> {
-    const rows = await this.db.tx.$queryRaw<{ r: T }[]>(sql);
-    return rows[0]!.r;
+  private one<T>(sql: Prisma.Sql): Promise<T> {
+    return this.door.rawDoorR<T>(sql);
   }
 
   async settings(): Promise<AiVisualSettings> {
