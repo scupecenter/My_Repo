@@ -5,7 +5,8 @@ import { readExcelWorkbook, writeExcelWorkbook } from '../src/excel/excel-engine
 import { loadExcelWorkbook, writeExcelWorkbookBuffer } from '../src/excel/excel-gateway';
 import { EXCEL_SECURITY_DEFAULTS } from '../src/imports/excel-security';
 import { cellText } from '../src/imports/import-runner';
-import { parseXlsxRows } from '../src/settings/client-setup-onboarding.parse';
+import { parseExtractedXlsxRows } from '../src/settings/client-setup-onboarding.parse';
+import { extractWorkbookInWorker } from '../src/imports/excel-worker';
 import { readStructureSheet, STRUCTURE_HEADERS } from '../src/templates/structure-sheet';
 
 /**
@@ -99,9 +100,9 @@ describe('reader migration: gateway door (import surfaces)', () => {
   it('enforces the Excel security settings bounds on the parsed model', async () => {
     const buffer = await oldUpload();
     const settings = { ...EXCEL_SECURITY_DEFAULTS, max_rows_per_sheet: 1 };
-    await expect(loadExcelWorkbook('import-runner', buffer, { settings })).rejects.toThrow(/beyond the row\/column limits/);
+    await expect(loadExcelWorkbook('import-runner', buffer, { settings })).rejects.toThrow(/beyond the (row\/column )?limit/);
     const cellSettings = { ...EXCEL_SECURITY_DEFAULTS, max_cell_chars: 2 };
-    await expect(loadExcelWorkbook('import-runner', buffer, { settings: cellSettings })).rejects.toThrow(/longer than/);
+    await expect(loadExcelWorkbook('import-runner', buffer, { settings: cellSettings })).rejects.toThrow(/longer than|more than/);
   });
 });
 
@@ -159,7 +160,8 @@ describe('reader migration: client-setup parse and structure sheet', () => {
         },
       ],
     });
-    const parsed = parseXlsxRows('sites.xlsx', clean, 100);
+    const extracted = await extractWorkbookInWorker(clean, undefined, { fileName: 'sites.xlsx', reportFormulas: false, maxRow: 102 });
+    const parsed = parseExtractedXlsxRows(extracted.read, 100);
     expect(parsed.headers).toEqual(['code', 'name', 'opened']);
     expect(parsed.rows).toEqual([{ row_no: 2, values: { code: 'XX001', name: 'سبها', opened: '2026-01-05' } }]);
 
@@ -168,8 +170,8 @@ describe('reader migration: client-setup parse and structure sheet', () => {
     ws.addRow(['code', 'amount']);
     ws.addRow(['XX001', { formula: '1+1', result: 2 }]);
     const attacked = Buffer.from(await wb.xlsx.writeBuffer());
-    expect(() => parseXlsxRows('sites.xlsx', attacked, 100)).toThrow(
-      expect.objectContaining({ opts: expect.objectContaining({ detail: expect.stringMatching(/could not be read/) }) }));
+    await expect(extractWorkbookInWorker(attacked, undefined, { fileName: 'sites.xlsx', reportFormulas: false }))
+      .rejects.toThrow(/formula/);
   });
 
   it('reads the Structure sheet through the reader, formula cells blank', async () => {

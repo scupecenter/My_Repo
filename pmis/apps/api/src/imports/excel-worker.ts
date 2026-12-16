@@ -1,13 +1,16 @@
 import { spawn, type ChildProcess } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
-import { excelEnginePath } from '../excel/excel-gateway';
+import { dirname, join } from 'node:path';
+import type { ExcelReadCell, ExcelReadSheet, ExcelReadWorkbook } from '../excel/excel-engine';
 import { excelSecuritySettings, type ExcelSecuritySettings } from './excel-security';
 
 /**
- * Isolated workbook reading (item 6, Ahmed 2026-12-16). The first full parse of an uploaded workbook
- * runs in a SEPARATE PROCESS (never a thread of the API), spawned with a stripped environment, its
- * own process group and hard limits from Settings > Data > Imports > Excel security:
+ * Isolated workbook reading (item 6, Ahmed 2026-12-16; audit gap closed 2026-12-16): the ONLY parse
+ * of an uploaded workbook runs in a SEPARATE PROCESS (never a thread of the API), spawned with a
+ * stripped environment, its own process group and hard limits from Settings > Data > Imports >
+ * Excel security:
  *   - memory: V8 heap cap (--max-old-space-size = worker_memory_mb) plus a resident-memory ceiling
  *     (worker_rss_mb) watched from /proc; crossing either kills the whole process group;
  *   - CPU: worker_cpu_ms of processor time, watched from /proc/<pid>/stat and re-checked from the
@@ -16,11 +19,12 @@ import { excelSecuritySettings, type ExcelSecuritySettings } from './excel-secur
  *   - concurrency: at most worker_max_concurrent readers, a bounded queue
  *     (worker_queue_max) and a queue wait limit (worker_queue_timeout_ms), so uploads can neither
  *     starve the API of processes nor pile up unboundedly.
- * A crafted file that makes the parser expand, loop or allocate dies in that process alone; the API
- * process only ever receives a small JSON inventory (sheet names, row/column/cell counts) whose size
- * is capped, and only a clean inventory inside every settings limit lets the import engine read the
- * file. The child also enforces the sheet/row/column/cell-count/cell-length limits while it counts,
- * stopping as soon as one is crossed instead of walking the whole workbook.
+ * The package guard, the prefixed-SpreadsheetML rewrite and the full cell extraction all happen in
+ * that process. The API process receives only the extracted values as bounded JSON, validates them
+ * against the same settings limits, and builds its workbook model from the extraction: it never
+ * re-parses the uploaded bytes, so a crafted file that makes the parser expand, loop or allocate
+ * dies in the reader alone. The child enforces the sheet/row/column/cell-count/cell-length limits
+ * while it extracts, and the reply size itself is capped from the settings.
  */
 export interface WorkbookProbe {
   sheets: { name: string; row_count: number; column_count: number }[];
@@ -31,10 +35,34 @@ export interface WorkbookProbe {
   duration_ms: number;
 }
 
+/** What one extraction asks the reader for; defaults read every sheet in strict mode. */
+export interface WorkbookExtractOptions {
+  fileName?: string;
+  /** Extract only these sheets (every sheet is still listed in sheetNames). */
+  sheets?: string[];
+  maxRow?: number;
+  maxCol?: number;
+  /** Legacy Master comparison: formula cells reported with their cached value, inert parts tolerated. */
+  legacyMasterCompare?: boolean;
+  /** Report formula cells with their cached value (default) instead of refusing the workbook;
+   *  a workbook the product itself generated must hold values only, so it passes false. */
+  reportFormulas?: boolean;
+}
+
+/** The probe inventory plus the extracted workbook the API process builds its model from. */
+export interface ExtractedWorkbook extends WorkbookProbe {
+  read: ExcelReadWorkbook;
+}
+
 export class ExcelWorkerError extends Error {
   constructor(
     public readonly code: 'timeout' | 'cpu' | 'memory' | 'queue' | 'parse' | 'limits' | 'unavailable',
     message: string,
+    /** The engine/guard reason inside the reader (macros_not_allowed, not_xlsx, ...), when it named one. */
+    public readonly reason?: string,
+    /** The uploader-worded explanation and the logged form, computed in the reader on a parse refusal. */
+    public readonly detail?: string,
+    public readonly logged?: string,
   ) {
     super(message);
     this.name = 'ExcelWorkerError';
@@ -74,18 +102,38 @@ function release(): void {
 }
 
 /**
- * The reader program: plain JS run by a fresh Node process, so it behaves the same from source and
- * from dist. It reads the workbook bytes from stdin, counts against the limits it is handed, and
- * prints exactly one JSON line. It has no environment (no database or signing secrets), no network
- * need and no writable home; its only input is the file and its only output the inventory.
+ * Where the one engine lives on disk, for the isolated reader which parses in a separate process and
+ * therefore needs a path, not an import. In the built product this is the compiled
+ * `excel-engine.js`; from source (tests, dev) it is the `.ts` file and the reader registers the
+ * TypeScript loader the dev toolchain already carries.
  */
-const PROBE_SOURCE = `
+function excelEnginePath(): { enginePath: string; tsLoaderPath: string | null } {
+  const here = join(dirname(__filename), '..', 'excel');
+  const compiled = join(here, 'excel-engine.js');
+  if (existsSync(compiled)) return { enginePath: compiled, tsLoaderPath: null };
+  let tsLoaderPath: string | null = null;
+  try {
+    tsLoaderPath = createRequire(`${process.cwd()}/package.json`).resolve('tsx/cjs');
+  } catch {
+    tsLoaderPath = null;
+  }
+  return { enginePath: join(here, 'excel-engine.ts'), tsLoaderPath };
+}
+
+/**
+ * The reader program: plain JS run by a fresh Node process, so it behaves the same from source and
+ * from dist. It reads the workbook bytes from stdin, guards and parses them with the one engine,
+ * counts and extracts against the limits it is handed, and prints exactly one JSON reply. It has no
+ * environment (no database or signing secrets), no network need and no writable home; its only
+ * input is the file and its only output the inventory plus, when asked, the extracted values.
+ */
+const READER_SOURCE = `
 const limits = JSON.parse(process.argv[1]);
 const chunks = [];
 let inputBytes = 0;
 process.stdin.on('data', (c) => {
   inputBytes += c.length;
-  if (inputBytes > limits.maxInputBytes) { process.stdout.write(JSON.stringify({ ok: false, code: 'limits', message: 'The workbook is larger than the Excel security settings allow.' })); process.exit(0); }
+  if (inputBytes > limits.maxInputBytes) { process.stdout.write(JSON.stringify({ ok: false, code: 'limits', reason: 'size_or_rows_exceeded', message: 'The workbook is larger than the Excel security settings allow.' })); process.exit(0); }
   chunks.push(c);
 });
 process.stdin.on('end', async () => {
@@ -93,16 +141,30 @@ process.stdin.on('end', async () => {
     const usage = process.resourceUsage();
     obj.cpu_ms = Math.round((usage.userCPUTime + usage.systemCPUTime) / 1000);
     obj.peak_rss_mb = Math.round(process.platform === 'darwin' ? usage.maxRSS / 1048576 : usage.maxRSS / 1024);
-    process.stdout.write(JSON.stringify(obj));
+    const text = JSON.stringify(obj);
+    if (text.length > limits.maxOutputBytes) {
+      process.stdout.write(JSON.stringify({ ok: false, code: 'limits', reason: 'size_or_rows_exceeded', message: 'The workbook holds more extracted data than the Excel security settings allow.', cpu_ms: obj.cpu_ms, peak_rss_mb: obj.peak_rss_mb }));
+      return;
+    }
+    process.stdout.write(text);
   };
+  const buf = Buffer.concat(chunks);
+  let engine = null;
   try {
     if (process.argv[3]) require(process.argv[3]);
-    const engine = require(process.argv[2]);
-    const read = engine.readExcelWorkbook(Buffer.concat(chunks), {
-      reportFormulas: true,
+    engine = require(process.argv[2]);
+    const read = engine.readExcelWorkbook(buf, {
+      fileName: limits.fileName,
+      sheets: limits.sheets,
+      maxRow: limits.maxRow,
+      maxCol: limits.maxCol,
+      legacyMasterCompare: limits.legacy === true,
+      reportFormulas: limits.reportFormulas !== false,
       maxCells: limits.maxCellsTotal,
       guardLimits: {
-        max_file_bytes: limits.maxInputBytes,
+        max_file_bytes: limits.maxFileBytes,
+        max_uncompressed_bytes: limits.maxUncompressedBytes,
+        max_entries: limits.maxEntries,
         max_sheets: limits.maxSheets,
         max_rows_per_sheet: limits.maxRows,
         max_columns_per_sheet: limits.maxColumns,
@@ -110,8 +172,8 @@ process.stdin.on('end', async () => {
         max_cell_chars: limits.maxCellChars,
       },
     });
-    if (read.sheets.length > limits.maxSheets) {
-      return done({ ok: false, code: 'limits', message: 'The workbook has more than ' + limits.maxSheets + ' sheets (Settings > Data > Imports > Excel security).' });
+    if (read.sheetNames.length > limits.maxSheets) {
+      return done({ ok: false, code: 'limits', reason: 'size_or_rows_exceeded', message: 'The workbook has more than ' + limits.maxSheets + ' sheets (Settings > Data > Imports > Excel security).' });
     }
     let cellsTotal = 0;
     let formulaCells = 0;
@@ -130,19 +192,48 @@ process.stdin.on('end', async () => {
           if (cell.formula) formulaCells += 1;
           const text = cell.value == null ? '' : cell.value instanceof Date ? cell.value.toISOString() : String(cell.value);
           if (text.length > limits.maxCellChars) over = 'A cell in sheet "' + String(w.name).slice(0, 60) + '" is longer than ' + limits.maxCellChars + ' characters (Settings > Data > Imports > Excel security).';
+          if (!over && cell.formulaText && cell.formulaText.length > 32767) over = 'A formula in sheet "' + String(w.name).slice(0, 60) + '" is longer than a spreadsheet cell allows.';
         }
       }
       if (rowCount > limits.maxRows || columnCount > limits.maxColumns) {
-        return done({ ok: false, code: 'limits', message: 'Sheet "' + String(w.name).slice(0, 60) + '" is beyond the row/column limits in Settings > Data > Imports > Excel security.' });
+        return done({ ok: false, code: 'limits', reason: 'size_or_rows_exceeded', message: 'Sheet "' + String(w.name).slice(0, 60) + '" is beyond the row/column limits in Settings > Data > Imports > Excel security.' });
       }
-      if (over) return done({ ok: false, code: 'limits', message: over });
+      if (over) return done({ ok: false, code: 'limits', reason: 'size_or_rows_exceeded', message: over });
       sheets.push({ name: w.name, row_count: rowCount, column_count: columnCount });
     }
-    done({ ok: true, sheets, cells_total: cellsTotal, formula_cells: formulaCells });
+    const reply = { ok: true, sheets, cells_total: cellsTotal, formula_cells: formulaCells };
+    if (limits.extract) {
+      const encCell = (cell) => {
+        const out = Object.assign({}, cell);
+        if (cell.value instanceof Date) out.value = { __excelDate: cell.value.toISOString() };
+        return out;
+      };
+      reply.model = {
+        sheetNames: read.sheetNames,
+        properties: read.properties,
+        identity: read.identity,
+        structureProtected: read.structureProtected === true,
+        sheets: read.sheets.map((w) => Object.assign({}, w, {
+          rows: Array.from(w.rows, ([rowNo, cells]) => [rowNo, Array.from(cells, ([letter, cell]) => [letter, encCell(cell)])]),
+          rowHeights: w.rowHeights ? Array.from(w.rowHeights) : undefined,
+          columns: w.columns ? w.columns.map((c) => c || null) : undefined,
+        })),
+      };
+    }
+    done(reply);
   } catch (e) {
     const message = String((e && e.message) || e).slice(0, 300);
     const memory = /heap out of memory|allocation failed|out of memory/i.test(message);
-    done({ ok: false, code: memory ? 'memory' : e && e.code === 'size_or_rows_exceeded' ? 'limits' : 'parse', message });
+    const reason = e && typeof e.code === 'string' ? e.code : undefined;
+    const reply = { ok: false, code: memory ? 'memory' : reason === 'size_or_rows_exceeded' ? 'limits' : 'parse', reason, message };
+    if (!memory && engine && engine.explainUnreadableWorkbook) {
+      try {
+        const why = engine.explainUnreadableWorkbook(buf, e);
+        reply.detail = why.detail;
+        reply.logged = why.logged;
+      } catch { /* the plain message above still refuses the file */ }
+    }
+    done(reply);
   }
 });
 `;
@@ -171,43 +262,179 @@ function childRssMb(pid: number): number | null {
   }
 }
 
-const MAX_OUTPUT_BYTES = 1024 * 1024;
-
-interface ProbeReply {
+interface ReaderReply {
   ok: boolean;
   code?: string;
+  reason?: string;
   message?: string;
+  detail?: string;
+  logged?: string;
   sheets?: WorkbookProbe['sheets'];
   cells_total?: number;
   formula_cells?: number;
   cpu_ms?: number;
   peak_rss_mb?: number;
+  model?: unknown;
+}
+
+/** The reply cap: an inventory is small; an extraction is bounded by the uncompressed budget. */
+function maxOutputBytes(settings: ExcelSecuritySettings, extract: boolean): number {
+  if (!extract) return 1024 * 1024;
+  return Math.min(128 * 1024 * 1024, Math.max(4 * 1024 * 1024, settings.max_uncompressed_bytes * 2));
+}
+
+const badReply = (message: string): ExcelWorkerError => new ExcelWorkerError('parse', message);
+const overReply = (message: string): ExcelWorkerError =>
+  new ExcelWorkerError('limits', message, 'size_or_rows_exceeded');
+
+function cleanRecord(raw: unknown): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
+    if (typeof v === 'string' && k.length <= 255 && v.length <= 32767) out[k] = v;
+  }
+  return out;
 }
 
 /**
- * Parses the workbook once inside the isolated reader process and returns its inventory.
- * Throws ExcelWorkerError when any resource limit kills the reader, when the inventory is outside
- * the settings limits, or when the file cannot be parsed at all.
+ * Validates the reader's extraction against the settings limits and rebuilds the read workbook.
+ * The API process trusts nothing from the reply beyond these bounds: sheet/cell counts, row and
+ * column positions, value types and string lengths are all re-checked here, without re-parsing.
  */
-export async function probeWorkbookInWorker(
+function decodeModel(raw: unknown, settings: ExcelSecuritySettings, opts: WorkbookExtractOptions): ExcelReadWorkbook {
+  if (!raw || typeof raw !== 'object') throw badReply('The isolated Excel reader returned no workbook.');
+  const m = raw as Record<string, unknown>;
+  const sheetNames = m.sheetNames;
+  if (!Array.isArray(sheetNames) || sheetNames.some((n) => typeof n !== 'string' || n.length > 255)) {
+    throw badReply('The isolated Excel reader returned an invalid sheet list.');
+  }
+  if (sheetNames.length > settings.max_sheets) {
+    throw overReply(`The workbook has more than ${settings.max_sheets} sheets (Settings > Data > Imports > Excel security).`);
+  }
+  if (new Set(sheetNames.map((n) => (n as string).toLowerCase())).size !== sheetNames.length) {
+    throw badReply('The workbook holds two sheets with the same name.');
+  }
+  if (!Array.isArray(m.sheets) || m.sheets.length > settings.max_sheets) {
+    throw badReply('The isolated Excel reader returned an invalid extraction.');
+  }
+  const maxRow = Math.min(settings.max_rows_per_sheet, opts.maxRow ?? settings.max_rows_per_sheet);
+  const maxCol = Math.min(settings.max_columns_per_sheet, opts.maxCol ?? settings.max_columns_per_sheet);
+  let cellsTotal = 0;
+  const sheets: ExcelReadSheet[] = [];
+  for (const rawSheet of m.sheets as Record<string, unknown>[]) {
+    if (!rawSheet || typeof rawSheet.name !== 'string' || !sheetNames.includes(rawSheet.name)) {
+      throw badReply('The isolated Excel reader returned a sheet outside the workbook.');
+    }
+    if (!Array.isArray(rawSheet.rows)) throw badReply('The isolated Excel reader returned invalid rows.');
+    const rows = new Map<number, Map<string, ExcelReadCell>>();
+    for (const entry of rawSheet.rows as unknown[]) {
+      if (!Array.isArray(entry) || entry.length !== 2) throw badReply('The isolated Excel reader returned invalid rows.');
+      const [rowNo, rawCells] = entry as [unknown, unknown];
+      if (typeof rowNo !== 'number' || !Number.isInteger(rowNo) || rowNo < 1 || rowNo > maxRow || !Array.isArray(rawCells)) {
+        throw overReply('A sheet is beyond the row limits in Settings > Data > Imports > Excel security.');
+      }
+      const cells = new Map<string, ExcelReadCell>();
+      for (const pair of rawCells as unknown[]) {
+        if (!Array.isArray(pair) || pair.length !== 2) throw badReply('The isolated Excel reader returned invalid cells.');
+        const [letter, rawCell] = pair as [unknown, unknown];
+        if (typeof letter !== 'string' || !/^[A-Z]{1,3}$/.test(letter) || !rawCell || typeof rawCell !== 'object') {
+          throw badReply('The isolated Excel reader returned invalid cells.');
+        }
+        let col = 0;
+        for (const ch of letter) col = col * 26 + (ch.charCodeAt(0) - 64);
+        if (col < 1 || col > maxCol) {
+          throw overReply('A sheet is beyond the column limits in Settings > Data > Imports > Excel security.');
+        }
+        cellsTotal += 1;
+        if (cellsTotal > settings.max_cells_total) {
+          throw overReply(`The workbook has more than ${settings.max_cells_total} filled cells (Settings > Data > Imports > Excel security).`);
+        }
+        const cell = { ...(rawCell as Record<string, unknown>) } as ExcelReadCell & { value: unknown };
+        const v = cell.value as { __excelDate?: unknown } | null;
+        if (v && typeof v === 'object' && '__excelDate' in v) {
+          const d = new Date(String(v.__excelDate));
+          if (Number.isNaN(d.getTime())) throw badReply('The isolated Excel reader returned an invalid date cell.');
+          cell.value = d;
+        } else if (v !== null && typeof v !== 'string' && typeof v !== 'number' && typeof v !== 'boolean') {
+          throw badReply('The isolated Excel reader returned an invalid cell value.');
+        }
+        if (typeof cell.value === 'string' && cell.value.length > settings.max_cell_chars) {
+          throw overReply(`A cell is longer than ${settings.max_cell_chars} characters (Settings > Data > Imports > Excel security).`);
+        }
+        for (const key of ['formulaText', 'sharedFormula', 'hyperlink', 'numFmt'] as const) {
+          const s = (cell as unknown as Record<string, unknown>)[key];
+          if (s !== undefined && (typeof s !== 'string' || s.length > 32767)) {
+            throw badReply('The isolated Excel reader returned an invalid cell.');
+          }
+        }
+        if (cell.richText !== undefined) {
+          if (!Array.isArray(cell.richText) || cell.richText.length > 10000
+            || cell.richText.some((r) => !r || typeof r.text !== 'string')
+            || cell.richText.reduce((n, r) => n + r.text.length, 0) > settings.max_cell_chars) {
+            throw overReply(`A cell is longer than ${settings.max_cell_chars} characters (Settings > Data > Imports > Excel security).`);
+          }
+        }
+        cells.set(letter, cell as ExcelReadCell);
+      }
+      if (cells.size) rows.set(rowNo, cells);
+    }
+    const sheet = { ...(rawSheet as Record<string, unknown>) } as unknown as ExcelReadSheet & Record<string, unknown>;
+    sheet.rows = rows;
+    const heights = (rawSheet as Record<string, unknown>).rowHeights;
+    sheet.rowHeights = Array.isArray(heights)
+      ? new Map((heights as [number, number][]).filter(([n, h]) => Number.isInteger(n) && n >= 1 && n <= maxRow && typeof h === 'number'))
+      : undefined;
+    if (Array.isArray(sheet.columns)) {
+      sheet.columns = sheet.columns.map((c) => c ?? undefined);
+    }
+    if (!Array.isArray(sheet.merges)) sheet.merges = [];
+    if (!Array.isArray(sheet.validations)) sheet.validations = [];
+    sheets.push(sheet as ExcelReadSheet);
+  }
+  return {
+    sheets,
+    sheetNames: sheetNames as string[],
+    properties: cleanRecord(m.properties),
+    identity: cleanRecord(m.identity),
+    structureProtected: m.structureProtected === true,
+  };
+}
+
+async function runReader(
   buf: Buffer,
-  settings: ExcelSecuritySettings = excelSecuritySettings(),
-): Promise<WorkbookProbe> {
+  settings: ExcelSecuritySettings,
+  opts: WorkbookExtractOptions,
+  extract: boolean,
+): Promise<ExtractedWorkbook> {
   const started = Date.now();
   await acquire(settings);
   try {
-    return await new Promise<WorkbookProbe>((resolve, reject) => {
+    return await new Promise<ExtractedWorkbook>((resolve, reject) => {
       const cpuLimitMs = Math.max(1, Math.min(settings.worker_cpu_ms, settings.worker_timeout_ms));
+      const outputCap = maxOutputBytes(settings, extract);
       const limits = {
+        extract,
+        fileName: (opts.fileName ?? 'workbook.xlsx').slice(0, 255),
+        sheets: opts.sheets,
+        maxRow: opts.maxRow,
+        maxCol: opts.maxCol,
+        legacy: opts.legacyMasterCompare === true,
+        reportFormulas: opts.reportFormulas !== false,
         maxSheets: settings.max_sheets,
         maxRows: settings.max_rows_per_sheet,
         maxColumns: settings.max_columns_per_sheet,
         maxCellsTotal: settings.max_cells_total,
         maxCellChars: settings.max_cell_chars,
+        maxFileBytes: settings.max_file_bytes,
+        maxUncompressedBytes: settings.max_uncompressed_bytes,
+        maxEntries: settings.max_entries,
         maxInputBytes: Math.max(settings.max_file_bytes, settings.max_uncompressed_bytes),
+        maxOutputBytes: outputCap,
       };
       let child: ChildProcess;
       try {
+        const engine = excelEnginePath();
         child = spawn(
           process.execPath,
           [
@@ -215,10 +442,10 @@ export async function probeWorkbookInWorker(
             `--max-semi-space-size=${Math.max(4, Math.floor(settings.worker_memory_mb / 8))}`,
             '--stack-size=4096',
             '--v8-pool-size=1',
-            '-e', PROBE_SOURCE,
+            '-e', READER_SOURCE,
             JSON.stringify(limits),
-            excelEnginePath().enginePath,
-            excelEnginePath().tsLoaderPath ?? '',
+            engine.enginePath,
+            engine.tsLoaderPath ?? '',
           ],
           {
             cwd: tmpdir(),
@@ -276,7 +503,7 @@ export async function probeWorkbookInWorker(
 
       child.stdout?.on('data', (c: Buffer) => {
         outBytes += c.length;
-        if (outBytes > MAX_OUTPUT_BYTES) {
+        if (outBytes > outputCap) {
           refuse('limits', 'The workbook check produced more output than allowed and the file was refused.');
           return;
         }
@@ -294,8 +521,8 @@ export async function probeWorkbookInWorker(
       )));
       child.once('exit', (code, signal) => finish(() => {
         if (killReason) { reject(killReason); return; }
-        let reply: ProbeReply | null = null;
-        try { reply = JSON.parse(Buffer.concat(out).toString('utf8')) as ProbeReply; } catch { reply = null; }
+        let reply: ReaderReply | null = null;
+        try { reply = JSON.parse(Buffer.concat(out).toString('utf8')) as ReaderReply; } catch { reply = null; }
         if (!reply) {
           // No inventory and no clean exit: the reader was stopped by its heap cap or crashed.
           const memory = signal === 'SIGKILL' || code === 134
@@ -310,7 +537,7 @@ export async function probeWorkbookInWorker(
         }
         if (!reply.ok) {
           const code2 = reply.code === 'limits' || reply.code === 'memory' ? reply.code : 'parse';
-          reject(new ExcelWorkerError(code2, reply.message ?? 'The workbook could not be parsed.'));
+          reject(new ExcelWorkerError(code2, reply.message ?? 'The workbook could not be parsed.', reply.reason, reply.detail, reply.logged));
           return;
         }
         // Where /proc polling is unavailable the child's own accounting still enforces the CPU cap.
@@ -322,6 +549,15 @@ export async function probeWorkbookInWorker(
           reject(new ExcelWorkerError('memory', 'The workbook needs more memory to check than the limit in Settings > Data > Imports > Excel security allows, and was refused.'));
           return;
         }
+        let read: ExcelReadWorkbook;
+        try {
+          read = extract
+            ? decodeModel(reply.model, settings, opts)
+            : { sheets: [], sheetNames: (reply.sheets ?? []).map((s) => s.name), properties: {}, identity: {}, structureProtected: false };
+        } catch (e) {
+          reject(e instanceof ExcelWorkerError ? e : badReply('The isolated Excel reader returned an invalid extraction.'));
+          return;
+        }
         resolve({
           sheets: reply.sheets ?? [],
           cells_total: reply.cells_total ?? 0,
@@ -329,6 +565,7 @@ export async function probeWorkbookInWorker(
           cpu_ms: reply.cpu_ms ?? 0,
           peak_rss_mb: reply.peak_rss_mb ?? 0,
           duration_ms: Date.now() - started,
+          read,
         });
       }));
 
@@ -337,4 +574,32 @@ export async function probeWorkbookInWorker(
   } finally {
     release();
   }
+}
+
+/**
+ * Guards, parses and extracts the workbook once inside the isolated reader process and returns the
+ * inventory plus the extracted values. This is the only parse an uploaded workbook ever gets: the
+ * caller builds its model from `read` and never re-parses the bytes in the API process. Throws
+ * ExcelWorkerError when any resource limit kills the reader, when the workbook is outside the
+ * settings limits, or when the file cannot be parsed at all.
+ */
+export async function extractWorkbookInWorker(
+  buf: Buffer,
+  settings: ExcelSecuritySettings = excelSecuritySettings(),
+  opts: WorkbookExtractOptions = {},
+): Promise<ExtractedWorkbook> {
+  return runReader(buf, settings, opts, true);
+}
+
+/**
+ * Parses the workbook once inside the isolated reader process and returns its inventory only.
+ * Surfaces that need the values use `extractWorkbookInWorker` and consume that single parse.
+ */
+export async function probeWorkbookInWorker(
+  buf: Buffer,
+  settings: ExcelSecuritySettings = excelSecuritySettings(),
+  opts: WorkbookExtractOptions = {},
+): Promise<WorkbookProbe> {
+  const { read: _read, ...probe } = await runReader(buf, settings, opts, false);
+  return probe;
 }

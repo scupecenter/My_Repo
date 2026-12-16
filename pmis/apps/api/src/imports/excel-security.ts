@@ -24,7 +24,8 @@ export interface ExcelSecuritySettings {
   max_columns_per_sheet: number;
   max_cell_chars: number;
   max_cells_total: number;
-  /** Parse first in an isolated reader process (memory/CPU/time bounded) before the engine reads it. */
+  /** Kept for settings compatibility: isolation is a floor, not a switch — the only parse always
+   *  runs in the isolated reader process (memory/CPU/time bounded), whatever this says. */
   worker_enabled: boolean;
   /** Wall-clock limit of the isolated reader process; crossing it kills the process group. */
   worker_timeout_ms: number;

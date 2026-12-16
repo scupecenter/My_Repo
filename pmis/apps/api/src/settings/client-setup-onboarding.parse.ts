@@ -1,13 +1,14 @@
 import { ProblemException } from '../common/problem';
-import { colLetter, ExcelEngineError, readExcelWorkbook } from '../excel/excel-engine';
-import { guardXlsx } from '../imports/xlsx-guard';
+import type { ExcelReadWorkbook } from '../excel/excel-engine';
+import { colLetter, OoxmlWorkbook } from '../master-import/ooxml-reader';
 
 /**
  * Client Setup migration/import file parsing (contract 0.15.10870): CSV, TSV, JSON and XLSX become the same shape,
  * a header row plus data rows of source-column text values. The database maps, validates and stages the rows;
- * nothing here decides what a row means. XLSX goes through guardXlsx and the one internal reader in its strict
- * values-only mode (EXCEL-ROOT-03; first sheet, header row 1): formulas, macros, external links and unknown
- * parts refuse the file — the legacy Master comparison mode is for the Master import alone.
+ * nothing here decides what a row means. XLSX arrives already extracted by the isolated reader (item 6)
+ * and is read from that extraction through the read-only OoxmlWorkbook view (first sheet,
+ * header row 1) in strict values-only mode: formulas, macros, external links and unknown parts
+ * refuse the file — the legacy Master comparison mode is for the Master import alone.
  */
 
 export interface ParsedFile {
@@ -92,31 +93,19 @@ export function parseJsonRows(text: string): ParsedFile {
   return finish(headers, rows);
 }
 
-export function parseXlsxRows(fileName: string, buf: Buffer, maxRows: number): ParsedFile {
-  const guard = guardXlsx(fileName, buf);
-  if (!guard.ok) {
-    throw new ProblemException(422, 'file_rejected', { detail: guard.detail ?? 'The file is not accepted as an .xlsx workbook.' });
-  }
-  let sheet;
-  try {
-    // The first sheet is the data sheet; its name is only known after the package directory is read, so the
-    // workbook is opened once for the names and again for that sheet (only its parts are inflated).
-    const probe = readExcelWorkbook(buf, { fileName, sheets: [] });
-    const first = probe.sheetNames[0];
-    if (!first) throw invalid('The workbook has no sheet.');
-    sheet = readExcelWorkbook(buf, { fileName, sheets: [first], maxRow: maxRows + 2, maxCol: 400 }).sheets[0];
-  } catch (e) {
-    if (e instanceof ProblemException) throw e;
-    if (e instanceof ExcelEngineError) throw invalid('The file could not be read as a spreadsheet workbook.');
-    throw e;
-  }
+/** Rows of the first sheet of a workbook the isolated reader already extracted: no parse here. */
+export function parseExtractedXlsxRows(read: ExcelReadWorkbook, maxRows: number): ParsedFile {
+  const first = read.sheetNames[0];
+  if (!first) throw invalid('The workbook has no sheet.');
+  const wb = new OoxmlWorkbook(read);
+  const sheet = wb.sheet(first, maxRows + 2);
   if (!sheet) throw invalid('The first sheet could not be read.');
   const headerCells = sheet.rows.get(1) ?? new Map();
   const width = Math.max(0, ...[...headerCells.keys()].map((l) => [...l].reduce((n, ch) => n * 26 + (ch.charCodeAt(0) - 64), 0)));
   const headers: string[] = [];
   for (let i = 1; i <= width; i++) {
     const c = headerCells.get(colLetter(i));
-    headers.push(c && c.value !== null && !c.error ? (c.value instanceof Date ? c.value.toISOString().slice(0, 10) : String(c.value)) : '');
+    headers.push(c && c.v !== null && !c.e ? String(c.v) : '');
   }
   const rows: ParsedFile['rows'] = [];
   for (const [rowNo, cells] of [...sheet.rows.entries()].sort((a, b) => a[0] - b[0])) {
@@ -125,12 +114,7 @@ export function parseXlsxRows(fileName: string, buf: Buffer, maxRows: number): P
     headers.forEach((h, j) => {
       if (h.trim() === '') return;
       const c = cells.get(colLetter(j + 1));
-      values[h.trim()] =
-        !c || c.value === null || c.error
-          ? ''
-          : c.value instanceof Date
-            ? c.value.toISOString().slice(0, 10)
-            : String(c.value);
+      values[h.trim()] = !c || c.v === null || c.e ? '' : String(c.v);
     });
     rows.push({ row_no: rowNo, values });
   }

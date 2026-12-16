@@ -92,7 +92,7 @@ describe('readFreeLayout', () => {
     a.addRow(['TRP-002', 5, new Date(Date.UTC(2026, 10, 6))]);
     wb.addWorksheet('Empty');
     const buf = Buffer.from(await wb.xlsx.writeBuffer());
-    const r = readFreeLayout('plan.xlsx', buf);
+    const r = await readFreeLayout('plan.xlsx', buf);
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(r.sheets.map((s) => s.name)).toEqual(['Plan', 'Empty']);
@@ -100,7 +100,7 @@ describe('readFreeLayout', () => {
     expect(t).toMatchObject({ title: 'Weekly plan', header_row: 3 });
     expect(t.rows[0]!.values).toEqual({ site: 'TRP-001', planned: 3, due: '2026-11-05' });
     expect(r.sheets[1]!.tables).toEqual([]);
-    expect(readFreeLayout('plan.xlsm', buf)).toMatchObject({ ok: false, reason: 'macros_not_allowed' });
-    expect(readFreeLayout('plan.xlsx', Buffer.from('not a zip'))).toMatchObject({ ok: false });
+    expect(await readFreeLayout('plan.xlsm', buf)).toMatchObject({ ok: false, reason: 'macros_not_allowed' });
+    expect(await readFreeLayout('plan.xlsx', Buffer.from('not a zip'))).toMatchObject({ ok: false });
   });
 });

@@ -1,13 +1,14 @@
-import { ExcelEngineError, colIndex, colLetter, readExcelWorkbook } from '../excel/excel-engine';
+import { colIndex, colLetter, type ExcelReadWorkbook } from '../excel/excel-engine';
 
 export { colIndex, colLetter };
 
 /**
- * The legacy Master import's view of a workbook, kept in its old shape. The reading itself is done by the one
- * spreadsheet engine (src/excel) in its legacy Master comparison mode: only the wanted sheets are read, formulas
- * are never evaluated (a formula cell is reported as such, with the value the file cached for it, used only to
- * compare and never written), and the inert parts a real Master carries are tolerated. Call guardXlsx() first:
- * it refuses macros, embedded objects, external links and zip bombs before this reader runs.
+ * The legacy Master import's view of a workbook, kept in its old shape. It is built ONLY from the
+ * isolated reader's extraction (item 6): the guard, the prefixed-SpreadsheetML rewrite and the
+ * parse all ran in that separate process, in legacy Master comparison mode — formulas are never
+ * evaluated (a formula cell is reported as such, with the value the file cached for it, used only
+ * to compare and never written), and the inert parts a real Master carries are tolerated. This
+ * class never touches the uploaded bytes, so nothing is re-parsed in the API process.
  */
 
 export interface SheetCell {
@@ -29,53 +30,38 @@ export class OoxmlError extends Error {}
 
 export class OoxmlWorkbook {
   readonly sheetNames: string[];
-  private readonly wanted: string[];
-  private readonly buf: Buffer;
+  private readonly read: ExcelReadWorkbook;
   private cache = new Map<string, SheetData | null>();
 
-  constructor(buf: Buffer, wantedSheets: string[]) {
-    this.buf = buf;
-    this.wanted = wantedSheets;
-    try {
-      // The package directory first: sheet names without reading any sheet.
-      this.sheetNames = readExcelWorkbook(buf, { sheets: [], legacyMasterCompare: true }).sheetNames;
-    } catch (err) {
-      throw new OoxmlError(err instanceof ExcelEngineError ? err.message : 'not a readable workbook');
-    }
+  /** `read` is the isolated reader's extraction of the workbook (legacy Master comparison mode). */
+  constructor(read: ExcelReadWorkbook) {
+    this.read = read;
+    this.sheetNames = read.sheetNames;
   }
 
-  /** Reads the cells of one sheet, rows 1 to maxRow, columns 1 to maxCol. Missing sheet: null. */
+  /** The cells of one extracted sheet, rows 1 to maxRow, columns 1 to maxCol. Missing sheet: null. */
   sheet(name: string, maxRow = 6000, maxCol = 400): SheetData | null {
     if (!this.sheetNames.includes(name)) return null;
     const key = `${name}:${maxRow}:${maxCol}`;
     const cached = this.cache.get(key);
     if (cached !== undefined) return cached;
+    const found = this.read.sheets.find((s) => s.name === name);
     let out: SheetData | null;
-    try {
-      const wb = readExcelWorkbook(this.buf, {
-        sheets: this.wanted.length ? this.wanted : [name],
-        maxRow,
-        maxCol,
-        legacyMasterCompare: true,
-        maxCells: Math.max(2000000, maxRow * maxCol),
-      });
-      const found = wb.sheets.find((s) => s.name === name);
-      if (!found) {
-        out = null;
-      } else {
-        const rows = new Map<number, Map<string, SheetCell>>();
-        for (const [rn, cells] of found.rows) {
-          const mapped = new Map<string, SheetCell>();
-          for (const [letter, cell] of cells) {
-            const v = cell.value instanceof Date ? new Date(Math.round(cell.value.getTime() / 86400000) * 86400000).toISOString().slice(0, 10) : cell.value;
-            mapped.set(letter, cell.error ? { v, f: cell.formula === true, e: true } : { v, f: cell.formula === true });
-          }
-          if (mapped.size) rows.set(rn, mapped);
+    if (!found) {
+      out = null;
+    } else {
+      const rows = new Map<number, Map<string, SheetCell>>();
+      for (const [rn, cells] of found.rows) {
+        if (rn > maxRow) continue;
+        const mapped = new Map<string, SheetCell>();
+        for (const [letter, cell] of cells) {
+          if (colIndex(letter) > maxCol) continue;
+          const v = cell.value instanceof Date ? new Date(Math.round(cell.value.getTime() / 86400000) * 86400000).toISOString().slice(0, 10) : cell.value;
+          mapped.set(letter, cell.error ? { v, f: cell.formula === true, e: true } : { v, f: cell.formula === true });
         }
-        out = { name, rows };
+        if (mapped.size) rows.set(rn, mapped);
       }
-    } catch (err) {
-      throw new OoxmlError(err instanceof ExcelEngineError ? err.message : 'not a readable workbook');
+      out = { name, rows };
     }
     this.cache.set(key, out);
     return out;

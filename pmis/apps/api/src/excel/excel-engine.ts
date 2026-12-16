@@ -2,7 +2,10 @@ import { createHash, randomBytes } from 'node:crypto';
 import { appendFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
-import { guardXlsx, isAllowedXlsxPart, normalizeSpreadsheetPrefixes, type GuardLimits } from '../imports/xlsx-guard';
+import { explainUnreadable, guardXlsx, isAllowedXlsxPart, normalizeSpreadsheetPrefixes, type GuardLimits } from '../imports/xlsx-guard';
+
+/** Why a workbook could not be read, worded for the uploader; computed wherever the parse ran (the isolated reader). */
+export const explainUnreadableWorkbook = explainUnreadable;
 
 /**
  * The one spreadsheet engine of the product: it writes and reads .xlsx (OOXML) workbooks for templates, import,
@@ -2181,7 +2184,7 @@ function toModelStyle(s: ExcelStyle | undefined): ExcelModelStyle | undefined {
   if (s.fill) out.fill = { type: 'pattern', pattern: s.fill.pattern, fgColor: s.fill.fgColor ? { argb: s.fill.fgColor } : undefined, bgColor: s.fill.bgColor ? { argb: s.fill.bgColor } : undefined };
   if (s.border) out.border = { top: side(s.border.top), left: side(s.border.left), bottom: side(s.border.bottom), right: side(s.border.right), diagonal: side(s.border.diagonal), diagonalUp: s.border.diagonalUp, diagonalDown: s.border.diagonalDown };
   if (s.alignment) {
-    out.alignment = { ...s.alignment, vertical: s.alignment.vertical };
+    out.alignment = { ...s.alignment, vertical: (s.alignment.vertical === 'middle' ? 'center' : s.alignment.vertical) as ExcelAlignment['vertical'] };
   }
   if (s.numFmt) out.numFmt = s.numFmt;
   if (s.locked !== undefined || s.hidden !== undefined) out.protection = { locked: s.locked, hidden: s.hidden };
@@ -2357,19 +2360,18 @@ export class ExcelWorksheetModel {
     if (!Number.isInteger(n) || n < 1 || n > MAX_ROW) invalid(`row ${n} is out of range`);
     let row = this.rows.get(n);
     if (!row) {
-      const created = new ExcelRowModel(n);
-      row = created;
+      row = new ExcelRowModel(n);
       if (this.streamRow) {
         const sink = this.streamRow;
-        created.onCommit = () => {
-          this.streamedMaxRow = Math.max(this.streamedMaxRow, created.number);
-          this.streamedMaxCol = Math.max(this.streamedMaxCol, created.maxCol());
-          sink(created);
-          created.clear();
-          this.rows.delete(created.number);
+        row.onCommit = () => {
+          this.streamedMaxRow = Math.max(this.streamedMaxRow, row.number);
+          this.streamedMaxCol = Math.max(this.streamedMaxCol, row.maxCol());
+          sink(row);
+          row.clear();
+          this.rows.delete(row.number);
         };
       }
-      this.rows.set(n, created);
+      this.rows.set(n, row);
     }
     return row;
   }
@@ -2668,9 +2670,14 @@ export class ExcelWorkbookModel {
       activeSheet: this.views[0]?.activeTab,
     });
   }
-  /** Parses through the one reader, formula cells reported with their cached value, never evaluated. */
+  /** Parses through the one reader, formula cells reported with their cached value, never evaluated.
+   *  Production surfaces never call this in the API process: the isolated reader extracts the workbook
+   *  and the model is built from that extraction with `fromRead` (item 6, complete isolation). */
   static fromBuffer(buf: Buffer, options: ExcelReadOptions = {}): ExcelWorkbookModel {
-    const read = readExcelWorkbook(buf, { ...options, reportFormulas: options.reportFormulas ?? true });
+    return ExcelWorkbookModel.fromRead(readExcelWorkbook(buf, { ...options, reportFormulas: options.reportFormulas ?? true }));
+  }
+  /** Builds the model from an already-extracted workbook (the isolated reader's output): no parsing here. */
+  static fromRead(read: ExcelReadWorkbook): ExcelWorkbookModel {
     const wb = new ExcelWorkbookModel();
     wb.creator = read.properties.creator;
     wb.lastModifiedBy = read.properties.lastModifiedBy;

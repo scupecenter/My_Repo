@@ -13,7 +13,6 @@ import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { openWorkbook } from '../imports/import-runner';
 import { verifyTemplateIdentity } from '../imports/excel-identity';
-import { normalizeSpreadsheetPrefixes } from '../imports/xlsx-guard';
 import { readStructureSheet, StructureSheetError, STRUCTURE_SHEET, writeDifferences } from '../templates/structure-sheet';
 import { TPL_SHEET } from '../common/template-sheets';
 import type { UploadedFile } from '../imports/upload.interceptor';
@@ -102,7 +101,6 @@ export class StructureProposalsService {
       gate: { userId: auth.user.id, source: 'structure-upload' },
       onGateVerdict: (v) => { Object.assign(ctx, { scan_status: v.scan_status }); },
       unreadable: 'The file could not be read as a spreadsheet workbook.',
-      repack: normalizeSpreadsheetPrefixes,
     });
     const tpl = wb.worksheets.find((w) => w.name === TPL_SHEET);
     if (!tpl) return this.reject(auth, requestId, 'tpl_missing', 'This file is not a Workspace template: the hidden _tpl sheet is missing. Download the template from the system.', ctx);

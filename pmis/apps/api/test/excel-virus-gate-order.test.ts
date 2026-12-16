@@ -6,15 +6,15 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ProblemException } from '../src/common/problem';
 import { resetExcelSecuritySettings } from '../src/imports/excel-security';
 import { resetExcelRateLimit } from '../src/imports/excel-upload-gate';
-import { guardedWorkbookSource, openWorkbook } from '../src/imports/import-runner';
+import { extractGuardedWorkbook, openWorkbook } from '../src/imports/import-runner';
 import { EICAR, startFakeClamd, type FakeClamd } from './fake-clamd';
 
 /**
  * Item 3 (Ahmed 2026-12-16): the virus scan runs before the Excel parser on every import path.
  * These tests drive the two shared doors every import surface uses — `openWorkbook` (template,
- * structure, staff and profile imports) and `guardedWorkbookSource` (Master upload and the
- * stored-file re-parse at apply) — against a fake clamd speaking the real INSTREAM protocol.
- * The infected payload is deliberately not a zip at all: if the guard, the worker probe or any
+ * structure, staff and profile imports) and `extractGuardedWorkbook` (Master upload and the
+ * stored-file re-read at apply) — against a fake clamd speaking the real INSTREAM protocol.
+ * The infected payload is deliberately not a zip at all: if the guard, the isolated reader or any
  * parser touched it before the scan, the refusal would be `not_xlsx`, never `malware`.
  */
 describe('virus scan before the Excel parser (item 3)', () => {
@@ -58,14 +58,14 @@ describe('virus scan before the Excel parser (item 3)', () => {
     expect(clamd.scans).toBe(scansBefore + 1);
   });
 
-  it('an infected stored file is refused as malware by guardedWorkbookSource, before the OOXML reader', async () => {
+  it('an infected stored file is refused as malware by extractGuardedWorkbook, before the isolated reader', async () => {
     const audited: string[] = [];
     const scansBefore = clamd.scans;
-    await expect(guardedWorkbookSource(
+    await expect(extractGuardedWorkbook(
       { originalname: 'Site Master.xlsx', buffer: Buffer.from(EICAR) },
       door(audited),
       {
-        guardFallback: 'The file is not accepted.', repack: () => null,
+        guardFallback: 'The file is not accepted.',
         gate: { userId: 'item3-u2', source: 'master-import', skipRateLimit: true },
       },
     )).rejects.toMatchObject({ code: 'file_rejected', opts: { extra: { reason: 'malware' } } });
@@ -85,7 +85,7 @@ describe('virus scan before the Excel parser (item 3)', () => {
     expect(clamd.scans).toBe(scansBefore + 1); // scanned clean, then refused by the guard
   });
 
-  it('a clean workbook is scanned, probed in the worker and opened', async () => {
+  it('a clean workbook is scanned, extracted in the isolated reader and opened', async () => {
     const wb = new ExcelJS.Workbook();
     wb.addWorksheet('Data').addRow(['Site ID', 'Name']);
     const buffer = Buffer.from(await wb.xlsx.writeBuffer());

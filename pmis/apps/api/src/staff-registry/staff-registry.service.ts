@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { createExcelWorkbook, loadExcelWorkbook, writeExcelWorkbookBuffer, type ExcelCell, type ExcelWorkbook } from '../excel/excel-gateway';
+import { createExcelWorkbook, writeExcelWorkbookBuffer, type ExcelCell, type ExcelWorkbook } from '../excel/excel-gateway';
 import { createHash, randomUUID } from 'node:crypto';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
@@ -14,7 +14,6 @@ import { ProblemException } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { importMaxRows, type UploadedFile } from '../imports/upload.interceptor';
-import { normalizeSpreadsheetPrefixes } from '../imports/xlsx-guard';
 import { signTemplateIdentity, verifyTemplateIdentity } from '../imports/excel-identity';
 import { openWorkbook } from '../imports/import-runner';
 
@@ -354,7 +353,6 @@ export class StaffRegistryService {
     const wb = await openWorkbook(file, (code, detail) => reject(code, detail), {
       guardFallback: 'The file is not accepted.',
       gate: { userId: auth.user.id, source: 'staff-registry-import' },
-      repack: normalizeSpreadsheetPrefixes,
       unreadable: 'The file could not be read as an .xlsx workbook.',
     });
     const tplSheet = wb.worksheets.find((w) => w.name === '_tpl');

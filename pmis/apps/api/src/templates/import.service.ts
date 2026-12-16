@@ -18,7 +18,6 @@ import { ImportJobsService } from './import-jobs.service';
 import { LISTS_SHEET, MASTER_INFO_PREFILLED, STREAM_INFO_PREFILLED, TemplatesService, TplColumn, TplCompat, TplPart } from './templates.service';
 import { DATA_SHEET, TPL_SHEET } from '../common/template-sheets';
 import { UploadedFile, importMaxRows } from '../imports/upload.interceptor';
-import { explainUnreadable, normalizeSpreadsheetPrefixes } from '../imports/xlsx-guard';
 import { openWorkbook } from '../imports/import-runner';
 import { verifyTemplateIdentity } from '../imports/excel-identity';
 
@@ -188,18 +187,14 @@ export class ImportService extends DoorService {
     if (!file || file.size === 0) throw this.problems.validation([{ path: '/file', code: 'required', message: 'Send the filled template as the form field "file".' }]);
     const ctx: Record<string, unknown> = { file_name: file.originalname.slice(0, 200), size: file.size, sha256: sha256Hex(file.buffer) };
 
-    // One import runner (10900): the shared workbook opening — guard, prefixed-SpreadsheetML repack through the
-    // same guard, and the unreadable-file explanation — with this importer's own refusal door and log line.
+    // One import runner (10900): the shared workbook opening — gate, then guard/rewrite/extraction
+    // inside the isolated reader (item 6) — with this importer's own refusal door and log line.
     const wb = await openWorkbook(file, (code, detail, extra) =>
       this.reject(auth, requestId, code as RejectReason, detail, { ...ctx, ...(extra ?? {}) }), {
       guardFallback: 'The file is not accepted.',
       gate: { userId: auth.user.id, source: 'template-import' },
       onGateVerdict: (v) => { ctx.scan_status = v.scan_status; },
-      repack: normalizeSpreadsheetPrefixes,
-      unreadableWith: (buffer, error) => {
-        const why = explainUnreadable(buffer, error);
-        return { detail: why.detail, ctx: { load_error: why.logged } };
-      },
+      unreadableWith: (error) => ({ detail: error.detail ?? 'The file could not be read as a spreadsheet workbook.', ctx: { load_error: error.logged ?? error.message } }),
     });
 
     // 1. the hidden sheet

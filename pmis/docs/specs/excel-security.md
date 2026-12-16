@@ -1,7 +1,7 @@
 # Excel security (items 4–9, Ahmed 2026-12-16)
 
 One Excel security layer around the one import engine. No surface parses an uploaded workbook on its
-own: every upload passes the same gate, guard, isolated probe and identity verification, in this
+own: every upload passes the same gate, isolated extraction (guard inside it) and identity verification, in this
 order, before a single row is read.
 
 ## The pipeline
@@ -11,16 +11,20 @@ order, before a single row is read.
    virus scanner (the same scanner document storage uses; previously a parsed-and-staged workbook
    that was never stored bypassed it). Failure mode from the settings: `fail_closed` refuses,
    `fail_open` flags `pending_rescan` for the existing nightly rescan.
-2. **Guard** (`imports/xlsx-guard.ts`, item 5, one copy) —
-   an allowlist of OOXML parts (macros, ActiveX, embeddings, external links, connections, query
-   tables, pivot caches, custom XML and unknown parts are refused), duplicate-part and path-traversal
-   refusal, XXE refusal (`DOCTYPE`/`ENTITY`/stylesheet instructions, external relationships except
-   ordinary hyperlinks), and the settings limits: file size, uncompressed size (real inflated size,
-   declared sizes are not trusted), entries, sheets, rows, columns, cell text length, total cells.
-3. **Worker probe** (`imports/excel-worker.ts`, item 6) — the first full parse runs in a separate
-   worker thread with memory limits (`resourceLimits`) and a timeout that terminates the worker.
-   At most two probes run at once. Only a clean sheet inventory inside the limits lets the engine
-   parse the file itself.
+2. **Isolated extraction** (`imports/excel-worker.ts`, item 6) — the one and only parse of an
+   uploaded workbook runs in a separate reader process (stripped environment, own process group),
+   bounded by the settings: heap cap plus resident-memory ceiling, processor-time limit, wall-clock
+   timeout that kills the process group, bounded concurrency and queue. Inside that process the
+   guard (`imports/xlsx-guard.ts`, item 5, one copy)
+   refuses non-allowlisted OOXML parts (macros, ActiveX, embeddings, external links, connections,
+   query tables, pivot caches, custom XML, unknown parts), duplicate parts, path traversal and XXE
+   (`DOCTYPE`/`ENTITY`/stylesheet instructions, external relationships except ordinary hyperlinks),
+   the prefixed-SpreadsheetML rewrite runs and is re-guarded, and the engine extracts every cell
+   against the settings limits (file size, uncompressed size, entries, sheets, rows, columns, cell
+   text length, total cells). The API process receives only the extracted values as bounded JSON,
+   re-validates them against the same limits, and builds its model from the extraction: it never
+   re-parses, re-guards or re-rewrites the uploaded bytes, and no setting moves the parse back
+   into the API process — isolation is a floor, not a switch.
 4. **Signed identity** (`imports/excel-identity.ts`, item 4) — issued templates carry an HMAC-SHA256
    signature in the hidden `_tpl` sheet over template id, project scope (register/stream/module),
    source, version, header checksum, field-set hash, per-part checksums, the exact sheet set,
@@ -59,12 +63,14 @@ order, before a single row is read.
 | Template profiles (holidays, lists, daily plan, companies) | `runTemplateImport` → `openWorkbook` with gate |
 | Structure proposals upload | `openWorkbook` with gate |
 | Staff registry import | `openWorkbook` with gate (own parser removed) |
-| Master import (legacy) | `guardedWorkbookSource` with gate; stored-file re-read keeps guard + probe |
-| Client-setup migration import | gate + worker probe before `parseXlsxRows`, then the staging profile |
-| Free-layout / OOXML reader | only over bytes `guardedWorkbookSource` returned |
+| Master import (legacy) | `extractGuardedWorkbook` with gate; stored-file re-read keeps gate + isolated extraction |
+| Client-setup migration import | gate + isolated extraction, rows read from it, then the staging profile |
+| Free-layout / OOXML reader | only over the isolated reader's extraction |
 
 System-generated workbooks (exports, weekly pack base, error reports) are not uploads and do not
-pass the upload gate; they are written by the export engine, never parsed from user input.
+pass the gate; they are written by the export engine, and when one is reopened (weekly pack) that
+parse also runs only in the isolated reader, with resource floors sized for the product's own
+exports.
 Excel **downloads** have their own per-person rate in the same settings
 (`download_rate_limit_per_minute`, migration 10920, EXCEL-07 / decision 335): template downloads
 and xlsx exports count against it (429 `rate_limited` with `Retry-After` past it, counted apart

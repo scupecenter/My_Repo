@@ -1,13 +1,11 @@
 import { createHash } from 'node:crypto';
-import { existsSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
 import { Prisma } from '../generated/prisma/client';
 import { ProblemException } from '../common/problem';
 import { newObjectKey } from '../documents/storage.service';
 import { excelSecuritySettings, type ExcelSecuritySettings } from '../imports/excel-security';
+import { extractWorkbookInWorker } from '../imports/excel-worker';
 import {
-  ExcelEngineError, ExcelStreamWorkbookModel, ExcelWorkbookModel,
+  ExcelStreamWorkbookModel, ExcelWorkbookModel,
   type ExcelCellModel, type ExcelModelCellValue, type ExcelModelDataValidation,
   type ExcelRowModel, type ExcelWorksheetModel,
 } from './excel-engine';
@@ -73,15 +71,10 @@ export function createExcelWorkbook(surfaceId: string): ExcelWorkbook {
 }
 
 /**
- * Parses a workbook for a reading surface with the one internal engine (EXCEL-ROOT-03): values only,
- * unknown parts/elements, macros and external links refuse the whole file. The settings bounds are
- * enforced here — file size before parsing, package/cell limits inside the engine, sheet/row/column/
- * cell-length limits on the parsed model — so no surface can accept more than an admin allowed, even
- * with the isolated worker probe switched off. The upload gate (virus scan, rate limit), the package
- * guard and the worker probe run in the import engine before this; the gateway is the parse door
- * itself. An uploaded formula cell is reported for the importer's per-cell row error (never evaluated,
- * its cached value never used); a workbook the product itself generated must hold values only, so a
- * formula there refuses the file at load.
+ * Reads a workbook for a reading surface. The one and only parse runs in the isolated reader
+ * process (item 6): guard, rewrite and extraction there, under the settings resource limits; the
+ * model returned here is built from that extraction, so the API process never re-parses the bytes.
+ * The settings file-size bound is enforced here first, before the reader is even spawned.
  */
 export async function loadExcelWorkbook(
   surfaceId: string,
@@ -99,41 +92,34 @@ export async function loadExcelWorkbook(
       `The file is larger than ${Math.round(settings.max_file_bytes / 1024 / 1024)} MB (Settings > Data > Imports > Excel security).`,
     );
   }
-  const bounded = uploaded && settings.enabled;
-  const wb = ExcelWorkbookModel.fromBuffer(buffer, {
+  if (uploaded && settings.enabled) {
+    // An uploaded formula cell is reported for the importer's per-cell row error (never evaluated,
+    // its cached value never used).
+    const extracted = await extractWorkbookInWorker(buffer, settings, { fileName: options.fileName });
+    return ExcelWorkbookModel.fromRead(extracted.read);
+  }
+  // Not bounded by the upload settings (the product's own generated workbook, or the Excel
+  // security layer switched off by an admin): still parsed only in the isolated reader, with
+  // resource floors sized for the product's own exports. A generated workbook must hold values
+  // only, so a formula there refuses the file inside the reader.
+  const own: ExcelSecuritySettings = {
+    ...settings,
+    max_file_bytes: Math.max(settings.max_file_bytes, buffer.length),
+    max_uncompressed_bytes: Math.max(settings.max_uncompressed_bytes, buffer.length * 4),
+    max_sheets: Math.max(settings.max_sheets, 512),
+    max_rows_per_sheet: Math.max(settings.max_rows_per_sheet, 1048576),
+    max_columns_per_sheet: Math.max(settings.max_columns_per_sheet, 16384),
+    max_cells_total: Math.max(settings.max_cells_total, 20000000),
+    worker_timeout_ms: Math.max(settings.worker_timeout_ms, 120000),
+    worker_cpu_ms: Math.max(settings.worker_cpu_ms, 120000),
+    worker_memory_mb: Math.max(settings.worker_memory_mb, 1024),
+    worker_rss_mb: Math.max(settings.worker_rss_mb, 2048),
+  };
+  const extracted = await extractWorkbookInWorker(buffer, own, {
     fileName: options.fileName,
     reportFormulas: uploaded,
-    maxCells: bounded ? settings.max_cells_total : undefined,
-    guardLimits: bounded
-      ? { max_uncompressed_bytes: settings.max_uncompressed_bytes, max_entries: settings.max_entries }
-      : undefined,
   });
-  if (bounded) {
-    if (wb.worksheets.length > settings.max_sheets) {
-      throw new ExcelEngineError('size_or_rows_exceeded', 'The workbook has more sheets than the Excel security settings allow.');
-    }
-    for (const ws of wb.worksheets) {
-      if (ws.rowCount > settings.max_rows_per_sheet || ws.columnCount > settings.max_columns_per_sheet) {
-        throw new ExcelEngineError(
-          'size_or_rows_exceeded',
-          `Sheet "${ws.name.slice(0, 60)}" is beyond the row/column limits in the Excel security settings.`,
-        );
-      }
-      let overLong = false;
-      ws.eachRow({ includeEmpty: false }, (row) => {
-        row.eachCell({ includeEmpty: false }, (cell) => {
-          if (typeof cell.value === 'string' && cell.value.length > settings.max_cell_chars) overLong = true;
-        });
-      });
-      if (overLong) {
-        throw new ExcelEngineError(
-          'size_or_rows_exceeded',
-          `A cell in sheet "${ws.name.slice(0, 60)}" is longer than the Excel security settings allow.`,
-        );
-      }
-    }
-  }
-  return wb;
+  return ExcelWorkbookModel.fromRead(extracted.read);
 }
 
 /** Serialises a workbook a surface built. Exports are not bounded by the upload size setting. */
@@ -146,27 +132,6 @@ export async function writeExcelWorkbookBuffer(surfaceId: string, wb: ExcelWorkb
 export function streamExcelWorkbookWriter(surfaceId: string, filename: string): ExcelWorkbookWriter {
   surface(surfaceId, 'stream-write');
   return new ExcelStreamWorkbookModel(filename);
-}
-
-/**
- * Where the one engine lives on disk, for the isolated worker probe (item 6) which parses in a
- * worker thread and therefore needs a path, not an import. Resolved here so the worker, like every
- * surface, reaches the engine through the gateway. In the built product this is the compiled
- * `excel-engine.js` beside this file; from source (tests, dev) it is the `.ts` file and the worker
- * registers the TypeScript loader the dev toolchain already carries.
- */
-export function excelEnginePath(): { enginePath: string; tsLoaderPath: string | null } {
-  const here = dirname(__filename);
-  const compiled = join(here, 'excel-engine.js');
-  if (existsSync(compiled)) return { enginePath: compiled, tsLoaderPath: null };
-  const source = join(here, 'excel-engine.ts');
-  let tsLoaderPath: string | null = null;
-  try {
-    tsLoaderPath = createRequire(`${process.cwd()}/package.json`).resolve('tsx/cjs');
-  } catch {
-    tsLoaderPath = null;
-  }
-  return { enginePath: source, tsLoaderPath };
 }
 
 /** The permissions-engine port the gateway needs; AccessService satisfies it as it stands. */
@@ -197,7 +162,7 @@ export async function authorizeExcelSurface(
   return found;
 }
 
-/** The audit port: the request transaction, whose `log_audit_write` door is the one audit writer. */
+/** The audit port: the request transaction of DbService, whose `log_audit_write` door is the one audit writer. */
 export interface ExcelAuditPort {
   tx: { $queryRaw<T>(query: Prisma.Sql): Promise<T> };
 }

@@ -289,7 +289,7 @@ describe('signed template identity (item 4)', () => {
   });
 });
 
-import { ExcelWorkerError, probeWorkbookInWorker } from '../src/imports/excel-worker';
+import { ExcelWorkerError, extractWorkbookInWorker, probeWorkbookInWorker } from '../src/imports/excel-worker';
 
 describe('isolated worker probe (item 6)', () => {
   it('parses a real workbook in the worker and returns its sheet inventory', async () => {
@@ -374,6 +374,60 @@ describe('isolated worker probe (item 6)', () => {
     expect(codes).toEqual(['ok', 'queue']);
     // The timed-out waiter left no stale slot behind: the next reader is admitted at once.
     await expect(probeWorkbookInWorker(buf, cfg)).resolves.toMatchObject({ cells_total: 2000 });
+  }, 30000);
+
+  it('extracts the full workbook in the reader: values, dates, formulas, rich text and links survive', async () => {
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet('Data');
+    ws.getCell('A1').value = 'المنطقة';
+    ws.getCell('B1').value = 42;
+    ws.getCell('C1').value = new Date(Date.UTC(2026, 0, 2));
+    ws.getCell('D1').value = { formula: 'B1*2', result: 84 };
+    ws.getCell('E1').value = { text: 'site', hyperlink: 'https://example.invalid/site' };
+    ws.getCell('F1').value = { richText: [{ text: 'a' }, { text: 'b' }] };
+    ws.getCell('G1').value = true;
+    const tpl = wb.addWorksheet('_tpl');
+    tpl.state = 'veryHidden';
+    tpl.getCell('A1').value = 'template_id';
+    tpl.getCell('B1').value = 'TPL-X';
+    const buf = Buffer.from(await wb.xlsx.writeBuffer());
+    const extracted = await extractWorkbookInWorker(buf);
+    expect(extracted.read.sheetNames).toEqual(['Data', '_tpl']);
+    const data = extracted.read.sheets.find((x) => x.name === 'Data');
+    const row = data?.rows.get(1);
+    expect(row?.get('A')?.value).toBe('المنطقة');
+    expect(row?.get('B')?.value).toBe(42);
+    expect(row?.get('C')?.value).toBeInstanceOf(Date);
+    expect((row?.get('C')?.value as Date).toISOString().slice(0, 10)).toBe('2026-01-02');
+    expect(row?.get('D')).toMatchObject({ formula: true, value: 84 });
+    expect(row?.get('E')).toMatchObject({ value: 'site', hyperlink: 'https://example.invalid/site' });
+    expect(row?.get('F')?.value).toBe('ab');
+    expect(row?.get('G')?.value).toBe(true);
+    expect(extracted.read.sheets.find((x) => x.name === '_tpl')?.state).toBe('veryHidden');
+    expect(extracted.formula_cells).toBe(1);
+  }, 30000);
+
+  it('extraction limits refuse in the reader: cells, output size and a macro name', async () => {
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet('Data');
+    for (let r = 1; r <= 50; r++) ws.getCell(r, 1).value = 'x'.repeat(100);
+    const buf = Buffer.from(await wb.xlsx.writeBuffer());
+    await expect(extractWorkbookInWorker(buf, { ...EXCEL_SECURITY_DEFAULTS, max_cells_total: 10 }))
+      .rejects.toMatchObject({ code: 'limits' });
+    // A tiny uncompressed budget caps the extracted reply itself, not only the input.
+    await expect(extractWorkbookInWorker(buf, { ...EXCEL_SECURITY_DEFAULTS, max_uncompressed_bytes: 1024, max_file_bytes: 1024 }))
+      .rejects.toMatchObject({ code: 'limits' });
+    await expect(extractWorkbookInWorker(buf, EXCEL_SECURITY_DEFAULTS, { fileName: 'plan.xlsm' }))
+      .rejects.toMatchObject({ code: 'parse', reason: 'macros_not_allowed' });
+  }, 30000);
+
+  it('isolation is a floor: extraction still runs in the reader when the settings switch is off', async () => {
+    const wb = new ExcelJS.Workbook();
+    wb.addWorksheet('Data').getCell('A1').value = 'x';
+    const buf = Buffer.from(await wb.xlsx.writeBuffer());
+    const cfg = { ...EXCEL_SECURITY_DEFAULTS, enabled: false, worker_enabled: false, worker_timeout_ms: 1 };
+    // The reader's own timeout still governs, proving the parse did not move into this process.
+    await expect(extractWorkbookInWorker(buf, cfg)).rejects.toMatchObject({ code: 'timeout' });
   }, 30000);
 });
 
@@ -478,7 +532,7 @@ describe('virus scan and rate limit gate (item 7)', () => {
 });
 
 import { createServer } from 'node:net';
-import { guardedWorkbookSource, openWorkbook } from '../src/imports/import-runner';
+import { extractGuardedWorkbook, openWorkbook } from '../src/imports/import-runner';
 
 describe('scan before parse on the import surface (file protection item 3)', () => {
   it('an infected upload is refused as malware before the guard or parser; a clean one reaches them', async () => {
@@ -512,8 +566,8 @@ describe('scan before parse on the import surface (file protection item 3)', () 
       await expect(openWorkbook({ originalname: 'x.xlsx', buffer: infected }, reject,
         { guardFallback: 'no', gate: { userId: 'u-scan', source: 'test-surface' } }))
         .rejects.toMatchObject({ code: 'file_rejected', opts: { extra: { reason: 'malware' } } });
-      await expect(guardedWorkbookSource({ originalname: 'x.xlsx', buffer: infected }, reject,
-        { guardFallback: 'no', repack: () => null, gate: { userId: 'u-scan', source: 'test-surface' } }))
+      await expect(extractGuardedWorkbook({ originalname: 'x.xlsx', buffer: infected }, reject,
+        { guardFallback: 'no', gate: { userId: 'u-scan', source: 'test-surface' } }))
         .rejects.toMatchObject({ code: 'file_rejected', opts: { extra: { reason: 'malware' } } });
       expect(audited).toEqual(['malware', 'malware']);
       // The same garbage without the marker passes the scan and is refused by the guard instead.

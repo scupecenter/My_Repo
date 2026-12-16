@@ -78,6 +78,14 @@ describe('excel surface registry (item 9)', () => {
       if (/new\s+ExcelJS\.Workbook|\.xlsx\.load\(|\.xlsx\.writeBuffer\(|stream\.xlsx\.WorkbookWriter/.test(text)) {
         offenders.push(`${rel}: workbook touched through the old library`);
       }
+      // Complete isolation (item 6): the only parse of an uploaded workbook runs in the isolated
+      // reader process. No other source file may parse, guard, rewrite or explain workbook bytes
+      // in the API process; surfaces consume the reader's extraction.
+      const readerOnly = [ENGINE, join('imports', 'xlsx-guard.ts'), join('imports', 'excel-worker.ts')];
+      if (!readerOnly.includes(rel)
+        && /readExcelWorkbook\(|ExcelWorkbookModel\.fromBuffer|guardXlsx\(|normalizeSpreadsheetPrefixes\(|explainUnreadable/.test(text)) {
+        offenders.push(`${rel}: workbook parsed/guarded in the API process instead of the isolated reader`);
+      }
       // One engine only: no parallel xlsx engine may reappear beside excel-engine.ts.
       if (rel !== ENGINE && /xlsx-engine/.test(text)) {
         offenders.push(`${rel}: parallel xlsx engine`);
@@ -164,7 +172,7 @@ describe('excel gateway relations (item 9)', () => {
       put: async (key: string, body: Buffer) => { stored.set(key, body); },
       putStream: async (key: string, body: NodeJS.ReadableStream) => {
         const chunks: Buffer[] = [];
-        for await (const chunk of body) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk as unknown as Uint8Array));
+        for await (const chunk of body) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk as Uint8Array));
         stored.set(key, Buffer.concat(chunks));
       },
       get: async (key: string) => {

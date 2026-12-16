@@ -6,13 +6,13 @@ import { parseIfMatch } from '../common/etag';
 import { ProblemException } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { parseDelimited, parseJsonRows, parseXlsxRows } from './client-setup-onboarding.parse';
+import { parseDelimited, parseExtractedXlsxRows, parseJsonRows, type ParsedFile } from './client-setup-onboarding.parse';
 import { runStagedImport } from '../imports/import-runner';
 import { clientSetupImportProfile, type ClientSetupRunJson } from './client-setup-import.profile';
 import { gateExcelUploadOrReject } from '../imports/excel-upload-gate';
 import { SyslogService } from '../auth/syslog.service';
 import { excelSecuritySettings } from '../imports/excel-security';
-import { ExcelWorkerError, probeWorkbookInWorker } from '../imports/excel-worker';
+import { ExcelWorkerError, extractWorkbookInWorker } from '../imports/excel-worker';
 
 const reason = z.string().trim().min(3).max(1000);
 const entity = z.enum(['sites', 'users', 'companies', 'document_types']);
@@ -205,8 +205,9 @@ export class ClientSetupOnboardingService {
       });
     }
     const maxRows = Number(cfg['max_rows'] ?? 5000);
+    let parsed: ParsedFile;
     if (b.format === 'xlsx') {
-      // Items 7+6+9: the migration file passes the same gate and isolated probe as every Excel surface,
+      // Items 7+6+9: the migration file passes the same gate and isolated extraction as every Excel surface,
       // through the one refusal door: audit row first, then 429/503/422 with the true code.
       const reject = async (code: string, detail: string, gateCtx: Record<string, unknown> = {}): Promise<never> => {
         if (excelSecuritySettings().audit_rejections) {
@@ -222,21 +223,24 @@ export class ClientSetupOnboardingService {
           { scan_status: verdict.scan_status, file_name: (b.file_name || 'import.xlsx').slice(0, 200), size: buf.length },
           userId, undefined, 'client-setup-import');
       }
+      // Item 6: the one and only parse runs in the isolated reader; the rows below are read from
+      // that extraction, never re-parsed in this process.
       try {
-        const sec = excelSecuritySettings();
-        if (sec.enabled && sec.worker_enabled) await probeWorkbookInWorker(buf, sec);
+        const extracted = await extractWorkbookInWorker(buf, excelSecuritySettings(), {
+          fileName: b.file_name || 'import.xlsx', reportFormulas: false, maxRow: maxRows + 2,
+        });
+        parsed = parseExtractedXlsxRows(extracted.read, maxRows);
       } catch (e) {
         if (e instanceof ExcelWorkerError) {
           throw new ProblemException(422, 'file_rejected', { detail: e.code === 'parse' ? 'The file could not be read as a spreadsheet workbook.' : e.message });
         }
         throw e;
       }
-    }
-    const parsed = b.format === 'xlsx'
-      ? parseXlsxRows(b.file_name || 'import.xlsx', buf, maxRows)
-      : b.format === 'json'
+    } else {
+      parsed = b.format === 'json'
         ? parseJsonRows(buf.toString('utf8'))
         : parseDelimited(buf.toString('utf8'), b.format === 'tsv' ? '\t' : ',');
+    }
     // Engine unification G (10900): the preview runs through the one import runner as the client_setup_migration
     // staging profile over the client_import_runs/rows staging tables; the door, rights and audit are unchanged.
     const profile = clientSetupImportProfile(this.db, {
@@ -276,7 +280,7 @@ export class ClientSetupOnboardingService {
     const runId = parse(uuidSchema, id);
     const version = parseIfMatch(ifMatch);
     const b = parse(reasonSchema, raw ?? {});
-    const run: ClientSetupRunJson = { id: runId, version: version ?? 0 };
+    const run: ClientSetupRunJson = { id: runId, version };
     const profile = clientSetupImportProfile(this.db,
       { entity: '', source_name: '', file_name: '', format: '', mapping: {}, reason: b.reason ?? null, max_rows: 0 },
       { version, reason: b.reason ?? null });

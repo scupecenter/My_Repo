@@ -16,13 +16,11 @@ import { StorageService } from '../documents/storage.service';
 import { SiteLocksService } from '../sites/site-locks.service';
 import { TaskViewService } from '../documents/task-view.service';
 import { ImportJobsService } from '../templates/import-jobs.service';
-import { uploadAsyncRows } from '../templates/import.service';
+import { UPLOAD_ASYNC_FACTOR } from '../templates/import.service';
 import { TPL_SHEET } from '../common/template-sheets';
 import type { UploadedFile } from '../imports/upload.interceptor';
-import { normalizeSpreadsheetPrefixes } from '../imports/xlsx-guard';
-import { guardedWorkbookSource } from '../imports/import-runner';
-import { OoxmlError, OoxmlWorkbook, SheetCell, masterHeaders } from './ooxml-reader';
-import { readFreeLayout } from './free-layout';
+import { extractGuardedWorkbook } from '../imports/import-runner';
+import { OoxmlWorkbook, SheetCell, masterHeaders } from './ooxml-reader';
 import { RegisterSheets, RegisterTemplate, loadRegisterMaps, withHeaderAliases, readRegisterSheets, registerSheetNames } from './register-sheets';
 import { limit } from '../common/ops-limits';
 
@@ -133,20 +131,15 @@ export class MasterImportService extends DoorService {
     if (!file || file.size === 0) throw this.problems.validation([{ path: '/file', code: 'required', message: 'Send the Site Master as the form field "file".' }]);
     const sha = sha256Hex(file.buffer);
     const ctx: Record<string, unknown> = { file_name: file.originalname.slice(0, 200), size: file.size, sha256: sha };
-    // One import runner (10900): the shared guarded source (guard, then the prefixed-SpreadsheetML rewrite
-    // through the same guard); the Master keeps its own OOXML reader and refusal door.
-    const source = await guardedWorkbookSource(file, (code, detail) => this.reject(auth, requestId, code, detail, ctx), {
-      guardFallback: 'The file is not accepted.', repack: normalizeSpreadsheetPrefixes,
+    // One import runner (10900): the shared guarded extraction — guard, rewrite and the only parse
+    // inside the isolated reader (item 6); the Master view is built from that extraction.
+    const extracted = await extractGuardedWorkbook(file, (code, detail) => this.reject(auth, requestId, code, detail, ctx), {
+      guardFallback: 'The file is not accepted.',
       gate: { userId: auth.user.id, source: 'master-import' },
       onGateVerdict: (v) => { ctx.scan_status = v.scan_status; },
+      extract: { sheets: ['Master', 'Setting'], maxRow: Math.max(limit('master_import.max_rows') + 10, 2000), maxCol: 400 },
     });
-    let wb: OoxmlWorkbook;
-    try {
-      wb = new OoxmlWorkbook(source, ['Master', 'Setting']);
-    } catch (e) {
-      if (e instanceof OoxmlError) return this.reject(auth, requestId, 'not_xlsx', 'The file could not be read as a spreadsheet workbook.', ctx);
-      throw e;
-    }
+    const wb = new OoxmlWorkbook(extracted.read);
     if (wb.sheetNames.includes(TPL_SHEET)) {
       return this.reject(auth, requestId, 'is_pmis_template', 'This file is a template issued by Sham PMIS (it has the _tpl sheet): upload it on the Templates page. The legacy path is for the real Master only.', ctx);
     }
@@ -463,29 +456,30 @@ export class MasterImportService extends DoorService {
       await this.syslog.write('warn', 'legacy Master import: the stored file does not match its run', { run_id: id }, auth.user.id, undefined, 'master-import');
       throw new ProblemException(409, 'invalid_transition', { detail: 'The stored file does not match this run: upload the Master again.' });
     }
-    // Item 3: the stored file is parsed again here, so it passes the virus-scan gate again before
-    // the guard, the worker probe or the OOXML reader — a file stored while the scanner was down
-    // (fail_open / pending_rescan) is never re-parsed unscanned. skipRateLimit: applying a run is
-    // not a new upload and must not consume the upload allowance.
-    const source = await guardedWorkbookSource({ originalname: fileName, buffer: buf }, (code, detail, gateCtx?: Record<string, unknown>) =>
-      this.reject(auth, undefined, code, detail, { run_id: id, file_name: fileName.slice(0, 200), ...(gateCtx ?? {}) }), {
-      guardFallback: 'The file is not accepted.', repack: normalizeSpreadsheetPrefixes,
-      gate: { userId: auth.user.id, source: 'master-import', skipRateLimit: true },
-    });
     const aliasRows = await this.db.tx.$queryRaw<{ register: string; template_header: string; label: string }[]>(Prisma.sql`
       SELECT register, template_header, label FROM register_header_aliases WHERE is_active ORDER BY register, label`);
     const maps = withHeaderAliases(loadRegisterMaps(), aliasRows);
     const tpl = await this.db.tx.$queryRaw<RegisterTemplate[]>(Prisma.sql`
       SELECT d.template_id, d.register_key, v.version, v.columns FROM template_definitions d JOIN template_versions v ON v.template_def_id = d.id AND v.is_current
       WHERE d.kind = 'register' AND d.is_active AND d.template_id = ANY(${maps.map((m) => m.template_id)}::text[])`);
-    let wb: OoxmlWorkbook;
-    try {
-      wb = new OoxmlWorkbook(source, registerSheetNames(maps));
-    } catch (e) {
-      if (e instanceof OoxmlError) throw new ProblemException(422, 'template_rejected', { detail: 'The file could not be read as a spreadsheet workbook.', extra: { reason: 'not_xlsx' } });
-      throw e;
-    }
-    return { file_sha256: sha, ...readRegisterSheets(wb, maps, new Map(tpl.map((t) => [t.template_id, t])), limit('register_import.max_rows')) };
+    // Item 3: the stored file is read again here, so it passes the virus-scan gate again before the
+    // isolated reader extracts it — a file stored while the scanner was down (fail_open /
+    // pending_rescan) is never re-read unscanned, and the parse itself stays in that reader
+    // (item 6). skipRateLimit: applying a run is not a new upload and must not consume the
+    // upload allowance.
+    const maxRows = limit('register_import.max_rows');
+    const extracted = await extractGuardedWorkbook({ originalname: fileName, buffer: buf }, (code, detail, gateCtx?: Record<string, unknown>) =>
+      this.reject(auth, undefined, code, detail, { run_id: id, file_name: fileName.slice(0, 200), ...(gateCtx ?? {}) }), {
+      guardFallback: 'The file is not accepted.',
+      gate: { userId: auth.user.id, source: 'master-import', skipRateLimit: true },
+      extract: {
+        sheets: registerSheetNames(maps),
+        maxRow: Math.max(...maps.map((m) => m.first_data_row + maxRows + 1), 1),
+        maxCol: 400,
+      },
+    });
+    const wb = new OoxmlWorkbook(extracted.read);
+    return { file_sha256: sha, ...readRegisterSheets(wb, maps, new Map(tpl.map((t) => [t.template_id, t])), maxRows) };
   }
 
   async resolve(auth: AuthContext, id: string, raw: unknown): Promise<Record<string, unknown>> {

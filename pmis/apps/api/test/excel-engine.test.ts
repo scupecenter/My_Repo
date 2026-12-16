@@ -283,7 +283,7 @@ describe('excel engine reader: values only, unknown refused', () => {
 });
 
 describe('legacy Master reader on the engine: same shape as the seed reader', () => {
-  it('reads sheet names, values, dates and formula flags, and builds the Master headers', () => {
+  it('reads sheet names, values, dates and formula flags, and builds the Master headers', async () => {
     const buf = writeExcelWorkbook({
       protection: { structure: false, sheets: false },
       sheets: [{
@@ -297,7 +297,9 @@ describe('legacy Master reader on the engine: same shape as the seed reader', ()
         ],
       }, { name: 'Setting', rows: [['Project Staff']] }],
     });
-    const wb = new OoxmlWorkbook(buf, ['Master', 'Setting']);
+    const { extractWorkbookInWorker } = await import('../src/imports/excel-worker');
+    const extracted = await extractWorkbookInWorker(buf, undefined, { sheets: ['Master', 'Setting'], legacyMasterCompare: true });
+    const wb = new OoxmlWorkbook(extracted.read);
     expect(wb.sheetNames).toEqual(['Master', 'Setting']);
     const master = wb.sheet('Master');
     expect(master?.rows.get(4)?.get('B')).toEqual({ v: 'XX001', f: false });
