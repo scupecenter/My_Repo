@@ -11,7 +11,7 @@ export interface AssignBundle {
   /** Days from the day it is applied; empty = open-ended. Relative, so a saved template never carries a date that has already passed. */
   valid_days: number | null;
 }
-export const SCREEN = 'assignment-templates';
+const SCREEN = 'assignment-templates';
 const DAY = 86_400_000;
 export const daysFromToday = (to: string, now = new Date()): number | null => {
   if (!to) return null;

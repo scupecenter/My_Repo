@@ -1,0 +1,1 @@
+- INIT-05/PMI-07/INIT-AI: initiation Resource/Competence assessment with competence gap report, project role matrix (318-320; qualification waiver Sponsor/Board only), stored initiation_ai_draft_enabled setting (off by default) and governed AI draft door under the caller own permission/scope. Draft only; AI never commits, assigns, approves, submits or sends.
