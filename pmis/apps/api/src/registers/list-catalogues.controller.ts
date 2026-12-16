@@ -18,7 +18,7 @@ import type { Request, Response } from "express";
 import type { AuthContext } from "../auth/auth.types";
 import { Auth } from "../auth/decorators";
 import { etagHeader } from "../common/etag";
-import { UploadInterceptor, type UploadedFile } from "../templates/upload.interceptor";
+import { UploadInterceptor, type UploadedFile } from "../imports/upload.interceptor";
 import { ListCataloguesService } from "./list-catalogues.service";
 
 /** The list catalogue (contract tag `lists`, 0.12.5, Q104). */

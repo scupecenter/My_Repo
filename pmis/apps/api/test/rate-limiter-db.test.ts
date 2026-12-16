@@ -95,13 +95,13 @@ describe('rate limiter in the database', () => {
   it('is reachable only through the five doors: row security forced, no table right for the application role, EXECUTE on the doors', async () => {
     const t = await sdb.query(`SELECT relrowsecurity, relforcerowsecurity FROM pg_class WHERE relname = 'rate_limit_events'`);
     expect(t.rows[0]).toEqual({ relrowsecurity: true, relforcerowsecurity: true });
-    const has = await sdb.query(`SELECT rolname FROM pg_roles WHERE rolname = 'pmis_app'`);
+    const has = await sdb.query(`SELECT rolname FROM pg_roles WHERE rolname = 'sham_app'`);
     if (has.rows.length === 1) {
-      const priv = await sdb.query(`SELECT has_table_privilege('pmis_app', 'rate_limit_events', 'SELECT') AS s, has_table_privilege('pmis_app', 'rate_limit_events', 'INSERT') AS i,
-        has_table_privilege('pmis_app', 'rate_limit_events', 'DELETE') AS d`);
+      const priv = await sdb.query(`SELECT has_table_privilege('sham_app', 'rate_limit_events', 'SELECT') AS s, has_table_privilege('sham_app', 'rate_limit_events', 'INSERT') AS i,
+        has_table_privilege('sham_app', 'rate_limit_events', 'DELETE') AS d`);
       expect(priv.rows[0]).toEqual({ s: false, i: false, d: false });
       for (const f of ['rl_hit(text,bigint,bigint,integer)', 'rl_fail_state(text,bigint,bigint)', 'rl_fail_add(text,bigint,bigint)', 'rl_reset()', 'rl_sweep(bigint)']) {
-        expect((await sdb.query(`SELECT has_function_privilege('pmis_app', $1, 'EXECUTE') AS x`, [f])).rows[0].x).toBe(true);
+        expect((await sdb.query(`SELECT has_function_privilege('sham_app', $1, 'EXECUTE') AS x`, [f])).rows[0].x).toBe(true);
       }
     }
   });

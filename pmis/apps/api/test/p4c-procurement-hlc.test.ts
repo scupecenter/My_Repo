@@ -243,7 +243,6 @@ describe('Q139: the legacy HLC requests into Procurement drafts (one-time, previ
     const legacy = async (t: Team, no: string, date: string) => {
       const r = await pass('hlc', fiber.entry, fiber.approve, (await fiber.entry.api.call('post', recPath('hlc'), { site_id: t.site.id, data: HLC })).body.id, 1);
       await db.query(`UPDATE register_records SET data = data || jsonb_build_object('request_no', $2::text, 'request_date', $3::text) WHERE id = $1`, [r.id, no, date]);
-      await db.query(`UPDATE hlc_records SET request_no = $2, request_date = $3::date WHERE id = $1`, [r.entity_id, no, date]);
       return r;
     };
     const aNo = `HR-L1-${Date.now()}`;
