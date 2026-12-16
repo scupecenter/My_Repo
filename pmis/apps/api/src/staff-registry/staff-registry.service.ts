@@ -16,6 +16,7 @@ import { DbService } from '../db/db.service';
 import { importMaxRows, type UploadedFile } from '../imports/upload.interceptor';
 import { signTemplateIdentity, verifyTemplateIdentity } from '../imports/excel-identity';
 import { openWorkbook } from '../imports/import-runner';
+import { excelAuditContext } from '../imports/excel-security';
 
 type Json = Record<string, unknown>;
 
@@ -345,8 +346,9 @@ export class StaffRegistryService {
       throw new ProblemException(422, 'validation_failed', { detail: 'Send the filled TPL-STAFF template as the form field "file".', errors: [{ path: '/file', code: 'required', message: 'A file is required.' }] });
     }
     const reject = async (reasonCode: string, detail: string): Promise<never> => {
-      await this.syslog.write('warn', `template upload rejected: ${reasonCode}`,
-        { reason: reasonCode, detail, template_id: 'TPL-STAFF', file_name: file.originalname.slice(0, 200), size: file.size }, auth.user.id, requestId, 'template-check');
+      const audit = excelAuditContext('rejected',
+        { reason: reasonCode, detail, template_id: 'TPL-STAFF', file_name: file.originalname.slice(0, 200), size: file.size });
+      if (audit) await this.syslog.write('warn', `template upload rejected: ${reasonCode}`, audit, auth.user.id, requestId, 'template-check');
       throw new ProblemException(422, 'template_rejected', { detail, extra: { reason: reasonCode }, commit: true });
     };
     // Item 9: through the one engine — gate (scan + rate), allowlist guard, isolated worker probe.

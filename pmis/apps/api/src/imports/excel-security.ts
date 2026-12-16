@@ -152,3 +152,22 @@ export function applyExcelSecuritySettings(raw: unknown): ExcelSecuritySettings 
 export function resetExcelSecuritySettings(): void {
   current = { ...EXCEL_SECURITY_DEFAULTS };
 }
+
+/**
+ * Item 8 audit/retention door (EXCEL-08, decision 335): the one place that decides whether an
+ * Excel upload outcome is written to the System Log and stamps the row for retention. Returns
+ * null when the matching settings switch (audit_rejections / audit_acceptances) is off, so the
+ * caller writes nothing; otherwise the context carries excel_artefact + excel_retention_days,
+ * which is exactly what excel_retention_purge() (10910, daily job) deletes by. The stamps are
+ * written after the caller's context, so a caller can never forge or drop them. Every reject
+ * path (templates import, structure, staff, Master, client-setup onboarding, the shared import
+ * runner and the upload interceptor) goes through here — no path stamps or gates by hand.
+ */
+export function excelAuditContext(
+  outcome: 'rejected' | 'accepted',
+  ctx: Record<string, unknown> = {},
+  settings: ExcelSecuritySettings = excelSecuritySettings(),
+): Record<string, unknown> | null {
+  if (outcome === 'rejected' ? !settings.audit_rejections : !settings.audit_acceptances) return null;
+  return { ...ctx, excel_artefact: true, excel_retention_days: settings.retention_days };
+}

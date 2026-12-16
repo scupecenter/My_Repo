@@ -7,7 +7,7 @@ import type { Tx } from '../db/tx';
 import { DATA_SHEET, TPL_SHEET } from '../common/template-sheets';
 import { importMaxRows, type UploadedFile } from './upload.interceptor';
 import { verifyTemplateIdentity } from './excel-identity';
-import { excelSecuritySettings } from './excel-security';
+import { excelAuditContext, excelSecuritySettings } from './excel-security';
 import { ExcelWorkerError, extractWorkbookInWorker, type ExtractedWorkbook, type WorkbookExtractOptions } from './excel-worker';
 import { gateExcelUploadOrReject, type ExcelGateVerdict } from './excel-upload-gate';
 
@@ -135,10 +135,8 @@ export async function runTemplateImport<Row, Out, Ctx = undefined>(deps: ImportR
   const fileName = (file.originalname ?? '').slice(0, 200);
   const reject = async (code: string, detail: string, ctx: Record<string, unknown> = {}): Promise<never> => {
     // Item 8: audit switches and retention from the Excel security settings govern the artefact log row.
-    const sec = excelSecuritySettings();
-    if (sec.audit_rejections) {
-      await deps.syslog.write('warn', `${profile.label} rejected: ${code}`, { reason: code, detail, ...(profile.logContext ?? {}), file_name: fileName, excel_artefact: true, excel_retention_days: sec.retention_days, ...ctx }, input.userId, input.requestId, profile.source);
-    }
+    const audit = excelAuditContext('rejected', { reason: code, detail, ...(profile.logContext ?? {}), file_name: fileName, ...ctx });
+    if (audit) await deps.syslog.write('warn', `${profile.label} rejected: ${code}`, audit, input.userId, input.requestId, profile.source);
     throw new ProblemException(422, 'template_rejected', { detail, extra: { reason: code }, commit: true });
   };
   let gateVerdict: ExcelGateVerdict | undefined;
@@ -211,15 +209,12 @@ export async function runTemplateImport<Row, Out, Ctx = undefined>(deps: ImportR
   if (profile.diffRow) for (const row of rows) counts[profile.diffRow(row)] += 1;
   const meta = { file_name: fileName, template_version: version, template_id: templateId };
   const out = await profile.apply(rows, meta, input.ctx);
-  const sec = excelSecuritySettings();
-  if (sec.audit_acceptances) {
-    await deps.syslog.write('info', profile.successMessage, {
-      ...profile.successContext(out, { template_id: templateId, version }),
-      identity_status: identity.status, scan_status: gateVerdict?.scan_status ?? null,
-      compatible_version: compatibleVersion, current_version: cur[0].current_version,
-      excel_artefact: true, excel_retention_days: sec.retention_days,
-    }, input.userId, input.requestId, profile.source);
-  }
+  const accepted = excelAuditContext('accepted', {
+    ...profile.successContext(out, { template_id: templateId, version }),
+    identity_status: identity.status, scan_status: gateVerdict?.scan_status ?? null,
+    compatible_version: compatibleVersion, current_version: cur[0].current_version,
+  });
+  if (accepted) await deps.syslog.write('info', profile.successMessage, accepted, input.userId, input.requestId, profile.source);
   if (profile.afterApply) await profile.afterApply(out, input.ctx);
   return { out, templateId, version, fileName, counts };
 }

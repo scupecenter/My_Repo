@@ -19,6 +19,7 @@ import { uploadAsyncRows } from '../templates/import.service';
 import { TPL_SHEET } from '../common/template-sheets';
 import type { UploadedFile } from '../imports/upload.interceptor';
 import { extractGuardedWorkbook } from '../imports/import-runner';
+import { excelAuditContext } from '../imports/excel-security';
 import { OoxmlWorkbook, SheetCell, masterHeaders } from './ooxml-reader';
 import { readFreeLayout } from './free-layout';
 import { RegisterSheets, RegisterTemplate, loadRegisterMaps, withHeaderAliases, readRegisterSheets, registerSheetNames } from './register-sheets';
@@ -108,7 +109,8 @@ export class MasterImportService extends DoorService {
   }
 
   private async reject(auth: AuthContext, requestId: string | undefined, reason: LegacyRejectReason | string, detail: string, ctx: Record<string, unknown>): Promise<never> {
-    await this.syslog.write('warn', `legacy Master import rejected: ${reason}`, { reason, detail, ...ctx }, auth.user.id, requestId, 'master-import');
+    const audit = excelAuditContext('rejected', { reason, detail, ...ctx });
+    if (audit) await this.syslog.write('warn', `legacy Master import rejected: ${reason}`, audit, auth.user.id, requestId, 'master-import');
     throw new ProblemException(422, 'template_rejected', { detail, extra: { reason }, commit: true });
   }
 
@@ -118,7 +120,8 @@ export class MasterImportService extends DoorService {
     if (perMinute > 0) {
       const wait = await this.limiter.hit(`import:${auth.user.id}`, perMinute);
       if (wait > 0) {
-        await this.syslog.write('warn', 'import_rate_limited', { limit: perMinute }, auth.user.id);
+        const audit = excelAuditContext('rejected', { reason: 'rate_limited', limit: perMinute });
+        if (audit) await this.syslog.write('warn', 'import_rate_limited', audit, auth.user.id);
         throw new ProblemException(429, 'rate_limited', { detail: 'Too many imports were started in the last minute. Try again later.', headers: { 'Retry-After': String(wait) }, commit: true });
       }
     }

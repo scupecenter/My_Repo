@@ -6,7 +6,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { SyslogService } from '../auth/syslog.service';
 import { ProblemException } from '../common/problem';
 import { limit } from '../common/ops-limits';
-import { excelSecuritySettings } from './excel-security';
+import { excelAuditContext, excelSecuritySettings } from './excel-security';
 
 export interface UploadedFile {
   originalname: string;
@@ -39,9 +39,11 @@ export class UploadInterceptor implements NestInterceptor {
     } catch (e) {
       const code = (e as { code?: string }).code;
       const detail = code === 'LIMIT_FILE_SIZE' ? `The file is larger than ${Math.round(max / 1024 / 1024)} MB.` : 'The upload is not a valid single-file form.';
-      if (req.auth && excelSecuritySettings().audit_rejections) {
+      const audit = req.auth ? excelAuditContext('rejected',
+        { reason: code === 'LIMIT_FILE_SIZE' ? 'size_or_rows_exceeded' : 'not_xlsx', multer: code ?? null, max_bytes: max }) : null;
+      if (req.auth && audit) {
         await this.syslog.write('warn', `template upload rejected: ${code === 'LIMIT_FILE_SIZE' ? 'size_or_rows_exceeded' : 'not_xlsx'}`,
-          { reason: code === 'LIMIT_FILE_SIZE' ? 'size_or_rows_exceeded' : 'not_xlsx', multer: code ?? null, max_bytes: max, excel_artefact: true, excel_retention_days: excelSecuritySettings().retention_days }, req.auth.user.id, req.id, 'template-check');
+          audit, req.auth.user.id, req.id, 'template-check');
       }
       throw new ProblemException(code === 'LIMIT_FILE_SIZE' ? 413 : 422, code === 'LIMIT_FILE_SIZE' ? 'validation_failed' : 'template_rejected', {
         detail,

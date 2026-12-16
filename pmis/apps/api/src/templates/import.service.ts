@@ -18,6 +18,7 @@ import { LISTS_SHEET, MASTER_INFO_PREFILLED, STREAM_INFO_PREFILLED, TemplatesSer
 import { DATA_SHEET, TPL_SHEET } from '../common/template-sheets';
 import { UploadedFile, importMaxRows } from '../imports/upload.interceptor';
 import { openWorkbook } from '../imports/import-runner';
+import { excelAuditContext } from '../imports/excel-security';
 import { verifyTemplateIdentity } from '../imports/excel-identity';
 
 export type RejectReason =
@@ -174,7 +175,8 @@ export class ImportService extends DoorService {
 
   // ------------------------------------------------------------------ upload
   private async reject(auth: AuthContext, requestId: string | undefined, reason: RejectReason, detail: string, ctx: Record<string, unknown>): Promise<never> {
-    await this.syslog.write('warn', `template upload rejected: ${reason}`, { reason, detail, ...ctx }, auth.user.id, requestId, 'template-check');
+    const audit = excelAuditContext('rejected', { reason, detail, ...ctx });
+    if (audit) await this.syslog.write('warn', `template upload rejected: ${reason}`, audit, auth.user.id, requestId, 'template-check');
     throw new ProblemException(422, 'template_rejected', { detail, extra: { reason }, commit: true });
   }
 

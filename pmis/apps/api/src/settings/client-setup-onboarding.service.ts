@@ -11,7 +11,7 @@ import { runStagedImport } from '../imports/import-runner';
 import { clientSetupImportProfile, type ClientSetupRunJson } from './client-setup-import.profile';
 import { gateExcelUploadOrReject } from '../imports/excel-upload-gate';
 import { SyslogService } from '../auth/syslog.service';
-import { excelSecuritySettings } from '../imports/excel-security';
+import { excelAuditContext, excelSecuritySettings } from '../imports/excel-security';
 import { ExcelWorkerError, extractWorkbookInWorker } from '../imports/excel-worker';
 
 const reason = z.string().trim().min(3).max(1000);
@@ -209,19 +209,15 @@ export class ClientSetupOnboardingService {
       // Items 7+6+9: the migration file passes the same gate and isolated extraction as every Excel surface,
       // through the one refusal door: audit row first, then 429/503/422 with the true code.
       const reject = async (code: string, detail: string, gateCtx: Record<string, unknown> = {}): Promise<never> => {
-        if (excelSecuritySettings().audit_rejections) {
-          await this.syslog.write('warn', `client setup migration import rejected: ${code}`,
-            { reason: code, detail, file_name: (b.file_name || 'import.xlsx').slice(0, 200), size: buf.length, ...gateCtx },
-            userId, undefined, 'client-setup-import');
-        }
+        const audit = excelAuditContext('rejected',
+          { reason: code, detail, file_name: (b.file_name || 'import.xlsx').slice(0, 200), size: buf.length, ...gateCtx });
+        if (audit) await this.syslog.write('warn', `client setup migration import rejected: ${code}`, audit, userId, undefined, 'client-setup-import');
         throw new ProblemException(422, 'template_rejected', { detail, extra: { reason: code }, commit: true });
       };
       const verdict = await gateExcelUploadOrReject(buf, { userId, source: 'client-setup-migration' }, reject);
-      if (excelSecuritySettings().audit_acceptances) {
-        await this.syslog.write('info', 'client setup migration import accepted by the Excel gate',
-          { scan_status: verdict.scan_status, file_name: (b.file_name || 'import.xlsx').slice(0, 200), size: buf.length },
-          userId, undefined, 'client-setup-import');
-      }
+      const accepted = excelAuditContext('accepted',
+        { scan_status: verdict.scan_status, file_name: (b.file_name || 'import.xlsx').slice(0, 200), size: buf.length });
+      if (accepted) await this.syslog.write('info', 'client setup migration import accepted by the Excel gate', accepted, userId, undefined, 'client-setup-import');
       // Item 6: the one and only parse runs in the isolated reader; the rows below are read from
       // that extraction, never re-parsed in this process.
       try {

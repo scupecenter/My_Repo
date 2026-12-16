@@ -13,6 +13,7 @@ import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { DbDoorService } from '../platform/db-door';
 import { openWorkbook } from '../imports/import-runner';
+import { excelAuditContext } from '../imports/excel-security';
 import { verifyTemplateIdentity } from '../imports/excel-identity';
 import { readStructureSheet, StructureSheetError, STRUCTURE_SHEET, writeDifferences } from '../templates/structure-sheet';
 import { TPL_SHEET } from '../common/template-sheets';
@@ -87,7 +88,8 @@ export class StructureProposalsService {
   }
 
   private async reject(auth: AuthContext, requestId: string | undefined, why: string, detail: string, ctx: Json): Promise<never> {
-    await this.syslog.write('warn', `structure upload rejected: ${why}`, { reason: why, detail, ...ctx }, auth.user.id, requestId, 'template-check');
+    const audit = excelAuditContext('rejected', { reason: why, detail, ...ctx });
+    if (audit) await this.syslog.write('warn', `structure upload rejected: ${why}`, audit, auth.user.id, requestId, 'template-check');
     throw new ProblemException(422, 'template_rejected', { detail, extra: { reason: why }, commit: true });
   }
 
