@@ -247,13 +247,13 @@ describe('Issue to Risk link (0322)', () => {
 });
 
 describe('the other register feeds (Q103)', () => {
-  it('RF & Design fills rf_design_records and the site identity; Acquisition fills its candidates and Master T', async () => {
+  it('RF & Design fills the site identity; Acquisition fills Master T (3991: the typed projection tables are retired)', async () => {
     const t = await team(app, db, 'rf_design', 'rf_design', R);
     const rf = await create(t, 'rf_design', { site_owner_id: `OWN-${U}`, latitude: 32.5, longitude: 13.1, site_scenario: 'Indoor', tower_height: 30, antenna_height: 28, sectors: 3 });
-    expect((await q(db, 'SELECT 1 FROM rf_design_records WHERE id = $1', [rf.entity_id])).length).toBe(0);
+    expect((await q(db, "SELECT 1 FROM register_records WHERE id = $1 AND state = 'entry'", [rf.id])).length).toBe(1);
     await approveFlex(t, rf.id, rf.version);
-    expect((await q<Record<string, unknown>>(db, 'SELECT antenna_height_m::float AS a, sectors, record_version FROM rf_design_records WHERE id = $1', [rf.entity_id]))[0])
-      .toMatchObject({ a: 28, sectors: 3, record_version: 1 });
+    expect((await q<Record<string, unknown>>(db, "SELECT data ->> 'antenna_height' AS a, data ->> 'sectors' AS s, version_no FROM register_records WHERE id = $1 AND state = 'approved' AND is_current", [rf.id]))[0])
+      .toMatchObject({ a: '28', s: '3', version_no: 1 });
     expect((await q<Record<string, unknown>>(db, `SELECT owner_site_id, latitude::float AS lat, site_scenario, delivery_scenario::text AS ds, tower_height_m::float AS th FROM sites WHERE id = $1`, [t.site.id]))[0])
       .toMatchObject({ owner_site_id: `OWN-${U}`, lat: 32.5, site_scenario: 'Indoor', ds: 'new_build', th: 30 });   // 0070 (G8): the RF Site Scenario is Indoor / Outdoor, it no longer moves the Delivery Scenario
     expect((await q(db, `SELECT 1 FROM audit_log WHERE action = 'site_identity_fed' AND entity_id = $1`, [t.site.id])).length).toBe(1);
@@ -267,39 +267,42 @@ describe('the other register feeds (Q103)', () => {
     const signed = await daysAgo(3);
     const cand = await create(a, 'acquisition', { candidate: 'A', selected: 'Yes', selection_date: await daysAgo(10), contract_signoff_date: signed, owner_landlord: 'Owner One' });
     await approveFlex(a, cand.id, cand.version);
-    expect((await q<Record<string, unknown>>(db, 'SELECT selected, contract_signoff_date::text AS d, owner_name FROM acquisition_candidates WHERE id = $1', [cand.entity_id]))[0])
-      .toMatchObject({ selected: true, d: signed, owner_name: 'Owner One' });
+    expect((await q<Record<string, unknown>>(db, "SELECT data ->> 'selected' AS sel, data ->> 'contract_signoff_date' AS d, data ->> 'owner_landlord' AS o FROM register_records WHERE id = $1 AND state = 'approved' AND is_current", [cand.id]))[0])
+      .toMatchObject({ sel: 'Yes', d: signed, o: 'Owner One' });
     expect((await q<{ d: string }>(db, 'SELECT acquisition_date::text AS d FROM sites WHERE id = $1', [a.site.id]))[0]!.d).toBe(signed);
     expect((await q(db, `SELECT 1 FROM register_task_sources WHERE register_key = 'acquisition' AND task_code = 'A3'`)).length).toBe(1);
   });
 
-  it('Readiness, Issues and Risks fill their typed tables; Readiness is the source of D17 and Z1', async () => {
+  it('Issues and Risks live only in the register now; Readiness stays in the register and is the source of D17 and Z1', async () => {
     const t = await team(app, db, 'readiness_handover', 'readiness', R);
     const rd = await create(t, 'readiness_handover', { commissioning_power_safe_date: await daysAgo(9), om_checklist: 'Done', om_acceptance_date: await daysAgo(4) });
     await approveFlex(t, rd.id, rd.version);
-    expect((await q<Record<string, unknown>>(db, 'SELECT commissioning_power_safe AS p, om_acceptance_date::text AS d, closure_ready FROM readiness_handover WHERE id = $1', [rd.entity_id]))[0])
-      .toMatchObject({ p: true, d: await daysAgo(4), closure_ready: false });
+    expect((await q<Record<string, unknown>>(db, "SELECT data ? 'commissioning_power_safe_date' AS p, data ->> 'om_acceptance_date' AS d, (data ? 'obligations_closure_date' AND data ? 'closure_approval_date') AS cr FROM register_records WHERE id = $1 AND state = 'approved' AND is_current", [rd.id]))[0])
+      .toMatchObject({ p: true, d: await daysAgo(4), cr: false });
     expect((await q<{ c: string }>(db, `SELECT task_code AS c FROM register_task_sources WHERE register_key = 'readiness_handover' ORDER BY sort_order`)).map((r) => r.c)).toEqual(['D17', 'Z1']);
 
     const i = await team(app, db, 'issues', 'issues', R);
     const iss = await create(i, 'issues', { pending_issue: 'Landlord blocks access', owner_user: i.entry.user.id, raised_date: await daysAgo(6), issue_status: 'Open', blocked_gate_or_task: 'G3' });
     await approveFlex(i, iss.id, iss.version);
-    expect((await q<Record<string, unknown>>(db, 'SELECT title, status::text AS s, blocked_gate_or_task AS b FROM issues WHERE id = $1', [iss.entity_id]))[0])
+    expect((await q<Record<string, unknown>>(db, "SELECT data ->> 'pending_issue' AS title, public.p4a_status(data ->> 'issue_status')::text AS s, data ->> 'blocked_gate_or_task' AS b FROM register_records WHERE entity_id = $1 AND state = 'approved' AND is_current", [iss.entity_id]))[0])
       .toMatchObject({ title: 'Landlord blocks access', s: 'open', b: 'G3' });
     const site = await i.entry.api.call('get', `/sites/${i.site.id}`);
     if (site.status === 200) expect(site.body.counts.open_issues).toBe(1);
   });
 
-  it('a risk is projected with its assessment; a risk without one is not (never a 0 score)', async () => {
-    // Risks are global rows whose Matrix cells belong to other suites: the feed function is run directly on approved records (as the migration role)
-    const mk = async (data: Record<string, unknown>): Promise<string> => (await q<{ id: string }>(db,
-      `INSERT INTO register_records (entity_id, register_key, is_global, state, is_current, version_no, data, approved_at) VALUES (gen_random_uuid(), 'risks', true, 'approved', true, 1, $1, now()) RETURNING id`,
-      [JSON.stringify(data)]))[0]!.id;
-    const full = await mk({ risk_id: cid('RSK'), risk_statement: 'Fuel shortage', probability: 3, impact: 4, status: 'Open' });
+  it('a risk is read with its assessment; a risk without one is not (never a 0 score)', async () => {
+    // The readers keep the retired feed's membership rule: an approved risk without probability and impact is never read with a 0 score.
+    const mk = async (data: Record<string, unknown>): Promise<string> => (await q<{ code: string }>(db,
+      `INSERT INTO register_records (entity_id, register_key, is_global, state, is_current, version_no, data, approved_at) VALUES (gen_random_uuid(), 'risks', true, 'approved', true, 1, $1, now()) RETURNING data ->> 'risk_id' AS code`,
+      [JSON.stringify(data)]))[0]!.code;
+    const full = await mk({ risk_id: cid('RSK'), risk_statement: 'Fuel shortage', probability: 5, impact: 5, status: 'Open' });
     const bare = await mk({ risk_id: cid('RSK'), risk_statement: 'No assessment yet' });
-    await db.query('SELECT p4a_feed_issue_risk($1), p4a_feed_issue_risk($2)', [full, bare]);
-    const rows = await q<Record<string, unknown>>(db, `SELECT r.register_record_id AS rid, r.probability, r.impact, r.status::text AS s, r.is_global FROM risks r WHERE r.register_record_id IN ($1, $2)`, [full, bare]);
-    expect(rows).toEqual([{ rid: full, probability: 3, impact: 4, s: 'open', is_global: true }]);
+    const a = await actor(app, db, { regions: null, grants: [...G('dashboard', 'view'), ...G('risks', 'view')] });
+    const res = await a.api.call('get', '/dashboard/extras');
+    expect(res.status).toBe(200);
+    const top = (res.body.risk_matrix.top_open_risks ?? []) as { risk_code?: string }[];
+    expect(top.some((x) => x.risk_code === full)).toBe(true);
+    expect(top.some((x) => x.risk_code === bare)).toBe(false);
   });
 });
 
@@ -329,10 +332,14 @@ describe('Q113 / Q108: the As-Built CW and TE parts', () => {
     const teDone = await approveFlex(t, te.id, ok.body.version);
     expect(teDone.data.as_built_date).toBe(await today());                            // EF = the submission date, never the approval date
 
-    const ab = (await q<Record<string, any>>(db, `SELECT cw_as_built_submitted, cw_submitted_date::text AS cwd, te_submitted_date::text AS ted, quantities, rf_height_m::float AS rh
-      FROM as_built_records WHERE site_id = $1`, [t.site.id]))[0]!;
-    expect(ab).toMatchObject({ cw_as_built_submitted: 'Yes', cwd: await today(), ted: await today(), rh: 31.5 });
-    expect(ab.quantities).toMatchObject({ TOWER: 30 });
+    const parts = await q<Record<string, any>>(db, `SELECT record_type, data FROM register_records
+      WHERE register_key = 'as_built' AND site_id = $1 AND state = 'approved' AND is_current ORDER BY record_type`, [t.site.id]);
+    expect(parts).toHaveLength(2);
+    expect(parts[0]).toMatchObject({ record_type: 'cw_part' });
+    expect(parts[0]!.data).toMatchObject({ cw_as_built_submitted: 'Yes', cw_submitted_date: await today(), q_tower: 30 });
+    expect(parts[1]).toMatchObject({ record_type: 'te_part' });
+    expect(parts[1]!.data).toMatchObject({ as_built_date: await today() });
+    expect(Number(parts[1]!.data.rf_height)).toBe(31.5);
 
     // a typed vendor submission date is kept as EF; an N/A part needs a reason and gives BU N/A
     const t2 = await team(app, db, 'as_built', 'as_built', R);

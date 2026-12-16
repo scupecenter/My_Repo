@@ -5,11 +5,11 @@ import { renderApp } from '@/test/utils';
 import { Gate } from '@/App';
 import { MenuGroup } from './MenuGroup';
 
-/** A blank page while the session or the menu layout loads looked like a hang: both gates show the shared loading skeleton instead. */
+/** A blank page while the session or the menu layout loads looked like a hang: the session gate shows the screen skeleton and the menu gate the shared loading skeleton instead. */
 describe('loading gates show the skeleton', () => {
   it('the session gate renders the loading skeleton while the session is read', () => {
     renderApp(<Gate />, { route: '/my-work' });
-    const sk = screen.getByTestId('state-loading');
+    const sk = screen.getByTestId('gate-loading');
     expect(sk).toHaveAttribute('role', 'status');
     expect(sk).toHaveAttribute('aria-busy', 'true');
   });
