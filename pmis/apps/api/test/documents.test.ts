@@ -59,7 +59,7 @@ describe('the slots of a task', () => {
     expect((await slots(f.e.api, f.taskId)).map((s) => s.doc_code)).toEqual(['A2']);
   });
 
-  it('shows a conditional document only when its rule applies, and lets Data Entry declare one GSDN Workspace cannot judge', async () => {
+  it('shows a conditional document only when its rule applies, and lets Data Entry declare one Sham PMIS cannot judge', async () => {
     // B5 (STA / ST analysis): the B4 report applies when the analysis type is STA or ST
     const f = await docFlow(app, db, 'B5');
     // nothing says the analysis is needed: the document is on the task as "not required" (Data Entry could declare it)
@@ -120,7 +120,7 @@ describe('upload checks', () => {
     ['a macro workbook', XLSM, 'sheet.pdf', 'macro'],
     ['an SVG with a script', SVG_SCRIPT, 'logo.png', 'script'],
     ['an empty file', Buffer.alloc(0), 'empty.pdf', 'empty'],
-    ['an unknown text file', Buffer.from('just some notes\nnothing else'), 'notes.pdf', 'unknown_type'],
+    ['a plain text file renamed .pdf (txt is not in the slot list)', Buffer.from('just some notes\nnothing else'), 'notes.pdf', 'format_not_allowed'],
     ['a web page', Buffer.from('<!DOCTYPE html><html><body>hi</body></html>'), 'page.pdf', 'html'],
   ])('rejects %s by its bytes', async (_n, buf, name, reason) => {
     const f = await docFlow(app, db, 'A2');
@@ -424,7 +424,7 @@ describe('photos: EXIF capture date', () => {
 });
 
 describe('the database is the gate', () => {
-  it('pmis_app cannot write the document tables or call the internal functions; the files are never deleted or rewritten', async () => {
+  it('sham_app cannot write the document tables or call the internal functions; the files are never deleted or rewritten', async () => {
     const f = await docFlow(app, db, 'A2');
     const s = await slotOf(f.e.api, f.taskId, 'A2');
     const up = await upload(f.e.api, f.taskId, s.id, PDF, 'a.pdf');

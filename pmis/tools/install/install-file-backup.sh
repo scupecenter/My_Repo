@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# GSDN Workspace: optional nightly backup of the stored files with restic (owner answer Q134). Called by install-ubuntu.sh when the owner chooses it,
+# Sham PMIS: optional nightly backup of the stored files with restic (owner answer Q134). Called by install-ubuntu.sh when the owner chooses it,
 # and runnable on its own:   sudo bash pmis/tools/install/install-file-backup.sh
 #
 # Why restic: it encrypts the repository, deduplicates, keeps snapshots with a retention policy in one command (14 daily, 8 weekly, 12 monthly)
@@ -67,34 +67,10 @@ chmod 640 "$BACKUP_ENV"
 echo "==> Timer: every night at 02:30"
 install -d -m 755 /usr/local/lib/sham
 install -m 755 "$SCRIPT" /usr/local/lib/sham/files-backup.sh   # a copy, so the timer does not depend on the checkout
-cat >/etc/systemd/system/sham-files-backup.service <<EOF
-[Unit]
-Description=GSDN Workspace nightly backup of the stored files (restic)
-After=network-online.target sham-api.service
-Wants=network-online.target
-
-[Service]
-Type=oneshot
-User=$SERVICE_USER
-Group=$SERVICE_USER
-EnvironmentFile=$CONF
-EnvironmentFile=$BACKUP_ENV
-ExecStart=/bin/bash /usr/local/lib/sham/files-backup.sh
-PrivateTmp=true
-Nice=10
-IOSchedulingClass=idle
-EOF
-cat >/etc/systemd/system/sham-files-backup.timer <<'EOF'
-[Unit]
-Description=Nightly backup of the GSDN Workspace stored files
-
-[Timer]
-OnCalendar=*-*-* 02:30:00
-Persistent=true
-
-[Install]
-WantedBy=timers.target
-EOF
+. "$SHAM_DIR/tools/install/lib-render.sh"
+render_template "$SHAM_DIR/infra/templates/sham-files-backup.service.tpl" /etc/systemd/system/sham-files-backup.service \
+  SERVICE_USER="$SERVICE_USER" CONF="$CONF" BACKUP_ENV="$BACKUP_ENV"
+render_template "$SHAM_DIR/infra/templates/sham-files-backup.timer.tpl" /etc/systemd/system/sham-files-backup.timer
 systemctl daemon-reload
 systemctl enable -q --now sham-files-backup.timer
 echo "Backup timer is on. Run once by hand: sudo systemctl start sham-files-backup.service; logs: journalctl -u sham-files-backup"

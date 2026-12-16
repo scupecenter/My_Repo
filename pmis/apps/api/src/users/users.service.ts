@@ -16,11 +16,11 @@ import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { MailMessage, MailPort } from '../mail/mail.port';
 import { MailService } from '../mail/mail.service';
-import { SecurityLogService } from '../logs/security-log.service';
+import { SecurityLogService } from '../auth/security-log.service';
 import { FilterCatalogService } from '../views/filter-catalog.service';
 import { EffectiveDto, MeService } from '../me/me.service';
 import { notifyByMail, PROFILE_MAIL } from '../me/profile.service';
-import { AssignmentDto, GroupRef, PickerItem, PurgedUserDto, UserDto, UsersRepo } from './users.repo';
+import { AssignmentDto, GroupRef, PickerItem, PurgedUserDto, UserDto, UsersRepo } from '../me/users.repo';
 
 const reason = z.string().trim().min(3).max(1000);
 const employeeId = z.string().regex(/^[0-9]{4}$/);
@@ -85,14 +85,14 @@ export interface MfaExemptionDto {
 /** The mail to the user (0143). It never carries the reason or a link that signs in. */
 const MFA_MAIL = (granted: boolean, until: Date | null): Omit<MailMessage, 'to'> => ({
   category: 'security_notice',
-  subject: granted ? 'GSDN Workspace: your account is exempt from the MFA requirement' : 'GSDN Workspace: your MFA exemption was revoked',
+  subject: granted ? 'Sham PMIS: your account is exempt from the MFA requirement' : 'Sham PMIS: your MFA exemption was revoked',
   text: (granted
-    ? `An administrator exempted your GSDN Workspace account from the GSDN Workspace MFA requirement ${until ? `until ${until.toISOString().slice(0, 16).replace('T', ' ')} UTC` : 'until it is revoked'}. `
+    ? `An administrator exempted your Sham PMIS account from the Sham PMIS MFA requirement ${until ? `until ${until.toISOString().slice(0, 16).replace('T', ' ')} UTC` : 'until it is revoked'}. `
       + 'MFA required by Microsoft 365 is not changed. '
-    : 'An administrator revoked the exemption of your GSDN Workspace account from the MFA requirement. Sign-in and step-up follow the normal MFA rule again. ')
+    : 'An administrator revoked the exemption of your Sham PMIS account from the MFA requirement. Sign-in and step-up follow the normal MFA rule again. ')
     + 'If you did not expect this, tell an administrator.\n\n'
-    + (granted ? 'أعفى المسؤول حسابك في نظام GSDN Workspace من شرط التحقق متعدد العوامل الخاص بالنظام. لا يتغير ما يفرضه Microsoft 365.'
-      : 'ألغى المسؤول إعفاء حسابك في نظام GSDN Workspace من شرط التحقق متعدد العوامل.'),
+    + (granted ? 'أعفى المسؤول حسابك في نظام Sham PMIS من شرط التحقق متعدد العوامل الخاص بالنظام. لا يتغير ما يفرضه Microsoft 365.'
+      : 'ألغى المسؤول إعفاء حسابك في نظام Sham PMIS من شرط التحقق متعدد العوامل.'),
 });
 
 export interface UserDetailDto extends UserDto {
@@ -146,15 +146,19 @@ export class UsersService {
     const regionRaw = one(q, 'region_id');
     let regionId: number | undefined;
     if (regionRaw !== undefined) {
-      regionId = /^([1-9]|[1-9][0-9])$/.test(regionRaw) ? Number(regionRaw) : NaN;
+      regionId = /^([1-9]|[1-9][0-9])$/.test(regionRaw) ? Number(regionRaw) : Number.NaN;
       if (Number.isNaN(regionId)) throw problems.validation([{ path: '/region_id', code: 'invalid', message: 'Region is 1 to 99.' }]);
     }
     const adv = await this.filters.fromQuery('users', q); // the + Filter tree of the screen users (the module view grant is checked above)
+    // The `q` text is normalised once (search_norm, as global search does): the LIKE pattern then matches the indexed search text
+    // (users_search_trgm, 0098) instead of scanning every row. A `q` that normalises to nothing (diacritics only) matches nothing.
+    const norm = text ? (await this.db.tx.$queryRaw<{ n: string }[]>`SELECT search_norm(${text}) AS n`)[0]?.n ?? '' : null;
+    if (text && norm === '') return { items: [], page: { limit, next_cursor: null, total: 0 } };
     const { rows, total } = await this.repo.list(
       { status, roleId, groupId, regionId, adv },
       limit,
       cursor ? [cursor[0] as string, cursor[1] as string] : null,
-      text ? likePattern(text) : null,
+      norm ? likePattern(norm) : null,
     );
     const items = rows.slice(0, limit);
     const last = items[items.length - 1];
@@ -269,7 +273,9 @@ export class UsersService {
   async listDeleted(auth: AuthContext, q: Query): Promise<{ items: (UserDto & { can_restore: boolean; restore_blocked_reason: string | null })[]; page: { limit: number; next_cursor: null; total: number } }> {
     await this.access.requireModuleView(auth, 'admin.users');
     const text = one(q, 'q')?.trim();
-    const { rows, total } = await this.repo.list({ deleted: true }, 200, null, text ? likePattern(text) : null);
+    const norm = text ? (await this.db.tx.$queryRaw<{ n: string }[]>`SELECT search_norm(${text}) AS n`)[0]?.n ?? '' : null;
+    if (text && norm === '') return { items: [], page: { limit: 200, next_cursor: null, total: 0 } };
+    const { rows, total } = await this.repo.list({ deleted: true }, 200, null, norm ? likePattern(norm) : null);
     const blockers = await this.repo.restoreBlockers(rows.map((u) => u.id));
     const items = rows
       .sort((a, b) => (b.deleted_at?.getTime() ?? 0) - (a.deleted_at?.getTime() ?? 0))
@@ -448,7 +454,7 @@ export class UsersService {
   /**
    * PUT /users/{id}/mfa-exemption and POST /users/{id}/mfa-exemption/revoke (0143, idm_set_mfa_exempt). System Admin, or a delegate holding
    * users.administer for all regions; a reason and the acting admin's own step-up; nobody exempts themselves; admins and delegates are exempted
-   * by a System Admin only. Removes only GSDN Workspace's own MFA check (auth_mfa_required), never Entra Conditional Access. The user is told in the
+   * by a System Admin only. Removes only Sham PMIS's own MFA check (auth_mfa_required), never Entra Conditional Access. The user is told in the
    * inbox (database) and by mail (outbox).
    */
   async setMfaExemption(auth: AuthContext, id: string, raw: unknown, revoke: boolean): Promise<MfaExemptionDto> {

@@ -35,19 +35,35 @@ describe('older template versions (D112)', () => {
     const code = `calc_probe_${Date.now()}`;
     await db.query(`INSERT INTO register_fields (register_key, code, label_en, field_type, required, derived, sort_order) VALUES ('meetings', $1, 'Calculated probe', 'number', false, true, 990)`, [code]);
     try {
-      expect(await version()).toBe(v0 + 1);
+      // Several suites that change template inputs do not hold the 770101 lock, so a parallel file can bump
+      // TPL-MEETINGS at any moment (CI 2026-12-14: the upload answered version 17 where v0 + 1 = 16 was
+      // asserted): assert on the durable version history (the one version whose columns first carry the
+      // probe) and on the version the upload itself records, not on exact current-version arithmetic.
+      const issued = await q<{ v: number }>(
+        db,
+        `SELECT tv.version AS v
+           FROM template_versions tv JOIN template_definitions td ON td.id = tv.template_def_id
+          WHERE td.template_id = 'TPL-MEETINGS' AND tv.version > $2 AND tv.columns::text LIKE $1
+            AND NOT EXISTS (SELECT 1 FROM template_versions p WHERE p.template_def_id = tv.template_def_id AND p.version = tv.version - 1 AND p.columns::text LIKE $1)
+          ORDER BY tv.version`,
+        [`%${code}%`, v0],
+      );
+      expect(issued).toHaveLength(1);
+      expect(await version()).toBeGreaterThanOrEqual(issued[0]!.v);
       const compat = (await q<{ c: Record<string, any> }>(db, `SELECT tpl_version_compat('TPL-MEETINGS', $1) AS c`, [v0]))[0]!.c;
-      expect(compat).toMatchObject({ compatible: true, from_version: v0, to_version: v0 + 1, input_changes: [] });
-      expect(compat.other_changes).toEqual([expect.objectContaining({ key: code, change: 'added' })]);
+      expect(compat).toMatchObject({ compatible: true, from_version: v0, input_changes: [] });
+      expect(compat.to_version).toBeGreaterThanOrEqual(issued[0]!.v);
+      expect(compat.other_changes).toEqual(expect.arrayContaining([expect.objectContaining({ key: code, change: 'added' })]));
       const buf = await fillTemplate(dl.buffer, [{ Date: day('2026-01-12'), Title: `Compat meeting ${Date.now()}` }]);
       const res = await uploadFile(admin.api, buf);
       expect(res.status).toBe(202);
-      expect(res.body).toMatchObject({ template_id: 'TPL-MEETINGS', file_template_version: v0, template_version: v0 + 1 });
+      expect(res.body).toMatchObject({ template_id: 'TPL-MEETINGS', file_template_version: v0 });
+      expect(res.body.template_version).toBeGreaterThanOrEqual(issued[0]!.v);
       const rows = (await admin.api.call('get', `/import-batches/${res.body.id}/rows`)).body.items as { action: string; errors: unknown[] }[];
       expect(rows).toHaveLength(1);
       expect(rows[0]!.errors.map((e) => (e as { code: string }).code)).not.toContain('outdated_version');
       const au = await q<{ after: Record<string, unknown> }>(db, `SELECT after FROM audit_log WHERE action = 'template.old_version_accepted' AND entity_id = $1`, [res.body.id]);
-      expect(au[0]!.after).toMatchObject({ template_id: 'TPL-MEETINGS', file_version: v0, current_version: v0 + 1 });
+      expect(au[0]!.after).toMatchObject({ template_id: 'TPL-MEETINGS', file_version: v0, current_version: res.body.template_version });
     } finally {
       await db.query(`DELETE FROM register_fields WHERE register_key = 'meetings' AND code = $1`, [code]);
     }
