@@ -8,8 +8,8 @@ import { z } from "zod";
  * settles the draft itself. Pure helpers only - no model, no database - so the fake-provider tests
  * exercise the exact parsing the live path uses.
  */
-export const VISUAL_SCOPE_KINDS = ["quality_photo", "site", "task", "kcp"] as const;
-export type VisualScopeKind = (typeof VISUAL_SCOPE_KINDS)[number];
+const VISUAL_SCOPE_KINDS = ["quality_photo", "site", "task", "kcp"] as const;
+type VisualScopeKind = (typeof VISUAL_SCOPE_KINDS)[number];
 
 export interface AiVisualSettings {
   scope_kinds: VisualScopeKind[];
@@ -84,7 +84,7 @@ const finding = z.object({
   evidence: z.string().trim().max(1000).default(""),
   note: z.string().trim().max(1000).default(""),
 }).strict();
-export type VisualFinding = z.infer<typeof finding>;
+type VisualFinding = z.infer<typeof finding>;
 
 const modelReply = z.object({
   summary: z.string().trim().min(1).max(4000),
