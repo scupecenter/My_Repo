@@ -4,6 +4,13 @@ import { Observable, finalize } from 'rxjs';
 type Json = Record<string, unknown>;
 interface Entry { at: number; value: Json }
 
+/** Deep copy of a cached JSON answer. A JSON round trip, never structuredClone: the rollup figures arrive from Prisma
+ * as Decimal instances inside the jsonb answer, and structuredClone strips their prototype, so progress_pct reached
+ * the caller as a plain {d, e, s} object instead of a number (PMO item 8). JSON keeps every figure a JSON value. */
+function cloneJson(value: Json): Json {
+  return JSON.parse(JSON.stringify(value)) as Json;
+}
+
 /**
  * A short, in-process cache of the heavy part of GET /dashboard (the dash_overview call). It is not a shared store: each API process keeps its own.
  *
@@ -30,7 +37,7 @@ export class DashboardCacheService {
     if (this.ttl === 0) return { value: await load(), computedAt: new Date() };
     const now = Date.now();
     const hit = this.entries.get(key);
-    if (hit && now - hit.at < this.ttl) return { value: structuredClone(hit.value), computedAt: new Date(hit.at) };
+    if (hit && now - hit.at < this.ttl) return { value: cloneJson(hit.value), computedAt: new Date(hit.at) };
     if (hit) this.entries.delete(key);
     let run = this.flying.get(key);
     if (!run) {
@@ -49,7 +56,7 @@ export class DashboardCacheService {
       this.flying.set(key, run);
     }
     const e = await run;
-    return { value: structuredClone(e.value), computedAt: new Date(e.at) };
+    return { value: cloneJson(e.value), computedAt: new Date(e.at) };
   }
 
   /** Drops every entry, and keeps the loads that are running from storing their result. */

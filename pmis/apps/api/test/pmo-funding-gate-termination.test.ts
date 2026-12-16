@@ -19,7 +19,9 @@ import { actor, makeSite, plainAdmin, type Actor } from "./wf-helpers";
  * audited. (Merged from the duplicate item-6 test formerly in #3983.)
  * The policy band starts at 777001 so no other suite's demand meets it, and
  * the accepted demand is terminated again in the cleanup so its funding
- * never stays committed in the shared test database.
+ * never stays committed in the shared test database. The suites seed regions
+ * 1..7 only, so item 6 works in region 7 and item 27 in region 6 (distinct
+ * seeded regions, never invented region ids the FK would reject).
  *
  * Item 27 (termination releases funding, allocations and demand): terminating
  * a project closes its active funding sources (committed minus disbursed is
@@ -55,12 +57,12 @@ const demandRow = async (id: string) =>
 describe("pmo funding quorum, human gate and termination release", () => {
   it("item 6: no funding decision before the quorum and the human confirmation, and it passes after both", async () => {
     const admin = await plainAdmin(app, db);
-    const requester = await actor(app, db, { level: "entry", grants: [["sites", "view"]], regions: [9], modules: null });
-    const voter1 = await actor(app, db, { level: "approve", regions: [9], modules: null });
-    const voter2 = await actor(app, db, { level: "approve", regions: [9], modules: null });
-    const outsider = await actor(app, db, { level: "approve", regions: [9], modules: null });
+    const requester = await actor(app, db, { level: "entry", grants: [["sites", "view"]], regions: [7], modules: null });
+    const voter1 = await actor(app, db, { level: "approve", regions: [7], modules: null });
+    const voter2 = await actor(app, db, { level: "approve", regions: [7], modules: null });
+    const outsider = await actor(app, db, { level: "approve", regions: [7], modules: null });
     const noStepUpAdmin = await plainAdmin(app, db, false);
-    const site = await makeSite(db, 9, { prefix: "PMOQ" });
+    const site = await makeSite(db, 7, { prefix: "PMOQ" });
 
     const settings = await admin.api.call("get", "/settings/advanced-ops");
     expect(settings.status).toBe(200);
@@ -175,9 +177,9 @@ describe("pmo funding quorum, human gate and termination release", () => {
 
   it("item 27: termination releases funding, allocations and demand, and leaves no reservation", async () => {
     const admin = await plainAdmin(app, db);
-    const requester = await actor(app, db, { level: "entry", grants: [["sites", "view"]], regions: [8], modules: null });
-    const person = await actor(app, db, { level: "entry", grants: [["sites", "view"]], regions: [8], modules: null });
-    const site = await makeSite(db, 8, { prefix: "PMOT" });
+    const requester = await actor(app, db, { level: "entry", grants: [["sites", "view"]], regions: [6], modules: null });
+    const person = await actor(app, db, { level: "entry", grants: [["sites", "view"]], regions: [6], modules: null });
+    const site = await makeSite(db, 6, { prefix: "PMOT" });
 
     const pf = await admin.api.call("post", "/pmo/portfolios",
       { reason: REASON, code: `P-TERM-${uniq()}`, name_en: "Termination release portfolio" });
@@ -201,12 +203,12 @@ describe("pmo funding quorum, human gate and termination release", () => {
     // allocations: one committed by hours, one requested by percentage
     const alloc1 = await db.query(
       `INSERT INTO pmo_allocations (site_id, region_id, person_id, skill_code, mode, hours, start_date, end_date, status, requested_by, decided_by, decided_at)
-       VALUES ($1, 8, $2, 'civil', 'hours', 40, '2026-12-14', '2026-12-25', 'committed', $3, $4, now()) RETURNING id`,
+       VALUES ($1, 6, $2, 'civil', 'hours', 40, '2026-12-14', '2026-12-25', 'committed', $3, $4, now()) RETURNING id`,
       [site.id, person.user.id, requester.user.id, admin.user.id],
     );
     const alloc2 = await db.query(
       `INSERT INTO pmo_allocations (site_id, region_id, person_name, skill_code, mode, pct, start_date, end_date, status, requested_by)
-       VALUES ($1, 8, 'Crew B', 'electrical', 'percentages', 50, '2026-12-14', '2026-12-25', 'requested', $2) RETURNING id`,
+       VALUES ($1, 6, 'Crew B', 'electrical', 'percentages', 50, '2026-12-14', '2026-12-25', 'requested', $2) RETURNING id`,
       [site.id, requester.user.id],
     );
 
@@ -291,14 +293,14 @@ describe("pmo funding quorum, human gate and termination release", () => {
     expect(rerunSteps.find((s) => s.step === "demand_close")!.detail).toMatchObject({ demands_closed: 3 });
 
     // a termination recorded blocked before migration 9972 completes on rerun
-    const site2 = await makeSite(db, 8, { prefix: "PMOT" });
+    const site2 = await makeSite(db, 6, { prefix: "PMOT" });
     const proj2 = await admin.api.call("post", "/pmo/projects",
       { reason: REASON, code: `PRJ-TERM-${uniq()}`, name_en: "Blocked termination project", status: "active", portfolio_id: pf.body.id });
     expect(proj2.status).toBe(201);
     expect((await admin.api.call("post", `/pmo/projects/${proj2.body.id}/sites`, { reason: REASON, site_id: site2.id })).status).toBe(201);
     const alloc3 = await db.query(
       `INSERT INTO pmo_allocations (site_id, region_id, person_id, skill_code, mode, hours, start_date, end_date, status, requested_by, decided_by, decided_at)
-       VALUES ($1, 8, $2, 'civil', 'hours', 16, '2026-12-14', '2026-12-25', 'committed', $3, $4, now()) RETURNING id`,
+       VALUES ($1, 6, $2, 'civil', 'hours', 16, '2026-12-14', '2026-12-25', 'committed', $3, $4, now()) RETURNING id`,
       [site2.id, person.user.id, requester.user.id, admin.user.id],
     );
     const blocked = await db.query(

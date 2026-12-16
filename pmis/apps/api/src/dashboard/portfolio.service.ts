@@ -22,6 +22,42 @@ interface PortfolioRow {
 
 type Json = Record<string, unknown>;
 
+
+/** The figure fields of a rollup row, declared number|null in the contract. */
+const FIGURE_KEYS = new Set(["progress_pct", "planned_pct", "spi"]);
+
+/** One figure as the contract declares it: a finite number, or null when nothing was measured. The jsonb answer
+ * can carry a figure as a Prisma Decimal or a numeric string depending on the path it took (direct read, cache);
+ * both are the same figure and must reach the caller as a number, never as an object or a string. */
+function figureOrNull(value: unknown): number | null {
+  if (value === null || value === undefined) return null;
+  if (typeof value === "number") return Number.isFinite(value) ? value : null;
+  if (typeof value === "string") {
+    const n = Number(value);
+    return value.trim() !== "" && Number.isFinite(n) ? n : null;
+  }
+  if (typeof value === "object") {
+    const toNumber = (value as { toNumber?: unknown }).toNumber;
+    if (typeof toNumber === "function") return figureOrNull((toNumber as () => unknown).call(value));
+    return figureOrNull(String(value));
+  }
+  return null;
+}
+
+/** Every figure field of a rollup answer (project, region, best/worst site, portfolio, best/worst project)
+ * normalized over a copy, so the project and portfolio layers can never disagree on a figure's type. */
+function normalizeFigures<T>(value: T): T {
+  if (Array.isArray(value)) return value.map((v) => normalizeFigures(v)) as T;
+  if (value !== null && typeof value === "object") {
+    const out: Json = {};
+    for (const [k, v] of Object.entries(value as Json)) {
+      out[k] = FIGURE_KEYS.has(k) ? figureOrNull(v) : normalizeFigures(v);
+    }
+    return out as T;
+  }
+  return value;
+}
+
 interface SettingJson {
   enabled: boolean;
   version: number;
@@ -127,12 +163,12 @@ export class PortfolioService {
     });
     const rag = await this.ragThresholds();
     const accountability = await this.accountability();
-    const projects = ((value.projects ?? []) as Json[]).map((p) => {
+    const projects = normalizeFigures((value.projects ?? []) as Json[]).map((p) => {
       const id = (p.project as Json | null)?.id;
       const a = typeof id === "string" ? accountability.get(id) : undefined;
       return {
         ...p,
-        rag: this.ragFor(p.spi as number | null, rag),
+        rag: this.ragFor(figureOrNull(p.spi), rag),
         // Accountable owner person, delivery team and go-live date (9647 columns);
         // unset stays null and is never invented.
         owner: a?.owner ?? null,
@@ -212,12 +248,12 @@ export class PortfolioService {
       return rows[0]!.r;
     });
     const rag = await this.ragThresholds();
-    const portfolios = ((value.portfolios ?? []) as Json[]).map((p) => ({
+    const portfolios = normalizeFigures((value.portfolios ?? []) as Json[]).map((p) => ({
       ...p,
-      rag: this.ragFor(p.spi as number | null, rag),
+      rag: this.ragFor(figureOrNull(p.spi), rag),
     }));
     return {
-      ...value, portfolios,
+      ...value, portfolios, unassigned: normalizeFigures((value as Json).unassigned ?? null),
       ref_date: contract.refDate,
       definition_version: contract.definitionVersion,
       reconciliation: {

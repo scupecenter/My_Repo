@@ -125,6 +125,8 @@ describe('portfolio rollup (N-133)', () => {
     expect(layerBeforeRes.status, JSON.stringify(layerBeforeRes.body).slice(0, 300)).toBe(200);
     const layerBefore = layerOf(layerBeforeRes.body);
     const before = rowOf((await admin.api.call('get', '/portfolio/rollup')).body);
+    expect(typeof before.progress_pct, JSON.stringify(before)).toBe('number');
+    expect(typeof layerBefore.progress_pct, JSON.stringify(layerBefore)).toBe('number');
     expect(layerBefore.sites).toBe(before.sites);
     expect(layerBefore.progress_pct).toBeCloseTo(before.progress_pct, 3);
     expect(layerBefore.projects.map((p) => p.project.code)).toEqual(['program']);
@@ -151,6 +153,7 @@ describe('portfolio rollup (N-133)', () => {
     // the portfolio figure moves, only through the region that executed
     const after = rowOf((await admin.api.call('get', '/portfolio/rollup')).body);
     expect(after.sites).toBe(8);
+    expect(typeof after.progress_pct, JSON.stringify(after)).toBe('number');
     expect(after.progress_pct).toBeGreaterThan(before.progress_pct);
     const region1 = after.regions.find((r) => r.region_id === 1)!;
     const region5 = after.regions.find((r) => r.region_id === 5)!;
