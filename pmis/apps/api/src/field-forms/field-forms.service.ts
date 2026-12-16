@@ -69,9 +69,12 @@ export interface FieldForm { code: string; name_en: string; name_ar: string; ena
 /** A form whose last control point was removed keeps its quality settings
  *  but switched off: enabled quality with no point is not a saveable state
  *  (qc_no_control_points) and must never trap the settings editor, which
- *  shows the section again as soon as a point (or the section) exists. */
-export function withoutOrphanQuality<T extends { fields: { qc?: unknown }[]; quality?: { enabled: boolean } }>(forms: T[]): T[] {
-  return forms.map((f) => (f.quality && !f.fields.some((x) => x.qc)
+ *  shows the section again as soon as a point (or the section) exists.
+ *  Fields are plain objects here, not `{ qc?: unknown }`: most fields omit
+ *  `qc` entirely, and that weak type would reject a field shape carrying no
+ *  `qc` property at all instead of treating it as "no control point". */
+export function withoutOrphanQuality<T extends { fields: readonly object[]; quality?: { enabled: boolean } }>(forms: T[]): T[] {
+  return forms.map((f) => (f.quality && !f.fields.some((x) => 'qc' in x && x.qc)
     ? { ...f, quality: { ...f.quality, enabled: false } } as T : f));
 }
 
