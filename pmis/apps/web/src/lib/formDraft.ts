@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { ApiError } from '@/api/client';
-import { AUTOSAVE_MS } from '@/components/DraftBar';
 import { discardDraft, getDraft, saveDraft } from '@/api/views';
+
+/** How long after the last change a draft is saved on the server. Owned here, in lib, so lib never imports from components. */
+export const AUTOSAVE_MS = 1500;
 
 /**
  * E6 (R3-6): what a person typed in a form is kept on the server for this user (the drafts store of P10, owner answer Q115; nothing in the

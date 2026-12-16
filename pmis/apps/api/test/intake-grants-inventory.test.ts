@@ -9,7 +9,7 @@ const lines = grants.split("\n").filter((l) => !l.trim().startsWith("--"));
 
 describe("intake tables grants", () => {
   it("pmis_app holds no privilege on intake_forms and intake_submissions", () => {
-    expect(lines.some((l) => /^REVOKE ALL ON intake_forms, intake_submissions FROM pmis_app;/.test(l))).toBe(true);
+    expect(lines.some((l) => /^REVOKE ALL ON intake_forms, intake_submissions FROM sham_app, pmis_app;/.test(l))).toBe(true);
   });
   it("the API service names neither table in any statement, only the doors", () => {
     const code = service.split("\n").filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join("\n");
