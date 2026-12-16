@@ -182,7 +182,13 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.web == 'true') }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    # Measured budget, not a hang: with lazy route chunks (N-020) each e2e navigation loads its route
+    # chunk from the Vite dev server, so the same 204 tests that took 2429 s of test time on main took
+    # 4596 s here (1.89x, run 49733388968 attempt 1: 204/244 passed, 0 failed, when the old 60-minute
+    # job limit cancelled e2e at 38.8 min; main Web finished in 48.4 min with e2e 29.1 min). The
+    # remaining 40 tests are 809 s on main, projecting a ~75-minute job; 100 covers slower runners.
+    # No test, assertion or per-test timeout changes.
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4, pinned by commit (S-5)
         with:

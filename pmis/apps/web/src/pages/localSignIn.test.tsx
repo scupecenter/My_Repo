@@ -64,7 +64,8 @@ describe('login errors', () => {
     const u = userEvent.setup();
     renderApp(<App />, { route: '/login' });
     await fillLogin(u, '+218 90 000 0001', DEMO_PASSWORDS.pm);
-    expect(await screen.findByTestId('page-my-work')).toBeInTheDocument();
+    // My Work is a lazy route chunk (N-020): its first load can outlast the 1s findBy default on a cold transform
+    expect(await screen.findByTestId('page-my-work', undefined, { timeout: 4000 })).toBeInTheDocument();
   });
 });
 
@@ -921,14 +922,19 @@ describe('hybrid mode list', () => {
       'POST /pmo-wbs/:site/level', 'POST /pmo-wbs/:site/plc/task-context-preview', 'POST /pmo-wbs/:site/plc/sequence-preview',
       'GET /pmo/wbs21/records', 'GET /pmo/wbs21/settings', 'GET /pmo/wbs21/settings/export', 'GET /pmo/wbs21/surface', 'POST /pmo/wbs21/records',
       'POST /pmo/wbs21/records/:x/transition', 'POST /pmo/wbs21/run', 'POST /pmo/wbs21/settings/rollback', 'POST /pmo/wbs21/tick',
-      'PUT /pmo/wbs21/settings', 'GET /pmo-wbs/:site/structures/settings', 'PUT /pmo-wbs/:site/structures/settings', 'GET /pmo-wbs/:site/structures',
-      'POST /pmo-wbs/:site/structures/nodes', 'GET /pmo-wbs/:site/dictionary', 'PUT /pmo-wbs/:site/wbs/nodes/:id/structure',
-      'POST /pmo-wbs/:site/control-accounts', 'GET /pmo-wbs/:site/coding/next', 'GET /pmo-reports/metrics', 'GET /pmo-reports/metrics/:x',
-      'PUT /pmo-reports/metrics/:x', 'DELETE /pmo-reports/metrics/:x', 'GET /pmo-reports/metrics/:x/value', 'GET /pmo-reports/metrics/:x/drill',
-      'GET /pmo-reports/portfolio', 'GET /pmo-reports/settings', 'PUT /pmo-reports/settings', 'GET /pmo-reports/schedules',
-      'PUT /pmo-reports/schedules', 'DELETE /pmo-reports/schedules/:x', 'POST /pmo-reports/schedules/:x/run', 'GET /pmo-reports/runs',
-      'GET /pmo-reports/runs/:x', 'GET /bi/odata/$metadata', 'POST /project-portfolios', 'POST /project-portfolios/assign',
-      'POST /pmo-wbs/:site/plc/launch-scenario-preview', 'GET /pmo/governance/business-cases', 'GET /pmo/governance/decisions',
+      'PUT /pmo/wbs21/settings', 'GET /pmo-wbs/:site/structures/settings', 'PUT /pmo-wbs/:site/structures/settings',
+      'GET /pmo-wbs/:site/structures', 'POST /pmo-wbs/:site/structures/nodes', 'GET /pmo-wbs/:site/dictionary',
+      'PUT /pmo-wbs/:site/wbs/nodes/:id/structure', 'POST /pmo-wbs/:site/control-accounts', 'GET /pmo-wbs/:site/coding/next',
+      'GET /pmo-reports/metrics', 'GET /pmo-reports/metrics/:x', 'PUT /pmo-reports/metrics/:x', 'DELETE /pmo-reports/metrics/:x',
+      'GET /pmo-reports/metrics/:x/value', 'GET /pmo-reports/metrics/:x/drill', 'GET /pmo-reports/portfolio', 'GET /pmo-reports/settings',
+      'PUT /pmo-reports/settings', 'GET /pmo-reports/schedules', 'PUT /pmo-reports/schedules', 'DELETE /pmo-reports/schedules/:x',
+      'POST /pmo-reports/schedules/:x/run', 'GET /pmo-reports/runs', 'GET /pmo-reports/runs/:x', 'GET /bi/odata/$metadata',
+      'POST /project-portfolios', 'POST /project-portfolios/assign', 'GET /ai/design48/mobile/records', 'GET /ai/design48/mobile/settings',
+      'GET /ai/design48/mobile/settings/export', 'GET /ai/design48/mobile/surface',
+      'POST /ai/design48/mobile/records', 'POST /ai/design48/mobile/records/:id/transition',
+      'POST /ai/design48/mobile/run', 'POST /ai/design48/mobile/settings/rollback', 'POST /ai/design48/mobile/tick',
+      'PUT /ai/design48/mobile/settings', 'GET /perf/settings', 'GET /perf/settings/export', 'PUT /perf/settings',
+      'POST /perf/settings/rollback', 'POST /perf/plan', 'POST /pmo-wbs/:site/plc/launch-scenario-preview', 'GET /pmo/governance/business-cases', 'GET /pmo/governance/decisions',
       'GET /pmo/governance/gate-assurance', 'GET /pmo/governance/goals-alignment', 'GET /pmo/governance/readiness',
       'GET /pmo/governance/reprioritization', 'GET /pmo/governance/workforce', 'GET /pmo/plc-creation/initiation/dashboard',
       'GET /pmo/plc-creation/initiation/packages', 'GET /pmo/plc-creation/initiation/packages/:id', 'GET /pmo/plc-creation/initiation/users',
