@@ -14,6 +14,10 @@ function build(rowsFor: (sql: string) => unknown[]) {
       $queryRaw: async (q: { sql: string; strings?: readonly string[] }) => {
         const text = q.sql ?? (q.strings ?? []).join('?');
         seen.push(text);
+        // Current main also reads the trends/anomaly settings and writes a snapshot after an all-regions run; answer those doors with both features off.
+        if (text.includes('data_quality_trends_state')) return [{ r: { freshness_enabled: false } }];
+        if (text.includes('data_quality_anomaly_state')) return [{ r: { enabled: false } }];
+        if (text.includes('data_quality_snapshot_write') || text.includes('data_quality_threshold_check')) return [];
         if (text.includes('data_quality_state')) return [{ r: cfg }];
         return rowsFor(text);
       },
