@@ -125,7 +125,7 @@ jobs:
       # URL (the engines are fetched from $PRISMA_ENGINES_MIRROR/<commit>/<platform>/...)
       # for the install step; the cache above then stores the mirrored engines the same way.
       - name: Cache the Prisma engines
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v4, pinned by commit (S-5)
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0, pinned by commit (S-5)
         with:
           path: ~/.cache/prisma
           key: prisma-engines-${{ runner.os }}-${{ hashFiles('pmis/apps/api/package-lock.json') }}
@@ -244,7 +244,7 @@ jobs:
         run: echo "version=$(node -p "require('./node_modules/@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
 
       - name: Cache the Playwright browser
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v4, pinned by commit (S-5)
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0, pinned by commit (S-5)
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
@@ -517,3 +517,4 @@ jobs:
             pmis/apps/web/test-results/perf-vitals.json
           if-no-files-found: ignore
           retention-days: 30
+
