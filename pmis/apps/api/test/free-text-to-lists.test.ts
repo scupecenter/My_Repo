@@ -2,22 +2,29 @@ import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { superDb } from './helpers';
 
-/** FINAL-S3 (migration 1153): four free text fields are now Settings lists, with the three catalogues and the quarantine exit values the stock postings read. */
+/** FINAL-S3 residue (migration 1153): the internal fiber team field is a Settings list. The other original fields are 1503 / 1089 on main. */
 let db: PgClient;
 beforeAll(async () => { db = await superDb(); });
 afterAll(async () => { await db.end(); });
 
-describe('free text fields converted to Settings lists (1153)', () => {
-  it('points the four fields at their list catalogues', async () => {
+describe('internal fiber team converted to a Settings list (1153)', () => {
+  it('points the field at the FiberTeam catalogue as list_code', async () => {
     const r = await db.query(`SELECT register_key, code, field_type, list_catalogue FROM register_fields
-      WHERE (register_key, code) IN (('warehouse','exit_kind'),('hlc','internal_fiber_team'),('lessons_learned','applied_to'),('deliverables','gate_code')) ORDER BY register_key`);
-    expect(r.rows.map((x) => `${x.register_key}.${x.code}:${x.field_type}:${x.list_catalogue}`)).toEqual([
-      'deliverables.gate_code:list:DeliverableGate', 'hlc.internal_fiber_team:list:FiberTeam', 'lessons_learned.applied_to:list:LessonAppliedTo', 'warehouse.exit_kind:list:QuarantineExitKind']);
+      WHERE register_key = 'hlc' AND code = 'internal_fiber_team'`);
+    expect(r.rows).toEqual([{ register_key: 'hlc', code: 'internal_fiber_team', field_type: 'list_code', list_catalogue: 'FiberTeam' }]);
   });
-  it('keeps the quarantine exit a closed set of the three values the stock postings accept, and the other lists open', async () => {
-    const c = await db.query(`SELECT code, allow_other FROM list_catalogues WHERE code IN ('QuarantineExitKind','FiberTeam','LessonAppliedTo','DeliverableGate') ORDER BY code`);
-    expect(Object.fromEntries(c.rows.map((x) => [x.code, x.allow_other]))).toEqual({ DeliverableGate: true, FiberTeam: true, LessonAppliedTo: true, QuarantineExitKind: false });
-    const v = await db.query(`SELECT code FROM list_values WHERE catalogue_code = 'QuarantineExitKind' ORDER BY sort_order`);
-    expect(v.rows.map((x) => x.code)).toEqual(['repaired', 'written_off', 'returned_to_supplier']);
+  it('keeps the list open so existing typed team names stay valid', async () => {
+    const c = await db.query(`SELECT code, allow_other FROM list_catalogues WHERE code = 'FiberTeam'`);
+    expect(c.rows).toEqual([{ code: 'FiberTeam', allow_other: true }]);
+  });
+  it('does not touch the fields main already converted (1503 lists, 1089 gate picker)', async () => {
+    const f = await db.query(`SELECT register_key, code, field_type, list_catalogue FROM register_fields
+      WHERE (register_key, code) IN (('lessons_learned','applied_to'),('warehouse','exit_kind')) ORDER BY 1, 2`);
+    expect(f.rows).toEqual([
+      { register_key: 'lessons_learned', code: 'applied_to', field_type: 'list_code', list_catalogue: 'LessonAppliedTo' },
+      { register_key: 'warehouse', code: 'exit_kind', field_type: 'list_code', list_catalogue: 'WarehouseExitKind' },
+    ]);
+    const l = await db.query(`SELECT source_key FROM register_table_links WHERE register_key = 'deliverables' AND field_code = 'gate_code'`);
+    expect(l.rows).toEqual([{ source_key: 'phase_gate' }]);
   });
 });

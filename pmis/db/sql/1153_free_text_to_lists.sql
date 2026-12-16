@@ -1,46 +1,39 @@
--- 1153 (FINAL-S3): free text fields become Settings lists. Four fields held typed text where the values are a short, known set. Each now points to a list
--- catalogue (Settings > Registers > Lists), so the values are edited in Settings and offered as a picker:
---   warehouse.exit_kind          list QuarantineExitKind (repaired, written off, returned to supplier): the three values the quarantine exit already accepts
---   hlc.internal_fiber_team      list FiberTeam           (starts empty; the owner adds the teams; "other" allowed so existing text stays valid)
---   lessons_learned.applied_to   list LessonAppliedTo     (CW, TE, Both, All programme; "other" allowed so existing text stays valid)
---   deliverables.gate_code       list DeliverableGate     (starts empty; "other" allowed)
--- Existing values are kept as typed: the lists allow other values, except QuarantineExitKind, which is the closed set the stock postings read.
--- Not changed here: car_dispatcher vehicle_id (a register link to the vehicle records, 1088) and site_id (the site picker, #2187), meetings attendees
--- (attendee_users is already a user picker), deliverables.task_code (the task_definition table link of 1089).
--- Cleanup: gate_code becomes a list here, so the phase_gate table-link row of 1089 for the same field is removed (a field cannot be both).
--- Additive: three list catalogues, four field rows updated (idempotent), one stale table-link row removed, no table, no grant, no permission change.
+-- 1153_free_text_to_lists (FINAL-S3, residue): the internal fiber team field becomes a Settings list.
+-- Mirror: db/sql/1153_free_text_to_lists.sql (kept byte-identical).
+-- The other three fields of the original four are already done on main and are NOT touched here: lessons_learned.applied_to and
+-- warehouse.exit_kind/exit_reason are Settings lists since 1503 (list_code, open lists, catalogue WarehouseExitKind), and
+-- deliverables.gate_code is the phase_gate table-link picker since 1089. Re-applying the original text here would regress all
+-- three (a closed QuarantineExitKind breaks the warehouse exit wording; deleting the gate_code link breaks the picker).
+-- Remaining: the internal fiber team field held typed text where the values are a short, known set. It now points to the
+-- FiberTeam list catalogue (Settings > Registers > Lists), open (allow_other) so existing text stays valid, seeded with the
+-- values already typed in records. Additive: one catalogue, its seeded values, one field row switched in place; no table,
+-- no grant, no permission change.
 SELECT set_config('app.region_ids', '*', true);
 
 INSERT INTO list_catalogues (code, name_en, name_ar, critical, status, allow_other, description) VALUES
-  ('QuarantineExitKind', 'Quarantine exit kind', 'نوع الخروج من الحجر', true,  'pending', false, 'Drives the stock postings of a quarantine exit; the three values are the ones the database accepts.'),
-  ('FiberTeam',          'Internal fiber team',  'فريق الألياف الداخلي', false, 'pending', true,  'Teams offered on the HLC register. Add the team names here.'),
-  ('LessonAppliedTo',    'Lesson applied to',    'ينطبق الدرس على',      false, 'pending', true,  NULL),
-  ('DeliverableGate',    'Deliverable gate',     'بوابة المخرج',         false, 'pending', true,  'Gates offered on the Deliverables register. Add the gate names here.')
+  ('FiberTeam', 'Internal fiber team', 'فريق الألياف الداخلي', false, 'pending', true, 'Teams offered on the internal fiber register. Add the team names here.')
 ON CONFLICT (code) DO NOTHING;
 
-INSERT INTO list_values (catalogue_code, code, label_en, label_ar, sort_order) VALUES
-  ('QuarantineExitKind', 'repaired',             'Repaired',             'تم الإصلاح',        10),
-  ('QuarantineExitKind', 'written_off',          'Written off',          'شطب',               20),
-  ('QuarantineExitKind', 'returned_to_supplier', 'Returned to supplier', 'إرجاع إلى المورّد', 30),
-  ('LessonAppliedTo',    'CW',                   'CW',                   'الأعمال المدنية',   10),
-  ('LessonAppliedTo',    'TE',                   'TE',                   'معدات الاتصالات',   20),
-  ('LessonAppliedTo',    'Both',                 'Both',                 'كلاهما',            30),
-  ('LessonAppliedTo',    'All programme',        'All programme',        'كل البرنامج',       40)
+-- the values already typed in records stay valid choices (same rule as 1503)
+INSERT INTO list_values (catalogue_code, code, label_en, sort_order)
+SELECT 'FiberTeam', x.v, x.v, 1000 + (row_number() OVER (ORDER BY x.v))::int
+FROM (
+  SELECT DISTINCT btrim(r.data ->> 'internal_fiber_team') AS v FROM register_records r
+   WHERE r.register_key = 'hlc' AND jsonb_typeof(r.data -> 'internal_fiber_team') = 'string'
+) x
+WHERE x.v <> '' AND char_length(x.v) <= 80 AND x.v !~ '[[:cntrl:];]'
+  AND NOT EXISTS (SELECT 1 FROM list_values y WHERE y.catalogue_code = 'FiberTeam' AND lower(y.code) = lower(x.v))
 ON CONFLICT (catalogue_code, code) DO NOTHING;
 
 DO $$
-DECLARE r record; n int;
+DECLARE n int;
 BEGIN
-  FOR r IN SELECT * FROM (VALUES ('warehouse', 'exit_kind', 'QuarantineExitKind'), ('hlc', 'internal_fiber_team', 'FiberTeam'),
-                                 ('lessons_learned', 'applied_to', 'LessonAppliedTo'), ('deliverables', 'gate_code', 'DeliverableGate')) AS v(rk, fc, cat) LOOP
-    UPDATE register_fields SET field_type = 'list', list_catalogue = r.cat
-     WHERE register_key = r.rk AND code = r.fc AND (field_type <> 'list' OR list_catalogue IS DISTINCT FROM r.cat);
-    IF r.rk = 'deliverables' AND r.fc = 'gate_code' THEN
-      DELETE FROM register_table_links WHERE register_key = 'deliverables' AND field_code = 'gate_code';
-    END IF;
-    GET DIAGNOSTICS n = ROW_COUNT;
-    IF n = 0 AND NOT EXISTS (SELECT 1 FROM register_fields WHERE register_key = r.rk AND code = r.fc AND field_type = 'list' AND list_catalogue = r.cat) THEN
-      RAISE EXCEPTION 'register field %.% not found', r.rk, r.fc;
-    END IF;
-  END LOOP;
+  UPDATE register_fields SET field_type = 'list_code', options = NULL, list_catalogue = 'FiberTeam'
+   WHERE register_key = 'hlc' AND code = 'internal_fiber_team' AND field_type = 'text' AND list_catalogue IS NULL;
+  GET DIAGNOSTICS n = ROW_COUNT;
+  IF n = 0 AND NOT EXISTS (SELECT 1 FROM register_fields WHERE register_key = 'hlc' AND code = 'internal_fiber_team' AND field_type = 'list_code' AND list_catalogue = 'FiberTeam') THEN
+    RAISE EXCEPTION 'register field hlc.internal_fiber_team is not a free text field to convert';
+  END IF;
 END $$;
+
+SELECT tpl_sync_all();

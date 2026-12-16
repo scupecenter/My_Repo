@@ -1,14 +1,9 @@
 # Free text to Settings lists (FINAL-S3, migration 1153)
 
-Four register fields held typed text where the values are a short set. They are now `list` fields on a catalogue in Settings > Registers > Lists:
+The internal fiber team field held typed text where the values are a short set. It is now a `list_code` field on the
+`FiberTeam` catalogue in Settings > Registers > Lists, open (other values allowed) and seeded with the team names already
+typed in records, so existing values stay valid; nothing is rewritten.
 
-| Field | List | Values | Other values |
-| --- | --- | --- | --- |
-| warehouse `exit_kind` | QuarantineExitKind | repaired, written_off, returned_to_supplier | not allowed (closed set the stock postings read) |
-| hlc `internal_fiber_team` | FiberTeam | starts empty, add the team names | allowed |
-| lessons_learned `applied_to` | LessonAppliedTo | CW, TE, Both, All programme | allowed |
-| deliverables `gate_code` | DeliverableGate | starts empty, add the gate names | allowed |
-
-Existing values stay as typed; nothing is rewritten. The migration is idempotent and raises if a field is missing.
-
-Not changed: car_dispatcher site and vehicle (pickers exist), meetings attendees (`attendee_users` is already a user picker), deliverables `task_code` (needs a task picker type: follow-up).
+The other fields of the original FINAL-S3 four are already done and unchanged here: lessons `applied_to` and warehouse
+`exit_kind`/`exit_reason` are Settings lists since migration 1503, and deliverables `gate_code` is the phase-gate
+table-link picker since migration 1089.
