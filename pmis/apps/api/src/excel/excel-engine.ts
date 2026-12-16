@@ -1,0 +1,1451 @@
+import { createHash, randomBytes } from 'node:crypto';
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
+import { guardXlsx, normalizeSpreadsheetPrefixes } from '../templates/xlsx-guard';
+
+/**
+ * The one spreadsheet engine of the product: it writes and reads .xlsx (OOXML) workbooks for templates, import,
+ * export and reports, with no external spreadsheet library. fflate is used for zip compression only; every XML
+ * part is built and parsed here. It grows out of the partial internal OOXML reader that the legacy Master import
+ * already used (master-import/ooxml-reader now delegates to this engine and keeps its old shape for that import).
+ *
+ * Writer: a very-hidden identity sheet plus custom document properties, workbook structure protection and sheet
+ * protection on every sheet, drop-down lists (values may come from settings; they are written to a very-hidden
+ * lists sheet and referenced), styles, number formats, dates, Arabic text and right-to-left sheets, merged
+ * cells, auto-filter, freeze panes, print setup, rich text and hyperlinks. Text is always written as a text
+ * cell, never as a formula, so a value starting with "=" stays text.
+ *
+ * Reader: values only. Formulas, macros, embedded objects, external links and any package part or sheet element
+ * the engine does not know are refused, never evaluated and never silently dropped. The one explicit exception
+ * is the legacy Master comparison mode, which reports a formula cell with the value the file cached for it
+ * (compared, never written) and tolerates the inert parts a real Master carries (tables, drawings, media).
+ */
+
+export type ExcelScalar = string | number | boolean | Date | null;
+
+export interface ExcelFont {
+  name?: string;
+  /** Complex-script (Arabic) typeface for rich-text runs. */
+  complexName?: string;
+  size?: number;
+  bold?: boolean;
+  italic?: boolean;
+  underline?: boolean | 'single' | 'double' | 'singleAccounting' | 'doubleAccounting';
+  strike?: boolean;
+  color?: string;
+  vertAlign?: 'baseline' | 'superscript' | 'subscript';
+  /** Font charset, for example 178 for Arabic. */
+  charset?: number;
+}
+
+export interface ExcelFill {
+  pattern?: 'none' | 'solid' | 'gray125' | 'gray0625' | 'darkGray' | 'mediumGray' | 'lightGray' | 'darkHorizontal' | 'darkVertical' | 'darkDown' | 'darkUp' | 'darkGrid' | 'darkTrellis' | 'lightHorizontal' | 'lightVertical' | 'lightDown' | 'lightUp' | 'lightGrid' | 'lightTrellis';
+  fgColor?: string;
+  bgColor?: string;
+}
+
+export interface ExcelBorderSide {
+  style?: 'thin' | 'medium' | 'thick' | 'dashed' | 'dotted' | 'double' | 'hair' | 'mediumDashed' | 'dashDot' | 'mediumDashDot' | 'dashDotDot' | 'mediumDashDotDot' | 'slantDashDot';
+  color?: string;
+}
+
+export interface ExcelBorder {
+  top?: ExcelBorderSide;
+  left?: ExcelBorderSide;
+  bottom?: ExcelBorderSide;
+  right?: ExcelBorderSide;
+  diagonal?: ExcelBorderSide;
+  diagonalUp?: boolean;
+  diagonalDown?: boolean;
+}
+
+export interface ExcelAlignment {
+  horizontal?: 'left' | 'center' | 'right' | 'fill' | 'justify' | 'centerContinuous' | 'distributed';
+  vertical?: 'top' | 'center' | 'bottom' | 'justify' | 'distributed';
+  wrapText?: boolean;
+  shrinkToFit?: boolean;
+  indent?: number;
+  textRotation?: number;
+  /** 0 context, 1 left-to-right, 2 right-to-left (Arabic). */
+  readingOrder?: 0 | 1 | 2;
+}
+
+export interface ExcelStyle {
+  font?: ExcelFont;
+  fill?: ExcelFill;
+  border?: ExcelBorder;
+  alignment?: ExcelAlignment;
+  /** Number format code, for example 'yyyy-mm-dd', '#,##0.00', '0.00%', '@' for text. */
+  numFmt?: string;
+  /** Cell lock state under sheet protection. Cells are locked unless locked is false. */
+  locked?: boolean;
+  /** Hide the cell content in the formula bar under sheet protection. */
+  hidden?: boolean;
+  quotePrefix?: boolean;
+}
+
+export interface ExcelRichRun {
+  text: string;
+  font?: ExcelFont;
+}
+
+export interface ExcelCellObject {
+  value?: ExcelScalar;
+  richText?: ExcelRichRun[];
+  /** External http/https/mailto/tel link, or an internal location such as "#Data!A1". */
+  hyperlink?: string;
+  tooltip?: string;
+  style?: ExcelStyle;
+}
+
+export type ExcelCellInput = ExcelScalar | ExcelCellObject | undefined;
+
+export interface ExcelRow {
+  cells: ExcelCellInput[];
+  height?: number;
+  hidden?: boolean;
+  outlineLevel?: number;
+  style?: ExcelStyle;
+}
+
+export type ExcelRowInput = ExcelCellInput[] | ExcelRow;
+
+export interface ExcelColumn {
+  width?: number;
+  hidden?: boolean;
+  outlineLevel?: number;
+  style?: ExcelStyle;
+  bestFit?: boolean;
+}
+
+/** What a protected sheet still allows. Everything not allowed here is refused by the spreadsheet program. */
+export interface ExcelSheetProtection {
+  password?: string;
+  allowSelectLockedCells?: boolean;
+  allowSelectUnlockedCells?: boolean;
+  allowFormatCells?: boolean;
+  allowFormatColumns?: boolean;
+  allowFormatRows?: boolean;
+  allowInsertColumns?: boolean;
+  allowInsertRows?: boolean;
+  allowInsertHyperlinks?: boolean;
+  allowDeleteColumns?: boolean;
+  allowDeleteRows?: boolean;
+  allowSort?: boolean;
+  allowAutoFilter?: boolean;
+  allowPivotTables?: boolean;
+  allowEditObjects?: boolean;
+  allowEditScenarios?: boolean;
+}
+
+export interface ExcelValidation {
+  /** Cell range, for example "B2:B500". */
+  range: string;
+  type: 'list' | 'whole' | 'decimal' | 'date' | 'time' | 'textLength';
+  /** List values, typically taken from settings. Written to the very-hidden lists sheet and referenced. */
+  values?: (string | number)[];
+  /** List source range instead of values, for example "Lists!$A$2:$A$9". */
+  sourceRange?: string;
+  operator?: 'between' | 'notBetween' | 'equal' | 'notEqual' | 'greaterThan' | 'lessThan' | 'greaterThanOrEqual' | 'lessThanOrEqual';
+  /** Bounds for whole/decimal/date/time/textLength: numbers, or dates for type date. */
+  min?: number | Date;
+  max?: number | Date;
+  allowBlank?: boolean;
+  showDropDown?: boolean;
+  promptTitle?: string;
+  prompt?: string;
+  errorTitle?: string;
+  error?: string;
+  errorStyle?: 'stop' | 'warning' | 'information';
+}
+
+export interface ExcelConditionalFormat {
+  range: string;
+  operator: 'between' | 'notBetween' | 'equal' | 'notEqual' | 'greaterThan' | 'lessThan' | 'greaterThanOrEqual' | 'lessThanOrEqual';
+  value: number;
+  value2?: number;
+  style: ExcelStyle;
+}
+
+export interface ExcelPrintSetup {
+  orientation?: 'portrait' | 'landscape';
+  /** Excel paper size code: 9 is A4, 1 is Letter. */
+  paperSize?: number;
+  fitToPage?: boolean;
+  fitToWidth?: number;
+  fitToHeight?: number;
+  scale?: number;
+  printArea?: string;
+  printTitlesRows?: string;
+  printTitlesCols?: string;
+  horizontalCentered?: boolean;
+  verticalCentered?: boolean;
+  gridLines?: boolean;
+  headings?: boolean;
+  margins?: { left?: number; right?: number; top?: number; bottom?: number; header?: number; footer?: number };
+  header?: string;
+  footer?: string;
+  firstHeader?: string;
+  firstFooter?: string;
+  evenHeader?: string;
+  evenFooter?: string;
+  differentFirst?: boolean;
+  differentOddEven?: boolean;
+  rowBreaks?: number[];
+  colBreaks?: number[];
+}
+
+export interface ExcelSheet {
+  name: string;
+  state?: 'visible' | 'hidden' | 'veryHidden';
+  tabColor?: string;
+  /** Right-to-left sheet view for Arabic workbooks. */
+  rightToLeft?: boolean;
+  showGridLines?: boolean;
+  zoom?: number;
+  freeze?: { x?: number; y?: number };
+  selection?: string;
+  defaultColWidth?: number;
+  defaultRowHeight?: number;
+  columns?: ExcelColumn[];
+  rows: Iterable<ExcelRowInput>;
+  merges?: string[];
+  autoFilter?: string;
+  validations?: ExcelValidation[];
+  conditionalFormats?: ExcelConditionalFormat[];
+  print?: ExcelPrintSetup;
+  /** Sheet protection; false disables it for this sheet only. Default: protected. */
+  protection?: ExcelSheetProtection | false;
+  outlineSummaryBelow?: boolean;
+}
+
+export interface ExcelWorkbookInput {
+  sheets: ExcelSheet[];
+  creator?: string;
+  lastModifiedBy?: string;
+  title?: string;
+  subject?: string;
+  keywords?: string;
+  category?: string;
+  description?: string;
+  company?: string;
+  created?: Date;
+  modified?: Date;
+  /**
+   * Workbook identity: entries are written to a very-hidden identity sheet and to the custom document
+   * properties, so a returned template can be recognised and checked. It is tamper-evident, not encryption.
+   */
+  identity?: Record<string, string | number | boolean>;
+  identitySheetName?: string;
+  listsSheetName?: string;
+  protection?: {
+    /** Protect the workbook structure (sheets cannot be added, moved, renamed or unhidden). Default true. */
+    structure?: boolean;
+    windows?: boolean;
+    /** Password for structure and, unless a sheet sets its own, every sheet. */
+    password?: string;
+    /** Protect every sheet that does not opt out. Default true. */
+    sheets?: boolean;
+  };
+  activeSheet?: number;
+  /** 'shared' (default) deduplicates text; 'inline' keeps text in the sheet for very large exports. */
+  stringMode?: 'shared' | 'inline';
+}
+
+export type ExcelErrorCode =
+  | 'invalid_input' | 'not_xlsx' | 'macros_not_allowed' | 'size_or_rows_exceeded'
+  | 'formula_not_allowed' | 'unknown_part' | 'unknown_element' | 'external_link' | 'invalid_xml';
+
+export class ExcelEngineError extends Error {
+  constructor(readonly code: ExcelErrorCode, message: string) {
+    super(message);
+    this.name = 'ExcelEngineError';
+  }
+}
+
+const invalid = (message: string): never => {
+  throw new ExcelEngineError('invalid_input', message);
+};
+
+export const MAX_ROW = 1048576;
+export const MAX_COL = 16384;
+const MAX_CELL_TEXT = 32767;
+
+export const colIndex = (letters: string): number =>
+  [...letters.toUpperCase()].reduce((n, ch) => n * 26 + (ch.charCodeAt(0) - 64), 0);
+
+export const colLetter = (index: number): string => {
+  let s = '';
+  for (let n = index; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s;
+  return s;
+};
+
+export const cellRef = (row: number, col: number): string => `${colLetter(col)}${row}`;
+
+export function parseCellRef(ref: string): { row: number; col: number } {
+  const m = /^\$?([A-Za-z]{1,3})\$?(\d+)$/.exec(ref.trim());
+  if (!m) return invalid(`invalid cell reference "${ref}"`);
+  const col = colIndex(m[1] as string);
+  const row = Number(m[2]);
+  if (col < 1 || col > MAX_COL || row < 1 || row > MAX_ROW) invalid(`cell reference out of range "${ref}"`);
+  return { row, col };
+}
+
+export function parseRange(range: string): { from: { row: number; col: number }; to: { row: number; col: number } } {
+  const parts = range.trim().split(':');
+  if (parts.length === 1) {
+    const at = parseCellRef(parts[0] as string);
+    return { from: at, to: at };
+  }
+  if (parts.length !== 2) invalid(`invalid range "${range}"`);
+  const a = parseCellRef(parts[0] as string);
+  const b = parseCellRef(parts[1] as string);
+  return {
+    from: { row: Math.min(a.row, b.row), col: Math.min(a.col, b.col) },
+    to: { row: Math.max(a.row, b.row), col: Math.max(a.col, b.col) },
+  };
+}
+
+const esc = (s: string): string =>
+  s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
+
+const escText = (s: string): string => esc(s).replace(/\r\n?/g, '\n');
+
+function checkText(s: string, what: string): string {
+  if (s.length > MAX_CELL_TEXT) invalid(`${what} is longer than ${MAX_CELL_TEXT} characters`);
+  // eslint-disable-next-line no-control-regex
+  if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f\uFFFE\uFFFF]/.test(s)) invalid(`${what} contains characters a spreadsheet cell cannot hold`);
+  return s;
+}
+
+const argb = (color: string | undefined): string | undefined => {
+  if (!color) return undefined;
+  const c = color.replace(/^#/, '').toUpperCase();
+  if (/^[0-9A-F]{6}$/.test(c)) return `FF${c}`;
+  if (/^[0-9A-F]{8}$/.test(c)) return c;
+  return invalid(`invalid colour "${color}"`);
+};
+
+/** Excel serial for a date in the 1900 date system, keeping the time of day. */
+export function dateToSerial(d: Date): number {
+  if (!(d instanceof Date) || Number.isNaN(d.getTime())) invalid('invalid date value');
+  const serial = (d.getTime() - Date.UTC(1899, 11, 30)) / 86400000;
+  // Excel counts a fictitious 1900-02-29 as serial 60; real dates before 1900-03-01 sit one lower.
+  const adjusted = serial < 61 ? serial - 1 : serial;
+  if (adjusted < 1 || adjusted > 2958465) invalid('date value is outside the spreadsheet date range');
+  return adjusted;
+}
+
+export function serialToDate(serial: number, date1904 = false): Date {
+  if (date1904) return new Date(Date.UTC(1904, 0, 1) + serial * 86400000);
+  const adjusted = serial < 60 ? serial + 1 : serial;
+  return new Date(Date.UTC(1899, 11, 30) + adjusted * 86400000);
+}
+
+/* ------------------------------------------------------------------ styles */
+
+const BUILTIN_NUM_FMTS = new Map<string, number>([
+  ['General', 0], ['0', 1], ['0.00', 2], ['#,##0', 3], ['#,##0.00', 4], ['0%', 9], ['0.00%', 10],
+  ['0.00E+00', 11], ['# ?/?', 12], ['# ??/??', 13], ['mm-dd-yy', 14], ['d-mmm-yy', 15], ['d-mmm', 16],
+  ['mmm-yy', 17], ['h:mm AM/PM', 18], ['h:mm:ss AM/PM', 19], ['h:mm', 20], ['h:mm:ss', 21],
+  ['m/d/yy h:mm', 22], ['#,##0 ;(#,##0)', 37], ['#,##0 ;[Red](#,##0)', 38], ['#,##0.00;(#,##0.00)', 39],
+  ['#,##0.00;[Red](#,##0.00)', 40], ['mm:ss', 45], ['[h]:mm:ss', 46], ['mmss.0', 47], ['##0.0E+0', 48], ['@', 49],
+]);
+
+class StyleBook {
+  private fonts: string[] = [];
+  private fontIds = new Map<string, number>();
+  private fills: string[] = [];
+  private fillIds = new Map<string, number>();
+  private borders: string[] = [];
+  private borderIds = new Map<string, number>();
+  private numFmts: { id: number; code: string }[] = [];
+  private numFmtIds = new Map<string, number>();
+  private xfs: string[] = [];
+  private xfIds = new Map<string, number>();
+  private dxfs: string[] = [];
+  private dxfIds = new Map<string, number>();
+
+  constructor() {
+    this.fontId(undefined);
+    this.fillId(undefined);
+    this.fillXml('<fill><patternFill patternType="gray125"/></fill>');
+    this.borderId(undefined);
+    this.xfId(undefined);
+  }
+
+  private fontXml(font: ExcelFont | undefined): string {
+    const f = font ?? {};
+    let x = '<font>';
+    x += `<name val="${esc(f.name ?? f.complexName ?? 'Calibri')}"/>`;
+    if (f.charset !== undefined) x += `<charset val="${f.charset}"/>`;
+    x += '<family val="2"/>';
+    if (f.bold) x += '<b/>';
+    if (f.italic) x += '<i/>';
+    if (f.strike) x += '<strike/>';
+    const color = argb(f.color);
+    if (color) x += `<color rgb="${color}"/>`;
+    x += `<sz val="${f.size ?? 11}"/>`;
+    if (f.underline) x += `<u${f.underline === true || f.underline === 'single' ? '' : ` val="${f.underline}"`}/>`;
+    if (f.vertAlign && f.vertAlign !== 'baseline') x += `<vertAlign val="${f.vertAlign}"/>`;
+    return `${x}</font>`;
+  }
+
+  private fontId(font: ExcelFont | undefined): number {
+    const xml = this.fontXml(font);
+    let id = this.fontIds.get(xml);
+    if (id === undefined) {
+      id = this.fonts.length;
+      this.fonts.push(xml);
+      this.fontIds.set(xml, id);
+    }
+    return id;
+  }
+
+  private fillXml(xml: string): number {
+    let id = this.fillIds.get(xml);
+    if (id === undefined) {
+      id = this.fills.length;
+      this.fills.push(xml);
+      this.fillIds.set(xml, id);
+    }
+    return id;
+  }
+
+  private fillId(fill: ExcelFill | undefined): number {
+    if (!fill || !fill.pattern || fill.pattern === 'none') return this.fillXml('<fill><patternFill patternType="none"/></fill>');
+    const fg = argb(fill.fgColor);
+    const bg = argb(fill.bgColor);
+    return this.fillXml(
+      `<fill><patternFill patternType="${fill.pattern}">${fg ? `<fgColor rgb="${fg}"/>` : ''}${bg ? `<bgColor rgb="${bg}"/>` : ''}</patternFill></fill>`,
+    );
+  }
+
+  private sideXml(tag: string, side: ExcelBorderSide | undefined): string {
+    if (!side?.style) return `<${tag}/>`;
+    const color = argb(side.color);
+    return `<${tag} style="${side.style}">${color ? `<color rgb="${color}"/>` : '<color auto="1"/>'}</${tag}>`;
+  }
+
+  private borderId(border: ExcelBorder | undefined): number {
+    const b = border ?? {};
+    const xml = `<border${b.diagonalUp ? ' diagonalUp="1"' : ''}${b.diagonalDown ? ' diagonalDown="1"' : ''}>` +
+      this.sideXml('left', b.left) + this.sideXml('right', b.right) + this.sideXml('top', b.top) +
+      this.sideXml('bottom', b.bottom) + this.sideXml('diagonal', b.diagonal) + '</border>';
+    let id = this.borderIds.get(xml);
+    if (id === undefined) {
+      id = this.borders.length;
+      this.borders.push(xml);
+      this.borderIds.set(xml, id);
+    }
+    return id;
+  }
+
+  private numFmtId(code: string | undefined): number {
+    if (!code || code === 'General') return 0;
+    const builtin = BUILTIN_NUM_FMTS.get(code);
+    if (builtin !== undefined) return builtin;
+    let id = this.numFmtIds.get(code);
+    if (id === undefined) {
+      id = 164 + this.numFmts.length;
+      this.numFmts.push({ id, code });
+      this.numFmtIds.set(code, id);
+    }
+    return id;
+  }
+
+  private alignmentXml(a: ExcelAlignment | undefined): string {
+    if (!a) return '';
+    const attrs: string[] = [];
+    if (a.horizontal) attrs.push(`horizontal="${a.horizontal}"`);
+    if (a.vertical) attrs.push(`vertical="${a.vertical}"`);
+    if (a.wrapText) attrs.push('wrapText="1"');
+    if (a.shrinkToFit) attrs.push('shrinkToFit="1"');
+    if (a.indent) attrs.push(`indent="${a.indent}"`);
+    if (a.textRotation) attrs.push(`textRotation="${a.textRotation}"`);
+    if (a.readingOrder) attrs.push(`readingOrder="${a.readingOrder}"`);
+    return attrs.length ? `<alignment ${attrs.join(' ')}/>` : '';
+  }
+
+  xfId(style: ExcelStyle | undefined, dateDefault = false): number {
+    const s: ExcelStyle = { ...(style ?? {}) };
+    if (dateDefault && !s.numFmt) s.numFmt = 'yyyy-mm-dd';
+    const numFmtId = this.numFmtId(s.numFmt);
+    const fontId = this.fontId(s.font);
+    const fillId = this.fillId(s.fill);
+    const borderId = this.borderId(s.border);
+    const alignment = this.alignmentXml(s.alignment);
+    const protection = s.locked === false || s.hidden
+      ? `<protection${s.locked === false ? ' locked="0"' : ''}${s.hidden ? ' hidden="1"' : ''}/>`
+      : '';
+    const xml = `<xf numFmtId="${numFmtId}" fontId="${fontId}" fillId="${fillId}" borderId="${borderId}" xfId="0"` +
+      `${numFmtId ? ' applyNumberFormat="1"' : ''}${fontId ? ' applyFont="1"' : ''}${fillId > 1 ? ' applyFill="1"' : ''}` +
+      `${borderId ? ' applyBorder="1"' : ''}${alignment ? ' applyAlignment="1"' : ''}${protection ? ' applyProtection="1"' : ''}` +
+      `${s.quotePrefix ? ' quotePrefix="1"' : ''}>${alignment}${protection}</xf>`;
+    let id = this.xfIds.get(xml);
+    if (id === undefined) {
+      id = this.xfs.length;
+      this.xfs.push(xml);
+      this.xfIds.set(xml, id);
+    }
+    return id;
+  }
+
+  dxfId(style: ExcelStyle): number {
+    const xml = `<dxf>${style.font ? this.fontXml(style.font) : ''}` +
+      `${style.fill ? `<fill><patternFill>${argb(style.fill.fgColor) ? `<bgColor rgb="${argb(style.fill.fgColor)}"/>` : ''}</patternFill></fill>` : ''}` +
+      `${style.numFmt ? `<numFmt numFmtId="${this.numFmtId(style.numFmt)}" formatCode="${esc(style.numFmt)}"/>` : ''}</dxf>`;
+    let id = this.dxfIds.get(xml);
+    if (id === undefined) {
+      id = this.dxfs.length;
+      this.dxfs.push(xml);
+      this.dxfIds.set(xml, id);
+    }
+    return id;
+  }
+
+  xml(): string {
+    return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
+      '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+      (this.numFmts.length
+        ? `<numFmts count="${this.numFmts.length}">${this.numFmts.map((n) => `<numFmt numFmtId="${n.id}" formatCode="${esc(n.code)}"/>`).join('')}</numFmts>`
+        : '') +
+      `<fonts count="${this.fonts.length}">${this.fonts.join('')}</fonts>` +
+      `<fills count="${this.fills.length}">${this.fills.join('')}</fills>` +
+      `<borders count="${this.borders.length}">${this.borders.join('')}</borders>` +
+      '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
+      `<cellXfs count="${this.xfs.length}">${this.xfs.join('')}</cellXfs>` +
+      '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>' +
+      (this.dxfs.length ? `<dxfs count="${this.dxfs.length}">${this.dxfs.join('')}</dxfs>` : '') +
+      '<tableStyles count="0" defaultTableStyle="TableStyleMedium2"/></styleSheet>';
+  }
+}
+
+/* ------------------------------------------------------------------ writer */
+
+const XML_DECL = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+const MAIN_NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+const REL_NS = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+const PKG_REL_NS = 'http://schemas.openxmlformats.org/package/2006/relationships';
+
+function checkSheetName(name: string): string {
+  if (!name || name.length > 31 || /[[\]:*?/\\]/.test(name) || name.startsWith("'") || name.endsWith("'") || name.toLowerCase() === 'history') {
+    invalid(`invalid sheet name "${name}"`);
+  }
+  return name;
+}
+
+const quoteSheet = (name: string): string => `'${name.replace(/'/g, "''")}'`;
+
+/** The spreadsheet password hash (SHA-512, salted and spun) used by sheet and workbook protection. */
+function protectionHash(password: string): { hashValue: string; saltValue: string; spinCount: number } {
+  const salt = randomBytes(16);
+  const spinCount = 100000;
+  let hash = createHash('sha512').update(salt).update(Buffer.from(password, 'utf16le')).digest();
+  for (let i = 0; i < spinCount; i++) {
+    const counter = Buffer.alloc(4);
+    counter.writeUInt32LE(i);
+    hash = createHash('sha512').update(hash).update(counter).digest();
+  }
+  return { hashValue: hash.toString('base64'), saltValue: salt.toString('base64'), spinCount };
+}
+
+function passwordAttrs(password: string | undefined): string {
+  if (!password) return '';
+  const h = protectionHash(password);
+  return ` algorithmName="SHA-512" hashValue="${h.hashValue}" saltValue="${h.saltValue}" spinCount="${h.spinCount}"`;
+}
+
+function sheetProtectionXml(p: ExcelSheetProtection): string {
+  // Each attribute below names a refused action: 1 refuses it, 0 allows it.
+  const refused: [string, boolean | undefined][] = [
+    ['formatCells', p.allowFormatCells], ['formatColumns', p.allowFormatColumns], ['formatRows', p.allowFormatRows],
+    ['insertColumns', p.allowInsertColumns], ['insertRows', p.allowInsertRows], ['insertHyperlinks', p.allowInsertHyperlinks],
+    ['deleteColumns', p.allowDeleteColumns], ['deleteRows', p.allowDeleteRows],
+    ['selectLockedCells', p.allowSelectLockedCells ?? true], ['selectUnlockedCells', p.allowSelectUnlockedCells ?? true],
+    ['sort', p.allowSort], ['autoFilter', p.allowAutoFilter], ['pivotTables', p.allowPivotTables],
+  ];
+  const attrs = refused.map(([name, allow]) => `${name}="${allow ? 0 : 1}"`).join(' ');
+  return `<sheetProtection sheet="1" objects="${p.allowEditObjects ? 0 : 1}" scenarios="${p.allowEditScenarios ? 0 : 1}" ${attrs}${passwordAttrs(p.password)}/>`;
+}
+
+class SharedStrings {
+  private ids = new Map<string, number>();
+  private items: string[] = [];
+  count = 0;
+
+  add(xml: string): number {
+    this.count++;
+    let id = this.ids.get(xml);
+    if (id === undefined) {
+      id = this.items.length;
+      this.items.push(xml);
+      this.ids.set(xml, id);
+    }
+    return id;
+  }
+
+  xml(): string {
+    return `${XML_DECL}<sst xmlns="${MAIN_NS}" count="${this.count}" uniqueCount="${this.items.length}">${this.items.join('')}</sst>`;
+  }
+
+  get size(): number {
+    return this.items.length;
+  }
+}
+
+function richRunXml(run: ExcelRichRun): string {
+  checkText(run.text, 'rich text run');
+  const f = run.font ?? {};
+  let rPr = '';
+  if (f.name || f.complexName) rPr += `<rFont val="${esc(f.complexName ?? f.name ?? 'Calibri')}"/>`;
+  if (f.charset !== undefined) rPr += `<charset val="${f.charset}"/>`;
+  if (f.bold) rPr += '<b/>';
+  if (f.italic) rPr += '<i/>';
+  if (f.strike) rPr += '<strike/>';
+  const color = argb(f.color);
+  if (color) rPr += `<color rgb="${color}"/>`;
+  if (f.size) rPr += `<sz val="${f.size}"/>`;
+  if (f.underline) rPr += `<u${f.underline === true || f.underline === 'single' ? '' : ` val="${f.underline}"`}/>`;
+  if (f.vertAlign && f.vertAlign !== 'baseline') rPr += `<vertAlign val="${f.vertAlign}"/>`;
+  const preserve = /^\s|\s$/.test(run.text) ? ' xml:space="preserve"' : '';
+  return `<r>${rPr ? `<rPr>${rPr}</rPr>` : ''}<t${preserve}>${escText(run.text)}</t></r>`;
+}
+
+const plainTextXml = (text: string): string =>
+  `<si><t${/^\s|\s$/.test(text) ? ' xml:space="preserve"' : ''}>${escText(text)}</t></si>`;
+
+interface PreparedSheet {
+  sheet: ExcelSheet;
+  rows: ExcelRow[];
+  hyperlinks: { ref: string; target?: string; location?: string; tooltip?: string }[];
+  maxRow: number;
+  maxCol: number;
+}
+
+function prepareSheets(input: ExcelWorkbookInput): PreparedSheet[] {
+  const sheets: ExcelSheet[] = [...input.sheets];
+  if (!sheets.length) invalid('a workbook needs at least one sheet');
+  if (sheets.length > 250) invalid('a workbook holds at most 250 sheets here');
+
+  // Drop-down values (from settings) live on one very-hidden lists sheet, referenced by the validations.
+  const listColumns: (string | number)[][] = [];
+  const listRange = new Map<string, string>();
+  for (const sheet of sheets) {
+    for (const v of sheet.validations ?? []) {
+      if (v.type !== 'list' || !v.values) continue;
+      if (!v.values.length) invalid(`list validation on ${sheet.name}!${v.range} has no values`);
+      const key = JSON.stringify(v.values);
+      if (!listRange.has(key)) {
+        listColumns.push(v.values);
+        const col = colLetter(listColumns.length);
+        listRange.set(key, `${quoteSheet(input.listsSheetName ?? '_lists')}!$${col}$1:$${col}$${v.values.length}`);
+      }
+      v.sourceRange = listRange.get(key);
+    }
+  }
+  if (listColumns.length) {
+    const height = Math.max(...listColumns.map((c) => c.length));
+    const rows: ExcelRowInput[] = [];
+    for (let r = 0; r < height; r++) rows.push(listColumns.map((c) => c[r] ?? null));
+    sheets.push({
+      name: input.listsSheetName ?? '_lists', state: 'veryHidden', rows,
+      columns: listColumns.map(() => ({ width: 24 })),
+    });
+  }
+  if (input.identity && Object.keys(input.identity).length) {
+    sheets.push({
+      name: input.identitySheetName ?? '_identity', state: 'veryHidden',
+      rows: Object.entries(input.identity).map(([k, v]) => [k, typeof v === 'boolean' ? String(v) : v]),
+      columns: [{ width: 28 }, { width: 48 }],
+    });
+  }
+
+  const names = new Set<string>();
+  for (const s of sheets) {
+    checkSheetName(s.name);
+    const key = s.name.toLowerCase();
+    if (names.has(key)) invalid(`duplicate sheet name "${s.name}"`);
+    names.add(key);
+  }
+  if (!sheets.some((s) => (s.state ?? 'visible') === 'visible')) invalid('a workbook needs at least one visible sheet');
+
+  return sheets.map((sheet) => {
+    const rows: ExcelRow[] = [];
+    const hyperlinks: PreparedSheet['hyperlinks'] = [];
+    let maxCol = 0;
+    for (const rowInput of sheet.rows) {
+      if (rows.length >= MAX_ROW) invalid(`sheet "${sheet.name}" has too many rows`);
+      const row: ExcelRow = Array.isArray(rowInput) ? { cells: rowInput } : rowInput;
+      if (row.cells.length > MAX_COL) invalid(`sheet "${sheet.name}" row ${rows.length + 1} has too many columns`);
+      maxCol = Math.max(maxCol, row.cells.length);
+      row.cells.forEach((cell, i) => {
+        if (cell && typeof cell === 'object' && !(cell instanceof Date) && cell.hyperlink) {
+          const link = cell.hyperlink;
+          if (link.startsWith('#')) hyperlinks.push({ ref: cellRef(rows.length + 1, i + 1), location: link.slice(1), tooltip: cell.tooltip });
+          else if (/^(https?|mailto|tel):/i.test(link)) hyperlinks.push({ ref: cellRef(rows.length + 1, i + 1), target: link, tooltip: cell.tooltip });
+          else invalid(`hyperlink "${link}" is not an allowed link`);
+        }
+      });
+      rows.push(row);
+    }
+    const merges = sheet.merges ?? [];
+    const seen = new Set<string>();
+    for (const merge of merges) {
+      const { from, to } = parseRange(merge);
+      if (from.row === to.row && from.col === to.col) invalid(`merge "${merge}" covers one cell`);
+      for (let r = from.row; r <= to.row; r++) {
+        for (let c = from.col; c <= to.col; c++) {
+          const key = `${r}:${c}`;
+          if (seen.has(key)) invalid(`merge "${merge}" overlaps another merge`);
+          seen.add(key);
+        }
+      }
+      maxCol = Math.max(maxCol, to.col);
+    }
+    if (sheet.autoFilter) parseRange(sheet.autoFilter);
+    for (const v of sheet.validations ?? []) parseRange(v.range);
+    for (const cf of sheet.conditionalFormats ?? []) parseRange(cf.range);
+    return { sheet, rows, hyperlinks, maxRow: rows.length, maxCol };
+  });
+}
+
+function cellXml(
+  cell: ExcelCellInput, row: number, col: number, styles: StyleBook, shared: SharedStrings, inline: boolean,
+): string {
+  if (cell === undefined || cell === null) return '';
+  const ref = cellRef(row, col);
+  const obj: ExcelCellObject = typeof cell === 'object' && !(cell instanceof Date) ? cell : { value: cell as ExcelScalar };
+  const value = obj.value ?? null;
+  const styleId = styles.xfId(obj.style, value instanceof Date);
+  const sAttr = styleId ? ` s="${styleId}"` : '';
+  if (obj.richText) {
+    if (!obj.richText.length) invalid(`rich text cell ${ref} has no runs`);
+    const runs = obj.richText.map(richRunXml).join('');
+    if (inline) return `<c r="${ref}"${sAttr} t="inlineStr"><is>${runs}</is></c>`;
+    return `<c r="${ref}"${sAttr} t="s"><v>${shared.add(`<si>${runs}</si>`)}</v></c>`;
+  }
+  if (value === null) return styleId ? `<c r="${ref}"${sAttr}/>` : '';
+  if (typeof value === 'string') {
+    checkText(value, `cell ${ref}`);
+    if (inline) return `<c r="${ref}"${sAttr} t="inlineStr"><is><t${/^\s|\s$/.test(value) ? ' xml:space="preserve"' : ''}>${escText(value)}</t></is></c>`;
+    return `<c r="${ref}"${sAttr} t="s"><v>${shared.add(plainTextXml(value))}</v></c>`;
+  }
+  if (typeof value === 'boolean') return `<c r="${ref}"${sAttr} t="b"><v>${value ? 1 : 0}</v></c>`;
+  if (value instanceof Date) return `<c r="${ref}"${sAttr}><v>${dateToSerial(value)}</v></c>`;
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value)) invalid(`cell ${ref} holds a non-finite number`);
+    return `<c r="${ref}"${sAttr}><v>${value}</v></c>`;
+  }
+  return invalid(`cell ${ref} holds a value the engine cannot write`);
+}
+
+function validationXml(v: ExcelValidation): string {
+  const attrs = [`type="${v.type}"`, `allowBlank="${v.allowBlank === false ? 0 : 1}"`];
+  if (v.type === 'list') {
+    // showDropDown="1" hides the arrow in OOXML; the arrow shows when the attribute is 0 or absent.
+    if (v.showDropDown === false) attrs.push('showDropDown="1"');
+    if (!v.sourceRange) invalid(`list validation ${v.range} needs values or a source range`);
+  } else {
+    attrs.push(`operator="${v.operator ?? 'between'}"`);
+    if (v.min === undefined) invalid(`validation ${v.range} needs a minimum`);
+    if ((v.operator ?? 'between') === 'between' || v.operator === 'notBetween') {
+      if (v.max === undefined) invalid(`validation ${v.range} needs a maximum`);
+    }
+  }
+  if (v.promptTitle || v.prompt) attrs.push('showInputMessage="1"');
+  if (v.errorTitle || v.error) attrs.push('showErrorMessage="1"', `errorStyle="${v.errorStyle ?? 'stop'}"`);
+  if (v.promptTitle) attrs.push(`promptTitle="${esc(v.promptTitle)}"`);
+  if (v.prompt) attrs.push(`prompt="${esc(v.prompt)}"`);
+  if (v.errorTitle) attrs.push(`errorTitle="${esc(v.errorTitle)}"`);
+  if (v.error) attrs.push(`error="${esc(v.error)}"`);
+  const bound = (b: number | Date | undefined): string => (b instanceof Date ? String(dateToSerial(b)) : String(b));
+  const formula1 = v.type === 'list' ? (v.sourceRange as string) : bound(v.min);
+  const formula2 = v.type !== 'list' && v.max !== undefined ? `<formula2>${esc(bound(v.max))}</formula2>` : '';
+  return `<dataValidation ${attrs.join(' ')} sqref="${esc(v.range)}"><formula1>${esc(formula1)}</formula1>${formula2}</dataValidation>`;
+}
+
+function sheetXml(p: PreparedSheet, styles: StyleBook, shared: SharedStrings, inline: boolean, protectDefault: boolean, password: string | undefined): string {
+  const { sheet } = p;
+  const tab = argb(sheet.tabColor);
+  const print = sheet.print ?? {};
+  let x = `${XML_DECL}<worksheet xmlns="${MAIN_NS}" xmlns:r="${REL_NS}">`;
+  x += '<sheetPr>';
+  if (tab) x += `<tabColor rgb="${tab}"/>`;
+  x += `<outlinePr summaryBelow="${sheet.outlineSummaryBelow === false ? 0 : 1}"/>`;
+  if (print.fitToPage) x += '<pageSetUpPr fitToPage="1"/>';
+  x += '</sheetPr>';
+  x += `<dimension ref="${p.maxRow && p.maxCol ? `A1:${cellRef(p.maxRow, p.maxCol)}` : 'A1'}"/>`;
+  const freeze = sheet.freeze;
+  x += '<sheetViews><sheetView workbookViewId="0"';
+  if (sheet.showGridLines === false) x += ' showGridLines="0"';
+  if (sheet.rightToLeft) x += ' rightToLeft="1"';
+  if (sheet.zoom) x += ` zoomScale="${Math.min(400, Math.max(10, Math.round(sheet.zoom)))}"`;
+  x += '>';
+  if (freeze && (freeze.x || freeze.y)) {
+    const fx = freeze.x ?? 0;
+    const fy = freeze.y ?? 0;
+    const active = fx && fy ? 'bottomRight' : fx ? 'topRight' : 'bottomLeft';
+    x += `<pane${fx ? ` xSplit="${fx}"` : ''}${fy ? ` ySplit="${fy}"` : ''} topLeftCell="${cellRef(fy + 1, fx + 1)}" activePane="${active}" state="frozen"/>`;
+    x += `<selection pane="${active}" activeCell="${sheet.selection ?? cellRef(fy + 1, fx + 1)}" sqref="${sheet.selection ?? cellRef(fy + 1, fx + 1)}"/>`;
+  } else if (sheet.selection) {
+    x += `<selection activeCell="${sheet.selection}" sqref="${sheet.selection}"/>`;
+  }
+  x += '</sheetView></sheetViews>';
+  x += `<sheetFormatPr defaultColWidth="${sheet.defaultColWidth ?? 8.43}" defaultRowHeight="${sheet.defaultRowHeight ?? 15}"${sheet.defaultColWidth ? ' customWidth="1"' : ''}/>`;
+  if (sheet.columns?.length) {
+    x += '<cols>';
+    sheet.columns.forEach((col, i) => {
+      const styleId = col.style ? styles.xfId(col.style) : 0;
+      x += `<col min="${i + 1}" max="${i + 1}" width="${col.width ?? 8.43}" customWidth="1"` +
+        `${col.hidden ? ' hidden="1"' : ''}${col.outlineLevel ? ` outlineLevel="${col.outlineLevel}"` : ''}` +
+        `${col.bestFit ? ' bestFit="1"' : ''}${styleId ? ` style="${styleId}"` : ''}/>`;
+    });
+    x += '</cols>';
+  }
+  x += '<sheetData>';
+  p.rows.forEach((row, ri) => {
+    const styleId = row.style ? styles.xfId(row.style) : 0;
+    const attrs = ` r="${ri + 1}"${row.height ? ` ht="${row.height}" customHeight="1"` : ''}` +
+      `${row.hidden ? ' hidden="1"' : ''}${row.outlineLevel ? ` outlineLevel="${row.outlineLevel}"` : ''}` +
+      `${styleId ? ` s="${styleId}" customFormat="1"` : ''}`;
+    const cells = row.cells.map((cell, ci) => cellXml(cell, ri + 1, ci + 1, styles, shared, inline)).join('');
+    x += cells || row.height || row.hidden ? `<row${attrs}>${cells}</row>` : '';
+  });
+  x += '</sheetData>';
+  const protection = sheet.protection === false ? null : sheet.protection ?? (protectDefault ? {} : null);
+  if (protection) x += sheetProtectionXml({ password, ...protection });
+  if (sheet.autoFilter) x += `<autoFilter ref="${esc(sheet.autoFilter)}"/>`;
+  if (sheet.merges?.length) {
+    x += `<mergeCells count="${sheet.merges.length}">${sheet.merges.map((m) => `<mergeCell ref="${esc(m)}"/>`).join('')}</mergeCells>`;
+  }
+  for (const cf of sheet.conditionalFormats ?? []) {
+    x += `<conditionalFormatting sqref="${esc(cf.range)}"><cfRule type="cellIs" operator="${cf.operator}" priority="1" dxfId="${styles.dxfId(cf.style)}">` +
+      `<formula>${cf.value}</formula>${cf.value2 !== undefined ? `<formula>${cf.value2}</formula>` : ''}</cfRule></conditionalFormatting>`;
+  }
+  if (sheet.validations?.length) {
+    x += `<dataValidations count="${sheet.validations.length}">${sheet.validations.map(validationXml).join('')}</dataValidations>`;
+  }
+  if (p.hyperlinks.length) {
+    let rel = 0;
+    x += '<hyperlinks>';
+    for (const link of p.hyperlinks) {
+      if (link.target) {
+        rel++;
+        x += `<hyperlink ref="${link.ref}" r:id="rId${rel}"${link.tooltip ? ` tooltip="${esc(link.tooltip)}"` : ''}/>`;
+      } else {
+        x += `<hyperlink ref="${link.ref}" location="${esc(link.location as string)}"${link.tooltip ? ` tooltip="${esc(link.tooltip)}"` : ''}/>`;
+      }
+    }
+    x += '</hyperlinks>';
+  }
+  if (print.horizontalCentered || print.verticalCentered || print.gridLines || print.headings) {
+    x += `<printOptions${print.horizontalCentered ? ' horizontalCentered="1"' : ''}${print.verticalCentered ? ' verticalCentered="1"' : ''}` +
+      `${print.gridLines ? ' gridLines="1"' : ''}${print.headings ? ' headings="1"' : ''}/>`;
+  }
+  const m = print.margins ?? {};
+  x += `<pageMargins left="${m.left ?? 0.7}" right="${m.right ?? 0.7}" top="${m.top ?? 0.75}" bottom="${m.bottom ?? 0.75}" header="${m.header ?? 0.3}" footer="${m.footer ?? 0.3}"/>`;
+  x += '<pageSetup';
+  if (print.paperSize) x += ` paperSize="${print.paperSize}"`;
+  if (print.orientation) x += ` orientation="${print.orientation}"`;
+  if (print.fitToPage) x += ` fitToWidth="${print.fitToWidth ?? 1}" fitToHeight="${print.fitToHeight ?? 0}"`;
+  else if (print.scale) x += ` scale="${print.scale}"`;
+  x += '/>';
+  if (print.header || print.footer || print.firstHeader || print.firstFooter || print.evenHeader || print.evenFooter) {
+    x += `<headerFooter${print.differentFirst ? ' differentFirst="1"' : ''}${print.differentOddEven ? ' differentOddEven="1"' : ''}>` +
+      (print.header ? `<oddHeader>${esc(print.header)}</oddHeader>` : '') +
+      (print.footer ? `<oddFooter>${esc(print.footer)}</oddFooter>` : '') +
+      (print.evenHeader ? `<evenHeader>${esc(print.evenHeader)}</evenHeader>` : '') +
+      (print.evenFooter ? `<evenFooter>${esc(print.evenFooter)}</evenFooter>` : '') +
+      (print.firstHeader ? `<firstHeader>${esc(print.firstHeader)}</firstHeader>` : '') +
+      (print.firstFooter ? `<firstFooter>${esc(print.firstFooter)}</firstFooter>` : '') +
+      '</headerFooter>';
+  }
+  if (print.rowBreaks?.length) {
+    x += `<rowBreaks count="${print.rowBreaks.length}" manualBreakCount="${print.rowBreaks.length}">` +
+      print.rowBreaks.map((r) => `<brk id="${r}" max="16383" man="1"/>`).join('') + '</rowBreaks>';
+  }
+  if (print.colBreaks?.length) {
+    x += `<colBreaks count="${print.colBreaks.length}" manualBreakCount="${print.colBreaks.length}">` +
+      print.colBreaks.map((c) => `<brk id="${c}" max="1048575" man="1"/>`).join('') + '</colBreaks>';
+  }
+  return `${x}</worksheet>`;
+}
+
+/** Writes a workbook. The result is deterministic for the same input and created/modified stamps. */
+export function writeExcelWorkbook(input: ExcelWorkbookInput): Buffer {
+  const prepared = prepareSheets(input);
+  const styles = new StyleBook();
+  const shared = new SharedStrings();
+  const inline = input.stringMode === 'inline';
+  const protectSheets = input.protection?.sheets ?? true;
+  const password = input.protection?.password;
+  // Sheets are built before styles.xml and sharedStrings.xml so every style and string they use is registered.
+  const sheetParts = prepared.map((p) => sheetXml(p, styles, shared, inline, protectSheets, password));
+
+  const definedNames: string[] = [];
+  prepared.forEach((p, i) => {
+    const print = p.sheet.print ?? {};
+    if (print.printArea) definedNames.push(`<definedName name="_xlnm.Print_Area" localSheetId="${i}">${quoteSheet(p.sheet.name)}!${esc(print.printArea)}</definedName>`);
+    const titles = [print.printTitlesRows ? `${quoteSheet(p.sheet.name)}!$${print.printTitlesRows.replace(':', ':$')}` : '',
+      print.printTitlesCols ? `${quoteSheet(p.sheet.name)}!$${print.printTitlesCols.replace(':', ':$')}` : ''].filter(Boolean).join(',');
+    if (titles) definedNames.push(`<definedName name="_xlnm.Print_Titles" localSheetId="${i}">${esc(titles)}</definedName>`);
+  });
+  if (input.identity) {
+    for (const key of Object.keys(input.identity)) {
+      if (/^[A-Za-z_][A-Za-z0-9_.]*$/.test(key)) {
+        definedNames.push(`<definedName name="${esc(key)}" hidden="1">${quoteSheet(input.identitySheetName ?? '_identity')}!$A$1</definedName>`);
+      }
+    }
+  }
+
+  const active = input.activeSheet ?? prepared.findIndex((p) => (p.sheet.state ?? 'visible') === 'visible');
+  const workbookXml = `${XML_DECL}<workbook xmlns="${MAIN_NS}" xmlns:r="${REL_NS}">` +
+    '<workbookPr/>' +
+    ((input.protection?.structure ?? true) || input.protection?.windows
+      ? `<workbookProtection lockStructure="${input.protection?.structure === false ? 0 : 1}" lockWindows="${input.protection?.windows ? 1 : 0}"${passwordAttrs(password)}/>`
+      : '') +
+    `<bookViews><workbookView xWindow="0" yWindow="0" windowWidth="16384" windowHeight="8192" activeTab="${active}"/></bookViews>` +
+    `<sheets>${prepared.map((p, i) => `<sheet name="${esc(p.sheet.name)}" sheetId="${i + 1}"${p.sheet.state && p.sheet.state !== 'visible' ? ` state="${p.sheet.state}"` : ''} r:id="rId${i + 1}"/>`).join('')}</sheets>` +
+    (definedNames.length ? `<definedNames>${definedNames.join('')}</definedNames>` : '') +
+    '<calcPr calcId="191029"/></workbook>';
+
+  const workbookRels = `${XML_DECL}<Relationships xmlns="${PKG_REL_NS}">` +
+    prepared.map((_, i) => `<Relationship Id="rId${i + 1}" Type="${REL_NS}/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('') +
+    `<Relationship Id="rId${prepared.length + 1}" Type="${REL_NS}/styles" Target="styles.xml"/>` +
+    (inline ? '' : `<Relationship Id="rId${prepared.length + 2}" Type="${REL_NS}/sharedStrings" Target="sharedStrings.xml"/>`) +
+    '</Relationships>';
+
+  const created = (input.created ?? new Date()).toISOString().replace(/\.\d{3}Z$/, 'Z');
+  const modified = (input.modified ?? input.created ?? new Date()).toISOString().replace(/\.\d{3}Z$/, 'Z');
+  const coreXml = `${XML_DECL}<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" ` +
+    'xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" ' +
+    'xmlns:dcmitype="http://purl.org/dc/dcmitype/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">' +
+    (input.title ? `<dc:title>${esc(input.title)}</dc:title>` : '') +
+    (input.subject ? `<dc:subject>${esc(input.subject)}</dc:subject>` : '') +
+    `<dc:creator>${esc(input.creator ?? 'Scope Center')}</dc:creator>` +
+    (input.keywords ? `<cp:keywords>${esc(input.keywords)}</cp:keywords>` : '') +
+    (input.description ? `<dc:description>${esc(input.description)}</dc:description>` : '') +
+    `<cp:lastModifiedBy>${esc(input.lastModifiedBy ?? input.creator ?? 'Scope Center')}</cp:lastModifiedBy>` +
+    `<dcterms:created xsi:type="dcterms:W3CDTF">${created}</dcterms:created>` +
+    `<dcterms:modified xsi:type="dcterms:W3CDTF">${modified}</dcterms:modified>` +
+    (input.category ? `<cp:category>${esc(input.category)}</cp:category>` : '') +
+    '</cp:coreProperties>';
+  const appXml = `${XML_DECL}<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties" ` +
+    'xmlns:vt="http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes">' +
+    `<Application>Scope Center</Application>${input.company ? `<Company>${esc(input.company)}</Company>` : ''}</Properties>`;
+  const customEntries = Object.entries(input.identity ?? {});
+  const customXml = customEntries.length
+    ? `${XML_DECL}<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/custom-properties" ` +
+      'xmlns:vt="http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes">' +
+      customEntries.map(([k, v], i) => `<property fmtid="{D5CDD505-2E9C-101B-9397-08002B2CF9AE}" pid="${i + 2}" name="${esc(k)}">` +
+      (typeof v === 'number' ? `<vt:r8>${v}</vt:r8>` : typeof v === 'boolean' ? `<vt:bool>${v ? 1 : 0}</vt:bool>` : `<vt:lpwstr>${esc(String(v))}</vt:lpwstr>`) +
+      '</property>').join('') + '</Properties>'
+    : null;
+
+  const contentTypes = `${XML_DECL}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">` +
+    '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+    '<Default Extension="xml" ContentType="application/xml"/>' +
+    '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
+    prepared.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('') +
+    '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' +
+    (inline ? '' : '<Override PartName="/xl/sharedStrings.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/>') +
+    '<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>' +
+    '<Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/>' +
+    (customXml ? '<Override PartName="/docProps/custom.xml" ContentType="application/vnd.openxmlformats-officedocument.custom-properties+xml"/>' : '') +
+    '</Types>';
+  const rootRels = `${XML_DECL}<Relationships xmlns="${PKG_REL_NS}">` +
+    `<Relationship Id="rId1" Type="${REL_NS}/officeDocument" Target="xl/workbook.xml"/>` +
+    '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/>' +
+    `<Relationship Id="rId3" Type="${REL_NS}/extended-properties" Target="docProps/app.xml"/>` +
+    (customXml ? `<Relationship Id="rId4" Type="${REL_NS}/custom-properties" Target="docProps/custom.xml"/>` : '') +
+    '</Relationships>';
+
+  const files: Record<string, Uint8Array> = {
+    '[Content_Types].xml': strToU8(contentTypes),
+    '_rels/.rels': strToU8(rootRels),
+    'docProps/core.xml': strToU8(coreXml),
+    'docProps/app.xml': strToU8(appXml),
+    'xl/workbook.xml': strToU8(workbookXml),
+    'xl/_rels/workbook.xml.rels': strToU8(workbookRels),
+    'xl/styles.xml': strToU8(styles.xml()),
+  };
+  if (customXml) files['docProps/custom.xml'] = strToU8(customXml);
+  if (!inline) files['xl/sharedStrings.xml'] = strToU8(shared.xml());
+  prepared.forEach((p, i) => {
+    files[`xl/worksheets/sheet${i + 1}.xml`] = strToU8(sheetParts[i] as string);
+    const external = p.hyperlinks.filter((l) => l.target);
+    if (external.length) {
+      files[`xl/worksheets/_rels/sheet${i + 1}.xml.rels`] = strToU8(
+        `${XML_DECL}<Relationships xmlns="${PKG_REL_NS}">` +
+        external.map((l, j) => `<Relationship Id="rId${j + 1}" Type="${REL_NS}/hyperlink" Target="${esc(l.target as string)}" TargetMode="External"/>`).join('') +
+        '</Relationships>',
+      );
+    }
+  });
+  return Buffer.from(zipSync(files, { level: 6, mtime: new Date(Date.UTC(1980, 0, 1)) }));
+}
+
+/* ------------------------------------------------------------------ reader */
+
+export interface ExcelReadCell {
+  /** The value: text, number, boolean, a Date for a date-formatted number, or null. */
+  value: string | number | boolean | Date | null;
+  /** Rich-text runs when the cell holds formatted text. */
+  richText?: ExcelRichRun[];
+  hyperlink?: string;
+  numFmt?: string;
+  locked?: boolean;
+  /** The cell held a formula; only reported in the legacy Master comparison mode, with its cached value. */
+  formula?: boolean;
+  /** The cell holds an error value such as #N/A. */
+  error?: boolean;
+}
+
+export interface ExcelReadSheet {
+  name: string;
+  state: 'visible' | 'hidden' | 'veryHidden';
+  /** rows[rowNumber][columnLetter] */
+  rows: Map<number, Map<string, ExcelReadCell>>;
+  merges: string[];
+  autoFilter?: string;
+  rightToLeft: boolean;
+  freeze?: { x: number; y: number };
+  tabColor?: string;
+  protected: boolean;
+  validations: { range: string; type: string; formula1?: string; formula2?: string }[];
+  print?: { orientation?: string; paperSize?: number; fitToWidth?: number; fitToHeight?: number };
+}
+
+export interface ExcelReadWorkbook {
+  sheets: ExcelReadSheet[];
+  sheetNames: string[];
+  properties: Record<string, string>;
+  /** Identity entries from the very-hidden identity sheet and custom properties, when present. */
+  identity: Record<string, string>;
+  structureProtected: boolean;
+}
+
+export interface ExcelReadOptions {
+  fileName?: string;
+  /** Read only these sheets (all sheets are still listed). Default: every sheet. */
+  sheets?: string[];
+  maxRow?: number;
+  maxCol?: number;
+  maxCells?: number;
+  /**
+   * Legacy Master comparison only: report formula cells with their cached value and tolerate the inert parts
+   * a real Master carries (tables, drawings, media, calc chain). The default strict mode refuses both.
+   */
+  legacyMasterCompare?: boolean;
+}
+
+const decodeXml = (s: string): string =>
+  s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>|&(lt|gt|amp|quot|apos|#\d+|#x[0-9a-fA-F]+);/g, (m, cdata: string | undefined, g: string | undefined) => {
+    if (cdata !== undefined) return cdata;
+    switch (g) {
+      case 'lt': return '<';
+      case 'gt': return '>';
+      case 'amp': return '&';
+      case 'quot': return '"';
+      case 'apos': return "'";
+      default: {
+        const code = (g as string).startsWith('#x') ? parseInt((g as string).slice(2), 16) : parseInt((g as string).slice(1), 10);
+        return Number.isFinite(code) && code >= 0 && code <= 0x10ffff ? String.fromCodePoint(code) : m;
+      }
+    }
+  });
+
+const attr = (tag: string, name: string): string | undefined => {
+  const m = new RegExp(`\\s${name.replace(':', '\\:')}="([^"]*)"`).exec(tag);
+  return m ? decodeXml(m[1] as string) : undefined;
+};
+
+function checkXml(xml: string, part: string): void {
+  if (/<!DOCTYPE|<!ENTITY/i.test(xml)) {
+    throw new ExcelEngineError('invalid_xml', `${part} declares a document type, which is refused`);
+  }
+}
+
+function richRuns(xml: string): ExcelRichRun[] {
+  const noPh = xml.replace(/<rPh\b[\s\S]*?<\/rPh>/g, '');
+  const runs: ExcelRichRun[] = [];
+  for (const m of noPh.matchAll(/<r>([\s\S]*?)<\/r>/g)) {
+    const inner = m[1] as string;
+    const text = [...inner.matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>|<t(?:\s[^>]*)?\/>/g)]
+      .map((t) => decodeXml(t[1] ?? '')).join('');
+    const rPr = /<rPr>([\s\S]*?)<\/rPr>/.exec(inner)?.[1] ?? '';
+    const font: ExcelFont = {};
+    if (/<b(?:\s[^>]*)?\/>/.test(rPr) && !/<b[^>]*val="(?:0|false)"/.test(rPr)) font.bold = true;
+    if (/<i(?:\s[^>]*)?\/>/.test(rPr) && !/<i[^>]*val="(?:0|false)"/.test(rPr)) font.italic = true;
+    if (/<strike(?:\s[^>]*)?\/>/.test(rPr)) font.strike = true;
+    if (/<u(?:\s[^>]*)?\/>/.test(rPr)) font.underline = true;
+    const size = /<sz[^>]*val="([\d.]+)"/.exec(rPr)?.[1];
+    if (size) font.size = Number(size);
+    const color = /<color[^>]*rgb="([0-9A-Fa-f]{8})"/.exec(rPr)?.[1];
+    if (color) font.color = color;
+    const name = /<rFont[^>]*val="([^"]*)"/.exec(rPr)?.[1];
+    if (name) font.name = decodeXml(name);
+    runs.push(Object.keys(font).length ? { text, font } : { text });
+  }
+  if (!runs.length) {
+    const text = [...noPh.matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>|<t(?:\s[^>]*)?\/>/g)]
+      .map((t) => decodeXml(t[1] ?? '')).join('');
+    if (text) runs.push({ text });
+  }
+  return runs;
+}
+
+const BUILTIN_DATE_FORMATS = new Set([14, 15, 16, 17, 18, 19, 20, 21, 22, 27, 30, 36, 45, 46, 47, 50, 57]);
+const BUILTIN_FORMAT_CODES = new Map([...BUILTIN_NUM_FMTS].map(([code, id]) => [id, code]));
+
+function isDateFormat(code: string): boolean {
+  const s = code.replace(/"[^"]*"/g, '').replace(/\[[^\]]*\]/g, '').replace(/\\./g, '').toLowerCase();
+  if (/^[#0.,% e+-]*$/.test(s)) return false;
+  return /[dy]/.test(s) || /(^|[^a-z])m{1,4}([^a-z]|$)/.test(s) && /[-/:]/.test(s);
+}
+
+interface StyleInfo {
+  numFmt?: string;
+  isDate: boolean;
+  locked?: boolean;
+}
+
+function readStyles(xml: string | undefined): StyleInfo[] {
+  if (!xml) return [];
+  checkXml(xml, 'xl/styles.xml');
+  const custom = new Map<number, string>();
+  for (const m of xml.matchAll(/<numFmt\b[^>]*>/g)) {
+    const id = Number(attr(m[0], 'numFmtId'));
+    const code = attr(m[0], 'formatCode');
+    if (Number.isFinite(id) && code) custom.set(id, code);
+  }
+  const xfs = /<cellXfs\b[^>]*>([\s\S]*?)<\/cellXfs>/.exec(xml)?.[1] ?? '';
+  const out: StyleInfo[] = [];
+  for (const m of xfs.matchAll(/<xf\b([^>]*?)(?:\/>|>([\s\S]*?)<\/xf>)/g)) {
+    const id = Number(attr(m[1] as string, 'numFmtId') ?? '0');
+    const code = custom.get(id) ?? BUILTIN_FORMAT_CODES.get(id);
+    const protection = /<protection\b([^>]*)\/>/.exec(m[2] ?? '')?.[1];
+    out.push({
+      numFmt: code,
+      isDate: BUILTIN_DATE_FORMATS.has(id) || (code !== undefined && isDateFormat(code)),
+      locked: protection === undefined ? undefined : !/locked="(?:0|false)"/.test(protection),
+    });
+  }
+  return out;
+}
+
+const STRICT_PARTS = [
+  /^\[Content_Types\]\.xml$/, /^_rels\/\.rels$/, /^docProps\/(core|app|custom)\.xml$/,
+  /^xl\/workbook\.xml$/, /^xl\/_rels\/workbook\.xml\.rels$/, /^xl\/worksheets\/sheet\d+\.xml$/,
+  /^xl\/worksheets\/_rels\/sheet\d+\.xml\.rels$/, /^xl\/sharedStrings\.xml$/, /^xl\/styles\.xml$/,
+  /^xl\/theme\/theme\d+\.xml$/,
+  // Known inert parts a spreadsheet program adds on save; they carry no cell content and run nothing.
+  /^xl\/calcChain\.xml$/, /^xl\/printerSettings\/printerSettings\d+\.bin$/,
+  /^docProps\/thumbnail\.(jpeg|jpg|png|wmf)$/,
+];
+const LEGACY_EXTRA_PARTS = [
+  /^xl\/tables\/table\d+\.xml$/, /^xl\/drawings\/drawing\d+\.xml$/, /^xl\/drawings\/_rels\/drawing\d+\.xml\.rels$/,
+  /^xl\/media\/[^/]+$/, /^xl\/charts\/chart\d+\.xml$/, /^xl\/charts\/_rels\/chart\d+\.xml\.rels$/,
+  /^xl\/comments\d+\.xml$/, /^xl\/drawings\/vmlDrawing\d+\.vml$/, /^xl\/persons\/person\.xml$/,
+  /^xl\/threadedComments\/threadedComment\d+\.xml$/,
+];
+
+const KNOWN_SHEET_ELEMENTS = new Set([
+  'worksheet', 'sheetPr', 'tabColor', 'outlinePr', 'pageSetUpPr', 'dimension', 'sheetViews', 'sheetView',
+  'pane', 'selection', 'pivotSelection', 'sheetFormatPr', 'cols', 'col', 'sheetData', 'row', 'c', 'v', 'f',
+  'is', 't', 'r', 'rPr', 'rFont', 'charset', 'family', 'b', 'i', 'strike', 'color', 'sz', 'u', 'vertAlign',
+  'sheetCalcPr', 'sheetProtection', 'autoFilter', 'filterColumn', 'filters', 'filter', 'customFilters',
+  'customFilter', 'sortState', 'sortCondition', 'mergeCells', 'mergeCell', 'phoneticPr', 'conditionalFormatting',
+  'cfRule', 'formula', 'dataValidations', 'dataValidation', 'formula1', 'formula2', 'hyperlinks', 'hyperlink',
+  'printOptions', 'pageMargins', 'pageSetup', 'headerFooter', 'oddHeader', 'oddFooter', 'evenHeader', 'evenFooter',
+  'firstHeader', 'firstFooter', 'rowBreaks', 'colBreaks', 'brk', 'dataConsolidate', 'customSheetViews',
+  'customSheetView', 'protectedRanges', 'protectedRange', 'scenarios', 'scenario', 'inputCells',
+]);
+const LEGACY_SHEET_ELEMENTS = new Set(['drawing', 'legacyDrawing', 'tableParts', 'tablePart', 'extLst', 'ext', 'controls', 'control', 'oleObjects', 'oleObject']);
+
+function checkSheetElements(xml: string, sheetName: string, legacy: boolean): void {
+  for (const m of xml.matchAll(/<([A-Za-z_][\w.-]*)(?=[\s/>])/g)) {
+    const name = m[1] as string;
+    if (KNOWN_SHEET_ELEMENTS.has(name)) continue;
+    if (legacy && LEGACY_SHEET_ELEMENTS.has(name)) continue;
+    throw new ExcelEngineError('unknown_element', `sheet "${sheetName}" holds an element the engine does not know: <${name}>`);
+  }
+}
+
+/**
+ * Reads a workbook as values only. The package guard runs first (macros, embedded objects, external links and
+ * zip bombs are refused there); then every part and sheet element must be one the engine knows, and a formula
+ * cell is refused rather than evaluated.
+ */
+export function readExcelWorkbook(buf: Buffer, options: ExcelReadOptions = {}): ExcelReadWorkbook {
+  const fileName = options.fileName ?? 'workbook.xlsx';
+  let source = buf;
+  const guard = guardXlsx(fileName, source);
+  if (!guard.ok) {
+    throw new ExcelEngineError(
+      guard.reason === 'macros_not_allowed' ? 'macros_not_allowed' : guard.reason === 'size_or_rows_exceeded' ? 'size_or_rows_exceeded' : 'not_xlsx',
+      guard.detail ?? 'The file is not accepted as an .xlsx workbook.',
+    );
+  }
+  const repacked = normalizeSpreadsheetPrefixes(source);
+  if (repacked) {
+    const again = guardXlsx(fileName, repacked);
+    if (!again.ok) throw new ExcelEngineError('not_xlsx', again.detail ?? 'The file is not accepted as an .xlsx workbook.');
+    source = repacked;
+  }
+  let files: Record<string, Uint8Array>;
+  try {
+    files = unzipSync(new Uint8Array(source));
+  } catch {
+    throw new ExcelEngineError('not_xlsx', 'The file is not a zip package.');
+  }
+  const legacy = options.legacyMasterCompare === true;
+  for (const name of Object.keys(files)) {
+    if (name.endsWith('/')) continue; // zip directory entries carry nothing
+    if (STRICT_PARTS.some((re) => re.test(name))) continue;
+    if (legacy && LEGACY_EXTRA_PARTS.some((re) => re.test(name))) continue;
+    throw new ExcelEngineError('unknown_part', `the workbook holds a part the engine does not know: ${name}`);
+  }
+  const part = (name: string): string | undefined => {
+    const data = files[name];
+    if (!data) return undefined;
+    const xml = strFromU8(data);
+    checkXml(xml, name);
+    return xml;
+  };
+  const workbookXml = part('xl/workbook.xml');
+  const workbookRels = part('xl/_rels/workbook.xml.rels');
+  if (!workbookXml || !workbookRels) throw new ExcelEngineError('not_xlsx', 'The workbook has no workbook part.');
+  if (/macroEnabled|vbaProject/i.test(part('[Content_Types].xml') ?? '')) {
+    throw new ExcelEngineError('macros_not_allowed', 'This is a macro-enabled workbook. Save it as a plain .xlsx.');
+  }
+  const date1904 = /<workbookPr[^>]*date1904="(?:1|true)"/.test(workbookXml);
+  const structureProtected = /<workbookProtection[^>]*lockStructure="(?:1|true)"/.test(workbookXml);
+
+  const relTarget = new Map<string, string>();
+  for (const m of workbookRels.matchAll(/<Relationship\b[^>]*>/g)) {
+    const id = attr(m[0], 'Id');
+    const target = attr(m[0], 'Target');
+    const mode = attr(m[0], 'TargetMode');
+    if (mode === 'External') throw new ExcelEngineError('external_link', 'the workbook links to an external part');
+    if (!id || !target) continue;
+    const resolved = target.startsWith('/') ? target.slice(1) : `xl/${target.replace(/^\.\//, '')}`;
+    if (resolved.includes('..')) throw new ExcelEngineError('external_link', 'the workbook links outside its package');
+    relTarget.set(id, resolved);
+  }
+
+  const sharedXml = part('xl/sharedStrings.xml');
+  const shared: ExcelRichRun[][] = sharedXml
+    ? [...sharedXml.matchAll(/<si>([\s\S]*?)<\/si>|<si\/>/g)].map((m) => richRuns(m[1] ?? ''))
+    : [];
+  const styles = readStyles(part('xl/styles.xml'));
+
+  const sheetDefs: { name: string; state: ExcelReadSheet['state']; path: string }[] = [];
+  const seenNames = new Set<string>();
+  for (const m of workbookXml.matchAll(/<sheet\b[^>]*>/g)) {
+    const name = attr(m[0], 'name');
+    const rid = attr(m[0], 'r:id');
+    const state = attr(m[0], 'state');
+    if (!name || !rid) throw new ExcelEngineError('not_xlsx', 'a sheet has no name or target');
+    if (seenNames.has(name.toLowerCase())) throw new ExcelEngineError('not_xlsx', `duplicate sheet name "${name}"`);
+    seenNames.add(name.toLowerCase());
+    const path = relTarget.get(rid);
+    if (!path || !files[path]) throw new ExcelEngineError('not_xlsx', `sheet "${name}" points at a missing part`);
+    sheetDefs.push({ name, state: state === 'hidden' || state === 'veryHidden' ? state : 'visible', path });
+  }
+  if (!sheetDefs.length) throw new ExcelEngineError('not_xlsx', 'The workbook has no sheet.');
+
+  const wanted = options.sheets ? new Set(options.sheets) : null;
+  const maxRow = options.maxRow ?? MAX_ROW;
+  const maxCol = options.maxCol ?? MAX_COL;
+  let cellBudget = options.maxCells ?? 2000000;
+
+  const sheets: ExcelReadSheet[] = [];
+  for (const def of sheetDefs) {
+    if (wanted && !wanted.has(def.name)) continue;
+    const xml = part(def.path) as string;
+    checkSheetElements(xml, def.name, legacy);
+
+    const relsPath = def.path.replace('xl/worksheets/', 'xl/worksheets/_rels/') + '.rels';
+    const linkTargets = new Map<string, string>();
+    const sheetRels = part(relsPath);
+    if (sheetRels) {
+      for (const m of sheetRels.matchAll(/<Relationship\b[^>]*>/g)) {
+        const id = attr(m[0], 'Id');
+        const target = attr(m[0], 'Target');
+        const type = attr(m[0], 'Type') ?? '';
+        if (!id || !target) continue;
+        if (!type.endsWith('/hyperlink')) {
+          if (!legacy) throw new ExcelEngineError('unknown_part', `sheet "${def.name}" links to a part the engine does not know`);
+          continue;
+        }
+        if (!/^(https?|mailto|tel):/i.test(target)) {
+          throw new ExcelEngineError('external_link', `sheet "${def.name}" holds a hyperlink that is not allowed`);
+        }
+        linkTargets.set(id, target);
+      }
+    }
+    const hyperlinks = new Map<string, string>();
+    for (const m of xml.matchAll(/<hyperlink\b[^>]*>/g)) {
+      const ref = attr(m[0], 'ref');
+      const rid = attr(m[0], 'r:id');
+      const location = attr(m[0], 'location');
+      if (!ref) continue;
+      if (rid) {
+        const target = linkTargets.get(rid);
+        if (!target) throw new ExcelEngineError('external_link', `sheet "${def.name}" hyperlink ${ref} has no target`);
+        hyperlinks.set(ref, target);
+      } else if (location) hyperlinks.set(ref, `#${location}`);
+    }
+
+    const rows = new Map<number, Map<string, ExcelReadCell>>();
+    for (const rm of xml.matchAll(/<row\b([^>]*)>([\s\S]*?)<\/row>|<row\b([^>]*)\/>/g)) {
+      const rn = Number(attr((rm[1] ?? rm[3]) as string, 'r'));
+      if (!Number.isFinite(rn) || rn < 1) throw new ExcelEngineError('invalid_xml', `sheet "${def.name}" holds a row with no number`);
+      if (rn > maxRow) continue;
+      const body = rm[2] ?? '';
+      const cells = new Map<string, ExcelReadCell>();
+      for (const m of body.matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
+        if (--cellBudget < 0) throw new ExcelEngineError('size_or_rows_exceeded', 'the workbook holds more cells than the limit');
+        const a = m[1] as string;
+        const ref = attr(a, 'r');
+        if (!ref) throw new ExcelEngineError('invalid_xml', `sheet "${def.name}" holds a cell with no reference`);
+        const letters = /^([A-Z]+)(\d+)$/.exec(ref);
+        if (!letters || Number(letters[2]) !== rn) throw new ExcelEngineError('invalid_xml', `cell ${ref} sits in the wrong row`);
+        if (colIndex(letters[1] as string) > maxCol) continue;
+        const inner = m[2] ?? '';
+        const type = attr(a, 't');
+        const style = styles[Number(attr(a, 's') ?? '0')];
+        const hasFormula = /<f\b/.test(inner);
+        if (hasFormula && !legacy) {
+          throw new ExcelEngineError('formula_not_allowed', `cell ${def.name}!${ref} holds a formula; cells must hold values only`);
+        }
+        const vRaw = /<v>([\s\S]*?)<\/v>/.exec(inner)?.[1];
+        let value: ExcelReadCell['value'] = null;
+        let runs: ExcelRichRun[] | undefined;
+        let error = false;
+        if (type === 's') {
+          if (vRaw === undefined) throw new ExcelEngineError('invalid_xml', `cell ${ref} has no shared string index`);
+          runs = shared[Number(vRaw)];
+          if (!runs) throw new ExcelEngineError('invalid_xml', `cell ${ref} points at a missing shared string`);
+          value = runs.map((r) => r.text).join('');
+        } else if (type === 'inlineStr') {
+          runs = richRuns(/<is>([\s\S]*?)<\/is>/.exec(inner)?.[1] ?? '');
+          value = runs.map((r) => r.text).join('');
+        } else if (type === 'str') {
+          if (!hasFormula) throw new ExcelEngineError('unknown_element', `cell ${ref} holds a formula-result string with no formula`);
+          value = vRaw !== undefined ? decodeXml(vRaw) : null;
+        } else if (type === 'b') {
+          value = vRaw === '1' || vRaw === 'true';
+        } else if (type === 'e') {
+          error = true;
+          value = vRaw !== undefined ? decodeXml(vRaw) : null;
+        } else if (type === 'd') {
+          const d = vRaw !== undefined ? new Date(decodeXml(vRaw)) : null;
+          value = d && !Number.isNaN(d.getTime()) ? d : null;
+        } else if (type === undefined || type === 'n') {
+          if (vRaw !== undefined && vRaw !== '') {
+            const n = Number(vRaw);
+            if (!Number.isFinite(n)) throw new ExcelEngineError('invalid_xml', `cell ${ref} holds a number that cannot be read`);
+            value = style?.isDate && n > 0 ? serialToDate(n, date1904) : n;
+          }
+        } else {
+          throw new ExcelEngineError('unknown_element', `cell ${ref} holds a value type the engine does not know: ${type}`);
+        }
+        if (typeof value === 'string') {
+          // eslint-disable-next-line no-control-regex
+          value = value.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '');
+          if (!hasFormula && value.trim() === '') value = null;
+        }
+        if (value === null && !hasFormula && !hyperlinks.has(ref)) continue;
+        const cell: ExcelReadCell = { value };
+        if (runs && runs.some((r) => r.font)) cell.richText = runs;
+        if (hasFormula) cell.formula = true;
+        if (error) cell.error = true;
+        if (style?.numFmt && style.numFmt !== 'General') cell.numFmt = style.numFmt;
+        if (style?.locked !== undefined) cell.locked = style.locked;
+        const link = hyperlinks.get(ref);
+        if (link) cell.hyperlink = link;
+        cells.set(letters[1] as string, cell);
+      }
+      if (cells.size) rows.set(rn, cells);
+    }
+
+    const validations: ExcelReadSheet['validations'] = [];
+    for (const m of xml.matchAll(/<dataValidation\b([^>]*)>([\s\S]*?)<\/dataValidation>/g)) {
+      const type = attr(m[1] as string, 'type') ?? 'none';
+      if (!['list', 'whole', 'decimal', 'date', 'time', 'textLength', 'none'].includes(type)) {
+        throw new ExcelEngineError('unknown_element', `sheet "${def.name}" holds a validation the engine does not know: ${type}`);
+      }
+      validations.push({
+        range: attr(m[1] as string, 'sqref') ?? '',
+        type,
+        formula1: decodeXml(/<formula1>([\s\S]*?)<\/formula1>/.exec(m[2] as string)?.[1] ?? '') || undefined,
+        formula2: decodeXml(/<formula2>([\s\S]*?)<\/formula2>/.exec(m[2] as string)?.[1] ?? '') || undefined,
+      });
+    }
+    const pane = /<pane\b([^>]*)\/>/.exec(xml)?.[1];
+    const pageSetup = /<pageSetup\b([^>]*)\/>/.exec(xml)?.[1];
+    sheets.push({
+      name: def.name,
+      state: def.state,
+      rows,
+      merges: [...xml.matchAll(/<mergeCell\b[^>]*ref="([^"]+)"/g)].map((m) => m[1] as string),
+      autoFilter: /<autoFilter\b[^>]*ref="([^"]+)"/.exec(xml)?.[1],
+      rightToLeft: /<sheetView\b[^>]*rightToLeft="(?:1|true)"/.test(xml),
+      freeze: pane && /state="frozen"/.test(pane)
+        ? { x: Number(attr(pane, 'xSplit') ?? '0'), y: Number(attr(pane, 'ySplit') ?? '0') }
+        : undefined,
+      tabColor: /<tabColor\b[^>]*rgb="([0-9A-Fa-f]{8})"/.exec(xml)?.[1],
+      protected: /<sheetProtection\b[^>]*sheet="(?:1|true)"/.test(xml),
+      validations,
+      print: pageSetup
+        ? {
+            orientation: attr(pageSetup, 'orientation'),
+            paperSize: Number(attr(pageSetup, 'paperSize') ?? '') || undefined,
+            fitToWidth: attr(pageSetup, 'fitToWidth') === undefined ? undefined : Number(attr(pageSetup, 'fitToWidth')),
+            fitToHeight: attr(pageSetup, 'fitToHeight') === undefined ? undefined : Number(attr(pageSetup, 'fitToHeight')),
+          }
+        : undefined,
+    });
+  }
+
+  const properties: Record<string, string> = {};
+  const core = part('docProps/core.xml') ?? '';
+  for (const [key, tag] of [['title', 'dc:title'], ['creator', 'dc:creator'], ['lastModifiedBy', 'cp:lastModifiedBy'], ['created', 'dcterms:created'], ['modified', 'dcterms:modified']] as const) {
+    const v = new RegExp(`<${tag}(?:\\s[^>]*)?>([\\s\\S]*?)</${tag}>`).exec(core)?.[1];
+    if (v) properties[key] = decodeXml(v);
+  }
+  const identity: Record<string, string> = {};
+  const custom = part('docProps/custom.xml') ?? '';
+  for (const m of custom.matchAll(/<property\b[^>]*name="([^"]*)"[^>]*>([\s\S]*?)<\/property>/g)) {
+    const v = /<vt:[a-z0-9]+>([\s\S]*?)<\/vt:[a-z0-9]+>/i.exec(m[2] as string)?.[1];
+    if (v !== undefined) identity[decodeXml(m[1] as string)] = decodeXml(v);
+  }
+  const identitySheet = sheets.find((s) => s.state === 'veryHidden' && (s.name === '_identity' || s.name === '_tpl'));
+  if (identitySheet) {
+    for (const cells of identitySheet.rows.values()) {
+      const k = cells.get('A')?.value;
+      const v = cells.get('B')?.value;
+      if (typeof k === 'string' && k && v !== null && v !== undefined && !(k in identity)) {
+        identity[k] = v instanceof Date ? v.toISOString() : String(v);
+      }
+    }
+  }
+
+  return { sheets, sheetNames: sheetDefs.map((s) => s.name), properties, identity, structureProtected };
+}
+
+/** One sheet as plain row arrays of values (dates stay Date objects), for import and report code. */
+export function sheetValues(sheet: ExcelReadSheet): (string | number | boolean | Date | null)[][] {
+  const maxRow = Math.max(0, ...sheet.rows.keys());
+  const out: (string | number | boolean | Date | null)[][] = [];
+  for (let r = 1; r <= maxRow; r++) {
+    const cells = sheet.rows.get(r);
+    const width = cells ? Math.max(0, ...[...cells.keys()].map(colIndex)) : 0;
+    const row: (string | number | boolean | Date | null)[] = [];
+    for (let c = 1; c <= width; c++) row.push(cells?.get(colLetter(c))?.value ?? null);
+    out.push(row);
+  }
+  return out;
+}
