@@ -50,7 +50,7 @@ UPDATE register_fields f SET default_value = '"Active"'::jsonb
  WHERE f.register_key = 'contractors' AND f.code = 'contract_status' AND f.is_active
    AND EXISTS (SELECT 1 FROM list_values v WHERE v.catalogue_code = f.list_catalogue AND v.code = 'Active' AND v.is_active);
 
--- HLC: a new fiber request starts Requested.
+-- Optical fiber: a new fiber request starts Requested.
 UPDATE register_fields f SET default_value = '"Requested"'::jsonb
  WHERE f.register_key = 'hlc' AND f.code = 'fiber_status' AND f.is_active
    AND EXISTS (SELECT 1 FROM list_values v WHERE v.catalogue_code = f.list_catalogue AND v.code = 'Requested' AND v.is_active);

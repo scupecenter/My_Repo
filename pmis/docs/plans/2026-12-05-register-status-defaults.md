@@ -28,7 +28,7 @@ advance) only ever pre-fills rows of that kind.
 | contractors | company_status | Active | a new company is active |
 | contractors | team_status | Active | a new team is active |
 | contractors | contract_status | Active | a new contract is active |
-| hlc | fiber_status | Requested | a new fiber request is requested |
+| optical_fiber | fiber_status | Requested | a new fiber request is requested |
 | rf_design | tssr_status | Pending | a new design's TSSR review is pending |
 | car_dispatcher | vehicle_status | available | a new vehicle is available |
 | car_dispatcher | booking_state | requested | a new booking is requested |
@@ -48,7 +48,7 @@ advance) only ever pre-fills rows of that kind.
   `financial_advances.advance_scope` / `advance_kind` / `payment_method` /
   `expense_kind`. A wrong guess here would pre-fill a fact the holder did not
   choose.
-- Fields that exist only in open PRs, not on main yet: `gecol.gecol_status`
+- Fields that exist only in open PRs, not on main yet: the grid-power register's status field
   (PR #3026), `issues.priority` (PR #3031), `contract_boq.line_status`
   (PR #3038). Setting a default here would silently no-op if this migration
   lands first; the default belongs in (or just after) the PR that creates the
