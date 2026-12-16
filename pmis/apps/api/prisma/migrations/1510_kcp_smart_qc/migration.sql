@@ -10,7 +10,11 @@
 -- task/work-order/acceptance links, decision SLA, sampling rate, acceptance
 -- limits, AI draft, notifications). A required control point is answered
 -- pass/fail and always needs its photo, pass or fail; an optional point may
--- be skipped, and a sampled-out point is recorded skipped. The template
+-- be skipped, and a sampled-out point is recorded skipped. Sampling only
+-- ever leaves out an UNANSWERED point: an answered point is always
+-- inspected (and a failure always creates its follow-up), whatever the
+-- sample rate. The sample bucket is one hash in the rules and here:
+-- h = h*31 + char, bucket = h mod 100, over '<client_id>:<field_key>'. The template
 -- version and the point/quality snapshots are pinned on every row, so a
 -- later template edit never changes a submitted point retroactively. On
 -- submit one field_form_qc_points row per point is written and a failed
@@ -258,12 +262,14 @@ BEGIN
       PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/links/acceptance_record_id', 'required', 'A linked acceptance record is required.')));
     END IF;
     FOR fl IN SELECT x FROM jsonb_array_elements(frm -> 'fields') x WHERE x ? 'qc' LOOP
-      sampled := coalesce((q ->> 'sample_rate_pct')::int, 100) >= 100
+      sampled := jsonb_typeof(p_answers -> (fl ->> 'key')) = 'boolean'
+        OR coalesce((q ->> 'sample_rate_pct')::int, 100) >= 100
         OR (fl -> 'qc' ->> 'severity') = 'critical'
         OR coalesce((fl -> 'qc' ->> 'blocking')::boolean, false)
-        OR (coalesce((q ->> 'sample_rate_pct')::int, 100) > 0
-            AND (abs(hashtext(p_client::text || ':' || (fl ->> 'key'))) % 100)
-                < coalesce((q ->> 'sample_rate_pct')::int, 100));
+        OR (coalesce((q ->> 'sample_rate_pct')::int, 100) > 0 AND (coalesce((SELECT (sum(ascii(substr(p_client::text || ':' || (fl ->> 'key'), i, 1))::numeric
+                * power(31::numeric, char_length(p_client::text || ':' || (fl ->> 'key')) - i)) % 100)::int
+              FROM generate_series(1, char_length(p_client::text || ':' || (fl ->> 'key'))) i), 0)
+            < coalesce((q ->> 'sample_rate_pct')::int, 100)));
       IF NOT sampled THEN CONTINUE; END IF;
       IF jsonb_typeof(p_answers -> (fl ->> 'key')) IS DISTINCT FROM 'boolean' THEN
         IF coalesce((fl -> 'qc' ->> 'optional')::boolean, false) THEN CONTINUE; END IF;
@@ -312,18 +318,36 @@ BEGIN
         SELECT 1 FROM public.task_instances t WHERE t.id = (p_links ->> 'task_id')::uuid AND t.site_id = p_site) THEN
       PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/links/task_id', 'unknown_task', 'The linked task is not on this site.')));
     END IF;
+    IF nullif(p_links ->> 'acceptance_record_id', '') IS NOT NULL AND NOT (CASE
+        WHEN (p_links ->> 'acceptance_record_id') ~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
+        THEN EXISTS (SELECT 1 FROM public.register_records rr
+                     WHERE rr.id = (p_links ->> 'acceptance_record_id')::uuid
+                       AND rr.register_key = 'acceptance_tests' AND rr.site_id = p_site)
+        ELSE false END) THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/links/acceptance_record_id', 'unknown_acceptance_record', 'The linked acceptance record is not an acceptance record of this site.')));
+    END IF;
+    IF nullif(p_links ->> 'rework_of_submission_id', '') IS NOT NULL AND NOT (CASE
+        WHEN (p_links ->> 'rework_of_submission_id') ~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
+        THEN EXISTS (SELECT 1 FROM public.field_form_submissions fs
+                     WHERE fs.id = (p_links ->> 'rework_of_submission_id')::uuid
+                       AND fs.site_id = p_site AND fs.form_code = p_form)
+        ELSE false END) THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/links/rework_of_submission_id', 'unknown_rework_submission', 'The reworked submission is not a submission of this form on this site.')));
+    END IF;
   END IF;
   INSERT INTO public.field_form_submissions (client_id, form_code, site_id, region_id, answers, signature, signer_name, captured_at, submitted_by)
   VALUES (p_client, p_form, p_site, reg, p_answers, p_signature, nullif(btrim(p_signer), ''), p_captured, a)
   RETURNING * INTO r;
   INSERT INTO public.field_form_photos (submission_id, field_key, image) SELECT r.id, key, value #>> '{}' FROM jsonb_each(p_photos);
   FOR fl IN SELECT x FROM jsonb_array_elements(frm -> 'fields') x WHERE x ? 'qc' LOOP
-    sampled := coalesce((q ->> 'sample_rate_pct')::int, 100) >= 100
+    sampled := jsonb_typeof(p_answers -> (fl ->> 'key')) = 'boolean'
+      OR coalesce((q ->> 'sample_rate_pct')::int, 100) >= 100
       OR (fl -> 'qc' ->> 'severity') = 'critical'
       OR coalesce((fl -> 'qc' ->> 'blocking')::boolean, false)
-      OR (coalesce((q ->> 'sample_rate_pct')::int, 100) > 0
-          AND (abs(hashtext(p_client::text || ':' || (fl ->> 'key'))) % 100)
-              < coalesce((q ->> 'sample_rate_pct')::int, 100));
+      OR (coalesce((q ->> 'sample_rate_pct')::int, 100) > 0 AND (coalesce((SELECT (sum(ascii(substr(p_client::text || ':' || (fl ->> 'key'), i, 1))::numeric
+                * power(31::numeric, char_length(p_client::text || ':' || (fl ->> 'key')) - i)) % 100)::int
+              FROM generate_series(1, char_length(p_client::text || ':' || (fl ->> 'key'))) i), 0)
+            < coalesce((q ->> 'sample_rate_pct')::int, 100)));
     meas := CASE WHEN jsonb_typeof(p_answers -> ((fl ->> 'key') || '__measurement')) = 'number'
                  THEN (p_answers ->> ((fl ->> 'key') || '__measurement'))::numeric END;
     cmt := nullif(btrim(coalesce(p_answers ->> ((fl ->> 'key') || '__comment'), '')), '');
@@ -446,13 +470,22 @@ END $$;
 
 CREATE OR REPLACE FUNCTION field_form_qc_state(p_id uuid) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE regs int[]; f public.field_form_submissions%ROWTYPE; frm jsonb;
+DECLARE regs int[]; qregs int[]; aregs int[]; can_note boolean; f public.field_form_submissions%ROWTYPE; frm jsonb;
 BEGIN
   IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   SELECT * INTO f FROM public.field_form_submissions WHERE id = p_id;
   IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
+  -- Readable with the sites view, the Quality view, or the Quality approve
+  -- right in the region (the decider needs no extra sites right); the
+  -- decision note itself only with the Quality view or approve right.
   regs := public.wf_actor_regions('sites', 'view');
-  IF regs IS NOT NULL AND NOT (f.region_id = ANY (regs)) THEN PERFORM public.wf_err('not_found'); END IF;
+  qregs := public.wf_actor_regions('quality', 'view');
+  aregs := public.wf_actor_regions('quality', 'approve');
+  IF NOT ((regs IS NULL OR f.region_id = ANY (regs))
+       OR (qregs IS NULL OR f.region_id = ANY (qregs))
+       OR (aregs IS NULL OR f.region_id = ANY (aregs))) THEN PERFORM public.wf_err('not_found'); END IF;
+  can_note := (qregs IS NULL OR f.region_id = ANY (qregs))
+           OR (aregs IS NULL OR f.region_id = ANY (aregs));
   SELECT x INTO frm FROM jsonb_array_elements(public.field_forms_cfg() -> 'forms') x WHERE x ->> 'code' = f.form_code;
   RETURN jsonb_build_object(
     'id', f.id, 'form_code', f.form_code, 'site_id', f.site_id, 'region_id', f.region_id,
@@ -470,7 +503,7 @@ BEGIN
         'task_id', p.task_id, 'work_order_ref', p.work_order_ref,
         'acceptance_record_id', p.acceptance_record_id,
         'snag_id', p.snag_id, 'ncr_record_id', p.ncr_record_id,
-        'decided_by', p.decided_by, 'decided_at', p.decided_at, 'decision_note', p.decision_note,
+        'decided_by', p.decided_by, 'decided_at', p.decided_at, 'decision_note', CASE WHEN can_note THEN p.decision_note END,
         'submitted_at', p.created_at) ORDER BY p.field_key)
       FROM public.field_form_qc_points p WHERE p.submission_id = p_id), '[]'::jsonb));
 END $$;
@@ -532,22 +565,38 @@ END $$;
 
 CREATE OR REPLACE FUNCTION field_form_qc_report(p_site uuid) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE regs int[]; reg int;
+DECLARE regs int[]; qregs int[]; aregs int[]; reg int;
 BEGIN
   IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   SELECT s.region_id INTO reg FROM public.sites s WHERE s.id = p_site;
   IF reg IS NULL THEN PERFORM public.wf_err('not_found'); END IF;
   regs := public.wf_actor_regions('sites', 'view');
-  IF regs IS NOT NULL AND NOT (reg = ANY (regs)) THEN PERFORM public.wf_err('action_forbidden'); END IF;
-  RETURN jsonb_build_object('sla_days', 3, 'points', coalesce((SELECT jsonb_agg(jsonb_build_object(
+  qregs := public.wf_actor_regions('quality', 'view');
+  aregs := public.wf_actor_regions('quality', 'approve');
+  IF NOT ((regs IS NULL OR reg = ANY (regs))
+       OR (qregs IS NULL OR reg = ANY (qregs))
+       OR (aregs IS NULL OR reg = ANY (aregs))) THEN PERFORM public.wf_err('action_forbidden'); END IF;
+  -- Each point carries the decision SLA pinned in its own quality
+  -- snapshot (decision_sla_days at submit, default 3) and its own delay:
+  -- overdue once a pending point waits past that SLA.
+  RETURN jsonb_build_object('points', coalesce((SELECT jsonb_agg(jsonb_build_object(
       'key', p.field_key, 'kind', p.kind, 'severity', p.severity, 'blocking', p.blocking,
       'result', p.result, 'status', p.status, 'followup', p.followup_action,
       'measurement', p.measurement, 'measurement_unit', p.measurement_unit, 'sampled', p.sampled,
       'snag_id', p.snag_id, 'ncr_record_id', p.ncr_record_id,
       'task_id', p.task_id, 'work_order_ref', p.work_order_ref,
-      'acceptance_record_id', p.acceptance_record_id, 'submitted_at', p.created_at)
+      'acceptance_record_id', p.acceptance_record_id, 'submitted_at', p.created_at,
+      'sla_days', p.sla_days,
+      'overdue', p.status = 'pending' AND p.created_at < now() - make_interval(days => p.sla_days),
+      'overdue_days', CASE WHEN p.status = 'pending'
+        THEN greatest(0, floor(extract(epoch FROM now() - p.created_at) / 86400)::int - p.sla_days)
+        ELSE 0 END)
       ORDER BY p.created_at DESC)
-    FROM (SELECT * FROM public.field_form_qc_points WHERE site_id = p_site ORDER BY created_at DESC LIMIT 500) p), '[]'::jsonb));
+    FROM (SELECT *,
+            CASE WHEN quality_snapshot ->> 'decision_sla_days' ~ '^[0-9]{1,3}$'
+                 THEN least(365, (quality_snapshot ->> 'decision_sla_days')::int) ELSE 3 END AS sla_days
+          FROM public.field_form_qc_points WHERE site_id = p_site
+          ORDER BY created_at DESC LIMIT 500) p), '[]'::jsonb));
 END $$;
 
 -- The visible Dashboard quality card (ops_quality): live KCP/Smart QC

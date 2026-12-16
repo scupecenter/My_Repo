@@ -72,6 +72,14 @@ export function FieldFormsSettings() {
             {f.fields.some((x) => x.qc) && (
               <div className="flex flex-wrap items-center gap-3 text-xs">
                 <span className="font-semibold">{t('ffset.qc_settings')}</span>
+                {(['enabled', 'independent_approver', 'require_task', 'require_work_order', 'require_acceptance', 'ai_draft_enabled', 'notify_on_submit', 'notify_on_decision'] as const).map((key) => (
+                  <label key={key} className="flex items-center gap-1">
+                    <input type="checkbox" data-testid={`ffset-form-${i}-qc-${key}`} disabled={ro}
+                      checked={(f.quality ?? QC_DEFAULT)[key] ?? QC_DEFAULT[key]}
+                      onChange={(e) => setForm(i, { quality: { ...(f.quality ?? QC_DEFAULT), [key]: e.target.checked } })} />
+                    {t(`ffset.qc_${key}`)}
+                  </label>
+                ))}
                 {(['sample_rate_pct', 'min_pass_rate_pct', 'max_critical_failed', 'decision_sla_days'] as const).map((key) => (
                   <label key={key} className="flex items-center gap-1">{t(`ffset.qc_${key}`)}
                     <input className="input w-20" type="number" min={0} max={key === 'decision_sla_days' ? 365 : 100}

@@ -148,16 +148,24 @@ export interface QcLinks {
   rework_of_submission_id?: string | null;
 }
 
-/** Deterministic sampling: the same submission and point always sample
- *  the same way, in the rules and in the database door. Critical and
- *  blocking points are always inspected. */
+/** The one sample bucket, identical in the rules and in the database
+ *  door (migration 1510): h = h*31 + char over `<seed>:<key>`, bucket
+ *  h mod 100. The SQL computes the same polynomial; no hashtext. */
+export function qcSampleBucket(seed: string, key: string): number {
+  let h = 0;
+  const text = `${seed}:${key}`;
+  for (let i = 0; i < text.length; i++) h = (h * 31 + text.charCodeAt(i)) % 100;
+  return h;
+}
+
+/** Deterministic sampling of UNANSWERED points: the same submission and
+ *  point always sample the same way. Critical and blocking points are
+ *  always inspected, and an answered point is always inspected whatever
+ *  the rate (evaluateQc), so a failure is never sampled away. */
 export function qcSampled(seed: string, key: string, ratePct: number, severity: QcSeverity, blocking: boolean): boolean {
   if (ratePct >= 100 || severity === 'critical' || blocking) return true;
   if (ratePct <= 0) return false;
-  let h = 0;
-  const text = `${seed}:${key}`;
-  for (let i = 0; i < text.length; i++) h = (h * 31 + text.charCodeAt(i)) >>> 0;
-  return h % 100 < ratePct;
+  return qcSampleBucket(seed, key) < ratePct;
 }
 
 export function qcLinkErrors(settings: QcFormSettings, links: QcLinks): string[] {
@@ -196,8 +204,11 @@ export function evaluateQc(
   const errors: string[] = [];
   const points: QcPointResult[] = [];
   for (const f of fields.filter(isQcPoint)) {
-    const sampled = qcSampled(seed, f.key, settings.sample_rate_pct, f.qc!.severity, f.qc!.blocking);
     const v = answers[f.key];
+    // An answered point is always inspected: sampling only ever leaves
+    // out an unanswered point, never an answered failure.
+    const sampled = typeof v === 'boolean'
+      || qcSampled(seed, f.key, settings.sample_rate_pct, f.qc!.severity, f.qc!.blocking);
     const rawMeasurement = answers[`${f.key}__measurement`];
     const measurement = typeof rawMeasurement === 'number' && Number.isFinite(rawMeasurement) ? rawMeasurement : null;
     const rawComment = answers[`${f.key}__comment`];
@@ -302,6 +313,8 @@ export interface QcPointState {
   result: 'pass' | 'fail' | 'skipped';
   status: 'pending' | 'approved' | 'rejected' | 'rework' | 'skipped';
   submitted_at?: string | null;
+  /** The decision SLA pinned in this point's quality snapshot. */
+  sla_days?: number | null;
   snag_id?: string | null; ncr_record_id?: string | null;
 }
 
@@ -334,11 +347,13 @@ export function qcOverall(points: QcPointState[], settings: QcFormSettings = QC_
 }
 
 /** Dashboard/report aggregate over point states (live readings only). */
-export function qcReport(points: QcPointState[], todayIso: string, slaDays: number) {
+export function qcReport(points: QcPointState[], todayIso: string, slaDays = 3) {
   const by = (fn: (p: QcPointState) => boolean) => points.filter(fn).length;
   const today = Date.parse(`${todayIso.slice(0, 10)}T00:00:00Z`);
+  // Delay is per point, against the SLA pinned in its quality snapshot;
+  // the argument is only the fallback for a point without one.
   const overdue = points.filter((p) => p.status === 'pending' && p.submitted_at
-    && today - Date.parse(p.submitted_at) > slaDays * 86400000).length;
+    && today - Date.parse(p.submitted_at) > (p.sla_days ?? slaDays) * 86400000).length;
   return {
     total: points.length,
     kcp: by((p) => p.kind === 'kcp'), smart_qc: by((p) => p.kind === 'smart_qc'),
@@ -347,7 +362,7 @@ export function qcReport(points: QcPointState[], todayIso: string, slaDays: numb
     approved: by((p) => p.status === 'approved'), rejected: by((p) => p.status === 'rejected'),
     rework: by((p) => p.status === 'rework'), skipped: by((p) => p.status === 'skipped'),
     critical_failed: by((p) => p.severity === 'critical' && p.result === 'fail'),
-    blocking_open: by((p) => p.blocking && p.status !== 'approved'),
+    blocking_open: by((p) => p.blocking && p.status !== 'approved' && p.status !== 'skipped' && p.result !== 'skipped'),
     overdue_pending: overdue,
     snags_created: by((p) => !!p.snag_id), ncrs_created: by((p) => !!p.ncr_record_id),
     pass_rate: by((p) => p.result !== 'skipped')

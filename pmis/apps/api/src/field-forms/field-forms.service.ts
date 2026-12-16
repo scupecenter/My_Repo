@@ -175,9 +175,9 @@ export class FieldFormsService {
     const hasQc = form.fields.some(isQcPoint);
     if (hasQc) {
       if (!qcSettings.enabled) errs.push({ path: '/form_code', code: 'qc_disabled', message: 'Quality control points are disabled for this form.' });
-      // Sampling is decided by the database door on submit (one authority);
-      // validation here checks every answered point.
-      const ev = evaluateQc(form.fields, b.answers, Object.keys(photos), { ...qcSettings, sample_rate_pct: 100 }, b.client_id);
+      // Same sampling as the database door (one bucket hash); an answered
+      // point is always inspected, so a failure is never sampled away.
+      const ev = evaluateQc(form.fields, b.answers, Object.keys(photos), qcSettings, b.client_id);
       for (const e of ev.errors) errs.push({ path: '/answers', code: e, message: e });
       for (const e of qcLinkErrors(qcSettings, b.links ?? {})) errs.push({ path: '/links', code: e, message: e });
     }
@@ -233,9 +233,10 @@ export class FieldFormsService {
   /** ISDP-05: live dashboard/report aggregate for a site's control points. */
   async qcReport(siteId: string): Promise<Record<string, unknown>> {
     if (!uuid.safeParse(siteId).success) throw problems.validation([{ path: '/site_id', code: 'invalid', message: 'A site id.' }]);
-    const rows = await this.one<{ points: Parameters<typeof qcReport>[0]; sla_days: number }>(
+    const rows = await this.one<{ points: Parameters<typeof qcReport>[0] }>(
       Prisma.sql`SELECT field_form_qc_report(${siteId}::uuid) AS r`);
-    return { site_id: siteId, ...qcReport(rows.points ?? [], new Date().toISOString(), rows.sla_days ?? 3), points: rows.points ?? [] };
+    // Each point carries its own pinned sla_days; qcReport delays per point.
+    return { site_id: siteId, ...qcReport(rows.points ?? [], new Date().toISOString()), points: rows.points ?? [] };
   }
 
   /** ISDP-05: AI/Ask draft summary only; never a decision. */

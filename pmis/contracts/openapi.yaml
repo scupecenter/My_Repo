@@ -57725,7 +57725,7 @@ paths:
       tags: [sites]
       operationId: getFieldFormQcReport
       summary: Live KCP/Smart QC aggregate for a site (ISDP-05, 0.15.1510)
-      description: Needs the view right on `sites` in the region of the site.
+      description: Needs the view right on `sites`, or the Quality view or approve right, in the region of the site. Each point carries `sla_days` from its pinned quality snapshot with its own `overdue`/`overdue_days`.
       x-db-path: field_form_qc_report
       parameters:
       - name: site_id
@@ -90018,7 +90018,7 @@ components:
               ncr_record_id: { type: [string, 'null'], format: uuid }
               decided_by: { type: [string, 'null'], format: uuid }
               decided_at: { type: [string, 'null'], format: date-time }
-              decision_note: { type: [string, 'null'] }
+              decision_note: { type: [string, 'null'], description: 'Only for a reader with the Quality view or approve right in the region; null otherwise.' }
               submitted_at: { type: string, format: date-time }
         overall:
           type: object

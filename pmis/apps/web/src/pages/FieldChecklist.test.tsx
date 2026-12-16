@@ -41,6 +41,17 @@ describe('formProblems for KCP/Smart QC points (ISDP-05)', () => {
     expect(formProblems(QC, { anchor: false, anchor__comment: 'Loose' }, null, '', { anchor: JPG })).toEqual([]);
     expect(formProblems(QC, { anchor: true }, null, '', { anchor: JPG })).toEqual([]);
   });
+
+  it('required quality links must be given as valid ids before queueing', () => {
+    const linked = { ...QC, quality: { enabled: true, independent_approver: true, require_task: true, require_work_order: true, require_acceptance: true, decision_sla_days: 3, ai_draft_enabled: false, notify_on_submit: true, notify_on_decision: true } };
+    const answers = { anchor: true };
+    expect(formProblems(linked as never, answers, null, '', { anchor: JPG }, {}))
+      .toEqual(['links:task_id', 'links:work_order_ref', 'links:acceptance_record_id']);
+    expect(formProblems(linked as never, answers, null, '', { anchor: JPG },
+      { task_id: 'not-an-id', work_order_ref: 'WO-1', acceptance_record_id: SITE })).toEqual(['links:task_id']);
+    expect(formProblems(linked as never, answers, null, '', { anchor: JPG },
+      { task_id: SITE, work_order_ref: 'WO-1', acceptance_record_id: SITE, rework_of_submission_id: SITE })).toEqual([]);
+  });
 });
 
 describe('Checklist forms on the API', () => {

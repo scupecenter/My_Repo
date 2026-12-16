@@ -163,3 +163,41 @@ describe('KCP/Smart QC completion: optional, measurement, sampling, rework', () 
     })).toEqual([]);
   });
 });
+
+describe('KCP/Smart QC audit fixes: sampling, SLA, blocking', () => {
+  const fields = [
+    { key: 'paint', type: 'check', required: true, photo: 'required' as const,
+      qc: { kind: 'smart_qc' as const, severity: 'minor' as const, on_fail: 'snag' as const, blocking: false, comment_required_on_fail: false, snag_type_code: 'PAINT_CW', snag_scope: 'CW' as const } },
+  ];
+
+  it('an answered failure is never sampled away, even at a 0% sample rate', () => {
+    const settings = { ...qcFormSettings(undefined), sample_rate_pct: 0 };
+    const { errors, evaluation } = evaluateQc(fields, { paint: false }, ['paint'], settings, 'seed-1');
+    expect(errors).toEqual([]);
+    expect(evaluation?.points[0]).toMatchObject({ result: 'fail', status: 'pending', sampled: true, followup: 'snag' });
+    expect(evaluation?.followups).toEqual([{ key: 'paint', action: 'snag' }]);
+    // Sampling still leaves out an unanswered optional point.
+    const optional = [{ ...fields[0]!, required: false, qc: { ...fields[0]!.qc, optional: true } }];
+    expect(evaluateQc(optional, {}, [], settings, 'seed-1').evaluation?.points[0]?.result).toBe('skipped');
+  });
+
+  it('the sample bucket is the one hash shared with the database door', async () => {
+    const { qcSampleBucket } = await import('../src/field-forms/kcp-smart-qc.rules');
+    // h = h*31 + char over '<seed>:<key>', bucket = h mod 100 (SQL computes
+    // the same polynomial in migration 1510; no hashtext).
+    expect(qcSampleBucket('seed-1', 'paint')).toBe(69);
+    expect(qcSampled('seed-1', 'paint', 70, 'minor', false)).toBe(true);
+    expect(qcSampled('seed-1', 'paint', 69, 'minor', false)).toBe(false);
+  });
+
+  it('report delay is per point against its pinned SLA, and skipped blocking points do not block', () => {
+    const points = [
+      { key: 'a', kind: 'kcp' as const, severity: 'major' as const, blocking: true, result: 'pass' as const, status: 'pending' as const, submitted_at: '2026-12-10T00:00:00Z', sla_days: 7 },
+      { key: 'b', kind: 'kcp' as const, severity: 'major' as const, blocking: true, result: 'pass' as const, status: 'pending' as const, submitted_at: '2026-12-10T00:00:00Z', sla_days: 2 },
+      { key: 'c', kind: 'smart_qc' as const, severity: 'minor' as const, blocking: true, result: 'skipped' as const, status: 'skipped' as const, submitted_at: '2026-12-01T00:00:00Z', sla_days: 1 },
+    ];
+    const r = qcReport(points, '2026-12-15', 3);
+    expect(r.overdue_pending).toBe(1);
+    expect(r.blocking_open).toBe(2);
+  });
+});

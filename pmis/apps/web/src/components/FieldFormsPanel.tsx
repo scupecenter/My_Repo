@@ -8,10 +8,12 @@ import type { FieldFormKind } from '@/api/types';
 import { SignaturePad } from '@/components/SignaturePad';
 import { shrinkPhoto } from '@/lib/photoShrink';
 
-export type FormDraft = { formCode: string; formLabel: string; answers: Record<string, unknown>; signature: string | null; signerName: string | null; photos?: Record<string, string> };
+export type FormLinks = { task_id?: string | null; work_order_ref?: string | null; acceptance_record_id?: string | null; rework_of_submission_id?: string | null };
+export type FormDraft = { formCode: string; formLabel: string; answers: Record<string, unknown>; signature: string | null; signerName: string | null; photos?: Record<string, string>; links?: FormLinks };
+const UUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 
 /** Required fields filled, a number is a number, a choice is one of the options; the kind's signature needs the drawing and the name. Same rules as the server (checkAnswers). */
-export function formProblems(form: FieldFormKind, answers: Record<string, unknown>, signature: string | null, signer: string, photos: Record<string, string> = {}): string[] {
+export function formProblems(form: FieldFormKind, answers: Record<string, unknown>, signature: string | null, signer: string, photos: Record<string, string> = {}, links: FormLinks = {}): string[] {
   const out: string[] = [];
   for (const f of form.fields) {
     const v = answers[f.key];
@@ -44,6 +46,17 @@ export function formProblems(form: FieldFormKind, answers: Record<string, unknow
     else if (!empty && f.type === 'choice' && (typeof v !== 'string' || !f.options.includes(v))) out.push(f.key);
   }
   if (form.signature && (!signature || !signer.trim())) out.push('signature');
+  // KCP/Smart QC links: required by the form quality settings, and a
+  // given id must be an id (the server re-checks site and form).
+  if (form.fields.some((f) => f.qc)) {
+    const q = form.quality;
+    if (q?.require_task && !links.task_id) out.push('links:task_id');
+    if (q?.require_work_order && !(links.work_order_ref ?? '').trim()) out.push('links:work_order_ref');
+    if (q?.require_acceptance && !links.acceptance_record_id) out.push('links:acceptance_record_id');
+    for (const k of ['task_id', 'acceptance_record_id', 'rework_of_submission_id'] as const) {
+      if (links[k] && !UUID.test(links[k]!)) out.push(`links:${k}`);
+    }
+  }
   return out;
 }
 
@@ -63,18 +76,20 @@ export function FieldFormsPanel({ siteId, online, onQueue }: { siteId: string | 
   const [tried, setTried] = useState(false);
   const [padKey, setPadKey] = useState(0);
   const [photos, setPhotos] = useState<Record<string, string>>({});
+  const [links, setLinks] = useState<FormLinks>({});
   const [photoErr, setPhotoErr] = useState<string | null>(null);
   const ar = i18n.language === 'ar';
   const form = enabled.find((f) => f.code === code) ?? null;
-  const bad = form ? formProblems(form, answers, sig, signer, photos) : [];
+  const bad = form ? formProblems(form, answers, sig, signer, photos, links) : [];
   const name = (f: { name_en: string; name_ar: string }) => (ar && f.name_ar) || f.name_en;
   const submit = async () => {
     if (!form) return;
     setTried(true);
     if (bad.length) return;
     const ok = await onQueue({ formCode: form.code, formLabel: name(form), answers, signature: form.signature ? sig : null, signerName: form.signature ? signer.trim() : null,
-      photos: Object.fromEntries(Object.entries(photos).filter(([k]) => answers[k] === true || form.fields.some((f) => f.key === k && f.qc))) });
-    if (ok) { setPhotos({}); setAnswers({}); setSig(null); setSigner(''); setTried(false); setPadKey((k) => k + 1); }
+      photos: Object.fromEntries(Object.entries(photos).filter(([k]) => answers[k] === true || form.fields.some((f) => f.key === k && f.qc))),
+      links: { task_id: links.task_id?.trim() || null, work_order_ref: links.work_order_ref?.trim() || null, acceptance_record_id: links.acceptance_record_id?.trim() || null, rework_of_submission_id: links.rework_of_submission_id?.trim() || null } });
+    if (ok) { setPhotos({}); setAnswers({}); setLinks({}); setSig(null); setSigner(''); setTried(false); setPadKey((k) => k + 1); }
   };
   return (
     <section className="card space-y-3 p-4" data-testid="field-forms">
@@ -83,7 +98,7 @@ export function FieldFormsPanel({ siteId, online, onQueue }: { siteId: string | 
       {siteId && kinds.data && enabled.length === 0 && <p className="text-sm text-mute" data-testid="field-forms-none">{t('field.forms_none')}</p>}
       {siteId && enabled.length > 0 && (
         <>
-          <select className="input" aria-label={t('field.forms_pick')} data-testid="field-form-kind" value={code} onChange={(e) => { setCode(e.target.value); setPhotos({}); setPhotoErr(null); setAnswers({}); setSig(null); setSigner(''); setTried(false); setPadKey((k) => k + 1); }}>
+          <select className="input" aria-label={t('field.forms_pick')} data-testid="field-form-kind" value={code} onChange={(e) => { setCode(e.target.value); setPhotos({}); setPhotoErr(null); setAnswers({}); setLinks({}); setSig(null); setSigner(''); setTried(false); setPadKey((k) => k + 1); }}>
             <option value="">{t('field.forms_pick')}</option>
             {enabled.map((f) => <option key={f.code} value={f.code}>{name(f)}</option>)}
           </select>
@@ -152,6 +167,19 @@ export function FieldFormsPanel({ siteId, online, onQueue }: { siteId: string | 
                   </div>
                 );
               })}
+              {form.fields.some((f) => f.qc) && (
+                <div className="grid gap-2 sm:grid-cols-2" data-testid="field-form-links">
+                  {([['task_id', form.quality?.require_task], ['work_order_ref', form.quality?.require_work_order], ['acceptance_record_id', form.quality?.require_acceptance], ['rework_of_submission_id', false]] as const).map(([key, required]) => (
+                    <div key={key}>
+                      <label className="block text-xs font-semibold text-mute" htmlFor={`ff-link-${key}`}>{t(`field.qc_link_${key}`)}{required ? ' *' : ''}</label>
+                      <input id={`ff-link-${key}`} data-testid={`ff-link-${key}`} className="input mt-1 w-full" dir="ltr" maxLength={key === 'work_order_ref' ? 80 : 36}
+                        aria-invalid={(tried && bad.includes(`links:${key}`)) || undefined}
+                        value={links[key] ?? ''} onChange={(e) => setLinks({ ...links, [key]: e.target.value })} />
+                      {tried && bad.includes(`links:${key}`) && <p role="alert" className="mt-1 text-xs text-danger" data-testid={`ffe-link-${key}`}>{t('field.qc_link_required')}</p>}
+                    </div>
+                  ))}
+                </div>
+              )}
               {form.signature && (
                 <div className="space-y-2" data-testid="field-form-signature">
                   <label className="block text-xs font-semibold text-mute" htmlFor="ff-signer">{t('field.forms_signer')} *</label>

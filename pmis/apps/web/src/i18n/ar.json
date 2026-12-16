@@ -667,7 +667,12 @@
     "check_photo_required": "هذا البند يحتاج إلى صورة.",
     "qc_point": "نقطة تحكم",
     "qc_comment": "تعليق",
-    "qc_pass": "ناجح"
+    "qc_pass": "ناجح",
+    "qc_link_task_id": "معرف المهمة المرتبطة",
+    "qc_link_work_order_ref": "أمر العمل",
+    "qc_link_acceptance_record_id": "معرف سجل القبول",
+    "qc_link_rework_of_submission_id": "معرف الإرسال المعاد عمله",
+    "qc_link_required": "هذا الرابط مطلوب ويجب أن يكون معرفًا صحيحًا."
   },
   "fps": {
     "show_distance": "إظهار المسافة إلى كل موقع وعرض زر الأقرب أولًا",
@@ -1025,6 +1030,14 @@
     "qc_min_pass_rate_pct": "أدنى نسبة نجاح %",
     "qc_max_critical_failed": "أقصى فشل حرج",
     "qc_decision_sla_days": "أيام القرار",
+    "qc_enabled": "تفعيل نقاط الجودة",
+    "qc_independent_approver": "معتمد مستقل",
+    "qc_require_task": "اشتراط مهمة مرتبطة",
+    "qc_require_work_order": "اشتراط أمر عمل",
+    "qc_require_acceptance": "اشتراط سجل قبول",
+    "qc_ai_draft_enabled": "مسودة AI",
+    "qc_notify_on_submit": "إشعار عند الإرسال",
+    "qc_notify_on_decision": "إشعار عند القرار",
     "title": "نماذج الميدان",
     "note": "النماذج التي يملؤها فريق الموقع في وضع الميدان، مع اتصال أو بدونه. لكل نوع حقوله، ويمكن أن يطلب توقيعاً يُرسم على الشاشة. يُحفظ النموذج المملوء على الجهاز ويُرسل لاحقاً ولا يُعدَّل بعد ذلك.",
     "code": "رمز النموذج",

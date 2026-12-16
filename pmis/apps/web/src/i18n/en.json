@@ -659,7 +659,12 @@
     "check_photo_required": "This item needs a photo.",
     "qc_point": "Control point",
     "qc_comment": "Comment",
-    "qc_pass": "Pass"
+    "qc_pass": "Pass",
+    "qc_link_task_id": "Linked task id",
+    "qc_link_work_order_ref": "Work order",
+    "qc_link_acceptance_record_id": "Acceptance record id",
+    "qc_link_rework_of_submission_id": "Reworked submission id",
+    "qc_link_required": "This link is required and must be a valid id."
   },
   "fps": {
     "show_distance": "Show the distance to each site and offer Nearest first",
@@ -1017,6 +1022,14 @@
     "qc_min_pass_rate_pct": "Min pass %",
     "qc_max_critical_failed": "Max critical failed",
     "qc_decision_sla_days": "Decision days",
+    "qc_enabled": "Quality points enabled",
+    "qc_independent_approver": "Independent approver",
+    "qc_require_task": "Require linked task",
+    "qc_require_work_order": "Require work order",
+    "qc_require_acceptance": "Require acceptance record",
+    "qc_ai_draft_enabled": "AI draft",
+    "qc_notify_on_submit": "Notify on submit",
+    "qc_notify_on_decision": "Notify on decision",
     "title": "Field forms",
     "note": "The forms a site team fills in Field mode, with or without a connection. Each kind has its own fields and can ask for a signature drawn on the screen. A filled form is saved on the device and sent later; it is never changed afterwards.",
     "code": "Form code",
