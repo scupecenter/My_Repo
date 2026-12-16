@@ -18,8 +18,8 @@ import { createHash } from 'node:crypto';
  * template text>`. Argument values are never read, hashed or stored.
  */
 
-export type PerfBudgetMode = 'warn' | 'enforce';
-export type PerfAlertChannel = 'in_app' | 'email' | 'sms' | 'whatsapp';
+type PerfBudgetMode = 'warn' | 'enforce';
+type PerfAlertChannel = 'in_app' | 'email' | 'sms' | 'whatsapp';
 export type PerfViolationKind = 'nplus1' | 'budget_count' | 'budget_db' | 'budget_total';
 
 export interface ApiPerfSettings {
@@ -304,7 +304,7 @@ export function runWithPerf<T>(perf: RequestPerf, fn: () => T): T {
   return als.run(perf, fn);
 }
 
-export function currentPerf(): RequestPerf | undefined {
+function currentPerf(): RequestPerf | undefined {
   return als.getStore();
 }
 

@@ -17,19 +17,10 @@
  * proposal + diff + draft only; no write outside the system in the
  * first release. No completion claim.
  */
+import { makeRuleGuards } from './rules-helpers';
 
-function fail(message: string): never {
-  throw new Error(`plc wbs/sequence: ${message}`);
-}
-function req(value: string | null | undefined, label: string): string {
-  if (!value || !value.trim()) fail(`${label} is required`);
-  return value;
-}
-function iso(value: string, label: string): number {
-  const t = Date.parse(value);
-  if (Number.isNaN(t)) fail(`${label} must be an ISO instant`);
-  return t;
-}
+
+const { fail, req, iso } = makeRuleGuards('plc wbs/sequence');
 
 /* PLC-029: a WBS package is fully defined. */
 export interface PlcWbsPackage {
@@ -101,7 +92,7 @@ export function assertPlcWbsBaselineChange(input: {
  * package is refused, and an explicit override that disagrees with
  * the origin stops the save naming both values — context is never
  * moved silently and no second task editor is created. */
-export type PlcTaskOriginKind =
+type PlcTaskOriginKind =
   | 'stage' | 'wbs_package' | 'template' | 'milestone' | 'gate_condition';
 export interface PlcTaskOrigin {
   kind: PlcTaskOriginKind;
@@ -204,7 +195,7 @@ export function reopenPlcTask(input: {
 }
 
 /* PLC-034: Sequence link types, lag/lead, calendar, timezone, stage. */
-export type PlcSequenceLinkType = 'FS' | 'SS' | 'FF' | 'SF';
+type PlcSequenceLinkType = 'FS' | 'SS' | 'FF' | 'SF';
 export interface PlcSequenceNode {
   id: string; stageCode: string; durationDays: number; ownerId: string;
 }
@@ -301,21 +292,6 @@ export function assertPlcSequencePublishable(
   if (report.ownerlessTransitions.length) fail(`ownerless Sequence transitions before approval/publishing: ${report.ownerlessTransitions.join(', ')} (PLC-035)`);
 }
 
-/* PLC-036: Baseline/Forecast/Actual separate; critical path + float. */
-export interface PlcScheduleDates {
-  baselineStart: string; baselineFinish: string;
-  forecastStart: string; forecastFinish: string;
-  actualStart: string | null; actualFinish: string | null;
-  baselineEditedSilently: boolean;
-}
-export function assertPlcScheduleDates(d: PlcScheduleDates): PlcScheduleDates {
-  iso(d.baselineStart, 'baseline start'); iso(d.baselineFinish, 'baseline finish');
-  iso(d.forecastStart, 'forecast start'); iso(d.forecastFinish, 'forecast finish');
-  if (d.actualStart) iso(d.actualStart, 'actual start');
-  if (d.actualFinish) iso(d.actualFinish, 'actual finish');
-  if (d.baselineEditedSilently) fail('Baseline is never edited silently; Forecast and Actual never overwrite it (PLC-036)');
-  return d;
-}
 export interface PlcCriticalPathEntry {
   id: string; earliestStart: number; earliestFinish: number;
   latestStart: number; latestFinish: number; totalFloat: number;
@@ -463,10 +439,10 @@ export function assertPlcWorkflowTransitionAllowed(input: {
   }
   if (!t.withinLimits) fail('workflow transition stays within its limits (PLC-039)');
   if (t.kind === 'loop') {
-    if (!t.maxIterations || t.maxIterations < 1) {
+    const maxIterations = t.maxIterations;
+    if (!maxIterations || maxIterations < 1) {
       fail('a workflow loop is bounded; the Sequence no-cycle rule is never generalised onto Workflow (PLC-039)');
-    }
-    if (input.iteration > t.maxIterations) fail('workflow loop iteration bound reached (PLC-039)');
+    } else if (input.iteration > maxIterations) fail('workflow loop iteration bound reached (PLC-039)');
   }
 }
 
@@ -478,7 +454,7 @@ export interface PlcWorkflowGraph {
   endStates: string[];
   transitions: { fromState: string; toState: string; ownerRole: string | null }[];
 }
-export function validatePlcWorkflowGraph(graph: PlcWorkflowGraph): {
+function validatePlcWorkflowGraph(graph: PlcWorkflowGraph): {
   unreachable: string[]; ownerlessTransitions: string[]; loopsWithoutExit: string[];
 } {
   const reachable = new Set<string>([graph.startState]);
@@ -512,7 +488,7 @@ export function assertPlcWorkflowPublishable(graph: PlcWorkflowGraph): void {
   if (report.ownerlessTransitions.length) fail(`ownerless workflow transitions before publishing: ${report.ownerlessTransitions.join(', ')} (PLC-040)`);
   if (report.loopsWithoutExit.length) fail(`workflow states with no exit before publishing: ${report.loopsWithoutExit.join(', ')} (PLC-040)`);
 }
-export const PLC_WORKFLOW_AUTOMATION_ALLOWLIST = [
+const PLC_WORKFLOW_AUTOMATION_ALLOWLIST = [
   'create_follow_up_task', 'send_notification', 'record_audit', 'set_field_from_rule',
 ] as const;
 export function assertPlcWorkflowAutomation(input: {

@@ -69,7 +69,7 @@ export function IntakeReview() {
         <label className="text-sm">{t('tmap.review_names')}
           <textarea className="input mt-1 w-full" rows={3} data-testid="intake-names" value={names} onChange={(e) => setNames(e.target.value)} />
         </label>
-        <button className="btn btn-primary self-end px-3 py-1 text-sm" data-testid="intake-stage" disabled={stage.isPending || !names.trim()}>{t('tmap.review_stage')}</button>
+        <button type="submit" className="btn btn-primary self-end px-3 py-1 text-sm" data-testid="intake-stage" disabled={stage.isPending || !names.trim()}>{t('tmap.review_stage')}</button>
       </form>
       <div role="tablist" className="flex flex-wrap items-center gap-1">
         {STATUSES.map((s) => (

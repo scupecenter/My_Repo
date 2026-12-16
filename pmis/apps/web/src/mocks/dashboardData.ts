@@ -28,7 +28,7 @@ const STREAMS = [
   { code: 'DISMANTLE', name_en: 'Dismantle', name_ar: 'الفك', sort_order: 99 },
 ];
 // D186: the weekly snapshots are on Thursday (2026-10-29, 2026-10-22); 2026-10-22 was rebuilt by the catch-up (Q186: its gates are historically unavailable)
-export const MOCK_SNAPSHOT_DATES = ['2026-10-31', '2026-10-29', '2026-10-22'];
+const MOCK_SNAPSHOT_DATES = ['2026-10-31', '2026-10-29', '2026-10-22'];
 const SNAPSHOT_KINDS: Record<string, 'weekly' | 'month_end'> = { '2026-10-31': 'month_end', '2026-10-29': 'weekly', '2026-10-22': 'weekly' };
 const REBUILT = new Set(['2026-10-22']);
 const VIEWS = [{ code: 'CW', name_en: 'Civil Works', name_ar: 'الأعمال المدنية', ms: ['MS2', 'MS3', 'MS4'] }, { code: 'TE', name_en: 'Installation (TE)', name_ar: 'التركيبات', ms: ['MS5', 'MS6', 'MS7', 'MS8', 'MS9'] },

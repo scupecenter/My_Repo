@@ -4,10 +4,9 @@ import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import { MODULES } from '../permissions/catalogue';
 import { customModuleDefs } from '../permissions/custom-modules';
-import { parseIfMatch } from '../common/etag';
-import { ProblemException, problems } from '../common/problem';
-import { parse } from '../common/zod';
+import { problems } from '../common/problem';
 import { DbService } from '../db/db.service';
+import { RuleSaveService } from '../platform/rule-save.service';
 
 /**
  * Item 13 of the improvement research of 2026-11-27 (migration 0342, contract 0.15.242): the generic if/then alert rules, NOTIFICATIONS ONLY.
@@ -95,11 +94,14 @@ const TEMPLATES = [
 ] as const;
 
 @Injectable()
-export class AlertRulesService {
-  constructor(private readonly db: DbService, private readonly access: AccessService) {}
-
-  private async requireAdmin(): Promise<void> {
-    if (!(await this.access.isSystemAdmin())) throw new ProblemException(403, 'action_forbidden', { detail: 'Only a System Admin manages the alert rules.' });
+export class AlertRulesService extends RuleSaveService<typeof bodySchema> {
+  constructor(db: DbService, access: AccessService) {
+    super(db, access, {
+      schema: bodySchema,
+      adminDetail: 'Only a System Admin manages the alert rules.',
+      saveSql: (rule, r, id, version) => Prisma.sql`
+        SELECT admin_alert_rule_save(${JSON.stringify(rule)}::jsonb, ${r}::text, ${id}::uuid, ${version}::int) AS j`,
+    });
   }
 
   /** GET /settings/alert-rules: the rules plus the closed catalogues the form offers (kinds, audiences, registers, modules). */
@@ -186,25 +188,5 @@ export class AlertRulesService {
     return { links: (await this.db.tx.$queryRaw<{ j: unknown[] }[]>(Prisma.sql`SELECT register_link_orphans_json(20) AS j`))[0]!.j };
   }
 
-  /** POST /settings/alert-rules: create a rule. */
-  async create(raw: unknown): Promise<{ id: string; version: number }> {
-    await this.requireAdmin();
-    const b = parse(bodySchema, raw);
-    const { reason: r, ...rule } = b;
-    const out = await this.db.tx.$queryRaw<{ j: { id: string; version: number } }[]>(Prisma.sql`
-      SELECT admin_alert_rule_save(${JSON.stringify(rule)}::jsonb, ${r}::text, NULL::uuid, NULL::int) AS j`);
-    return out[0]!.j;
-  }
-
-  /** PUT /settings/alert-rules/{id} (If-Match): update a rule. */
-  async update(id: string, ifMatch: string | undefined, raw: unknown): Promise<{ id: string; version: number }> {
-    await this.requireAdmin();
-    if (!/^[0-9a-f-]{36}$/i.test(id)) throw problems.validation([{ path: '/id', code: 'invalid', message: 'The rule id.' }]);
-    const version = parseIfMatch(ifMatch);
-    const b = parse(bodySchema, raw);
-    const { reason: r, ...rule } = b;
-    const out = await this.db.tx.$queryRaw<{ j: { id: string; version: number } }[]>(Prisma.sql`
-      SELECT admin_alert_rule_save(${JSON.stringify(rule)}::jsonb, ${r}::text, ${id}::uuid, ${version}::int) AS j`);
-    return out[0]!.j;
-  }
+  /** POST /settings/alert-rules: create a rule. PUT /settings/alert-rules/{id} (If-Match): update a rule. Both in RuleSaveService. */
 }

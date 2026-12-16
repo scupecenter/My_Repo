@@ -6,7 +6,7 @@ import type { AuthContext } from "../auth/auth.types";
 import { parseIfMatch } from "../common/etag";
 import { ProblemException } from "../common/problem";
 import { parse } from "../common/zod";
-import { DbService } from "../db/db.service";
+import { DbDoorService } from "../platform/db-door";
 import { forecastExposure, portfolioHealth, resolveTowerConfig, towerSummary, type TowerConfig, type TowerException } from "./pmo-predictive.rules";
 interface PredictiveSettings { enabled?: boolean; forecast_weeks: number; warn_slope_pct?: number; critical_slope_pct?: number;
   health_weights: { spi: number; risk_exposure: number; overdue_responses: number; exceptions: number; freshness: number };
@@ -28,9 +28,9 @@ const actionBody = z.object({ reason, note: z.string().trim().max(2000).optional
 /** Predictive warning + health + control tower (11721), off by default. */
 @Injectable()
 export class PmoPredictiveService {
-  constructor(private readonly db: DbService, private readonly access: AccessService) {}
-  private async one<T>(sql: Prisma.Sql): Promise<T> { const r = await this.db.tx.$queryRaw<{ j: T }[]>(sql); return r[0]!.j; }
-  private async settingsRaw() { return this.one<{ settings: PredictiveSettings; version: number }>(Prisma.sql`SELECT pmo_predictive_settings_json() AS j`); }
+  constructor(private readonly door: DbDoorService, private readonly access: AccessService) {}
+  private async one<T>(sql: Prisma.Sql): Promise<T> { return this.door.rawDoorResult<T>(sql); }
+  private async settingsRaw() { return this.one<{ settings: PredictiveSettings; version: number }>(Prisma.sql`SELECT pmo_predictive_settings_json() AS result`); }
   /** Settings read is an admin.settings view, not a dashboard read; the
    * predictive board and the tower below keep their dashboard permission
    * and never return the stored settings themselves. */
@@ -38,7 +38,7 @@ export class PmoPredictiveService {
   async putSettings(_auth: AuthContext, ifMatch: string | undefined, raw: unknown) {
     await this.access.requireAdmin("admin.settings", "edit");
     const version = parseIfMatch(ifMatch); const { reason: r, ...cfg } = parse(settingsBody, raw);
-    return this.one(Prisma.sql`SELECT admin_save_pmo_predictive_settings(${JSON.stringify(cfg)}::jsonb, ${r}::text, ${version}::int) AS j`);
+    return this.one(Prisma.sql`SELECT admin_save_pmo_predictive_settings(${JSON.stringify(cfg)}::jsonb, ${r}::text, ${version}::int) AS result`);
   }
   private async requireEnabled() { const s = await this.settingsRaw();
     if (!s.settings.enabled) throw new ProblemException(404, "not_found", { detail: "Predictive warning and control tower are off." });
@@ -52,7 +52,7 @@ export class PmoPredictiveService {
     const regions = await this.access.regions("risks", "view");
     const inScope = regions === null || regions.length > 0;
     const trend: unknown = !inScope ? [] : await this.one<unknown>(
-      Prisma.sql`SELECT pmo_risk_exposure_trend(NULL, NULL, ${regions}, ${cfg.forecast_weeks * 3}::int) AS j`).catch(() => []);
+      Prisma.sql`SELECT pmo_risk_exposure_trend(NULL, NULL, ${regions}, ${cfg.forecast_weeks * 3}::int) AS result`).catch(() => []);
     const trendObj = (trend ?? {}) as { items?: unknown; weeks?: unknown };
     const rawRows: unknown = Array.isArray(trend) ? trend : trendObj.items ?? trendObj.weeks ?? [];
     const rows = (Array.isArray(rawRows) ? rawRows : []) as Array<Record<string, unknown>>;
@@ -68,7 +68,7 @@ export class PmoPredictiveService {
     const agg = !inScope ? null : await this.one<{
       portfolio?: { open_total?: unknown; by_band?: { critical?: unknown } };
       responses?: { open_total?: unknown; overdue_total?: unknown };
-    } | null>(Prisma.sql`SELECT pmo_risk_aggregation(NULL, NULL, ${regions}, 10) AS j`).catch(() => null);
+    } | null>(Prisma.sql`SELECT pmo_risk_aggregation(NULL, NULL, ${regions}, 10) AS result`).catch(() => null);
     const num = (v: unknown): number | null => {
       const n = v === null || v === undefined ? NaN : Number(v);
       return Number.isFinite(n) && n >= 0 ? n : null;
@@ -78,7 +78,7 @@ export class PmoPredictiveService {
     // or for a GLOBAL admin.settings editor (the save/act door test: a
     // region-restricted delegation is refused there and reads no wider here).
     const towerInScope = inScope || await this.one<boolean>(Prisma.sql`SELECT (app_actor_is_admin('admin.settings', 'edit'::"PermissionAction")
-      AND app_actor_region_filter('admin.settings', 'edit'::"PermissionAction") IS NULL) AS j`).catch(() => false);
+      AND app_actor_region_filter('admin.settings', 'edit'::"PermissionAction") IS NULL) AS result`).catch(() => false);
     return { forecast: forecastExposure(points, cfg.forecast_weeks, { warn_slope_pct: Number(cfg.warn_slope_pct ?? 5), critical_slope_pct: Number(cfg.critical_slope_pct ?? 15) }), points,
       health: portfolioHealth({
         // No EV/PV (earned/planned value) reading exists in the scoped
@@ -102,7 +102,7 @@ export class PmoPredictiveService {
     await this.access.requireModuleView(auth, "dashboard");
     const cfg = await this.requireEnabled();
     const regions = await this.access.regions("risks", "view");
-    const rows = await this.one<TowerException[]>(Prisma.sql`SELECT pmo_control_tower_json(${regions}) AS j`);
+    const rows = await this.one<TowerException[]>(Prisma.sql`SELECT pmo_control_tower_json(${regions}) AS result`);
     // The stored ack/escalation SLA, level cap and notify channels decide
     // the judgement — never the built-in defaults when settings exist.
     return towerSummary(rows, new Date().toISOString(), cfg.control_tower);
@@ -110,7 +110,7 @@ export class PmoPredictiveService {
   async saveException(_auth: AuthContext, raw: unknown) {
     await this.access.requireAdmin("admin.settings", "edit"); await this.requireEnabled();
     const b = parse(exceptionBody, raw);
-    return this.one(Prisma.sql`SELECT pmo_control_tower_save(${JSON.stringify(b)}::jsonb) AS j`);
+    return this.one(Prisma.sql`SELECT pmo_control_tower_save(${JSON.stringify(b)}::jsonb) AS result`);
   }
   async actException(_auth: AuthContext, id: string, action: string, raw: unknown) {
     await this.access.requireAdmin("admin.settings", "edit");
@@ -122,13 +122,13 @@ export class PmoPredictiveService {
       // should-escalate judgement. (The SQL door must enforce the same
       // cap atomically; this pre-check refuses the known over-cap case.)
       const max = resolveTowerConfig(cfg.control_tower).max_escalation_level;
-      const rows = await this.one<TowerException[]>(Prisma.sql`SELECT pmo_control_tower_json(NULL) AS j`);
+      const rows = await this.one<TowerException[]>(Prisma.sql`SELECT pmo_control_tower_json(NULL) AS result`);
       const current = rows.find((e) => e.id === pid);
       if (current && current.status !== "resolved" && current.escalation_level >= max) {
         throw new ProblemException(409, "invalid_transition",
           { detail: `Escalation level ${current.escalation_level} is already at the stored maximum ${max}.` });
       }
     }
-    return this.one(Prisma.sql`SELECT pmo_control_tower_act(${pid}::uuid, ${act}::text, ${JSON.stringify(b)}::jsonb) AS j`);
+    return this.one(Prisma.sql`SELECT pmo_control_tower_act(${pid}::uuid, ${act}::text, ${JSON.stringify(b)}::jsonb) AS result`);
   }
 }

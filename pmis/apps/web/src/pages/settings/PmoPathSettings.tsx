@@ -2,6 +2,7 @@ import { useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { QueryFallback } from "@/components/States";
+import { formValues as sharedFormValues, inputCls, labelCls } from "./pmoSettingsForm";
 import {
   usePmoApprovalAreas,
   usePmoAutomationFlows,
@@ -43,17 +44,7 @@ const TONE: Record<string, string> = {
   closed: "bg-card2 text-mute",
 };
 
-const inputCls = "w-full rounded-md border border-line bg-card px-2 py-1 text-sm";
-const labelCls = "block text-sm font-semibold";
-
-/** Read a form into an object of strings (unchecked boxes are absent). */
-function formValues(e: React.FormEvent<HTMLFormElement>) {
-  e.preventDefault();
-  const fd = new FormData(e.currentTarget);
-  const out: Record<string, string> = {};
-  for (const [k, v] of fd.entries()) out[k] = String(v);
-  return out;
-}
+const formValues = (e: React.FormEvent<HTMLFormElement>) => sharedFormValues(e).values;
 
 const num = (v: string | undefined, fallback: number) => {
   const n = Number(v);

@@ -6,6 +6,7 @@ import { parseIfMatch } from "../common/etag";
 import { parse, uuidSchema } from "../common/zod";
 import { problems } from "../common/problem";
 import { DbService } from "../db/db.service";
+import { PmoJsonDoorService } from "../platform/pmo-json-door.service";
 import {
   automationEmitSchema,
   automationEnableSchema,
@@ -54,7 +55,6 @@ import {
 import { Plc28Store } from "./plc-foundation28/persisted";
 import { PLC28_DEFAULTS, PLC28_SETTINGS_KEY } from "./plc-foundation28/foundation28.service";
 
-const dateStringSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const subjectKindSchema = z.enum(["project", "site", "demand", "gate_decision", "allocation", "contract"]);
 const scopeSchema = z.enum(["site", "portfolio"]);
 const tickCodeSchema = z.enum([
@@ -76,24 +76,9 @@ const tickCodeSchema = z.enum([
  * versioned, and are audited by the definer functions. The database checks the rules again.
  */
 @Injectable()
-export class PmoPathService {
-  constructor(
-    private readonly db: DbService,
-    private readonly access: AccessService,
-  ) {}
-
-  private async one<T>(sql: Promise<{ j: T }[]>): Promise<T> {
-    const r = await sql;
-    return r[0]!.j;
-  }
-
-  private userId(auth: AuthContext): string {
-    return parse(uuidSchema, auth.user.id);
-  }
-
-  private refDate(raw: unknown): string | null {
-    if (raw === undefined || raw === null || raw === "") return null;
-    return parse(dateStringSchema, raw);
+export class PmoPathService extends PmoJsonDoorService {
+  constructor(db: DbService, access: AccessService) {
+    super(db, access);
   }
 
   private async read(auth: AuthContext) {

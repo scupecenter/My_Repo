@@ -5,7 +5,7 @@ import { QueryFallback } from '@/components/States';
 
 const hhmm = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
-export function AttendanceRow({ e }: { e: AttendanceEntry }) {
+function AttendanceRow({ e }: { e: AttendanceEntry }) {
   const { t } = useTranslation();
   return (
     <li className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm" data-testid={`att-row-${e.id}`}>

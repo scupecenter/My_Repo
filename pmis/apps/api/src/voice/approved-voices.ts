@@ -27,7 +27,7 @@ export const APPROVED_VOICES: ApprovedVoice[] = [
   { voiceId: 'sys-en-female-neutral', gender: 'female', ageBand: 'adult', dialect: 'en', formality: 'neutral', languages: ['en'], source: 'system_catalogue' },
 ];
 
-export interface VoiceCloneConsent {
+interface VoiceCloneConsent {
   personId: string;
   /** Consent for cloning/training must be separate from general terms. */
   separateExplicitConsent: boolean;

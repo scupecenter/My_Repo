@@ -33,7 +33,7 @@ export const AI_DRAFT_SESSION_ITEM = 'PLC-031';
 export type AiDraftSessionAction =
   | 'propose' | 'generate' | 'edit' | 'undo' | 'review' | 'approve' | 'reject' | 'publish';
 
-export interface AiDraftSessionStep {
+interface AiDraftSessionStep {
   action: AiDraftSessionAction;
   actorId: string;
   at: string;
@@ -52,7 +52,7 @@ export interface AiDraftSession {
   aiRunId: string | null;
 }
 
-export const hashPayload = (value: unknown): string =>
+const hashPayload = (value: unknown): string =>
   createHash('sha256').update(JSON.stringify(value)).digest('hex');
 
 /** ai48 record status for a draft state (transition door vocabulary). */
@@ -233,7 +233,7 @@ const KINDS: AiDraftKind[] = ['task', 'milestone', 'workflow', 'wbs', 'sequence'
 
 /** The strict prompt: one JSON proposal, cited sources only, draft
  * only. Sensitive values are redacted before anything reaches a model. */
-export function aiDraftGenerationPrompt(input: AiDraftGenerationInput): string {
+function aiDraftGenerationPrompt(input: AiDraftGenerationInput): string {
   return redactSensitive([
     'You draft one project item for human review. You never approve, send, publish or activate anything.',
     `Kind: ${input.kind}. Placement: project ${input.projectCode}, phase ${input.phaseCode}, WBS package ${input.wbsPackageCode}. Owner: ${input.ownerId}.`,

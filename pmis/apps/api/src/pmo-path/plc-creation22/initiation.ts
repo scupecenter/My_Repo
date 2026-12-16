@@ -37,7 +37,7 @@ const role = (code: string, label_en: string, label_ar: string, actions: string[
   ({ code, label_en, label_ar, actions, scopes, responsibility_en, responsibility_ar });
 
 /** Actual project roles. Admins add more through settings.customRoles. */
-export const INITIATION_ROLES: InitiationRole[] = [
+const INITIATION_ROLES: InitiationRole[] = [
   role('admin', 'Admin', 'مسؤول النظام', ['administer', 'read', 'escalate'], ['system', 'organization'], 'Settings, role catalogue and explicit Directive activation; no approval bypass.', 'الإعدادات وكتالوج الأدوار وتفعيل Directive صراحة؛ بلا تجاوز اعتماد.'),
   role('executive_sponsor', 'Executive / primary Sponsor', 'التنفيذي / الراعي الرئيسي', ['read', 'review', 'approve', 'reject', 'return', 'escalate', 'delegate', 'vote', 'veto'], ['portfolio', 'project'], 'One accountable Executive: owns Business Case, signs Charter, delegates PM, funds and decides escalations.', 'تنفيذي واحد مسؤول: مالك Business Case، يوقع Charter، يفوض مدير المشروع، يمول ويحسم التصعيد.'),
   role('sponsor', 'Sponsor', 'راعٍ', ['read', 'review', 'escalate', 'delegate'], ['portfolio', 'project', 'stage'], 'Additional sponsor under the one primary Sponsor; no double accountability.', 'راعٍ إضافي تحت الراعي الرئيسي الواحد؛ بلا مساءلة مزدوجة.'),
@@ -117,18 +117,18 @@ const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v)
 const bool = (v: unknown): boolean => v === true;
 
 /** Roles that never vote by office, however the seat payload is written. */
-export const NON_VOTING_ROLE_CODES = ['admin', 'pmo', 'steering_secretary',
+const NON_VOTING_ROLE_CODES = ['admin', 'pmo', 'steering_secretary',
   'observer', 'project_manager'] as const;
-export const MAJORITY_RULES = ['simple_majority_of_eligible_votes',
+const MAJORITY_RULES = ['simple_majority_of_eligible_votes',
   'simple_majority_of_quorum_base', 'two_thirds_of_eligible_votes',
   'two_thirds_of_quorum_base', 'unanimous_of_eligible_votes'] as const;
 const majorityRank = (v: unknown): number =>
   Math.max(0, (MAJORITY_RULES as readonly string[]).indexOf(str(v)));
 /** Meeting frequency: a lower layer may meet more often, never less. */
-export const CADENCE_RANK: Record<string, number> = {
+const CADENCE_RANK: Record<string, number> = {
   exception_only: 0, quarterly: 1, monthly: 2, monthly_and_exception: 3, weekly: 4 };
 /** PMO oversight strength: a lower layer may strengthen, never weaken. */
-export const PMO_MODE_RANK: Record<string, number> = {
+const PMO_MODE_RANK: Record<string, number> = {
   supportive: 0, controlling: 1, strategic: 2, directive: 3 };
 const AUTHORITY_RANK: Record<string, number> = {
   project_manager: 0, pm: 0, pmo: 1, sponsor: 2, board: 3 };

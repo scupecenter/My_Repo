@@ -30,38 +30,27 @@
  * Pure module: it decides and computes, it writes nothing.
  * No completion claim.
  */
+import { assertPrimaryRoles, makeRuleGuards } from './rules-helpers';
 
-function fail(message: string): never {
-  throw new Error(`init03 ai draft: ${message}`);
-}
-function req(value: string | null | undefined, label: string): string {
-  if (!value || !value.trim()) fail(`${label} is required`);
-  return value;
-}
-function iso(value: string, label: string): number {
-  const t = Date.parse(value);
-  if (Number.isNaN(t)) fail(`${label} must be an ISO instant`);
-  return t;
-}
+
+const { fail, req, iso } = makeRuleGuards('init03 ai draft');
 
 /* --- Roles, scope and per-action permissions (318-320) --- */
-export const INIT03_ROLES = [
+const INIT03_ROLES = [
   'users_admin', 'committee_chair', 'committee_member', 'executive',
   'sponsor', 'senior_user', 'senior_supplier', 'pmo',
   'project_manager', 'engineer', 'quality', 'finance', 'acceptance',
   'operations', 'contractor',
 ] as const;
 export type Init03Role = (typeof INIT03_ROLES)[number];
-export const INIT03_ACTIONS = [
-  'assign_roles', 'propose_draft', 'review_draft', 'approve_draft',
-  'approve_business_case', 'sign_charter', 'accept_deliverable',
-  'verify_milestone', 'approve_change', 'publish_workflow',
-  'freeze_baseline', 'escalate', 'view_dashboard',
-] as const;
-export type Init03Action = (typeof INIT03_ACTIONS)[number];
+export type Init03Action =
+  | 'assign_roles' | 'propose_draft' | 'review_draft' | 'approve_draft'
+  | 'approve_business_case' | 'sign_charter' | 'accept_deliverable'
+  | 'verify_milestone' | 'approve_change' | 'publish_workflow'
+  | 'freeze_baseline' | 'escalate' | 'view_dashboard';
 
 /** Default action matrix; settings may narrow it, never widen the locked rows. */
-export const INIT03_ROLE_ACTIONS: Record<Init03Role, Init03Action[]> = {
+const INIT03_ROLE_ACTIONS: Record<Init03Role, Init03Action[]> = {
   users_admin: ['assign_roles', 'view_dashboard'],
   committee_chair: ['review_draft', 'approve_draft', 'approve_change', 'escalate', 'view_dashboard'],
   committee_member: ['review_draft', 'view_dashboard'],
@@ -79,7 +68,7 @@ export const INIT03_ROLE_ACTIONS: Record<Init03Role, Init03Action[]> = {
   contractor: ['propose_draft'],
 };
 /** Locked: no setting grants these away from their owners. */
-export const INIT03_LOCKED_ACTIONS: Partial<Record<Init03Action, Init03Role[]>> = {
+const INIT03_LOCKED_ACTIONS: Partial<Record<Init03Action, Init03Role[]>> = {
   assign_roles: ['users_admin'],
   approve_business_case: ['executive'],
   sign_charter: ['sponsor', 'executive'],
@@ -124,29 +113,12 @@ export function assertInit03RoleAssignments(
       if (locked && !locked.includes(a.role)) fail(`${action} stays with ${locked.join('/')}`);
     }
   }
-  const primaries = (role: Init03Role) =>
-    assignments.filter((a) => a.role === role && a.isPrimary);
   // PRINCE2: exactly one Board Executive; several Sponsors, one primary.
-  if (primaries('executive').length > 1) fail('one Board Executive per project (PRINCE2)');
-  if (primaries('sponsor').length > 1) fail('several Sponsors, one primary');
-  if (primaries('committee_chair').length > 1) fail('one committee chair primary');
-  if (primaries('project_manager').length > 1) fail('one primary PM per project');
-  const executive = primaries('executive')[0];
-  const sponsor = primaries('sponsor')[0];
-  if (executive && sponsor && executive.userId !== sponsor.userId) {
-    fail('the primary Sponsor is the Executive');
-  }
-  const pm = primaries('project_manager')[0];
-  if (executive && pm && executive.userId === pm.userId) {
-    fail('the Executive delegates to the PM; they are never the same person');
-  }
-  if (sponsor && pm && sponsor.userId === pm.userId) {
-    fail('the Sponsor signs the Charter and delegates; the PM is another person');
-  }
+  assertPrimaryRoles(assignments, fail);
   return assignments;
 }
 
-export function init03ActorCan(
+function init03ActorCan(
   assignments: Init03RoleAssignment[],
   input: { userId: string; action: Init03Action; stageCode?: string | null; workPackageId?: string | null; at?: string },
 ): boolean {
@@ -182,7 +154,7 @@ export interface Init03AiDraftSettings {
   notify_reviewers: boolean;
   dashboard_reflect: boolean;
 }
-export const INIT03_AI_DRAFT_DEFAULTS: Init03AiDraftSettings = {
+const INIT03_AI_DRAFT_DEFAULTS: Init03AiDraftSettings = {
   enabled: false, kill_switch: false,
   require_sources: true, require_owner: true,
   require_review_before_approve: true,
@@ -192,7 +164,7 @@ export const INIT03_AI_DRAFT_DEFAULTS: Init03AiDraftSettings = {
   max_items: 200, min_confidence: 0.5, pm_tolerance_days: 5,
   notify_reviewers: true, dashboard_reflect: true,
 };
-export const INIT03_AI_DRAFT_LOCKED_KEYS = [
+const INIT03_AI_DRAFT_LOCKED_KEYS = [
   'require_sources', 'require_owner', 'require_review_before_approve',
   'separate_requester_reviewer_approver',
 ] as const;
@@ -215,9 +187,9 @@ export function init03AiDraftSettingsFromStored(
 }
 
 /* --- The draft itself --- */
-export type Init03DraftKind =
+type Init03DraftKind =
   'task' | 'milestone' | 'wbs_node' | 'sequence_link' | 'workflow_transition';
-export interface Init03DraftSource { ref: string; title?: string; retrievedAt?: string }
+interface Init03DraftSource { ref: string; title?: string; retrievedAt?: string }
 export interface Init03DraftItem {
   id: string;
   kind: Init03DraftKind;
@@ -261,7 +233,7 @@ export interface Init03DraftDiffEntry {
   after: string | number | boolean | null;
 }
 
-export function init03DraftDiff(item: Init03DraftItem): Init03DraftDiffEntry[] {
+function init03DraftDiff(item: Init03DraftItem): Init03DraftDiffEntry[] {
   const merged = { ...item.values, ...(item.attributes ?? {}) };
   const diff: Init03DraftDiffEntry[] = [];
   for (const [field, after] of Object.entries(merged)) {

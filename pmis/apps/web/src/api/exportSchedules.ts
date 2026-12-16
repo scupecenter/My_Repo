@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type ApiError } from './client';
 import type { components } from './schema';
+import type { CalendarSettings as CalendarSettingsBase } from '../../../../packages/contracts/src/shared/report-calendar.types';
 
 type S = components['schemas'];
 export type ExportSchedule = S['ExportSchedule'];
@@ -42,15 +43,8 @@ export const useSetExportUnattended = () => {
   });
 };
 
-/** Calendar and delivery subscriptions (11712). */
-export interface CalendarSettings {
-  calendar_enabled: boolean; subscriptions_enabled: boolean; max_subscriptions_per_user: number;
-  conflict_threshold: number; weekend_days: number[]; digest_enabled: boolean; default_send_time: number;
-  allowed_formats: string[]; allowed_channels: string[];
-  holidays: string[]; holiday_policy: 'flag' | 'skip' | 'next_working_day';
-  missed_alert_hours: number; schedule_version_mode: 'follow' | 'pin';
-  version: number; can_edit: boolean;
-}
+/** Calendar and delivery subscriptions (11712): one owner in the API rules; the web adds the door's version/can_edit. */
+export interface CalendarSettings extends CalendarSettingsBase { version: number; can_edit: boolean }
 export interface CalendarOccurrence { item_id: string; name: string; kind: string; date: string; send_time: number; weekend: boolean; conflict: boolean; holiday: boolean; missed: boolean; recipients: number; definition_version: number | null; version_mode: string }
 interface ScheduleCalendar {
   from: string; to: string; total: number;

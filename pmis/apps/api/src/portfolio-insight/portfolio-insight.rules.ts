@@ -8,7 +8,7 @@ export const engagementQuadrant = (influence: number | null, interest: number | 
   (influence ?? 0) >= 4 && (interest ?? 0) >= 4 ? 'manage_closely'
   : (influence ?? 0) >= 4 ? 'keep_satisfied'
   : (interest ?? 0) >= 4 ? 'keep_informed' : 'monitor';
-export const median = (vals: number[]): number | null => {
+const median = (vals: number[]): number | null => {
   if (vals.length === 0) return null;
   const s = [...vals].sort((a, b) => a - b); const m = Math.floor(s.length / 2);
   return s.length % 2 ? (s[m] ?? null) : ((s[m - 1] ?? 0) + (s[m] ?? 0)) / 2;

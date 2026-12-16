@@ -16,7 +16,7 @@ export interface SearchHit {
   snippet?: string | null;
 }
 
-export interface SearchGroup {
+interface SearchGroup {
   type: SearchType;
   total: number;
   truncated: boolean;

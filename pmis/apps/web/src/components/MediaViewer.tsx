@@ -15,7 +15,7 @@ import { mobileSkeleton } from '@/lib/mobilePerf';
 
 /** Distance as people read it: metres under a kilometre, else kilometres with one decimal. */
 export const fmtDistance = (m: number): string => (m < 1000 ? `${m} m` : `${(m / 1000).toFixed(m < 10000 ? 1 : 0)} km`);
-export const fmtCoord = (n: number): string => n.toFixed(6);
+const fmtCoord = (n: number): string => n.toFixed(6);
 
 /**
  * The viewer of one gallery item: a 360 degree panorama you turn, a photo (medium preview, full size on request), a drone photo with its altitude and

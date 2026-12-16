@@ -16,11 +16,11 @@ import { SyslogService } from './syslog.service';
 import { UserStateService } from './user-state.service';
 
 /** "Forgot password" by email (migration 0162). Every choice is listed in the pull request. */
-export const RESET_REQUEST_LIMIT_PER_IP = 10;
-export const RESET_REQUEST_LIMIT_PER_IDENTIFIER = 3;
-export const RESET_WINDOW_MS = 60 * 60_000;
-export const RESET_CONFIRM_LIMIT_PER_IP = 20;
-export const RESET_MINUTES = 30;
+const RESET_REQUEST_LIMIT_PER_IP = 10;
+const RESET_REQUEST_LIMIT_PER_IDENTIFIER = 3;
+const RESET_WINDOW_MS = 60 * 60_000;
+const RESET_CONFIRM_LIMIT_PER_IP = 20;
+const RESET_MINUTES = 30;
 export const RESET_MIN_MS = 500;
 
 const requestSchema = z.object({ identifier: z.string().trim().min(1).max(254) }).strict();

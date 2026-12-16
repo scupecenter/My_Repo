@@ -5,7 +5,6 @@ import type { components } from './schema';
 type S = components['schemas'];
 export type WorkflowVersion = S['WorkflowVersion'];
 export type WorkflowVersionSummary = S['WorkflowVersionSummary'];
-export type TaskPlacement = S['TaskPlacement'];
 
 /** Decision 4 of 2026-11-12 (migration 0090): the workflow editor. Reads are open to any signed-in user; writes need System Admin or a delegate (the server decides). */
 export const useWorkflowVersions = () =>
@@ -13,8 +12,6 @@ export const useWorkflowVersions = () =>
 
 export const useWorkflowVersion = (version: number | null) =>
   useQuery({ queryKey: ['wf-version', version], enabled: version !== null, retry: false, queryFn: () => api.get<WorkflowVersion>(`/workflow/versions/${version}`) });
-
-type Wrap<I> = { body: I };
 
 /** One mutation factory: every write sends the version ETag in If-Match and refreshes the version and the list afterwards. */
 function useWrite<I, O>(version: number, etag: number, run: (input: I, etag: number) => Promise<O>) {
@@ -87,7 +84,6 @@ export const useRevertMigration = () => {
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['wf-migrations'] }); void qc.invalidateQueries({ queryKey: ['wf-versions'] }); },
   });
 };
-export type { Wrap };
 
 export type RemoveResult = { outcome: 'deleted' | 'deactivated'; why: string[] };
 export const useRemoveItem = (v: number, etag: number) => useWrite<{ kind: 'task' | 'milestone' | 'gate'; code: string; reason: string }, RemoveResult>(v, etag, (body, e) => api.post(`${base(v)}/remove`, { body, version: e }));
@@ -103,15 +99,6 @@ export const useRestoreVersion = () => {
   });
 };
 export const useDiscardDraft = (v: number, etag: number) => useWrite<{ reason: string }, unknown>(v, etag, (body, e) => api.post(`${base(v)}/discard`, { body, version: e }));
-
-/** The SLA (target and limit in working days) of each task in force today, read-only here: the SLA rules are a versioned set with its own publishing (Settings, SLA). */
-export type TaskSla = { min: number; max: number };
-export const useTaskSla = () =>
-  useQuery({
-    queryKey: ['wf-task-sla'], retry: false, staleTime: 60_000,
-    queryFn: () => api.get<{ items: { task_code: string; min_working_days: number; max_working_days: number; scenario?: string | null; region_id?: number | null }[] }>('/settings/sla-rules', { query: { limit: 200 } })
-      .then((r) => { const m = new Map<string, TaskSla>(); for (const x of r.items) if (!x.scenario && !x.region_id && !m.has(x.task_code)) m.set(x.task_code, { min: x.min_working_days, max: x.max_working_days }); return m; }),
-  });
 
 /** Bulk edit of tasks (the table view): one write after the other, each with the ETag the previous answer returned, one reason; stops at the first refusal. */
 export function useBulkTaskPatch(version: number, etag: number) {

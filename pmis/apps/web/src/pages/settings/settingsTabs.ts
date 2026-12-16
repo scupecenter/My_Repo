@@ -1,6 +1,6 @@
 /** The settings tab catalogue, in its own module: SettingsHome, SettingsGroupPage, SettingsSearch and SettingsSidebar read it, and Settings.tsx renders them, so defining it in Settings.tsx closed four circular chains. Settings.tsx re-exports it for existing importers. */
 
-export interface SettingsSection { key: string; adminOnly?: boolean }
+interface SettingsSection { key: string; adminOnly?: boolean }
 /** `advanced`: a rarely used tab; Basic mode (the personal settings_mode) hides it behind "Show advanced". The URL and the rights are unchanged, and the search still finds it. */
 export interface SettingsTab { key: string; sections: SettingsSection[]; advanced?: boolean }
 

@@ -201,27 +201,27 @@ export function Field() {
     toast(t('field.queued'));
     if (online) void sync();
   }
-  /** A filled form (0.15.1496): queued like a photo, with the site, the answers and the signature; each form is its own group so one refusal never blocks another. */
-  async function addForm(d: FormDraft): Promise<boolean> {
-    if (!store || !siteId) return false;
-    const code = sites.find((s) => s.id === siteId)?.code ?? '';
-    const r = await enqueue(store, { kind: 'form_submit', snagId: `form:${newActionId()}`, snagLabel: `${d.formLabel} ${code}`.trim(), siteId, formCode: d.formCode, answers: d.answers, signature: d.signature, signerName: d.signerName, capturedAt: new Date().toISOString() }, cfg);
+  /** Queue one offline action: refusal toast, queued toast, reload, and sync when online. */
+  async function queueAction(action: Parameters<typeof enqueue>[1]): Promise<boolean> {
+    if (!store) return false;
+    const r = await enqueue(store, action, cfg);
     if (!r.ok) { toast(t(r.reason === 'queue_full' ? 'field.queue_full' : 'field.too_large', { max: cfg.max_photo_mb })); return false; }
     await reload();
     toast(t('field.queued'));
     if (online) void sync();
     return true;
   }
+  /** A filled form (0.15.1496): queued like a photo, with the site, the answers and the signature; each form is its own group so one refusal never blocks another. */
+  async function addForm(d: FormDraft): Promise<boolean> {
+    if (!store || !siteId) return false;
+    const code = sites.find((s) => s.id === siteId)?.code ?? '';
+    return queueAction({ kind: 'form_submit', snagId: `form:${newActionId()}`, snagLabel: `${d.formLabel} ${code}`.trim(), siteId, formCode: d.formCode, answers: d.answers, signature: d.signature, signerName: d.signerName, capturedAt: new Date().toISOString() });
+  }
   /** A register entry (0.15.1502): a new record or a change of one, queued with the data and (for a change) the version it was read at. Each record is its own group. */
   async function addEntry(d: EntryDraft): Promise<boolean> {
     if (!store || !siteId) return false;
     const code = sites.find((s) => s.id === siteId)?.code ?? '';
-    const r = await enqueue(store, { kind: 'register_entry', snagId: `reg:${d.recordId ?? newActionId()}`, snagLabel: `${d.registerLabel} ${code}`.trim(), siteId, registerKey: d.registerKey, recordId: d.recordId, baseVersion: d.baseVersion, recordData: d.data, capturedAt: new Date().toISOString() }, cfg);
-    if (!r.ok) { toast(t(r.reason === 'queue_full' ? 'field.queue_full' : 'field.too_large', { max: cfg.max_photo_mb })); return false; }
-    await reload();
-    toast(t('field.queued'));
-    if (online) void sync();
-    return true;
+    return queueAction({ kind: 'register_entry', snagId: `reg:${d.recordId ?? newActionId()}`, snagLabel: `${d.registerLabel} ${code}`.trim(), siteId, registerKey: d.registerKey, recordId: d.recordId, baseVersion: d.baseVersion, recordData: d.data, capturedAt: new Date().toISOString() });
   }
   async function discard(a: FieldAction) { await store?.remove(a.id); await reload(); }
   /** The person takes an action that needed attention back into the queue and sends it right away when there is a connection. */

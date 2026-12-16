@@ -1,19 +1,15 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import ExcelJS from 'exceljs';
-import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { headersMatchWithAliases } from './header-aliases';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
 import { StepUpService } from '../auth/step-up.service';
 import { SyslogService } from '../auth/syslog.service';
-import { decodeCursor, encodeCursor, parseLimit } from '../common/cursor';
-import { mapDbError } from '../common/db-errors';
-import { parseIfMatch } from '../common/etag';
-import { ProblemException, problems } from '../common/problem';
-import { oneParam } from '../common/query';
-import { parse, uuidSchema } from '../common/zod';
+import { sha256Hex } from '../common/sha256';
+import { ProblemException } from '../common/problem';
+import { DoorService } from '../platform/db-door';
 import { DbService } from '../db/db.service';
 import { TaskViewService, UserRefDto } from '../documents/task-view.service';
 import { DocumentsService } from '../documents/documents.service';
@@ -29,7 +25,14 @@ export type RejectReason =
   | 'not_xlsx' | 'macros_not_allowed' | 'tpl_invalid';
 
 /** 0083: an upload is staged in the background above this many times imports.async_rows data rows (default 4 x 50 = 200). */
-export const UPLOAD_ASYNC_FACTOR = 4;
+const UPLOAD_ASYNC_FACTOR = 4;
+
+/** 0083: the data rows above which an upload is staged in the background (UPLOAD_ASYNC_FACTOR x imports.async_rows, default 200). */
+export async function uploadAsyncRows(db: DbService): Promise<number> {
+  const r = await db.tx.$queryRaw<{ r: { async_rows?: number } | null }[]>(Prisma.sql`SELECT imports_async_json() AS r`);
+  const n = Number(r[0]?.r?.async_rows);
+  return UPLOAD_ASYNC_FACTOR * (Number.isFinite(n) && n > 0 ? n : 50);
+}
 
 const BATCH_STATUSES = ['parsing', 'validated', 'in_review', 'in_approval', 'partially_approved', 'approved', 'rejected', 'applied', 'undone', 'failed', 'discarded', 'processing'];
 
@@ -138,7 +141,6 @@ const OWNER_TEXT: Record<string, string> = {
   dismantle: 'owned by the Dismantle register (TPL-DISMANTLE)', issues: 'owned by the Issue Log (TPL-ISSUES)', row: 'a row number',
 };
 
-const sha256 = (b: Buffer | string): string => createHash('sha256').update(b).digest('hex');
 const unitSeparator = String.fromCharCode(0x1f);
 
 const TRUE_WORDS = new Set(['yes', 'y', 'true', '1']);
@@ -150,7 +152,7 @@ interface ErrorReportRow {
 }
 
 @Injectable()
-export class ImportService {
+export class ImportService extends DoorService {
   /** 0640: the alternative names of the columns of a register, by column code (empty when none has any). */
   private async aliasesOf(registerKey: string): Promise<Map<string, string[]>> {
     const rows = await this.db.tx.$queryRaw<{ code: string; import_aliases: string[] }[]>`SELECT code, import_aliases FROM register_fields WHERE register_key = ${registerKey} AND cardinality(import_aliases) > 0`;
@@ -158,7 +160,7 @@ export class ImportService {
   }
 
   constructor(
-    private readonly db: DbService,
+    db: DbService,
     private readonly access: AccessService,
     private readonly stepUp: StepUpService,
     private readonly syslog: SyslogService,
@@ -166,7 +168,9 @@ export class ImportService {
     private readonly view: TaskViewService,
     private readonly documents: DocumentsService,
     private readonly jobs: ImportJobsService,
-  ) {}
+  ) {
+    super(db);
+  }
 
   // ------------------------------------------------------------------ upload
   private async reject(auth: AuthContext, requestId: string | undefined, reason: RejectReason, detail: string, ctx: Record<string, unknown>): Promise<never> {
@@ -177,12 +181,12 @@ export class ImportService {
   async upload(auth: AuthContext, file: UploadedFile | undefined, rawBody: unknown, requestId: string | undefined): Promise<Record<string, unknown>> {
     // the right to import comes first: who may not import learns nothing about templates
     if (!(await this.access.hasGrant(auth, 'templates', 'import'))) {
-      throw problems.forbidden('action_forbidden', 'You need to import on templates.');
+      throw this.problems.forbidden('action_forbidden', 'You need to import on templates.');
     }
-    const body = parse(uploadBody, rawBody ?? {});
+    const body = this.parseBody(uploadBody, rawBody ?? {});
     if (body.historical_load_reason !== undefined) await this.requireHistoricalAdmin(auth);
-    if (!file || file.size === 0) throw problems.validation([{ path: '/file', code: 'required', message: 'Send the filled template as the form field "file".' }]);
-    const ctx: Record<string, unknown> = { file_name: file.originalname.slice(0, 200), size: file.size, sha256: sha256(file.buffer) };
+    if (!file || file.size === 0) throw this.problems.validation([{ path: '/file', code: 'required', message: 'Send the filled template as the form field "file".' }]);
+    const ctx: Record<string, unknown> = { file_name: file.originalname.slice(0, 200), size: file.size, sha256: sha256Hex(file.buffer) };
 
     // One import runner (10900): the shared workbook opening — guard, prefixed-SpreadsheetML repack through the
     // same guard, and the unreadable-file explanation — with this importer's own refusal door and log line.
@@ -245,7 +249,7 @@ export class ImportService {
     if (current.kind === 'master') {
       if (body.task_id) return this.reject(auth, requestId, 'wrong_template', 'TPL-MASTER has no per-task upload: upload the stream template of the task.', ctx);
       if (body.historical_load_reason !== undefined) {
-        throw problems.validation([{ path: '/historical_load_reason', code: 'invalid', message: 'Accepting without documents is for the Site Register stream templates and the Master import of the System Admin, not for a TPL-MASTER file.' }]);
+        throw this.problems.validation([{ path: '/historical_load_reason', code: 'invalid', message: 'Accepting without documents is for the Site Register stream templates and the Master import of the System Admin, not for a TPL-MASTER file.' }]);
       }
       return this.uploadMaster(auth, requestId, ctx, wb, kv, issued as unknown as { columns: unknown; header_checksum: string }, templateId, version, file.originalname, body.mode ?? 'submit');
     }
@@ -257,7 +261,7 @@ export class ImportService {
     for (let i = 1; i <= cols.length; i++) headers.push((this.text(ws.getRow(1).getCell(i)) ?? '').trim());
     let extra = false;
     for (let i = cols.length + 1; i <= Math.max(ws.getRow(1).cellCount, cols.length + 1); i++) if (this.text(ws.getRow(1).getCell(i))) extra = true;
-    const sum = sha256(headers.join(unitSeparator));
+    const sum = sha256Hex(headers.join(unitSeparator));
     const claimed = kv.get('header_checksum');
     // 0640: a header that is an alternative name of its column is that column (the labels were not changed, only the way a person wrote them)
     const viaAlias = !extra && sum !== issued.header_checksum && (claimed === undefined || claimed === issued.header_checksum) && current.kind === 'register' && !!current.register_key
@@ -278,7 +282,7 @@ export class ImportService {
       rows.push(parsed);
     });
     if (tooMany) return this.reject(auth, requestId, 'size_or_rows_exceeded', `The file has more than ${max} rows. Split it.`, { ...ctx, max_rows: max });
-    if (rows.length === 0) throw problems.validation([{ path: '/file', code: 'empty', message: 'The file has no data rows.' }]);
+    if (rows.length === 0) throw this.problems.validation([{ path: '/file', code: 'empty', message: 'The file has no data rows.' }]);
     // a column removed since the file was made is ignored (the summary of the batch says so); a new column stays empty
     for (const r of older?.removed_columns ?? []) for (const x of rows) { delete (x as ParsedRow).data?.[r.key]; delete (x as ParsedRow).custom?.[r.key]; }
     if (current.kind !== 'stream') await this.resolveMembers(rows as ParsedRow[], cols);
@@ -300,7 +304,7 @@ export class ImportService {
   /** Q462: marking a batch is for a System Admin (never a delegate) with a fresh step-up; the database checks both again at the write. */
   private async requireHistoricalAdmin(auth: AuthContext): Promise<void> {
     const a = await this.db.tx.$queryRaw<{ ok: boolean }[]>`SELECT coalesce(app_actor_is_system_admin(), false) AS ok`;
-    if (!a[0]?.ok) throw problems.forbidden('action_forbidden', 'Only a System Admin can accept a batch without documents (historical load).');
+    if (!a[0]?.ok) throw this.problems.forbidden('action_forbidden', 'Only a System Admin can accept a batch without documents (historical load).');
     await this.stepUp.require(auth);
   }
 
@@ -313,7 +317,7 @@ export class ImportService {
       return r;
     } catch (e) {
       if (e instanceof ProblemException) throw e;
-      const p = mapDbError(e);
+      const p = this.mapError(e);
       if (!p) throw e;
       await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT imp_stage`;
       if (p.code === 'template_rejected') {
@@ -333,18 +337,12 @@ export class ImportService {
       if (!r[0]) throw new ProblemException(500, 'internal_error', {});
       return r[0].id;
     });
-    if (!id) throw problems.validation([{ path: '/file', code: 'empty', message: 'No cell of the file can be entered: the values are in columns Sham PMIS does not read.' }]);
+    if (!id) throw this.problems.validation([{ path: '/file', code: 'empty', message: 'No cell of the file can be entered: the values are in columns Sham PMIS does not read.' }]);
     return id;
   }
 
-  /**
-   * 0083: the data rows above which an upload is staged in the background: UPLOAD_ASYNC_FACTOR times the setting imports.async_rows of 0074 / 0075 (default
-   * 4 x 50 = 200). Staging a row costs less than sending it: 200 rows of a full Master sheet take about 5 s, so smaller files keep their immediate answer.
-   */
-  private async asyncRows(): Promise<number> {
-    const r = await this.db.tx.$queryRaw<{ r: { async_rows?: number } | null }[]>(Prisma.sql`SELECT imports_async_json() AS r`);
-    const n = Number(r[0]?.r?.async_rows);
-    return UPLOAD_ASYNC_FACTOR * (Number.isFinite(n) && n > 0 ? n : 50);
+  private asyncRows(): Promise<number> {
+    return uploadAsyncRows(this.db);
   }
 
   /**
@@ -370,7 +368,7 @@ export class ImportService {
 
   /** 0083: the upload of the caller (null when it is not one, or not the caller's). */
   private async uploadOf(id: string): Promise<UploadJson | null> {
-    if (!uuidSchema.safeParse(id).success) return null;
+    if (!this.isUuid(id)) return null;
     const r = await this.db.tx.$queryRaw<{ r: UploadJson | null }[]>(Prisma.sql`SELECT imp_upload_json(${id}::uuid) AS r`);
     return r[0]?.r ?? null;
   }
@@ -482,9 +480,9 @@ export class ImportService {
         const col = part.columns.find((c) => c.header === h);
         warnings.push({ code: 'column_not_owned', sheet: ws.name, column: h, count, message: `The column "${h}" is ${OWNER_TEXT[col?.owner ?? 'calc'] ?? 'not owned by Sham PMIS'}: ${count} value(s) ignored.` });
       }
-      if (rows.length > 0) staged.push({ sheet: ws.name, header_checksum: sha256(part.columns.map((c) => c.header).join(unitSeparator)), rows });
+      if (rows.length > 0) staged.push({ sheet: ws.name, header_checksum: sha256Hex(part.columns.map((c) => c.header).join(unitSeparator)), rows });
     }
-    if (staged.length === 0) throw problems.validation([{ path: '/file', code: 'empty', message: 'The file has no data rows.' }]);
+    if (staged.length === 0) throw this.problems.validation([{ path: '/file', code: 'empty', message: 'The file has no data rows.' }]);
 
     // 0083: a Master file with more data rows (all its sheets) than imports.async_rows is staged in the background, one part per transaction
     const fileRows = staged.reduce((n, p) => n + p.rows.length, 0);
@@ -506,7 +504,7 @@ export class ImportService {
       warnings.push({ code: 'part_skipped', sheet: sk.sheet, message: `${sk.sheet}${sk.kind === 'stream' ? ` (${sk.ref})` : ''} was not staged: ${sk.detail ?? sk.reason ?? 'refused'}` });
     }
     if (result.batches.length === 0) {
-      throw problems.validation([{ path: '/file', code: 'empty', message: 'No cell of the file can be entered: the values are in columns Sham PMIS does not read.' }]);
+      throw this.problems.validation([{ path: '/file', code: 'empty', message: 'No cell of the file can be entered: the values are in columns Sham PMIS does not read.' }]);
     }
     const dtos: Record<string, unknown>[] = [];
     for (const b of result.batches) dtos.push(await this.getBatch(auth, b.id));
@@ -777,33 +775,32 @@ export class ImportService {
   }
 
   async getBatch(auth: AuthContext, id: string): Promise<Record<string, unknown>> {
-    if (!uuidSchema.safeParse(id).success) throw problems.notFound();
+    if (!this.isUuid(id)) throw this.problems.notFound();
     await this.access.requireModuleView(auth, 'templates');
     const rows = await this.db.tx.$queryRaw<BatchRow[]>(this.batchSelect(Prisma.sql`b.id = ${id}::uuid AND ${await this.visible(auth)}`));
     const row = rows[0];
-    if (!row) throw problems.notFound('The batch does not exist or is not visible to you.');
+    if (!row) throw this.problems.notFound('The batch does not exist or is not visible to you.');
     const [dto] = await this.dtos([row]);
-    if (!dto) throw problems.notFound();
+    if (!dto) throw this.problems.notFound();
     return dto;
   }
 
   async list(auth: AuthContext, q: Record<string, unknown>): Promise<{ items: unknown[]; page: { limit: number; next_cursor: string | null } }> {
     await this.access.requireModuleView(auth, 'templates');
-    const limit = parseLimit(oneParam(q, 'limit'));
-    const cursor = decodeCursor(oneParam(q, 'cursor'), 2);
-    const status = oneParam(q, 'status');
-    if (status !== undefined && !BATCH_STATUSES.includes(status)) throw problems.validation([{ path: '/status', code: 'invalid', message: `status is one of ${BATCH_STATUSES.join(', ')}.` }]);
-    const template = oneParam(q, 'template_id');
+    const { limit, cursor } = this.pageOf(q, 2);
+    const status = this.param(q, 'status');
+    if (status !== undefined && !BATCH_STATUSES.includes(status)) throw this.problems.validation([{ path: '/status', code: 'invalid', message: `status is one of ${BATCH_STATUSES.join(', ')}.` }]);
+    const template = this.param(q, 'template_id');
     const conds: Prisma.Sql[] = [await this.visible(auth)];
     if (status !== undefined) conds.push(Prisma.sql`imp_status_of(b.id) = ${status}`);
     if (template !== undefined) conds.push(Prisma.sql`d.template_id = ${template}`);
-    const reg = oneParam(q, 'register_key');
+    const reg = this.param(q, 'register_key');
     if (reg !== undefined) conds.push(Prisma.sql`b.register_key = ${reg}`);
-    const stream = oneParam(q, 'stream');
+    const stream = this.param(q, 'stream');
     if (stream !== undefined) conds.push(Prisma.sql`b.stream_code = ${stream}`);
-    const group = oneParam(q, 'group_id');
+    const group = this.param(q, 'group_id');
     if (group !== undefined) {
-      if (!uuidSchema.safeParse(group).success) throw problems.validation([{ path: '/group_id', code: 'invalid', message: 'group_id is a uuid.' }]);
+      if (!this.isUuid(group)) throw this.problems.validation([{ path: '/group_id', code: 'invalid', message: 'group_id is a uuid.' }]);
       conds.push(Prisma.sql`b.group_id = ${group}::uuid`);
     }
     if (cursor) conds.push(Prisma.sql`(b.created_at, b.id) < (${cursor[0] as string}::timestamptz, ${cursor[1] as string}::uuid)`);
@@ -816,22 +813,20 @@ export class ImportService {
     if (status === 'parsing') return { items: parsing, page: { limit, next_cursor: null } };
     const rows = await this.db.tx.$queryRaw<BatchRow[]>(this.batchSelect(Prisma.join(conds, ' AND '), Prisma.sql`ORDER BY b.created_at DESC, b.id DESC LIMIT ${limit + 1}`));
     const page = rows.slice(0, limit);
-    const last = page[page.length - 1];
-    return { items: [...parsing, ...(await this.dtos(page))], page: { limit, next_cursor: rows.length > limit && last ? encodeCursor([last.ts, last.id]) : null } };
+    return { items: [...parsing, ...(await this.dtos(page))], page: { limit, next_cursor: this.nextCursorOf(rows, limit, (last) => [last.ts, last.id]) } };
   }
 
   async listRows(auth: AuthContext, id: string, q: Record<string, unknown>): Promise<{ items: unknown[]; page: { limit: number; next_cursor: string | null } }> {
     await this.getBatch(auth, id);
-    const limit = parseLimit(oneParam(q, 'limit'));
-    const cursor = decodeCursor(oneParam(q, 'cursor'), 3);
-    if (cursor && !(/^[0-9]{1,9}$/.test(cursor[0] as string) && /^[0-9]{1,9}$/.test(cursor[1] as string) && uuidSchema.safeParse(cursor[2]).success)) {
-      throw problems.badRequest('The cursor is not valid.');
+    const { limit, cursor } = this.pageOf(q, 3);
+    if (cursor && !(/^[0-9]{1,9}$/.test(cursor[0] as string) && /^[0-9]{1,9}$/.test(cursor[1] as string) && this.isUuid(cursor[2]))) {
+      throw this.problems.badRequest('The cursor is not valid.');
     }
-    const action = oneParam(q, 'action');
-    if (action !== undefined && !['create', 'update', 'unchanged', 'error'].includes(action)) throw problems.validation([{ path: '/action', code: 'invalid', message: 'action is create, update, unchanged or error.' }]);
-    const decision = oneParam(q, 'decision');
+    const action = this.param(q, 'action');
+    if (action !== undefined && !['create', 'update', 'unchanged', 'error'].includes(action)) throw this.problems.validation([{ path: '/action', code: 'invalid', message: 'action is create, update, unchanged or error.' }]);
+    const decision = this.param(q, 'decision');
     if (decision !== undefined && !['pending', 'approved', 'rejected', 'pending_previous_approval', 'saved'].includes(decision)) {
-      throw problems.validation([{ path: '/decision', code: 'invalid', message: 'decision is pending, approved, rejected, pending_previous_approval or saved.' }]);
+      throw this.problems.validation([{ path: '/decision', code: 'invalid', message: 'decision is pending, approved, rejected, pending_previous_approval or saved.' }]);
     }
     const rows = await this.db.tx.$queryRaw<{
       id: string; sheet: string; row_no: number; row_key: string | null; action: string; diff: Record<string, unknown> | null; errors: unknown[] | null; eff_decision: string;
@@ -849,7 +844,6 @@ export class ImportService {
       ORDER BY r.ord, r.row_no, r.id LIMIT ${limit + 1}`);
     const page = rows.slice(0, limit);
     const refs = await this.view.userRefs([...new Set(page.map((r) => r.decided_by).filter((x): x is string => !!x))]);
-    const last = page[page.length - 1];
     return {
       items: page.map((r) => {
         const item: Record<string, unknown> = {
@@ -875,7 +869,7 @@ export class ImportService {
         if (r.decided_by && refs.get(r.decided_by)) item.decided_by = refs.get(r.decided_by);
         return item;
       }),
-      page: { limit, next_cursor: rows.length > limit && last ? encodeCursor([String(last.ord), String(last.row_no), last.id]) : null },
+      page: { limit, next_cursor: this.nextCursorOf(rows, limit, (last) => [String(last.ord), String(last.row_no), last.id]) },
     };
   }
 
@@ -937,7 +931,7 @@ export class ImportService {
       return r;
     } catch (e) {
       if (e instanceof ProblemException) throw e;
-      const p = mapDbError(e);
+      const p = this.mapError(e);
       if (!p) throw e;
       await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT imp_call`;
       if (p.code === 'step_up_required') {
@@ -957,7 +951,7 @@ export class ImportService {
   }
 
   async submit(auth: AuthContext, id: string, ifMatch: string | undefined): Promise<Record<string, unknown>> {
-    const version = parseIfMatch(ifMatch);
+    const version = this.versionOf(ifMatch);
     const batch = await this.getBatch(auth, id).catch((e: unknown) => this.refuseParsing(id, e));
     const until = await this.stepUp.validUntil(auth);
     // 0074 / 0075: a big batch (New sites, register, stream) is sent in the background; a stream send then synchronises the documents of each chunk's tasks in that chunk
@@ -989,17 +983,17 @@ export class ImportService {
 
   /** FR-9 (migration 1098): revert an applied register batch. The holder rule (uploader or System Admin) and every per-row right are checked by the database. */
   async revert(auth: AuthContext, id: string, ifMatch: string | undefined, rawBody: unknown): Promise<Record<string, unknown>> {
-    const version = parseIfMatch(ifMatch);
-    const body = parse(z.object({ reason: z.string().trim().min(3).max(1000) }).strict(), rawBody);
+    const version = this.versionOf(ifMatch);
+    const body = this.parseBody(z.object({ reason: z.string().trim().min(3).max(1000) }).strict(), rawBody);
     await this.getBatch(auth, id).catch((e: unknown) => this.refuseParsing(id, e));
     const outcome = await this.call<Record<string, unknown>>(auth, Prisma.sql`SELECT imp_undo_batch(${id}::uuid, ${version}::int, ${body.reason}::text) AS r`);
     return { ...(await this.getBatch(auth, id)), outcome };
   }
 
   async decide(auth: AuthContext, id: string, ifMatch: string | undefined, rawBody: unknown): Promise<Record<string, unknown>> {
-    const version = parseIfMatch(ifMatch);
-    const body = parse(decisionBody, rawBody);
-    if (body.scope === 'rows' && !body.rows?.length) throw problems.validation([{ path: '/rows', code: 'required', message: 'Name the rows to decide.' }]);
+    const version = this.versionOf(ifMatch);
+    const body = this.parseBody(decisionBody, rawBody);
+    if (body.scope === 'rows' && !body.rows?.length) throw this.problems.validation([{ path: '/rows', code: 'required', message: 'Name the rows to decide.' }]);
     if (body.action === 'admin_approve' && (body.scope !== 'all' || (body.note?.trim().length ?? 0) < 3)) {
       throw new ProblemException(422, 'validation_failed', { detail: 'Approve as is covers the whole batch and needs a reason.', errors: [{ path: body.scope !== 'all' ? '/scope' : '/note', code: 'required', message: body.scope !== 'all' ? 'The scope is all.' : 'A reason of at least 3 characters is required.' }] });
     }
@@ -1022,7 +1016,7 @@ export class ImportService {
     const module = (batch.stream || batch.entity) ? 'sites' : mod[0]?.module_key;
     if (module && (body.action === 'approve' || body.action === 'review')) {
       const regs = await this.access.regions(module, body.action === 'approve' ? 'approve' : 'view');
-      if (regs !== null && regs.length === 0) throw problems.forbidden('action_forbidden', `You need ${body.action === 'approve' ? 'approve' : 'view'} on ${module}.`);
+      if (regs !== null && regs.length === 0) throw this.problems.forbidden('action_forbidden', `You need ${body.action === 'approve' ? 'approve' : 'view'} on ${module}.`);
     }
     const until = await this.stepUp.validUntil(auth);
     // 0074: a New sites approval; 0075: an approval, a review or a return of a register or a stream batch (a discard is one statement and stays in the request)

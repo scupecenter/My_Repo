@@ -82,7 +82,7 @@ export function optionEconomics(o: BusinessCaseOption): { net: number; benefit_c
   return { net: round2(o.benefit - o.cost), benefit_cost_ratio: o.cost > 0 ? round2(o.benefit / o.cost) : null };
 }
 
-export type LeakageCause = "delay" | "scope_cut" | "adoption" | "measurement" | "other";
+type LeakageCause = "delay" | "scope_cut" | "adoption" | "measurement" | "other";
 
 export interface BenefitLine {
   key: string;
@@ -152,12 +152,12 @@ export interface CashFlow { year_offset: number; cost: number; benefit: number }
 export interface EconomicsSettings {
   discount_rate_pct: number; hurdle_rate_pct: number; cost_of_delay_months: number;
 }
-export const ECONOMICS_DEFAULTS: EconomicsSettings = {
+const ECONOMICS_DEFAULTS: EconomicsSettings = {
   discount_rate_pct: 8, hurdle_rate_pct: 10, cost_of_delay_months: 6,
 };
 
 /** Flows of an option: its dated cash_flows, else year-0 cost and year-1 benefit. */
-export function optionFlows(o: BusinessCaseOption & { cash_flows?: CashFlow[] }): CashFlow[] {
+function optionFlows(o: BusinessCaseOption & { cash_flows?: CashFlow[] }): CashFlow[] {
   if (o.cash_flows?.length) return [...o.cash_flows].sort((a, b) => a.year_offset - b.year_offset);
   return [
     { year_offset: 0, cost: o.cost, benefit: 0 },
@@ -281,7 +281,7 @@ export interface SustainabilityMetric {
   factor_ref?: string | null;
   period?: string | null;
 }
-export interface CodeOfConduct {
+interface CodeOfConduct {
   version: string;
   effective_date?: string | null;
   owner_id?: string | null;
@@ -314,7 +314,7 @@ export interface ConflictOfInterest {
   due_date?: string | null;
   decision?: string | null;
 }
-export interface SupplierCriterion {
+interface SupplierCriterion {
   key: string;
   label: string;
   category: "environmental" | "social" | "governance" | "supplier";
@@ -324,7 +324,7 @@ export interface SupplierCriterion {
   method: string;
   required?: boolean;
 }
-export interface SupplierAssessment {
+interface SupplierAssessment {
   supplier_id: string;
   criterion_key: string;
   score?: number | null;
@@ -703,7 +703,7 @@ export const BUSINESS_CASE_CONSUMPTION_CONTRACT = {
   demand_fields_stay_in_consumer: ["requested_amount", "funding_amount"],
 } as const;
 
-export interface BusinessCaseAssumption {
+interface BusinessCaseAssumption {
   key: string; text: string; owner_id?: string | null;
   validate_by?: string | null; status?: "open" | "validated" | "invalidated";
 }
@@ -711,9 +711,9 @@ export interface BusinessCaseFunding {
   source: string; amount: number; currency: string;
   secured: boolean; tranche?: string | null; available_from?: string | null;
 }
-export type FeasibilityDimension =
+type FeasibilityDimension =
   "technical" | "commercial" | "financial" | "operational" | "legal" | "environmental" | "schedule";
-export interface FeasibilityAssessment {
+interface FeasibilityAssessment {
   dimension: FeasibilityDimension;
   verdict: "feasible" | "feasible_with_conditions" | "not_feasible" | "not_assessed";
   evidence: string; conditions?: string | null; assessed_by?: string | null; assessed_at?: string | null;
@@ -900,12 +900,12 @@ export function gateReaffirmationErrors(input: {
 /* verdict the PMO dashboard, reports and Ask consume.                */
 /* ------------------------------------------------------------------ */
 
-export interface SponsorAssignment {
+interface SponsorAssignment {
   user_id: string;
   lead: boolean;
   deputy_id?: string | null;
 }
-export interface CharterMandate {
+interface CharterMandate {
   purpose: string;
   scope_in: string;
   scope_out?: string;
@@ -1065,7 +1065,7 @@ export function toleranceFinancialVerdict(init: Initiation | null | undefined,
 }
 
 /** Duplicate unification key: one case per project, else portfolio + title. */
-export function duplicateCaseKey(c: { project_id?: string | null; portfolio_code?: string | null; title_en: string }): string {
+function duplicateCaseKey(c: { project_id?: string | null; portfolio_code?: string | null; title_en: string }): string {
   if (c.project_id) return `project:${c.project_id}`;
   const title = c.title_en.trim().toLowerCase().replace(/\s+/g, " ");
   return `portfolio:${(c.portfolio_code ?? "").trim().toLowerCase()}:${title}`;

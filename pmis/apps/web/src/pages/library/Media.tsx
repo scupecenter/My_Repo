@@ -46,7 +46,8 @@ function PickBox({ it, pick }: { it: MediaItem; pick: Pick }) {
   return <input type="checkbox" className="h-4 w-4" aria-label={t('media.pick')} data-testid={`media-pick-${it.id}`} checked={pick.picked.has(pickKey(it))} onChange={() => pick.toggle(it)} />;
 }
 
-function Card({ it, ar, pick, onOpen }: { it: MediaItem; ar: boolean; pick: Pick; onOpen: (it: MediaItem) => void }) {
+/** The shared media item head: thumbnail, record link, type name, site and the audited download. */
+function useMediaItem(it: MediaItem, ar: boolean) {
   const { t } = useTranslation();
   const th = useMediaThumb(it, 'small');
   const to = mediaLinkTo(it.link as Record<string, unknown>);
@@ -54,6 +55,23 @@ function Card({ it, ar, pick, onOpen }: { it: MediaItem; ar: boolean; pick: Pick
   const site = it.site as { code?: string } | null;
   const toast = useToast();
   const dl = () => void downloadFile(it.download_url).catch(() => toast(t('media.download_failed'), 'err'));
+  return { t, th, to, typeName, site, dl };
+}
+
+/** The view / open-record / download actions of one media item. */
+function MediaActions({ it, to, dl, onOpen }: { it: MediaItem; to: string | null; dl: () => void; onOpen: (it: MediaItem) => void }) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <Tip text={t('media.view')}><button type="button" className="btn px-2 py-1" aria-label={t('media.view')} data-testid="media-viewer-open" onClick={() => onOpen(it)}><Expand size={14} aria-hidden /></button></Tip>
+      {to && <Tip text={t('media.open_record')}><Link to={to} className="btn px-2 py-1" aria-label={t('media.open_record')} data-testid="media-open"><ExternalLink size={14} aria-hidden /></Link></Tip>}
+      <Tip text={t('media.download')}><button type="button" className="btn px-2 py-1" aria-label={t('media.download')} data-testid="media-download" onClick={dl}><Download size={14} aria-hidden /></button></Tip>
+    </>
+  );
+}
+
+function Card({ it, ar, pick, onOpen }: { it: MediaItem; ar: boolean; pick: Pick; onOpen: (it: MediaItem) => void }) {
+  const { t, th, to, typeName, site, dl } = useMediaItem(it, ar);
   return (
     <li className={`card overflow-hidden ${it.state === 'current' ? '' : 'opacity-70'}`} data-testid={`media-card-${it.id}`} data-kind={it.kind} data-state={it.state}>
       <div className="relative">
@@ -71,11 +89,7 @@ function Card({ it, ar, pick, onOpen }: { it: MediaItem; ar: boolean; pick: Pick
           {it.state !== 'current' && <span className="chip bg-lockBg text-lockInk" data-testid="media-state">{t(`media.state_${it.state}`)}</span>}
           <GeoChips it={it} />
         </p>
-        <div className="flex items-center gap-1 pt-1">
-          <Tip text={t('media.view')}><button type="button" className="btn px-2 py-1" aria-label={t('media.view')} data-testid="media-viewer-open" onClick={() => onOpen(it)}><Expand size={14} aria-hidden /></button></Tip>
-          {to && <Tip text={t('media.open_record')}><Link to={to} className="btn px-2 py-1" aria-label={t('media.open_record')} data-testid="media-open"><ExternalLink size={14} aria-hidden /></Link></Tip>}
-          <Tip text={t('media.download')}><button type="button" className="btn px-2 py-1" aria-label={t('media.download')} data-testid="media-download" onClick={dl}><Download size={14} aria-hidden /></button></Tip>
-        </div>
+        <div className="flex items-center gap-1 pt-1"><MediaActions it={it} to={to} dl={dl} onOpen={onOpen} /></div>
       </div>
     </li>
   );
@@ -83,13 +97,7 @@ function Card({ it, ar, pick, onOpen }: { it: MediaItem; ar: boolean; pick: Pick
 
 
 function Row({ it, ar, pick, onOpen }: { it: MediaItem; ar: boolean; pick: Pick; onOpen: (it: MediaItem) => void }) {
-  const { t } = useTranslation();
-  const th = useMediaThumb(it, 'small');
-  const to = mediaLinkTo(it.link as Record<string, unknown>);
-  const typeName = (ar && it.type.name_ar) || it.type.name_en;
-  const site = it.site as { code?: string } | null;
-  const toast = useToast();
-  const dl = () => void downloadFile(it.download_url).catch(() => toast(t('media.download_failed'), 'err'));
+  const { t, th, to, typeName, site, dl } = useMediaItem(it, ar);
   return (
     <li className={`card flex items-center gap-3 p-2 text-sm ${it.state === 'current' ? '' : 'opacity-70'}`} data-testid={`media-row-${it.id}`} data-kind={it.kind} data-state={it.state}>
       <PickBox it={it} pick={pick} />
@@ -100,11 +108,7 @@ function Row({ it, ar, pick, onOpen }: { it: MediaItem; ar: boolean; pick: Pick;
       <span className="mono w-28 truncate text-mute">{site?.code ?? ''}</span>
       <span className="w-28 text-mute">{new Date(it.uploaded_at).toLocaleDateString(ar ? 'ar-LY' : 'en-GB')}</span>
       <span className="flex w-32 flex-wrap gap-1">{it.state !== 'current' && <span className="chip bg-lockBg text-lockInk" data-testid="media-state">{t(`media.state_${it.state}`)}</span>}<GeoChips it={it} /></span>
-      <span className="flex items-center gap-1">
-        <Tip text={t('media.view')}><button type="button" className="btn px-2 py-1" aria-label={t('media.view')} data-testid="media-viewer-open" onClick={() => onOpen(it)}><Expand size={14} aria-hidden /></button></Tip>
-        {to && <Tip text={t('media.open_record')}><Link to={to} className="btn px-2 py-1" aria-label={t('media.open_record')} data-testid="media-open"><ExternalLink size={14} aria-hidden /></Link></Tip>}
-        <Tip text={t('media.download')}><button type="button" className="btn px-2 py-1" aria-label={t('media.download')} data-testid="media-download" onClick={dl}><Download size={14} aria-hidden /></button></Tip>
-      </span>
+      <span className="flex items-center gap-1"><MediaActions it={it} to={to} dl={dl} onOpen={onOpen} /></span>
     </li>
   );
 }

@@ -5,7 +5,6 @@ import { Prisma } from "../generated/prisma/client";
 import { AccessService } from "../access/access.service";
 import { StepUpService } from "../auth/step-up.service";
 import type { AuthContext } from "../auth/auth.types";
-import { mapDbError } from "../common/db-errors";
 import { ProblemException } from "../common/problem";
 import {
   integrityManifestStatus,
@@ -16,7 +15,7 @@ import {
 } from "./signed-license";
 import { parse } from "../common/zod";
 import { inGrace, seatState } from "./license-entitlements.rules";
-import { DbService } from "../db/db.service";
+import { DbDoorService } from "../platform/db-door";
 import {
   activateLicenseSchema,
   auditExportResponseSchema,
@@ -66,27 +65,17 @@ import {
 @Injectable()
 export class SalesReadinessService {
   constructor(
-    private readonly db: DbService,
+    private readonly door: DbDoorService,
     private readonly access: AccessService,
     private readonly stepUp: StepUpService,
   ) {}
 
-  private async call(sql: Prisma.Sql): Promise<unknown> {
-    // Savepoint door (same pattern as DbCallService): a database refusal rolls
-    // back to the savepoint only, so the request transaction stays usable for
-    // recording the refusal (protection log / rejection notification) and a
-    // commit:true problem can then persist that record.
-    await this.db.tx.$executeRaw`SAVEPOINT sales_readiness_call`;
-    try {
-      const rows = await this.db.tx.$queryRaw<{ j: unknown }[]>(sql);
-      await this.db.tx.$executeRaw`RELEASE SAVEPOINT sales_readiness_call`;
-      return rows[0]?.j ?? null;
-    } catch (e) {
-      const p = mapDbError(e);
-      if (!p) throw e;
-      await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT sales_readiness_call`;
-      throw p;
-    }
+  private call(sql: Prisma.Sql): Promise<unknown> {
+    // Savepoint door through the shared DbDoorService: a database refusal
+    // rolls back to the savepoint only, so the request transaction stays
+    // usable for recording the refusal (protection log / rejection
+    // notification) and a commit:true problem can then persist that record.
+    return this.door.callJSavepoint("sales_readiness_call", sql);
   }
 
   /** 9967: a signed-update trust refusal (offline package / installer downgrade) is

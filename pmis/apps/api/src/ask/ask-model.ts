@@ -12,17 +12,16 @@ import { redactSensitive } from './ai-interface';
  * anything runs) or an explicit "no reliable answer". The guardedHttps/callModel pair below is kept
  * only as the SSRF-guard reference implementation under test; AskService no longer calls it.
  */
-export const MODEL_SCREENS = ['sites'] as const;
-export type ModelScreen = (typeof MODEL_SCREENS)[number];
+const MODEL_SCREENS = ['sites'] as const;
 
-export const generatedSchema = z
+const generatedSchema = z
   .object({
     screen: z.enum(MODEL_SCREENS),
     filter: z.object({ op: z.enum(['and', 'or']), items: z.array(z.unknown()).min(1).max(10) }).strict(),
     note: z.string().max(300).optional(),
   })
   .strict();
-export const noAnswerSchema = z.object({ none: z.literal(true), note: z.string().max(300).optional() }).strict();
+const noAnswerSchema = z.object({ none: z.literal(true), note: z.string().max(300).optional() }).strict();
 export type GeneratedQuery = z.infer<typeof generatedSchema>;
 
 const TIMEOUT_MS = 15_000;
@@ -116,7 +115,6 @@ async function guardedHttps(url: string, init: { method?: string; headers?: Reco
   });
 }
 
-
 /** The prompt body: the question plus the semantic layer the model may use (built-in catalogue fields of the screen). */
 export function modelPayload(question: string, fields: { key: string; type: string; label_en: string }[]): Record<string, unknown> {
   return {
@@ -133,14 +131,17 @@ export function modelPayload(question: string, fields: { key: string; type: stri
 export type ModelReply = { kind: 'generated'; query: GeneratedQuery } | { kind: 'none'; note: string | null };
 
 /** Parse one model answer text (via AiInterface) into the strict contract JSON; throws SyntaxError otherwise. */
-export function parseModelReply(text: string): ModelReply {
-  const cleaned = text.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
-  const raw: unknown = JSON.parse(cleaned);
+function contractReply(raw: unknown): ModelReply {
   const none = noAnswerSchema.safeParse(raw);
   if (none.success) return { kind: 'none', note: none.data.note ?? null };
   const gen = generatedSchema.safeParse(raw);
   if (gen.success) return { kind: 'generated', query: gen.data };
   throw new SyntaxError('the model answer is not the contract JSON');
+}
+
+export function parseModelReply(text: string): ModelReply {
+  const cleaned = text.trim().replace(/^```(?:json)?\s*/i, '').replace(/([^`\s])\s*```$/, '$1');
+  return contractReply(JSON.parse(cleaned));
 }
 
 /** One https call. Throws on transport failure (the caller maps it to 503 ask_model_unavailable); a 2xx with a body that is not the contract's JSON throws SyntaxError. */
@@ -151,10 +152,5 @@ export async function callModel(endpoint: string, payload: Record<string, unknow
     body: JSON.stringify(payload),
   });
   if (res.status < 200 || res.status >= 300) throw new Error(`HTTP ${res.status}`);
-  const raw: unknown = JSON.parse(res.text);
-  const none = noAnswerSchema.safeParse(raw);
-  if (none.success) return { kind: 'none', note: none.data.note ?? null };
-  const gen = generatedSchema.safeParse(raw);
-  if (gen.success) return { kind: 'generated', query: gen.data };
-  throw new SyntaxError('the model answer is not the contract JSON');
+  return contractReply(JSON.parse(res.text));
 }

@@ -11,7 +11,7 @@ export { num, pct, signed } from "@/lib/dashFormat";
  */
 
 /** The bar charts show the first CHART_ROWS rows. */
-export const CHART_ROWS = 8;
+const CHART_ROWS = 8;
 /** A thin bar under a count: its share of the row total (a visual cue only; the number stays the source). */
 export function MiniShare({ part, total, tone = "bg-accent" }: { part: number; total: number; tone?: string }) {
   const w = total > 0 ? Math.max(0, Math.min(100, (part / total) * 100)) : 0;

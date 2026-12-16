@@ -3,16 +3,6 @@ import { perfSettings } from '@/lib/perf';
 import type { Problem } from './types';
 
 const RUNTIME_SERVER_KEY = 'connect-mobile.serverUrl';
-/** On-device runtime server override (native first launch / deep link): https origin only, stored locally. */
-export function setRuntimeServerUrl(url: string | null): boolean {
-  try {
-    if (!url) { localStorage.removeItem(RUNTIME_SERVER_KEY); return true; }
-    const u = new URL(url.trim());
-    if (u.protocol !== 'https:') return false;
-    localStorage.setItem(RUNTIME_SERVER_KEY, u.origin);
-    return true;
-  } catch { return false; }
-}
 function runtimeApiBase(): string | null {
   try {
     const v = localStorage.getItem(RUNTIME_SERVER_KEY);

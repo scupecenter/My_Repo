@@ -10,16 +10,7 @@ import type { DocBlock } from '@/api/wiki';
 
 export type { DocBlock };
 
-export const EMPTY_BLOCKS: DocBlock[] = [{ type: 'p', text: '' }];
-
-/** Plain text of the blocks, for search (body_text) and for "convert text into a task". */
-export function blocksToText(blocks: DocBlock[]): string {
-  return blocks
-    .map((b) => ('items' in b ? b.items.join('\n') : b.text))
-    .join('\n')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
-}
+const EMPTY_BLOCKS: DocBlock[] = [{ type: 'p', text: '' }];
 
 /** The blocks as the API accepts them: at most 200 blocks, text trimmed, empty trailing blocks dropped. */
 export function cleanBlocks(blocks: DocBlock[]): DocBlock[] {

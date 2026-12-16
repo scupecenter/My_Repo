@@ -162,7 +162,7 @@ function Soon() {
 }
 
 /** /login, with the page asked for as ?next= when it is an internal path other than the landing page. */
-export function shareLoginTarget(loc: { pathname: string; search: string; hash: string }): string {
+function shareLoginTarget(loc: { pathname: string; search: string; hash: string }): string {
   const want = safeNext(`${loc.pathname}${loc.search}${loc.hash}`);
   return want && want !== '/' ? `/login?next=${encodeURIComponent(want)}` : '/login';
 }

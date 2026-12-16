@@ -20,7 +20,7 @@ export interface ProjectDependencyEdge {
 
 const TYPES: readonly string[] = ["FS", "SS", "FF", "SF"];
 
-export function dependencyGraph(edges: ProjectDependencyEdge[]): { nodes: GraphNode[]; edges: GraphEdge[] } {
+function dependencyGraph(edges: ProjectDependencyEdge[]): { nodes: GraphNode[]; edges: GraphEdge[] } {
   const ids = new Set<string>();
   for (const e of edges) {
     ids.add(e.source_project_id);

@@ -62,7 +62,6 @@ import { SIDEBAR_DEFAULT, SIDEBAR_MAX, SIDEBAR_MIN, SidebarBody, SidebarSplitter
 import { useProductNameText } from '@/lib/useProductName';
 import { useToast } from './Toast';
 
-export { NAV };
 const WIDTH_KEY = 'sham.nav.width';
 const LOGO_KEY = 'sham.identity.logo';
 const ICONS_KEY = 'sham.nav.icons';

@@ -159,7 +159,7 @@ export function plcAutomationEventPreview(i: PlcEventPreviewInput) {
   };
 }
 
-export type PlcTriggerOperation =
+type PlcTriggerOperation =
   | 'rule_graph' | 'draft' | 'submit_decision' | 'milestone_task'
   | 'tolerance' | 'version_revocation' | 'sync' | 'ai';
 
@@ -296,7 +296,7 @@ export function plcAutomationTriggerPlan(i: PlcTriggerPlanInput) {
   return { item: TRIGGER_ITEM[i.operation], operation: i.operation, plan, writes: false };
 }
 
-export type PlcAutomationOperation =
+type PlcAutomationOperation =
   | 'draft_creation' | 'fill_proposal' | 'generation' | 'approval_routing'
   | 'gate_readiness' | 'follow_up' | 'anomaly' | 'reschedule'
   | 'external_sync' | 'rule_activation' | 'high_risk' | 'limits'

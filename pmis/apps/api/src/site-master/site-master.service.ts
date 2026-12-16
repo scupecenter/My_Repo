@@ -12,7 +12,7 @@ import { FilterCatalogService } from '../views/filter-catalog.service';
 import { BUCKETS, siteLocksGapsConds, siteStageIds } from '../sites/sites.service';
 import { evidenceDot, type EvidenceDot } from './evidence-dot';
 
-export { evidenceDot, type EvidenceDot } from './evidence-dot';
+export { evidenceDot } from './evidence-dot';
 import { COLUMNS_SQL } from '../views/site-master-columns-sql';
 import { buildMenu, buildSiteMaster, SITE_MASTER_MOVABLE, type SiteMasterColumnRow, type SiteMasterMenu, type SiteMasterMenuItem, type SiteMasterSourceKind } from '../views/site-master-sections';
 
@@ -395,7 +395,6 @@ interface EditCell {
   docs?: EvidenceDot;
 }
 
-
 export type CellInputType = 'date' | 'number' | 'list' | 'text' | 'boolean';
 export interface CellOption { value: string; label_en: string; label_ar: string | null; /** 0.15.50: the code of the parent value (dependent lists only) */ parent?: string | null }
 
@@ -465,7 +464,7 @@ function oneString(q: Record<string, unknown>, key: string): string | undefined 
 function intParam(q: Record<string, unknown>, key: string, min: number, max: number, dflt: number): number {
   const v = oneString(q, key);
   if (v === undefined) return dflt;
-  const n = /^[0-9]+$/.test(v) ? Number(v) : NaN;
+  const n = /^[0-9]+$/.test(v) ? Number(v) : Number.NaN;
   if (!Number.isInteger(n) || n < min || n > max) throw new ProblemException(422, 'validation_failed', { detail: `${key} is out of range.`, errors: [{ path: `/${key}`, code: 'invalid' }] });
   return n;
 }
@@ -507,10 +506,10 @@ interface TaskRef { id: string; code: string; name_en: string; name_ar: string |
 interface RecordRef { id: string; register_key: string; version_no: number; state: string; historical: boolean }
 
 /** How a value got into the system: an approved register record (or one still in review), the workflow, the historical import, a manual or admin entry, a formula. */
-export type SiteMasterOrigin = 'approved_record' | 'pending_record' | 'workflow' | 'historical_import' | 'manual' | 'calculated';
+type SiteMasterOrigin = 'approved_record' | 'pending_record' | 'workflow' | 'historical_import' | 'manual' | 'calculated';
 
 /** The source of one Master cell (contract SiteMasterCellSource). */
-export interface SiteMasterCellSource {
+interface SiteMasterCellSource {
   ord: number;
   letter: string;
   header: string;
