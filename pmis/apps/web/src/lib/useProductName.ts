@@ -1,5 +1,5 @@
 import { useUiProductName } from '@/api/settings';
-import { useClientBrandingPublic } from '@/api/clientSetup';
+import { useClientBrandingPublic, useClientSetup } from '@/api/clientSetup';
 import { brandedName } from '@/lib/clientBranding';
 
 /** The fallback product name until Settings > Identity is read (the migration 0920 default). */
@@ -12,6 +12,10 @@ export const DEFAULT_PRODUCT_NAME = 'Sham PMIS';
  */
 export function useProductNameText(surface: 'login' | 'app' | 'reports' = 'app'): string {
   const q = useUiProductName();
-  const b = useClientBrandingPublic();
-  return brandedName(b.data, surface, q.data?.name ?? DEFAULT_PRODUCT_NAME);
+  // The login surface reads the public door (gated on show_on_login server-side); signed-in surfaces read the
+  // branding from the signed-in Client Setup state, so hiding it from login never hides it inside the app.
+  const pub = useClientBrandingPublic(surface === 'login');
+  const signedIn = useClientSetup(surface !== 'login');
+  const b = surface === 'login' ? pub.data : signedIn.data?.branding;
+  return brandedName(b, surface, q.data?.name ?? DEFAULT_PRODUCT_NAME);
 }

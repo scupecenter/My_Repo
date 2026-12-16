@@ -3,9 +3,9 @@ import type { Request, Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth, Public } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
-import { ClientBrandingPublicDto, ClientSetupDto, ClientSetupService, ClientTrialDto } from './client-setup.service';
+import { ClientBrandingPublicDto, ClientSetupDto, ClientSetupService, ClientTrialDto, SystemFooterDto } from './client-setup.service';
 
-/** Contract `settings` (0.15.10860, migration 10860): Settings > Client Setup, client branding and the trial period. */
+/** Contract `settings` (0.15.10860, migration 10860; footer 0.15.12230, migration 12230): Settings > Client Setup. */
 @Controller('settings/client-setup')
 export class ClientSetupController {
   constructor(private readonly svc: ClientSetupService) {}
@@ -31,6 +31,20 @@ export class ClientSetupController {
     return r;
   }
 
+  @Get('footer')
+  async footer(@Res({ passthrough: true }) res: Response): Promise<SystemFooterDto> {
+    const r = await this.svc.footer();
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
+  @Put('footer')
+  async setFooter(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<SystemFooterDto> {
+    const r = await this.svc.setFooter(auth, ifMatch, body);
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
   @Get('trial/status')
   trialStatus(): Promise<ClientTrialDto> {
     return this.svc.trialStatus();
@@ -46,6 +60,16 @@ export class ClientBrandingPublicController {
   @Get('client-branding')
   async branding(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<ClientBrandingPublicDto> {
     const r = await this.svc.publicBranding(req.ip ?? null);
+    res.setHeader('ETag', etagHeader(r.version));
+    res.setHeader('Cache-Control', 'public, max-age=30');
+    return r;
+  }
+
+  /** 12230: the standard footer for sign-in and the built-in legal pages. Sham/year are fixed. */
+  @Public()
+  @Get('system-footer')
+  async systemFooter(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<SystemFooterDto> {
+    const r = await this.svc.publicFooter(req.ip ?? null);
     res.setHeader('ETag', etagHeader(r.version));
     res.setHeader('Cache-Control', 'public, max-age=30');
     return r;

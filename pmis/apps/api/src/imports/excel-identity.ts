@@ -1,5 +1,5 @@
 import { createHash, createHmac, hkdfSync, timingSafeEqual } from 'node:crypto';
-import { readEnvWithFallback } from '../config/env-fallback';
+import { readEnvWithFallback } from '../common/env-fallback';
 import { excelSecuritySettings, type ExcelSecuritySettings } from './excel-security';
 
 /**

@@ -11,7 +11,7 @@ order, before a single row is read.
    virus scanner (the same scanner document storage uses; previously a parsed-and-staged workbook
    that was never stored bypassed it). Failure mode from the settings: `fail_closed` refuses,
    `fail_open` flags `pending_rescan` for the existing nightly rescan.
-2. **Guard** (`imports/xlsx-guard.ts`, item 5; `templates/xlsx-guard.ts` is a re-export, one copy) —
+2. **Guard** (`imports/xlsx-guard.ts`, item 5, one copy) —
    an allowlist of OOXML parts (macros, ActiveX, embeddings, external links, connections, query
    tables, pivot caches, custom XML and unknown parts are refused), duplicate-part and path-traversal
    refusal, XXE refusal (`DOCTYPE`/`ENTITY`/stylesheet instructions, external relationships except

@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { deflateRawSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { guardXlsx, MAX_UNCOMPRESSED_BYTES, maxUncompressedBytes } from '../src/templates/xlsx-guard';
+import { guardXlsx, MAX_UNCOMPRESSED_BYTES, maxUncompressedBytes } from '../src/imports/xlsx-guard';
 import { applyExcelSecuritySettings, resetExcelSecuritySettings } from '../src/imports/excel-security';
 
 /** A minimal zip (deflate) whose declared sizes can be forged, to test the guard without a real workbook. */

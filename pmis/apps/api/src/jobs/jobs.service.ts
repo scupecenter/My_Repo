@@ -1,13 +1,16 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
 import { SyslogService } from '../auth/syslog.service';
 import { APP_CONFIG, AppConfig } from '../config/config';
+import { Prisma } from '../generated/prisma/client';
 import { DbService } from '../db/db.service';
-import { JobRunsService } from '../logs/job-runs.service';
+import { applyContext, jobContext } from '../common/context';
+import { JobRunsService } from './job-runs.service';
 import { DashboardExtrasService } from '../dashboard/dashboard-extras.service';
-import { jobHour, onJobHoursChange } from '../schedules/job-hours';
+import { AutomationFlowsService } from './automation-flows.service';
+import { jobHour, onJobHoursChange } from '../common/job-hours';
 import { jobEnabled } from './job-gate';
 
-export const JOB_HOUR = 2;
+const JOB_HOUR = 2;
 export const JOB_TIME_ZONE = 'Africa/Tripoli';
 /** 0530 (B1): what one hourly policy step wrote (counts by name) and the digests it ran. */
 export type PolicyTickResult = Record<string, number>;
@@ -33,6 +36,8 @@ export interface DailyJobResult {
   /** 0342: alert rule notifications (in-app only) written by this run */
   alertRules?: number;
   linkProposals?: number;
+  /** 4297 (I-1): automation rule actions executed by this run (notifications written plus proposals made plus PM drafts created) */
+  automationFlows?: number;
   /** 0702 (L8): first-time notices to the System Admins about a module with registers and no permission grants */
   noGrantNotices?: number;
   /** 0360 (A3): expiry radar notices (in-app only) written by this run */
@@ -44,6 +49,12 @@ export interface DailyJobResult {
   checklistOverdue?: number;
   /** 10910 (item 8): Excel upload artefact log rows deleted past the retention_days setting */
   excelRetentionPurged?: number;
+  /** 1662: AI per-use audit rows deleted by the daily retention sweep (setting ai.config retention_days) */
+  aiRetentionDeleted?: number;
+  /** PMO bundle J-2 (0.15.9673): PMO ticks run by this run (all ticks are OFF when seeded). */
+  pmoTicks?: number;
+  /** 9734: expired ask sessions deleted by the daily ask-memory sweep (ITEM-ASK-MEMORY) */
+  aiAskMemoryDeleted?: number;
 }
 
 /** The wall-clock parts of an instant in a time zone, and the zone's offset from UTC at that instant (milliseconds). */
@@ -96,7 +107,10 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     private readonly runs: JobRunsService,
     private readonly dash: DashboardExtrasService,
+    private readonly automation: AutomationFlowsService,
   ) {}
+
+  // (8078) external-channel digest + expiry state is held in the database; the doors decide everything.
 
   get enabled(): boolean {
     return this.config.jobsEnabled;
@@ -165,6 +179,8 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
         if (ruleNotes > 0) result.alertRules = ruleNotes;
         const proposed = await this.linkTriggers();
         if (proposed > 0) result.linkProposals = proposed;
+        const automated = await this.automationFlows();
+        if (automated > 0) result.automationFlows = automated;
         const noGrants = await this.noGrantNotices();
         if (noGrants > 0) result.noGrantNotices = noGrants;
         const expiring = await this.expiryRadar();
@@ -175,6 +191,12 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
         if (overdue > 0) result.checklistOverdue = overdue;
         const purged = await this.excelRetentionPurge();
         if (purged > 0) result.excelRetentionPurged = purged;
+        const aiRetained = await this.aiRetention();
+        if (aiRetained > 0) result.aiRetentionDeleted = aiRetained;
+        const ticks = await this.pmoTicks();
+        if (ticks > 0) result.pmoTicks = ticks;
+        const askMemory = await this.aiAskMemory();
+        if (askMemory > 0) result.aiAskMemoryDeleted = askMemory;
       }
       this.lastRun = { at: new Date(), result };
       await this.runs.finish(run, result ? 'ok' : 'skipped', result ? result.slaApplied + result.reminders + (result.snapshots ?? 0) + (result.contractorAlerts ?? 0) + (result.calendarReset ?? 0) : null, null,
@@ -196,7 +218,10 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
   /**
    * 0530 (B1): the hourly step of the notification policy (setting notifications.policy): approval reminders and escalations, the no-holder alert, the idle-task alert and the
    * retention of old notices (database function notif_policy_tick), then, once the policy digest hour has come in the policy time zone, the approval digest (0362) and the
-   * weekly digest (0166, Sundays only). All of it is idempotent: a later run of the same day writes nothing twice. Never throws; null when it failed.
+   * weekly digest (0166, Sundays only). All of it is idempotent: a later run of the same day writes nothing twice. Never throws.
+   * The sales-readiness tick (9968) rides this hourly step but is independent of the notification_policy switch:
+   * it is judged only by its own sales_readiness registry row, so switching notifications off (or a failed/locked
+   * policy tick) never blocks license-expiry notices, the audit seal or retention.
    */
   runPolicyTick(): Promise<PolicyTickResult | null> {
     if (this.policyInflight) return this.policyInflight;
@@ -207,14 +232,29 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     return p;
   }
 
-  /** FR-8 (1097) + Report2 A2 (8040): the scheduler registry; a missing row means ON, so an existing loop is unchanged. */
+  /** FR-8 (1097) + Report2 A2 (8040): the scheduler registry; seeded-ON loops fail open on a missing row/read error, seeded-OFF loops (sales_readiness) fail closed. */
   private jobEnabled(code: Parameters<typeof jobEnabled>[1]): Promise<boolean> {
     return jobEnabled(this.db, code);
   }
 
   private async policyStep(): Promise<PolicyTickResult | null> {
+    const result: PolicyTickResult = {};
+    if (await this.jobEnabled('notification_policy')) {
+      const policy = await this.notificationPolicyStep();
+      if (policy) Object.assign(result, policy);
+    }
+    // 9968: sales-readiness expiry notices, audit seal and retention through
+    // the one central tick (sales_readiness_tick), independent of the
+    // notification_policy switch above; its own registry switch is seeded
+    // OFF, so this costs one gate read until an admin activates it.
+    const sales = await this.salesReadinessTick();
+    if (sales > 0) result.salesReadiness = sales;
+    return result;
+  }
 
-    if (!(await this.jobEnabled('notification_policy'))) return null;    let counts: Record<string, number> = {};
+  /** The notification-policy part of the hourly step; null when its tick failed or was locked. */
+  private async notificationPolicyStep(): Promise<PolicyTickResult | null> {
+    let counts: Record<string, number> = {};
     let due = false;
     const tick = await this.runs.run('notification_policy', async (tx) => {
       const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext('sham.notification_policy')) AS ok`;
@@ -227,6 +267,9 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
       // 1008 (FINAL-T5 b): notify-only escalation of unread notices (setting notifications.escalation, empty by default); same lock and transaction
       const esc = (await tx.$queryRaw<{ n: number }[]>`SELECT notif_escalation_tick() AS n`)[0]?.n ?? 0;
       if (esc > 0) counts = { ...counts, escalation: Number(esc) };
+      // 9652: the quiet-time summary and the channel digest (setting notifications.quiet_summary, both off by default); same lock and transaction
+      const quiet = (await tx.$queryRaw<{ n: number }[]>`SELECT notif_quiet_tick() AS n`)[0]?.n ?? 0;
+      if (quiet > 0) counts = { ...counts, quietSummary: Number(quiet) };
       due = (await tx.$queryRaw<{ d: boolean }[]>`SELECT notif_digest_due() AS d`)[0]?.d === true;
       return Object.values(counts).reduce((x, y) => x + Number(y), 0);
     });
@@ -247,6 +290,13 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
       const daily = await this.dailyDigest();
       if (daily > 0) result.dailyDigests = daily;
     }
+    // 8078: the external-channel email bridge runs on every tick, independent of the in-app digest hour: guests whose
+    // cadence is due get their digest mail, then guests whose access lifetime ran out leave their channels. Never throws.
+    const external = await this.externalBridgeTick();
+    if (external > 0) result.externalDigests = external;
+    // 8080: the Ask retention sweep on every tick; the door reads the setting itself, so an untouched switch costs one
+    // cheap call. Never throws.
+    await this.askRetentionTick();
     return result;
   }
   /** 10910 (item 8): delete Excel upload artefact log rows older than the retention_days setting; a failure leaves the other steps alone. */
@@ -260,6 +310,71 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     }
   }
 
+
+  /** 9968: one pass of the sales-readiness tick (license/support expiry notices, periodic audit seal,
+   * backup/export journal retention) through the central hourly step; no parallel engine. The
+   * sales_readiness registry switch is seeded OFF (declared activation lock). Never throws. */
+  private async salesReadinessTick(): Promise<number> {
+    if (!(await this.jobEnabled('sales_readiness'))) return 0;
+    const n = await this.runs.run('sales_readiness', async (tx) => {
+      const r = await tx.$queryRaw<{ t: Record<string, number> }[]>`SELECT sales_readiness_tick() AS t`;
+      return Object.values(r[0]?.t ?? {}).reduce((x, y) => x + Number(y), 0);
+    });
+    if (n === null) {
+      this.log.warn('sales readiness tick failed');
+      await this.syslog.write('error', 'sales readiness tick failed', {});
+      return 0;
+    }
+    return n;
+  }
+
+  /** 8080: one pass of the Ask retention sweep: conversations idle past the setting's days leave (design
+   * docs/spec/connect-ask.md). */
+  private async askRetentionTick(): Promise<void> {
+    try {
+      await this.db.client.$transaction(async (tx) => {
+        await applyContext(tx, jobContext('ask_retention'));
+        await tx.$executeRaw`SELECT ask_retention_sweep()`;
+      });
+    } catch (e) {
+      this.log.warn(`ask retention sweep failed: ${(e as Error).message}`);
+    }
+  }
+
+  /** 8078: one pass of the external-channel email bridge: a digest mail per due guest + channel, then the access sweep.
+   * The doors read the switch themselves, so a switched-off bridge costs one cheap call. Returns mails queued. */
+  private async externalBridgeTick(): Promise<number> {
+    let mailed = 0;
+    try {
+      await this.db.client.$transaction(async (tx) => {
+        await applyContext(tx, jobContext('external_digest'));
+        const due = await tx.$queryRaw<{ r: { user_id: string; email: string; display_name: string; channel_id: string; channel: string; messages: { author: string; body: string }[] | null } }[]>`SELECT msg_external_digest_due() AS r`;
+        for (const row of due) {
+          const d = row.r;
+          const msgs = (d.messages ?? []).slice(-20);
+          const body = `Hello ${d.display_name},
+
+New messages in the external channel "${d.channel}":
+
+`
+            + msgs.map((m) => `${m.author}: ${m.body}`).join('\n')
+            + `
+
+Open the app or reply to this email to answer.
+
+رسائل جديدة في القناة الخارجية «${d.channel}». افتح التطبيق أو ردّ على هذا البريد للإجابة.
+`;
+          await tx.$executeRaw(Prisma.sql`SELECT msg_external_digest_send(${d.channel_id}::uuid, ${d.user_id}::uuid, ${`Sham PMIS: new messages in "${d.channel}"`}::text, ${body}::text)`);
+          mailed += 1;
+        }
+        await tx.$executeRaw`SELECT msg_external_expire_due()`;
+      });
+    } catch (e) {
+      this.log.warn(`external bridge tick failed: ${(e as Error).message}`);
+      return 0;
+    }
+    return mailed;
+  }
   /** 0714 (item 12): the daily digest of what changed for each person, in-app only. Idempotent: a later run of the same day writes nothing twice. */
   private async dailyDigest(): Promise<number> {
     if (!(await this.jobEnabled('daily_digest'))) return 0;
@@ -404,6 +519,32 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     return n;
   }
 
+  /** 4297 (I-1): the automation rules: trigger + conditions + actions. The service narrows the pending targets with the compiled conditions and
+   * fires them one by one (the database claims each fire row, so a second run adds nothing), then one PM draft per pm action of a rule that fired.
+   * A failure is logged and leaves the other steps alone. */
+  private async automationFlows(): Promise<number> {
+    if (!(await this.jobEnabled('automation_flows'))) return 0;
+    const n = await this.runs.run('automation_flows', async (tx) => this.automation.runDaily(tx));
+    if (n === null) {
+      this.log.warn('automation rules failed');
+      await this.syslog.write('error', 'automation rules failed', {});
+      return 0;
+    }
+    return n;
+  }
+
+  /** PMO bundle J-2 (0.15.9673): the six PMO ticks (risk snapshot, contract expiry, allocation expiry, financial overrun, benefit review due, gate due). All ticks are OFF when seeded, so nothing runs until a System Admin switches one on; runtime activation happens only in the isolated test environment later. A failure is logged and leaves the other steps alone. */
+  private async pmoTicks(): Promise<number> {
+    if (!(await this.jobEnabled('pmo_ticks'))) return 0;
+    const n = await this.runs.run('pmo_ticks', async (tx) => Number((await tx.$queryRaw<{ ran: number }[]>`SELECT (pmo_tick_run_all() ->> 'ran')::int AS ran`)[0]?.ran ?? 0));
+    if (n === null) {
+      this.log.warn('pmo ticks failed');
+      await this.syslog.write('error', 'pmo ticks failed', {});
+      return 0;
+    }
+    return n;
+  }
+
   /** 0702 (L8): one in-app notice per System Admin and module, the first time a module with registers has no permission grant. Notify only; grants nothing. A failure is logged and leaves the other steps alone. */
   private async noGrantNotices(): Promise<number> {
     if (!(await this.jobEnabled('module_no_grants'))) return 0;
@@ -423,6 +564,30 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     if (n === null) {
       this.log.warn('expiry radar failed');
       await this.syslog.write('error', 'expiry radar failed', {});
+      return 0;
+    }
+    return n;
+  }
+
+  /** 1662: the daily retention sweep of the AI per-use audit; rows older than ai.config retention_days are deleted. Idempotent by nature. */
+  private async aiRetention(): Promise<number> {
+    if (!(await this.jobEnabled('ai_retention'))) return 0;
+    const n = await this.runs.run('ai_retention', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT ai_retention_tick() AS n`)[0]?.n ?? 0));
+    if (n === null) {
+      this.log.warn('ai retention sweep failed');
+      await this.syslog.write('error', 'ai retention sweep failed', {});
+      return 0;
+    }
+    return n;
+  }
+
+  /** 9734: the daily sweep of expired ask sessions (owner working memory, 24-hour expiry); the turns go with them. Idempotent by nature. */
+  private async aiAskMemory(): Promise<number> {
+    if (!(await this.jobEnabled('ai_ask_memory'))) return 0;
+    const n = await this.runs.run('ai_ask_memory', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT ai_ask_memory_tick() AS n`)[0]?.n ?? 0));
+    if (n === null) {
+      this.log.warn('ai ask memory sweep failed');
+      await this.syslog.write('error', 'ai ask memory sweep failed', {});
       return 0;
     }
     return n;

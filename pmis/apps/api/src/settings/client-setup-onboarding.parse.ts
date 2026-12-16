@@ -1,6 +1,6 @@
 import { ProblemException } from '../common/problem';
 import { colLetter, ExcelEngineError, readExcelWorkbook } from '../excel/excel-engine';
-import { guardXlsx } from '../templates/xlsx-guard';
+import { guardXlsx } from '../imports/xlsx-guard';
 
 /**
  * Client Setup migration/import file parsing (contract 0.15.10870): CSV, TSV, JSON and XLSX become the same shape,

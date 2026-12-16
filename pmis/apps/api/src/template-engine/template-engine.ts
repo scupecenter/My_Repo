@@ -32,7 +32,7 @@ export const TEMPLATE_KINDS: readonly TemplateKind[] = [
   { key: 'mail', label_en: 'Mail templates', label_ar: 'قوالب البريد', module: 'mail', status: 'migrated', placeholders: ['app_url', 'recipient_name', 'site_code', 'site_name', 'record_code', 'due_date'] },
 ];
 
-export const TEMPLATE_KIND_MAP: ReadonlyMap<string, TemplateKind> = new Map(TEMPLATE_KINDS.map((k) => [k.key, k]));
+const TEMPLATE_KIND_MAP: ReadonlyMap<string, TemplateKind> = new Map(TEMPLATE_KINDS.map((k) => [k.key, k]));
 
 /** The one field-definition model. Every form-like consumer maps its stored field to this shape. */
 export type FieldType =
@@ -97,7 +97,7 @@ export function validateAnswers(fields: readonly FieldDef[], answers: Record<str
         break;
       case 'date': if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v) || Number.isNaN(Date.parse(v))) bad('A date (YYYY-MM-DD).'); break;
       case 'datetime': if (typeof v !== 'string' || Number.isNaN(Date.parse(v))) bad('A date and time.'); break;
-      case 'email': if (typeof v !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) bad('An email address.'); break;
+      case 'email': if (typeof v !== 'string' || !/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(v)) bad('An email address.'); break;
       case 'phone': if (typeof v !== 'string' || !/^[+0-9][0-9 ()-]{5,24}$/.test(v)) bad('A phone number.'); break;
       case 'url': if (typeof v !== 'string' || !/^https?:\/\/[^\s]+$/i.test(v)) bad('A web address.'); break;
       case 'user': case 'site': case 'company':
@@ -166,7 +166,7 @@ export function placeholderErrors(kind: TemplateKindKey, body: string): FieldErr
     .map((p) => ({ path: '/body', code: 'unknown_placeholder', message: `{{${p.path}}} is not available in this template. Allowed: ${def.placeholders.join(', ')}.` }));
 }
 
-export const escapeHtml = (v: unknown): string =>
+const escapeHtml = (v: unknown): string =>
   String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string);
 
 function lookup(data: Record<string, unknown>, path: string): unknown {
@@ -246,10 +246,29 @@ export function sanitizeHtml(html: string): string {
     const allowed = ALLOWED_ATTRS[tag];
     const kept: string[] = [];
     if (allowed) {
-      for (const m of attrs.matchAll(/([A-Za-z-]+)\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/g)) {
-        const name = m[1]!.toLowerCase();
+      let p = 0;
+      while (p < attrs.length) {
+        while (p < attrs.length && /[ \t/]/.test(attrs[p]!)) p++;
+        const nameStart = p;
+        while (p < attrs.length && /[A-Za-z0-9-]/.test(attrs[p]!)) p++;
+        const rawName = attrs.slice(nameStart, p);
+        while (p < attrs.length && /[ \t]/.test(attrs[p]!)) p++;
+        if (!rawName || attrs[p] !== '=') { while (p < attrs.length && !/[ \t]/.test(attrs[p]!)) p++; continue; }
+        p++;
+        while (p < attrs.length && /[ \t]/.test(attrs[p]!)) p++;
+        let value: string;
+        const quote = attrs[p];
+        if (quote === '"' || quote === "'") {
+          const end = attrs.indexOf(quote, p + 1);
+          value = end < 0 ? attrs.slice(p + 1) : attrs.slice(p + 1, end);
+          p = end < 0 ? attrs.length : end + 1;
+        } else {
+          const valueStart = p;
+          while (p < attrs.length && !/[\s>"']/.test(attrs[p]!)) p++;
+          value = attrs.slice(valueStart, p);
+        }
+        const name = rawName.toLowerCase();
         if (!allowed.has(name)) continue;
-        const value = m[2]!.replace(/^["']|["']$/g, '');
         if ((name === 'href' || name === 'src') && !/^(https?:\/\/|mailto:|tel:|data:image\/(?:png|jpeg|gif|webp)[;,])/i.test(value.trim())) continue;
         kept.push(`${name}="${escapeHtml(value)}"`);
       }

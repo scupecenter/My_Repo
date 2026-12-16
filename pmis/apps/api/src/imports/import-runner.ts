@@ -4,8 +4,8 @@ import { loadExcelWorkbook, type ExcelCell, type ExcelWorkbook } from '../excel/
 import type { SyslogService } from '../auth/syslog.service';
 import { problems, ProblemException } from '../common/problem';
 import type { DbService } from '../db/db.service';
-import { DATA_SHEET, TPL_SHEET } from '../templates/templates.service';
-import { importMaxRows, type UploadedFile } from '../templates/upload.interceptor';
+import { DATA_SHEET, TPL_SHEET } from '../common/template-sheets';
+import { importMaxRows, type UploadedFile } from './upload.interceptor';
 import { guardXlsx } from './xlsx-guard';
 import { verifyTemplateIdentity } from './excel-identity';
 import { excelSecuritySettings } from './excel-security';
@@ -23,7 +23,7 @@ import { gateExcelUploadOrReject, type ExcelGateVerdict } from './excel-upload-g
  * own database door, undo (optional) says how an applied import is reverted.
  */
 export interface ImportError { path: string; code: string; message: string }
-export interface TemplateColumn { code?: string; header: string }
+interface TemplateColumn { code?: string; header: string }
 
 export interface ImportProfile<Row, Out, Ctx = undefined> {
   /** The syslog source, for example `holidays-import`. */
@@ -66,12 +66,7 @@ export interface ImportRunDeps { db: Pick<DbService, 'tx'>; syslog: Pick<SyslogS
 export interface ImportRunInput<Ctx> { file: UploadedFile | undefined; userId: string; requestId: string | undefined; ctx: Ctx }
 export interface ImportRunResult<Out> { out: Out; templateId: string; version: number; fileName: string; counts: { rows: number; create: number; update: number; unchanged: number } }
 
-export const cellText = (cell: ExcelCell, dates: boolean): string => {
-  const v = cell.value;
-  // A formula or error cell reads as empty: its cached value is never used (EXCEL-ROOT-03), so a
-  // profile row carrying one is refused by its own validation, never applied from the cache.
-  if (v !== null && typeof v === 'object' && !(v instanceof Date) && ('formula' in v || 'sharedFormula' in v || 'error' in v)) {
-    return '';
+const cellText = (cell: ExcelCell, dates: boolean): string => {
   }
   if (dates && v instanceof Date) return v.toISOString().slice(0, 10);
   return (cell.text ?? '').toString().trim();
@@ -257,8 +252,8 @@ export async function runTemplateImport<Row, Out, Ctx = undefined>(deps: ImportR
  * while the profile keeps its own database door, rights, audit rows and entity rules. Nothing here widens a right:
  * a profile's apply still runs through the door that enforced the caller's rights before.
  */
-export type ImportSourceKind = 'template' | 'file' | 'staging' | 'inbox' | 'paste';
-export type ImportRowAction = 'create' | 'update' | 'skip' | 'unchanged' | 'error';
+type ImportSourceKind = 'template' | 'file' | 'staging' | 'inbox' | 'paste';
+type ImportRowAction = 'create' | 'update' | 'skip' | 'unchanged' | 'error';
 
 export interface ImportProfileDescriptor {
   /** Stable registry key, for example `holidays`. */

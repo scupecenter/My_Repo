@@ -9,6 +9,7 @@ import { ProblemException } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { applyExcelSecuritySettings, EXCEL_SECURITY_BOUNDS, type ExcelSecuritySettings } from '../imports/excel-security';
+import { resolveUpdatedBy } from '../platform/rules-setting.service';
 
 const putSchema = z.object({ reason: z.string().trim().min(3).max(1000), async_rows: z.number().int().min(10).max(500) }).strict();
 
@@ -123,10 +124,8 @@ export class ImportsSettingsService implements OnModuleInit {
     this.refreshTimer.unref?.();
   }
 
-  private async who(id: string | null) {
-    if (!id) return null;
-    const u = await this.db.tx.$queryRaw<{ display_name: string; employee_id: string | null }[]>(Prisma.sql`SELECT display_name, employee_id FROM users WHERE id = ${id}::uuid`);
-    return { id, display_name: u[0]?.display_name ?? '', employee_id: u[0]?.employee_id?.trim() ?? null };
+  private who(id: string | null) {
+    return resolveUpdatedBy(this.db, id);
   }
 
   private async policyDto(j: PolicyJson) {
@@ -149,12 +148,7 @@ export class ImportsSettingsService implements OnModuleInit {
   }
 
   private async dto(j: ImportsJson) {
-    let updated_by: { id: string; display_name: string; employee_id: string | null } | null = null;
-    if (j.updated_by) {
-      const u = await this.db.tx.$queryRaw<{ display_name: string; employee_id: string | null }[]>(Prisma.sql`SELECT display_name, employee_id FROM users WHERE id = ${j.updated_by}::uuid`);
-      updated_by = { id: j.updated_by, display_name: u[0]?.display_name ?? '', employee_id: u[0]?.employee_id?.trim() ?? null };
-    }
-    return { async_rows: j.async_rows, default_async_rows: j.default_async_rows, min: j.min, max: j.max, updated_at: j.updated_at, updated_by, version: j.version, can_edit: j.can_edit };
+    return { async_rows: j.async_rows, default_async_rows: j.default_async_rows, min: j.min, max: j.max, updated_at: j.updated_at, updated_by: await this.who(j.updated_by), version: j.version, can_edit: j.can_edit };
   }
 
   /** GET /settings/imports */

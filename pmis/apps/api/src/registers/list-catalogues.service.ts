@@ -11,7 +11,7 @@ import { boolParam, Query } from "../common/query";
 import { parse, uuidSchema } from "../common/zod";
 import { DbService } from "../db/db.service";
 import { runTemplateImport, type ImportProfile } from "../imports/import-runner";
-import type { UploadedFile } from "../templates/upload.interceptor";
+import type { UploadedFile } from "../imports/upload.interceptor";
 
 const CODE = /^[A-Z][A-Za-z0-9]{1,40}$/;
 const reason = z.string().trim().min(3).max(1000);
@@ -375,7 +375,7 @@ export class ListCataloguesService {
         const patch: Record<string, unknown> = {};
         for (const [k, v] of Object.entries(row.body)) {
           if (k === "code") continue;
-          const same = k === "aliases" ? [...(v as string[])].sort().join(";") === [...(old.aliases ?? [])].sort().join(";") : (old as unknown as Record<string, unknown>)[k] === v;
+          const same = k === "aliases" ? [...(v as string[])].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)).join(";") === [...(old.aliases ?? [])].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)).join(";") : (old as unknown as Record<string, unknown>)[k] === v;
           if (!same) patch[k] = v;
         }
         if (Object.keys(patch).length === 0) {

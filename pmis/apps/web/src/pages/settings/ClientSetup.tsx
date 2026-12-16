@@ -1,13 +1,15 @@
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { useClientSetup, useSetClientBranding, useSetClientTrial, type ClientBrandingInput, type ClientTrialInput } from '@/api/clientSetup';
+import { SYSTEM_FOOTER_LINK_KEYS, useClientSetup, useSetClientBranding, useSetClientTrial, useSetSystemFooter, useSystemFooter, type ClientBrandingInput, type ClientTrialInput, type SystemFooterInput, type SystemFooterLinkKey } from '@/api/clientSetup';
 import { usePutUiLogo } from '@/api/settings';
 import { API_BASE } from '@/api/client';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
+import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { emptySystemFooterLink, isFooterContactEmail, systemFooterNotice } from '@/lib/systemFooter';
 
 /**
  * Settings > Client Setup (migration 10860): the one place for everything client-related at installation.
@@ -50,6 +52,8 @@ export function ClientBrandingSettings() {
   const dis = !q.data.can_edit;
   return (
     <section className="card space-y-4 p-4" data-testid="client-branding">
+      <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('clientSetup.branding_title')}
+        onSave={async (reason) => { if (!valid) return false; await set.mutateAsync({ version, body: { ...v, reason } }); setDraft(null); return true; }} />
       <div>
         <h2 className="text-lg font-bold">{t('clientSetup.branding_title')}</h2>
         <p className="text-sm text-mute">{t('clientSetup.branding_note')}</p>
@@ -106,7 +110,7 @@ export function ClientBrandingSettings() {
         </div>
         <div className="flex items-center gap-2 px-3 py-2 text-sm">
           <span className="rounded px-2 py-0.5 font-semibold" style={{ background: v.accent_color || undefined, color: v.accent_color ? '#fff' : undefined }}>{t('clientSetup.preview_action')}</span>
-          <span className="text-mute">{v.footer_text}</span>
+          <span className="text-mute">{[v.short_name, v.footer_text, v.support_email, v.website].filter(Boolean).join(' · ')}</span>
         </div>
       </div>
       {updated_at && <p className="text-xs text-mute">{t('clientSetup.updated', { when: fmtDateTime(updated_at, i18n.language), who: updated_by?.display_name ?? '' })}</p>}
@@ -148,6 +152,8 @@ export function ClientTrialSettings() {
   const num = (x: string, fallback: number) => { const n = Number(x); return Number.isFinite(n) ? Math.trunc(n) : fallback; };
   return (
     <section className="card space-y-4 p-4" data-testid="client-trial">
+      <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('clientSetup.trial_title')}
+        onSave={async (reason) => { await set.mutateAsync({ version: cur.version, body: { ...v, reason } }); setDraft(null); return true; }} />
       <div>
         <h2 className="text-lg font-bold">{t('clientSetup.trial_title')}</h2>
         <p className="text-sm text-mute">{t('clientSetup.trial_note')}</p>
@@ -202,6 +208,103 @@ export function ClientTrialSettings() {
         <FormDialog open onClose={() => setOpen(false)} testid="client-trial-dialog" title={t('clientSetup.trial_title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
           onSubmit={(reason) => set.mutate({ version: cur.version, body: { ...v, reason } }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); } })}>
           <p className="text-sm text-mute">{t('clientSetup.trial_confirm')}</p>
+        </FormDialog>
+      )}
+    </section>
+  );
+}
+
+
+function Area({ testid, label, value, disabled, onChange }: { testid: string; label: string; value: string; disabled?: boolean; onChange: (v: string) => void }) {
+  return (
+    <label className="block text-sm">
+      <span className="mb-1 block font-medium">{label}</span>
+      <textarea className="input min-h-28 w-full" data-testid={testid} value={value} disabled={disabled} maxLength={20000} onChange={(e) => onChange(e.target.value)} />
+    </label>
+  );
+}
+
+/** Settings > Client Setup > System footer (12230). Sham and the year are fixed and have no input. */
+export function ClientFooterSettings() {
+  const { t, i18n } = useTranslation();
+  const toast = useToast();
+  const q = useSystemFooter(), set = useSetSystemFooter();
+  const [draft, setDraft] = useState<SystemFooterInput | null>(null);
+  const [open, setOpen] = useState(false);
+  if (!q.data) return <QueryFallback queries={[q]} testid="system-footer-loading" />;
+  const cur = q.data;
+  const curInput: SystemFooterInput = {
+    responsible_entity_en: cur.responsible_entity_en, responsible_entity_ar: cur.responsible_entity_ar,
+    contact_email: cur.contact_email, contact_url: cur.contact_url,
+    jurisdiction_en: cur.jurisdiction_en, jurisdiction_ar: cur.jurisdiction_ar, effective_date: cur.effective_date,
+    show_on_login: cur.show_on_login, show_in_settings: cur.show_in_settings, show_in_reports: cur.show_in_reports,
+    links: Object.fromEntries(SYSTEM_FOOTER_LINK_KEYS.map((k) => [k, cur.links[k] ?? emptySystemFooterLink()])) as SystemFooterInput['links'],
+  };
+  const v = draft ?? curInput;
+  const dirty = JSON.stringify(v) !== JSON.stringify(curInput);
+  const dis = !cur.can_edit;
+  const patch = (p: Partial<SystemFooterInput>) => setDraft({ ...v, ...p });
+  const patchLink = (key: SystemFooterLinkKey, p: Partial<SystemFooterInput['links'][SystemFooterLinkKey]>) =>
+    setDraft({ ...v, links: { ...v.links, [key]: { ...v.links[key], ...p } } });
+  const valid = (!v.contact_email || isFooterContactEmail(v.contact_email))
+    && (!v.contact_url || /^https:\/\/[^\s]+$/i.test(v.contact_url))
+    && SYSTEM_FOOTER_LINK_KEYS.every((k) => !v.links[k].url || /^https:\/\/[^\s]+$/i.test(v.links[k].url));
+  return (
+    <section className="card space-y-5 p-4" data-testid="system-footer-settings">
+      <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('systemFooter.settings_title')}
+        onSave={async (reason) => { if (!valid) return false; await set.mutateAsync({ version: cur.version, body: { ...v, reason } }); setDraft(null); return true; }} />
+      <div>
+        <h2 className="text-lg font-bold">{t('systemFooter.settings_title')}</h2>
+        <p className="text-sm text-mute">{t('systemFooter.settings_note')}</p>
+        <p className="mt-2 font-semibold" data-testid="system-footer-fixed-preview">{systemFooterNotice()}{cur.system_version ? ` · ${t('systemFooter.version', { version: cur.system_version })}` : ''}</p>
+        <p className="text-xs text-mute">{t('systemFooter.fixed_note')}</p>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Text testid="system-footer-entity-en" label={t('systemFooter.entity_en')} value={v.responsible_entity_en} disabled={dis} maxLength={120} onChange={(x) => patch({ responsible_entity_en: x })} />
+        <Text testid="system-footer-entity-ar" label={t('systemFooter.entity_ar')} value={v.responsible_entity_ar} disabled={dis} maxLength={120} onChange={(x) => patch({ responsible_entity_ar: x })} />
+        <Text testid="system-footer-contact-email" label={t('systemFooter.contact_email')} value={v.contact_email} disabled={dis} maxLength={120} onChange={(x) => patch({ contact_email: x })} />
+        <Text testid="system-footer-contact-url" label={t('systemFooter.contact_url')} value={v.contact_url} disabled={dis} maxLength={500} onChange={(x) => patch({ contact_url: x })} />
+        <Text testid="system-footer-jurisdiction-en" label={t('systemFooter.jurisdiction_en')} value={v.jurisdiction_en} disabled={dis} maxLength={120} onChange={(x) => patch({ jurisdiction_en: x })} />
+        <Text testid="system-footer-jurisdiction-ar" label={t('systemFooter.jurisdiction_ar')} value={v.jurisdiction_ar} disabled={dis} maxLength={120} onChange={(x) => patch({ jurisdiction_ar: x })} />
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium">{t('systemFooter.effective_date')}</span>
+          <input type="date" className="input w-full" data-testid="system-footer-effective-date" value={v.effective_date} disabled={dis} onChange={(e) => patch({ effective_date: e.target.value })} />
+        </label>
+      </div>
+      <fieldset className="space-y-2">
+        <legend className="text-sm font-semibold">{t('systemFooter.surfaces')}</legend>
+        <div className="flex flex-wrap gap-x-6 gap-y-2">
+          <Check testid="system-footer-on-login" label={t('systemFooter.show_on_login')} value={v.show_on_login} disabled={dis} onChange={(x) => patch({ show_on_login: x })} />
+          <Check testid="system-footer-in-settings" label={t('systemFooter.show_in_settings')} value={v.show_in_settings} disabled={dis} onChange={(x) => patch({ show_in_settings: x })} />
+          <Check testid="system-footer-in-reports" label={t('systemFooter.show_in_reports')} value={v.show_in_reports} disabled={dis} onChange={(x) => patch({ show_in_reports: x })} />
+        </div>
+      </fieldset>
+      <div className="space-y-4">
+        {SYSTEM_FOOTER_LINK_KEYS.map((key) => {
+          const link = v.links[key];
+          return (
+            <fieldset key={key} className="space-y-3 rounded-md border border-line p-3" data-testid={`system-footer-link-${key}`}>
+              <legend className="px-1 text-sm font-bold">{t(`systemFooter.links.${key}`)}</legend>
+              <Check testid={`system-footer-${key}-visible`} label={t('systemFooter.link_visible')} value={link.visible} disabled={dis} onChange={(x) => patchLink(key, { visible: x })} />
+              <Text testid={`system-footer-${key}-url`} label={t('systemFooter.link_url')} value={link.url} disabled={dis} maxLength={500} onChange={(x) => patchLink(key, { url: x })} />
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Text testid={`system-footer-${key}-title-en`} label={t('systemFooter.title_en')} value={link.title_en} disabled={dis} maxLength={120} onChange={(x) => patchLink(key, { title_en: x })} />
+                <Text testid={`system-footer-${key}-title-ar`} label={t('systemFooter.title_ar')} value={link.title_ar} disabled={dis} maxLength={120} onChange={(x) => patchLink(key, { title_ar: x })} />
+                <Area testid={`system-footer-${key}-body-en`} label={t('systemFooter.body_en')} value={link.body_en} disabled={dis} onChange={(x) => patchLink(key, { body_en: x })} />
+                <Area testid={`system-footer-${key}-body-ar`} label={t('systemFooter.body_ar')} value={link.body_ar} disabled={dis} onChange={(x) => patchLink(key, { body_ar: x })} />
+              </div>
+              <p className="text-xs text-mute">{t('systemFooter.default_text_note')}</p>
+            </fieldset>
+          );
+        })}
+      </div>
+      {cur.updated_at && <p className="text-xs text-mute">{t('clientSetup.updated', { when: fmtDateTime(cur.updated_at, i18n.language), who: cur.updated_by?.display_name ?? '' })}</p>}
+      {!valid && <p className="text-xs text-lateInk" role="alert" data-testid="system-footer-invalid">{t('systemFooter.invalid')}</p>}
+      {!dis && <button className="btn btn-accent" data-testid="system-footer-save" disabled={!dirty || !valid} onClick={() => setOpen(true)}>{t('common.save')}</button>}
+      {open && (
+        <FormDialog open onClose={() => setOpen(false)} testid="system-footer-dialog" title={t('systemFooter.settings_title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
+          onSubmit={(reason) => set.mutate({ version: cur.version, body: { ...v, reason } }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); } })}>
+          <p className="text-sm text-mute">{t('systemFooter.confirm')}</p>
         </FormDialog>
       )}
     </section>

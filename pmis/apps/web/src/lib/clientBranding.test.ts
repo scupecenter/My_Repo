@@ -11,11 +11,15 @@ describe('clientBranding', () => {
     expect(brandedName({ enabled: false, version: 1 }, 'login', 'Sham PMIS')).toBe('Sham PMIS');
     expect(brandedName(null, 'app', 'Sham PMIS')).toBe('Sham PMIS');
   });
-  it('applies and removes the colour variables', () => {
-    applyClientBranding(on);
+  it('applies the colour variables only on a switched-on surface and removes them otherwise', () => {
+    applyClientBranding(on, 'app'); // show_in_app is off: no trace inside the app
+    expect(document.documentElement.getAttribute('data-client-branding')).toBeNull();
+    expect(document.documentElement.style.getPropertyValue('--client-primary')).toBe('');
+    applyClientBranding(on, 'login');
     expect(document.documentElement.getAttribute('data-client-branding')).toBe('on');
     expect(document.documentElement.style.getPropertyValue('--client-primary')).toBe('#123456');
-    applyClientBranding({ enabled: false, version: 3 });
+    expect(document.documentElement.style.getPropertyValue('--client-accent')).toBe('#abcdef');
+    applyClientBranding({ enabled: false, version: 3 }, 'login');
     expect(document.documentElement.getAttribute('data-client-branding')).toBeNull();
     expect(document.documentElement.style.getPropertyValue('--client-primary')).toBe('');
   });

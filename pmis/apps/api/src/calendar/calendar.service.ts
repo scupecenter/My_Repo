@@ -11,7 +11,7 @@ import { oneParam, Query } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { runTemplateImport, type ImportProfile } from '../imports/import-runner';
-import type { UploadedFile } from '../templates/upload.interceptor';
+import type { UploadedFile } from '../imports/upload.interceptor';
 
 /** 0145: the columns of TPL-HOLIDAYS, in order (tpl_holidays_columns). */
 const HOLIDAY_KEYS = ['date', 'name_en', 'name_ar', 'kind', 'tentative', 'note'] as const;
@@ -119,7 +119,7 @@ export class CalendarService {
   private year(q: Query): number | undefined {
     const y = oneParam(q, 'year');
     if (y === undefined) return undefined;
-    const n = /^\d{4}$/.test(y) ? Number(y) : NaN;
+    const n = /^\d{4}$/.test(y) ? Number(y) : Number.NaN;
     if (!(n >= 2020 && n <= 2035)) throw problems.validation([{ path: '/year', code: 'invalid', message: 'year is between 2020 and 2035.' }]);
     return n;
   }

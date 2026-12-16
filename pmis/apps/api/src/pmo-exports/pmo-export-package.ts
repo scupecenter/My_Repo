@@ -1,4 +1,4 @@
-import { writeExcelWorkbook, type ExcelCellInput, type ExcelRowInput, type ExcelSheet } from '../excel/excel-engine';
+import ExcelJS from 'exceljs';
 import { escapeHtml } from '../pdf/pdf.service';
 import { safeCell, type PmoSitePackageData } from './pmo-export-formats';
 
@@ -19,7 +19,7 @@ function packageCoverLines(data: PmoSitePackageData): [string, string][] {
 /**
  * A worksheet name Excel accepts: at most 31 characters, none of * ? : \ / [ ], never blank, and unique in the workbook
  * (case-insensitive, and never the reserved Cover). Section labels are register names such as
- * "Procurement (PR / PO / WO)" — the slashes would make the engine throw and fail the whole package, so they become dashes.
+ * "Procurement (PR / PO / WO)" — the slashes would make ExcelJS throw and fail the whole package, so they become dashes.
  */
 function sitePackageSheetName(label: string, key: string, used: Set<string>): string {
   const clean = (s: string): string => s.replace(/[*?:\\/[\]]/g, '-').replace(/\s+/g, ' ').trim().slice(0, 31).trim();
@@ -58,27 +58,19 @@ export function sitePackageDocxHtml(data: PmoSitePackageData, includeCover = tru
 
 /** The site package as a workbook: a Cover sheet and one sheet per section, the same rows as the PDF. */
 export async function sitePackageXlsx(data: PmoSitePackageData, includeCover = true): Promise<Buffer> {
+  const wb = new ExcelJS.Workbook();
   const used = new Set<string>();
-  const sheets: ExcelSheet[] = [];
   if (includeCover) {
-    sheets.push({
-      name: sitePackageSheetName('Cover', 'cover', used),
-      protection: false,
-      rows: packageCoverLines(data),
-    });
+    const cover = wb.addWorksheet(sitePackageSheetName('Cover', 'cover', used));
+    for (const [k, v] of packageCoverLines(data)) cover.addRow([k, v]);
   }
   for (const s of data.sections) {
-    const rows: ExcelRowInput[] = [{
-      cells: s.columns.map((c): ExcelCellInput => ({ value: `${c.label_en} / ${c.label_ar}`, style: { font: { bold: true } } })),
-    }];
-    for (const r of s.rows) rows.push(s.columns.map((c) => safeCell(r[c.code])));
-    if (s.capped) {
-      rows.push({ cells: [{ value: `Showing ${s.rows.length} of ${s.total} rows (cut at the per-part cap).`, style: { font: { bold: true } } }] });
-    }
-    sheets.push({ name: sitePackageSheetName(s.label_en, s.key, used), protection: false, rows });
+    const sheet = wb.addWorksheet(sitePackageSheetName(s.label_en, s.key, used));
+    sheet.addRow(s.columns.map((c) => `${c.label_en} / ${c.label_ar}`)).font = { bold: true };
+    for (const r of s.rows) sheet.addRow(s.columns.map((c) => safeCell(r[c.code])));
+    if (s.capped) sheet.addRow([`Showing ${s.rows.length} of ${s.total} rows (cut at the per-part cap).`]).font = { bold: true };
   }
-  if (!sheets.length) sheets.push({ name: 'Cover', protection: false, rows: [] });
-  return writeExcelWorkbook({ protection: { structure: false, sheets: false }, sheets });
+  return Buffer.from(await wb.xlsx.writeBuffer());
 }
 
 /** The picture height of a site package, in pixels: the cover plus one line per row, within the engine limits (600 to 8000). */

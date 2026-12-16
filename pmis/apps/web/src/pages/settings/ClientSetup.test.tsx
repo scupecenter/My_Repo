@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { api } from '@/api/client';
-import type { ClientSetup } from '@/api/clientSetup';
+import type { ClientSetup, SystemFooter } from '@/api/clientSetup';
 import { renderApp, signIn } from '@/test/utils';
 import { SettingsRoutes } from './Settings';
 
@@ -17,6 +17,7 @@ describe('Client Setup', () => {
     expect(await screen.findByTestId('settings-tab-client-setup')).toHaveTextContent('Client Setup');
     expect(await screen.findByTestId('settings-section-client-setup-branding')).toBeInTheDocument();
     expect(screen.getByTestId('settings-section-client-setup-trial')).toBeInTheDocument();
+    expect(screen.getByTestId('settings-section-client-setup-footer')).toBeInTheDocument();
     expect(await screen.findByTestId('client-branding')).toBeInTheDocument();
   });
 
@@ -50,7 +51,29 @@ describe('Client Setup', () => {
     await waitFor(async () => expect((await api.get<ClientSetup>('/settings/client-setup')).trial.status).toBe('active'));
     const now = await api.get<ClientSetup>('/settings/client-setup');
     expect(now.trial.days_remaining).toBeGreaterThan(0);
-    const { ends_at: _e, days_remaining: _d, status: _s, updated_at: _u, updated_by: _b, version, ...input } = now.trial;
+    const { version, ...input } = now.trial;
+    const omit = input as Record<string, unknown>; delete omit.ends_at; delete omit.days_remaining; delete omit.status; delete omit.updated_at; delete omit.updated_by;
     await api.put('/settings/client-setup/trial', { version, body: { ...input, enabled: false, reason: 'Client installation 2026-12-12' } });
+  });
+  it('a System Admin edits footer text and entity; Sham and year cannot be sent as settings', async () => {
+    await signIn('pm');
+    await api.post('/__mock/step-up');
+    const u = userEvent.setup();
+    renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/client-setup/footer' });
+    expect(await screen.findByTestId('system-footer-settings')).toBeInTheDocument();
+    expect(screen.getByTestId('system-footer-fixed-preview')).toHaveTextContent(`© ${new Date().getFullYear()} Sham`);
+    expect(screen.queryByTestId('system-footer-identifier')).toBeNull();
+    expect(screen.queryByTestId('system-footer-year')).toBeNull();
+    await u.type(screen.getByTestId('system-footer-entity-en'), 'Example Telecom');
+    await u.click(screen.getByTestId('system-footer-save'));
+    await u.type(await screen.findByTestId('system-footer-dialog-reason'), 'Standard footer 2026-12-15');
+    await u.click(screen.getByTestId('system-footer-dialog-submit'));
+    await waitFor(async () => expect((await api.get<SystemFooter>('/settings/client-setup/footer')).responsible_entity_en).toBe('Example Telecom'));
+    const now = await api.get<SystemFooter>('/settings/client-setup/footer');
+    const { identifier, year, system_version, updated_at, updated_by, can_edit, version, ...input } = now;
+    expect(identifier).toBe('Sham'); expect(year).toBe(new Date().getFullYear()); expect(system_version).toBe('0.15.12230');
+    expect(can_edit).toBe(true); expect(updated_at).toBeTruthy(); expect(updated_by === null || typeof updated_by === 'object' || typeof updated_by === 'string').toBe(true);
+    await expect(api.put('/settings/client-setup/footer', { version, body: { ...input, identifier: 'Other', year: 2000, reason: 'Standard footer 2026-12-15' } })).rejects.toBeTruthy();
+    await api.put('/settings/client-setup/footer', { version, body: { ...input, responsible_entity_en: '', reason: 'Standard footer 2026-12-15' } });
   });
 });

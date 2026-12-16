@@ -15,7 +15,7 @@ type Cell = string | number | null;
 export type PackFormat = 'xlsx' | 'pdf';
 export interface PackResult { buffer: Buffer; rows: number; sheets: string[]; contentType: string }
 
-export const PACK_XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const PACK_XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const SCURVE_WEEKS = 26;
 const TOP_RISKS = 10;
 
