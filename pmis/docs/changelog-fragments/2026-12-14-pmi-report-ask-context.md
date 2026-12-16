@@ -1,0 +1,2 @@
+- PMI report Ask context: sourced proposal-only context for exception/checkpoint reports, decision-match enforced.
+- Project-initiation assistant (12114): Draft proposals in all twelve initiation topics with Diff/preview, sources, copied-vs-inferred separation, review/edit/approve/reject/undo under a role+permission matrix, idempotency and audit; official entry only on approval via the record owner. Settings `ask.features.initiation`, off by default.
