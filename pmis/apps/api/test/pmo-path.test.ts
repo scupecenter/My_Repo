@@ -461,13 +461,28 @@ describe("pmo path and automation (contract 0.15.9670)", () => {
     expect(recRuns.status).toBe(200);
     expect((recRuns.body.runs as unknown[]).length).toBeGreaterThanOrEqual(1);
 
-    // the risk tick journals its missing source instead of failing; the benefit tick runs
-    // through the 9678 seam over the benefits register (no due benefit here, so due = 0)
+    // the risk tick journals its missing source instead of failing while #3869 is
+    // unmerged; once pmo_risk_exposure_now exists it captures real snapshots and
+    // reports done. The benefit tick runs through the 9678 seam over the benefits
+    // register (no due benefit here, so due = 0)
     await admin.api.call("post", "/pmo/ticks/risk_snapshot/enable", { reason: REASON, enabled: true });
     const riskRun = await admin.api.call("post", "/pmo/ticks/risk_snapshot/run");
-    expect(riskRun.status).toBe(200);
-    expect(riskRun.body).toMatchObject({ tick: "risk_snapshot", status: "skipped" });
-    expect((riskRun.body.result as { reason: string }).reason).toBe("risk_source_not_merged");
+    expect(riskRun.status, JSON.stringify(riskRun.body)).toBe(200);
+    const hasRiskSource =
+      (await db.query("SELECT to_regprocedure('public.pmo_risk_exposure_now(uuid,uuid,integer[],integer)') AS r")).rows[0].r !== null;
+    if (!hasRiskSource) {
+      expect(riskRun.body).toMatchObject({ tick: "risk_snapshot", status: "skipped" });
+      expect((riskRun.body.result as { reason: string }).reason).toBe("risk_source_not_merged");
+    } else {
+      expect(riskRun.body).toMatchObject({ tick: "risk_snapshot", status: "done" });
+      expect((riskRun.body.result as { snapshots: number }).snapshots).toBeGreaterThanOrEqual(1);
+      const tickSnapshots = await db.query(
+        `SELECT count(*)::int AS n FROM pmo_risk_exposure_snapshots
+          WHERE scope = 'portfolio' AND region_ids IS NULL AND captured_by = $1`,
+        [admin.user.id],
+      );
+      expect(tickSnapshots.rows[0].n).toBeGreaterThanOrEqual(1);
+    }
     await admin.api.call("post", "/pmo/ticks/benefit_review_due/enable", { reason: REASON, enabled: true });
     const benefitRun = await admin.api.call("post", "/pmo/ticks/benefit_review_due/run");
     expect(benefitRun.status).toBe(200);
