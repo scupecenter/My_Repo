@@ -25,13 +25,61 @@ env:
   NODE_VERSION: '24'
 
 jobs:
+  # Decides which heavy jobs a pull request needs. Fails open: on a push, on any error, or for a file this list does not know,
+  # both jobs run. A job skipped by its `if:` counts as passed for a required check (the check name is unchanged).
+  changes:
+    name: Changed areas
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      api: ${{ steps.scope.outputs.api }}
+      web: ${{ steps.scope.outputs.web }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4, pinned by commit (S-5)
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+
+      # On a pull request HEAD is the merge commit, so HEAD^1 is main: the diff is exactly what the pull request changes.
+      # API is skipped only when every changed file is under pmis/apps/web or pmis/docs (docs/ops stays: a test reads it).
+      # Web is skipped only when every changed file is under pmis/apps/api/test, pmis/db, pmis/infra or pmis/docs
+      # (the web tests read apps/api/src, apps/api/prisma/migrations and the contract, so those always run it).
+      - id: scope
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          api=true; web=true
+          if [ "$EVENT" = pull_request ] && files=$(git diff --name-only --no-renames HEAD^1 HEAD 2>/dev/null) && [ -n "$files" ]; then
+            api=false; web=false
+            while IFS= read -r f; do
+              case "$f" in
+                pmis/apps/web/*) ;;
+                pmis/docs/ops/*) api=true ;;
+                pmis/docs/*) ;;
+                *) api=true ;;
+              esac
+              case "$f" in
+                pmis/apps/api/test/*|pmis/db/*|pmis/infra/*|pmis/docs/*) ;;
+                *) web=true ;;
+              esac
+            done <<< "$files"
+          fi
+          echo "api=$api" >> "$GITHUB_OUTPUT"
+          echo "web=$web" >> "$GITHUB_OUTPUT"
+          echo "api=$api web=$web"
+
+  # !cancelled(), not always(): with always() a run cancelled by the concurrency group
+  # still starts API/Web once runners free up, holding the group and leaving the new
+  # head's run pending. Fail-open on a failed changes job is unchanged.
   api:
     name: API (typecheck, lint, build, tests on PostgreSQL 16)
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.api == 'true') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     services:
       postgres:
-        image: postgres:16
+        image: pgvector/pgvector:pg16 # PostgreSQL 16 + pgvector (migration 9735 semantic index)
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: ${{ env.CI_PG_SUPERUSER_PASSWORD }}
@@ -48,21 +96,41 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v4, pinned by commit (S-5)
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v4, pinned by commit (S-5)
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
           cache-dependency-path: pmis/apps/api/package-lock.json
 
-      - name: Create the pmis_app role (CI test password)
+      - name: Create the sham_app role (CI test password) and the pmis_app NOLOGIN role
         env:
           PGPASSWORD: ${{ env.CI_PG_SUPERUSER_PASSWORD }}
         run: |
           psql -h 127.0.0.1 -p 5432 -U postgres -v ON_ERROR_STOP=1 \
             -v app_pw="$CI_SHAM_APP_PASSWORD" <<'SQL'
-          SELECT format('CREATE ROLE pmis_app LOGIN PASSWORD %L', :'app_pw')
+          SELECT format('CREATE ROLE sham_app LOGIN PASSWORD %L', :'app_pw')
+          WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') \gexec
+          -- Migration 0048 grants to pmis_app, so the pmis_app NOLOGIN
+          -- role must exist before any migration runs.
+          SELECT format('CREATE ROLE pmis_app NOLOGIN')
           WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') \gexec
           SQL
+
+      # Prisma engines cache (isolated-test item 13): `npm ci` runs the api postinstall
+      # (`prisma generate`), which downloads the Prisma engines from the default CDN; a
+      # network reset there fails an otherwise clean install (seen 3x ECONNRESET). Cache
+      # ~/.cache/prisma keyed by the api lockfile so a warm cache needs no engine download.
+      # If the default CDN is unreachable from a runner or an install host, point Prisma at
+      # a mirror instead of retrying blindly: set PRISMA_ENGINES_MIRROR to the mirror base
+      # URL (the engines are fetched from $PRISMA_ENGINES_MIRROR/<commit>/<platform>/...)
+      # for the install step; the cache above then stores the mirrored engines the same way.
+      - name: Cache the Prisma engines
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4, pinned by commit (S-5)
+        with:
+          path: ~/.cache/prisma
+          key: prisma-engines-${{ runner.os }}-${{ hashFiles('pmis/apps/api/package-lock.json') }}
+          restore-keys: |
+            prisma-engines-${{ runner.os }}-
 
       - name: Install dependencies
         working-directory: pmis/apps/api
@@ -81,12 +149,20 @@ jobs:
         run: npm run build
 
       # global-setup.ts creates the test databases, applies prisma/migrations and
-      # pmis/db/sql/app_grants.sql as the superuser, then runs the suites as pmis_app.
+      # pmis/db/sql/app_grants.sql as the superuser, then runs the suites as sham_app.
       # dashboard-perf runs on its own after the suite: the parallel test files
       # of the full run load the runner enough to make its timing budgets flake.
+      # settings-data-reset runs on its own after the suite too: its runs put the
+      # process into maintenance mode, and under the parallel load of the full run
+      # the tests that post after a run meet 503 instead of their expected status.
       # The real error of a failing migration is hidden when global-setup throws (vitest prints "No test files found" and a
       # source-map TypeError instead). Apply every migration to an empty database first so the failing file and line print here.
-      - name: Migrations apply on an empty database
+      # Fresh gate (official lexicographic order, decided 2026-12-14): every
+      # migration in LC_ALL=C name order, then app_grants.sql, on an empty
+      # database. A migration that only works on an already-built database,
+      # or that references an object a later-sorting migration creates
+      # without a guard, fails here before merge.
+      - name: Migrations apply on an empty database (lexicographic order, fresh gate)
         env:
           PGPASSWORD: ${{ env.CI_PG_SUPERUSER_PASSWORD }}
         run: |
@@ -95,29 +171,46 @@ jobs:
             f="pmis/apps/api/prisma/migrations/$d/migration.sql"; [ -f "$f" ] || continue
             psql -h 127.0.0.1 -U postgres -d mig_probe -q -1 -v ON_ERROR_STOP=1 -f "$f" >/dev/null || { echo "::error::migration $d failed"; exit 1; }
           done
-      - name: Test (suite, dashboard-perf excluded)
+          psql -h 127.0.0.1 -U postgres -d mig_probe -q -1 -v ON_ERROR_STOP=1 -f pmis/db/sql/app_grants.sql >/dev/null || { echo "::error::app_grants.sql failed on the fresh database"; exit 1; }
+      - name: Test (suite, dashboard-perf and data-reset excluded)
         working-directory: pmis/apps/api
         env:
           TEST_PG_ADMIN_URL: postgresql://postgres:${{ env.CI_PG_SUPERUSER_PASSWORD }}@127.0.0.1:5432/postgres
           TEST_PG_APP_PASSWORD: ${{ env.CI_SHAM_APP_PASSWORD }}
-        run: npx vitest run --exclude test/dashboard-perf.test.ts
+        run: npx vitest run --exclude test/dashboard-perf.test.ts --exclude test/settings-data-reset.test.ts
       - name: Test (dashboard perf, serial)
+        if: github.event_name == 'push'
         working-directory: pmis/apps/api
         env:
           TEST_PG_ADMIN_URL: postgresql://postgres:${{ env.CI_PG_SUPERUSER_PASSWORD }}@127.0.0.1:5432/postgres
           TEST_PG_APP_PASSWORD: ${{ env.CI_SHAM_APP_PASSWORD }}
         run: npm run test:perf
+      - name: Test (data reset, serial)
+        if: github.event_name == 'push'
+        working-directory: pmis/apps/api
+        env:
+          TEST_PG_ADMIN_URL: postgresql://postgres:${{ env.CI_PG_SUPERUSER_PASSWORD }}@127.0.0.1:5432/postgres
+          TEST_PG_APP_PASSWORD: ${{ env.CI_SHAM_APP_PASSWORD }}
+        run: npm run test:reset
 
   web:
     name: Web (typecheck, lint, unit tests, build, Playwright e2e)
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.web == 'true') }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    # Measured budget, not a hang: with lazy route chunks (N-020) each e2e navigation loads its route
+    # chunk from the Vite dev server, so the same 204 tests that took 2429 s of test time on main took
+    # 4596 s here (1.89x, run 49733388968 attempt 1: 204/244 passed, 0 failed, when the old 60-minute
+    # job limit cancelled e2e at 38.8 min; main Web finished in 48.4 min with e2e 29.1 min). The
+    # remaining 40 tests are 809 s on main, projecting a ~75-minute job; 100 covers slower runners.
+    # No test, assertion or per-test timeout changes.
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4, pinned by commit (S-5)
         with:
           persist-credentials: false
 
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v4, pinned by commit (S-5)
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v4, pinned by commit (S-5)
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
@@ -139,9 +232,10 @@ jobs:
         working-directory: pmis/apps/web
         run: npm test
 
+      # `npm run build` is `tsc --noEmit && vite build`; the Typecheck step above already ran tsc on this tree, so only vite builds here.
       - name: Build
         working-directory: pmis/apps/web
-        run: npm run build
+        run: npx vite build
 
       # The browser download is cached per Playwright version; the system packages (--with-deps) are still installed on every run.
       - name: Read the Playwright version
@@ -195,7 +289,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v4, pinned by commit (S-5)
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v4, pinned by commit (S-5)
         with:
           node-version: ${{ env.NODE_VERSION }}
 
@@ -213,7 +307,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6, pinned by commit (S-5)
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6, pinned by commit (S-5)
         with:
           node-version: ${{ env.NODE_VERSION }}
       # Fails when a migration adds a table without row-level security and no tools/rls-allowlist.txt entry (S-13).
@@ -227,8 +321,15 @@ jobs:
         run: |
           node tools/checks/check-db-grants.mjs
           node --test tools/checks/check-db-grants.test.mjs
+      # Fails on a NEW dead web export beyond tools/checks/dead-web-exports-baseline.txt (C-02 item 5);
+      # a cleanup that removes a dead export deletes its baseline row in the same PR.
+      - name: Dead web exports (no new ones beyond the baseline)
+        working-directory: pmis
+        run: node tools/checks/check-dead-web-exports.mjs
       - name: Migration mirrors (number and bytes, migrations 1291 and up)
         run: bash pmis/tools/checks/check-mirrors.sh
+      - name: Migration reservations (one number one owner, canonical PMO settings)
+        run: node pmis/tools/checks/check-migration-reservations.mjs
 
   installer:
     name: Installer scripts (syntax and shellcheck)
@@ -244,11 +345,15 @@ jobs:
 
       - name: Bash syntax check
         working-directory: pmis
-        run: bash -n tools/install/pre-update-backup.sh tools/install/rollback.sh tools/install/restore-drill.sh tools/install/test-rollback.sh tools/install/install-ubuntu.sh tools/install/health-gate.sh tools/install/update.sh tools/install/check-secrets.sh tools/install/install-clamav.sh tools/install/install-file-backup.sh infra/backup/files-backup.sh infra/backup/files-restore.sh tools/install/install-db-backup.sh infra/backup/db-common.sh infra/backup/db-backup.sh infra/backup/db-backup-check.sh infra/backup/db-dump.sh infra/backup/db-restore.sh infra/backup/test-db-backup.sh infra/backup/test-files-backup.sh tools/install/install-map-tiles.sh tools/install/reset-two-factor.sh tools/install/test-map-tiles.sh tools/install/test-migration-glob.sh
+        run: bash -n tools/install/pre-update-backup.sh tools/install/rollback.sh tools/install/restore-drill.sh tools/install/test-rollback.sh tools/install/install-ubuntu.sh tools/install/health-gate.sh tools/install/update.sh tools/install/check-secrets.sh tools/install/install-clamav.sh tools/install/install-file-backup.sh infra/backup/files-backup.sh infra/backup/files-restore.sh tools/install/install-db-backup.sh infra/backup/db-common.sh infra/backup/db-backup.sh infra/backup/db-backup-check.sh infra/backup/db-dump.sh infra/backup/db-restore.sh infra/backup/test-db-backup.sh infra/backup/test-files-backup.sh tools/install/install-map-tiles.sh tools/install/reset-two-factor.sh tools/install/test-map-tiles.sh tools/install/test-migration-glob.sh tools/install/lib-render.sh tools/install/test-templates.sh
 
       - name: nginx site keeps the security headers (SEC-5)
         working-directory: pmis
         run: tools/install/test-nginx-headers.sh
+
+      - name: Installer config templates render (P6)
+        working-directory: pmis
+        run: tools/install/test-templates.sh
 
       - name: Rollback script (P7)
         working-directory: pmis
@@ -256,7 +361,7 @@ jobs:
 
       - name: Shellcheck (errors only)
         working-directory: pmis
-        run: shellcheck --severity=error tools/install/pre-update-backup.sh tools/install/rollback.sh tools/install/restore-drill.sh tools/install/test-rollback.sh tools/install/install-ubuntu.sh tools/install/health-gate.sh tools/install/update.sh tools/install/check-secrets.sh tools/install/test-le-existing.sh tools/install/install-clamav.sh tools/install/install-file-backup.sh infra/backup/files-backup.sh infra/backup/files-restore.sh tools/install/install-db-backup.sh infra/backup/db-common.sh infra/backup/db-backup.sh infra/backup/db-backup-check.sh infra/backup/db-dump.sh infra/backup/db-restore.sh infra/backup/test-db-backup.sh infra/backup/test-files-backup.sh
+        run: shellcheck --severity=error tools/install/pre-update-backup.sh tools/install/rollback.sh tools/install/restore-drill.sh tools/install/test-rollback.sh tools/install/install-ubuntu.sh tools/install/health-gate.sh tools/install/update.sh tools/install/check-secrets.sh tools/install/test-le-existing.sh tools/install/install-clamav.sh tools/install/install-file-backup.sh infra/backup/files-backup.sh infra/backup/files-restore.sh tools/install/install-db-backup.sh infra/backup/db-common.sh infra/backup/db-backup.sh infra/backup/db-backup-check.sh infra/backup/db-dump.sh infra/backup/db-restore.sh infra/backup/test-db-backup.sh infra/backup/test-files-backup.sh tools/install/lib-render.sh tools/install/test-templates.sh
 
       - name: Neutral names in live docs
         working-directory: pmis
@@ -265,6 +370,15 @@ jobs:
       - name: Register read-visibility report (report only)
         working-directory: pmis
         run: node tools/check-register-visibility.mjs
+
+      # The generator itself lands with #848; until then this step is a no-op
+      # and it arms itself once pmis/tools/docs/gen-docs.py exists.
+      - name: Generated ERD and API docs are up to date
+        if: hashFiles('pmis/tools/docs/gen-docs.py') != ''
+        working-directory: pmis
+        run: |
+          python3 -m pip install --quiet pyyaml
+          python3 tools/docs/gen-docs.py --check
 
       - name: File backup copies the integrity anchors (fake restic)
         working-directory: pmis
@@ -279,3 +393,127 @@ jobs:
         run: |
           python3 -m pip install --quiet openpyxl
           python3 -m unittest discover -s tools/master-import/tests -v
+
+
+  # Performance budgets, warn-first (docs/ops/perf-budgets.md): bundle sizes and
+  # Web Vitals on a mid-range mobile profile (Slow 4G budgeted, Slow 3G
+  # report-only). Over-budget results warn and never block a merge until a
+  # baseline is established and enforcement is switched on by a reviewed
+  # change; the vitals capture step is continue-on-error for the same reason.
+  perf-budgets:
+    name: Performance budgets (warn-first)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4, pinned by commit (S-5)
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v4, pinned by commit (S-5)
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: pmis/apps/web/package-lock.json
+
+      - name: Perf budget tool tests
+        working-directory: pmis
+        run: node --test tools/perf/check-perf-budgets.test.mjs
+
+      - name: Install web dependencies
+        working-directory: pmis/apps/web
+        run: npm ci
+
+      # Connect Mobile contract tests (safe performance incl. Slow 3G/4G
+      # simulation). The package has no lockfile yet, so its two dev
+      # dependencies (TypeScript, Node types) install on their own.
+      - name: Connect Mobile contract tests
+        working-directory: pmis/apps/connectmobile
+        run: |
+          npm install --no-audit --no-fund
+          npm test
+
+      - name: Build (production bundle, measured below)
+        working-directory: pmis/apps/web
+        run: npx vite build
+
+      - name: Measure bundle
+        working-directory: pmis
+        run: >-
+          node tools/perf/check-perf-budgets.mjs
+          --bundle-dir apps/web/dist
+          --out perf-bundle-report.md
+          --json-out perf-bundle-report.json
+
+      # Vitals run against the built app with the mock layer on (same data the
+      # e2e suite uses), served by vite preview, not the dev server.
+      - name: Build with mocks for vitals measurement
+        working-directory: pmis/apps/web
+        env:
+          VITE_USE_MOCKS: 'true'
+        run: npx vite build
+
+      # Playwright's system dependencies come from the Ubuntu archive. The
+      # runner image also carries an unrelated Microsoft apt source whose
+      # transient 403 broke `apt-get update` inside --with-deps and failed
+      # this job before any measurement ran (CI run 49179371045), while the
+      # same install succeeded minutes later in the Web job. Disable only
+      # that unrelated source, then retry the install a bounded number of
+      # times so a transient mirror failure cannot fail the job either.
+      # The install itself is unchanged: failure after all retries still
+      # fails the job, and no budget or check is weakened.
+      - name: Install Chromium for Playwright
+        working-directory: pmis/apps/web
+        run: |
+          for f in /etc/apt/sources.list.d/*; do
+            if sudo grep -q 'packages.microsoft.com' "$f" 2>/dev/null; then
+              sudo mv "$f" "$f.disabled"
+              echo "Disabled unrelated apt source: $f"
+            fi
+          done
+          for attempt in 1 2 3; do
+            if npx playwright install --with-deps chromium; then
+              exit 0
+            fi
+            echo "::warning::Playwright install attempt $attempt failed"
+            sleep $((attempt * 15))
+          done
+          echo "::error::Playwright install failed after 3 attempts"
+          exit 1
+
+      - name: Measure Web Vitals (mid-range mobile, Slow 4G and Slow 3G)
+        continue-on-error: true
+        working-directory: pmis/apps/web
+        env:
+          PERF_VITALS: '1'
+          PERF_PREVIEW: '1'
+        run: |
+          CHROME="$(node --input-type=module -e "import { chromium } from '@playwright/test'; console.log(chromium.executablePath());")"
+          export PW_CHROMIUM_PATH="$CHROME"
+          npx vite preview --port 5174 --strictPort &
+          PREVIEW_PID=$!
+          trap 'kill $PREVIEW_PID' EXIT
+          for i in $(seq 1 30); do curl -sf http://localhost:5174/login >/dev/null && break; sleep 2; done
+          npx playwright test e2e/perf-vitals.spec.ts --reporter=list
+
+      - name: Evaluate budgets (warn-first)
+        if: always()
+        working-directory: pmis
+        run: >-
+          node tools/perf/check-perf-budgets.mjs
+          --vitals apps/web/test-results/perf-vitals.json
+          --out perf-vitals-report.md
+          --json-out perf-vitals-report.json
+
+      - name: Upload perf reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7, pinned by commit (S-5)
+        with:
+          name: perf-budget-reports
+          path: |
+            pmis/perf-bundle-report.md
+            pmis/perf-bundle-report.json
+            pmis/perf-vitals-report.md
+            pmis/perf-vitals-report.json
+            pmis/apps/web/test-results/perf-vitals.json
+          if-no-files-found: ignore
+          retention-days: 30
