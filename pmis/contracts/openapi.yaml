@@ -39100,7 +39100,7 @@ components:
     ExcelSecuritySettings:
       type: object
       description: '0.15.10910. The guarded setting `imports.excel_security`: activation, signed/legacy template acceptance, size, decompression, sheet, row, column and cell limits, worker isolation, virus scan, rate limit, retention and audit switches.'
-      required: [enabled, require_signed_template, allow_legacy_unsigned, accept_compatible_versions, compatible_version_lag, max_file_bytes, max_uncompressed_bytes, max_entries, max_sheets, max_rows_per_sheet, max_columns_per_sheet, max_cell_chars, max_cells_total, worker_enabled, worker_timeout_ms, worker_memory_mb, virus_scan_required, scan_failure, rate_limit_per_minute, retention_days, audit_rejections, audit_acceptances, version, can_edit]
+      required: [enabled, require_signed_template, allow_legacy_unsigned, accept_compatible_versions, compatible_version_lag, max_file_bytes, max_uncompressed_bytes, max_entries, max_sheets, max_rows_per_sheet, max_columns_per_sheet, max_cell_chars, max_cells_total, worker_enabled, worker_timeout_ms, worker_cpu_ms, worker_memory_mb, worker_rss_mb, worker_max_concurrent, worker_queue_max, worker_queue_timeout_ms, virus_scan_required, scan_failure, rate_limit_per_minute, retention_days, audit_rejections, audit_acceptances, version, can_edit]
       properties:
         enabled: { type: boolean }
         require_signed_template: { type: boolean }
@@ -39117,7 +39117,12 @@ components:
         max_cells_total: { type: integer, minimum: 1000, maximum: 20000000 }
         worker_enabled: { type: boolean }
         worker_timeout_ms: { type: integer, minimum: 1000, maximum: 120000 }
+        worker_cpu_ms: { type: integer, minimum: 100, maximum: 120000 }
         worker_memory_mb: { type: integer, minimum: 64, maximum: 2048 }
+        worker_rss_mb: { type: integer, minimum: 128, maximum: 4096 }
+        worker_max_concurrent: { type: integer, minimum: 1, maximum: 16 }
+        worker_queue_max: { type: integer, minimum: 0, maximum: 256 }
+        worker_queue_timeout_ms: { type: integer, minimum: 0, maximum: 120000 }
         virus_scan_required: { type: boolean }
         scan_failure: { type: string, enum: [fail_closed, fail_open] }
         rate_limit_per_minute: { type: integer, minimum: 0, maximum: 600 }
@@ -39131,7 +39136,7 @@ components:
     ExcelSecuritySettingsInput:
       type: object
       additionalProperties: false
-      required: [reason, enabled, require_signed_template, allow_legacy_unsigned, accept_compatible_versions, compatible_version_lag, max_file_bytes, max_uncompressed_bytes, max_entries, max_sheets, max_rows_per_sheet, max_columns_per_sheet, max_cell_chars, max_cells_total, worker_enabled, worker_timeout_ms, worker_memory_mb, virus_scan_required, scan_failure, rate_limit_per_minute, retention_days, audit_rejections, audit_acceptances]
+      required: [reason, enabled, require_signed_template, allow_legacy_unsigned, accept_compatible_versions, compatible_version_lag, max_file_bytes, max_uncompressed_bytes, max_entries, max_sheets, max_rows_per_sheet, max_columns_per_sheet, max_cell_chars, max_cells_total, worker_enabled, worker_timeout_ms, worker_cpu_ms, worker_memory_mb, worker_rss_mb, worker_max_concurrent, worker_queue_max, worker_queue_timeout_ms, virus_scan_required, scan_failure, rate_limit_per_minute, retention_days, audit_rejections, audit_acceptances]
       properties:
         reason: { type: string, minLength: 3, maxLength: 1000 }
         enabled: { type: boolean }
@@ -39149,7 +39154,12 @@ components:
         max_cells_total: { type: integer, minimum: 1000, maximum: 20000000 }
         worker_enabled: { type: boolean }
         worker_timeout_ms: { type: integer, minimum: 1000, maximum: 120000 }
+        worker_cpu_ms: { type: integer, minimum: 100, maximum: 120000 }
         worker_memory_mb: { type: integer, minimum: 64, maximum: 2048 }
+        worker_rss_mb: { type: integer, minimum: 128, maximum: 4096 }
+        worker_max_concurrent: { type: integer, minimum: 1, maximum: 16 }
+        worker_queue_max: { type: integer, minimum: 0, maximum: 256 }
+        worker_queue_timeout_ms: { type: integer, minimum: 0, maximum: 120000 }
         virus_scan_required: { type: boolean }
         scan_failure: { type: string, enum: [fail_closed, fail_open] }
         rate_limit_per_minute: { type: integer, minimum: 0, maximum: 600 }

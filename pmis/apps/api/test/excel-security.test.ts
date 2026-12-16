@@ -49,6 +49,12 @@ describe('excel security settings (item 8 defaults and bounds)', () => {
     expect(s.max_sheets).toBe(512);
     expect(s.worker_memory_mb).toBe(64);
     expect(s.rate_limit_per_minute).toBe(0);
+    // Item 6: processor budget never above the wall budget; resident ceiling above the heap cap.
+    const w = normalizeExcelSecurity({ worker_timeout_ms: 2000, worker_cpu_ms: 999999, worker_memory_mb: 1024, worker_rss_mb: 128, worker_max_concurrent: 99, worker_queue_max: -1 });
+    expect(w.worker_cpu_ms).toBe(2000);
+    expect(w.worker_rss_mb).toBe(1088);
+    expect(w.worker_max_concurrent).toBe(16);
+    expect(w.worker_queue_max).toBe(0);
     expect(normalizeExcelSecurity(null)).toEqual(EXCEL_SECURITY_DEFAULTS);
   });
 
@@ -310,6 +316,60 @@ describe('isolated worker probe (item 6)', () => {
     const buf = Buffer.from(await wb.xlsx.writeBuffer());
     await expect(probeWorkbookInWorker(buf, { ...EXCEL_SECURITY_DEFAULTS, max_sheets: 2 }))
       .rejects.toMatchObject({ code: 'limits' });
+  }, 30000);
+  const bigBuffer = async (): Promise<Buffer> => {
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet('Data');
+    for (let r = 1; r <= 2000; r++) ws.getCell(r, 1).value = `row-${r}`;
+    return Buffer.from(await wb.xlsx.writeBuffer());
+  };
+
+  it('the processor-time limit kills the reader process and this process stays healthy', async () => {
+    const buf = await bigBuffer();
+    await expect(probeWorkbookInWorker(buf, { ...EXCEL_SECURITY_DEFAULTS, worker_cpu_ms: 1 }))
+      .rejects.toMatchObject({ code: 'cpu' });
+    const after = await probeWorkbookInWorker(buf);
+    expect(after.sheets[0]?.row_count).toBe(2000);
+    expect(after.cpu_ms).toBeGreaterThan(0);
+    expect(after.peak_rss_mb).toBeGreaterThan(0);
+    expect(after.cells_total).toBe(2000);
+  }, 30000);
+
+  it('the resident-memory limit kills the reader process and this process stays healthy', async () => {
+    const buf = await bigBuffer();
+    await expect(probeWorkbookInWorker(buf, { ...EXCEL_SECURITY_DEFAULTS, worker_rss_mb: 16 }))
+      .rejects.toMatchObject({ code: 'memory' });
+    await expect(probeWorkbookInWorker(buf)).resolves.toMatchObject({ cells_total: 2000 });
+  }, 30000);
+
+  it('the heap cap kills an exhausting workbook in the reader alone', async () => {
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet('Data');
+    for (let r = 1; r <= 20000; r++) ws.getCell(r, 1).value = `${'x'.repeat(200)}${r}`;
+    const buf = Buffer.from(await wb.xlsx.writeBuffer());
+    await expect(probeWorkbookInWorker(buf, { ...EXCEL_SECURITY_DEFAULTS, worker_memory_mb: 16, worker_timeout_ms: 60000, worker_cpu_ms: 60000 }))
+      .rejects.toMatchObject({ code: 'memory' });
+  }, 60000);
+
+  it('cell-count and cell-length limits are enforced inside the reader', async () => {
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet('Data');
+    ws.getCell('A1').value = 'abcd'; ws.getCell('A2').value = 'x'; ws.getCell('A3').value = 'y';
+    const buf = Buffer.from(await wb.xlsx.writeBuffer());
+    await expect(probeWorkbookInWorker(buf, { ...EXCEL_SECURITY_DEFAULTS, max_cells_total: 2 }))
+      .rejects.toMatchObject({ code: 'limits' });
+    await expect(probeWorkbookInWorker(buf, { ...EXCEL_SECURITY_DEFAULTS, max_cell_chars: 3 }))
+      .rejects.toMatchObject({ code: 'limits' });
+  }, 30000);
+
+  it('the bounded queue refuses past the wait limit and recovers afterwards', async () => {
+    const buf = await bigBuffer();
+    const cfg = { ...EXCEL_SECURITY_DEFAULTS, worker_max_concurrent: 1, worker_queue_timeout_ms: 1 };
+    const results = await Promise.allSettled([probeWorkbookInWorker(buf, cfg), probeWorkbookInWorker(buf, cfg)]);
+    const codes = results.map((r) => (r.status === 'rejected' ? (r.reason as ExcelWorkerError).code : 'ok')).sort();
+    expect(codes).toEqual(['ok', 'queue']);
+    // The timed-out waiter left no stale slot behind: the next reader is admitted at once.
+    await expect(probeWorkbookInWorker(buf, cfg)).resolves.toMatchObject({ cells_total: 2000 });
   }, 30000);
 });
 

@@ -529,7 +529,7 @@ const EXCEL_SEC = {
   accept_compatible_versions: true, compatible_version_lag: 5,
   max_file_bytes: 5242880, max_uncompressed_bytes: 41943040, max_entries: 500, max_sheets: 128,
   max_rows_per_sheet: 100000, max_columns_per_sheet: 512, max_cell_chars: 32767, max_cells_total: 2000000,
-  worker_enabled: true, worker_timeout_ms: 15000, worker_memory_mb: 256,
+  worker_enabled: true, worker_timeout_ms: 15000, worker_cpu_ms: 10000, worker_memory_mb: 256, worker_rss_mb: 512, worker_max_concurrent: 2, worker_queue_max: 32, worker_queue_timeout_ms: 15000,
   virus_scan_required: true, scan_failure: 'fail_closed' as 'fail_closed' | 'fail_open',
   rate_limit_per_minute: 10, retention_days: 30, audit_rejections: true, audit_acceptances: true,
   version: 1, updated_at: null as string | null,

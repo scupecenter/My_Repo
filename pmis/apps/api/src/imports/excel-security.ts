@@ -24,10 +24,22 @@ export interface ExcelSecuritySettings {
   max_columns_per_sheet: number;
   max_cell_chars: number;
   max_cells_total: number;
-  /** Parse first in an isolated worker thread (memory/time bounded) before the engine reads it. */
+  /** Parse first in an isolated reader process (memory/CPU/time bounded) before the engine reads it. */
   worker_enabled: boolean;
+  /** Wall-clock limit of the isolated reader process; crossing it kills the process group. */
   worker_timeout_ms: number;
+  /** Processor-time limit of the isolated reader process (never above the wall-clock limit). */
+  worker_cpu_ms: number;
+  /** V8 heap cap of the isolated reader process. */
   worker_memory_mb: number;
+  /** Resident-memory ceiling of the isolated reader process (never below the heap cap + 64 MB). */
+  worker_rss_mb: number;
+  /** Readers running at once; further uploads wait in the bounded queue. */
+  worker_max_concurrent: number;
+  /** Most uploads waiting for a reader; beyond it the upload is refused at once. */
+  worker_queue_max: number;
+  /** Longest wait for a reader before the upload is refused. */
+  worker_queue_timeout_ms: number;
   /** Send every Excel upload to the existing virus scanner before any parsing. */
   virus_scan_required: boolean;
   scan_failure: 'fail_closed' | 'fail_open';
@@ -55,7 +67,12 @@ export const EXCEL_SECURITY_DEFAULTS: ExcelSecuritySettings = {
   max_cells_total: 2_000_000,
   worker_enabled: true,
   worker_timeout_ms: 15_000,
+  worker_cpu_ms: 10_000,
   worker_memory_mb: 256,
+  worker_rss_mb: 512,
+  worker_max_concurrent: 2,
+  worker_queue_max: 32,
+  worker_queue_timeout_ms: 15_000,
   virus_scan_required: true,
   scan_failure: 'fail_closed',
   rate_limit_per_minute: 10,
@@ -75,7 +92,12 @@ export const EXCEL_SECURITY_BOUNDS: Record<string, [number, number]> = {
   max_cell_chars: [100, 32_767],
   max_cells_total: [1000, 20_000_000],
   worker_timeout_ms: [1000, 120_000],
+  worker_cpu_ms: [100, 120_000],
   worker_memory_mb: [64, 2048],
+  worker_rss_mb: [128, 4096],
+  worker_max_concurrent: [1, 16],
+  worker_queue_max: [0, 256],
+  worker_queue_timeout_ms: [0, 120_000],
   rate_limit_per_minute: [0, 600],
   retention_days: [1, 3650],
   compatible_version_lag: [0, 100],
@@ -101,6 +123,10 @@ export function normalizeExcelSecurity(raw: unknown): ExcelSecuritySettings {
   if (r.scan_failure === 'fail_closed' || r.scan_failure === 'fail_open') out.scan_failure = r.scan_failure;
   // The uncompressed budget is never below the file budget an admin allowed, and never above its bound.
   out.max_uncompressed_bytes = Math.max(out.max_uncompressed_bytes, Math.min(out.max_file_bytes, EXCEL_SECURITY_BOUNDS.max_uncompressed_bytes![1]));
+  // The reader's processor budget never exceeds its wall-clock budget, and its resident-memory
+  // ceiling always leaves room above the heap cap for the runtime itself.
+  out.worker_cpu_ms = Math.min(out.worker_cpu_ms, out.worker_timeout_ms);
+  out.worker_rss_mb = Math.max(out.worker_rss_mb, Math.min(out.worker_memory_mb + 64, EXCEL_SECURITY_BOUNDS.worker_rss_mb![1]));
   return out;
 }
 

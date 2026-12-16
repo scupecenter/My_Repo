@@ -371,7 +371,7 @@ export interface ExcelSecuritySettings {
   accept_compatible_versions: boolean; compatible_version_lag: number;
   max_file_bytes: number; max_uncompressed_bytes: number; max_entries: number; max_sheets: number;
   max_rows_per_sheet: number; max_columns_per_sheet: number; max_cell_chars: number; max_cells_total: number;
-  worker_enabled: boolean; worker_timeout_ms: number; worker_memory_mb: number;
+  worker_enabled: boolean; worker_timeout_ms: number; worker_cpu_ms: number; worker_memory_mb: number; worker_rss_mb: number; worker_max_concurrent: number; worker_queue_max: number; worker_queue_timeout_ms: number;
   virus_scan_required: boolean; scan_failure: 'fail_closed' | 'fail_open';
   rate_limit_per_minute: number; retention_days: number; audit_rejections: boolean; audit_acceptances: boolean;
   updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null;

@@ -108,7 +108,7 @@ export function streamExcelWorkbookWriter(surfaceId: string, filename: string): 
 
 /**
  * Where the previous library lives on disk, for the isolated worker probe (item 6) which parses in a
- * worker thread and therefore needs a path, not an import. Resolved here so the worker, like every
+ * separate reader process and therefore needs a path, not an import. Resolved here so the worker, like every
  * surface, never names the library itself.
  */
 export function excelLibraryPath(): string {
