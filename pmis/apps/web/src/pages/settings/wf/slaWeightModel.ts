@@ -24,3 +24,29 @@ export function milestoneWeightWarning(weight: WeightState, taskWeightSum: numbe
   if (Math.round(weight.value * 1000) / 1000 === sum) return null;
   return { value: weight.value, sum };
 }
+
+export type MilestoneWeightSuggestionSetting = {
+  enabled: boolean; show_difference: boolean; warn_over_100: boolean; allow_apply: boolean;
+};
+
+export type MilestoneWeightSuggestion = {
+  suggested: number; diff: number; applicable: boolean; over100: boolean; show: boolean; canApply: boolean;
+};
+
+/** Migration 10570 (C5-2): the auto-suggested milestone weight is the sum of the weights of its counting tasks. Advice only: this helper only describes it; applying is an explicit user action through the existing weight endpoint, never automatic. */
+export function milestoneWeightSuggestion(
+  weight: WeightState, taskWeightSum: number, taskWeightTasks: number,
+  setting: MilestoneWeightSuggestionSetting,
+): MilestoneWeightSuggestion {
+  const suggested = Math.round(taskWeightSum * 1000) / 1000;
+  const current = weight.counts ? weight.value : 0;
+  const applicable = taskWeightTasks > 0 && suggested >= 0 && suggested <= 100;
+  return {
+    suggested,
+    diff: Math.round((suggested - current) * 1000) / 1000,
+    applicable,
+    over100: suggested > 100,
+    show: setting.enabled,
+    canApply: setting.enabled && setting.allow_apply && applicable,
+  };
+}
