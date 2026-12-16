@@ -8,7 +8,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Summary
 - Title: docs: app READMEs stop claiming phase 1 and contract 0.3.0
 - Base branch: `main`
-- Size: 3 files changed, 8 insertions(+), 4 deletions(-)
+- Size: restacked onto current main; API README only (web README already current on main, its stale change dropped)
 - Class: No runtime change beyond strings and docs.
 - Migration: none
 - Contract (`contracts/openapi.yaml`): unchanged
@@ -36,7 +36,6 @@ No separate spec document covers this slice; this note is its spec.
 ## Files
 Code:
 - `apps/api/README.md`
-- `apps/web/README.md`
 Tests:
 - none
 Docs:
