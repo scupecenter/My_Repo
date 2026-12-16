@@ -28,3 +28,18 @@ The tool is report-only. It writes nothing, renames nothing and is not part of C
 ## What it does not do
 
 It does not decide which change merges first, does not touch CI and does not rewrite SQL that refers to another migration by number inside its text; read the header and comments after a rename.
+
+## Applied duplicates found on main (2026-12-16)
+
+The check in #3298 found three numbers already carried twice or three times on main, with different SQL in each folder and byte-identical `db/sql` mirrors: 8040 (`chain_rules_seed`, `worker_registry_complete`), 9669 (`pmo_allocation`, `settings_registry_ai_reader`) and 9943 (`observability_registry_guard`, `report_calendar_registry_guard`, `report_governance_registry_guard`). Prisma applies folders in name order, so the order inside each number was alphabetical, not chosen; the contents touch disjoint tables and settings keys, so nothing overwrote anything else.
+
+This change renumbers only the idempotent members, to free numbers that keep the same lexical position against their dependencies (a number above the highest used one would sort before 9639 and break the registry guards, whose headers require running after `settings_registry` exists). The keepers are the migrations other documents cite by number and, for 9669, the one whose `CREATE TABLE` statements are not idempotent:
+
+| Was | Now | Keeper of the old number |
+|---|---|---|
+| `8040_chain_rules_seed` | `8041_chain_rules_seed` | `8040_worker_registry_complete` |
+| `9669_settings_registry_ai_reader` | `9663_settings_registry_ai_reader` | `9669_pmo_allocation` (9662 was already taken by an open carrier) |
+| `9943_report_governance_registry_guard` | `9935_report_governance_registry_guard` | `9943_report_calendar_registry_guard` |
+| `9943_observability_registry_guard` | `9944_observability_registry_guard` | `9943_report_calendar_registry_guard` |
+
+Each renamed SQL is guarded (`ON CONFLICT DO NOTHING`, existence and anchor checks), so a database that already applied it under the old name re-runs it as a no-op, apart from one extra audit row from the governance guard. No installation runs before the merge programme completes, so fresh installs simply apply the new names once. After this change every migration number on the tree is unique in both `prisma/migrations` and `db/sql`.

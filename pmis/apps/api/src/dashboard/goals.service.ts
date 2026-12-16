@@ -1,10 +1,10 @@
 import { Injectable } from "@nestjs/common";
+import { Prisma } from "../generated/prisma/client";
 import { AccessService } from "../access/access.service";
 import type { AuthContext } from "../auth/auth.types";
-import { parseIfMatch } from "../common/etag";
-import { parse } from "../common/zod";
 import { DbService } from "../db/db.service";
 import { goalsPutSchema } from "./goals.schema";
+import { VersionedSettingService } from "./versioned-setting.service";
 
 interface GoalsJson {
   version: number;
@@ -19,46 +19,17 @@ interface GoalsJson {
  * read, row-level security). The write goes through admin_save_goals: admin.settings edit for all regions, reason, If-Match, audited.
  */
 @Injectable()
-export class GoalsService {
-  constructor(
-    private readonly db: DbService,
-    private readonly access: AccessService,
-  ) {}
-
-  private async dto(j: GoalsJson) {
-    let updated_by: { id: string; display_name: string } | null = null;
-    if (j.updated_by) {
-      const u = await this.db.tx.$queryRaw<
-        { display_name: string }[]
-      >`SELECT display_name FROM users WHERE id = ${j.updated_by}::uuid`;
-      updated_by = { id: j.updated_by, display_name: u[0]?.display_name ?? "" };
-    }
-    return {
-      version: j.version,
-      goals: j.goals,
-      catalogue: j.catalogue,
-      updated_at: j.updated_at,
-      updated_by,
-    };
-  }
-
-  /** GET /settings/goals */
-  async get(auth: AuthContext) {
-    await this.access.requireModuleView(auth, "dashboard");
-    const r = await this.db.tx.$queryRaw<
-      { j: GoalsJson }[]
-    >`SELECT goals_json() AS j`;
-    return this.dto(r[0]!.j);
-  }
-
-  /** PUT /settings/goals */
-  async put(_auth: AuthContext, ifMatch: string | undefined, raw: unknown) {
-    await this.access.requireAdmin("admin.settings", "edit");
-    const version = parseIfMatch(ifMatch);
-    const b = parse(goalsPutSchema, raw);
-    const r = await this.db.tx.$queryRaw<{ j: GoalsJson }[]>`
-      SELECT admin_save_goals(${JSON.stringify({ goals: b.goals })}::jsonb, ${b.reason}::text, ${version}::int) AS j`;
-    return this.dto(r[0]!.j);
+export class GoalsService extends VersionedSettingService<GoalsJson, typeof goalsPutSchema> {
+  constructor(db: DbService, access: AccessService) {
+    super(db, access, {
+      viewModule: "dashboard",
+      schema: goalsPutSchema,
+      read: async (db) => (await db.tx.$queryRaw<{ j: GoalsJson }[]>`SELECT goals_json() AS j`)[0]!.j,
+      save: async (db, b, version) => (await db.tx.$queryRaw<{ j: GoalsJson }[]>(Prisma.sql`
+        SELECT admin_save_goals(${JSON.stringify({ goals: b.goals })}::jsonb, ${b.reason}::text, ${version}::int) AS j`))[0]!.j,
+      pick: (j) => ({ goals: j.goals, catalogue: j.catalogue }),
+      includeEmployeeId: false,
+    });
   }
 
   /** GET /goals/progress */
