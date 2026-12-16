@@ -11,8 +11,8 @@ DECLARE
   def text;
   seed_marker text := '"panel": {';
   seed_add text := '"view_pills": {"enabled": true}, ';
-  list_marker text := '''panel'', ''data_hub''';
-  list_add text := '''panel'', ''data_hub'', ''view_pills''';
+  list_marker text := '''panel'', ''data_hub'', ''map''';
+  list_add text := '''panel'', ''data_hub'', ''map'', ''view_pills''';
   block_marker text := '  s := p_sections -> ''panel'';';
   block_add text := $blk$  s := p_sections -> 'view_pills';
   IF s IS NOT NULL THEN
