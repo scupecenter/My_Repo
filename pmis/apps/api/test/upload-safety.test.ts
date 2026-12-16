@@ -46,8 +46,8 @@ describe('xlsx guard (zip bomb)', () => {
   });
 
   it('takes a larger budget from the Excel security settings (a large Master), not from the environment', () => {
-    // random bytes: an honest large part (it does not compress, so the ratio guard stays quiet and only the budget decides)
-    const big = { name: 'xl/worksheets/sheet1.xml', data: randomBytes(MAX_UNCOMPRESSED_BYTES + 1024 * 1024), declared: MAX_UNCOMPRESSED_BYTES + 1024 * 1024 };
+    // random hex text: an honest large UTF-8 part (it barely compresses, so the ratio guard stays quiet and only the budget decides)
+    const big = { name: 'xl/worksheets/sheet1.xml', data: Buffer.from(randomBytes(Math.ceil((MAX_UNCOMPRESSED_BYTES + 1024 * 1024) / 2)).toString('hex'), 'utf8'), declared: MAX_UNCOMPRESSED_BYTES + 1024 * 1024 };
     const pkg = zip([...base, big]);
     try {
       expect(guardXlsx('a.xlsx', pkg)).toMatchObject({ ok: false, reason: 'size_or_rows_exceeded' });

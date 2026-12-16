@@ -2633,8 +2633,19 @@ export class ExcelWorksheetModel {
         if (!formulae.length) return invalid(`list validation on ${this.name}!${range} has no formula`);
         base.sourceRange = String(formulae[0]);
       } else {
-        base.min = formulae[0] as number | Date | undefined;
-        base.max = formulae[1] as number | Date | undefined;
+        // A reopened workbook carries its bounds as formula text (the serial or number the writer
+        // wrote, or DATE(y,m,d) from another program): read them back as numbers, never as text the
+        // writer would refuse as a non-finite bound.
+        const bound = (f: string | number | Date | undefined): number | Date | undefined => {
+          if (f === undefined || f instanceof Date || typeof f === 'number') return f;
+          const text = f.trim();
+          const date = /^DATE\((\d{4}),(\d{1,2}),(\d{1,2})\)$/i.exec(text);
+          if (date) return new Date(Date.UTC(Number(date[1]), Number(date[2]) - 1, Number(date[3])));
+          const n = Number(text);
+          return text !== '' && Number.isFinite(n) ? n : (f as unknown as number);
+        };
+        base.min = bound(formulae[0]);
+        base.max = bound(formulae[1]);
         base.operator = v.operator ?? 'between';
       }
       return base;

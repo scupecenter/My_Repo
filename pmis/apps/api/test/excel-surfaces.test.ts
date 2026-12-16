@@ -167,7 +167,7 @@ describe('excel gateway relations (item 9)', () => {
     };
     const buffer = Buffer.from('workbook-bytes');
     await expect(auditExcelSurface(db, 'templates-import', 'rejected', { reason: 'not_xlsx' }, buffer)).resolves.toBe(true);
-    expect(rows[0]).toContain('excel.templates-import.rejected');
+    expect(rows[0]).toContain('excel.templates_import.rejected');
     expect(rows[0]).toContain('sha256');
     expect(rows[0]).not.toContain('workbook-bytes');
     const quiet = { ...EXCEL_SECURITY_DEFAULTS, audit_rejections: false };

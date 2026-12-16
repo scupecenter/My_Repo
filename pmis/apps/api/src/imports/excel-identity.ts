@@ -62,7 +62,20 @@ function signingKey(): KeyEntry {
   return { id: keyId(key), key };
 }
 
+let configuredSecret: string | undefined;
+
+/**
+ * The app factory hands the loaded configuration's context key here at startup: the configuration is
+ * the one source of the server secret (the installer writes it to the env file loadConfig reads, and
+ * the tests build the same configuration in process), so signing never depends on the process env
+ * having been populated separately from the configuration the app actually runs with.
+ */
+export function configureExcelSigningSecret(secret: string | undefined): void {
+  configuredSecret = secret && secret.trim() !== '' ? secret.trim() : undefined;
+}
+
 function serverSecret(): string {
+  if (configuredSecret) return configuredSecret;
   const ctx = readEnvWithFallback('SHAM_CONTEXT_KEY', 'PMIS_CONTEXT_KEY');
   if (ctx && ctx.trim() !== '') return ctx.trim();
   const file = process.env.FILE_ENC_KEY;

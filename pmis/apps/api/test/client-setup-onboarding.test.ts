@@ -105,7 +105,7 @@ describe('client setup (0.15.10870)', () => {
       { reason: 'client setup test' }, { 'if-match': `"${run.version}"` });
     expect(applied.status).toBe(200);
     expect((applied.body as RunBody).status).toBe('applied');
-    expect((applied.body as RunBody).counts.applied).toBe(2);
+    expect((applied.body as RunBody).counts.applied, JSON.stringify(applied.body)).toBe(2);
     const created = await db.query('SELECT site_code, is_active FROM sites WHERE site_code LIKE $1 ORDER BY site_code', [`CS-${suffix}%`]);
     expect(created.rows).toHaveLength(2);
     expect(created.rows.every((r: { is_active: boolean }) => r.is_active)).toBe(true);

@@ -187,7 +187,7 @@ export async function auditExcelSurface(
     meta.size_bytes = buffer.length;
     meta.sha256 = createHash('sha256').update(buffer).digest('hex');
   }
-  await db.auditWrite(`excel.${found.id}.${outcome}`, 'excel_workbook', meta);
+  await db.auditWrite(`excel.${found.id.replace(/-/g, '_')}.${outcome}`, 'excel_workbook', meta);
   return true;
 }
 

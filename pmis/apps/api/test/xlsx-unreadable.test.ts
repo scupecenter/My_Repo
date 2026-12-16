@@ -52,7 +52,7 @@ describe('normalizeSpreadsheetPrefixes: a file with prefixed SpreadsheetML (x:wo
     return Buffer.from(zipSync(files));
   }
 
-  it('reproduces the owner error, then reads the file after normalising, with its sheets and values', async () => {
+  it('reads the prefixed file directly on the internal engine, and after normalising, with its sheets and values', async () => {
     const wb = new Xlsx.Workbook();
     wb.addWorksheet('Data').getCell('A1').value = 'Site ID';
     wb.getWorksheet('Data')!.getCell('A2').value = 'XX001';
@@ -60,7 +60,10 @@ describe('normalizeSpreadsheetPrefixes: a file with prefixed SpreadsheetML (x:wo
     const bad = prefixed(Buffer.from(await wb.xlsx.writeBuffer()));
     expect(strFromU8(unzipSync(new Uint8Array(bad))['xl/workbook.xml']!)).toMatch(/<x:workbook /);
     expect(guardXlsx('prefixed.xlsx', bad).ok).toBe(true);
-    await expect(new Xlsx.Workbook().xlsx.load(bad as unknown as Xlsx.Buffer)).rejects.toThrow(); // only workbook.xml prefixed: the load must refuse, never open as an empty book
+    const direct = new Xlsx.Workbook();
+    await direct.xlsx.load(bad as unknown as Xlsx.Buffer); // the internal engine reads prefixed SpreadsheetML as the valid OOXML it is
+    expect(direct.worksheets.map((w) => w.name)).toEqual(['Data', '_tpl']);
+    expect(direct.getWorksheet('Data')!.getCell('A2').value).toBe('XX001');
     const plain = normalizeSpreadsheetPrefixes(bad);
     expect(plain).not.toBeNull();
     expect(guardXlsx('plain.xlsx', plain!).ok).toBe(true);

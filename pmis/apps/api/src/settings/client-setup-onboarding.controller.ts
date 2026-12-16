@@ -4,6 +4,7 @@ import { etagHeader } from '../common/etag';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { ClientSetupOnboardingService } from './client-setup-onboarding.service';
+import { downloadHeaders } from '../documents/naming';
 
 /** Settings > Client Setup: migration/import and the commercial checklist (contract tag `settings`, 0.15.10870). Admin only, off by default. */
 @Controller('settings/client-setup')
@@ -67,8 +68,7 @@ export class ClientSetupOnboardingController {
   @Get('migration-import/runs/:id/report.csv')
   async reportCsv(@Param('id') id: string, @Res({ passthrough: true }) res: Response): Promise<StreamableFile> {
     const { name, body } = await this.svc.reportCsv(id);
-    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-    res.setHeader('Content-Disposition', `attachment; filename="${name}"`);
+    downloadHeaders(res, { name, contentType: 'text/csv; charset=utf-8' });
     return new StreamableFile(Buffer.from(body, 'utf8'));
   }
 
