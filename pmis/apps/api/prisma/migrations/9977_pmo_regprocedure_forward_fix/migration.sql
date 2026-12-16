@@ -1,8 +1,16 @@
--- 12233_pmo_regprocedure_forward_fix: forward fix for the to_regproc() probes in the
+-- 9977_pmo_regprocedure_forward_fix: forward fix for the to_regproc() probes in the
 -- already-merged migrations 9670, 9671, 9674 and 9676. Those four migrations are
 -- historical: they are on main, so their files (and their db/sql mirrors) are not
 -- edited here or anywhere else, and their checksums stay exactly as applied.
--- Mirror: db/sql/12233_pmo_regprocedure_forward_fix.sql (kept byte-identical).
+-- Mirror: db/sql/9977_pmo_regprocedure_forward_fix.sql (kept byte-identical).
+--
+-- NUMBER AND SEQUENCE. Renumbered from 12233: that number's keeper is
+-- 12233_site_sign_logistics in #2506 (12234 #3811 and 12235 #4026 follow it),
+-- and a 12xxx number would in any case sort before 9670-9676 in the official
+-- lexicographic migration order, no-op on a fresh database, and let the
+-- historical migrations recreate the bug. 9977 continues the late-binding
+-- 997x series (9970/9973 #3811, 9971 main, 9972 #4026, 9974 #2506, 9975 #4015,
+-- 9976 #4025) and sorts after every migration it patches.
 --
 -- THE BUG. to_regproc() takes a bare function name; given a full signature such as
 -- 'public.pmo_automation_emit(text,jsonb)' it never matches and always returns
@@ -42,7 +50,7 @@ BEGIN
     'pmo_funding_quorum_check(uuid)'
   ] LOOP
     IF to_regprocedure('public.' || f) IS NULL THEN
-      RAISE WARNING '12233: public.% not present, skipped', f;
+      RAISE WARNING '9977: public.% not present, skipped', f;
       CONTINUE;
     END IF;
     def := pg_get_functiondef(('public.' || f)::regprocedure);
@@ -67,7 +75,7 @@ BEGIN
       END IF;
     END LOOP;
   END IF;
-  RAISE NOTICE '12233: % of 7 stored functions patched from to_regproc( to to_regprocedure(', patched;
+  RAISE NOTICE '9977: % of 7 stored functions patched from to_regproc( to to_regprocedure(', patched;
 END $$;
 
 -- Re-run of the 9676 attach block with the corrected probe (idempotent, guarded).
@@ -77,7 +85,7 @@ DO $g$ BEGIN
     PERFORM public.approval_engine_attach('funding');
     PERFORM public.approval_engine_attach('allocation');
   END IF;
-EXCEPTION WHEN OTHERS THEN RAISE WARNING 'approval engine attach (12233) skipped: %', SQLERRM; END $g$;
+EXCEPTION WHEN OTHERS THEN RAISE WARNING 'approval engine attach (9977) skipped: %', SQLERRM; END $g$;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('pmo_regprocedure_forward_fix_applied', 'workflow', NULL,
@@ -86,4 +94,4 @@ VALUES ('pmo_regprocedure_forward_fix_applied', 'workflow', NULL,
           'functions', jsonb_build_array('pmo_demand_intake_capacity', 'pmo_demand_accept_trg',
             'pmo_gate_decision_notify', 'pmo_governance_one', 'pmo_governance_types_json',
             'pmo_approval_areas_json', 'pmo_funding_quorum_check')),
-        'Forward fix: signature probes in 9670/9671/9674/9676 corrected to to_regprocedure() without editing the historical migrations (migration 12233).');
+        'Forward fix: signature probes in 9670/9671/9674/9676 corrected to to_regprocedure() without editing the historical migrations (migration 9977).');
