@@ -87,11 +87,25 @@ describe('marketplace releases', () => {
     const one = await admin();
     const two = await admin();
     const card = key();
-    const bad = await one.api.call('post', `${B}/releases`, { card_key: card, version: '1.0.0', fingerprint: 'sha256:deadbeef01', scan_status: 'scan_fail', scan_result: 'known issue', reason: 'record the scan' });
-    expect(bad.status).toBe(201);
-    expect((await one.api.call('put', `${B}/releases/${bad.body.id}/enabled`, { enabled: true, reason: 'try to enable' })).status).toBeGreaterThanOrEqual(400);
-    const good = await one.api.call('post', `${B}/releases`, { card_key: card, version: '1.1.0', fingerprint: 'sha256:deadbeef02', scan_status: 'scan_pass', scan_result: 'clean', scanned_at: '2026-12-05T10:00:00Z', settings_snapshot: {}, reason: 'record the scan' });
+    // Item 7: a self-attested scan verdict is refused, and metadata without the package is refused while
+    // marketplace_require_package_scan is on (the default).
+    const attested = await one.api.call('post', `${B}/releases`, { card_key: card, version: '1.0.0', fingerprint: 'sha256:deadbeef01', scan_status: 'scan_pass', scan_result: 'clean', reason: 'record the scan' });
+    expect(attested.status).toBe(422);
+    const metaOnly = await one.api.call('post', `${B}/releases`, { card_key: card, version: '1.0.0', reason: 'record the release' });
+    expect(metaOnly.status).toBe(422);
+    // The package itself: hashed and scanned by the server, stored encrypted, verdict derived. The test
+    // server has no clamd, so the verdict is scan_pending and enabling is refused until a rescan passes.
+    const pkg = Buffer.from('marketplace package bytes for ' + card);
+    const good = await one.api.raw('post', `${B}/releases/package`)
+      .set('X-CSRF-Token', (one.api as unknown as { csrf: string }).csrf)
+      .field('meta', JSON.stringify({ card_key: card, version: '1.1.0', settings_snapshot: {}, reason: 'record the package' }))
+      .attach('file', pkg, 'package.bin');
     expect(good.status).toBe(201);
+    expect(good.body.fingerprint).toMatch(/^[0-9a-f]{64}$/);
+    expect(['scan_pending', 'scan_pass']).toContain(good.body.scan_status);
+    if (good.body.scan_status !== 'scan_pass') {
+      expect((await one.api.call('put', `${B}/releases/${good.body.id}/enabled`, { enabled: true, reason: 'try to enable' })).status).toBeGreaterThanOrEqual(400);
+    }
     const rb = await one.api.call('post', `${B}/requests`, { card_key: card, action: 'rollback', release_id: good.body.id });
     expect(rb.status).toBe(201);
     expect((await one.api.call('put', `${B}/requests/${rb.body.id}/decision`, { approve: true, reason: 'my own rollback' }, { 'If-Match': '"1"' })).status).toBeGreaterThanOrEqual(400);

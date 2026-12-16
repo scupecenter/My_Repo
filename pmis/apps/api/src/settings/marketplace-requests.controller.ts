@@ -1,4 +1,6 @@
-import { Body, Controller, Get, Headers, HttpCode, Param, Post, Put, Query, Res } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, Param, Post, Put, Query, Res, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { memoryStorage } from 'multer';
 import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
@@ -66,7 +68,23 @@ export class MarketplaceRequestsController {
 
   @Post('releases')
   recordRelease(@Auth() auth: AuthContext, @Body() body: unknown) {
+    void auth;
     return this.svc.recordRelease(body);
+  }
+
+  /** Item 7: the package itself, hashed and scanned by the server (multipart file + meta JSON). */
+  @Post('releases/package')
+  @UseInterceptors(FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: 512 * 1024 * 1024, files: 1, fields: 10, parts: 12 } }))
+  recordReleasePackage(@Auth() auth: AuthContext, @UploadedFile() file: { buffer: Buffer; originalname: string } | undefined, @Body() body: Record<string, unknown> | undefined) {
+    void auth;
+    return this.svc.recordReleasePackage(file, body?.meta);
+  }
+
+  @Post('releases/:id/rescan')
+  @HttpCode(200)
+  rescanRelease(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
+    void auth;
+    return this.svc.rescanRelease(id, body);
   }
 
   @Put('releases/:id/enabled')

@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
@@ -11,9 +11,11 @@ import { problems } from '../common/problem';
 import { DbService } from '../db/db.service';
 import { uiPrefsSchema, UiPrefs } from './ui-prefs';
 import { sniff } from '../documents/sniff';
+import { APP_CONFIG, type AppConfig } from '../config/config';
+import { QuarantineError, openBytes, prepareIdentityAsset, quarantineKey, quarantineSettings, scannerFromConfig } from '../documents/quarantine';
 
 /** The UI designs (owner decision 2026-11-19, migration 0130). `current` is today's look and the default. */
-export const UI_BRANDS = ['current', 'sham', 'executive', 'field', 'obsidian', 'sahara'] as const;
+export const UI_BRANDS = ['current', 'sham', 'executive', 'field', 'obsidian', 'sahara', 'primer'] as const;
 export type UiBrand = (typeof UI_BRANDS)[number];
 
 const putBody = z.object({
@@ -54,7 +56,7 @@ export interface UiPublicIdentityDto {
   login: { version: number; mime: UiAssetDto['mime'] } | null;
   favicon: { version: number; mime: UiAssetDto['mime'] } | null;
 }
-export const UI_PUBLIC_PURPOSES = ['login', 'favicon'] as const;
+const UI_PUBLIC_PURPOSES = ['login', 'favicon'] as const;
 const PUBLIC_LIMIT_PER_IP = 120;
 const PUBLIC_WINDOW_MS = 60_000;
 
@@ -68,7 +70,7 @@ const productNameBody = z.object({
 }).strict();
 
 /** The short name of the installed app: the name itself when it fits 12 characters, else the initials of its words (at most 6), else its first 12 characters. */
-export function manifestShortName(name: string): string {
+function manifestShortName(name: string): string {
   if (name.length <= 12) return name;
   const initials = name.split(/\s+/).filter(Boolean).map((w) => Array.from(w)[0]!.toUpperCase()).join('');
   return initials.length >= 2 && initials.length <= 6 ? initials : name.slice(0, 12).trim();
@@ -115,7 +117,7 @@ export interface UiIdentityDto {
  */
 @Injectable()
 export class UiIdentityService {
-  constructor(private readonly db: DbService, private readonly access: AccessService, private readonly stepUp: StepUpService, private readonly limiter: RateLimiter) {}
+  constructor(private readonly db: DbService, private readonly access: AccessService, private readonly stepUp: StepUpService, private readonly limiter: RateLimiter, @Inject(APP_CONFIG) protected readonly config: AppConfig) {}
 
   private async one(sql: Prisma.Sql): Promise<UiIdentityDto> {
     const rows = await this.db.tx.$queryRaw<{ r: UiIdentityDto }[]>(sql);
@@ -158,7 +160,9 @@ export class UiIdentityService {
     const first = (ifMatch === undefined || ifMatch.trim() === '') && !(await this.get()).logo;
     const etag = first ? null : parseIfMatch(ifMatch);
     await this.stepUp.require(auth);
-    return this.asset(Prisma.sql`SELECT admin_put_ui_asset('logo', ${sniffed.mime}::text, ${file.buffer}::bytea, ${r.data}::text, ${etag}::int) AS r`);
+    // Item 7: strip metadata, really scan, and seal the identity bytea before it is stored.
+    const stored = await this.prepareAsset('logo', file.buffer, sniffed.ext);
+    return this.asset(Prisma.sql`SELECT admin_put_ui_asset('logo', ${sniffed.mime}::text, ${stored}::bytea, ${r.data}::text, ${etag}::int) AS r`);
   }
 
   /** PATCH /settings/identity/logo (0243): show or hide the logo (hide never delete). */
@@ -214,13 +218,27 @@ export class UiIdentityService {
     if (!(UI_PUBLIC_PURPOSES as readonly string[]).includes(purpose)) throw problems.notFound();
     const rows = await this.db.tx.$queryRaw<{ mime: string; bytes: Buffer; version: number }[]>`SELECT mime, bytes, version FROM ui_asset_public(${purpose}::text)`;
     if (!rows[0]) throw problems.notFound();
-    return rows[0];
+    return { ...rows[0], bytes: openBytes(quarantineKey(this.config.totpEncKey), 'ui_asset:logo', Buffer.from(rows[0].bytes)) };
   }
 
   /** GET /ui/assets/:key (0243): the bytes of an enabled identity image. */
   async getAsset(key: string): Promise<{ mime: string; bytes: Buffer; version: number }> {
     const rows = await this.db.tx.$queryRaw<{ mime: string; bytes: Buffer; version: number }[]>`SELECT mime, bytes, version FROM ui_asset_get(${key}::text)`;
     if (!rows[0]) throw problems.notFound();
-    return rows[0];
+    return { ...rows[0], bytes: openBytes(quarantineKey(this.config.totpEncKey), `ui_asset:${key}`, Buffer.from(rows[0].bytes)) };
+  }
+
+  /** Item 7 identity preparation shared with the login backgrounds: strip + real scan + seal. */
+  protected async prepareAsset(key: string, bytes: Buffer, ext: string): Promise<Buffer> {
+    const rows = await this.db.tx.$queryRaw<{ j: { quarantine?: unknown } }[]>(Prisma.sql`SELECT public.file_protection_settings_json() AS j`).catch(() => []);
+    try {
+      const { stored } = await prepareIdentityAsset(
+        quarantineKey(this.config.totpEncKey), `ui_asset:${key}`, bytes, ext,
+        scannerFromConfig(this.config.scan), quarantineSettings(rows[0]?.j?.quarantine ?? null));
+      return stored;
+    } catch (e) {
+      if (e instanceof QuarantineError) throw problems.validation([{ path: '/file', code: e.code, message: e.message }]);
+      throw e;
+    }
   }
 }

@@ -18,17 +18,20 @@ export const marketplaceDecideSchema = z.object({
 export const marketplaceReleasePostSchema = z.object({
   card_key: z.string().regex(/^[a-z]+:[a-z0-9_.-]{1,79}$/),
   version: z.string().min(1).max(40),
-  fingerprint: z.string().min(8).max(128).nullish(),
   compat_min: z.string().regex(/^0\.15\.[0-9]+$/).nullish(),
   compat_max: z.string().regex(/^0\.15\.[0-9]+$/).nullish(),
   changelog_en: z.string().max(1000).nullish(),
   changelog_ar: z.string().max(1000).nullish(),
-  scan_status: z.enum(['scan_pending', 'scan_pass', 'scan_fail']),
-  scan_result: z.string().max(1000).nullish(),
-  scanned_at: z.string().datetime().nullish(),
+  // Item 7: no scan_status/scan_result/scanned_at/fingerprint from the client. The package itself is
+  // uploaded (multipart field `file`), hashed and scanned by the server; the verdict is derived, and a
+  // body that still carries the old self-attested fields is refused by .strict() below.
   depends_on: z.array(z.string()).max(50).nullish(),
   conflicts: z.array(z.string()).max(50).nullish(),
   settings_snapshot: z.record(z.string(), z.unknown()).nullish(),
+  reason: z.string().min(3).max(1000),
+}).strict();
+
+export const marketplaceReleaseRescanSchema = z.object({
   reason: z.string().min(3).max(1000),
 }).strict();
 
