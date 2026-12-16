@@ -1,4 +1,4 @@
-workspace "Telecom PMO over PMIS" "C4 model extracted statically from main 275133388a55c54944156fc66691a3a390e511a3 merged into the quality-tools carrier (2026-12-16); approved for continuous checking. Known problems C4-20261215-01..22 are tracked in the Master; this model describes the actual structure, not the target. Inventory re-measured 2026-12-16 restacked on main 42d3f5063e76 (#3030 merged): 8054 files; container/component counts below are the union counts." {
+workspace "Telecom PMO over PMIS" "C4 model extracted statically from main 275133388a55c54944156fc66691a3a390e511a3 merged into the quality-tools carrier (2026-12-16); approved for continuous checking. Known problems C4-20261215-01..22 are tracked in the Master; this model describes the actual structure, not the target. Inventory re-measured 2026-12-16 restacked on main 42d3f5063e76 (#3030 merged), plus the ISDP-05 FieldFormQcReview component: 8055 files; container/component counts below are the union counts." {
 
     model {
         admin = person "System Administrator" "Configures settings, permissions, PMO type; activates features"
