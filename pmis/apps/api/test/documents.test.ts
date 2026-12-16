@@ -120,7 +120,7 @@ describe('upload checks', () => {
     ['a macro workbook', XLSM, 'sheet.pdf', 'macro'],
     ['an SVG with a script', SVG_SCRIPT, 'logo.png', 'script'],
     ['an empty file', Buffer.alloc(0), 'empty.pdf', 'empty'],
-    ['an unknown text file', Buffer.from('just some notes\nnothing else'), 'notes.pdf', 'unknown_type'],
+    ['a plain text file renamed .pdf (txt is not in the slot list)', Buffer.from('just some notes\nnothing else'), 'notes.pdf', 'format_not_allowed'],
     ['a web page', Buffer.from('<!DOCTYPE html><html><body>hi</body></html>'), 'page.pdf', 'html'],
   ])('rejects %s by its bytes', async (_n, buf, name, reason) => {
     const f = await docFlow(app, db, 'A2');
