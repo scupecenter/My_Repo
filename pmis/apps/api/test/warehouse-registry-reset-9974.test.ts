@@ -3,8 +3,12 @@
  * (warehouse.po_receipt_check from 1484, warehouse.site_sign from 12233)
  * declared in the central registry with their seed defaults, owner doors,
  * screens and consumers, so completeness is empty overall; and the four Site
- * Sign tables classified delete with the warehouse part in data_reset_plan(),
- * so the data-reset coverage guard passes on a dry run.
+ * Sign tables classified delete with the warehouse part in data_reset_plan()
+ * and the staff_competencies register classified with the staff part in
+ * data_reset_register_part(), so the data-reset coverage guard passes on a
+ * dry run. The dry run is global while the suite runs in parallel on one
+ * database, so every register a test fixture creates must carry a part: the
+ * fixture registers use custom_ keys (classified custom_registers, 0592).
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -92,6 +96,8 @@ describe('warehouse registry and data reset (9974)', () => {
       { tbl: 'site_sign_links', action: 'delete', part: 'warehouse' },
       { tbl: 'site_sign_receipts', action: 'delete', part: 'warehouse' },
     ]);
+    const part = (await db.query(`SELECT data_reset_register_part('staff_competencies') AS part`)).rows;
+    expect(part).toEqual([{ part: 'staff' }]);
     await expect(db.query('SELECT data_reset_core(false, NULL, NULL, NULL, NULL)')).resolves.toBeTruthy();
   });
 });

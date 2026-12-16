@@ -45,7 +45,7 @@ register, the documents, the imports, the Daily Plan and the KPI snapshots with 
 | `contracts` | Contracts (lifecycle, amendments and events) | sites | pmo_contracts with its amendments and events. |
 | `users` | Users: deactivate every account except the System Admins | none (optional, never in everything) | `users` rows stay; status `disabled`. |
 | `roles` | Roles, groups and delegations | none (optional) | user_role_assignments with their regions, modules and profiles; delegations with their grants and regions; groups but the System Admins group, with their members. |
-| `staff` | Staff registry and absences | none (optional) | staff_registry, absences. |
+| `staff` | Staff registry and absences | none (optional) | staff_registry, absences, the staff_competencies register records (classified by 9974). |
 
 The Contractors register (companies, teams, contracts) and the vehicles of the Car Dispatcher are master data: kept by every scope (no part), as before.
 A register key without a part (a register added by a later migration) stops the reset like an unclassified table (`data_reset_register_part`).
@@ -73,7 +73,7 @@ exactly that: new gate states, calculated milestone steps and gate events of kep
   System Admins group, with its members. Role definitions, their defaults, permission profiles, their grants and field rules stay. A group that kept
   configuration still names (a holder of the Responsibility Matrix, a staff registry visibility entry) is emptied, not deleted, so no kept row names a
   deleted group (its matrix cells then have no holder from it and go to the System Admins as "no holder").
-- **staff**: the staff registry and the absences are emptied. The visibility settings (`staff_registry_visibility_*`) stay: they name roles, groups and
+- **staff**: the staff registry, the absences and the staff_competencies register records are emptied. The visibility settings (`staff_registry_visibility_*`) stay: they name roles, groups and
   users, and none of those is deleted (a group they name is kept). Without registry rows a first sign-in that checks the employee ID finds nothing until
   the registry is loaded again.
 - The System Admins group and its members are never touched, so the last-admin guard (`idm_last_admin_check`) holds and no System Admin loses admin

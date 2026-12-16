@@ -23,7 +23,12 @@
 -- reset ("tables without a decision"), so they are classified delete with the
 -- warehouse part, like wh_movements, and placed in the delete order before
 -- wh_movement_lines / wh_movements / sites (their foreign keys are RESTRICT;
--- claims before receipts). data_reset_plan() and data_reset_core() are
+-- claims before receipts). The staff_competencies register records that the
+-- allocation doors read (9669) are classified with the staff part: they are
+-- people data like the staff registry and the absences, kept by every project
+-- scope and emptied only when the staff part is chosen; without a part the
+-- coverage guard refuses every reset once the register exists.
+-- data_reset_plan(), data_reset_core() and data_reset_register_part() are
 -- accumulating functions: the stored text is patched in place, idempotently,
 -- and a missing anchor raises instead of silently skipping (10947 pattern).
 -- docs/ops/data-reset.md carries the same decision rows.
@@ -60,10 +65,21 @@ BEGIN
   END IF;
 END $$;
 
+DO $$
+DECLARE def text; anchor text := 'WHEN p_key = ''site_creation'' THEN ''sites'''; n int;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_register_part(text)'::regprocedure);
+  IF position('''staff_competencies''' IN def) = 0 THEN
+    n := (length(def) - length(replace(def, anchor, ''))) / length(anchor);
+    IF n <> 1 THEN RAISE EXCEPTION 'data_reset_register_part: site_creation anchor found % times, expected exactly 1', n; END IF;
+    EXECUTE replace(def, anchor, anchor || E'\n    WHEN p_key = ''staff_competencies'' THEN ''staff''');
+  END IF;
+END $$;
+
 -- The reset owner reads and deletes the classified tables (10947 pattern).
 GRANT SELECT, DELETE ON public.site_sign_claims, public.site_sign_links, public.site_sign_lines, public.site_sign_receipts TO pmis_reset_owner;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('warehouse_registry_reset_applied', 'workflow', NULL,
-        jsonb_build_object('migration', 9974, 'registered', 2, 'classified', 4),
-        'The warehouse settings keys declared in the central registry and the Site Sign tables classified for the data reset (migration 9974).');
+        jsonb_build_object('migration', 9974, 'registered', 2, 'classified', 5),
+        'The warehouse settings keys declared in the central registry, the Site Sign tables and the staff competencies register classified for the data reset (migration 9974).');
