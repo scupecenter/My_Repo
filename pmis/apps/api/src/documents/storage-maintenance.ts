@@ -103,3 +103,45 @@ export async function verifyStored(meta: MetaStore, store: ProtectedStorage, onP
   }
   return { checked, bad };
 }
+
+/**
+ * Signature-update check (item 1): reads clamd's signature database version; the first sighting is
+ * recorded, a later change marks every clean/unscanned file not scanned with it `rescan_due` (per-file
+ * stamp) and drains the queue in batches (when the admin setting allows). The new version is recorded
+ * only after a drain without failures, so a failed rescan is retried on the next check.
+ */
+export async function checkSignatureUpdate(meta: MetaStore, store: ProtectedStorage): Promise<{ version: string | null; changed: boolean; marked: number; rescanned: number; infected: number; still_pending: number; failed: number }> {
+  const version = await store.scannerVersion(true);
+  if (!version) return { version: null, changed: false, marked: 0, rescanned: 0, infected: 0, still_pending: 0, failed: 0 };
+  const seen = meta.signatureVersion ? await meta.signatureVersion() : null;
+  if (seen === version) return { version, changed: false, marked: 0, rescanned: 0, infected: 0, still_pending: 0, failed: 0 };
+  if (seen === null) {
+    await meta.setSignatureVersion?.(version);
+    return { version, changed: false, marked: 0, rescanned: 0, infected: 0, still_pending: 0, failed: 0 };
+  }
+  const s = await store.settings();
+  let marked = 0, rescanned = 0, infected = 0, stillPending = 0, failed = 0;
+  if (s.rescanOnSignatureUpdate) {
+    marked = meta.markSignatureRescan ? await meta.markSignatureRescan(version) : 0;
+    const r = await retroScan(meta, store);
+    rescanned = r.done; infected = r.infected; stillPending = r.still_pending; failed = r.failed;
+    if (failed > 0) return { version, changed: true, marked, rescanned, infected, still_pending: stillPending, failed };
+  }
+  await meta.setSignatureVersion?.(version);
+  return { version, changed: true, marked, rescanned, infected, still_pending: stillPending, failed };
+}
+
+/** Retro scan (item 1): on enable (or an admin request) the queue (pending, unscanned, signature-due clean) is scanned in batches until it is empty or a batch makes no progress (scanner down / excluded). */
+export async function retroScan(meta: MetaStore, store: ProtectedStorage): Promise<StepResult & { infected: number; still_pending: number }> {
+  const s = await store.settings();
+  const batch = Math.max(1, Math.min(500, s.retroScanBatch || 200));
+  let done = 0, failed = 0, infected = 0, stillPending = 0;
+  for (;;) {
+    const r = await rescanPending(meta, store, batch);
+    done += r.done; failed += r.failed; infected += r.infected; stillPending = r.still_pending;
+    if (r.done + r.infected === 0) break;
+    const left = await meta.pending(1);
+    if (left.length === 0) { stillPending = 0; break; }
+  }
+  return { done, failed, infected, still_pending: stillPending };
+}

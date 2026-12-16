@@ -18714,6 +18714,69 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/security-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The upload malware scan and page policy options (0.15.1121)
+         * @description Every signed-in user may read it. `can_edit` is true for a System Admin only. Both options are `false` until a System Admin turns one on. `csp_enforce` flips the served policy on this server (report-only while off). `notices` lists what an administrator must be told.
+         */
+        get: operations["getSecurityOptions"];
+        /**
+         * Turn the upload scan and page policy enforcement on or off (System Admin, reason, step-up, If-Match, audited) (0.15.1121)
+         * @description System Admin only (403 `action_forbidden` otherwise, a delegate included). A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412)
+         *     are required. Unknown keys and non-boolean values are 422. Saving the values already in force is 409 `invalid_transition`. Audited `security_options_update` with both options
+         *     before and after. Turning an option off is as easy as turning it on.
+         */
+        put: operations["setSecurityOptions"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/security-options/rescan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["rescanSecurityOptions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/view-log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The who-viewed log rows (System Admin only) (0.15.899)
+         * @description The recent `record_view` rows (newest first, at most 500), optionally one entity type. Rows exist only for the types the setting records.
+         *     N-092, read-only part (migration 0899).
+         */
+        get: operations["getViewLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/security-pages-access": {
         parameters: {
             query?: never;
@@ -43436,7 +43499,7 @@ export interface components {
             conflicts?: components["schemas"]["ScopeConflict"][];
         };
         /** @enum {string} */
-        ErrorCode: "validation_failed" | "legal_hold" | "restricted_document" | "gone" | "conflict" | "unauthenticated" | "mfa_required" | "step_up_required" | "pending_assignment" | "module_forbidden" | "action_forbidden" | "field_read_only" | "not_eligible_holder" | "self_beneficiary" | "delegate_forbidden" | "guest_read_only" | "last_admin" | "not_found" | "already_claimed" | "already_assigned" | "invalid_transition" | "note_required" | "mandatory_slots_missing" | "mandatory_fields_missing" | "open_snags" | "empty_cell" | "override_not_revertible" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "migration_not_revertible" | "precondition_failed" | "precondition_required" | "file_too_large" | "file_rejected" | "template_rejected" | "duplicate" | "rate_limited" | "account_locked" | "freeze_active" | "plan_locked" | "insufficient_stock" | "item_in_use" | "role_in_use" | "export_expired" | "confirmation_mismatch" | "invalid_credentials" | "invalid_code" | "invalid_enrol_code" | "enrol_code_expired" | "password_change_required" | "weak_password" | "internal_error" | "team_scope_mismatch" | "two_factor_enforced" | "scope_scenario_conflict" | "too_many_rows" | "integrity_too_large" | "mail_not_configured" | "self_approval_forbidden" | "document_rule_pending" | "file_pending_scan" | "list_not_configured" | "list_parent_mismatch" | "email_not_verified" | "batch_processing" | "vehicle_already_reserved" | "procurement_pending" | "permit_missing" | "upload_processing" | "invitation_invalid" | "system_field" | "conversion_unconfirmed" | "column_in_use" | "input_already_mapped" | "field_already_mapped" | "single_admin" | "backup_missing" | "request_expired" | "reset_running" | "plan_incomplete" | "archive_required" | "archive_expired" | "email_in_disabled" | "email_in_unauthorized" | "email_in_sender_blocked" | "email_in_auth_failed" | "cooloff_active" | "storage_not_supported" | "quarantine_unavailable" | "maintenance" | "sign_in_paused" | "trial_read_only" | "trial_expired" | "scope_changed" | "thumbnail_unsupported" | "thumbnails_unavailable" | "ask_model_unavailable" | "service_unavailable" | "mail_off" | "license_module_not_licensed";
+        ErrorCode: "validation_failed" | "legal_hold" | "restricted_document" | "gone" | "conflict" | "unauthenticated" | "mfa_required" | "step_up_required" | "pending_assignment" | "module_forbidden" | "action_forbidden" | "field_read_only" | "not_eligible_holder" | "self_beneficiary" | "delegate_forbidden" | "guest_read_only" | "last_admin" | "not_found" | "already_claimed" | "already_assigned" | "invalid_transition" | "note_required" | "mandatory_slots_missing" | "mandatory_fields_missing" | "open_snags" | "empty_cell" | "override_not_revertible" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "migration_not_revertible" | "precondition_failed" | "precondition_required" | "file_too_large" | "file_rejected" | "template_rejected" | "duplicate" | "rate_limited" | "account_locked" | "freeze_active" | "plan_locked" | "insufficient_stock" | "item_in_use" | "role_in_use" | "export_expired" | "confirmation_mismatch" | "invalid_credentials" | "invalid_code" | "invalid_enrol_code" | "enrol_code_expired" | "password_change_required" | "weak_password" | "internal_error" | "team_scope_mismatch" | "two_factor_enforced" | "scope_scenario_conflict" | "too_many_rows" | "integrity_too_large" | "mail_not_configured" | "self_approval_forbidden" | "document_rule_pending" | "file_pending_scan" | "file_unscanned" | "list_not_configured" | "list_parent_mismatch" | "email_not_verified" | "batch_processing" | "vehicle_already_reserved" | "procurement_pending" | "permit_missing" | "upload_processing" | "invitation_invalid" | "system_field" | "conversion_unconfirmed" | "column_in_use" | "input_already_mapped" | "field_already_mapped" | "single_admin" | "backup_missing" | "request_expired" | "reset_running" | "plan_incomplete" | "archive_required" | "archive_expired" | "email_in_disabled" | "email_in_unauthorized" | "email_in_sender_blocked" | "email_in_auth_failed" | "cooloff_active" | "storage_not_supported" | "quarantine_unavailable" | "maintenance" | "sign_in_paused" | "trial_read_only" | "trial_expired" | "scope_changed" | "thumbnail_unsupported" | "thumbnails_unavailable" | "ask_model_unavailable" | "service_unavailable" | "mail_off" | "license_module_not_licensed";
         PageEnvelope: {
             items: unknown[];
             page: components["schemas"]["PageInfo"];
@@ -56123,6 +56186,126 @@ export interface components {
             /** @description true when the Message-ID was already staged. */
             dedup: boolean;
         };
+        /** @description 0.15.1121. The upload malware scan and page policy options (setting `security.options`, migration 1121). The scan is off by default; the page policy is enforced by default. */
+        SecurityOptions: {
+            /** @description true: every upload is scanned with clamd. false (default): uploads are stored without the scan. */
+            malware_scan: boolean;
+            /** @description The administrator's choice. false (default): report-only. true: enforce. It is a record only: the nginx header is set by the installer (CSP_MODE) and this value does not change it. */
+            csp_enforce: boolean;
+            malware_socket: string | null;
+            malware_host: string;
+            malware_port: number;
+            malware_timeout_ms: number;
+            malware_failure_mode: "fail_closed" | "fail_open";
+            malware_unscanned_download: "block" | "allow";
+            malware_excluded_extensions: string[];
+            malware_excluded_max_bytes: number;
+            malware_retro_scan_batch: number;
+            malware_rescan_on_signature_update: boolean;
+            malware_signature_check_minutes: number;
+            malware_alerts_enabled: boolean;
+            malware_unscanned_count: number;
+            scan_counts: {
+                clean: number;
+                unscanned: number;
+                pending_rescan: number;
+                infected: number;
+                rescan_due: number;
+                signature_version: string | null;
+            };
+            /** @description clamd is configured on the server. Without it the scan switch has nothing to turn on. */
+            malware_scanner_installed: boolean;
+            /** @description What an administrator must be told: `malware_scan_off` while the scan switch is off, `csp_report_only` while the policy enforcement is off. */
+            notices: ("malware_scan_off" | "malware_scanner_not_installed" | "malware_unscanned_files" | "csp_report_only")[];
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            /** @description A System Admin only. */
+            can_edit: boolean;
+        };
+        SecurityRescanResult: {
+            done: number;
+            infected: number;
+            still_pending: number;
+            failed: number;
+            signature_version: string | null;
+            signature_changed: boolean;
+            marked: number;
+        };
+        EmailInSettingsInput: components["schemas"]["WithReason"] & {
+            enabled: boolean;
+            /** @description null keeps the token in force; a value replaces it (16+ characters while enabled). */
+            token?: string | null;
+            /** @description Full addresses or @domain entries. */
+            allowlist: string[];
+            require_auth_results: boolean;
+        };
+        /** @description 0.15.901. The inbound-mail drafts for review (migration 0901). */
+        EmailInDrafts: {
+            pending_count: number;
+            items: {
+                /** Format: uuid */
+                id: string;
+                /** Format: date-time */
+                received_at: string;
+                message_id?: string | null;
+                from: string;
+                to: string;
+                subject: string;
+                body: string;
+                /** @description The SPF result the gateway saw (pass while required). */
+                spf?: string | null;
+                /** @description The DKIM result the gateway saw (pass while required). */
+                dkim?: string | null;
+                /** @enum {string} */
+                status: "pending" | "converted" | "discarded";
+                review?: null | {
+                    /** Format: date-time */
+                    at: string;
+                    by?: components["schemas"]["UserRef"] | null;
+                    note?: string | null;
+                    /**
+                     * Format: uuid
+                     * @description The issue created from this draft.
+                     */
+                    record_id?: string | null;
+                };
+            }[];
+        };
+        /** @description 0.15.901. One inbound-mail review decision (migration 0901). */
+        EmailInReview: {
+            /** @enum {string} */
+            action: "converted" | "discarded";
+            note: string;
+            /**
+             * Format: uuid
+             * @description With `converted`: the issue created through the ordinary new-record form.
+             */
+            record_id?: string | null;
+        };
+        /** @description 0.15.901. One message of the mail gateway (migration 0901). */
+        EmailInReceive: {
+            token: string;
+            /** @description The Message-ID; a repeat answers the existing draft. */
+            message_id?: string | null;
+            from: string;
+            to: string;
+            subject?: string | null;
+            body?: string | null;
+            /** @description The SPF result (pass while required). */
+            spf?: string | null;
+            /** @description The DKIM result (pass while required). */
+            dkim?: string | null;
+        };
+        /** @description 0.15.901. The staged draft (migration 0901). */
+        EmailInReceived: {
+            /** Format: uuid */
+            id: string;
+            /** @description true when the Message-ID was already staged. */
+            dedup: boolean;
+        };
         ViewLogSettingsInput: components["schemas"]["WithReason"] & {
             entity_types: ("staff" | "site" | "audit")[];
         };
@@ -56141,6 +56324,24 @@ export interface components {
             }[];
             /** @description The types currently recorded. */
             entity_types: string[];
+        };
+        /** @description 0.15.191. The support access setting (`security.support_access`, migration 0291). */
+        SecurityOptionsInput: components["schemas"]["WithReason"] & {
+            malware_scan: boolean;
+            csp_enforce: boolean;
+            malware_socket?: string | null;
+            malware_host?: string;
+            malware_port?: number;
+            malware_timeout_ms?: number;
+            malware_failure_mode?: "fail_closed" | "fail_open";
+            malware_unscanned_download?: "block" | "allow";
+            malware_excluded_extensions?: string[];
+            malware_excluded_max_bytes?: number;
+            malware_retro_scan_batch?: number;
+            malware_rescan_on_signature_update?: boolean;
+            malware_signature_check_minutes?: number;
+            malware_alerts_enabled?: boolean;
+            malware_retro_scan_now?: boolean;
         };
         /** @description 0.15.191. The support access setting (`security.support_access`, migration 0291). */
         SupportAccessSetting: {
@@ -100516,6 +100717,90 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getSecurityOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The options. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityOptions"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setSecurityOptions: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SecurityOptionsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityOptions"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    rescanSecurityOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityRescanResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            503: components["responses"]["ServiceUnavailable"];
         };
     };
     getViewLog: {

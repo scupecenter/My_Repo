@@ -342,3 +342,5 @@ historical exceptions so the gate can run on any tree.
 | 12231 | ai48_mobile_persisted | #2610 (renumbered from 12046 above main 12226; 12227 contract of 9799 and 12230 in #4024 skipped) |
 | 12232 | perf_ui_persisted | #2610 (renumbered from 12088) |
 | 9799 | rollout_one_plan | #3916 |
+| 12246 | clamav_default_unscanned | #1355 |
+| 9976 | security_options_registry_guard | #1355 (registry guard for security.options/security.malware_signature from 1121/12246) |

@@ -12,6 +12,7 @@ import { ProblemException } from '../common/problem';
 import { SyslogService } from '../auth/syslog.service';
 import { DbService } from '../db/db.service';
 import { ClamdScanner, ScannerUnavailable, type Scanner } from './clamav';
+import { sniff } from './sniff';
 import { GcmEncryptor, MasterKeys, Sha256Tap, gcmDecryptStream, newDataKey, sha256Hex, unwrapDataKey, wrapDataKey } from '../config/file-crypto';
 
 /**
@@ -139,14 +140,48 @@ export interface Envelope {
   tag: Buffer;
   plain_sha256: string;
   size_bytes: number;
-  scan_status: 'clean' | 'pending_rescan' | 'infected';
+  scan_status: ScanStatus;
+  /** A signature update marked this file due for a rescan (item 1). Clean due files stay downloadable. */
+  rescan_due?: boolean;
+  /** The signature database version this file was last scanned with, stamped per file (item 1). */
+  scan_signature_version?: string | null;
+  /** Content the system itself generated (exports, thumbnails): unscanned, never clean, but not blocked
+   *  by the unscanned-download policy, which guards user uploads (item 1). */
+  generated?: boolean;
 }
 
 /** Where envelopes live. The database implementation calls the storage_* functions (migration 0048); tests use an in-memory one. */
+/** clean = scanned and passed; unscanned = stored while the scan was off/excluded (never stamped clean, retro-scanned on enable); pending_rescan = scanner unreachable under fail_open (quarantined); infected = quarantined for good. */
+export type ScanStatus = 'clean' | 'unscanned' | 'pending_rescan' | 'infected';
+
+/** The administrator's malware-scan settings (Settings > Security > Scan and page policy), read per upload so a change applies at once. */
+export interface MalwareScanSettings {
+  enabled: boolean;
+  socket?: string;
+  host: string;
+  port: number;
+  timeoutMs: number;
+  onFailure: 'fail_closed' | 'fail_open';
+  /** Sniffed extensions an admin excluded from scanning (stored `unscanned`, retro-scanned when the exclusion is removed). */
+  excludedExtensions: string[];
+  /** Files larger than this are excluded (0 = no size exclusion); stored `unscanned`. */
+  excludedMaxBytes: number;
+  retroScanBatch: number;
+  rescanOnSignatureUpdate: boolean;
+  signatureCheckMinutes: number;
+  alertsEnabled: boolean;
+  /** Whether an unscanned user upload may be downloaded before the retro scan passes it. Block is the default. */
+  unscannedDownload: 'block' | 'allow';
+}
+
 export interface MetaStore {
   put(row: Envelope, replace: boolean): Promise<void>;
   get(key: string): Promise<Envelope | null>;
-  setScan(key: string, status: 'clean' | 'infected' | 'pending_rescan'): Promise<void>;
+  setScan(key: string, status: ScanStatus, signatureVersion?: string | null): Promise<void>;
+  /** Signature update (item 1): clean+unscanned files not scanned with this version become rescan_due. Returns how many. */
+  markSignatureRescan?(version: string): Promise<number>;
+  /** Stored files by scan state plus the signature version last seen (item 1). */
+  scanCounts?(): Promise<Record<string, number | string | null>>;
   pending(limit: number): Promise<string[]>;
   delete(key: string): Promise<void>;
   list(after: string | null, limit: number): Promise<Envelope[]>;
@@ -158,6 +193,11 @@ export interface MetaStore {
   malwareAlert(title: string, detail: Record<string, unknown>, dedup: string): Promise<void>;
   /** The scan state of each key (Q195, migration 0056): `legacy` for an object without an envelope. */
   scanStates?(keys: string[]): Promise<Map<string, Envelope['scan_status'] | 'legacy'>>;
+  /** The last clamd signature version seen, and the retro-scan request flag (item 1). Absent in unit-test stores. */
+  signatureVersion?(): Promise<string | null>;
+  setSignatureVersion?(version: string): Promise<void>;
+  retroScanRequested?(): Promise<boolean>;
+  clearRetroScanRequest?(): Promise<void>;
 }
 
 /** What the storage layer tells the System Log and the security alerts. */
@@ -173,20 +213,30 @@ export class DbMetaStore implements MetaStore {
       storage_key: String(r.storage_key), driver: r.driver as 'local' | 's3', key_id: String(r.key_id),
       wrapped_key: Buffer.from(r.wrapped_key as Uint8Array), nonce: Buffer.from(r.nonce as Uint8Array), tag: Buffer.from(r.tag as Uint8Array),
       plain_sha256: String(r.plain_sha256), size_bytes: Number(r.size_bytes), scan_status: r.scan_status as Envelope['scan_status'],
+      rescan_due: r.rescan_due === true, scan_signature_version: (r.scan_signature_version as string | null) ?? null,
+      generated: r.generated === true,
     };
   }
 
   async put(row: Envelope, replace: boolean): Promise<void> {
     await this.db.client.$executeRaw(Prisma.sql`SELECT storage_meta_put(${row.storage_key}::text, ${row.driver}::text, ${row.key_id}::text,
       ${row.wrapped_key}::bytea, ${row.nonce}::bytea, ${row.tag}::bytea, ${row.plain_sha256}::text, ${row.size_bytes}::bigint,
-      ${row.scan_status}::text, ${replace}::boolean)`);
+      ${row.scan_status}::text, ${replace}::boolean, ${row.generated === true}::boolean)`);
   }
   async get(key: string): Promise<Envelope | null> {
     const rows = await this.db.client.$queryRaw<Record<string, unknown>[]>(Prisma.sql`SELECT * FROM storage_meta_get(${key}::text)`);
     return rows[0] ? this.toEnvelope(rows[0]) : null;
   }
-  async setScan(key: string, status: 'clean' | 'infected' | 'pending_rescan'): Promise<void> {
-    await this.db.client.$executeRaw(Prisma.sql`SELECT storage_meta_set_scan(${key}::text, ${status}::text)`);
+  async setScan(key: string, status: ScanStatus, signatureVersion?: string | null): Promise<void> {
+    await this.db.client.$executeRaw(Prisma.sql`SELECT storage_meta_set_scan(${key}::text, ${status}::text, ${signatureVersion ?? null}::text)`);
+  }
+  async markSignatureRescan(version: string): Promise<number> {
+    const rows = await this.db.client.$queryRaw<{ n: number }[]>(Prisma.sql`SELECT storage_mark_signature_rescan(${version}::text) AS n`);
+    return Number(rows[0]?.n ?? 0);
+  }
+  async scanCounts(): Promise<Record<string, number | string | null>> {
+    const rows = await this.db.client.$queryRaw<{ r: Record<string, number | string | null> }[]>(Prisma.sql`SELECT storage_scan_counts() AS r`);
+    return rows[0]?.r ?? {};
   }
   async pending(limit: number): Promise<string[]> {
     const rows = await this.db.client.$queryRaw<{ storage_meta_pending: string }[]>(Prisma.sql`SELECT storage_meta_pending(${limit}::int)`);
@@ -221,6 +271,20 @@ export class DbMetaStore implements MetaStore {
   async malwareAlert(title: string, detail: Record<string, unknown>, dedup: string): Promise<void> {
     await this.db.client.$executeRaw(Prisma.sql`SELECT storage_malware_alert(${title}::text, ${JSON.stringify(detail)}::jsonb, ${dedup}::text, NULL::uuid)`);
   }
+  async signatureVersion(): Promise<string | null> {
+    const rows = await this.db.client.$queryRaw<{ v: string | null }[]>(Prisma.sql`SELECT malware_signature_version() AS v`);
+    return rows[0]?.v ?? null;
+  }
+  async setSignatureVersion(version: string): Promise<void> {
+    await this.db.client.$executeRaw(Prisma.sql`SELECT malware_signature_seen(${version}::text)`);
+  }
+  async retroScanRequested(): Promise<boolean> {
+    const rows = await this.db.client.$queryRaw<{ v: boolean }[]>(Prisma.sql`SELECT malware_retro_scan_requested() AS v`);
+    return rows[0]?.v === true;
+  }
+  async clearRetroScanRequest(): Promise<void> {
+    await this.db.client.$executeRaw(Prisma.sql`SELECT malware_retro_scan_done()`);
+  }
   async scanStates(keys: string[]): Promise<Map<string, Envelope['scan_status'] | 'legacy'>> {
     const out = new Map<string, Envelope['scan_status'] | 'legacy'>();
     for (let i = 0; i < keys.length; i += 5000) {
@@ -242,6 +306,8 @@ export class ProtectedStorage implements ObjectStorage {
     private readonly scanner: Scanner | null,
     private readonly scanFailure: 'fail_closed' | 'fail_open',
     private readonly events: StorageEvents,
+    /** Admin settings (migration 1121 + item 1): full settings, or the old boolean switch. Absent: env scanner, always scan. */
+    private readonly scanSettings?: () => Promise<boolean | MalwareScanSettings>,
   ) {
     this.driver = raw.driver;
   }
@@ -250,22 +316,75 @@ export class ProtectedStorage implements ObjectStorage {
     return this.scanner !== null;
   }
 
-  /** Scans an upload. Returns the scan status to store: clean, or pending_rescan when clamd was down and SCAN_FAILURE is fail_open. */
-  private async scanUpload(key: string, body: Buffer): Promise<'clean' | 'pending_rescan'> {
-    if (!this.scanner) return 'clean';
+  /** The settings in force now (defaults from the env scanner when no provider is wired). */
+  async settings(): Promise<MalwareScanSettings> {
+    const base: MalwareScanSettings = {
+      enabled: this.scanner !== null, host: '127.0.0.1', port: 3310, timeoutMs: 120_000,
+      onFailure: this.scanFailure, excludedExtensions: [], excludedMaxBytes: 0,
+      retroScanBatch: 200, rescanOnSignatureUpdate: true, signatureCheckMinutes: 60, alertsEnabled: true,
+      unscannedDownload: 'block',
+    };
+    if (!this.scanSettings) return base;
+    const s = await this.scanSettings();
+    return typeof s === 'boolean' ? { ...base, enabled: s && this.scanner !== null } : s;
+  }
+
+  /** The scanner the settings name (a fresh cheap client per use, so host/port/socket changes apply at once). */
+  private scannerForSettings(s: MalwareScanSettings): Scanner | null {
+    if (!s.enabled) return null;
+    if (!this.scanSettings) return this.scanner;
+    return new ClamdScanner({ socket: s.socket, host: s.host, port: s.port, timeoutMs: s.timeoutMs });
+  }
+
+  private versionCache: { at: number; key: string; version: string | null } | null = null;
+
+  /** The clamd signature database version under the current settings, or null when off/unreachable.
+   *  Cached for a minute per scanner address: uploads and rescans stamp it on each file. */
+  async scannerVersion(fresh = false): Promise<string | null> {
+    const s = await this.settings();
+    const sc = this.scannerForSettings(s);
+    if (!sc) return null;
+    const key = s.socket ?? `${s.host}:${s.port}`;
+    if (!fresh && this.versionCache?.key === key && Date.now() - this.versionCache.at < 60_000) return this.versionCache.version;
+    const version = await sc.version();
+    this.versionCache = { at: Date.now(), key, version };
+    return version;
+  }
+
+  /**
+   * Scans an upload. Returns the status to store: clean only when clamd actually passed it; unscanned when
+   * the scan is off, unconfigured or the file is admin-excluded (never stamped clean silently, item 1);
+   * pending_rescan when clamd was down and the failure mode is fail_open.
+   */
+  private async scanUpload(key: string, body: Buffer): Promise<'clean' | 'unscanned' | 'pending_rescan'> {
+    const s = await this.settings();
+    const scanner = this.scannerForSettings(s);
+    if (!scanner) {
+      await this.events.log('warn', 'upload stored unscanned: the virus scan is off or not configured', { storage_key: key, size_bytes: body.length });
+      return 'unscanned';
+    }
+    const sniffed = sniff(body);
+    if (sniffed.ok && s.excludedExtensions.includes(sniffed.ext)) {
+      await this.events.log('warn', 'upload stored unscanned: its type is excluded from the virus scan in Settings', { storage_key: key, ext: sniffed.ext, size_bytes: body.length });
+      return 'unscanned';
+    }
+    if (s.excludedMaxBytes > 0 && body.length > s.excludedMaxBytes) {
+      await this.events.log('warn', 'upload stored unscanned: it is larger than the scan size exclusion in Settings', { storage_key: key, size_bytes: body.length });
+      return 'unscanned';
+    }
     try {
-      const v = await this.scanner.scan(body);
+      const v = await scanner.scan(body);
       if (!v.infected) return 'clean';
       const sha = sha256Hex(body);
       await this.events.log('warn', 'upload refused: malware', { storage_key: key, signature: v.signature, size_bytes: body.length, sha256: sha });
-      await this.meta.malwareAlert('A file upload was refused: malware found', { storage_key: key, signature: v.signature, size_bytes: body.length, sha256: sha, stage: 'upload' }, `malware_upload:${key}`);
+      if (s.alertsEnabled) await this.meta.malwareAlert('A file upload was refused: malware found', { storage_key: key, signature: v.signature, size_bytes: body.length, sha256: sha, stage: 'upload' }, `malware_upload:${key}`);
       throw new ProblemException(422, 'file_rejected', {
         detail: 'The file contains malware and was not stored.', extra: { reason: 'malware' },
         errors: [{ path: '/file', code: 'malware', message: 'The file was refused by the virus scan.' }],
       });
     } catch (e) {
       if (!(e instanceof ScannerUnavailable)) throw e;
-      if (this.scanFailure === 'fail_closed') {
+      if (s.onFailure === 'fail_closed') {
         await this.events.log('error', 'upload refused: virus scanner unavailable', { storage_key: key, reason: e.message });
         throw new ProblemException(503, 'malware_scan_unavailable', { detail: 'The virus scanner is not available: try again later.' });
       }
@@ -275,7 +394,7 @@ export class ProtectedStorage implements ObjectStorage {
   }
 
   /** Encrypts a stream into a new object and writes its envelope. The object is removed again when the envelope cannot be written. */
-  private async encryptAndStore(key: string, source: Readable, size: number, scan: 'clean' | 'pending_rescan', replace = false): Promise<void> {
+  private async encryptAndStore(key: string, source: Readable, size: number, scan: ScanStatus, replace = false, generated = false): Promise<void> {
     const { dataKey, nonce } = newDataKey();
     const master = this.keys.keys.get(this.keys.activeId);
     if (!master) throw new Error('no active master key');
@@ -286,6 +405,7 @@ export class ProtectedStorage implements ObjectStorage {
     const row: Envelope = {
       storage_key: key, driver: this.raw.driver, key_id: this.keys.activeId, wrapped_key: wrapped, nonce, tag: enc.tag(),
       plain_sha256: tap.digest(), size_bytes: size, scan_status: scan,
+      rescan_due: false, scan_signature_version: null, generated,
     };
     try {
       await this.meta.put(row, replace);
@@ -299,11 +419,13 @@ export class ProtectedStorage implements ObjectStorage {
     checkKey(key);
     const scan = await this.scanUpload(key, body);
     await this.encryptAndStore(key, Readable.from(chunked(body)), body.length, scan);
+    // Stamp the signature version this file was scanned with (item 1), so a signature update knows it is due.
+    if (scan === 'clean') await this.meta.setScan(key, 'clean', await this.scannerVersion());
   }
 
   async putFile(key: string, path: string, size: number): Promise<void> {
     checkKey(key);
-    await this.encryptAndStore(key, createReadStream(path), size, 'clean');   // generated content (zip exports): not scanned
+    await this.encryptAndStore(key, createReadStream(path), size, 'unscanned', false, true);   // generated content (zip exports): not scanned, never stamped clean
   }
 
   /**
@@ -313,12 +435,12 @@ export class ProtectedStorage implements ObjectStorage {
    */
   async putGenerated(key: string, body: Buffer): Promise<void> {
     checkKey(key);
-    await this.encryptAndStore(key, Readable.from(chunked(body)), body.length, 'clean');
+    await this.encryptAndStore(key, Readable.from(chunked(body)), body.length, 'unscanned', false, true);
   }
 
   async putStream(key: string, body: Readable, size: number, replace = false): Promise<void> {
     checkKey(key);
-    await this.encryptAndStore(key, body, size, 'clean', replace);
+    await this.encryptAndStore(key, body, size, 'unscanned', replace, true);   // generated export streams (master/PMO exports)
   }
 
   async get(key: string): Promise<Readable> {
@@ -329,6 +451,12 @@ export class ProtectedStorage implements ObjectStorage {
     // Q195: a file stored while the scanner was down (fail_open) stays in quarantine until the rescan passes it
     if (row.scan_status === 'pending_rescan') {
       throw new ProblemException(409, 'file_pending_scan', { detail: 'The file waits for the virus scan and cannot be downloaded yet: try again later.' });
+    }
+    // Item 1: an unscanned user upload is blocked from download by default until the retro scan passes it,
+    // unless a System Admin set malware_unscanned_download=allow. Generated content (exports, thumbnails)
+    // is unscanned too but downloadable: it carries no user file (Q195).
+    if (row.scan_status === 'unscanned' && !row.generated && (await this.settings()).unscannedDownload !== 'allow') {
+      throw new ProblemException(409, 'file_unscanned', { detail: 'The file was stored while the virus scan was off and has not been scanned yet: it cannot be downloaded until the scan passes it.' });
     }
     const master = this.keys.keys.get(row.key_id);
     if (!master) throw new Error(`no master key for ${row.key_id}`);
@@ -407,24 +535,34 @@ export class ProtectedStorage implements ObjectStorage {
     return Buffer.concat(chunks);
   }
 
-  /** Rescans the plain bytes of an object that was stored while clamd was down. Returns the new status. */
-  async rescan(key: string): Promise<'clean' | 'infected' | 'pending_rescan'> {
-    if (!this.scanner) return 'pending_rescan';
+  /** Rescans the plain bytes of a stored object (unscanned, pending, or clean after a signature update). Returns the new status; when the scan is off the status is kept, never upgraded to clean. */
+  async rescan(key: string): Promise<ScanStatus> {
     const row = await this.meta.get(key);
-    if (!row) return 'clean';
+    if (!row) return 'unscanned';
+    if (row.scan_status === 'infected') return 'infected';
+    const s = await this.settings();
+    const scanner = this.scannerForSettings(s);
+    if (!scanner) return row.scan_status;
     try {
       const body = await this.readPlainRaw(key);
-      const v = await this.scanner.scan(body);
+      // Admin exclusions bind the rescan too (gap fix): an excluded object keeps its current status
+      // (unscanned/pending stays waiting, clean stays clean) instead of being scanned against the setting.
+      const sniffed = sniff(body);
+      if ((sniffed.ok && s.excludedExtensions.includes(sniffed.ext)) || (s.excludedMaxBytes > 0 && body.length > s.excludedMaxBytes)) {
+        return row.scan_status;
+      }
+      const v = await scanner.scan(body);
+      const version = await this.scannerVersion();
       if (v.infected) {
-        await this.meta.setScan(key, 'infected');
-        await this.meta.malwareAlert('A stored file was found to contain malware on rescan', { storage_key: key, signature: v.signature, stage: 'rescan' }, `malware_rescan:${key}`);
+        await this.meta.setScan(key, 'infected', version);
+        if (s.alertsEnabled) await this.meta.malwareAlert('A stored file was found to contain malware on rescan', { storage_key: key, signature: v.signature, stage: 'rescan' }, `malware_rescan:${key}`);
         await this.events.log('error', 'rescan found malware: the file is quarantined', { storage_key: key, signature: v.signature });
         return 'infected';
       }
-      await this.meta.setScan(key, 'clean');
+      await this.meta.setScan(key, 'clean', version);
       return 'clean';
     } catch (e) {
-      if (e instanceof ScannerUnavailable) return 'pending_rescan';
+      if (e instanceof ScannerUnavailable) return row.scan_status === 'clean' ? 'pending_rescan' : row.scan_status;
       throw e;
     }
   }
@@ -484,7 +622,8 @@ export class ProtectedStorage implements ObjectStorage {
       if (expectedSha256 && tap.digest() !== expectedSha256) return 'mismatch';
       const row: Envelope = {
         storage_key: key, driver: this.raw.driver, key_id: this.keys.activeId, wrapped_key: wrapDataKey(master, dataKey), nonce: Buffer.from(nonce),
-        tag: enc.tag(), plain_sha256: tap.digest(), size_bytes: size, scan_status: 'clean',
+        tag: enc.tag(), plain_sha256: tap.digest(), size_bytes: size, scan_status: 'unscanned',
+        rescan_due: false, scan_signature_version: null, generated: false,
       };
       await this.meta.put(row, false);
       try {
@@ -522,10 +661,42 @@ export class StorageService {
   constructor(@Inject(APP_CONFIG) config: AppConfig, db: DbService, syslog: SyslogService) {
     const scanner = scannerFor(config.scan);
     if (!scanner) this.logger.warn('MALWARE_SCAN is off: uploads are stored without a virus scan');
+    else this.logger.log('clamd is configured: uploads are scanned only while Settings > Security > Scan and page policy has the scan switched on');
     this.meta = new DbMetaStore(db);
+    // Settings > Security > Scan and page policy (migration 1121 + file protection item 1): the full admin
+    // settings are read per upload through the request transaction, so host/port/socket/timeout/failure
+    // mode/exclusions apply at once. If the settings cannot be read, the env scanner runs (fail safe: scan).
+    const envSettings: MalwareScanSettings = {
+      enabled: scanner !== null, socket: config.scan.socket, host: config.scan.host, port: config.scan.port,
+      timeoutMs: config.scan.timeoutMs, onFailure: config.scan.onFailure, excludedExtensions: [],
+      excludedMaxBytes: 0, retroScanBatch: 200, rescanOnSignatureUpdate: true, signatureCheckMinutes: 60, alertsEnabled: true,
+      unscannedDownload: 'block',
+    };
+    const scanSettings = async (): Promise<MalwareScanSettings> => {
+      try {
+        const r = await db.tx.$queryRaw<{ s: Record<string, unknown> }[]>(Prisma.sql`SELECT malware_scan_settings() AS s`);
+        const v = r[0]?.s;
+        if (!v) return envSettings;
+        const str = (x: unknown, d: string): string => (typeof x === 'string' && x.trim() !== '' ? x.trim() : d);
+        const num = (x: unknown, d: number): number => (typeof x === 'number' && Number.isFinite(x) ? x : d);
+        return {
+          enabled: v.enabled !== false,
+          socket: typeof v.socket === 'string' && v.socket.trim() !== '' ? v.socket.trim() : undefined,
+          host: str(v.host, envSettings.host), port: num(v.port, envSettings.port),
+          timeoutMs: num(v.timeout_ms, envSettings.timeoutMs),
+          onFailure: v.failure_mode === 'fail_open' ? 'fail_open' : 'fail_closed',
+          excludedExtensions: Array.isArray(v.excluded_extensions) ? v.excluded_extensions.filter((x): x is string => typeof x === 'string') : [],
+          excludedMaxBytes: num(v.excluded_max_bytes, 0), retroScanBatch: num(v.retro_scan_batch, 200),
+          rescanOnSignatureUpdate: v.rescan_on_signature_update !== false,
+          signatureCheckMinutes: num(v.signature_check_minutes, 60), alertsEnabled: v.alerts_enabled !== false,
+          unscannedDownload: v.unscanned_download === 'allow' ? 'allow' : 'block',
+        };
+      } catch {
+        return envSettings;
+      }
+    };
     this.store = new ProtectedStorage(storageFor(config.storage), this.meta, config.fileEnc, scanner, config.scan.onFailure, {
       log: (level, message, context) => syslog.write(level, message, context, undefined, undefined, 'storage'),
-    });
+    }, scanSettings);
   }
 }
-

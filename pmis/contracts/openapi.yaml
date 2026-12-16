@@ -757,6 +757,7 @@ info:
     - 0.15.865 (2026-11-29): typo-tolerant global search (work item N-090, trigram half; no migration - the GIN indexes of 0099 and 0255 serve it). Additive and read only. When the exact substring match of a search group finds nothing, `GET /search` answers that group with the pg_trgm similarity match (same visibility rules; sites, registers, documents, meetings, people and contractors take part, the unindexed groups keep the exact search only), and the group carries `fuzzy: true` (`SearchGroup.fuzzy`).
 
     - 0.15.851 (2026-11-29): ISDP material gate log and demand from the plan (work item N-101; migration 0851, mirror `db/sql/851_gate_log_demand.sql`). Additive. (1) `GET /warehouse/gate-log` (`GateLogList`) and `POST /warehouse/gate-log` (`GateLogInput`): one row each time a posted delivery or return note passes the gate of its site, in or out, with vehicle, driver and note; the write needs the warehouse create grant of the movement's region and is audited (`warehouse_gate_log`); the list reads under the warehouse region scope. (2) `GET /warehouse/demand` (`WarehouseDemand`, `days` 1-365, default 90): the confirmed material need of the sites with open planned tasks in the window, aggregated per need group from the existing need lines, with the short quantities; read only. No permission or role change.
+    - 0.15.1121 (2026-11-30): the upload malware scan and the page policy become Settings options (the scan is off by default, the page policy is enforced by default) (migration 1121, mirror `db/sql/1121_security_options.sql`). Additive. New paths `GET` and `PUT /settings/security-options` (`getSecurityOptions`, `setSecurityOptions`, schemas `SecurityOptions`, `SecurityOptionsInput`). Every signed-in user reads the state; only a System Admin changes it, with a reason, a step-up and `If-Match`, audited `security_options_update`. The `csp_enforce` switch flips the served policy on the server through the systemd policy unit; a failed apply answers 503 and the setting is not changed. `notices` lists what an administrator must be told. No existing path, field or permission changes.
     - 0.15.1190 (2026-11-29): where the dashboard progress curve reads its figures is a Settings choice (migration 1190, mirror `db/sql/1190_curve_source.sql`). Additive. `GET /settings/dashboard/curve-source` (`getCurveSource`, needs `dashboard.view`) and `PUT /settings/dashboard/curve-source` (`setCurveSource`, `admin.settings` edit for all regions, reason, If-Match, audited as `curve_source_update`): the new setting `dashboard.curve_source`, `snapshots` (default, the former behaviour), `tasks` (computed from task data) or `tasks_reports` (task data plus the Site Daily Reports once that register is present). New `GET /dashboard/progress-curve` (`getProgressCurve`, needs `dashboard.view`): weekly points of planned and actual progress computed on read from task data, with the typed central values (manual values and manual plan points) left out and the weights of the rest renormalised; empty with `snapshots`. The typed values stay in Project Status as an override. Nothing is stored or rewritten. No new table.
     - 0.15.1293 (2026-12-01): spec only for the dashboard Compare with places left out of DB-P10 (DB-P10b; no migration, no path, no schema change). The planned optional `ref_date` of `GET /dashboard/ops` is not part of this label.
     - 0.15.1800 (2026-12-02): dashboard Compare with, finance and operations cards (DB-P10b step 3; no migration, no new permission, no new setting). Additive and read only. `GET /dashboard/ops` takes an optional `ref_date` and echoes `ref_date`. The invoices, pending warehouse, stale open, change request and finance sections are rebuilt for that day from the approved register versions; without it nothing changes. The limits are in the parameter description.
@@ -25388,6 +25389,82 @@ paths:
               schema: {$ref: '#/components/schemas/ViewLog'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/security-options:
+    get:
+      tags: [settings]
+      operationId: getSecurityOptions
+      summary: The upload malware scan and page policy options (0.15.1121)
+      description: Every signed-in user may read it. `can_edit` is true for a System Admin only. The scan and the policy are ON by default at install; a System Admin may turn either off (uploads then store unscanned, never clean). `csp_enforce` flips the served policy on this server (report-only while off). `notices` lists what an administrator must be told.
+      x-db-path: security_options_state
+      responses:
+        '200':
+          description: The options.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SecurityOptions'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: setSecurityOptions
+      summary: Turn the upload scan and page policy enforcement on or off (System Admin, reason, step-up, If-Match, audited) (0.15.1121)
+      description: |
+        System Admin only (403 `action_forbidden` otherwise, a delegate included). A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412)
+        are required. Unknown keys and non-boolean values are 422. Saving the values already in force is 409 `invalid_transition`. Audited `security_options_update` with both options
+        before and after. Turning an option off is as easy as turning it on.
+      x-step-up: true
+      x-db-path: admin_set_malware_scan_settings
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SecurityOptionsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SecurityOptions'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/security-options/rescan:
+    post:
+      tags: [settings]
+      operationId: rescanSecurityOptions
+      summary: Scan now - drain the file rescan queue (System Admin, reason, step-up) (0.15.12246)
+      description: |
+        System Admin only (403 `action_forbidden` otherwise), a reason and a step-up are required. Files not
+        scanned with the current signature version are marked due first (a signature update is picked up),
+        then the queue is rescanned: pending files, unscanned files (retro scan) and signature-due files,
+        in admin-sized batches. 503 `malware_scan_unavailable` when no scanner is installed,
+        409 `invalid_transition` while the scan is switched off.
+      x-step-up: true
+      x-db-path: storage_meta_pending
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200':
+          description: The scan run.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SecurityRescanResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '503': {$ref: '#/components/responses/ServiceUnavailable'}
   /settings/security-pages-access:
     get:
       tags: [settings]
@@ -61381,6 +61458,7 @@ components:
         - self_approval_forbidden
         - document_rule_pending
         - file_pending_scan
+        - file_unscanned
         - list_not_configured
         - list_parent_mismatch
         - email_not_verified
@@ -73539,6 +73617,58 @@ components:
         updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
         version: { type: integer, description: The ETag value. }
         can_edit: { type: boolean, description: A System Admin only. }
+    SecurityOptions:
+      type: object
+      description: '0.15.1121 + file protection item 1 (2026-12-16). The ClamAV upload scan (ON by default at install, full admin settings) and page policy options (setting `security.options`). A file stored while the scan is off or excluded is `unscanned`, never clean; enabling requests a retro scan; a signature-version change rescans stored objects.'
+      required: [malware_scan, csp_enforce, malware_socket, malware_host, malware_port, malware_timeout_ms, malware_failure_mode, malware_unscanned_download, malware_excluded_extensions, malware_excluded_max_bytes, malware_retro_scan_batch, malware_rescan_on_signature_update, malware_signature_check_minutes, malware_alerts_enabled, malware_unscanned_count, scan_counts, malware_scanner_installed, notices, version, can_edit]
+      properties:
+        malware_scan: { type: boolean, description: 'true (default at install): every upload is scanned with clamd before storage. false: uploads are stored unscanned (never clean) and retro-scanned when re-enabled.' }
+        malware_socket: { type: [string, 'null'], maxLength: 300, description: 'clamd unix socket; null uses host/port.' }
+        malware_host: { type: string, maxLength: 253 }
+        malware_port: { type: integer, minimum: 1, maximum: 65535 }
+        malware_timeout_ms: { type: integer, minimum: 1000, maximum: 900000 }
+        malware_failure_mode: { type: string, enum: [fail_closed, fail_open], description: 'Scanner unreachable: refuse the upload, or store it pending_rescan (quarantined).' }
+        malware_unscanned_download: { type: string, enum: [block, allow], description: 'block (default): an unscanned user upload cannot be downloaded (409 file_unscanned) until the retro scan passes it. allow: it may be downloaded unscanned. Generated content (exports, thumbnails) is unscanned but downloadable either way.' }
+        malware_excluded_extensions: { type: array, items: { type: string }, maxItems: 50, description: 'Sniffed extensions excluded from scanning; stored unscanned, never clean.' }
+        malware_excluded_max_bytes: { type: integer, minimum: 0, description: 'Files larger than this are excluded (0 = none); stored unscanned.' }
+        malware_retro_scan_batch: { type: integer, minimum: 1, maximum: 500 }
+        malware_rescan_on_signature_update: { type: boolean }
+        malware_signature_check_minutes: { type: integer, minimum: 1, maximum: 10080 }
+        malware_alerts_enabled: { type: boolean }
+        malware_unscanned_count: { type: integer, description: 'Stored objects waiting for a (retro) scan: unscanned + pending_rescan.' }
+        scan_counts:
+          type: object
+          description: 'Stored files by scan state, plus the signature database version last seen. Each file is stamped with the signature version it was scanned with; rescan_due counts files a signature update marked due.'
+          required: [clean, unscanned, pending_rescan, infected, rescan_due, signature_version]
+          properties:
+            clean: { type: integer }
+            unscanned: { type: integer }
+            pending_rescan: { type: integer }
+            infected: { type: integer }
+            rescan_due: { type: integer }
+            signature_version: { type: [string, 'null'] }
+        csp_enforce: { type: boolean, description: 'The administrator''s choice. false (default): report-only. true: enforce. It is a record only: the nginx header is set by the installer (CSP_MODE) and this value does not change it.' }
+        malware_scanner_installed: { type: boolean, description: 'clamd is configured on the server. Without it the scan switch has nothing to turn on.' }
+        notices:
+          type: array
+          description: 'What an administrator must be told: `malware_scan_off` while the scan switch is off, `malware_scanner_not_installed` while the scan is on but clamd is not configured, `malware_unscanned_files` while unscanned files wait, `csp_report_only` while the policy enforcement is off.'
+          items: { type: string, enum: [malware_scan_off, malware_scanner_not_installed, malware_unscanned_files, csp_report_only] }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        version: { type: integer, description: The ETag value. }
+        can_edit: { type: boolean, description: A System Admin only. }
+    SecurityRescanResult:
+      type: object
+      description: '0.15.12246. The scan-now run: files released clean, quarantined infected, still waiting, failed, and the signature state it picked up.'
+      required: [done, infected, still_pending, failed, signature_version, signature_changed, marked]
+      properties:
+        done: { type: integer }
+        infected: { type: integer }
+        still_pending: { type: integer }
+        failed: { type: integer }
+        signature_version: { type: [string, 'null'] }
+        signature_changed: { type: boolean }
+        marked: { type: integer, description: 'Files newly marked due because they were not scanned with the current signature version.' }
     EmailInSettingsInput:
       allOf:
         - $ref: '#/components/schemas/WithReason'
@@ -73634,6 +73764,27 @@ components:
               site_id: { type: [string, 'null'], format: uuid }
               region_id: { type: [integer, 'null'] }
         entity_types: { type: array, items: { type: string }, description: The types currently recorded. }
+    SecurityOptionsInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [malware_scan, csp_enforce]
+          properties:
+            malware_scan: { type: boolean }
+            csp_enforce: { type: boolean }
+            malware_socket: { type: [string, 'null'], maxLength: 300, description: 'clamd unix socket; null uses host/port.' }
+            malware_host: { type: string, maxLength: 253 }
+            malware_port: { type: integer, minimum: 1, maximum: 65535 }
+            malware_timeout_ms: { type: integer, minimum: 1000, maximum: 900000 }
+            malware_failure_mode: { type: string, enum: [fail_closed, fail_open], description: 'Scanner unreachable: refuse the upload, or store it pending_rescan (quarantined).' }
+            malware_unscanned_download: { type: string, enum: [block, allow], description: 'block (default): an unscanned user upload cannot be downloaded (409 file_unscanned) until the retro scan passes it. allow: it may be downloaded unscanned. Generated content (exports, thumbnails) is unscanned but downloadable either way.' }
+            malware_excluded_extensions: { type: array, items: { type: string }, maxItems: 50, description: 'Sniffed extensions excluded from scanning; stored unscanned, never clean.' }
+            malware_excluded_max_bytes: { type: integer, minimum: 0, description: 'Files larger than this are excluded (0 = none); stored unscanned.' }
+            malware_retro_scan_batch: { type: integer, minimum: 1, maximum: 500 }
+            malware_rescan_on_signature_update: { type: boolean }
+            malware_signature_check_minutes: { type: integer, minimum: 1, maximum: 10080 }
+            malware_alerts_enabled: { type: boolean }
+            malware_retro_scan_now: { type: boolean, description: 'Request a retro scan of every unscanned/pending object now.' }
     SupportAccessSetting:
       type: object
       description: '0.15.191. The support access setting (`security.support_access`, migration 0291).'

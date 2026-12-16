@@ -28,7 +28,7 @@ server {
   add_header X-Frame-Options DENY always;
   add_header Referrer-Policy same-origin always;
   add_header Strict-Transport-Security "@@HSTS_VALUE@@" always;
-  @@CSP_DIRECTIVE@@
+  include @@NGX_CSP_INC@@;
 
   # S-3: sign-in, token and intake routes get the strict per-address limit (10/minute, burst 20); the API's own progressive
   # sign-in limiter still applies inside. These locations set no add_header, so they inherit the server security headers.
@@ -95,7 +95,7 @@ server {
     add_header X-Frame-Options DENY always;
     add_header Referrer-Policy same-origin always;
     add_header Strict-Transport-Security "@@HSTS_VALUE@@" always;
-    @@CSP_DIRECTIVE@@
+    include @@NGX_CSP_INC@@;
     try_files $uri =404;
   }
   location = /sw.js {
@@ -104,7 +104,7 @@ server {
     add_header X-Frame-Options DENY always;
     add_header Referrer-Policy same-origin always;
     add_header Strict-Transport-Security "@@HSTS_VALUE@@" always;
-    @@CSP_DIRECTIVE@@
+    include @@NGX_CSP_INC@@;
     try_files $uri =404;
   }
   location = /manifest.webmanifest {
@@ -113,7 +113,7 @@ server {
     add_header X-Frame-Options DENY always;
     add_header Referrer-Policy same-origin always;
     add_header Strict-Transport-Security "@@HSTS_VALUE@@" always;
-    @@CSP_DIRECTIVE@@
+    include @@NGX_CSP_INC@@;
     try_files $uri =404;
   }
   location = /mockServiceWorker.js {
@@ -122,7 +122,7 @@ server {
     add_header X-Frame-Options DENY always;
     add_header Referrer-Policy same-origin always;
     add_header Strict-Transport-Security "@@HSTS_VALUE@@" always;
-    @@CSP_DIRECTIVE@@
+    include @@NGX_CSP_INC@@;
     try_files $uri =404;
   }
   location = /index.html {
@@ -131,7 +131,7 @@ server {
     add_header X-Frame-Options DENY always;
     add_header Referrer-Policy same-origin always;
     add_header Strict-Transport-Security "@@HSTS_VALUE@@" always;
-    @@CSP_DIRECTIVE@@
+    include @@NGX_CSP_INC@@;
   }
 @@TILES_LOCATION@@
   location / { try_files $uri /index.html; }

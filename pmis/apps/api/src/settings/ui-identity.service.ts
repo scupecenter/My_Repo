@@ -10,7 +10,7 @@ import { parse } from '../common/zod';
 import { problems } from '../common/problem';
 import { DbService } from '../db/db.service';
 import { uiPrefsSchema, UiPrefs } from './ui-prefs';
-import { sniff } from '../documents/sniff';
+import { guardIdentityImage } from '../documents/file-guard';
 
 /** The UI designs (owner decision 2026-11-19, migration 0130). `current` is today's look and the default. */
 export const UI_BRANDS = ['current', 'sham', 'executive', 'field', 'obsidian', 'sahara', 'primer'] as const;
@@ -146,11 +146,12 @@ export class UiIdentityService {
   /** PUT /settings/identity/logo (0243): upload the workspace logo; an upload always enables it. */
   async putLogo(auth: AuthContext, ifMatch: string | undefined, file: { mimetype: string; buffer: Buffer } | undefined, reason: unknown): Promise<UiAssetDto> {
     if (!file || !file.buffer?.length) throw problems.validation([{ path: '/file', code: 'required', message: 'Choose an image file.' }]);
-    if (file.buffer.length > UI_LOGO_MAX_BYTES) throw problems.validation([{ path: '/file', code: 'file_too_large', message: 'The logo image is too large.' }]);
     // The client-sent MIME type is never trusted: the stored type is decided from the bytes (an SVG with
-    // scripts, including entity-encoded ones, is refused by the same check documents use).
-    const sniffed = sniff(file.buffer);
-    if (!sniffed.ok || !['png', 'jpg', 'svg', 'webp'].includes(sniffed.ext)) throw problems.validation([{ path: '/file', code: 'format_not_allowed', message: 'Choose a PNG, JPEG, SVG or WebP image.' }]);
+    // scripts, including entity-encoded ones, is refused by the same check documents use). The login-page
+    // background passes this very guard (documents/file-guard.ts).
+    const guarded = guardIdentityImage(file.buffer, UI_LOGO_MAX_BYTES, 'logo');
+    if (!guarded.ok) throw problems.validation([{ path: '/file', code: file.buffer.length > UI_LOGO_MAX_BYTES ? 'file_too_large' : 'format_not_allowed', message: guarded.message }]);
+    const sniffed = guarded.value;
     const r = z.string().trim().min(3).max(1000).safeParse(reason);
     if (!r.success) throw problems.validation([{ path: '/reason', code: 'invalid', message: 'A reason of 3+ characters is required.' }]);
     await this.access.requireAdmin('settings', 'edit');

@@ -14,7 +14,7 @@ export type ErrorCode =
   | 'scope_scenario_conflict' | 'override_not_revertible' | 'unknown_module'
   | 'gone' | 'conflict'
   | 'too_many_rows' | 'integrity_too_large' | 'mail_not_configured'
-  | 'self_approval_forbidden' | 'document_rule_pending' | 'file_pending_scan' | 'procurement_pending' | 'permit_missing'
+  | 'self_approval_forbidden' | 'document_rule_pending' | 'file_pending_scan' | 'file_unscanned' | 'procurement_pending' | 'permit_missing'
   | 'list_not_configured' | 'confirmation_mismatch'
   | 'email_not_verified' | 'email_in_disabled' | 'email_in_unauthorized' | 'email_in_sender_blocked' | 'email_in_auth_failed'
   | 'batch_processing' | 'vehicle_already_reserved' | 'upload_processing'
@@ -73,6 +73,7 @@ const TITLES: Record<string, string> = {
   procurement_pending: 'Procurement at this site is not approved yet',
   permit_missing: 'The site has no registered access permit or permit request yet',
   file_pending_scan: 'The file waits for the virus scan',
+  file_unscanned: 'The file has not been scanned for malware yet',
   list_not_configured: 'A critical list has no value yet',
   confirmation_mismatch: 'The typed confirmation does not match',
   vehicle_already_reserved: 'The vehicle is already reserved for overlapping dates',

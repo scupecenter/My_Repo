@@ -6,9 +6,9 @@ import { Readable } from 'node:stream';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ProblemException } from '../src/common/problem';
 import { parseMasterKeys, sha256Hex } from '../src/config/file-crypto';
-import { ClamdScanner, parseReply } from '../src/documents/clamav';
-import { purgeExpiredExports, encryptLegacyObjects, rescanPending, rewrapKeys, verifyStored } from '../src/documents/storage-maintenance';
-import { LocalStorage, ProtectedStorage, type Envelope, type MetaStore, type StorageEvents } from '../src/documents/storage.service';
+import { ClamdScanner, parseReply, parseVersion } from '../src/documents/clamav';
+import { checkSignatureUpdate, purgeExpiredExports, encryptLegacyObjects, rescanPending, retroScan, rewrapKeys, verifyStored } from '../src/documents/storage-maintenance';
+import { LocalStorage, ProtectedStorage, type Envelope, type MalwareScanSettings, type MetaStore, type StorageEvents } from '../src/documents/storage.service';
 import { EICAR, startFakeClamd, type FakeClamd } from './fake-clamd';
 
 /*
@@ -31,13 +31,32 @@ class MemoryMeta implements MetaStore {
   async get(key: string) {
     return this.rows.get(key) ?? null;
   }
-  async setScan(key: string, status: Envelope['scan_status']) {
+  async setScan(key: string, status: Envelope['scan_status'], signatureVersion?: string | null) {
     const r = this.rows.get(key);
-    if (r && r.scan_status !== 'infected') r.scan_status = status;
+    if (r && r.scan_status !== 'infected') {
+      r.scan_status = status;
+      if (status === 'clean' || status === 'infected') { r.rescan_due = false; if (signatureVersion) r.scan_signature_version = signatureVersion; }
+    }
   }
   async pending(limit: number) {
-    return [...this.rows.values()].filter((r) => r.scan_status === 'pending_rescan').map((r) => r.storage_key).slice(0, limit);
+    const rank = (r: Envelope) => (r.scan_status === 'pending_rescan' ? 0 : r.scan_status === 'unscanned' ? 1 : 2);
+    return [...this.rows.values()]
+      .filter((r) => r.scan_status === 'pending_rescan' || r.scan_status === 'unscanned' || (r.rescan_due && r.scan_status === 'clean'))
+      .sort((a, b) => rank(a) - rank(b)).map((r) => r.storage_key).slice(0, limit);
   }
+  async markSignatureRescan(version: string) {
+    let n = 0;
+    for (const r of this.rows.values()) {
+      if ((r.scan_status === 'clean' || r.scan_status === 'unscanned') && !r.rescan_due && r.scan_signature_version !== version) { r.rescan_due = true; n++; }
+    }
+    return n;
+  }
+  sigVersion: string | null = null;
+  retroRequested = false;
+  async signatureVersion() { return this.sigVersion; }
+  async setSignatureVersion(v: string) { this.sigVersion = v; }
+  async retroScanRequested() { return this.retroRequested; }
+  async clearRetroScanRequest() { this.retroRequested = false; }
   async delete(key: string) {
     this.rows.delete(key);
   }
@@ -106,10 +125,20 @@ describe('storage protection', () => {
     clamd.mode = 'normal';
   });
 
-  function store(opts: { scanner?: boolean; failure?: 'fail_closed' | 'fail_open'; socket?: string; active?: string; old?: string } = {}): ProtectedStorage {
+  function store(opts: { scanner?: boolean; failure?: 'fail_closed' | 'fail_open'; socket?: string; active?: string; old?: string; scanSwitch?: () => Promise<boolean | MalwareScanSettings> } = {}): ProtectedStorage {
     const scanner = opts.scanner === false ? null : new ClamdScanner({ socket: opts.socket ?? clamd.socketPath, timeoutMs: 5000 });
-    return new ProtectedStorage(new LocalStorage(dir), meta, keys(opts.active ?? 'k1', opts.old ?? ''), scanner, opts.failure ?? 'fail_closed', ev);
+    // Suites that run without a scanner test encryption, not the unscanned-download gate: they allow
+    // unscanned downloads explicitly. The gate itself is proven with explicit settings below.
+    const scanSwitch = opts.scanSwitch ?? (opts.scanner === false
+      ? async () => settings({ enabled: false, unscannedDownload: 'allow' })
+      : undefined);
+    return new ProtectedStorage(new LocalStorage(dir), meta, keys(opts.active ?? 'k1', opts.old ?? ''), scanner, opts.failure ?? 'fail_closed', ev, scanSwitch);
   }
+  const settings = (over: Partial<MalwareScanSettings> = {}): MalwareScanSettings => ({
+    enabled: true, socket: clamd.socketPath, host: '127.0.0.1', port: 3310, timeoutMs: 5000, onFailure: 'fail_closed',
+    excludedExtensions: [], excludedMaxBytes: 0, retroScanBatch: 200, rescanOnSignatureUpdate: true,
+    signatureCheckMinutes: 60, alertsEnabled: true, unscannedDownload: 'block', ...over,
+  });
 
   async function readAll(s: Readable): Promise<Buffer> {
     const chunks: Buffer[] = [];
@@ -214,7 +243,8 @@ describe('storage protection', () => {
     const s = store({ failure: 'fail_closed', socket: join(sockDir, 'missing.sock') });
     await expect(s.put(KEY, Buffer.from('an upload'))).rejects.toBeInstanceOf(ProblemException);
     await s.putGenerated(KEY, Buffer.from('id,at\r\n1,2026-11-04\r\n'));
-    expect(meta.rows.get(KEY)?.scan_status).toBe('clean');
+    expect(meta.rows.get(KEY)?.scan_status).toBe('unscanned');   // generated content is never stamped clean (item 1)
+    expect(meta.rows.get(KEY)?.generated).toBe(true);            // ...but downloadable: no user file inside (Q195)
     expect((await readAll(await s.get(KEY))).toString()).toBe('id,at\r\n1,2026-11-04\r\n');
   });
 
@@ -269,11 +299,77 @@ describe('storage protection', () => {
     expect(ev.lines.some((l) => l.includes('malware'))).toBe(true);
   });
 
-  it('a clean file passes the scan and is stored', async () => {
+  it('a clean file passes the scan and is stored, stamped with the signature version', async () => {
     const s = store();
     await s.put(KEY, Buffer.from('ordinary PDF-like text'));
     expect(meta.rows.get(KEY)?.scan_status).toBe('clean');
+    expect(meta.rows.get(KEY)?.scan_signature_version).toBe('27000');
+    expect(meta.rows.get(KEY)?.rescan_due).toBe(false);
     expect(meta.alerts).toHaveLength(0);
+  });
+
+  it('item 1: scan off stores unscanned (never clean); enabling retro-scans it; with it on, EICAR is refused', async () => {
+    const body = Buffer.from(`header ${EICAR} trailer`);
+    await store({ scanSwitch: async () => false }).put(KEY, body);
+    expect(meta.rows.get(KEY)?.scan_status).toBe('unscanned');
+    expect(meta.alerts).toHaveLength(0);
+    // unscanned download is blocked by default (409 file_unscanned); an admin may allow it
+    await expect(store({ scanSwitch: async () => settings({ enabled: false }) }).get(KEY)).rejects.toMatchObject({ code: 'file_unscanned' });
+    const allowed = store({ scanSwitch: async () => settings({ enabled: false, unscannedDownload: 'allow' }) });
+    expect((await readAll(await allowed.get(KEY))).equals(body)).toBe(true);
+    // retro scan on enable: the unscanned EICAR is found and quarantined
+    const on = store({ scanSwitch: async () => settings() });
+    const r = await retroScan(meta, on);
+    expect(r).toMatchObject({ done: 0, infected: 1, still_pending: 0 });
+    expect(meta.rows.get(KEY)?.scan_status).toBe('infected');
+    meta.rows.clear();
+    await expect(store({ scanSwitch: async () => true }).put(KEY, body)).rejects.toBeInstanceOf(ProblemException);
+    expect(meta.rows.has(KEY)).toBe(false);
+    // no scanner configured at all: unscanned too, never clean
+    await fs.rm(rawPath(), { force: true });
+    await store({ scanner: false }).put(KEY, Buffer.from('plain'));
+    expect(meta.rows.get(KEY)?.scan_status).toBe('unscanned');
+  });
+
+  it('item 1: admin exclusions (type/size) store unscanned; removing them retro-scans to clean', async () => {
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
+    await store({ scanSwitch: async () => settings({ excludedExtensions: ['png'] }) }).put(KEY, png);
+    expect(meta.rows.get(KEY)?.scan_status).toBe('unscanned');
+    const KEY2 = 'docs/2026/11/0c8f1d3e-1111-4222-8333-888899990000';
+    await store({ scanSwitch: async () => settings({ excludedMaxBytes: 4 }) }).put(KEY2, Buffer.from('larger than four'));
+    expect(meta.rows.get(KEY2)?.scan_status).toBe('unscanned');
+    // while the exclusion stands, a rescan does not scan the excluded object (gap fix)
+    expect(await store({ scanSwitch: async () => settings({ excludedExtensions: ['png'] }) }).rescan(KEY)).toBe('unscanned');
+    expect(meta.rows.get(KEY)?.scan_status).toBe('unscanned');
+    const r = await retroScan(meta, store({ scanSwitch: async () => settings() }));
+    expect(r).toMatchObject({ done: 2, infected: 0, still_pending: 0 });
+    expect(meta.rows.get(KEY)?.scan_status).toBe('clean');
+    expect(meta.rows.get(KEY2)?.scan_status).toBe('clean');
+  });
+
+  it('item 1: a signature-version change rescans every stored object; the same version does not', async () => {
+    const s = store({ scanSwitch: async () => settings() });
+    await s.put(KEY, Buffer.from('ordinary'));
+    expect(meta.rows.get(KEY)?.scan_status).toBe('clean');
+    expect(meta.rows.get(KEY)?.scan_signature_version).toBe('27000');
+    const first = await checkSignatureUpdate(meta, s);          // first sighting: recorded, no rescan
+    expect(first).toMatchObject({ changed: false, rescanned: 0, marked: 0 });
+    expect(meta.sigVersion).toBe('27000');
+    const scansBefore = clamd.scans;
+    expect((await checkSignatureUpdate(meta, s)).changed).toBe(false);
+    expect(clamd.scans).toBe(scansBefore);
+    clamd.version = 'ClamAV 1.4.0/27001/Tue Dec 17 00:00:00 2026';
+    try {
+      const r = await checkSignatureUpdate(meta, s);
+      expect(r).toMatchObject({ changed: true, marked: 1, rescanned: 1, infected: 0 });
+      expect(meta.sigVersion).toBe('27001');
+      expect(clamd.scans).toBeGreaterThan(scansBefore);
+      // the file is re-stamped with the new version and no longer due
+      expect(meta.rows.get(KEY)?.scan_signature_version).toBe('27001');
+      expect(meta.rows.get(KEY)?.rescan_due).toBe(false);
+    } finally {
+      clamd.version = 'ClamAV 1.4.0/27000/Mon Dec 16 00:00:00 2026';
+    }
   });
 
   it('fail_closed: clamd unavailable refuses the upload with 503 and stores nothing', async () => {
@@ -394,6 +490,12 @@ describe('storage protection', () => {
     expect(parseReply('stream: OK')).toEqual({ infected: false });
     expect(parseReply('stream: Eicar-Test-Signature FOUND')).toEqual({ infected: true, signature: 'Eicar-Test-Signature' });
     expect(() => parseReply('INSTREAM size limit exceeded. ERROR')).toThrow();
+  });
+
+  it('parseVersion reads the signature database version and rejects anything else', () => {
+    expect(parseVersion('ClamAV 1.4.0/27000/Mon Dec 16 00:00:00 2026')).toBe('27000');
+    expect(parseVersion('ClamAV 1.4.0')).toBeNull();
+    expect(parseVersion('')).toBeNull();
   });
 
   it('the fake clamd is reached over the protocol (ping and a scan of several chunks)', async () => {

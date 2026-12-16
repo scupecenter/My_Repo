@@ -15,7 +15,7 @@ NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=true
 PrivateTmp=true
-ReadWritePaths=-@@STORAGE_DIR@@ -@@ANCHOR_DIR@@
+ReadWritePaths=-@@STORAGE_DIR@@ -@@ANCHOR_DIR@@ -@@CSP_STATE@@
 
 [Install]
 WantedBy=multi-user.target
