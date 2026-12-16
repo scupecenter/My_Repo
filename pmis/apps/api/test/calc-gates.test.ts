@@ -5,6 +5,7 @@ import { allLocked, approve, newSite, open, q, taskId, taskRow, wd } from './cal
 import { makeUser, startApp, superDb } from './helpers';
 import { actor, makeTask, plainAdmin, setCell } from './wf-helpers';
 import type { Site } from './wf-helpers';
+import { regRow, regPatch } from './legacy-rows';
 
 /**
  * Migration 0017, parts 3 to 5: milestone dates calculated from their tasks (E3), the pre-filled Site RFI (Q38), gate conditions with
@@ -27,12 +28,19 @@ const gate = async (site: Site, code: string): Promise<{ status: string; gate_da
   (await q<{ status: string; gate_date: string | null; base_date: string | null; shifted: boolean; reasons: { kind: string; ref_code: string | null }[] }>(
     db, 'SELECT status, gate_date::text AS gate_date, base_date::text AS base_date, shifted, reasons FROM gate_eval($1, $2)', [site.id, code]))[0]!;
 
-const permit = (site: Site, type: string, o: { status?: string; from?: string | null; to?: string | null; hasExpiry?: boolean | null; naReason?: string | null; naBy?: string | null; stop?: boolean; lifted?: string | null } = {}) =>
-  db.query(
-    `INSERT INTO permit_records (site_id, region_id, permit_type, status, valid_from, valid_to, has_expiry, na_reason, na_approved_by, stop_work, stop_lifted_date)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id`,
-    [site.id, site.region, type, o.status ?? 'Approved', o.from ?? null, o.to ?? null, o.hasExpiry ?? null, o.naReason ?? null, o.naBy ?? null, o.stop ?? false, o.lifted ?? null],
-  );
+/** 3991: a permit is an approved permits_hse register record; has_expiry stays the record's value, else the default of its permit type. */
+const permit = async (site: Site, type: string, o: { status?: string; from?: string | null; to?: string | null; hasExpiry?: boolean | null; naReason?: string | null; naBy?: string | null; stop?: boolean; lifted?: string | null } = {}) => {
+  const r = await regRow(db, 'permits_hse', site.id, site.region, {
+    permit_type: type, status: o.status ?? 'Approved', valid_from: o.from, valid_to: o.to, has_expiry: o.hasExpiry, na_reason: o.naReason, na_approved_by: o.naBy,
+    stop_work: o.stop ?? false, stop_lifted_date: o.lifted });
+  return { rows: [{ id: r.id }] as [{ id: string }] };
+};
+/** The has_expiry the calculation layer sees for a permit record: the record's value, else the default of its type. */
+const hasExpiry = async (id: string): Promise<boolean | null> =>
+  (await q<{ h: boolean | null }>(db, `SELECT coalesce(NULLIF(r.data ->> 'has_expiry', '')::boolean, (SELECT t.has_expiry FROM permit_types t WHERE t.code = r.data ->> 'permit_type')) AS h FROM register_records r WHERE r.id = $1`, [id]))[0]!.h;
+const validOn = async (id: string, on: string): Promise<boolean> =>
+  (await q<{ v: boolean }>(db, `SELECT permit_valid_on(r.data ->> 'status', NULLIF(r.data ->> 'valid_from', '')::date, NULLIF(r.data ->> 'valid_to', '')::date,
+    coalesce(NULLIF(r.data ->> 'has_expiry', '')::boolean, (SELECT t.has_expiry FROM permit_types t WHERE t.code = r.data ->> 'permit_type')), $2::date) AS v FROM register_records r WHERE r.id = $1`, [id, on]))[0]!.v;
 
 /** A site at the gate CW Readiness: PRE-CW done on `gateDay`, the two CW item tasks done on `itemsDay`, CW Completion waiting. */
 async function cwSite(gateDay: string, itemsDay: string): Promise<Site> {
@@ -119,7 +127,7 @@ describe('gate CW Readiness: permits approved and valid on the gate date (D36, Q
     expect((await taskRow(db, site, 'MS3')).state).toBe('open');                 // PTW - CW still missing
     await permit(site, 'PTW - CW', { status: 'N/A', naReason: 'no work at height on this site' });
     expect((await gate(site, 'G3')).status).toBe('blocked');                     // N/A without an approver does not count (D36)
-    await db.query(`UPDATE permit_records SET na_approved_by = 'CW Team Lead' WHERE site_id = $1 AND permit_type = 'PTW - CW'`, [site.id]);
+    await regPatch(db, 'permits_hse', site.id, { na_approved_by: 'CW Team Lead' }, { permit_type: 'PTW - CW' });
     const g = await gate(site, 'G3');
     expect(g).toMatchObject({ status: 'open', gate_date: gateDay });
     const ms3 = await taskRow(db, site, 'MS3');
@@ -180,7 +188,7 @@ describe('gate CW Readiness: permits approved and valid on the gate date (D36, Q
     expect(g.status).toBe('blocked');
     expect(g.reasons.some((r) => r.kind === 'stop_work')).toBe(true);
     const lifted = await wd(db, -3);
-    await db.query(`UPDATE permit_records SET stop_lifted_date = $2 WHERE site_id = $1 AND permit_type = 'PTW - CW'`, [site.id, lifted]);
+    await regPatch(db, 'permits_hse', site.id, { stop_lifted_date: lifted }, { permit_type: 'PTW - CW' });
     expect(await gate(site, 'G3')).toMatchObject({ status: 'open', gate_date: lifted });
   });
 });
@@ -197,27 +205,33 @@ describe('permit expiry (Q63, Q63c)', () => {
     const site = await newSite(db);
     const a = await permit(site, 'City Council Permit', { from: await wd(db, -3) });
     const b = await permit(site, 'Access - TE', { status: 'Applied' });
-    expect((await q<{ has_expiry: boolean }>(db, 'SELECT has_expiry FROM permit_records WHERE id = $1', [a.rows[0].id]))[0]!.has_expiry).toBe(false);
-    expect((await q<{ has_expiry: boolean }>(db, 'SELECT has_expiry FROM permit_records WHERE id = $1', [b.rows[0].id]))[0]!.has_expiry).toBe(true);
+    expect(await hasExpiry(a.rows[0].id)).toBe(false);
+    expect(await hasExpiry(b.rows[0].id)).toBe(true);
   });
 
   it('needs the expiry date once an expiring permit is approved, and a permanent permit has none', async () => {
     const site = await newSite(db);
-    await expect(permit(site, 'Access - CW', { from: await wd(db, -3) })).rejects.toMatchObject({ code: '23514' });                 // Yes, approved, no valid_to
-    await expect(permit(site, 'City Council Permit', { from: await wd(db, -3), to: await wd(db, 9) })).rejects.toMatchObject({ code: '23514' });   // No, with a valid_to
-    await expect(permit(site, 'Access - CW', { from: await wd(db, 3), to: await wd(db, -3) })).rejects.toMatchObject({ code: '23514' });          // valid_to before valid_from
-    await permit(site, 'Access - CW', { status: 'Applied' });                                                                        // not approved yet: the date can wait
+    // 3991: the typed table's CHECK constraints are gone with the table; what the calculation layer does with the same rows is what is asserted
+    const noTo = (await permit(site, 'Access - CW', { from: await wd(db, -3) })).rows[0].id as string;                              // Yes, approved, no valid_to: never valid
+    expect(await validOn(noTo, await wd(db, 0))).toBe(false);
+    const withTo = (await permit(site, 'Access - CW', { from: await wd(db, -3), to: await wd(db, 9) })).rows[0].id as string;
+    expect(await validOn(withTo, await wd(db, 0))).toBe(true);
+    expect(await validOn(withTo, await wd(db, 20))).toBe(false);                                                                     // the expiry date is honoured
+    const permanent = (await permit(site, 'City Council Permit', { from: await wd(db, -3) })).rows[0].id as string;                   // No expiry: valid on any later date
+    expect(await validOn(permanent, await wd(db, 400))).toBe(true);
+    const applied = (await permit(site, 'Access - CW', { status: 'Applied' })).rows[0].id as string;                                // not approved yet: never valid
+    expect(await validOn(applied, await wd(db, 0))).toBe(false);
   });
 
   it('counts a permanent permit as valid on any later date, and an unknown type without an expiry date as not valid (D36)', async () => {
     const site = await newSite(db);
     const from = await wd(db, -9);
     const rid = (await permit(site, 'Access - CW', { from, hasExpiry: false })).rows[0].id as string;          // the record overrides the type: permanent
-    const valid = async (on: string) => (await q<{ v: boolean }>(db, 'SELECT permit_valid_on(p, $2::date) AS v FROM permit_records p WHERE id = $1', [rid, on]))[0]!.v;
+    const valid = (on: string) => validOn(rid, on);
     expect(await valid(await wd(db, 400))).toBe(true);
     expect(await valid(await wd(db, -30))).toBe(false);                                                      // not before it starts
     const unknown = (await permit(site, 'Some Other Type', { from })).rows[0].id as string;                  // no type row, no choice: blank
-    expect((await q<{ v: boolean }>(db, 'SELECT permit_valid_on(p, $2::date) AS v FROM permit_records p WHERE id = $1', [unknown, await wd(db, -1)]))[0]!.v).toBe(false);
+    expect(await validOn(unknown, await wd(db, -1))).toBe(false);
   });
 });
 
