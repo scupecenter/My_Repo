@@ -54,7 +54,7 @@ function readReply(s: Socket, timeoutMs: number): Promise<string> {
   return new Promise((resolve, reject) => {
     const parts: Buffer[] = [];
     const finish = (): void => {
-      const text = Buffer.concat(parts).toString('utf8').replace(/\0+$/, '').trim();
+      const text = (Buffer.concat(parts).toString('utf8').split('\0')[0] ?? '').trim();
       resolve(text);
     };
     s.on('data', (d: Buffer) => {

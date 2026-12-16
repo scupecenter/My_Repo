@@ -1,13 +1,12 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
 import { APP_CONFIG, AppConfig } from '../config/config';
-import { JobRunsService } from '../logs/job-runs.service';
+import { JobRunsService } from '../jobs/job-runs.service';
+import { DbService } from '../db/db.service';
+import { gated } from '../jobs/job-gate';
 import { JOB_TIME_ZONE, nextRunAt } from '../jobs/jobs.service';
 import { jobHour, onJobHoursChange, type JobHourKey } from '../common/job-hours';
 import { checkSignatureUpdate, purgeExpiredExports, rescanPending, retroScan } from './storage-maintenance';
 import { StorageService } from './storage.service';
-
-export const PURGE_HOUR = 3;
-export const RESCAN_HOUR = 4;
 
 /**
  * The nightly storage jobs (owner answer Q134): `storage_purge` deletes the stored objects of zip exports past expires_at (03:00 Africa/Tripoli),
@@ -23,6 +22,7 @@ export class StorageJobsService implements OnApplicationBootstrap, OnModuleDestr
   constructor(
     private readonly storage: StorageService,
     private readonly runs: JobRunsService,
+    private readonly db: DbService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
@@ -32,7 +32,7 @@ export class StorageJobsService implements OnApplicationBootstrap, OnModuleDestr
     this.schedule('malware_rescan', () => this.rescan());
     // Item 1: every minute, a requested retro scan (scan just enabled) runs, and clamd's signature
     // version is checked at the admin-set interval; a change rescans every stored object.
-    const poll = setInterval(() => { void this.pollScan().catch((e: unknown) => this.log.warn(`malware scan poll failed: ${e instanceof Error ? e.message : 'error'}`)); }, 60_000);
+    const poll = setInterval(() => { void gated(this.db, 'malware_rescan', () => this.pollScan()).catch((e: unknown) => this.log.warn(`malware scan poll failed: ${e instanceof Error ? e.message : 'error'}`)); }, 60_000);
     poll.unref();
     this.timers.set('malware_scan_poll', poll as unknown as NodeJS.Timeout);
     this.offHours = onJobHoursChange(() => {          // 2772: an admin changed an hour
@@ -48,12 +48,12 @@ export class StorageJobsService implements OnApplicationBootstrap, OnModuleDestr
     this.timers.clear();
   }
 
-  private schedule(name: JobHourKey, fn: () => Promise<unknown>): void {
+  private schedule(name: Extract<JobHourKey, 'storage_purge' | 'malware_rescan'>, fn: () => Promise<unknown>): void {
     const old = this.timers.get(name);
     if (old) clearTimeout(old);
     const at = nextRunAt(new Date(), JOB_TIME_ZONE, jobHour(name));
     const t = setTimeout(() => {
-      void fn().catch((e: unknown) => this.log.warn(`${name} failed: ${e instanceof Error ? e.message : 'error'}`)).finally(() => {
+      void gated(this.db, name, fn).catch((e: unknown) => this.log.warn(`${name} failed: ${e instanceof Error ? e.message : 'error'}`)).finally(() => {
         if (!this.stopped) this.schedule(name, fn);
       });
     }, Math.max(1000, at.getTime() - Date.now()));

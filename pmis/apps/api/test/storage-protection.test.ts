@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ProblemException } from '../src/common/problem';
-import { parseMasterKeys, sha256Hex } from '../src/documents/file-crypto';
+import { parseMasterKeys, sha256Hex } from '../src/config/file-crypto';
 import { ClamdScanner, parseReply, parseVersion } from '../src/documents/clamav';
 import { checkSignatureUpdate, purgeExpiredExports, encryptLegacyObjects, rescanPending, retroScan, rewrapKeys, verifyStored } from '../src/documents/storage-maintenance';
 import { LocalStorage, ProtectedStorage, type Envelope, type MalwareScanSettings, type MetaStore, type StorageEvents } from '../src/documents/storage.service';

@@ -13,7 +13,7 @@ import { uiPrefsSchema, UiPrefs } from './ui-prefs';
 import { guardIdentityImage } from '../documents/file-guard';
 
 /** The UI designs (owner decision 2026-11-19, migration 0130). `current` is today's look and the default. */
-export const UI_BRANDS = ['current', 'sham', 'executive', 'field', 'obsidian', 'sahara'] as const;
+export const UI_BRANDS = ['current', 'sham', 'executive', 'field', 'obsidian', 'sahara', 'primer'] as const;
 export type UiBrand = (typeof UI_BRANDS)[number];
 
 const putBody = z.object({
@@ -54,7 +54,7 @@ export interface UiPublicIdentityDto {
   login: { version: number; mime: UiAssetDto['mime'] } | null;
   favicon: { version: number; mime: UiAssetDto['mime'] } | null;
 }
-export const UI_PUBLIC_PURPOSES = ['login', 'favicon'] as const;
+const UI_PUBLIC_PURPOSES = ['login', 'favicon'] as const;
 const PUBLIC_LIMIT_PER_IP = 120;
 const PUBLIC_WINDOW_MS = 60_000;
 
@@ -68,7 +68,7 @@ const productNameBody = z.object({
 }).strict();
 
 /** The short name of the installed app: the name itself when it fits 12 characters, else the initials of its words (at most 6), else its first 12 characters. */
-export function manifestShortName(name: string): string {
+function manifestShortName(name: string): string {
   if (name.length <= 12) return name;
   const initials = name.split(/\s+/).filter(Boolean).map((w) => Array.from(w)[0]!.toUpperCase()).join('');
   return initials.length >= 2 && initials.length <= 6 ? initials : name.slice(0, 12).trim();
