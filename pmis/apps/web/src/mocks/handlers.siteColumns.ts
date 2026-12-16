@@ -15,10 +15,10 @@ interface Col {
   sections: string[]; is_protected: boolean; protected_reason: string | null; is_added: boolean; is_active: boolean; version: number; values: { site_code: string; value: string }[];
 }
 export const SITE_FIELD_ID = 'f1000000-0000-4000-8000-000000000001';
-export const SITE_FIELD_USED_ID = 'f1000000-0000-4000-8000-000000000002';
+const SITE_FIELD_USED_ID = 'f1000000-0000-4000-8000-000000000002';
 
 /** The letter of a Master order: 1 = A, 26 = Z, 27 = AA, 187 = GE, 188 = GF. */
-export const letterOf = (n: number): string => { let s = ''; for (let x = n; x > 0; x = Math.floor((x - 1) / 26)) s = String.fromCharCode(65 + ((x - 1) % 26)) + s; return s; };
+const letterOf = (n: number): string => { let s = ''; for (let x = n; x > 0; x = Math.floor((x - 1) / 26)) s = String.fromCharCode(65 + ((x - 1) % 26)) + s; return s; };
 const task = (code: string, key: string, label: string, ro = false) => ({ kind: 'task', note: null, task_code: code, field_key: key, input_label: label, input_read_only: ro });
 const col = (ord: number, top: string, mid: string | null, en: string, o: Partial<Col> = {}): Col => ({
   ord, display_order: ord, group_top: top, group_mid: mid, name_en: en, name_ar: null, value_type: 'text', list_catalogue: null, source: { kind: 'site', note: null }, sections: ['design_acq'],
