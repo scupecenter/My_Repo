@@ -11,7 +11,7 @@
 export const PERF_ITEMS = ['PERF-20261213-08', 'PERF-20261213-09', 'PERF-20261213-10'] as const;
 export const PERF_SETTINGS_KEY = 'perf.ui';
 export const PERF_SCOPES = ['global', 'tenant', 'project', 'role', 'user'] as const;
-export type PerfScope = (typeof PERF_SCOPES)[number];
+type PerfScope = (typeof PERF_SCOPES)[number];
 
 export interface PerfSettings {
   dedupeGet: boolean;
