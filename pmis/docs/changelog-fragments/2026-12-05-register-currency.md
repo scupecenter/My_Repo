@@ -1,0 +1,1 @@
+- Registers (G-C4; migration 4203): the `currency` rule on Invoices and Financial advances is live - the finance hub and controls APIs read it instead of a hardcoded LYD. Seeded default stays LYD; changing it in Settings now takes effect.
