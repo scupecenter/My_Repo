@@ -5,7 +5,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { parseIfMatch } from '../common/etag';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { applyOrgTimeZone } from '../schedules/job-hours';
+import { applyOrgTimeZone } from '../common/job-hours';
 import { orgTimeZonePutSchema } from './org-time-zone.schema';
 
 interface ZoneJson {

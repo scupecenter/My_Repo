@@ -2,7 +2,7 @@ import { execSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { applyOrgTimeZone, isTimeZone, onJobHoursChange, orgTimeZone, ORG_TIME_ZONE_DEFAULT, resetJobHours } from '../src/schedules/job-hours';
+import { applyOrgTimeZone, isTimeZone, onJobHoursChange, orgTimeZone, ORG_TIME_ZONE_DEFAULT, resetJobHours } from '../src/common/job-hours';
 import { orgTimeZonePutSchema } from '../src/org-time-zone/org-time-zone.schema';
 import { exifWallToInstant } from '../src/documents/exif';
 

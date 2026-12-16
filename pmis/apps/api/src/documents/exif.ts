@@ -3,7 +3,7 @@
  * no date (the photo is then accepted and flagged "unknown capture date" for the reviewer, owner-answers-2026-11-04.md "QC photo requirements").
  * The EXIF text has no time zone: it is read as written and returned as that wall-clock time in UTC.
  */
-import { orgTimeZone } from '../schedules/job-hours';
+import { orgTimeZone } from '../common/job-hours';
 function readTiffDate(b: Buffer, t: number): Date | null {
   if (t < 0 || t + 8 > b.length) return null;
   const little = b.toString('latin1', t, t + 2) === 'II';
