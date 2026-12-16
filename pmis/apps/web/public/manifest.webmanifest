@@ -1,6 +1,6 @@
 {
   "name": "Sham EPM",
-  "short_name": "TSDW",
+  "short_name": "Sham EPM",
   "description": "EPM platform combining PMO governance and PMIS project execution for telecom delivery. Field mode: read your tasks, take snag photos and submit the fix, even without a connection.",
   "start_url": "/field",
   "scope": "/",

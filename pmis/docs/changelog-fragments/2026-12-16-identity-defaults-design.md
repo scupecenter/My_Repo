@@ -1,7 +1,7 @@
 # Identity defaults and visible design (2026-12-16)
 
 - The display name setting (Settings > Identity) carries the default
-  `Telecom Site Delivery Workspace`; a name an admin set stays exactly as set.
+  `Sham EPM`; a name an admin set stays exactly as set.
   The tab title and the installed-app manifest read the same setting.
 - The visible UI designs are `current`, `sapphire`, `executive`, `field`,
   `obsidian`, `sahara` and `primer` (Settings > Identity, My profile). A

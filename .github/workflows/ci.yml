@@ -1,4 +1,4 @@
-# Sham PMIS continuous integration.
+# Sham EPM continuous integration.
 # Runs the checks a contributor runs locally (see pmis/infra/README.md to reproduce them).
 #
 # Secrets: none. The PostgreSQL passwords below are CI-only test values for a throwaway
@@ -314,6 +314,11 @@ jobs:
         run: bash pmis/tools/checks/check-mirrors.sh
       - name: Migration reservations (one number one owner, canonical PMO settings)
         run: node pmis/tools/checks/check-migration-reservations.mjs
+      # One code identifier defined once; Sham EPM default display name; sapphire design profile.
+      - name: System identity (one identifier, Sham EPM default, sapphire design)
+        run: |
+          node pmis/tools/checks/check-system-identifier.mjs
+          node --test pmis/tools/checks/check-system-identifier.test.mjs
 
   installer:
     name: Installer scripts (syntax and shellcheck)

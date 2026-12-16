@@ -26,10 +26,10 @@ Python 3 and `openpyxl` only (`pip install openpyxl`). Run it on your own comput
 
    **First run (Q493):** the report lists every mapped Master header the tool could not find, and every mapping row that matches no template column (names only, no data). Send that list to the project team: the mapping files are corrected in a small follow-up, then run again.
 
-   Text dates with day and month both 12 or less (for example 05/06/2025) are read day first and listed as `date_day_first_assumed` (cell, old and new value) so the L2 reviewer can check them. Procurement rows are listed as `needs_delivery_team`: the Procurement team fills Delivery and Team in Sham PMIS before submitting.
+   Text dates with day and month both 12 or less (for example 05/06/2025) are read day first and listed as `date_day_first_assumed` (cell, old and new value) so the L2 reviewer can check them. Procurement rows are listed as `needs_delivery_team`: the Procurement team fills Delivery and Team in Sham EPM before submitting.
 
-   Fix what you can in the Master and run again into a new folder. Values outside lists and text in date or number cells are copied as found: Sham PMIS shows them as refused rows.
-5. **Upload each filled template** on Sham PMIS Templates page (the same file you filled). It becomes one batch for L1, and L2 then approves it row by row or all at once. Load in the order of section 3.2 of the plan.
+   Fix what you can in the Master and run again into a new folder. Values outside lists and text in date or number cells are copied as found: Sham EPM shows them as refused rows.
+5. **Upload each filled template** on Sham EPM Templates page (the same file you filled). It becomes one batch for L1, and L2 then approves it row by row or all at once. Load in the order of section 3.2 of the plan.
 
 ## What the tool changes, and what it does not
 
@@ -47,9 +47,9 @@ A row is skipped when it has no Site ID, when the Site ID is not on the Master s
 
 ## Mapping files
 
-The mapping files live in `apps/api/src/master-import/register-maps/` (one source of truth, CHANGELOG 135): Sham PMIS reads the same files when "Master import and comparison" loads the register sheets of the historical Master (`historical_load.registers`, migration 0093). This tool uses that folder by default (`--maps` overrides it).
+The mapping files live in `apps/api/src/master-import/register-maps/` (one source of truth, CHANGELOG 135): Sham EPM reads the same files when "Master import and comparison" loads the register sheets of the historical Master (`historical_load.registers`, migration 0093). This tool uses that folder by default (`--maps` overrides it).
 
-`register-maps/index.csv` names the Master sheet, header row, first data row and key of each register. `register-maps/<register>.csv` has one row per template column: `template_header` (as Sham PMIS issues it), `master_header` (the header in the Master; `a|b` gives alternatives for renamed columns), `master_column` (the letter, documentation only), `transform` (`site_id`, `record_type_po_pr`, `open_ended_no`, or `const:<value>` for a fixed value such as the As-Built record type `te_part`), `personal`. A template column with an empty `master_header` has no source in the owner's file and stays blank. If Sham PMIS re-issues a template with new headers, edit the matching row; the report lists every mapping row that matches nothing.
+`register-maps/index.csv` names the Master sheet, header row, first data row and key of each register. `register-maps/<register>.csv` has one row per template column: `template_header` (as Sham EPM issues it), `master_header` (the header in the Master; `a|b` gives alternatives for renamed columns), `master_column` (the letter, documentation only), `transform` (`site_id`, `record_type_po_pr`, `open_ended_no`, or `const:<value>` for a fixed value such as the As-Built record type `te_part`), `personal`. A template column with an empty `master_header` has no source in the owner's file and stays blank. If Sham EPM re-issues a template with new headers, edit the matching row; the report lists every mapping row that matches nothing.
 
 ## Tests
 

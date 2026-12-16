@@ -1,4 +1,4 @@
-workspace "Telecom PMO over PMIS" "C4 model extracted statically from main 275133388a55c54944156fc66691a3a390e511a3 merged into the quality-tools carrier (2026-12-16); approved for continuous checking. Known problems C4-20261215-01..22 are tracked in the Master; this model describes the actual structure, not the target. Inventory re-measured 2026-12-16 on #4025 (Excel engine module, Client Setup migration/import and checklist, footer identifier single source with migration 12309, identity defaults, and installation names derived from the SYSTEM_IDENTIFIER registry) unioned with main 42d3f5063e76 (#3030): 8091 files." {
+workspace "Telecom PMO over PMIS" "Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. C4 model extracted statically from main 275133388a55c54944156fc66691a3a390e511a3 merged into the quality-tools carrier (2026-12-16); approved for continuous checking. Known problems C4-20261215-01..22 are tracked in the Master; this model describes the actual structure, not the target. Inventory re-measured 2026-12-16 on #4025 (Excel engine module, Client Setup migration/import and checklist, footer identifier single source with migration 12309, identity defaults, and installation names derived from the SYSTEM_IDENTIFIER registry) unioned with main 42d3f5063e76 (#3030): 8093 files." {
 
     model {
         admin = person "System Administrator" "Configures settings, permissions, PMO type; activates features"
@@ -15,7 +15,7 @@ workspace "Telecom PMO over PMIS" "C4 model extracted statically from main 27513
         maps = softwareSystem "Map Tiles" "infra/templates/nginx-tiles.location.tpl, install-map-tiles.sh" "External"
         weather = softwareSystem "Weather Service" "apps/api/src/weather" "External"
 
-        product = softwareSystem "Telecom PMO over PMIS" "One product: PMO governance over PMIS project/site execution; settings-driven; no mandatory programme layer" {
+        product = softwareSystem "Telecom PMO over PMIS" "One Enterprise Project Management (EPM) product: PMO governance over PMIS project/site execution; settings-driven; no mandatory programme layer" {
             web = container "Web App" "858 page files, 193 API client files, EN/AR RTL; Capacitor shell for Android/iOS" "React, TypeScript, Vite, Capacitor" {
                 webPages = component "Pages" "src/pages (858 files)" "React"
                 webApi = component "API Clients" "src/api (193 files) + generated schema.d.ts from OpenAPI" "TypeScript"

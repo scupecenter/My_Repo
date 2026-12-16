@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { readEnvWithFallback } from '../src/common/env-fallback';
 import { UI_BRANDS, normalizeUiBrand, uiBrandInput } from '../src/settings/ui-identity.service';
 import {
+  DEFAULT_DISPLAY_NAME,
+  EPM_EXPANSION,
   SYSTEM_COOKIE_PREFIX,
   SYSTEM_ENV_PREFIX,
   SYSTEM_HEADER_PREFIX,
@@ -27,6 +29,8 @@ describe('identifier family upgrade compatibility', () => {
     expect(SYSTEM_HEADER_PREFIX).toBe('x-sham-');
     expect(SYSTEM_STORAGE_PREFIX).toBe('sham.');
     expect(SYSTEM_COOKIE_PREFIX).toBe('sham_');
+    expect(DEFAULT_DISPLAY_NAME).toBe('Sham EPM');
+    expect(EPM_EXPANSION).toBe('Enterprise Project Management (EPM)');
     expect(read('packages/contracts/src/shared/system-identifier.ts'))
       .toBe(read('apps/api/src/settings/system-identifier.ts'));
   });
@@ -67,7 +71,7 @@ describe('identifier family upgrade compatibility', () => {
     const product = read('db/sql/9730_product_name_default.sql');
     expect(read('apps/api/prisma/migrations/9730_product_name_default/migration.sql')).toBe(product);
     expect(product).toContain("value ->> 'name' = 'Sham PMIS'");
-    expect(product).toContain("d constant text := 'Telecom Site Delivery Workspace'");
+    expect(product).toContain("d constant text := 'Sham EPM'");
     const brand = read('db/sql/9731_ui_brand_sapphire.sql');
     expect(read('apps/api/prisma/migrations/9731_ui_brand_sapphire/migration.sql')).toBe(brand);
     expect(brand).toContain("SET ui_brand = 'sapphire'");

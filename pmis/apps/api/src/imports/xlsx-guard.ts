@@ -138,7 +138,7 @@ export function guardXlsx(fileName: string, buf: Buffer, limits: GuardLimits = {
   const cfg = { ...excelSecuritySettings(), ...limits };
   const lower = fileName.toLowerCase();
   if (lower.endsWith('.xlsm') || lower.endsWith('.xlsb') || lower.endsWith('.xls') || lower.endsWith('.xltm')) {
-    return { ok: false, reason: 'macros_not_allowed', detail: 'Only plain .xlsx workbooks made from Sham PMIS template are accepted (no macros, no .xls, .xlsb or .xlsm).' };
+    return { ok: false, reason: 'macros_not_allowed', detail: 'Only plain .xlsx workbooks made from Sham EPM template are accepted (no macros, no .xls, .xlsb or .xlsm).' };
   }
   if (!lower.endsWith('.xlsx')) return { ok: false, reason: 'not_xlsx', detail: 'The file must be an .xlsx workbook.' };
   if (buf.length > cfg.max_file_bytes) {

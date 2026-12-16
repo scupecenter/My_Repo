@@ -301,4 +301,4 @@ export function checkAttachment(
   return errors;
 }
 
-export { SYSTEM_IDENTIFIER, type SystemIdentifier } from './shared/system-identifier';
+export { DEFAULT_DISPLAY_NAME, EPM_EXPANSION, SYSTEM_COOKIE_PREFIX, SYSTEM_ENV_PREFIX, SYSTEM_HEADER_PREFIX, SYSTEM_IDENTIFIER, SYSTEM_IDENTIFIER_LOWER, SYSTEM_STORAGE_PREFIX, type SystemIdentifier } from './shared/system-identifier';

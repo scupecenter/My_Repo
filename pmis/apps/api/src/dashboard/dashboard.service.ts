@@ -532,7 +532,7 @@ function fillSheet(ws: ExcelWorksheet, rows: Cell[][], widths: number[]): void {
  */
 export async function exportWorkbook(d: Json, streams: { name: string; data: Json }[], filters: Query): Promise<Buffer> {
   const wb = createExcelWorkbook('dashboard-export');
-  wb.creator = 'Sham PMIS';
+  wb.creator = 'Sham EPM';
   wb.created = new Date();
   fillSheet(wb.addWorksheet('Project Overview'), exportRows(d), [24, 44, 24, 16]);
   for (const s of streams) fillSheet(wb.addWorksheet(s.name), exportRows(s.data), [24, 44, 24, 16]);

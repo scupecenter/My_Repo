@@ -155,7 +155,7 @@ export class StructureProposalsService {
   async differences(id: string): Promise<{ buffer: Buffer; fileName: string }> {
     const p = (await this.get(id)) as unknown as { register_key: string; items: Parameters<typeof writeDifferences>[1] };
     const wb = createExcelWorkbook('structure-proposals');
-    wb.creator = 'Sham PMIS';
+    wb.creator = 'Sham EPM';
     writeDifferences(wb, p.items);
     const buffer = await writeExcelWorkbookBuffer('structure-proposals', wb);
     await auditExcelSurface(this.dbDoor, 'structure-proposals', 'produced', { register_key: p.register_key }, buffer);

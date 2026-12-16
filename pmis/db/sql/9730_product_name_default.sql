@@ -1,5 +1,5 @@
 -- 9730: the identity setting ui.product_name carries the display-name default
--- 'Telecom Site Delivery Workspace' as its value and as the default of the read
+-- 'Sham EPM' as its value and as the default of the read
 -- door ui_product_name_public(). The display name is an editable setting
 -- (Settings > Identity); it is independent of the internal code identifier and
 -- of the visible UI design, and an admin may set any name through
@@ -22,7 +22,7 @@ DROP TRIGGER IF EXISTS b_settings_ui_product_name ON settings;
 DROP TRIGGER IF EXISTS b_settings_ui_product_name_update ON settings;
 DROP TRIGGER IF EXISTS b_settings_ui_product_name_delete ON settings;
 
-UPDATE settings SET value = '{"name": "Telecom Site Delivery Workspace"}'::jsonb, updated_at = now()
+UPDATE settings SET value = '{"name": "Sham EPM"}'::jsonb, updated_at = now()
  WHERE key = 'ui.product_name' AND value ->> 'name' = 'Sham PMIS';
 
 CREATE TRIGGER b_settings_ui_product_name BEFORE INSERT ON settings FOR EACH ROW
@@ -34,7 +34,7 @@ CREATE TRIGGER b_settings_ui_product_name_delete BEFORE DELETE ON settings FOR E
 
 CREATE OR REPLACE FUNCTION ui_product_name_public() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE v jsonb; n text; d constant text := 'Telecom Site Delivery Workspace';
+DECLARE v jsonb; n text; d constant text := 'Sham EPM';
 BEGIN
   SELECT value INTO v FROM public.settings WHERE key = 'ui.product_name';
   n := btrim(coalesce(v ->> 'name', ''));
@@ -46,12 +46,12 @@ DO $$
 BEGIN
   IF to_regclass('public.settings_registry') IS NOT NULL THEN
     UPDATE public.settings_registry
-    SET default_value = '{"name": "Telecom Site Delivery Workspace"}'::jsonb, updated_at = now()
+    SET default_value = '{"name": "Sham EPM"}'::jsonb, updated_at = now()
     WHERE key = 'ui.product_name' AND default_value ->> 'name' = 'Sham PMIS';
   END IF;
 END $$;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('ui_identity_applied', 'workflow', NULL,
-        jsonb_build_object('migration', 9730, 'setting', 'ui.product_name', 'default', 'Telecom Site Delivery Workspace', 'read', 'ui_product_name_public', 'write', 'admin_set_ui_product_name', 'audit', jsonb_build_array('ui_product_name_update')),
+        jsonb_build_object('migration', 9730, 'setting', 'ui.product_name', 'default', 'Sham EPM', 'read', 'ui_product_name_public', 'write', 'admin_set_ui_product_name', 'audit', jsonb_build_array('ui_product_name_update')),
         'Identity setting ui.product_name: display-name default applied (migration 9730). A custom value an admin set is kept.');
