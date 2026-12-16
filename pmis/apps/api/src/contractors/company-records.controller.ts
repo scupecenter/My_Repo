@@ -69,8 +69,8 @@ export class CompanyRecordsController {
   @Post('companies/:id/documents')
   @HttpCode(201)
   @UseInterceptors(upload())
-  async addDocument(@Param('id') id: string, @Body() body: unknown, @UploadedFile() file: Uploaded, @Res({ passthrough: true }) res: Response) {
-    const r = await this.svc.saveDocument(id, null, undefined, body, file);
+  async addDocument(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown, @UploadedFile() file: Uploaded, @Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.saveDocument(auth, id, null, undefined, body, file);
     res.setHeader('ETag', etagHeader(Number(r.version)));
     return r;
   }
@@ -78,10 +78,10 @@ export class CompanyRecordsController {
   @Patch('companies/:id/documents/:doc_id')
   @UseInterceptors(upload())
   async saveDocument(
-    @Param('id') id: string, @Param('doc_id') did: string, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @UploadedFile() file: Uploaded,
+    @Auth() auth: AuthContext, @Param('id') id: string, @Param('doc_id') did: string, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @UploadedFile() file: Uploaded,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const r = await this.svc.saveDocument(id, did, ifMatch, body, file);
+    const r = await this.svc.saveDocument(auth, id, did, ifMatch, body, file);
     res.setHeader('ETag', etagHeader(Number(r.version)));
     return r;
   }

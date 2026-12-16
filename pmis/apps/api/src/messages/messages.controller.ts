@@ -10,7 +10,9 @@ import { ExportAction } from '../security/export-lock';
 import { CHAT_MAX_FILE_BYTES, MessageAttachmentDto, MessageContactsDto, MessageThreadDto, MessageThreadSummaryDto, MessagesService } from './messages.service';
 import type { Query as QueryParams } from '../common/query';
 
-const attachmentUpload = () => FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: 100 * 1024 * 1024 + 1024, files: 1, fields: 2, parts: 4 } });
+// File protection item 4 (12245): both Connect attachment paths receive under the one chat ceiling;
+// the old 100 MB parser ceiling of POST /messages/uploads is gone.
+const attachmentUpload = () => FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: CHAT_MAX_FILE_BYTES, files: 1, fields: 2, parts: 4 } });
 const chatUpload = () => FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: CHAT_MAX_FILE_BYTES, files: 1, fields: 10, parts: 12 } });
 type Uploaded = { buffer: Buffer; originalname: string } | undefined;
 

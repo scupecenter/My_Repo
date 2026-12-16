@@ -1,0 +1,1 @@
+- Connect attachments now follow one policy on both upload paths (the Settings > Messaging size, type list and count under the 25 MB ceiling; the old 100 MB receive ceiling is gone), company documents have their own settings type list with a 50 MB in-memory ceiling, and every upload surface has a settings rate limit and daily quota per person (migration 12245).

@@ -13,6 +13,7 @@ import { mapDbError } from '../common/db-errors';
 import { matchRanges } from '../search/search-text';
 import { parseIfMatch } from '../common/etag';
 import { sniffVoice } from './voice';
+import { checkUploadSurface } from '../common/upload-surface-limits';
 import { DbService } from '../db/db.service';
 import { AccessService } from '../access/access.service';
 import { APP_CONFIG, AppConfig } from '../config/config';
@@ -531,6 +532,7 @@ export class MessagesService {
 
   async start(auth: AuthContext, raw: unknown): Promise<MessageThreadDto> {
     const b = parse(startSchema, raw);
+    await this.checkAttachmentCount(b.attachment_ids);
     const mentions = await resolveMentions(this.db.tx, b.body, b.mention_user_ids);
     // msg_start refuses with insufficient_privilege (403 action_forbidden) when the person is not one of my contacts.
     try {
@@ -545,6 +547,7 @@ export class MessagesService {
 
   async reply(auth: AuthContext, id: string, raw: unknown): Promise<MessageThreadDto> {
     const b = parse(replySchema, raw);
+    await this.checkAttachmentCount(b.attachment_ids);
     if (!(await this.thread(auth, id))) throw problems.notFound();
     const mentions = await resolveMentions(this.db.tx, b.body, b.mention_user_ids);
     try {
@@ -562,6 +565,7 @@ export class MessagesService {
   /** M2 (2110): start a channel. Doors enforce the module switch, the member cap and membership rules. */
   async startChannel(auth: AuthContext, raw: unknown): Promise<MessageThreadDto> {
     const b = parse(channelStartSchema, raw);
+    await this.checkAttachmentCount(b.attachment_ids);
     try {
       const rows = await this.db.tx.$queryRaw<{ id: string }[]>(
         Prisma.sql`SELECT msg_start_channel(${b.member_ids}::uuid[], ${b.subject}::text, ${b.body}::text, ${b.attachment_ids ?? null}::uuid[], ${b.links ? JSON.stringify(b.links) : null}::jsonb, ${b.external === true}::boolean)::text AS id`);
@@ -660,12 +664,60 @@ export class MessagesService {
     return rows[0]!.r;
   }
 
+
+  /**
+   * File protection item 4 (12245): the ONE attachment policy of Connect. Both upload paths
+   * (POST /messages/uploads and POST /messages/threads/:id/attachments, plus the staged
+   * POST /messages/attachments) read the same Settings > Messaging size and type list, under the
+   * same 25 MB ceiling, and spend the same per-surface rate/quota allowance. Before this, the
+   * older path received up to 100 MB in memory and only met the settings inside the database,
+   * after the bytes were already stored.
+   */
+  private async attachmentPolicy(): Promise<{ maxMb: number; types: string[] | null; maxCount: number }> {
+    const fx = (await this.db.tx.$queryRaw<{ f: { enabled?: boolean; max_attachment_size_mb?: number; allowed_attachment_types?: string[]; max_attachments_per_message?: number } }[]>`SELECT messaging_features() AS f`)[0]?.f ?? {};
+    if (fx.enabled !== true) return { maxMb: 25, types: null, maxCount: MAX_ATTACHMENTS };
+    return {
+      maxMb: typeof fx.max_attachment_size_mb === 'number' ? Math.min(25, fx.max_attachment_size_mb) : 25,
+      types: Array.isArray(fx.allowed_attachment_types) ? fx.allowed_attachment_types : null,
+      maxCount: typeof fx.max_attachments_per_message === 'number'
+        ? Math.max(1, Math.min(MAX_ATTACHMENTS, Math.floor(fx.max_attachments_per_message)))
+        : MAX_ATTACHMENTS,
+    };
+  }
+
+  /** The settings size, type list and per-surface rate/quota, checked before any byte is stored. */
+  private async checkAttachmentUpload(auth: AuthContext, file: { buffer: Buffer }, ext: string, voice: boolean): Promise<void> {
+    const policy = await this.attachmentPolicy();
+    if (file.buffer.length > Math.min(CHAT_MAX_FILE_BYTES, policy.maxMb * 1048576)) {
+      throw new ProblemException(413, 'file_too_large', { detail: `A chat file may be ${policy.maxMb} MB at most.`, extra: { max_size_mb: policy.maxMb } });
+    }
+    // A voice note's extension must be on the same list (that is what turns the microphone on).
+    if (!voice && policy.types !== null && !policy.types.includes(ext)) {
+      throw new ProblemException(422, 'file_rejected', { detail: 'Files of this type are not allowed in messages.', extra: { reason: 'type_not_allowed' }, errors: [{ path: '/file', code: 'type_not_allowed', message: 'Files of this type are not allowed in messages.' }] });
+    }
+    checkUploadSurface(auth.user.id, 'connect-attachments', file.buffer.length);
+  }
+
+  /** The settings count of attachments on one message, whichever upload path staged the files. */
+  private async checkAttachmentCount(ids: string[] | undefined): Promise<void> {
+    if (!ids || ids.length === 0) return;
+    const policy = await this.attachmentPolicy();
+    if (ids.length > policy.maxCount) {
+      throw new ProblemException(422, 'file_rejected', {
+        detail: `A message may carry ${policy.maxCount} attachments at most (Settings > Messaging).`,
+        extra: { reason: 'too_many_attachments', max_attachments: policy.maxCount },
+        errors: [{ path: '/attachment_ids', code: 'too_many_attachments', message: `A message may carry ${policy.maxCount} attachments at most.` }],
+      });
+    }
+  }
+
   /** POST /messages/uploads: one file for a later message (scan pipeline of the encrypted store). */
   async upload(auth: AuthContext, file: { buffer: Buffer; originalname: string } | undefined): Promise<MessageAttachmentDto> {
     if (!file) throw problems.validation([{ path: '/file', code: 'required', message: 'Send the file as the multipart field "file".' }]);
     const voice = sniffVoice(file.buffer);
     const sn = voice ? { ok: true as const, ext: voice.ext, mime: voice.mime } : sniff(file.buffer, file.originalname);
     if (!sn.ok) throw new ProblemException(422, 'file_rejected', { detail: sn.detail, extra: { reason: sn.reason } });
+    await this.checkAttachmentUpload(auth, file, sn.ext, false);
     const sha256 = createHash('sha256').update(file.buffer).digest('hex');
     const key = newObjectKey('docs');
     // P-L11: the caller's own unsent uploads older than a day go first, bytes included, so the pending quota frees up
@@ -1359,6 +1411,7 @@ export class MessagesService {
   /** Start (or open) the thread of a channel flow message and optionally land the first reply (8071). */
   async startChannelThread(auth: AuthContext, rootId: string, raw: unknown): Promise<MessageThreadDto> {
     const b = parse(channelThreadStartSchema, raw);
+    await this.checkAttachmentCount(b.attachment_ids);
     const mentions = await resolveMentions(this.db.tx, b.body ?? '', b.mention_user_ids);
     if (!(await this.threadIdOfMessage(rootId))) throw problems.notFound();
     try {
@@ -1502,18 +1555,10 @@ export class MessagesService {
   async uploadAttachment(auth: AuthContext, threadId: string | null, file: { buffer: Buffer; originalname: string } | undefined): Promise<MessageAttachmentDto> {
     if (threadId !== null && !(await this.thread(auth, threadId))) throw problems.notFound();
     if (!file) throw problems.validation([{ path: '/file', code: 'required', message: 'Send the file as the multipart field "file".' }]);
-    // Settings > Messaging (messaging.features): once the switch is on, the size and the type list of the settings apply here as they do
-    // for POST /messages/uploads; the 25 MB of a chat file stays the ceiling, and while the switch is off the default (25 MB, sniff) stands.
-    const fx = (await this.db.tx.$queryRaw<{ f: { enabled?: boolean; max_attachment_size_mb?: number; allowed_attachment_types?: string[] } }[]>`SELECT messaging_features() AS f`)[0]?.f ?? {};
-    const maxMb = fx.enabled === true && typeof fx.max_attachment_size_mb === 'number' ? Math.min(25, fx.max_attachment_size_mb) : 25;
-    if (file.buffer.length > Math.min(CHAT_MAX_FILE_BYTES, maxMb * 1048576)) {
-      throw new ProblemException(413, 'file_too_large', { detail: `A chat file may be ${maxMb} MB at most.`, extra: { max_size_mb: maxMb } });
-    }
+    // The one Connect attachment policy (12245), shared with POST /messages/uploads.
     const sn = sniff(file.buffer, file.originalname);
     if (!sn.ok) throw new ProblemException(422, 'file_rejected', { detail: sn.detail, extra: { reason: sn.reason }, errors: [{ path: '/file', code: sn.reason, message: sn.detail }] });
-    if (fx.enabled === true && Array.isArray(fx.allowed_attachment_types) && !fx.allowed_attachment_types.includes(sn.ext)) {
-      throw new ProblemException(422, 'file_rejected', { detail: 'Files of this type are not allowed in messages.', extra: { reason: 'type_not_allowed' }, errors: [{ path: '/file', code: 'type_not_allowed', message: 'Files of this type are not allowed in messages.' }] });
-    }
+    await this.checkAttachmentUpload(auth, file, sn.ext, false);
     const sha256 = createHash('sha256').update(file.buffer).digest('hex');
     const key = newObjectKey('chat');
     await this.storage.store.put(key, file.buffer);
