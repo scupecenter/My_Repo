@@ -323,6 +323,18 @@ jobs:
           npx vitest run --coverage --coverage.provider=v8 --coverage.reporter=lcov --coverage.reportsDirectory=coverage
           test -s coverage/lcov.info
 
+      # The test suites installed both dependency trees; scanning with
+      # node_modules present blew the JS/TS bridge heap (run 49776627160:
+      # bridge unresponsive/OOM at the default 4288 MB). The pre-lcov
+      # measurement scanned without node_modules, so remove them again
+      # after the lcov files exist; coverage paths stay in place.
+      - name: Remove installed dependency trees before scanning
+        run: |
+          test -s pmis/apps/api/coverage/lcov.info
+          test -s pmis/apps/web/coverage/lcov.info
+          wc -l pmis/apps/api/coverage/lcov.info pmis/apps/web/coverage/lcov.info
+          rm -rf pmis/apps/api/node_modules pmis/apps/web/node_modules
+
       - name: Scan with SonarScanner
         run: |
           docker run --rm --network host \
@@ -393,12 +405,18 @@ jobs:
       - name: SonarQube ratchet gate
         run: node pmis/tools/quality/check-ratchet.mjs --sonar sonar-reports
 
-      - name: Upload the SonarQube reports
+      # Measures (with the coverage value), the full issue export, and the
+      # lcov files the coverage was measured from, so coverage > 0 is
+      # provable from the artifact alone.
+      - name: Upload the SonarQube reports and lcov coverage
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7, pinned by commit (S-5)
         with:
           name: sonarqube-reports
-          path: sonar-reports/
+          path: |
+            sonar-reports/
+            pmis/apps/api/coverage/lcov.info
+            pmis/apps/web/coverage/lcov.info
           if-no-files-found: warn
           retention-days: 30
 

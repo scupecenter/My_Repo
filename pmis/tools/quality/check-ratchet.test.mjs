@@ -1,15 +1,18 @@
 // Real tests for the shrink-only ratchet gate: each mode is run as a child
 // process against fixture reports in a temp directory, asserting exit codes
-// for at-baseline (pass), above-baseline (fail) and missing-report (fail).
+// for at-baseline (pass), above-baseline (fail), missing-report (fail), and
+// the fail-closed measurement checks (uncounted Knip issue types, empty or
+// exception-carrying OWASP scans, SonarQube without measured coverage).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, cpSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, cpSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
+const baseline = JSON.parse(readFileSync(join(here, 'ratchet-baseline.json'), 'utf8'));
 
 function fixtureDir() {
   const dir = mkdtempSync(join(tmpdir(), 'ratchet-'));
@@ -27,43 +30,77 @@ function run(dir, args = []) {
   }
 }
 
-function writeQualityReports(dir, { knipExports = 18, clones = 10 } = {}) {
+// One Knip issue entry carrying every baselined issue type at its baseline
+// count, exactly as the real JSON reporter emits every key per entry.
+function writeQualityReports(dir, { knipOverrides = {}, extraKnipKeys = {}, suppressed = [] } = {}) {
   const reports = join(dir, 'quality-reports');
   mkdirSync(join(reports, 'jscpd'), { recursive: true });
-  const issue = { file: 'pmis/apps/api/src/x.ts', files: [], dependencies: [], unlisted: [], unresolved: [],
-    exports: Array.from({ length: knipExports }, (_, i) => ({ name: `e${i}` })),
-    types: Array.from({ length: 18 }, (_, i) => ({ name: `t${i}` })),
-    duplicates: Array.from({ length: 4 }, (_, i) => ({ name: `d${i}` })) };
-  writeFileSync(join(reports, 'knip.json'), JSON.stringify({ issues: [issue] }));
+  const issue = { file: 'pmis/apps/api/src/x.ts' };
+  for (const [key, count] of Object.entries(baseline.knip)) {
+    if (key === 'suppressed') continue;
+    const n = knipOverrides[key] ?? count;
+    issue[key] = Array.from({ length: n }, (_, i) => ({ name: `${key}-${i}` }));
+  }
+  Object.assign(issue, extraKnipKeys);
+  writeFileSync(join(reports, 'knip.json'), JSON.stringify({ issues: [issue], suppressed }));
   writeFileSync(join(reports, 'jscpd', 'jscpd-report.json'), JSON.stringify({
-    duplicates: Array.from({ length: clones }, () => ({})),
-    statistics: { total: { duplicatedLines: 159, percentage: 0.0589 } },
+    duplicates: Array.from({ length: baseline.jscpd.clones }, () => ({})),
+    statistics: { total: { duplicatedLines: baseline.jscpd.duplicatedLines, percentage: baseline.jscpd.duplicatedPercentage } },
   }));
   writeFileSync(join(reports, 'spectral.json'), '[]');
 }
 
-test('at-baseline Knip/jscpd/Spectral reports pass', () => {
+test('at-baseline Knip (every issue type)/jscpd/Spectral reports pass', () => {
   const dir = fixtureDir();
   writeQualityReports(dir);
   const { code, out } = run(dir);
   assert.equal(code, 0, out);
+  assert.match(out, /knip\.devDependencies: 1 <= baseline 1/);
   assert.match(out, /Ratchet gate passed/);
 });
 
 test('one new Knip export above baseline fails', () => {
   const dir = fixtureDir();
-  writeQualityReports(dir, { knipExports: 19 });
+  writeQualityReports(dir, { knipOverrides: { exports: baseline.knip.exports + 1 } });
   const { code, out } = run(dir);
   assert.equal(code, 1, out);
-  assert.match(out, /knip\.exports: measured=19 baseline=18/);
+  assert.match(out, new RegExp(`knip\\.exports: measured=${baseline.knip.exports + 1} baseline=${baseline.knip.exports}`));
+});
+
+test('one new unused devDependency above baseline fails (previously uncounted)', () => {
+  const dir = fixtureDir();
+  writeQualityReports(dir, { knipOverrides: { devDependencies: baseline.knip.devDependencies + 1 } });
+  const { code, out } = run(dir);
+  assert.equal(code, 1, out);
+  assert.match(out, /knip\.devDependencies: measured=2 baseline=1/);
+});
+
+test('a Knip issue type with no baseline entry fails instead of passing uncounted', () => {
+  const dir = fixtureDir();
+  writeQualityReports(dir, { extraKnipKeys: { classMembers: [{ name: 'm' }] } });
+  const { code, out } = run(dir);
+  assert.equal(code, 1, out);
+  assert.match(out, /knip\.classMembers: issue type present in the report but missing from ratchet-baseline\.json/);
+});
+
+test('a suppressed Knip issue above the zero baseline fails', () => {
+  const dir = fixtureDir();
+  writeQualityReports(dir, { suppressed: [{ file: 'x.ts' }] });
+  const { code, out } = run(dir);
+  assert.equal(code, 1, out);
+  assert.match(out, /knip\.suppressed: measured=1 baseline=0/);
 });
 
 test('one new jscpd clone above baseline fails', () => {
   const dir = fixtureDir();
-  writeQualityReports(dir, { clones: 11 });
+  writeQualityReports(dir);
+  const reports = join(dir, 'quality-reports', 'jscpd', 'jscpd-report.json');
+  const jscpd = JSON.parse(readFileSync(reports, 'utf8'));
+  jscpd.duplicates.push({});
+  writeFileSync(reports, JSON.stringify(jscpd));
   const { code, out } = run(dir);
   assert.equal(code, 1, out);
-  assert.match(out, /jscpd\.clones: measured=11 baseline=10/);
+  assert.match(out, new RegExp(`jscpd\\.clones: measured=${baseline.jscpd.clones + 1} baseline=${baseline.jscpd.clones}`));
 });
 
 test('missing reports fail instead of counting as zero', () => {
@@ -73,12 +110,13 @@ test('missing reports fail instead of counting as zero', () => {
   assert.match(out, /report missing/);
 });
 
-function writeSonarReports(dir, { total = 0, coverage = '42.5' } = {}) {
+function writeSonarReports(dir, { total = 0, coverage = '42.5', ncloc = '123456' } = {}) {
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, 'measures.json'), JSON.stringify({ component: { measures: [
     { metric: 'bugs', value: '0' }, { metric: 'vulnerabilities', value: '0' },
     { metric: 'code_smells', value: '0' }, { metric: 'security_hotspots', value: '0' },
     { metric: 'duplicated_lines_density', value: '1.0' }, { metric: 'coverage', value: coverage },
+    { metric: 'ncloc', value: ncloc },
   ] } }));
   writeFileSync(join(dir, 'issues.json'), JSON.stringify({ total, issues: [] }));
 }
@@ -89,6 +127,7 @@ test('Sonar at baseline with measured coverage passes', () => {
   writeSonarReports(sonar);
   const { code, out } = run(dir, ['--sonar', sonar]);
   assert.equal(code, 0, out);
+  assert.match(out, /sonar\.coverage: 42\.5/);
 });
 
 test('Sonar new issue fails', () => {
@@ -109,37 +148,119 @@ test('Sonar coverage 0.0 (lcov unwired) fails', () => {
   assert.match(out, /sonar\.coverage/);
 });
 
-function owaspReport(dir, dependencies) {
-  const file = join(dir, 'dependency-check-report.json');
-  writeFileSync(file, JSON.stringify({ dependencies }));
-  return file;
-}
+test('Sonar with no lines analysed fails', () => {
+  const dir = fixtureDir();
+  const sonar = join(dir, 'sonar-reports');
+  writeSonarReports(sonar, { ncloc: '0' });
+  const { code, out } = run(dir, ['--sonar', sonar]);
+  assert.equal(code, 1, out);
+  assert.match(out, /sonar\.ncloc/);
+});
+
 const vuln = (name, score) => ({ name, cvssv3: { baseScore: score } });
 
-test('OWASP known exceljs findings at allowance pass, other packages clean', () => {
+// A report shaped like a real scan: NVD data source loaded, zero analysis
+// exceptions, at least minimumDependencies enumerated across both apps,
+// exceljs present in the API tree.
+function owaspReport(dir, dependencies, scanInfoOverrides = {}) {
+  const file = join(dir, 'dependency-check-report.json');
+  const filler = [];
+  for (let i = dependencies.length; i < baseline.owasp.minimumDependencies; i += 1) {
+    const app = i % 2 === 0 ? 'api' : 'web';
+    filler.push({
+      fileName: `filler-${i}:1.0.0`,
+      filePath: `/repo/pmis/apps/${app}/node_modules/filler-${i}/package.json`,
+      packages: [{ id: `pkg:npm/filler-${i}@1.0.0` }],
+      vulnerabilities: [],
+    });
+  }
+  const scanInfo = {
+    engineVersion: '13.1.0',
+    dataSource: [{ name: 'NVD API Last Checked', timestamp: '2026-12-16T00:00:00Z' }],
+    analysisExceptions: [],
+    ...scanInfoOverrides,
+  };
+  writeFileSync(file, JSON.stringify({ scanInfo, dependencies: [...dependencies, ...filler] }));
+  return file;
+}
+const exceljsDep = (vulnerabilities) => ({
+  fileName: 'exceljs:4.4.0',
+  filePath: '/repo/pmis/apps/api/node_modules/exceljs/package.json',
+  packages: [{ id: 'pkg:npm/exceljs@4.4.0' }],
+  vulnerabilities,
+});
+
+test('OWASP real scan shape with known exceljs findings at allowance passes', () => {
   const dir = fixtureDir();
   const file = owaspReport(dir, [
-    { fileName: 'exceljs-4.4.0.tgz', vulnerabilities: Array.from({ length: 12 }, (_, i) => vuln(`CVE-TEST-${i}`, 7.5)) },
-    { fileName: 'lodash-4.0.0.tgz', vulnerabilities: [vuln('CVE-TEST-LOW', 5.0)] },
+    exceljsDep(Array.from({ length: 12 }, (_, i) => vuln(`CVE-2026-1000${i}`, 7.5))),
+    { fileName: 'lodash:4.0.0', filePath: '/repo/pmis/apps/web/node_modules/lodash/package.json',
+      packages: [{ id: 'pkg:npm/lodash@4.0.0' }], vulnerabilities: [vuln('CVE-TEST-LOW', 5.0)] },
   ]);
   const { code, out } = run(dir, ['--owasp', file]);
   assert.equal(code, 0, out);
+  assert.match(out, /owasp\.dependencies: \d+ enumerated/);
+  assert.match(out, /owasp\.analysisExceptions: 0/);
+});
+
+test('OWASP empty scan (dependencies=1, the previous false success) fails', () => {
+  const dir = fixtureDir();
+  const file = join(dir, 'dependency-check-report.json');
+  writeFileSync(file, JSON.stringify({
+    scanInfo: { engineVersion: '13.1.0', dataSource: [], analysisExceptions: [] },
+    dependencies: [{ fileName: 'semver:6.3.1', filePath: '/repo/pmis/apps/web/package-lock.json?semver', vulnerabilities: [vuln('GHSA-TEST', 6.2)] }],
+  }));
+  const { code, out } = run(dir, ['--owasp', file]);
+  assert.equal(code, 1, out);
+  assert.match(out, /owasp\.dependencies: measured=1 minimum=/);
+  assert.match(out, /owasp\.dataSource: no NVD data source/);
+  assert.match(out, /no dependency from apps\/api/);
+  assert.match(out, /owasp\.exceljs: exceljs is not among/);
+});
+
+test('OWASP analysis exception (NVD 429) fails even with a full dependency list', () => {
+  const dir = fixtureDir();
+  const file = owaspReport(dir, [exceljsDep([])], {
+    analysisExceptions: [{ exception: {
+      message: 'org.owasp.dependencycheck.data.update.exception.UpdateException: Error updating the NVD Data',
+      cause: { message: 'NvdApiException: NVD Returned Status Code: 429' },
+    } }],
+  });
+  const { code, out } = run(dir, ['--owasp', file]);
+  assert.equal(code, 1, out);
+  assert.match(out, /owasp\.analysisException: .*Error updating the NVD Data \(cause: .*429\)/);
 });
 
 test('OWASP new high-severity package fails', () => {
   const dir = fixtureDir();
   const file = owaspReport(dir, [
-    { fileName: 'evil-1.0.0.tgz', vulnerabilities: [vuln('CVE-TEST-9999', 9.8)] },
+    exceljsDep([]),
+    { fileName: 'evil:1.0.0', filePath: '/repo/pmis/apps/web/node_modules/evil/package.json',
+      packages: [{ id: 'pkg:npm/evil@1.0.0' }], vulnerabilities: [vuln('CVE-TEST-9999', 9.8)] },
   ]);
   const { code, out } = run(dir, ['--owasp', file]);
   assert.equal(code, 1, out);
-  assert.match(out, /evil-1\.0\.0\.tgz CVE-TEST-9999 CVSS 9\.8/);
+  assert.match(out, /evil:1\.0\.0 CVE-TEST-9999 CVSS 9\.8/);
 });
 
-test('OWASP exceljs findings above the known allowance fail', () => {
+test('OWASP severity-only high finding without a CVSS score fails', () => {
   const dir = fixtureDir();
   const file = owaspReport(dir, [
-    { fileName: 'exceljs-4.4.0.tgz', vulnerabilities: Array.from({ length: 13 }, (_, i) => vuln(`CVE-TEST-${i}`, 8.0)) },
+    exceljsDep([]),
+    { fileName: 'evil:1.0.0', filePath: '/repo/pmis/apps/web/node_modules/evil/package.json',
+      packages: [{ id: 'pkg:npm/evil@1.0.0' }], vulnerabilities: [{ name: 'GHSA-TEST-HIGH', severity: 'HIGH' }] },
+  ]);
+  const { code, out } = run(dir, ['--owasp', file]);
+  assert.equal(code, 1, out);
+  assert.match(out, /GHSA-TEST-HIGH/);
+});
+
+test('OWASP exceljs findings above the known allowance fail, duplicates by CVE count once', () => {
+  const dir = fixtureDir();
+  const duplicated = Array.from({ length: 12 }, (_, i) => vuln(`CVE-2026-2000${i}`, 8.0));
+  const file = owaspReport(dir, [
+    // The same 12 CVEs reported twice (NVD + Node Audit) plus one new CVE.
+    exceljsDep([...duplicated, ...duplicated, vuln('CVE-2026-29999', 8.0)]),
   ]);
   const { code, out } = run(dir, ['--owasp', file]);
   assert.equal(code, 1, out);
