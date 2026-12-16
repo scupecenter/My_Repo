@@ -1,12 +1,12 @@
-import { test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import path from 'node:path';
 import { login } from './helpers';
 
-// Run with: SHOTS=1 npx playwright test e2e/screenshotsBrands.spec.ts   (the two designs of 0164 on My Work and the Dashboard; EN/AR, light/dark)
+// Run with: SHOTS=1 npx playwright test e2e/screenshotsBrands.spec.ts   (the designs of 0164 and 9667 on My Work and the Dashboard; EN/AR, light/dark)
 const OUT = process.env.SHOTS_OUT ?? path.resolve('../../design/screens/brands');
 test.skip(!process.env.SHOTS, 'screenshots are generated on demand');
 
-for (const brand of ['obsidian', 'sahara'] as const) {
+for (const brand of ['obsidian', 'sahara', 'primer'] as const) {
   for (const locale of ['en', 'ar'] as const) {
     for (const theme of ['light', 'dark'] as const) {
       test(`design ${brand} ${locale} ${theme}`, async ({ page }) => {
@@ -22,6 +22,7 @@ for (const brand of ['obsidian', 'sahara'] as const) {
         await page.evaluate((b) => document.documentElement.setAttribute('data-brand', b), brand);
         await page.waitForTimeout(400);
         await page.screenshot({ path: `${OUT}/${brand}-dashboard-${locale}-${theme}.png` });
+        await expect(page.locator('html')).toHaveAttribute('data-brand', brand);
       });
     }
   }

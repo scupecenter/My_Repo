@@ -16,7 +16,7 @@ const vals = (codes: string[]) => codes.map((c) => val(c, ++seq));
 const cat = (code: string, name_en: string, name_ar: string, o: Partial<ListCatalogue>, values: ListValue[], used: ListCatalogue['used_by'] = []): ListCatalogue => ({
   code, name_en, name_ar, description: null, critical: false, status: 'pending', allow_other: false, is_active: true, version: 1, values, used_by: used, ...o,
 });
-export function seedLists(): ListCatalogue[] {
+function seedLists(): ListCatalogue[] {
   seq = 0;
   return [
     cat('TeamSpecialization', 'Team specialization', 'تخصص الفريق', { critical: true, status: 'confirmed' },
