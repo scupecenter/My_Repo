@@ -1,7 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { DashboardCacheService } from '../src/dashboard/dashboard-cache.service';
+import { CLEARING, DashboardCacheService } from '../src/dashboard/dashboard-cache.service';
 import { startApp, superDb } from './helpers';
 import { Actor, actor, makeSite, plainAdmin } from './wf-helpers';
 
@@ -123,5 +123,21 @@ describe('DashboardCacheService', () => {
     const big = make('5000');
     for (let i = 0; i < 230; i++) await big.getOrLoad(`k${i}`, async () => ({ i }));
     expect(big.size()).toBe(200);
+  });
+});
+
+describe('DashboardCacheInvalidator CLEARING pattern', () => {
+  it('matches the actual portfolio write paths', () => {
+    expect(CLEARING.test('/api/v1/project-portfolios')).toBe(true);
+    expect(CLEARING.test('/api/v1/project-portfolios/assign')).toBe(true);
+    expect(CLEARING.test('/api/v1/project-portfolios?x=1')).toBe(true);
+  });
+
+  it('does not match unrelated paths', () => {
+    expect(CLEARING.test('/api/v1/portfolios')).toBe(false);
+    expect(CLEARING.test('/api/v1/portfolios/assign')).toBe(false);
+    expect(CLEARING.test('/api/v1/project-portfolios-extra')).toBe(false);
+    expect(CLEARING.test('/api/v1/projects')).toBe(false);
+    expect(CLEARING.test('/api/v1/tasks/123')).toBe(false);
   });
 });

@@ -2,6 +2,7 @@
 -- Mirror: db/sql/8261_rate_cards_register.sql (kept identical).
 -- Additive only: no existing table, function, grant or permission changes. No grant is seeded (no permission widening); the Matrix row is empty in the seed.
 -- Rollout: Applies to: a new global register (rate_cards) with its template, Settings lists, Matrix row, nav entry, data-reset part and declared links. Does not apply: no workflow, no dashboard card, no automation and no existing register changes. Off by default for everyone until the admin gives the module out.
+-- Rebase note (2026-12-16, onto current main): register sort_order 225 is still free on main and is kept; the nav ord, data-reset ord and link sort_orders were moved to values beyond those already used on main (nav 42->70, data-reset 298->320, links 2980-2982->3010-3012) because the original values were taken by registers merged since this branch was cut.
 SELECT set_config('app.region_ids', '*', true);
 
 INSERT INTO list_catalogues (code, name_en, name_ar, critical, status, allow_other, description) VALUES
@@ -55,15 +56,15 @@ ON CONFLICT (template_id) DO NOTHING;
 SELECT tpl_sync_all();
 
 INSERT INTO nav_item_catalogue (key, default_group, ord, added_in)
-VALUES ('rate_cards', 'registers', 42, '8261')
+VALUES ('rate_cards', 'registers', 70, '8261')
 ON CONFLICT (key) DO NOTHING;
 
 -- Declared links (enforce = false, like the older links; switched on in Settings > Register links after the orphan check). A row is written only when the target register exists.
 INSERT INTO register_links (register_key, field_code, target_register, target_record_type, same_site, label_fields, enforce, sort_order)
 SELECT v.* FROM (VALUES
-  ('rate_cards', 'contractor_record_id', 'contractors', NULL::text, false, ARRAY['contractor_name', 'team_name']::text[], false, 2980),
-  ('rate_cards', 'boq_record_id', 'contract_boq', NULL::text, false, ARRAY['boq_no', 'item_desc']::text[], false, 2981),
-  ('rate_cards', 'tender_record_id', 'tenders', NULL::text, false, ARRAY['tender_no', 'title']::text[], false, 2982)
+  ('rate_cards', 'contractor_record_id', 'contractors', NULL::text, false, ARRAY['contractor_name', 'team_name']::text[], false, 3010),
+  ('rate_cards', 'boq_record_id', 'contract_boq', NULL::text, false, ARRAY['boq_no', 'item_desc']::text[], false, 3011),
+  ('rate_cards', 'tender_record_id', 'tenders', NULL::text, false, ARRAY['tender_no', 'title']::text[], false, 3012)
 ) v(register_key, field_code, target_register, target_record_type, same_site, label_fields, enforce, sort_order)
 WHERE EXISTS (SELECT 1 FROM register_definitions d WHERE d.register_key = v.target_register)
 ON CONFLICT (register_key, field_code) DO NOTHING;
@@ -71,7 +72,7 @@ ON CONFLICT (register_key, field_code) DO NOTHING;
 -- The data reset: patched in place and idempotently, anchored on the Tools & Equipment row (0597), which every sibling patch keeps.
 DO $$
 DECLARE def text;
-  add text := E'\n    (''rate_cards'', ''registers'', ''project'', 298, ''Rate Cards'', ''قوائم الأسعار'', ''{sites}''::text[]),';
+  add text := E'\n    (''rate_cards'', ''registers'', ''project'', 320, ''Rate Cards'', ''قوائم الأسعار'', ''{sites}''::text[]),';
 BEGIN
   def := pg_get_functiondef('public.data_reset_parts()'::regprocedure);
   IF position('''rate_cards''' IN def) = 0 THEN
