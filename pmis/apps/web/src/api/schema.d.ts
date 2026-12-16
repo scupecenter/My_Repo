@@ -11616,6 +11616,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/file-protection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * File protection settings (sanitising + quarantine), merged over the safest defaults
+         * @description Migration 12241. `admin.settings` view. Settings > Security > File protection.
+         */
+        get: operations["getFileProtectionSettings"];
+        /**
+         * Save file protection settings (admin.settings, reason, If-Match, audited)
+         * @description Migration 12241. `admin.settings` edit; every key, range and enum is validated by the database door and the save is audited.
+         */
+        put: operations["putFileProtectionSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/marketplace/approvals": {
         parameters: {
             query?: never;
@@ -55648,6 +55672,83 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    getFileProtectionSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings and their version (ETag). */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        sanitize: {
+                            [key: string]: unknown;
+                        };
+                        quarantine: {
+                            [key: string]: unknown;
+                        };
+                        version: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    putFileProtectionSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    sanitize?: {
+                        [key: string]: unknown;
+                    };
+                    quarantine?: {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description The saved settings and their new version (ETag). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        sanitize?: {
+                            [key: string]: unknown;
+                        };
+                        quarantine?: {
+                            [key: string]: unknown;
+                        };
+                        version?: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getMarketplaceApprovals: {

@@ -22,6 +22,7 @@ import { UI_FEATURES_SEED, type UiFeaturesSetting } from '@/api/uiFeatures';
 import { CALENDAR_CODES, CATALOGUE, COMPLETENESS, MAIL_KIND_CATALOGUE, MISMATCH, initCfg, GATES, MILESTONES, OPEN_TASKS, SCENARIOS, START_EVENT_CODES, TASK_DEFS, type SlaSetRec, type WeightRec } from './settingsData';
 import { newDeviceState } from './newDevice';
 import { passkeyDto, passkeyState, type MockPasskey } from './passkeys';
+import { FILE_PROTECTION_DEFAULTS, FILE_PROTECTION_FIELDS } from '@/api/fileProtection';
 
 const B = API_BASE;
 const TODAY = '2026-10-25';
@@ -78,6 +79,9 @@ const scoreOf = () => {
 const FL_RANGES = { company_file_max_mb: { default: 25, min: 1, max: 200 }, media_export_max_items: { default: 1000, min: 10, max: 5000 }, presence_minutes: { default: 5, min: 1, max: 60 }, finance_scan_max_rows: { default: 200, min: 50, max: 5000 } };
 let flState = { company_file_max_mb: 25, media_export_max_items: 1000, presence_minutes: 5, finance_scan_max_rows: 200, version: 0, updated_at: null as string | null, updated_by: null };
 let mcState = { enabled: false, version: 0, updated_at: null as string | null, updated_by: null as unknown };
+/** File protection settings (migration 12241): the safest defaults until an admin saves; validation mirrors file_protection_key_spec(). */
+let fpState = { sanitize: { ...FILE_PROTECTION_DEFAULTS.sanitize }, quarantine: { ...FILE_PROTECTION_DEFAULTS.quarantine }, version: 1 };
+export const resetFileProtectionMock = () => { fpState = { sanitize: { ...FILE_PROTECTION_DEFAULTS.sanitize }, quarantine: { ...FILE_PROTECTION_DEFAULTS.quarantine }, version: 1 }; };
 const flEnv = [{ key: 'SHAM_IMPORT_MAX_BYTES', value: 5242880, source: 'default' }, { key: 'SHAM_IMPORT_MAX_UNCOMPRESSED_BYTES', value: 52428800, source: 'default' }, { key: 'SHAM_IMPORT_MAX_ROWS', value: 2000, source: 'default' }];
 
 /** The schedules (contract 0.15.2772): the setting jobs.hours; the defaults are the former code hours. */
@@ -2252,6 +2256,37 @@ export const settingsHandlers = [
     if (errs.length) return fields(...errs);
     flState = { ...flState, company_file_max_mb: b.company_file_max_mb as number, media_export_max_items: b.media_export_max_items as number, presence_minutes: b.presence_minutes as number, finance_scan_max_rows: b.finance_scan_max_rows as number, version: flState.version + 1, updated_at: new Date().toISOString() };
     return HttpResponse.json({ ...flState, ranges: FL_RANGES, environment: flEnv }, tag(flState.version));
+  }),
+  // ------------------------------------------------------------------ file protection settings (migration 12241)
+  http.get(`${B}/settings/file-protection`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(structuredClone(fpState), tag(fpState.version)); }),
+  http.put(`${B}/settings/file-protection`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, fpState.version); if (p) return p;
+    const b = (await request.json()) as Record<string, unknown> & { reason?: string };
+    const errs: { path: string; code: string }[] = [];
+    if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
+    for (const k of Object.keys(b)) if (!['reason', 'sanitize', 'quarantine'].includes(k)) errs.push({ path: `/${k}`, code: 'unknown_key' });
+    if (b.sanitize === undefined && b.quarantine === undefined) errs.push({ path: '/', code: 'invalid' });
+    for (const sec of ['sanitize', 'quarantine'] as const) {
+      const patch = b[sec];
+      if (patch === undefined) continue;
+      if (!patch || typeof patch !== 'object' || Array.isArray(patch)) { errs.push({ path: `/${sec}`, code: 'invalid' }); continue; }
+      for (const [k, v] of Object.entries(patch as Record<string, unknown>)) {
+        const f = FILE_PROTECTION_FIELDS.find((x) => x.section === sec && x.key === k);
+        if (!f) errs.push({ path: `/${sec}/${k}`, code: 'unknown_key' });
+        else if (f.kind === 'boolean' && typeof v !== 'boolean') errs.push({ path: `/${sec}/${k}`, code: 'invalid' });
+        else if (f.kind === 'integer' && !int(v, f.min ?? 0, f.max ?? 0)) errs.push({ path: `/${sec}/${k}`, code: 'out_of_range' });
+        else if (f.kind === 'enum' && !(f.values ?? []).includes(String(v))) errs.push({ path: `/${sec}/${k}`, code: 'invalid' });
+      }
+    }
+    if (errs.length) return fields(...errs);
+    fpState = {
+      sanitize: { ...fpState.sanitize, ...((b.sanitize as object) ?? {}) },
+      quarantine: { ...fpState.quarantine, ...((b.quarantine as object) ?? {}) },
+      version: fpState.version + 1,
+    };
+    return HttpResponse.json(structuredClone(fpState), tag(fpState.version));
   }),
   // ------------------------------------------------------------------ carry open meeting actions (contract 0.15.6021)
   http.get(`${B}/settings/meeting-carry-over`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(mcState, tag(mcState.version)); }),

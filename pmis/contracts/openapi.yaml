@@ -18003,22 +18003,31 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
   /settings/file-protection:
     get:
+      tags: [settings]
       operationId: getFileProtectionSettings
       summary: File protection settings (sanitising + quarantine), merged over the safest defaults
+      description: Migration 12241. `admin.settings` view. Settings > Security > File protection.
       responses:
         '200':
           description: The settings and their version (ETag).
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
           content:
             application/json:
               schema:
                 type: object
+                required: [sanitize, quarantine, version]
                 properties:
                   sanitize: { type: object, additionalProperties: true }
                   quarantine: { type: object, additionalProperties: true }
                   version: { type: integer }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
     put:
+      tags: [settings]
       operationId: putFileProtectionSettings
       summary: Save file protection settings (admin.settings, reason, If-Match, audited)
+      description: Migration 12241. `admin.settings` edit; every key, range and enum is validated by the database door and the save is audited.
       parameters:
         - name: If-Match
           in: header
@@ -18046,6 +18055,10 @@ paths:
                   sanitize: { type: object, additionalProperties: true }
                   quarantine: { type: object, additionalProperties: true }
                   version: { type: integer }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
   /settings/marketplace/approvals:
     get:
       tags: [settings]
