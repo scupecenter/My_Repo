@@ -1,8 +1,9 @@
+import { offsetPage } from './list-page';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
-import { decodeCursor, encodeCursor, parseLimit } from '../common/cursor';
+import { encodeCursor } from '../common/cursor';
 import { z } from 'zod';
 import { checkIfMatch, contentVersion } from '../common/etag';
 import { mapDbError } from '../common/db-errors';
@@ -21,7 +22,7 @@ import { OverrideJson, overrideDtos } from '../workflow/override-dto';
  * The stage that holds the TE PAC milestone in the default workflow (stable code, ADR 0010). The cluster progress line
  * ("6 of 9 sites at TE PAC") counts the sites of the cluster whose milestone task of this stage is approved.
  */
-export const TE_PAC_STAGE_CODE = 'MS7';
+const TE_PAC_STAGE_CODE = 'MS7';
 const SORTS = ['site_code', '-site_code', 'region', '-region', 'stage', '-stage', 'due_date', '-due_date'] as const;
 export const BUCKETS = ['all', 'mine', 'late', 'waiting_approval', 'closed'] as const;
 const SCENARIOS = ['new_build', 'expansion', 'hot_swap', 'cold_swap', 'relocation'];
@@ -178,7 +179,7 @@ export const siteStageCtes = (stream?: string, view?: string): Prisma.Sql => Pri
 export interface SiteStageFilter { stageCode?: string; bucket: string; stream?: string; view?: string }
 
 /** The conditions of the stage and bucket filters on `vis` and `ss` (see siteStageCtes); empty when neither filter is set. `mine` is the caller's own open work. */
-export function siteStageConds(userId: string, f: SiteStageFilter): Prisma.Sql[] {
+function siteStageConds(userId: string, f: SiteStageFilter): Prisma.Sql[] {
   const { stageCode, bucket, stream, view } = f;
   const out: Prisma.Sql[] = [];
   if (stageCode) out.push(Prisma.sql`ss.cur_stage = ${stageCode}`);
@@ -225,7 +226,7 @@ export class SitesService {
     if (v === undefined) return [];
     const arr = Array.isArray(v) ? v : [v];
     return arr.map((x) => {
-      const n = typeof x === 'string' && /^[0-9]+$/.test(x) ? Number(x) : NaN;
+      const n = typeof x === 'string' && /^[0-9]+$/.test(x) ? Number(x) : Number.NaN;
       if (!Number.isInteger(n) || n < min || n > max) throw problems.validation([{ path: `/${key}`, code: 'invalid', message: `${key} is an integer from ${min} to ${max}.` }]);
       return n;
     });
@@ -262,10 +263,7 @@ export class SitesService {
   // ------------------------------------------------------------------ GET /sites
   async list(auth: AuthContext, q: Record<string, unknown>): Promise<unknown> {
     const regions = await this.access.requireRegions('sites', 'view');
-    const limit = parseLimit(oneParam(q, 'limit'));
-    const cursor = decodeCursor(oneParam(q, 'cursor'), 1);
-    const offset = cursor ? Number(cursor[0]) : 0;
-    if (!Number.isInteger(offset) || offset < 0) throw problems.badRequest('The cursor is not valid.');
+    const { limit, offset } = offsetPage(q);
 
     const stageCode = oneParam(q, 'stage_code');
     const bucket = oneParam(q, 'bucket') ?? 'all';

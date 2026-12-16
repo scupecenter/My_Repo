@@ -14,7 +14,7 @@
  * admin door refuses to switch it off. Everything is off by default (`enabled: false`); while off,
  * delivery is exactly as before and the metrics only measure the repeats that would be grouped.
  */
-export type AlertGroupingKey = "kind" | "title" | "link" | "task" | "channel" | "module" | "region" | "entity" | "state";
+type AlertGroupingKey = "kind" | "title" | "link" | "task" | "channel" | "module" | "region" | "entity" | "state";
 
 export interface AlertDedupeSettings {
   enabled: boolean;
@@ -30,7 +30,7 @@ export const ALERT_DEDUPE_DEFAULTS: AlertDedupeSettings = {
   urgent_bypass: true,
 };
 
-export const ESCALATION_KINDS: readonly string[] = ["escalation_notice", "sla_escalation"];
+const ESCALATION_KINDS: readonly string[] = ["escalation_notice", "sla_escalation"];
 
 export interface DedupeAlert {
   recipient: string;
@@ -66,11 +66,11 @@ export interface AlertDedupeMetrics {
   lost_escalation: number;
 }
 
-export function isUrgentAlert(a: DedupeAlert): boolean {
+function isUrgentAlert(a: DedupeAlert): boolean {
   return a.mandatory === true || a.severity === "urgent" || a.severity === "critical";
 }
 
-export function isEscalationAlert(a: DedupeAlert): boolean {
+function isEscalationAlert(a: DedupeAlert): boolean {
   return a.escalation === true || ESCALATION_KINDS.includes(a.kind);
 }
 

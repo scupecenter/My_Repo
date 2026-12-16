@@ -8,7 +8,7 @@ import { ScreenSettingsLink } from './ScreenSettingsLink';
 import { canDecideChanges, peopleTabAllowed, PEOPLE_TABS } from '@/lib/peopleTabs';
 
 /** The tab catalogue and its permission rules live in lib/peopleTabs so lib never imports from components; re-exported here so existing imports are unchanged. */
-export { canDecideChanges, firstPeopleTab, peopleTabAllowed, PEOPLE_KEYS, PEOPLE_TABS, USERS_VIEWS, type UsersView } from '@/lib/peopleTabs';
+export { canDecideChanges, firstPeopleTab, peopleTabAllowed, PEOPLE_TABS, USERS_VIEWS, type UsersView } from '@/lib/peopleTabs';
 
 /** The Settings section that owns each People page's configuration (Roles, Groups and Delegation have none: they are the Settings > Access entries themselves). */
 const PEOPLE_GEAR: Record<string, ScreenKey> = { 'admin.users': 'users', 'admin.online': 'users', 'admin.assignments': 'assignments', 'admin.staff_registry': 'users', 'admin.matrix': 'matrix' };

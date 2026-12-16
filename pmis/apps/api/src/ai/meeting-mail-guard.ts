@@ -13,7 +13,7 @@
  *   embedded in external mail cannot trigger system actions.
  */
 
-export interface MeetingConsentSettings {
+interface MeetingConsentSettings {
   /** Transcription enabled for this scope at all. Default off. */
   transcriptionEnabled: boolean;
   /** 'notice' = participants are notified; 'consent' = every participant must agree. */

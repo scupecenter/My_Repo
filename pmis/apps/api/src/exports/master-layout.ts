@@ -136,7 +136,7 @@ export function registerLayout(key: PartKey, tpl: TplCol[], map: RegisterMap | u
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 /** A value as an Excel cell: an ISO day is a date, text stays text (never a formula: exceljs writes a string cell), a list is joined. */
-export function cellValue(v: unknown): ExcelJS.CellValue {
+function cellValue(v: unknown): ExcelJS.CellValue {
   if (v === undefined || v === null || v === '') return null;
   if (typeof v === 'string') {
     if (ISO_DAY.test(v)) {

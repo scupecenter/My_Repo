@@ -28,7 +28,7 @@ export function AccountBadge({ status, employeeId }: { status?: UserAccountStatu
 }
 
 /** Item 19: a small "On leave" chip beside the ID of a person who is away today. It reads only the absences the viewer may already read, and a Settings switch hides it. */
-export function AvailabilityBadge({ employeeId }: { employeeId: string }) {
+function AvailabilityBadge({ employeeId }: { employeeId: string }) {
   const { t } = useTranslation();
   const kind = useAway(employeeId);
   if (!kind) return null;

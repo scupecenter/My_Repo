@@ -1,3 +1,4 @@
+import { hideAlerts } from './optimistic';
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { api, ApiError, downloadFile, type RequestOptions } from './client';
 import type { NotificationsModule, NotificationIntelligenceState, LoginPageInput, CapacityPlan, CapacityPlanSettings, OpsLimits, TrainingMode, PasskeyItem, PasskeySetting, MyPasskeys, AlertRuleInput, AlertRuleSaved, AlertRulesResponse, AutomationFlowSaved, IssueStoppedRowList, IssueTaskMapItem, IssueTaskMapList, ActiveSession, ActOnBehalfRequest, DownloadLocks, UiAsset, UiPublicIdentity, Calendar, CalendarConfirmation, MailNotificationKinds, ImportsSettings, ContractorPerformanceReport, ContractorPerformanceThresholds, DashboardFinanceReaders, ContractorPerformanceSettings, NavLayoutSetting, UiIdentity, UiBrand, LoginPage, SecurityLocks, SupportAccessSetting, GuestAccessSetting, Guest, Delegation, LoginPagePublic, NavLayoutT, ContractorRules, ContractorRulesInput, GecolHlcCounts, ContractorsCompletenessReport, TeamScopeMismatchReport, DeletedUser, PurgedUser, DlpSettings, DlpVersion, DlpVersionInput, Holiday, HolidayChangeResult, HolidayInput, HolidayPatch, HolidaySummary, IdleTaskAlertSetting, Job, LogIntegrity, LogLegalHold, LogLegalHoldInput, LogRetention, LogRetentionInput, NewDeviceCodeSetting, DashboardTargetPolicy, AlertRuleRun, ApiToken, ApiTokenSetting, WarehouseLots, CalendarEngine, PmoAllocationSimulationList, PmoAllocationConflicts, PmoAllocationList, PmoAllocationSettings, PmoWorkforceState, PmoReprioritizationState,
@@ -507,7 +508,7 @@ export const useNotificationsModule = () => useQuery({ queryKey: ['notifications
 export const useNotificationIntelligence = () => useQuery({ queryKey: ['notification-intelligence'], queryFn: () => api.get<NotificationIntelligenceState>('/settings/notification-intelligence') });
 export const useSetNotificationIntelligence = () => {
   const qc = useQueryClient();
-  return useMutation<NotificationIntelligenceState, ApiError, { version: number; enabled: boolean; fatigue_cap_per_day: number; collapse_window_minutes: number; urgent_score_floor: number; kind_weights: Record<string, number>; role_weights: Record<string, number>; deadline_window_hours: number; deadline_boost: number; fatigue_cap_by_role: Record<string, number>; smart_send_time_enabled: boolean; quiet_start_hour: number; quiet_end_hour: number; send_step_minutes: number; max_defer_hours: number; conflict_notify_owner: boolean; conflict_dedupe_window_hours: number; reason: string }>({
+  return useMutation<NotificationIntelligenceState, ApiError, Omit<NotificationIntelligenceState, 'updated_at' | 'updated_by' | 'can_edit' | 'items' | 'fatigue'> & { reason: string }>({
     mutationFn: ({ version, ...body }) => api.put('/settings/notification-intelligence', { version, body }), onSettled: () => refresh(qc, 'notification-intelligence'),
   });
 };
@@ -565,7 +566,7 @@ export const useCreateStaff = () => {
     onSettled: () => refresh(qc, 'staff-registry', 'staff'),
   });
 };
-export type StaffImportRow = { row_no: number; employee_id: string; action: 'new' | 'changed' | 'unchanged' | 'error'; errors: { field: string; code: string; message: string }[] };
+type StaffImportRow = { row_no: number; employee_id: string; action: 'new' | 'changed' | 'unchanged' | 'error'; errors: { field: string; code: string; message: string }[] };
 export type StaffImportResult = { batch_id: string | null; applied: boolean; template_id: string; template_version: number; summary: { new: number; changed: number; unchanged: number; error: number }; rows: StaffImportRow[] };
 export type StaffBulkResult = { bulk_action_id: string; summary: { requested: number; done: number; skipped: number; failed: number }; done: { employee_id: string; version: number; already_inactive: boolean; sessions_revoked: number }[]; skipped: { employee_id: string; code: string; message: string }[]; failed: { employee_id: string; code: string; message: string }[] };
 /** Deactivate or reactivate one row (9103): If-Match from the card version, reason, step-up; audited server side. */
@@ -619,7 +620,7 @@ export const useSecurityLog = (f: SecFilter, adv?: string) =>
     queryKey: ['security-log', f, adv ?? ''],
     queryFn: () => api.get<Page<SecurityLogEntry> & { page: { filter_window?: { rows: number; full: boolean } } }>('/security-log', { query: { from: f.from ? `${f.from}T00:00:00Z` : '', to: f.to ? `${f.to}T23:59:59Z` : '', event: f.event.join(','), outcome: f.outcome, q: f.q, filter: adv || undefined } }).then((r) => Object.assign(r.items, { windowFull: r.page.filter_window?.full === true })),
   });
-export const verifyIntegrity = (log: 'audit' | 'security') => api.get<LogIntegrity>(`/${log}-log/integrity`);
+const verifyIntegrity = (log: 'audit' | 'security') => api.get<LogIntegrity>(`/${log}-log/integrity`);
 export const useVerifyIntegrity = () => useMutation<LogIntegrity, ApiError, 'audit' | 'security'>({ mutationFn: verifyIntegrity });
 
 /** Starts the CSV export and polls its job; resolves with the downloaded file name. */
@@ -712,12 +713,7 @@ export function useActOnBehalf() {
   const qc = useQueryClient();
   return useMutation<TransitionResultT, ApiError, { taskId: string; version: number; body: ActOnBehalfRequest }, Snap>({
     mutationFn: ({ taskId, version, body }) => api.post(`/tasks/${taskId}/act-on-behalf`, { version, body }),
-    onMutate: async ({ taskId }) => {
-      await qc.cancelQueries({ queryKey: ['alerts'] });
-      const snaps = qc.getQueriesData<ReassignmentAlert[]>({ queryKey: ['alerts'] });
-      snaps.forEach(([k, d]) => d && qc.setQueryData(k, d.filter((a) => a.task.id !== taskId)));
-      return { rollback: () => snaps.forEach(([k, d]) => qc.setQueryData(k, d)) };
-    },
+    onMutate: async ({ taskId }) => hideAlerts<ReassignmentAlert>(qc, (a) => a.task.id !== taskId),
     onError: (_e, _v, c) => c?.rollback(),
     onSettled: () => refresh(qc, 'alerts', 'my-work', 'approvals', 'site-tasks', 'task'),
   });
@@ -994,7 +990,7 @@ export const useReviewEmailInDraft = () => {
 };
 
 /** The BI feed (migration 1701, spec docs/spec/bi-feed.md): the switch, the owner accounts and the row cap; System Admin only, a reason and a fresh step-up to change. */
-export interface BiFeedOwner { id: string; display_name: string; employee_id: string | null }
+interface BiFeedOwner { id: string; display_name: string; employee_id: string | null }
 export interface BiFeedSettingView { enabled: boolean; row_cap: number; daily_calls: number; owner_ids: string[]; owners: BiFeedOwner[]; updated_at: string | null; updated_by: { id: string; display_name: string } | null; version: number; can_edit: boolean }
 export interface BiDatasetInfo { key: string; group: string; title_en: string; title_ar: string }
 export const useBiFeedSetting = () => useQuery({ queryKey: ['bi-feed-setting'], retry: false, queryFn: () => api.get<BiFeedSettingView>('/settings/bi-feed') });

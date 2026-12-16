@@ -273,7 +273,7 @@ export class MediaService {
       WHERE ${Prisma.join(c, ' AND ')} GROUP BY dt.code, dt.name_en, dt.name_ar, s.register_key ORDER BY dt.name_en`);
     const snags = !cfg.snag_photos ? [] : await this.db.tx.$queryRaw<{ code: string; name_en: string; name_ar: string | null }[]>(Prisma.sql`
       SELECT code, name_en, name_ar FROM snag_types WHERE is_active ORDER BY name_en`);
-    const registers = [...new Set(types.map((t) => t.register_key).filter((k): k is string => k !== null))].sort();
+    const registers = [...new Set(types.map((t) => t.register_key).filter((k): k is string => k !== null))].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0));
     const byCode = new Map<string, { code: string; name_en: string; name_ar: string | null; count: number }>();
     for (const t of types) { const e = byCode.get(t.code); if (e) e.count += t.n; else byCode.set(t.code, { code: t.code, name_en: t.name_en, name_ar: t.name_ar, count: t.n }); }
     return { document_types: [...byCode.values()], snag_types: snags, registers };

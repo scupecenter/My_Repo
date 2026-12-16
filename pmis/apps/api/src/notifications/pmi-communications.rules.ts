@@ -26,7 +26,7 @@ export interface PmiCommunicationsSettings {
   mobile_enabled: boolean;
 }
 export type EngagementQuadrant = 'manage_closely' | 'keep_satisfied' | 'keep_informed' | 'monitor';
-export const PMI_COMMUNICATIONS_DEFAULTS: PmiCommunicationsSettings = {
+const PMI_COMMUNICATIONS_DEFAULTS: PmiCommunicationsSettings = {
   enabled: false,
   channels: ['in_app'],
   cadence_days: { manage_closely: 7, keep_satisfied: 14, keep_informed: 14, monitor: 30 },
@@ -143,7 +143,7 @@ export function planCommunications(
   for (const s of stakeholders) {
     const quadrant = engagementQuadrant(s.influence, s.interest);
     const cadence = cfg.cadence_days[quadrant];
-    const last = s.last_contact_at ? Date.parse(s.last_contact_at) : NaN;
+    const last = s.last_contact_at ? Date.parse(s.last_contact_at) : Number.NaN;
     const nextDue = Number.isFinite(last) ? new Date(last + cadence * 86_400_000) : null;
     const urgentKind = event.critical === true || event.kind === 'exception' || event.kind === 'decision';
     const due = urgentKind || !nextDue || nextDue.getTime() <= now.getTime();

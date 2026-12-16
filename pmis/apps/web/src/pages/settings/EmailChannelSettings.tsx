@@ -56,7 +56,7 @@ export function EmailChannelSettings() {
   const errs: Record<string, string> = {};
   if (!/^[A-Za-z0-9.-]{1,253}$/.test(host.trim())) errs.host = 'emailchan.err_host';
   if (!Number.isInteger(portN) || portN < 1 || portN > 65535) errs.port = 'emailchan.err_port';
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(from.trim())) errs.from = 'emailchan.err_from';
+  if (!/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(from.trim())) errs.from = 'emailchan.err_from';
   if (username.trim() && !password && !stored.data?.has_secret) errs.password = 'emailchan.err_password';
   const bad = Object.keys(errs).length > 0;
   const counts = d.counts;

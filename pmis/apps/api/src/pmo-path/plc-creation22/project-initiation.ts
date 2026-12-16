@@ -74,8 +74,8 @@ export const INITIATION_FIRST_SAVE_FIELDS = [
   'source', 'plcTemplate', 'plcTemplateVersion',
 ] as const;
 
-export type InitiationRequirementLevel = 'mandatory' | 'optional';
-export type InitiationEntryState =
+type InitiationRequirementLevel = 'mandatory' | 'optional';
+type InitiationEntryState =
   | 'satisfied' | 'missing' | 'not_applicable' | 'exempted';
 
 export interface InitiationRequirement {
@@ -120,7 +120,7 @@ export interface InitiationEntry {
   exemptionExpiresAt?: string;
 }
 
-export interface InitiationDeficiency {
+interface InitiationDeficiency {
   key: string;
   labelEn: string;
   labelAr: string;
@@ -141,7 +141,7 @@ export interface InitiationDeficiency {
  * Safety / acceptance / separation-of-duties can never be exempted.
  */
 /** Entries that can never be downgraded, marked not-applicable or exempted. */
-export const INITIATION_LOCKED_MANDATORY = [
+const INITIATION_LOCKED_MANDATORY = [
   'identity', 'roles_permissions', 'acceptance',
 ] as const;
 /** Steering Committee is formed by policy (type/size/risk/settings), not

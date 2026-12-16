@@ -1,55 +1,38 @@
 import { z } from "zod";
-import { uuidSchema } from "../common/zod";
+import {
+  codeSchema as code, dateStringSchema as dateString, nameArSchema as nameAr,
+  nameEnSchema as nameEn, optUuidSchema as optUuid, reasonSchema as reason,
+  roleAssignmentShape, uuidSchema,
+} from "../common/zod";
 
 /** PMO missing features (contract 0.15.9690, migrations 9690-9699, H-01..H-16). The database checks the same rules again, so a delegate gets exactly what was delegated. */
 
-const reason = z.string().trim().min(3).max(1000);
-const nameEn = z.string().trim().min(1).max(200);
-const nameAr = z.string().trim().min(1).max(200).nullable().optional();
-const code = z.string().trim().min(1).max(40);
-const dateString = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
-const optUuid = uuidSchema.nullable().optional();
+
+const programmeShape = {
+  reason,
+  portfolio_id: uuidSchema,
+  code,
+  name_en: nameEn,
+  name_ar: nameAr,
+  manager_id: optUuid,
+  sponsor_id: optUuid,
+  benefits_owner_id: optUuid,
+  description_en: z.string().trim().max(4000).nullable().optional(),
+  description_ar: z.string().trim().max(4000).nullable().optional(),
+  planned_start: dateString.nullable().optional(),
+  planned_end: dateString.nullable().optional(),
+  budget_amount: z.number().min(0).nullable().optional(),
+  budget_currency: z.string().regex(/^[A-Za-z]{3}$/).nullable().optional(),
+};
+const programmeStatus = z.enum(["draft", "active", "on_hold", "closed"]);
+const programmeLifecycle = z.enum(["initiating", "planning", "executing", "closing", "closed"]);
 
 export const programmeCreateSchema = z
-  .object({
-    reason,
-    portfolio_id: uuidSchema,
-    code,
-    name_en: nameEn,
-    name_ar: nameAr,
-    manager_id: optUuid,
-    sponsor_id: optUuid,
-    benefits_owner_id: optUuid,
-    description_en: z.string().trim().max(4000).nullable().optional(),
-    description_ar: z.string().trim().max(4000).nullable().optional(),
-    planned_start: dateString.nullable().optional(),
-    planned_end: dateString.nullable().optional(),
-    budget_amount: z.number().min(0).nullable().optional(),
-    budget_currency: z.string().regex(/^[A-Za-z]{3}$/).nullable().optional(),
-    status: z.enum(["draft", "active", "on_hold", "closed"]).optional(),
-    lifecycle_stage: z.enum(["initiating", "planning", "executing", "closing", "closed"]).optional(),
-  })
+  .object({ ...programmeShape, status: programmeStatus.optional(), lifecycle_stage: programmeLifecycle.optional() })
   .strict();
 
 export const programmePutSchema = z
-  .object({
-    reason,
-    portfolio_id: uuidSchema,
-    code,
-    name_en: nameEn,
-    name_ar: nameAr,
-    manager_id: optUuid,
-    sponsor_id: optUuid,
-    benefits_owner_id: optUuid,
-    description_en: z.string().trim().max(4000).nullable().optional(),
-    description_ar: z.string().trim().max(4000).nullable().optional(),
-    planned_start: dateString.nullable().optional(),
-    planned_end: dateString.nullable().optional(),
-    budget_amount: z.number().min(0).nullable().optional(),
-    budget_currency: z.string().regex(/^[A-Za-z]{3}$/).nullable().optional(),
-    status: z.enum(["draft", "active", "on_hold", "closed"]),
-    lifecycle_stage: z.enum(["initiating", "planning", "executing", "closing", "closed"]),
-  })
+  .object({ ...programmeShape, status: programmeStatus, lifecycle_stage: programmeLifecycle })
   .strict();
 
 export const programmeProjectSchema = z.object({ reason, project_id: uuidSchema }).strict();
@@ -80,46 +63,31 @@ export const boardCreateSchema = z
   .object({ reason, portfolio_id: uuidSchema, code, name_en: nameEn, name_ar: nameAr, status: z.enum(["active", "archived"]).optional() })
   .strict();
 
-export const boardPutSchema = z
-  .object({ reason, portfolio_id: uuidSchema, code, name_en: nameEn, name_ar: nameAr, status: z.enum(["active", "archived"]) })
-  .strict();
-
 export const ccbMemberSchema = z
   .object({ reason, user_id: uuidSchema, role: z.enum(["chair", "member", "secretary"]) })
   .strict();
 
+const changeShape = {
+  reason,
+  board_id: uuidSchema,
+  portfolio_id: uuidSchema,
+  programme_id: optUuid,
+  project_id: optUuid,
+  gate_code: z.string().trim().min(1).max(40).nullable().optional(),
+  baseline_version_id: optUuid,
+  title: z.string().trim().min(1).max(300),
+  kind: z.enum(["scope", "schedule", "cost", "quality", "other"]),
+  description: z.string().trim().min(1).max(2000),
+  impact_jsonb: z.array(z.unknown()).optional(),
+};
+const changeStatus = z.enum(["draft", "submitted", "under_review", "approved", "rejected", "withdrawn", "implemented"]);
+
 export const changeCreateSchema = z
-  .object({
-    reason,
-    board_id: uuidSchema,
-    portfolio_id: uuidSchema,
-    programme_id: optUuid,
-    project_id: optUuid,
-    gate_code: z.string().trim().min(1).max(40).nullable().optional(),
-    baseline_version_id: optUuid,
-    title: z.string().trim().min(1).max(300),
-    kind: z.enum(["scope", "schedule", "cost", "quality", "other"]),
-    description: z.string().trim().min(1).max(2000),
-    impact_jsonb: z.array(z.unknown()).optional(),
-    status: z.enum(["draft", "submitted", "under_review", "approved", "rejected", "withdrawn", "implemented"]).optional(),
-  })
+  .object({ ...changeShape, status: changeStatus.optional() })
   .strict();
 
 export const changePutSchema = z
-  .object({
-    reason,
-    board_id: uuidSchema,
-    portfolio_id: uuidSchema,
-    programme_id: optUuid,
-    project_id: optUuid,
-    gate_code: z.string().trim().min(1).max(40).nullable().optional(),
-    baseline_version_id: optUuid,
-    title: z.string().trim().min(1).max(300),
-    kind: z.enum(["scope", "schedule", "cost", "quality", "other"]),
-    description: z.string().trim().min(1).max(2000),
-    impact_jsonb: z.array(z.unknown()).optional(),
-    status: z.enum(["draft", "submitted", "under_review", "approved", "rejected", "withdrawn", "implemented"]),
-  })
+  .object({ ...changeShape, status: changeStatus })
   .strict();
 
 export const changeDecideSchema = z
@@ -250,27 +218,19 @@ export const aiForecastSaveSchema = z
   })
   .strict();
 
-export const aiNextActionCreateSchema = z
-  .object({
-    reason,
-    portfolio_id: uuidSchema,
-    project_id: optUuid,
-    action: z.string().trim().min(1).max(500),
-    priority: z.enum(["high", "medium", "low"]),
-    rationale: z.string().trim().min(1).max(1000),
-  })
-  .strict();
+const aiNextActionShape = {
+  reason,
+  portfolio_id: uuidSchema,
+  project_id: optUuid,
+  action: z.string().trim().min(1).max(500),
+  priority: z.enum(["high", "medium", "low"]),
+  rationale: z.string().trim().min(1).max(1000),
+};
+
+export const aiNextActionCreateSchema = z.object(aiNextActionShape).strict();
 
 export const aiNextActionPutSchema = z
-  .object({
-    reason,
-    portfolio_id: uuidSchema,
-    project_id: optUuid,
-    action: z.string().trim().min(1).max(500),
-    priority: z.enum(["high", "medium", "low"]),
-    rationale: z.string().trim().min(1).max(1000),
-    status: z.enum(["open", "done", "dismissed"]),
-  })
+  .object({ ...aiNextActionShape, status: z.enum(["open", "done", "dismissed"]) })
   .strict();
 
 export const aiAssistLinkSchema = z
@@ -305,18 +265,8 @@ export const stakeholderCreateSchema = z
   })
   .strict();
 
-export const stakeholderPutSchema = z
-  .object({
-    reason,
-    portfolio_id: uuidSchema,
-    project_id: optUuid,
-    name: z.string().trim().min(1).max(200),
-    role: z.string().trim().min(1).max(200),
-    influence: z.number().int().min(1).max(5),
-    interest: z.number().int().min(1).max(5),
-    contact_note: z.string().trim().min(1).max(500).nullable().optional(),
-  })
-  .strict();
+/** Create and put take exactly the same stakeholder body. */
+export const stakeholderPutSchema = stakeholderCreateSchema;
 
 export const commsPlanCreateSchema = z
   .object({
@@ -434,18 +384,8 @@ export const lessonCreateSchema = z
   })
   .strict();
 
-export const lessonPutSchema = z
-  .object({
-    reason,
-    portfolio_id: uuidSchema,
-    project_id: optUuid,
-    source_kind: z.enum(["gate", "closure", "other"]),
-    source_ref: z.string().trim().min(1).max(200),
-    title: z.string().trim().min(1).max(300),
-    body: z.string().trim().min(1).max(5000),
-    category: z.string().trim().min(1).max(100).optional(),
-  })
-  .strict();
+/** Create and put take exactly the same lesson body. */
+export const lessonPutSchema = lessonCreateSchema;
 
 export const lessonSuggestSchema = z
   .object({
@@ -596,15 +536,7 @@ export const plcChangeAssessSchema = z
           owner_id: z.string().trim().min(1).max(100),
         }).strict()).min(1).max(500),
         stakeholder_user_ids: z.array(z.string().trim().min(1).max(100)).max(500),
-        assignments: z.array(z.object({
-          user_id: z.string().trim().min(1).max(100),
-          role: z.string().trim().min(1).max(40),
-          project_id: z.string().trim().min(1).max(100),
-          stage_code: z.string().trim().min(1).max(80).nullable().optional(),
-          work_package_id: z.string().trim().min(1).max(100).nullable().optional(),
-          is_primary: z.boolean().optional(),
-          deputy_user_id: z.string().trim().min(1).max(100).nullable().optional(),
-        }).strict()).max(200),
+        assignments: z.array(z.object(roleAssignmentShape).strict()).max(200),
         schedule_shift_days: z.number().min(-3650).max(3650),
         cost_shift_pct: z.number().min(-1000).max(1000),
         touches_frozen_baseline: z.boolean(),

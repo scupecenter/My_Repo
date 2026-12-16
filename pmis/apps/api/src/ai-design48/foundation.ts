@@ -6,11 +6,7 @@
  * an explicit permission + tenant scope before acting.
  */
 export interface Scope { tenantId: string; projectId?: string; userId: string; permissions: string[] }
-export const DESIGN48_PERMISSIONS = [
-  'ai.foundation.read', 'ai.quarantine.review', 'ai.training.use',
-  'ai.translate.use', 'ai.tone.manage', 'ai.tools.read', 'ai.backup.manage',
-] as const;
-export function requireScope(scope: Scope, permission: string, tenantId: string): void {
+function requireScope(scope: Scope, permission: string, tenantId: string): void {
   if (!scope.tenantId || scope.tenantId !== tenantId) throw new Error('tenant scope mismatch');
   if (!scope.permissions.includes(permission)) throw new Error(`missing permission ${permission}`);
 }
@@ -111,8 +107,34 @@ export function trainingDataAllowed(mode: 'sandbox' | 'production', settings = F
 }
 
 // AI-13.04 translation preserving numbers, names and glossary terms.
-export function protectedTokens(text: string): string[] {
-  return text.match(/\b\d[\d.,:%/-]*\b|[A-Z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)+|[A-Z]{2,}[A-Za-z0-9_]*/g) ?? [];
+function protectedTokens(text: string): string[] {
+  const shapes = [/\b\d+(?:[.,:/-]\d+)*%?/g, /[A-Z]{2}[A-Za-z0-9_]*/g];
+  const found: { at: number; token: string; shape: number }[] = [];
+  shapes.forEach((re, shape) => {
+    for (const m of text.matchAll(re)) found.push({ at: m.index, token: m[0], shape: shape === 0 ? 0 : 2 });
+  });
+  let i = 0;
+  while (i < text.length) {
+    if (!/[A-Z]/.test(text[i]!)) { i++; continue; }
+    let j = i + 1;
+    while (j < text.length && /[A-Za-z0-9]/.test(text[j]!)) j++;
+    let parts = 0;
+    while (text[j] === '-' && /[A-Za-z0-9]/.test(text[j + 1] ?? '')) {
+      parts++;
+      j++;
+      while (j < text.length && /[A-Za-z0-9]/.test(text[j]!)) j++;
+    }
+    if (parts > 0) { found.push({ at: i, token: text.slice(i, j), shape: 1 }); i = j; } else i++;
+  }
+  found.sort((a, b) => a.at - b.at || a.shape - b.shape);
+  const out: string[] = [];
+  let covered = -1;
+  for (const x of found) {
+    if (x.at < covered) continue;
+    out.push(x.token);
+    covered = x.at + x.token.length;
+  }
+  return out;
 }
 export function translationPreserves(source: string, translated: string, glossary: Record<string, string> = {}): { ok: boolean; missing: string[] } {
   const missing = protectedTokens(source).filter((t) => !translated.includes(t));

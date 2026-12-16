@@ -23,7 +23,7 @@ const RECENT_MAX = 5;
 const loadList = (key: string): string[] => { const v = loadPref<unknown>(key, []); return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []; };
 
 /** What the Site Register URL selects: a stream (`?stream=`), a work view (`?view=`) or everything. */
-export function siteSelection(pathname: string, search: string): { stream: string; view: string; section: string } {
+function siteSelection(pathname: string, search: string): { stream: string; view: string; section: string } {
   if (!pathname.startsWith('/sites')) return { stream: '', view: '', section: '' };
   const p = new URLSearchParams(search);
   return { stream: p.get('stream') ?? '', view: p.get('view') ?? '', section: p.get('section') ?? '' };
@@ -59,7 +59,7 @@ function SubmenuFlyout({ enabled, onNavigate, children, panel, testid = 'nav-fly
     setPos(rtl ? { top: r.top, right: window.innerWidth - r.left } : { top: r.top, left: r.right });
   };
   return (
-    <div ref={ref} onMouseEnter={show} onMouseLeave={() => setPos(null)} onFocus={show}
+    <div ref={ref} role="presentation" onMouseEnter={show} onMouseLeave={() => setPos(null)} onFocus={show}
       onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setPos(null); }}
       onKeyDown={(e) => { if (e.key === 'Escape') setPos(null); }}>
       {children}

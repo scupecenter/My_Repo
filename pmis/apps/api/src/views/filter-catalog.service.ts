@@ -120,7 +120,7 @@ const groupOf = (name: string | null | undefined, fallback: FilterGroupInfo): Fi
           n
             .toLowerCase()
             .replace(/[^a-z0-9\u0600-\u06ff]+/g, '_')
-            .replace(/^_+|_+$/g, '')
+            .replace(/^_+/, '').replace(/([^_])_+$/, '$1')
             .slice(0, 60) || 'x'
         }`,
         label_en: n,

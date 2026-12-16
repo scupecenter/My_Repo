@@ -4,11 +4,6 @@
  * AI-10.02. Deterministic engines only: AI proposes, these engines compute,
  * a human approves. No new tables; caller supplies RLS-scoped records.
  */
-export const DOMAIN_PERMISSIONS = [
-  'ai.contracts.read', 'ai.ocr.use', 'ai.photos.qc', 'ai.maps.query',
-  'ai.schedule.propose', 'ai.resources.read', 'ai.risks.link', 'ai.procurement.match',
-] as const;
-
 // AI-06.02 contract/document version diff: clauses, values, dates.
 export interface Clause { key: string; text: string; value?: number; date?: string }
 export function diffClauses(before: Clause[], after: Clause[]): { added: Clause[]; removed: Clause[]; changed: Array<{ key: string; before: Clause; after: Clause }> } {
