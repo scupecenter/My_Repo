@@ -147,6 +147,10 @@ function writeWithSpecials(wb: Workbook): NodeBuffer {
 }
 
 export class Workbook extends ExcelWorkbookModel {
+  /** Visits every sheet in order, as the suites read a reopened workbook. */
+  eachSheet(callback: (worksheet: Worksheet, sheetId: number) => void): void {
+    this.worksheets.forEach((ws, i) => callback(ws, i + 1));
+  }
   readonly xlsx = {
     /** Parses through the one reader (formula cells reported, never evaluated) into this workbook. */
     load: async (data: NodeBuffer | Uint8Array | ArrayBuffer): Promise<Workbook> => {
@@ -157,6 +161,9 @@ export class Workbook extends ExcelWorkbookModel {
       return this;
     },
     /** Serialises through the one writer; formula/error fixture cells are injected as true XML. */
-    writeBuffer: async (): Promise<NodeBuffer> => writeWithSpecials(this),
+    writeBuffer: async (): Promise<ArrayBuffer> => {
+      const buf = writeWithSpecials(this);
+      return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer;
+    },
   };
 }
