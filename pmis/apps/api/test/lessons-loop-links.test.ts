@@ -17,6 +17,16 @@ describe('lessons loop links', () => {
     const f = await db.query(`SELECT 1 FROM register_fields WHERE register_key = 'lessons_learned' AND code = 'risk_entity_id'`);
     expect(f.rows).toHaveLength(1);
   });
+  it('a lesson can be linked to the contractor company through the register link catalogue, check off', async () => {
+    const r = await db.query(`SELECT l.target_register, l.target_record_type, l.enforce, l.is_active FROM register_links l WHERE l.register_key = 'lessons_learned' AND l.field_code = 'contractor_record_id'`);
+    expect(r.rows).toHaveLength(1);
+    expect(r.rows[0].target_register).toBe('contractors');
+    expect(r.rows[0].target_record_type).toBe('company');
+    expect(r.rows[0].enforce).toBe(false);
+    expect(r.rows[0].is_active).toBe(true);
+    const f = await db.query(`SELECT 1 FROM register_fields WHERE register_key = 'lessons_learned' AND code = 'contractor_record_id'`);
+    expect(f.rows).toHaveLength(1);
+  });
   it('the NCR link has its field, or neither exists while the NCR register is not installed', async () => {
     const f = await db.query(`SELECT 1 FROM register_fields WHERE register_key = 'lessons_learned' AND code = 'ncr_record_id'`);
     const l = await db.query(`SELECT 1 FROM register_links WHERE register_key = 'lessons_learned' AND field_code = 'ncr_record_id'`);
