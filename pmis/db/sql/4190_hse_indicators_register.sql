@@ -7,7 +7,7 @@
 SELECT set_config('app.region_ids', '*', true);
 
 INSERT INTO register_definitions (register_key, name_en, name_ar, module_key, kind, site_scoped, multiple_per_site, record_types, approval_levels, rules, enabled, sort_order) VALUES
-  ('hse_indicators', 'HSE Indicators', 'مؤشرات الصحة والسلامة والبيئة', 'hse_indicators', 'register', true, true, ARRAY[]::text[], 2, '{}'::jsonb, true, 229)
+  ('hse_indicators', 'HSE Indicators', 'مؤشرات الصحة والسلامة والبيئة', 'hse_indicators', 'register', true, true, ARRAY[]::text[], 2, '{}'::jsonb, true, 233)
 ON CONFLICT (register_key) DO NOTHING;
 
 INSERT INTO register_fields (register_key, code, label_en, label_ar, field_type, required, is_actual, derived, options, in_list, section, sort_order, list_catalogue) VALUES
@@ -39,7 +39,7 @@ ON CONFLICT (template_id) DO NOTHING;
 SELECT tpl_sync_all();
 
 INSERT INTO nav_item_catalogue (key, default_group, ord, added_in)
-VALUES ('hse_indicators', 'registers', 51, '4190')
+VALUES ('hse_indicators', 'registers', 63, '4190')
 ON CONFLICT (key) DO NOTHING;
 
 -- Declared link (1155 wrote this row but it never landed: the source register did not exist when 1155 ran,
@@ -57,7 +57,7 @@ ON CONFLICT (register_key, field_code) DO NOTHING;
 DO $$
 DECLARE def text;
   marker text := '    (''warranty_dlp'', ''registers'', ''project'', 303, ''Warranty / DLP Tracker'', ''متابعة الضمان وفترة العيوب'', ''{sites}''::text[]),';
-  add text := E'\n    (''hse_indicators'', ''registers'', ''project'', 310, ''HSE Indicators'', ''مؤشرات الصحة والسلامة والبيئة'', ''{sites}''::text[]),';
+  add text := E'\n    (''hse_indicators'', ''registers'', ''project'', 314, ''HSE Indicators'', ''مؤشرات الصحة والسلامة والبيئة'', ''{sites}''::text[]),';
 BEGIN
   def := pg_get_functiondef('public.data_reset_parts()'::regprocedure);
   IF position('''hse_indicators''' IN def) = 0 THEN
