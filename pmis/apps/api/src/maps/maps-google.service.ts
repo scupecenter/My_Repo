@@ -34,7 +34,8 @@ const CFG_DEFAULT: MapGoogleCfg = {
 export const GOOGLE_KEY_RE = /^[A-Za-z0-9_-]{20,100}$/;
 const TIMEOUT_MS = 8000;
 const TILE_TIMEOUT_MS = 10_000;
-const USER_AGENT = "Sham-PMIS-maps/1.0 (site planning; non-personal)";
+export const GOOGLE_MAPS_USER_AGENT = "Telecom-Site-Delivery-Workspace-maps/1.0 (site planning; non-personal)";
+const USER_AGENT = GOOGLE_MAPS_USER_AGENT;
 const GOOGLE_HOSTS = new Set(["maps.googleapis.com", "tile.googleapis.com"]);
 
 /** Paid Google calls are bounded twice (the shared database rate limiter, migration 1380):

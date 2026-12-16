@@ -7,7 +7,7 @@ import { Actor, actor, plainAdmin } from './wf-helpers';
 import { putUiFeatures } from './ui-features-write';
 import { encryptSecret, parseEncKey } from '../src/common/totp';
 import { MapsGoogleController } from '../src/maps/maps-google.controller';
-import { GOOGLE_RATE_LIMITS, MapsGoogleService, googleSessionCacheKey } from '../src/maps/maps-google.service';
+import { GOOGLE_MAPS_USER_AGENT, GOOGLE_RATE_LIMITS, MapsGoogleService, googleSessionCacheKey } from '../src/maps/maps-google.service';
 
 /**
  * Migration 9635, contract 0.15.9635 (audit gap #11): Google Maps as a settings option next to the self-hosted tiles.
@@ -192,6 +192,7 @@ describe('Google paid-door guards (unit)', () => {
     expect(fn).not.toHaveBeenCalled();
     const adminSvc = fakeMaps({ grants: [], admin: true }).svc;
     expect((await adminSvc.geocode(auth, { q: 'Tripoli' })).results).toHaveLength(1);
+    expect(GOOGLE_MAPS_USER_AGENT).toBe('Telecom-Site-Delivery-Workspace-maps/1.0 (site planning; non-personal)');
   });
 
   it('bounds geocoding per person per minute and by the daily cap, answering 429', async () => {
