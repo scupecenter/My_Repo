@@ -8,7 +8,7 @@ import { parseIfMatch } from "../common/etag";
 import { parse } from "../common/zod";
 import { APP_CONFIG, AppConfig } from "../config/config";
 import { DbService } from "../db/db.service";
-import { applyContext, jobContext } from "../logs/context";
+import { applyContext, jobContext } from "../common/context";
 import { JobRunsService } from "../logs/job-runs.service";
 import { requestPinnedHttps, resolveWebhookUrl, signPayload } from "./outbound.service";
 import {
