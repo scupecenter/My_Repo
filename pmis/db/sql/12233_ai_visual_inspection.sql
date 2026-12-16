@@ -590,12 +590,9 @@ CREATE TRIGGER ai_visual_photo_queue AFTER INSERT ON public.document_files
   FOR EACH ROW EXECUTE FUNCTION public.ai_visual_photo_queued();
 
 -- Central notification catalogue rows (additive, 2600 pattern): kinds delivered through notify_emit above.
-DO $$
-BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'notif_catalogue_core' AND pronamespace = 'public'::regnamespace) THEN
-    ALTER FUNCTION notif_catalogue() RENAME TO notif_catalogue_core;
-  END IF;
-END $$;
+-- The catalogue is NOT wrapped here: lexicographic replay runs 12233 before the later
+-- notif_catalogue patchers (9623 and on), which patch its definition in place and would
+-- lose their anchor in a wrapper. 9970_ai_visual_late_binding wraps the final catalogue.
 CREATE OR REPLACE FUNCTION notif_catalogue_extra_12233() RETURNS jsonb
 LANGUAGE sql IMMUTABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
   SELECT jsonb_build_array(
@@ -608,12 +605,6 @@ LANGUAGE sql IMMUTABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg
     jsonb_build_object('code', 'ai_visual_escalated', 'category', 'ai', 'label_en', 'AI visual draft waiting', 'label_ar', 'مسودة فحص بصري بانتظار المراجعة', 'kind', 'ai_visual_escalated',
       'default_recipients', jsonb_build_array('affected_user'), 'eligible_roles', '"all"'::jsonb, 'system_admins_only', false, 'mandatory', false, 'immediate', false,
       'default_channels', jsonb_build_object('in_app', true, 'email', false)))
-$$;
-CREATE OR REPLACE FUNCTION notif_catalogue() RETURNS jsonb
-LANGUAGE sql IMMUTABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  SELECT coalesce(public.notif_catalogue_core(), '[]'::jsonb) || coalesce((
-    SELECT jsonb_agg(x) FROM jsonb_array_elements(public.notif_catalogue_extra_12233()) x
-    WHERE NOT EXISTS (SELECT 1 FROM jsonb_array_elements(public.notif_catalogue_core()) c WHERE c ->> 'code' = x ->> 'code')), '[]'::jsonb)
 $$;
 
 DO $$
