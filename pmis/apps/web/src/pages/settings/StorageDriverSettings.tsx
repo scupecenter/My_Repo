@@ -11,6 +11,7 @@ import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { fmtDateTime } from '@/lib/time';
 import { FieldErr } from './Calendar';
+import { StorageProtectionSettings } from './StorageProtectionSettings';
 
 type Dlg =
   | { t: 'new' }
@@ -150,6 +151,8 @@ export function StorageDriverSettings() {
           </ul>
         )}
       </section>
+
+      <StorageProtectionSettings />
 
       {dlg?.t === 'new' && (
         <FormDialog open onClose={close} testid="sds-dialog" title={t('sds.request_title')} busy={create.isPending} error={create.isError && !Object.keys(errs).length ? errText(create.error, t) : null}

@@ -12,7 +12,7 @@ import { ProblemException } from '../common/problem';
 import { SyslogService } from '../auth/syslog.service';
 import { DbService } from '../db/db.service';
 import { ClamdScanner, ScannerUnavailable, type Scanner } from './clamav';
-import { GcmEncryptor, MasterKeys, Sha256Tap, gcmDecryptStream, newDataKey, sha256Hex, unwrapDataKey, wrapDataKey } from './file-crypto';
+import { GcmEncryptor, MasterKeys, Sha256Tap, gcmDecryptStream, newDataKey, sha256Hex, unwrapDataKey, wrapDataKey } from '../config/file-crypto';
 
 /**
  * Object storage for documents, blank forms and zip exports (ADR 0008).
@@ -125,7 +125,7 @@ export function storageFor(cfg: AppConfig['storage']): ObjectStorage {
 }
 
 /** Random object key under a prefix: `docs/2026/11/<uuid>`. Never derived from a file name. */
-export function newObjectKey(prefix: 'docs' | 'forms' | 'exports' | 'imports', now: Date = new Date()): string {
+export function newObjectKey(prefix: 'docs' | 'forms' | 'exports' | 'imports' | 'chat', now: Date = new Date()): string {
   return `${prefix}/${now.getUTCFullYear()}/${String(now.getUTCMonth() + 1).padStart(2, '0')}/${randomUUID()}`;
 }
 
@@ -158,6 +158,12 @@ export interface MetaStore {
   malwareAlert(title: string, detail: Record<string, unknown>, dedup: string): Promise<void>;
   /** The scan state of each key (Q195, migration 0056): `legacy` for an object without an envelope. */
   scanStates?(keys: string[]): Promise<Map<string, Envelope['scan_status'] | 'legacy'>>;
+  /**
+   * Keys the retention purge may delete (file protection item 9): envelopes older than the retention
+   * period that no record references, quarantined infected objects, and stale pending scans.
+   * The SQL selector never returns a referenced object or one under legal hold.
+   */
+  retentionCandidates?(retentionDays: number, limit: number): Promise<string[]>;
 }
 
 /** What the storage layer tells the System Log and the security alerts. */
@@ -220,6 +226,11 @@ export class DbMetaStore implements MetaStore {
   }
   async malwareAlert(title: string, detail: Record<string, unknown>, dedup: string): Promise<void> {
     await this.db.client.$executeRaw(Prisma.sql`SELECT storage_malware_alert(${title}::text, ${JSON.stringify(detail)}::jsonb, ${dedup}::text, NULL::uuid)`);
+  }
+  async retentionCandidates(retentionDays: number, limit: number): Promise<string[]> {
+    const rows = await this.db.client.$queryRaw<{ storage_retention_candidates: string }[]>(
+      Prisma.sql`SELECT storage_retention_candidates(${retentionDays}::int, ${limit}::int)`);
+    return rows.map((r) => r.storage_retention_candidates);
   }
   async scanStates(keys: string[]): Promise<Map<string, Envelope['scan_status'] | 'legacy'>> {
     const out = new Map<string, Envelope['scan_status'] | 'legacy'>();

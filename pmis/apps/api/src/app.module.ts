@@ -162,6 +162,8 @@ import { SystemValuesController } from './settings/system-values.controller';
 import { SystemValuesService } from './settings/system-values.service';
 import { StorageDriverController } from './settings/storage-driver.controller';
 import { StorageDriverService } from './settings/storage-driver.service';
+import { StorageProtectionController } from './documents/storage-protection.controller';
+import { StorageProtectionSettingsService } from './documents/storage-protection-settings.service';
 import { ScopedSettingsController } from './settings/scoped-settings.controller';
 import { ScopedSettingsService } from './settings/scoped-settings.service';
 import { WeatherController } from './weather/weather.controller';
@@ -444,6 +446,7 @@ GuestAccessController,
       FieldFormsController, // 0.15.1496
       SystemValuesController, // 0.15.2785 (own line)
       StorageDriverController, // P15 gap #13 (migration 9637: storage driver settings, own line)
+      StorageProtectionController, // file protection item 9 (own line)
       ScopedSettingsController, // 0.15.9152 (own line)
       WeatherController, // 0.15.2770 (own line)
       SchedulesController, // 0.15.2772 (own line)
@@ -531,6 +534,7 @@ GuestAccessService,
       FieldFormsService, // 0.15.1496
       SystemValuesService, // 0.15.2785 (own line)
       StorageDriverService, // P15 gap #13 (migration 9637: storage driver settings, own line)
+      StorageProtectionSettingsService, // file protection item 9 (own line)
       ScopedSettingsService, // 0.15.9152 (own line)
       WeatherService, // 0.15.2770 (own line)
       SchedulesService, // 0.15.2772 (own line)

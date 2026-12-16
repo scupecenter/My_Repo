@@ -1,4 +1,5 @@
 import type { MetaStore, ProtectedStorage } from './storage.service';
+import type { StorageProtectionSettings } from './storage-protection-settings';
 
 /**
  * The maintenance steps of stored files (owner answer Q134). They are plain functions so that the scheduled jobs
@@ -24,6 +25,34 @@ export async function purgeExpiredExports(meta: MetaStore, store: ProtectedStora
     }
   }
   return { done, failed };
+}
+
+/**
+ * Retention/auto-delete (file protection item 9): when the admin enabled it with a retention
+ * period, deletes the objects the selector returns — unreferenced orphans, quarantined infected
+ * objects and stale pending scans older than the period. Referenced files and legal holds are
+ * excluded by the selector, so a document a record points at is never deleted by age. Off by
+ * default; a retention of 0 keeps everything forever.
+ */
+export async function purgeByRetention(
+  meta: MetaStore,
+  store: ProtectedStorage,
+  settings: StorageProtectionSettings,
+): Promise<StepResult & { skipped: boolean }> {
+  if (!settings.auto_delete_enabled || settings.retention_days <= 0 || !meta.retentionCandidates) {
+    return { done: 0, failed: 0, skipped: true };
+  }
+  const keys = await meta.retentionCandidates(settings.retention_days, settings.purge_batch);
+  let done = 0, failed = 0;
+  for (const k of keys) {
+    try {
+      await store.remove(k);
+      done++;
+    } catch {
+      failed++;
+    }
+  }
+  return { done, failed, skipped: false };
 }
 
 /** Objects stored while clamd was down (SCAN_FAILURE=fail_open): scanned now; clean ones are released, infected ones are quarantined and alerted. */

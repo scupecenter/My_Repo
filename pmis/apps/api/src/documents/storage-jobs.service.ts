@@ -1,15 +1,13 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
 import { APP_CONFIG, AppConfig } from '../config/config';
-import { JobRunsService } from '../logs/job-runs.service';
+import { JobRunsService } from '../jobs/job-runs.service';
 import { DbService } from '../db/db.service';
 import { gated } from '../jobs/job-gate';
 import { JOB_TIME_ZONE, nextRunAt } from '../jobs/jobs.service';
-import { jobHour, onJobHoursChange, type JobHourKey } from '../schedules/job-hours';
-import { purgeExpiredExports, rescanPending } from './storage-maintenance';
+import { jobHour, onJobHoursChange, type JobHourKey } from '../common/job-hours';
+import { purgeByRetention, purgeExpiredExports, rescanPending } from './storage-maintenance';
+import { storageProtectionSettings } from './storage-protection-settings';
 import { StorageService } from './storage.service';
-
-export const PURGE_HOUR = 3;
-export const RESCAN_HOUR = 4;
 
 /**
  * The nightly storage jobs (owner answer Q134): `storage_purge` deletes the stored objects of zip exports past expires_at (03:00 Africa/Tripoli),
@@ -64,8 +62,12 @@ export class StorageJobsService implements OnApplicationBootstrap, OnModuleDestr
     const id = await this.runs.start('storage_purge');
     try {
       const r = await purgeExpiredExports(this.storage.meta, this.storage.store);
-      await this.runs.finish(id, r.failed > 0 ? 'failed' : 'ok', r.done, r.failed > 0 ? `${r.failed} export(s) could not be purged` : null, { purged: r.done, failed: r.failed });
-      return { purged: r.done, failed: r.failed };
+      // Retention/auto-delete (file protection item 9): same nightly run, off unless the admin enabled it.
+      const retention = await purgeByRetention(this.storage.meta, this.storage.store, storageProtectionSettings());
+      const purged = r.done + retention.done;
+      const failed = r.failed + retention.failed;
+      await this.runs.finish(id, failed > 0 ? 'failed' : 'ok', purged, failed > 0 ? `${failed} object(s) could not be purged` : null, { purged, failed, retention_purged: retention.done, retention_skipped: retention.skipped });
+      return { purged, failed };
     } catch (e) {
       const message = e instanceof Error ? e.message.split('\n')[0] ?? 'failed' : 'failed';
       await this.runs.finish(id, 'failed', null, message);

@@ -1,6 +1,9 @@
-import { burnStamp, parseStamp, serverStamp } from '../media/photo-stamp';
-import { GeoService } from '../media/geo.service';
-import { Injectable, StreamableFile } from '@nestjs/common';
+import { burnStamp, parseStamp, serverStamp } from '../common/photo-stamp';
+import { GeoService } from './geo.service';
+import { Inject, Injectable, StreamableFile } from '@nestjs/common';
+import { APP_CONFIG, type AppConfig } from '../config/config';
+import { mintDownloadLink, verifyDownloadLink } from './download-link';
+import { storageProtectionSettings } from './storage-protection-settings';
 import { Prisma } from '../generated/prisma/client';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
@@ -12,13 +15,13 @@ import { ProblemException, problems } from '../common/problem';
 import { boolParam, oneParam, Query } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { TaskViewService, UserRefDto } from '../workflow/task-view.service';
+import { TaskViewService, UserRefDto } from './task-view.service';
 import { readExifDate } from './exif';
 import { attachmentHeader, cleanOriginalName, displayName, NameParts } from './naming';
 import { evalRule } from './rules';
 import { formatAllowed, sniff } from './sniff';
 import { StorageService, newObjectKey } from './storage.service';
-import { thumbKeysOf } from '../media/thumbs';
+import { thumbKeysOf } from '../common/thumbs';
 import { suggestSlots } from './suggest';
 import { photoMinCount, photosMissing } from './photo-missing.rules';
 
@@ -212,6 +215,7 @@ export class DocumentsService {
     private readonly view: TaskViewService,
     private readonly storage: StorageService,
     private readonly geo: GeoService,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
   // ----------------------------------------------------------------------------------------------------------------- task context
@@ -791,6 +795,17 @@ export class DocumentsService {
     return { formats: pr && Array.isArray(pr.formats) && pr.formats.length > 0 ? pr.formats.map((x) => x.toUpperCase()) : null, maxMb: pr && typeof pr.max_size_mb === 'number' ? pr.max_size_mb : null };
   }
 
+  /**
+   * Item 20 (1902): the one SQL test for "may this caller get a restricted file in bulk or as a preview". A restricted file is for the
+   * System Admin, its uploader or a holder of document_types view in its region (all regions when the right is not region-limited); a task
+   * holder opens it one by one through download(), where the database gate (doc_restricted_gate) decides. Aliases: f = document_files,
+   * s = document_slots, dt = document_types. Used by the zip export and by the media gallery, its thumbnails and its zip export.
+   */
+  async classificationOkSql(): Promise<Prisma.Sql> {
+    const dview = await this.access.regions('document_types', 'view');
+    return Prisma.sql`(dt.classification <> 'restricted' OR coalesce(app_actor_is_system_admin(), false) OR f.uploaded_by = app_actor() OR ${dview === null}::boolean OR s.region_id = ANY(${dview ?? []}::int[]))`;
+  }
+
   // ----------------------------------------------------------------------------------------------------------------- register scope
   /**
    * Files in register-record slots (Q131) are visible only to callers who also hold the register's own module (view) in the slot's
@@ -842,6 +857,49 @@ export class DocumentsService {
       ${JSON.stringify({ file_id: f.id, download_name: name, original_name: f.original_name, version: f.version, is_current: f.is_current, size_bytes: Number(f.size_bytes), sha256: f.sha256, slot_status: f.slot_status })}::jsonb)`);
     void auth;
     const stream = await this.storage.store.get(f.storage_key as string);
+    return {
+      file: new StreamableFile(stream, { type: f.mime_type, disposition: attachmentHeader(name), length: Number(f.size_bytes) }),
+      headers: { 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' },
+    };
+  }
+
+  /**
+   * A short signed download link for one file (file protection item 9): creation needs the same
+   * download right and region visibility as download(); the link itself (HMAC, expiry from the
+   * storage.protection setting, recorded nonce) is the authority at redemption.
+   */
+  async createDownloadLink(auth: AuthContext, fileId: string): Promise<{ url: string; expires_at: string }> {
+    void auth;
+    const regions = await this.downloadRegions();
+    if (!uuidSchema.safeParse(fileId).success) throw problems.notFound();
+    const rows = await this.db.tx.$queryRaw<{ region_id: number | null }[]>(Prisma.sql`
+      SELECT s.region_id FROM document_files f JOIN document_slots s ON s.id = f.slot_id WHERE f.id = ${fileId}::uuid
+      UNION ALL SELECT s.region_id FROM snag_photos p JOIN snags s ON s.id = p.snag_id WHERE p.id = ${fileId}::uuid
+      UNION ALL SELECT NULL::int FROM document_blank_forms b WHERE b.id = ${fileId}::uuid`);
+    const row = rows[0];
+    if (!row || (regions !== null && row.region_id !== null && !regions.includes(row.region_id))) throw problems.notFound();
+    const settings = storageProtectionSettings();
+    const link = mintDownloadLink(this.config.contextKey, fileId, settings.download_link_ttl_minutes);
+    await this.db.tx.$executeRaw(Prisma.sql`SELECT download_link_create(${link.nonce}::uuid, ${fileId}::uuid, ${link.expires_at}::timestamptz)`);
+    return { url: `/files/download?token=${encodeURIComponent(link.token)}`, expires_at: link.expires_at };
+  }
+
+  /** Redeems a signed download link: signature, expiry and the recorded nonce (one-time when the setting says so), then the safe download headers. */
+  async downloadByLink(token: string): Promise<{ file: StreamableFile; headers: Record<string, string> }> {
+    const verdict = verifyDownloadLink(this.config.contextKey, token);
+    if (!verdict.ok) throw problems.notFound('The download link is not valid or has expired.');
+    const redeemed = await this.db.client.$queryRaw<{ download_link_redeem: boolean }[]>(
+      Prisma.sql`SELECT download_link_redeem(${verdict.payload.nonce}::uuid, ${verdict.payload.file_id}::uuid)`);
+    if (redeemed[0]?.download_link_redeem !== true) throw problems.notFound('The download link is not valid or has expired.');
+    const fileId = verdict.payload.file_id;
+    const rows = await this.db.client.$queryRaw<{ original_name: string; ext: string | null; mime_type: string; size_bytes: bigint; storage_key: string }[]>(Prisma.sql`
+      SELECT f.original_name, f.ext, f.mime_type, f.size_bytes, f.storage_key FROM document_files f WHERE f.id = ${fileId}::uuid
+      UNION ALL SELECT 'snag-photo', p.ext, p.mime_type, p.size_bytes, p.storage_key FROM snag_photos p WHERE p.id = ${fileId}::uuid
+      UNION ALL SELECT b.original_name, b.ext, b.mime_type, b.size_bytes, b.storage_key FROM document_blank_forms b WHERE b.id = ${fileId}::uuid`);
+    const f = rows[0];
+    if (!f) throw problems.notFound('The download link is not valid or has expired.');
+    const name = cleanOriginalName(f.original_name) || `download.${f.ext ?? 'bin'}`;
+    const stream = await this.storage.store.get(f.storage_key);
     return {
       file: new StreamableFile(stream, { type: f.mime_type, disposition: attachmentHeader(name), length: Number(f.size_bytes) }),
       headers: { 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' },
@@ -910,7 +968,7 @@ export class DocumentsService {
       if (v === undefined) return [];
       return (Array.isArray(v) ? v : [v]).map((x) => String(x)).filter((x) => x !== '');
     };
-    const regionIds = arr('region_id').map((x) => (/^[0-9]{1,2}$/.test(x) ? Number(x) : NaN));
+    const regionIds = arr('region_id').map((x) => (/^[0-9]{1,2}$/.test(x) ? Number(x) : Number.NaN));
     if (regionIds.some(Number.isNaN)) throw problems.validation([{ path: '/region_id', code: 'invalid', message: 'region_id is an integer.' }]);
     if (regionIds.length > 0) conds.push(Prisma.sql`s.region_id = ANY(${regionIds}::int[])`);
     const stage = oneParam(q, 'stage_code');

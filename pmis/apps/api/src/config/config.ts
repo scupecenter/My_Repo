@@ -1,8 +1,8 @@
 import { z } from 'zod';
-import { parseEncKey } from '../auth/totp';
-import { MasterKeys, parseMasterKeys } from '../documents/file-crypto';
-import { parseContextKey } from '../db/session-context';
-import { readEnvWithFallback } from './env-fallback';
+import { parseEncKey } from '../common/totp';
+import { MasterKeys, parseMasterKeys } from './file-crypto';
+import { parseContextKey } from '../common/session-context';
+import { readEnvWithFallback } from '../common/env-fallback';
 
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('production'),
@@ -51,6 +51,10 @@ const schema = z.object({
   VAPID_PUBLIC_KEY: z.string().optional(),
   VAPID_PRIVATE_KEY: z.string().optional(),
   VAPID_SUBJECT: z.string().optional(),
+  // Connect Mobile push (9732). The provider keys are normally entered by an admin in Settings (sealed in the
+  // database); these environment values are the fallback for installs that keep keys out of the database.
+  APNS_PRIVATE_KEY: z.string().optional(),
+  FCM_SERVICE_ACCOUNT_JSON: z.string().optional(),
   // Outbound mail (owner answer Q167, migration 0055). Off when SMTP_HOST is empty: the queue then records what it would have sent.
   SMTP_HOST: z.string().optional(),
   SMTP_PORT: z.coerce.number().int().min(1).max(65535).optional(),
@@ -79,7 +83,7 @@ export interface ScanConfig {
   onFailure: 'fail_closed' | 'fail_open';
 }
 
-export interface StorageConfig {
+interface StorageConfig {
   driver: 's3' | 'local';
   /** Directory of the local driver (also created when it is missing). */
   localDir: string;
@@ -103,14 +107,21 @@ export interface MailConfig {
   heloName: string;
 }
 
-export interface WebPushConfig {
+interface MobilePushConfig {
+  /** APNs .p8 private key (PEM), environment fallback only. */
+  apnsPrivateKey: string;
+  /** FCM service-account JSON, environment fallback only. */
+  fcmServiceAccountJson: string;
+}
+
+interface WebPushConfig {
   enabled: boolean;
   publicKey: string;
   privateKey: string;
   subject: string;
 }
 
-export type ProcessRole = 'api' | 'worker' | 'all';
+type ProcessRole = 'api' | 'worker' | 'all';
 
 export interface AppConfig {
   nodeEnv: 'development' | 'test' | 'production';
@@ -130,6 +141,8 @@ export interface AppConfig {
   /** PROCESS_ROLE (default 'all'); loadConfig always sets it, test literals may omit it (treated as 'all'). */
   processRole?: ProcessRole;
   webPush: WebPushConfig;
+  /** Connect Mobile push environment fallback keys (9732). Optional: test literals may omit it. */
+  mobilePush?: MobilePushConfig;
   /** Where document files and zip exports are kept. */
   storage: StorageConfig;
   /** Master keys of the envelope encryption of stored files (FILE_ENC_KEY). */
@@ -147,7 +160,7 @@ export interface AppConfig {
 const ADDR_RE = /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$/;
 
 /** "Sham PMIS <pmis@example.ly>" or "pmis@example.ly". Returns null when it is not one of the two forms (no line breaks, no quotes). */
-export function parseFrom(v: string): { address: string; header: string } | null {
+function parseFrom(v: string): { address: string; header: string } | null {
   const t = v.trim();
   const m = /^([^<>"\r\n]{1,80}?)\s*<([^<>\s]+)>$/.exec(t);
   if (m) {
@@ -190,90 +203,23 @@ function mailFrom(v: z.infer<typeof schema>): MailConfig {
   return { ...base, enabled: true, user, pass, fromAddress: (from as { address: string }).address, fromHeader: (from as { header: string }).header };
 }
 
-/** One problem of a storage target, with the field it belongs to (the API answers these as 422 field errors). */
-export interface StorageDriverProblem { path: string; message: string }
-
-const S3_BUCKET_RE = /^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/;
-const S3_REGION_RE = /^[a-z]{2}-[a-z]+-[0-9]+$/;
-
-/** The half-set refusal of the start-up guard, shared so the Settings validation can never drift from it. */
-export const STORAGE_HALF_SET_MESSAGE =
-  'S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY and S3_SECRET_KEY must all be set to use S3 storage (or none, for local disk)';
-
-/**
- * A storage target an admin asks the installer to switch to (Settings > Documents > Storage, migration 9637).
- * The keys are never part of it: the installer holds them, and the app never stores or returns them.
- */
-export interface StorageDriverTarget {
-  driver: 'local' | 's3';
-  endpoint?: string | null;
-  bucket?: string | null;
-  region?: string | null;
-  localDir?: string | null;
-}
-
-/**
- * Validates a storage target the way the start-up guard validates the environment: an S3 target needs its endpoint and
- * bucket (all of it, never half of it); a local target takes no S3 fields. Returns the problems, empty when valid.
- * The API service, the SQL door of migration 9637 and the web form check the same rules.
- */
-export function storageDriverProblems(t: StorageDriverTarget): StorageDriverProblem[] {
-  const problems: StorageDriverProblem[] = [];
-  const trim = (x: string | null | undefined): string | undefined => (x && x.trim() !== '' ? x.trim() : undefined);
-  const endpoint = trim(t.endpoint), bucket = trim(t.bucket), region = trim(t.region), localDir = trim(t.localDir);
-  if (t.driver !== 'local' && t.driver !== 's3') {
-    problems.push({ path: '/driver', message: 'driver must be local or s3' });
-    return problems;
-  }
-  if (t.driver === 's3') {
-    if (!endpoint && !bucket) {
-      problems.push({ path: '/endpoint', message: 'An S3 target needs an endpoint and a bucket (both or neither) — a half-set S3 target is refused, as a half-set S3 environment stops the API at start-up' });
-    } else {
-      if (!endpoint) {
-        problems.push({ path: '/endpoint', message: 'An S3 target needs an endpoint' });
-      } else {
-        try {
-          const u = new URL(endpoint);
-          if (u.protocol !== 'http:' && u.protocol !== 'https:') problems.push({ path: '/endpoint', message: 'endpoint must be an http(s) URL' });
-        } catch {
-          problems.push({ path: '/endpoint', message: 'endpoint must be an http(s) URL' });
-        }
-      }
-      if (!bucket) problems.push({ path: '/bucket', message: 'An S3 target needs a bucket' });
-      else if (!S3_BUCKET_RE.test(bucket) || bucket.includes('..')) problems.push({ path: '/bucket', message: 'bucket must be 3 to 63 lower-case letters, digits, dots and hyphens' });
-    }
-    if (region !== undefined && !S3_REGION_RE.test(region)) problems.push({ path: '/region', message: 'region must look like us-east-1' });
-    if (localDir !== undefined) problems.push({ path: '/local_dir', message: 'local_dir does not apply to S3 storage' });
-  } else {
-    if (endpoint !== undefined) problems.push({ path: '/endpoint', message: 'endpoint does not apply to local storage' });
-    if (bucket !== undefined) problems.push({ path: '/bucket', message: 'bucket does not apply to local storage' });
-    if (region !== undefined) problems.push({ path: '/region', message: 'region does not apply to local storage' });
-    if (localDir !== undefined && (localDir.length > 500 || /[\u0000-\u001f\u007f]/.test(localDir))) {
-      problems.push({ path: '/local_dir', message: 'local_dir must be at most 500 characters of plain text' });
-    }
-  }
-  return problems;
-}
-
-/**
- * Display-only flavour of an S3 endpoint (MinIO on-prem, Amazon S3, or another S3-compatible server). The driver the
- * API runs is only 's3' or 'local'; this never changes what the storage does.
- */
-export function resolveStorageVariant(endpoint: string | null | undefined): 'local' | 'minio' | 'aws-s3' | 's3-compatible' {
-  if (!endpoint || endpoint.trim() === '') return 'local';
-  const host = (() => { try { return new URL(endpoint.trim()).hostname.toLowerCase(); } catch { return endpoint.trim().toLowerCase(); } })();
-  if (host.includes('minio')) return 'minio';
-  if (host.endsWith('.amazonaws.com')) return 'aws-s3';
-  return 's3-compatible';
+/** A local storage directory inside a web root would let the web server hand stored files out (and, on a misconfigured server, run them). Refused at start-up (file protection item 9). */
+export function storageDirProblem(dir: string): string | null {
+  const parts = dir.replace(/\\/g, '/').split('/').filter((p) => p !== '' && p !== '.');
+  const lower = parts.map((p) => p.toLowerCase());
+  const webRoot = lower.some((p) => p === 'dist' || p === 'public' || p === 'www' || p === 'htdocs');
+  return webRoot ? `STORAGE_DIR (${dir}) is inside a web root: stored files must live outside the served tree, for example /var/lib/sham/storage` : null;
 }
 
 function storageFrom(v: z.infer<typeof schema>): StorageConfig {
   const localDir = v.STORAGE_DIR && v.STORAGE_DIR.trim() !== '' ? v.STORAGE_DIR : './storage';
+  const dirProblem = storageDirProblem(localDir);
+  if (dirProblem) throw new Error(`Invalid configuration:\n  ${dirProblem}`);
   const e = (x: string | undefined): string | undefined => (x && x.trim() !== '' ? x.trim() : undefined);
   const endpoint = e(v.S3_ENDPOINT), bucket = e(v.S3_BUCKET), accessKey = e(v.S3_ACCESS_KEY), secretKey = e(v.S3_SECRET_KEY);
   const some = [endpoint, bucket, accessKey, secretKey].filter((x) => x !== undefined).length;
   if (some > 0 && some < 4) {
-    throw new Error(`Invalid configuration:\n  ${STORAGE_HALF_SET_MESSAGE}`);
+    throw new Error('Invalid configuration:\n  S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY and S3_SECRET_KEY must all be set to use S3 storage (or none, for local disk)');
   }
   if (endpoint && bucket && accessKey && secretKey) return { driver: 's3', localDir, s3: { endpoint, bucket, accessKey, secretKey, region: v.S3_REGION } };
   return { driver: 'local', localDir };
@@ -283,7 +229,7 @@ function fileEncFrom(v: z.infer<typeof schema>): MasterKeys {
   try {
     return parseMasterKeys({ FILE_ENC_KEY: v.FILE_ENC_KEY, FILE_ENC_KEY_ID: v.FILE_ENC_KEY_ID, FILE_ENC_OLD_KEYS: v.FILE_ENC_OLD_KEYS });
   } catch (e) {
-    throw new Error(`Invalid configuration:\n  FILE_ENC_KEY: ${e instanceof Error ? e.message : 'invalid'}`);
+    throw new Error(`Invalid configuration:\n  FILE_ENC_KEY: ${e instanceof Error ? e.message : 'invalid'}`, { cause: e });
   }
 }
 
@@ -329,10 +275,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     scan: scanFrom(v),
     mail: mailFrom(v),
     webPush: webPushFrom(v),
-    appBaseUrl: (() => { const u = (v.APP_BASE_URL ?? '').trim() || (v.APP_URL ?? '').trim(); return u ? u.replace(/\/+$/, '') : undefined; })(),
+    mobilePush: { apnsPrivateKey: (v.APNS_PRIVATE_KEY ?? '').trim(), fcmServiceAccountJson: (v.FCM_SERVICE_ACCOUNT_JSON ?? '').trim() },
+    appBaseUrl: (() => { const u = (v.APP_BASE_URL ?? '').trim() || (v.APP_URL ?? '').trim(); return u ? u.replace(/([^/])\/+$/, '$1') : undefined; })(),
     anchorDir: v.LOG_ANCHOR_DIR && v.LOG_ANCHOR_DIR.trim() !== '' ? v.LOG_ANCHOR_DIR.trim() : undefined,
   };
 }
 
 export const APP_CONFIG = Symbol('APP_CONFIG');
-
