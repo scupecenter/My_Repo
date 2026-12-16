@@ -340,4 +340,5 @@ historical exceptions so the gate can run on any tree.
 | 12225 | notification_transport_settings | #3889 |
 | 12226 | pmo_competing_decision_rights | #3916 |
 | 12230 | system_footer | #4024 |
+| 9971 | automation_flow_fire_alias | #4047 (repair record-kind fire: register_definitions alias shadowed the record variable d) |
 | 9799 | rollout_one_plan | #3916 |

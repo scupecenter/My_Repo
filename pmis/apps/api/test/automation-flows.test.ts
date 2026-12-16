@@ -359,17 +359,9 @@ describe('automation-flows routes (4297)', () => {
       `INSERT INTO register_records (entity_id, version_no, register_key, site_id, region_id, is_global, state, is_current, data, created_at, updated_at)
        VALUES (gen_random_uuid(), 1, $1, $2, 5, false, 'entry', false, $3::jsonb, now() - interval '3 days', now() - interval '2 days') RETURNING id`,
       [reg.register_key, site.id, JSON.stringify({ title: `${PREFIX} idle` })])).rows[0].id as string;
-    // A private region with no weekly status, so the weekly channel has a certain target.
-    // Region ids are constrained to 1..99 (regions_id_range), so take the first free id in range.
-    const weeklyRegionRow = (await db.query(`SELECT id FROM regions WHERE code = 'AUTO6'`)).rows[0]
-      ?? (await db.query(
-        `INSERT INTO regions (id, code, name_en, name_ar)
-         SELECT g, 'AUTO6', 'Automation proof', 'Automation proof'
-           FROM generate_series(8, 99) AS g
-          WHERE NOT EXISTS (SELECT 1 FROM regions r WHERE r.id = g)
-          ORDER BY g LIMIT 1
-         RETURNING id`)).rows[0];
-    const weeklyRegion = String(weeklyRegionRow.id);
+    // The weekly channel target is an existing region with no weekly status this week, taken
+    // from the pending scan itself below: inserting a private region would pollute the shared
+    // test database for every suite that lists the 7 contract regions.
 
     const daily = {
       state_changed: await mk('state', { kind: 'state_changed', register_key: reg.register_key, to: ['approved'] }),
@@ -403,7 +395,10 @@ describe('automation-flows routes (4297)', () => {
         expect(byRule.get(daily.state_changed)?.some((p) => p.target === approved && p.period_key.startsWith('state:approved:'))).toBe(true);
         expect(byRule.get(daily.date_reached)).toContainEqual({ rule_id: daily.date_reached, period_key: `due:${today}`, target: approved });
         expect(byRule.get(daily.record_idle)?.some((p) => p.target === idle && p.period_key === `day:${today}`)).toBe(true);
-        expect(byRule.get(daily.weekly_status_missing)?.some((p) => p.target === weeklyRegion && p.period_key.startsWith('week:'))).toBe(true);
+        const weeklyPending = (byRule.get(daily.weekly_status_missing) ?? [])
+          .filter((p) => p.period_key.startsWith('week:'));
+        expect(weeklyPending.length).toBeGreaterThan(0);
+        const weeklyRegion = weeklyPending[0]!.target;
         expect(byRule.get(daily.scheduled)?.some((p) => p.target === 'schedule' && p.period_key.startsWith('sched:'))).toBe(true);
         for (const id of Object.values(event)) expect(byRule.get(id) ?? []).toHaveLength(0);
 
