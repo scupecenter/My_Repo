@@ -67,6 +67,7 @@ export const MODULES: ModuleDef[] = [
   { key: 'acceptance_tests', name_en: 'Acceptance Tests & Commissioning', actions: OPERATIONAL },
   { key: 'warranty_dlp', name_en: 'Warranty / DLP Tracker', actions: OPERATIONAL },
   { key: 'site_daily_reports', name_en: 'Site Daily Report', actions: OPERATIONAL },
+  { key: 'hse_indicators', name_en: 'HSE Indicators', actions: OPERATIONAL },
   { key: 'tenders', name_en: 'Bids & Tenders', actions: OPERATIONAL },
   { key: 'rate_cards', name_en: 'Rate Cards', actions: OPERATIONAL },
   { key: 'corrective_work_orders', name_en: 'Field Work Orders', actions: OPERATIONAL },
