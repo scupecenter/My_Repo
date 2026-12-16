@@ -11,7 +11,7 @@ beforeAll(async () => { app = await startApp(); });
 beforeEach(() => app.get(RateLimiter).reset());
 afterAll(async () => { await app.close(); });
 
-const legacy = { 'csp-report': { 'document-uri': 'https://pmis.example/projects?token=SECRET', 'effective-directive': 'img-src', 'blocked-uri': 'https://evil.example/pixel.png?x=1', disposition: 'report' } };
+const legacy = { 'csp-report': { 'document-uri': 'https://sham.example/projects?token=SECRET', 'effective-directive': 'img-src', 'blocked-uri': 'https://evil.example/pixel.png?x=1', disposition: 'report' } };
 
 describe('csp-report parsing', () => {
   it('keeps only the directive, the origin of the blocked address and the page path', () => {
