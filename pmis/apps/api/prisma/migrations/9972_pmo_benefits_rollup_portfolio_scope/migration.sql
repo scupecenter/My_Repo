@@ -1,7 +1,7 @@
 -- ---------------------------------------------------------------------------------------------------------------------
--- 12239_pmo_benefits_rollup_portfolio_scope: scope the benefits rollup to its portfolio (and goal).
--- Mirror: db/sql/12239_pmo_benefits_rollup_portfolio_scope.sql (kept identical to
--- prisma/migrations/12239_pmo_benefits_rollup_portfolio_scope/migration.sql).
+-- 9972_pmo_benefits_rollup_portfolio_scope: scope the benefits rollup to its portfolio (and goal).
+-- Mirror: db/sql/9972_pmo_benefits_rollup_portfolio_scope.sql (kept identical to
+-- prisma/migrations/9972_pmo_benefits_rollup_portfolio_scope/migration.sql).
 --
 -- WHY. pmo_benefits_rollup_compute (9699) echoes p_portfolio but sums every current
 -- benefits_realization record in the register, whatever portfolio_code it carries, and
