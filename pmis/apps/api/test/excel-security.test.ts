@@ -384,3 +384,55 @@ describe('virus scan and rate limit gate (item 7)', () => {
       reject, undefined, { settings: cfg, scanner: clean })).resolves.toMatchObject({ scan_status: 'clean' });
   });
 });
+
+import { createServer } from 'node:net';
+import { guardedWorkbookSource, openWorkbook } from '../src/imports/import-runner';
+
+describe('scan before parse on the import surface (file protection item 3)', () => {
+  it('an infected upload is refused as malware before the guard or parser; a clean one reaches them', async () => {
+    // A real clamd-shaped stub over TCP: INSTREAM in, FOUND when the marker is in the bytes.
+    const server = createServer((sock) => {
+      const parts: Buffer[] = [];
+      sock.on('data', (d: Buffer) => {
+        parts.push(d);
+        const all = Buffer.concat(parts);
+        if (all.length >= 4 && all.subarray(all.length - 4).equals(Buffer.alloc(4))) {
+          sock.end(all.includes('EICAR-MARKER') ? 'stream: Eicar-Test FOUND\0' : 'stream: OK\0');
+        }
+      });
+    });
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+    const port = (server.address() as { port: number }).port;
+    const env = { ...process.env };
+    process.env.MALWARE_SCAN = 'clamd';
+    process.env.CLAMD_HOST = '127.0.0.1';
+    process.env.CLAMD_PORT = String(port);
+    delete process.env.CLAMD_SOCKET;
+    applyExcelSecuritySettings({ ...EXCEL_SECURITY_DEFAULTS, rate_limit_per_minute: 0 });
+    const audited: string[] = [];
+    const reject = async (code: string, detail: string): Promise<never> => {
+      audited.push(code);
+      throw new ProblemException(422, 'template_rejected', { detail, extra: { reason: code }, commit: true });
+    };
+    try {
+      // Garbage bytes: the guard/parser would say not_xlsx, so a malware answer proves the scan ran first.
+      const infected = Buffer.from('not a workbook EICAR-MARKER');
+      await expect(openWorkbook({ originalname: 'x.xlsx', buffer: infected }, reject,
+        { guardFallback: 'no', gate: { userId: 'u-scan', source: 'test-surface' } }))
+        .rejects.toMatchObject({ code: 'file_rejected', opts: { extra: { reason: 'malware' } } });
+      await expect(guardedWorkbookSource({ originalname: 'x.xlsx', buffer: infected }, reject,
+        { guardFallback: 'no', repack: () => null, gate: { userId: 'u-scan', source: 'test-surface' } }))
+        .rejects.toMatchObject({ code: 'file_rejected', opts: { extra: { reason: 'malware' } } });
+      expect(audited).toEqual(['malware', 'malware']);
+      // The same garbage without the marker passes the scan and is refused by the guard instead.
+      await expect(openWorkbook({ originalname: 'x.xlsx', buffer: Buffer.from('not a workbook') }, reject,
+        { guardFallback: 'no', gate: { userId: 'u-scan', source: 'test-surface' } }))
+        .rejects.toMatchObject({ code: 'template_rejected' });
+      expect(audited.at(-1)).not.toBe('malware');
+    } finally {
+      resetExcelSecuritySettings();
+      process.env = env;
+      await new Promise<void>((r) => server.close(() => r()));
+    }
+  });
+});
