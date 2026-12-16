@@ -276,7 +276,7 @@ export class DashboardService {
         final_closure: headline.final_closure,
         project_status: headline.project_status,
       },
-      pipeline: { nodes: milestonesRag.map((m) => ({ ...m, ...weightOf(m.code) })) },
+      pipeline: { nodes: milestonesRag.map((m) => ({ ...m, ...weightOf((m as Json).code) })) },
       streams: { items: r.streams ?? [] },
       sla: r.sla,
       gates: r.gates,
