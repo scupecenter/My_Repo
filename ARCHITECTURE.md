@@ -117,11 +117,11 @@ The checks GitHub requires for `main` are listed in [Contributing](CONTRIBUTING.
 
 ## 8. Numbers and how to recount them
 
-<!-- architecture-snapshot: {"migrations": 945, "mirrors": 944, "models": 231, "enums": 35, "paths": 1883, "operations": 2368, "apiDirs": 123, "webPages": 441, "apiTests": 775, "webTests": 678} -->
+<!-- architecture-snapshot: {"migrations": 946, "mirrors": 945, "models": 231, "enums": 35, "paths": 1883, "operations": 2368, "apiDirs": 123, "webPages": 441, "apiTests": 775, "webTests": 678} -->
 | Fact | Value on 2026-12-16 | Recount |
 |---|---|---|
-| Prisma migrations | 945 folders, highest `12236` | `ls pmis/apps/api/prisma/migrations \| grep -c '^[0-9]'` |
-| SQL mirrors | 944 files, highest `12236` | `ls pmis/db/sql \| grep -c '^[0-9]'` |
+| Prisma migrations | 946 folders, highest `12236` | `ls pmis/apps/api/prisma/migrations \| grep -c '^[0-9]'` |
+| SQL mirrors | 945 files, highest `12236` | `ls pmis/db/sql \| grep -c '^[0-9]'` |
 | Prisma models and enums | 231 and 35 | `grep -c '^model ' pmis/apps/api/prisma/schema.prisma` |
 | API paths and operations | 1883 and 2368 | `grep -cE '^  /' pmis/contracts/openapi.yaml` (paths), `grep -cE '^    (get\|post\|put\|patch\|delete):' pmis/contracts/openapi.yaml` (operations) |
 | API module folders | 123 | `ls -d pmis/apps/api/src/*/ \| wc -l` |
