@@ -37,8 +37,8 @@ describe('formProblems for KCP/Smart QC points (ISDP-05)', () => {
   ] };
   it('a failed point is answered but still needs its photo', () => {
     expect(formProblems(QC, {}, null, '')).toEqual(['anchor']);
-    expect(formProblems(QC, { anchor: false }, null, '')).toEqual(['photo:anchor']);
-    expect(formProblems(QC, { anchor: false }, null, '', { anchor: JPG })).toEqual([]);
+    expect(formProblems(QC, { anchor: false }, null, '')).toEqual(['photo:anchor', 'anchor__comment']);
+    expect(formProblems(QC, { anchor: false, anchor__comment: 'Loose' }, null, '', { anchor: JPG })).toEqual([]);
     expect(formProblems(QC, { anchor: true }, null, '', { anchor: JPG })).toEqual([]);
   });
 });

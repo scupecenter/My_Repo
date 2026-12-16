@@ -889,6 +889,11 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/sites/:id/field-forms'],
   ['get', '/field-forms/:id/signature'],
   ['get', '/field-forms/:id/photos/:key'],
+  // ISDP-05: KCP / Smart QC points (migration 1510).
+  ['get', '/field-forms/:id/qc'],
+  ['post', '/field-forms/:id/qc-decision'],
+  ['get', '/sites/:id/field-forms/qc-report'],
+  ['post', '/field-forms/:id/qc-ai-draft'],
   // Contract 0.15.97 (migration 0197; apps/api: settings): the sign-in page settings and its public read (Settings, Screens, Login page).
   ['get', '/settings/login-page'],
   ['put', '/settings/login-page'],
