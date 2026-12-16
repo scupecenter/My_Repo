@@ -14,7 +14,7 @@ export const toB64u = (b: ArrayBuffer | ArrayBufferView): string => {
   const u = b instanceof ArrayBuffer ? new Uint8Array(b) : new Uint8Array(b.buffer, b.byteOffset, b.byteLength);
   let bin = '';
   for (const x of u) bin += String.fromCharCode(x);
-  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/([^=])=+$/, '$1');
 };
 
 type Opts = Record<string, unknown>;
