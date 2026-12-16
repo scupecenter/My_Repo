@@ -243,12 +243,7 @@ import { SettingsEngineService } from './settings/settings-engine.service';
 import { ScopedSettingsService } from './settings/scoped-settings.service';
 import { PmoTypeController } from './settings/pmo-type.controller';
 import { PmoTypeService } from './settings/pmo-type.service';
-import { WeatherController } from './weather/weather.controller';
-import { WeatherService } from './weather/weather.service';
-import { MapsGoogleController } from './maps/maps-google.controller';
-import { MapsGoogleService } from './maps/maps-google.service';
-import { GisController } from './gis/gis.controller';
-import { GisService } from './gis/gis.service';
+import { GIS_AREA_CONTROLLERS, GIS_AREA_PROVIDERS } from './gis/gis-area.providers';
 import { WarrantyDefaultMonthsController } from './dashboard/warranty-default-months.controller';
 import { WarrantyDefaultMonthsService } from './dashboard/warranty-default-months.service';
 import { FieldFormsController } from './field-forms/field-forms.controller';
@@ -609,9 +604,7 @@ GuestAccessController,
       ScopedSettingsController, // 0.15.9152 (own line)
       SettingsEngineController, // 0.15.9640 (own line)
       PmoTypeController, // PMO-13 (own line)
-      WeatherController, // 0.15.2770 (own line)
-      MapsGoogleController, // 0.15.9635 (own line)
-      GisController, // 0.15.12308 ISDP-08 (own line)
+      ...GIS_AREA_CONTROLLERS, // 2770 + 9635 + 12308 ISDP-08 (gis-area.providers)
       SchedulesController, // 0.15.2772 (own line)
       PasskeySettingController, PasskeyController, // S4
       SecurityPagesController, // 0.15.893 (own line: N-050 security settings role access)
@@ -733,9 +726,7 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       ScopedSettingsService, // 0.15.9152 (own line)
       SettingsEngineService, // 0.15.9640 (own line)
       PmoTypeService, // PMO-13 (own line)
-      WeatherService, // 0.15.2770 (own line)
-      MapsGoogleService, // 0.15.9635 (own line)
-      GisService, // 0.15.12308 ISDP-08 (own line)
+      ...GIS_AREA_PROVIDERS, // 2770 + 9635 + 12308 (gis-area.providers)
       SchedulesService, // 0.15.2772 (own line)
       FileLimitsService, // 0.15.2771 (own line)
       MeetingCarryService, // 0.15.6021 (own line)

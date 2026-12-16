@@ -2,11 +2,11 @@ import { Inject, Injectable, Logger } from "@nestjs/common";
 import { Prisma } from "../generated/prisma/client";
 import { AccessService } from "../access/access.service";
 import type { AuthContext } from "../auth/auth.types";
-import { decryptSecret, encryptSecret, parseEncKey } from "../auth/totp";
+import { decryptSecret, encryptSecret, parseEncKey } from "../common/totp";
 import { parse } from "../common/zod";
 import { ProblemException, problems } from "../common/problem";
 import { APP_CONFIG, AppConfig } from "../config/config";
-import { DbService } from "../db/db.service";
+import { DbCallService } from "../db/db-call.service";
 import { geocodeQuerySchema, mapGoogleKeyPutSchema, tileParamsSchema } from "./maps-google.schema";
 
 export type GoogleTileSource = "self_hosted" | "google";
@@ -71,7 +71,7 @@ export class MapsGoogleService {
   private readonly sessions = new Map<string, { token: string; until: number }>();
 
   constructor(
-    private readonly db: DbService,
+    private readonly dbCall: DbCallService,
     private readonly access: AccessService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
@@ -82,26 +82,24 @@ export class MapsGoogleService {
     return k;
   }
 
-  private async one<T>(sql: Prisma.Sql): Promise<T> {
-    const r = await this.db.tx.$queryRaw<{ j: T }[]>(sql);
-    return r[0]!.j;
+  private async one<T>(auth: AuthContext, sql: Prisma.Sql): Promise<T> {
+    return this.dbCall.call<T>(auth, sql);
   }
 
   /** The map section of ui.features, with the seed filling what was never saved. */
-  async cfg(): Promise<MapGoogleCfg> {
-    const j = await this.one<{ sections?: { map?: Partial<MapGoogleCfg> } }>(Prisma.sql`SELECT ui_features_json() AS j`);
+  async cfg(auth: AuthContext): Promise<MapGoogleCfg> {
+    const j = await this.one<{ sections?: { map?: Partial<MapGoogleCfg> } }>(auth, Prisma.sql`SELECT ui_features_json() AS r`);
     return { ...CFG_DEFAULT, ...(j.sections?.map ?? {}) };
   }
 
-  private async keyConfigured(): Promise<boolean> {
-    const j = await this.one<{ key_configured?: boolean }>(Prisma.sql`SELECT map_google_key_json() AS j`);
+  private async keyConfigured(auth: AuthContext): Promise<boolean> {
+    const j = await this.one<{ key_configured?: boolean }>(auth, Prisma.sql`SELECT map_google_key_json() AS r`);
     return j.key_configured === true;
   }
 
   /** The encrypted key, decrypted in memory (server-side only). Null when no key was ever saved. */
-  private async secret(): Promise<string | null> {
-    const rows = await this.db.tx.$queryRaw<{ s: string | null }[]>(Prisma.sql`SELECT map_google_key_secret() AS s`);
-    const enc = rows[0]?.s ?? null;
+  private async secret(auth: AuthContext): Promise<string | null> {
+    const enc = await this.dbCall.call<string | null>(auth, Prisma.sql`SELECT map_google_key_secret() AS r`);
     if (!enc) return null;
     try {
       return decryptSecret(this.encKey(), "map-google", enc).toString("utf8");
@@ -112,9 +110,9 @@ export class MapsGoogleService {
   }
 
   /** GET /maps/google/status: what the screens may offer. No key, no usage numbers. */
-  async status(): Promise<GoogleStatus> {
-    const c = await this.cfg();
-    const key = await this.keyConfigured();
+  async status(auth: AuthContext): Promise<GoogleStatus> {
+    const c = await this.cfg(auth);
+    const key = await this.keyConfigured(auth);
     const available = c.google_enabled && key;
     return {
       available,
@@ -130,7 +128,7 @@ export class MapsGoogleService {
   /** GET /settings/map-google-key (admin.settings view): only whether a key is stored. Never the key. */
   async keyJson(auth: AuthContext): Promise<{ key_configured: boolean }> {
     await this.access.requireAdmin("admin.settings", "view");
-    return { key_configured: await this.keyConfigured() };
+    return { key_configured: await this.keyConfigured(auth) };
   }
 
   /** PUT /settings/map-google-key (admin.settings edit): save a new key, or remove it. Never returns the key. */
@@ -139,7 +137,7 @@ export class MapsGoogleService {
     await this.access.requireAdmin("admin.settings", "edit");
     if (b.clear === true) {
       return this.one<{ key_configured: boolean }>(
-        Prisma.sql`SELECT admin_set_map_google_key(NULL::text, TRUE, ${b.reason}::text) AS j`,
+        auth, Prisma.sql`SELECT admin_set_map_google_key(NULL::text, TRUE, ${b.reason}::text) AS r`,
       );
     }
     if (!b.key || !GOOGLE_KEY_RE.test(b.key)) {
@@ -147,7 +145,7 @@ export class MapsGoogleService {
     }
     const enc = encryptSecret(this.encKey(), "map-google", Buffer.from(b.key, "utf8"));
     return this.one<{ key_configured: boolean }>(
-      Prisma.sql`SELECT admin_set_map_google_key(${enc}::text, FALSE, ${b.reason}::text) AS j`,
+      auth, Prisma.sql`SELECT admin_set_map_google_key(${enc}::text, FALSE, ${b.reason}::text) AS r`,
     );
   }
 
@@ -185,13 +183,13 @@ export class MapsGoogleService {
   }
 
   /** GET /maps/google/geocode?q=... : address -> coordinates, through the server. 404 when Google is off or has no key. */
-  async geocode(raw: unknown): Promise<{ results: GooglePlace[] }> {
+  async geocode(auth: AuthContext, raw: unknown): Promise<{ results: GooglePlace[] }> {
     const { q } = parse(geocodeQuerySchema, raw);
-    const c = await this.cfg();
+    const c = await this.cfg(auth);
     if (!c.google_enabled || c.geocoding_provider !== "google") {
       throw problems.notFound("Google geocoding is off.");
     }
-    const key = await this.secret();
+    const key = await this.secret(auth);
     if (!key || !GOOGLE_KEY_RE.test(key)) throw problems.notFound("Google Maps has no key.");
     const url = new URL("https://maps.googleapis.com/maps/api/geocode/json");
     url.searchParams.set("address", q);
@@ -245,13 +243,13 @@ export class MapsGoogleService {
   }
 
   /** GET /maps/google/tiles/:layer/:z/:x/:y : one tile picture, passed through the server. 404 when Google tiles are off. */
-  async tile(raw: unknown): Promise<GoogleTile> {
+  async tile(auth: AuthContext, raw: unknown): Promise<GoogleTile> {
     const p = parse(tileParamsSchema, raw);
-    const c = await this.cfg();
+    const c = await this.cfg(auth);
     if (!c.google_enabled || c.tile_source !== "google") {
       throw problems.notFound("Google tiles are off.");
     }
-    const key = await this.secret();
+    const key = await this.secret(auth);
     if (!key || !GOOGLE_KEY_RE.test(key)) throw problems.notFound("Google Maps has no key.");
     const fetchTile = async (session: string): Promise<{ status: number; body: Buffer; contentType: string } | null> => {
       const url = new URL(`https://tile.googleapis.com/v1/2dtiles/${p.z}/${p.x}/${p.y}`);

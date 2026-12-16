@@ -81,8 +81,10 @@ CREATE POLICY map_google_key_definer ON public.map_google_key TO pmis_definer US
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.map_google_key TO pmis_definer;
 DO $$
 BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    REVOKE ALL ON public.map_google_key FROM pmis_app;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    REVOKE ALL ON public.map_google_key FROM sham_app, pmis_app;
+  ELSIF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    REVOKE ALL ON public.map_google_key FROM sham_app;
   END IF;
 END $$;
 

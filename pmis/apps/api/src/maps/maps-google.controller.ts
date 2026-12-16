@@ -11,17 +11,17 @@ export class MapsGoogleController {
 
   @Get("maps/google/status")
   status(@Auth() auth: AuthContext) {
-    return this.svc.status();
+    return this.svc.status(auth);
   }
 
   @Get("maps/google/geocode")
   geocode(@Auth() auth: AuthContext, @Query() query: unknown) {
-    return this.svc.geocode(query);
+    return this.svc.geocode(auth, query);
   }
 
   @Get("maps/google/tiles/:layer/:z/:x/:y")
   async tile(@Auth() auth: AuthContext, @Param() params: unknown, @Res({ passthrough: true }) res: Response) {
-    const r = await this.svc.tile(params);
+    const r = await this.svc.tile(auth, params);
     res.setHeader("Content-Type", r.contentType);
     res.setHeader("Cache-Control", "public, max-age=86400");
     return r.body;

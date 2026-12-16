@@ -3541,6 +3541,7 @@ model GisAiDraft {
   network      GisNetwork? @relation(fields: [network_id], references: [id], onDelete: SetNull)
 
   @@map("gis_ai_drafts")
+}
 
 model PmoConnector {
   key             String    @id

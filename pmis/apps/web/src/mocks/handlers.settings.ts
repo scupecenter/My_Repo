@@ -4717,6 +4717,7 @@ export const settingsHandlers = [
     mapGoogleKey = b.clear === true ? false : true;
     save();
     return HttpResponse.json({ key_configured: mapGoogleKey });
+  }),
   // 9886: the due-date overdue escalation policy
   http.get(`${B}/settings/due-date-escalation`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(DDE(), tag(DDE().version)); }),
   http.put(`${B}/settings/due-date-escalation`, async ({ request }) => {

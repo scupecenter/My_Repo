@@ -4,7 +4,7 @@ import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
 import { parse } from '../common/zod';
 import { ProblemException } from '../common/problem';
-import { DbService } from '../db/db.service';
+import { DbCallService } from '../db/db-call.service';
 import {
   gisAiDecideSchema, gisAiDraftSchema, gisAssignSchema, gisFieldCollectSchema,
   gisFieldReviewSchema, gisLayersSchema, gisNetworkSchema,
@@ -30,46 +30,45 @@ interface GisOverview {
 @Injectable()
 export class GisService {
   constructor(
-    private readonly db: DbService,
+    private readonly dbCall: DbCallService,
     private readonly access: AccessService,
   ) {}
 
-  private async one<T>(sql: Prisma.Sql): Promise<T> {
-    const r = await this.db.tx.$queryRaw<{ j: T }[]>(sql);
-    return r[0]!.j;
+  private async one<T>(auth: AuthContext, sql: Prisma.Sql): Promise<T> {
+    return this.dbCall.call<T>(auth, sql);
   }
 
   /** GET /gis/overview?project_code= — hierarchy, layers, live dashboard summary. */
   async overview(auth: AuthContext, projectCode?: string) {
     await this.access.requireAnyModuleView(auth, ['sites', 'dashboard']);
-    return this.one<GisOverview>(Prisma.sql`SELECT gis_overview(${projectCode ?? null}::text) AS j`);
+    return this.one<GisOverview>(auth, Prisma.sql`SELECT gis_overview(${projectCode ?? null}::text) AS r`);
   }
 
   /** POST /gis/networks and PUT /gis/networks/:id — create or edit one network. */
   async saveNetwork(auth: AuthContext, id: string | undefined, raw: unknown) {
     await this.access.requireModuleView(auth, 'sites');
     const b = parse(gisNetworkSchema, raw);
-    return this.one(Prisma.sql`SELECT gis_network_save(${JSON.stringify({ ...b, id: id ?? b.id })}::jsonb) AS j`);
+    return this.one(auth, Prisma.sql`SELECT gis_network_save(${JSON.stringify({ ...b, id: id ?? b.id })}::jsonb) AS r`);
   }
 
   /** POST /gis/networks/:id/sites — assign sites (project and region rules in the door). */
   async assignSites(auth: AuthContext, networkId: string, raw: unknown) {
     await this.access.requireModuleView(auth, 'sites');
     const b = parse(gisAssignSchema, raw);
-    return this.one(Prisma.sql`SELECT gis_assign_sites(${networkId}::uuid, ${b.site_ids}::uuid[], ${b.role ?? 'node'}::text) AS j`);
+    return this.one(auth, Prisma.sql`SELECT gis_assign_sites(${networkId}::uuid, ${b.site_ids}::uuid[], ${b.role ?? 'node'}::text) AS r`);
   }
 
   /** DELETE /gis/networks/:id/sites/:siteId */
   async unassignSite(auth: AuthContext, networkId: string, siteId: string) {
     await this.access.requireModuleView(auth, 'sites');
-    return this.one(Prisma.sql`SELECT gis_unassign_site(${networkId}::uuid, ${siteId}::uuid) AS j`);
+    return this.one(auth, Prisma.sql`SELECT gis_unassign_site(${networkId}::uuid, ${siteId}::uuid) AS r`);
   }
 
   /** PUT /gis/layers — layer definitions, admin.settings with a reason. */
   async saveLayers(auth: AuthContext, raw: unknown) {
     await this.access.requireAdmin('admin.settings', 'edit');
     const b = parse(gisLayersSchema, raw);
-    return this.one(Prisma.sql`SELECT gis_layers_save(${JSON.stringify(b.layers)}::jsonb, ${b.reason}::text) AS j`);
+    return this.one(auth, Prisma.sql`SELECT gis_layers_save(${JSON.stringify(b.layers)}::jsonb, ${b.reason}::text) AS r`);
   }
 
   /**
@@ -105,26 +104,26 @@ export class GisService {
   async collect(auth: AuthContext, raw: unknown) {
     await this.access.requireAnyModuleView(auth, ['sites', 'my_work']);
     const b = parse(gisFieldCollectSchema, raw);
-    return this.one(Prisma.sql`SELECT gis_field_collect(${JSON.stringify(b)}::jsonb) AS j`);
+    return this.one(auth, Prisma.sql`SELECT gis_field_collect(${JSON.stringify(b)}::jsonb) AS r`);
   }
 
   /** GET /gis/field-collections?state= */
   async collections(auth: AuthContext, state?: string) {
     await this.access.requireModuleView(auth, 'sites');
-    return this.one(Prisma.sql`SELECT gis_field_list(${state ?? null}::text, 100) AS j`);
+    return this.one(auth, Prisma.sql`SELECT gis_field_list(${state ?? null}::text, 100) AS r`);
   }
 
   /** POST /gis/field-collections/:id/review */
   async review(auth: AuthContext, id: string, raw: unknown) {
     await this.access.requireModuleView(auth, 'sites');
     const b = parse(gisFieldReviewSchema, raw);
-    return this.one(Prisma.sql`SELECT gis_field_review(${id}::uuid, ${b.state}::text, ${b.note ?? null}::text) AS j`);
+    return this.one(auth, Prisma.sql`SELECT gis_field_review(${id}::uuid, ${b.state}::text, ${b.note ?? null}::text) AS r`);
   }
 
   /** GET /gis/report?project_code=&format=json|csv — Report Center rows, sites.export in the door. */
   async report(auth: AuthContext, projectCode?: string) {
     await this.access.requireModuleView(auth, 'sites');
-    return this.one<Record<string, unknown>[]>(Prisma.sql`SELECT gis_report(${projectCode ?? null}::text) AS j`);
+    return this.one<Record<string, unknown>[]>(Prisma.sql`SELECT gis_report(${projectCode ?? null}::text) AS r`);
   }
 
   static toCsv(rows: Record<string, unknown>[]): string {
@@ -143,13 +142,13 @@ export class GisService {
     const b = parse(gisAiDraftSchema, raw);
     const ov = await this.overview(auth, b.project_code);
     const draft = buildAiDraft(b.prompt, ov.summary, ov.settings.gis_provider ?? 'osm');
-    return this.one(Prisma.sql`SELECT gis_ai_draft_create(${JSON.stringify({ ...b, draft })}::jsonb) AS j`);
+    return this.one(auth, Prisma.sql`SELECT gis_ai_draft_create(${JSON.stringify({ ...b, draft })}::jsonb) AS r`);
   }
 
   /** POST /gis/ai-drafts/:id/decide — human verdict only; approval applies nothing. */
   async aiDecide(auth: AuthContext, id: string, raw: unknown) {
     await this.access.requireModuleView(auth, 'sites');
     const b = parse(gisAiDecideSchema, raw);
-    return this.one(Prisma.sql`SELECT gis_ai_draft_decide(${id}::uuid, ${b.state}::text) AS j`);
+    return this.one(auth, Prisma.sql`SELECT gis_ai_draft_decide(${id}::uuid, ${b.state}::text) AS r`);
   }
 }
