@@ -3,7 +3,7 @@ import { Prisma } from '../generated/prisma/client';
 import { hostname } from 'node:os';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService, Tx } from '../db/db.service';
-import { applyContext, jobContext } from './context';
+import { applyContext, jobContext } from '../common/context';
 
 export const ALERT_EVERY_MS = 5 * 60_000;
 /** 0240: the backup check runs every 6 hours (it raises at most one alert a calendar day). */
