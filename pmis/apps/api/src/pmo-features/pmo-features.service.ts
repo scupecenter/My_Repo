@@ -137,12 +137,19 @@ import {
   stakeholderPutSchema,
 } from "./pmo-features.schema";
 
+/** Signed 32-bit wrap (the mulberry32 state transition), via Math.trunc. */
+function toInt32(value: number): number {
+  const truncated = Math.trunc(value) % 4294967296;
+  return truncated >= 2147483648 ? truncated - 4294967296
+    : truncated < -2147483648 ? truncated + 4294967296 : truncated;
+}
+
 /** A seeded generator: the same seed and inputs always store the same distribution. */
 function mulberry32(seed: number): () => number {
   let a = seed >>> 0;
   return () => {
-    a |= 0;
-    a = (a + 0x6d2b79f5) | 0;
+    a = toInt32(a);
+    a = toInt32(a + 0x6d2b79f5);
     let t = Math.imul(a ^ (a >>> 15), 1 | a);
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;

@@ -3,6 +3,7 @@ import { threadCfg } from './commentThreads';
 // MSW handlers for phase 3b: work calendar, rules, freeze, DLP, idle days, notification policy, log retention,
 // staff visibility, security log, integrity, online now. Synthetic data; validation mirrors the contract.
 import { isSafeTileTemplate } from '@/lib/tileMap';
+import { isFooterContactEmail } from '@/lib/systemFooter';
 import { sblock } from './signinBlock';
 import { http, HttpResponse } from 'msw';
 import { API_BASE } from '@/api/client';
@@ -2478,7 +2479,7 @@ export const settingsHandlers = [
     const errs: { path: string; code: string }[] = [];
     const known = ['responsible_entity_en','responsible_entity_ar','contact_email','contact_url','jurisdiction_en','jurisdiction_ar','effective_date','show_on_login','show_in_settings','show_in_reports','links','reason'];
     for (const k of Object.keys(b)) if (!known.includes(k)) errs.push({ path: `/${k}`, code: 'unknown_field' });
-    if (b.contact_email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(b.contact_email))) errs.push({ path: '/contact_email', code: 'invalid' });
+    if (b.contact_email && !isFooterContactEmail(String(b.contact_email))) errs.push({ path: '/contact_email', code: 'invalid' });
     if (b.contact_url && !/^https:\/\/\S+$/.test(String(b.contact_url))) errs.push({ path: '/contact_url', code: 'invalid' });
     const links = (b.links ?? {}) as Record<string, Record<string, unknown>>;
     for (const k of FOOTER_KEYS) {

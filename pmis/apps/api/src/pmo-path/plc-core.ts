@@ -178,13 +178,13 @@ export function resolvePlcSetting(
     case 'narrowest': {
       const numeric = sorted.filter((v) => typeof v.value === 'number');
       if (numeric.length === 0) fail(`category ${category} needs numeric caps`);
-      winner = numeric.reduce((a, b) => ((b.value as number) < (a.value as number) ? b : a));
+      winner = numeric.reduce((a, b) => ((b.value as number) < (a.value as number) ? b : a), numeric[0]!);
       break;
     }
     case 'longest': {
       const numeric = sorted.filter((v) => typeof v.value === 'number');
       if (numeric.length === 0) fail(`category ${category} needs numeric retention`);
-      winner = numeric.reduce((a, b) => ((b.value as number) > (a.value as number) ? b : a));
+      winner = numeric.reduce((a, b) => ((b.value as number) > (a.value as number) ? b : a), numeric[0]!);
       break;
     }
     case 'intersection': {
@@ -195,7 +195,7 @@ export function resolvePlcSetting(
     case 'strictest': {
       const numeric = sorted.filter((v) => typeof v.value === 'number');
       winner = (numeric.length
-        ? numeric.reduce((a, b) => ((b.value as number) > (a.value as number) ? b : a))
+        ? numeric.reduce((a, b) => ((b.value as number) > (a.value as number) ? b : a), numeric[0]!)
         : sorted[0]) as PlcSettingValue;
       break;
     }
