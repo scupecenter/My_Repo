@@ -21,7 +21,7 @@ function useWrite<I, O>(version: number, etag: number, run: (input: I, etag: num
   const qc = useQueryClient();
   return useMutation<O, ApiError, I>({
     mutationFn: (input) => run(input, etag),
-    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['wf-version', version] }); void qc.invalidateQueries({ queryKey: ['wf-versions'] }); void qc.invalidateQueries({ queryKey: ['wf-archive'] }); void qc.invalidateQueries({ queryKey: ['task-definitions'] }); void qc.invalidateQueries({ queryKey: ['wf-sla-weight'] }); void qc.invalidateQueries({ queryKey: ['wf-weight-totals'] }); },
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['wf-version', version] }); void qc.invalidateQueries({ queryKey: ['wf-versions'] }); void qc.invalidateQueries({ queryKey: ['wf-archive'] }); void qc.invalidateQueries({ queryKey: ['task-definitions'] }); void qc.invalidateQueries({ queryKey: ['wf-sla-weight'] }); void qc.invalidateQueries({ queryKey: ['wf-weight-totals'] }); void qc.invalidateQueries({ queryKey: ['wf-milestone-weights'] }); },
   });
 }
 
@@ -143,6 +143,13 @@ export const useRemoveSlaRule = (v: number, etag: number) =>
 export type WeightInput = { counts_in_weight: boolean; weight_value?: number; weight_group?: string | null; reason: string };
 export const useSetWeight = (v: number, etag: number) =>
   useWrite<WeightInput & { code: string }, unknown>(v, etag, ({ code, ...body }, e) => api.put(`${base(v)}/tasks/${code}/weight`, { body, version: e }));
+/** Migration 10030 (M5-2): the weight of a milestone (draft only). Display only: it never enters progress math. */
+export const useSetMilestoneWeight = (v: number, etag: number) =>
+  useWrite<WeightInput & { code: string }, unknown>(v, etag, ({ code, ...body }, e) => api.put(`${base(v)}/milestones/${code}/weight`, { body, version: e }));
+export type MilestoneWeightItem = { code: string; seq: number; name_en: string; name_ar: string | null; is_active: boolean; counts_in_weight: boolean; weight_value: number; weight_group: string | null; task_weight_sum: number; task_weight_tasks: number };
+/** Migration 10030 (M5-2): the weight of every milestone of a version, with the sum of the weights of the milestone's counting tasks. */
+export const useMilestoneWeights = (v: number | null) =>
+  useQuery({ queryKey: ['wf-milestone-weights', v], enabled: v !== null, retry: false, queryFn: () => api.get<{ items: MilestoneWeightItem[] }>(`/workflow/versions/${v}/milestone-weights`) });
 /** Migration 0542: estimated man-days and an optional planned duration of a task (draft only); the suggested weight they imply is advice only. */
 export type EstimateInput = { est_man_days?: number | null; planned_duration_days?: number | null; reason: string };
 export const useSetEstimate = (v: number, etag: number) =>
