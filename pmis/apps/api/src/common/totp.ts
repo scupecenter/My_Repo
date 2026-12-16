@@ -82,7 +82,7 @@ export const generateSecret = (): Buffer => randomBytes(20);
 
 /** The issuer shown in authenticator apps: the ui.product_name display setting, sanitized; never a retired name. */
 export function totpIssuer(productName?: string | null): string {
-  const clean = (productName ?? '').replace(/[\u0000-\u001f\u007f:]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60).trim();
+  const clean = [...(productName ?? '')].map((ch) => (ch === ':' || ch.charCodeAt(0) < 0x20 || ch.charCodeAt(0) === 0x7f ? ' ' : ch)).join('').replace(/\s+/g, ' ').trim().slice(0, 60).trim();
   if (!clean || /\b(gsdn|gecol|hlc|al[- ]?jeel)\b/i.test(clean)) return TOTP_ISSUER;
   return clean;
 }
