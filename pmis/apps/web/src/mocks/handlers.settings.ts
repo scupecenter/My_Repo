@@ -769,7 +769,7 @@ const biView = () => ({ ...BI(), owners: BI().owner_ids.map((id) => { const s = 
 
 /** 0.15.5073 (FT-32 PART 2): the App Marketplace approval workflow and the release records. State persists across tests of one file; the seeded rows belong to other people. */
 type MpaReq = { id: string; card_key: string; action: string; release_id: string | null; requested_by: string; requester_name: string; note: string | null; status: string; created_at: string; expires_at: string; decided_by: string | null; decider_name: string | null; decided_at: string | null; decision_reason: string | null; applied_by: string | null; applier_name: string | null; applied_at: string | null; row_version: number };
-type MpaRel = { id: string; card_key: string; version: string; fingerprint: string | null; compat_min: string | null; compat_max: string | null; changelog_en: string | null; changelog_ar: string | null; scan_status: string; scan_result: string | null; scanned_at: string | null; depends_on: string[]; conflicts: string[]; enabled: boolean; released_by_name: string | null; released_at: string; row_version: number };
+type MpaRel = { package_stored?: boolean; id: string; card_key: string; version: string; fingerprint: string | null; compat_min: string | null; compat_max: string | null; changelog_en: string | null; changelog_ar: string | null; scan_status: string; scan_result: string | null; scanned_at: string | null; depends_on: string[]; conflicts: string[]; enabled: boolean; released_by_name: string | null; released_at: string; row_version: number };
 const MPA_SYSTEM_CONTRACT = 5072;
 let mpaSettings = { request_ttl_days: 30, alerts: true, retention_days: 365, version: 1 };
 let mpaReqs: MpaReq[] = [];
@@ -795,7 +795,7 @@ const mpaCompat = (r: MpaRel): string[] => {
   for (const d of r.depends_on) if (!mpaRels.some((x) => x.card_key === d && x.enabled && x.scan_status === 'scan_pass')) why.push(`Dependency ${d} has no enabled, scanned release.`);
   return why;
 };
-const mpaRelView = (r: MpaRel) => { const why = mpaCompat(r); return { ...r, compatible: why.length === 0, compat_reasons: why }; };
+const mpaRelView = (r: MpaRel) => { const why = mpaCompat(r); const { package_stored: _pkg, ...view } = r; void _pkg; return { ...view, compatible: why.length === 0, compat_reasons: why }; };
 const mpaMe = () => uid(viewer()?.employee_id ?? '9999');
 const mpaExpire = () => { const now = Date.now(); for (const r of mpaReqs) if (r.status === 'open' && Date.parse(r.expires_at) < now) { r.status = 'expired'; r.decided_at = new Date().toISOString(); r.row_version += 1; } };
 
@@ -2843,20 +2843,62 @@ export const settingsHandlers = [
     return HttpResponse.json({ id: r.id, status: 'applied', row_version: r.row_version }, tag(r.row_version));
   }),
   http.get(`${B}/settings/marketplace/releases`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(mpaRels.map(mpaRelView)); }),
+  // Item 7: metadata alone never records a release while the package scan is required (the default);
+  // a body carrying a self-attested scan verdict is refused, exactly as the strict API schema refuses it.
   http.post(`${B}/settings/marketplace/releases`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
-    const b = await body<Partial<MpaRel> & { reason?: string }>(request);
+    const b = await body<Record<string, unknown>>(request);
     const errs: { path: string; code: string }[] = [];
-    if (!/^[a-z]+:[a-z0-9_.-]{1,79}$/.test(b.card_key ?? '')) errs.push({ path: '/card_key', code: 'invalid' });
-    if (!(b.version ?? '').trim()) errs.push({ path: '/version', code: 'required' });
-    if (!['scan_pending', 'scan_pass', 'scan_fail'].includes(b.scan_status ?? '')) errs.push({ path: '/scan_status', code: 'invalid' });
-    if (b.scan_status === 'scan_pass' && (!(b.fingerprint ?? '').trim() || !(b.scan_result ?? '').trim() || !b.scanned_at || Date.parse(b.scanned_at) > Date.now())) errs.push({ path: '/scan_status', code: 'invalid' });
-    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    for (const k of ['scan_status', 'scan_result', 'scanned_at', 'fingerprint']) if (k in b) errs.push({ path: `/${k}`, code: 'unknown_key' });
     if (errs.length) return fields(...errs);
-    if (mpaRels.some((x) => x.card_key === b.card_key && x.version === b.version)) return problem(409, 'duplicate', 'That version is already recorded.');
-    const rec: MpaRel = { id: crypto.randomUUID(), card_key: b.card_key!, version: b.version!, fingerprint: b.fingerprint ?? null, compat_min: b.compat_min ?? null, compat_max: b.compat_max ?? null, changelog_en: b.changelog_en ?? null, changelog_ar: b.changelog_ar ?? null, scan_status: b.scan_status!, scan_result: b.scan_result ?? null, scanned_at: b.scanned_at ?? null, depends_on: b.depends_on ?? [], conflicts: b.conflicts ?? [], enabled: false, released_by_name: viewer()!.name, released_at: new Date().toISOString(), row_version: 1 };
+    return fields({ path: '/file', code: 'package_required' });
+  }),
+  // Item 7: the package itself (multipart file + meta JSON); the server hashes and scans the bytes
+  // and derives the verdict. Infected bytes are refused and nothing is recorded.
+  http.post(`${B}/settings/marketplace/releases/package`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const form = await request.formData().catch(() => null);
+    const file = form?.get('file');
+    if (!form || !file || typeof file === 'string' || !(file as File).size) return fields({ path: '/file', code: 'required' });
+    let meta: Record<string, unknown> = {};
+    try { meta = JSON.parse(String(form.get('meta') ?? '')) as Record<string, unknown>; }
+    catch { return fields({ path: '/meta', code: 'invalid' }); }
+    const errs: { path: string; code: string }[] = [];
+    for (const k of ['scan_status', 'scan_result', 'scanned_at', 'fingerprint']) if (k in meta) errs.push({ path: `/${k}`, code: 'unknown_key' });
+    if (!/^[a-z]+:[a-z0-9_.-]{1,79}$/.test(String(meta.card_key ?? ''))) errs.push({ path: '/card_key', code: 'invalid' });
+    if (!String(meta.version ?? '').trim() || String(meta.version).length > 40) errs.push({ path: '/version', code: 'required' });
+    for (const k of ['compat_min', 'compat_max']) if (meta[k] != null && !/^0\.15\.[0-9]+$/.test(String(meta[k]))) errs.push({ path: `/${k}`, code: 'invalid' });
+    if (String(meta.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    if (mpaRels.some((x) => x.card_key === meta.card_key && x.version === meta.version)) return problem(409, 'duplicate', 'That version is already recorded.');
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const text = new TextDecoder().decode(bytes);
+    if (text.includes('EICAR-STANDARD-ANTIVIRUS-TEST-FILE')) return fields({ path: '/file', code: 'malware' });
+    const digest = await crypto.subtle.digest('SHA-256', bytes);
+    const fingerprint = [...new Uint8Array(digest)].map((x) => x.toString(16).padStart(2, '0')).join('');
+    const now = new Date().toISOString();
+    const rec: MpaRel = {
+      package_stored: true, id: crypto.randomUUID(), card_key: String(meta.card_key), version: String(meta.version),
+      fingerprint, compat_min: (meta.compat_min as string) ?? null, compat_max: (meta.compat_max as string) ?? null,
+      changelog_en: (meta.changelog_en as string) ?? null, changelog_ar: (meta.changelog_ar as string) ?? null,
+      scan_status: 'scan_pass', scan_result: `clamd: clean, sha256 ${fingerprint}, ${bytes.length} bytes`, scanned_at: now,
+      depends_on: Array.isArray(meta.depends_on) ? meta.depends_on as string[] : [],
+      conflicts: Array.isArray(meta.conflicts) ? meta.conflicts as string[] : [],
+      enabled: false, released_by_name: viewer()!.name, released_at: now, row_version: 1,
+    };
     mpaRels.push(rec);
-    return HttpResponse.json({ id: rec.id });
+    return HttpResponse.json({ id: rec.id, scan_status: rec.scan_status, fingerprint }, { status: 201 });
+  }),
+  // Item 7: re-scan the stored package bytes and record the new verdict.
+  http.post(`${B}/settings/marketplace/releases/:id/rescan`, async ({ request, params }) => {
+    const g = needAdmin(); if (g) return g;
+    const r = mpaRels.find((x) => x.id === params.id);
+    if (!r) return problem(404, 'not_found', 'The release does not exist.');
+    const b = await body<{ reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    if (!r.package_stored) return fields({ path: '/file', code: 'package_required' });
+    Object.assign(r, { scan_status: 'scan_pass', scan_result: 'clamd rescan: clean', scanned_at: new Date().toISOString(), row_version: r.row_version + 1 });
+    return HttpResponse.json({ id: r.id, scan_status: r.scan_status });
   }),
   http.put(`${B}/settings/marketplace/releases/:id/enabled`, async ({ request, params }) => {
     const g = needAdmin(); if (g) return g;

@@ -75,30 +75,64 @@ describe('Settings, Marketplace approvals (FT-32 PART 2)', () => {
     await waitFor(() => expect(screen.getByTestId(`mpa-req-status-${id}`)).toHaveTextContent('Withdrawn'));
   }, 30_000);
 
-  it('records a release with its scan, and a failed or out-of-range release cannot be enabled', async () => {
+  it('records a release only by uploading its package: the server derives the fingerprint and scan, then re-scans it', async () => {
     const u = userEvent.setup();
     await signIn('pm');
     page();
     await u.click(await screen.findByTestId('mpa-release-new'));
-    await u.type(await screen.findByTestId('mpa-r-card'), 'ui:avatars');
+    await u.type(screen.getByTestId('mpa-r-card'), 'ui:avatars');
     await u.type(screen.getByTestId('mpa-r-version'), '1.1.0');
-    await u.type(screen.getByTestId('mpa-r-fp'), 'sha256:eeee5555ffff6666');
-    await u.selectOptions(screen.getByTestId('mpa-r-scan'), 'scan_pass');
-    await u.type(screen.getByTestId('mpa-r-result'), 'gitleaks and semgrep clean');
-    await u.type(screen.getByTestId('mpa-release-dialog-reason'), 'Scanned in CI');
+    // no file yet: the upload cannot be submitted, and there is no scan field to type a verdict into
+    expect(screen.queryByTestId('mpa-r-scan')).toBeNull();
+    expect(screen.queryByTestId('mpa-r-fp')).toBeNull();
+    expect(screen.getByTestId('mpa-release-dialog-submit')).toBeDisabled();
+    const pkg = new File(['avatar package bytes'], 'avatars-1.1.0.zip', { type: 'application/zip' });
+    await u.upload(screen.getByTestId('mpa-r-file'), pkg);
+    expect(screen.getByTestId('mpa-r-file-line')).toHaveTextContent('avatars-1.1.0.zip');
+    await u.type(screen.getByTestId('mpa-r-log'), 'New avatar set');
+    await u.type(screen.getByTestId('mpa-release-dialog-reason'), 'Package scanned by the server');
     await u.click(screen.getByTestId('mpa-release-dialog-submit'));
     const rels = await screen.findByTestId('mpa-releases');
     await within(rels).findByText('ui:avatars · 1.1.0');
+    // surface to effect: the recorded fingerprint is the server hash of the uploaded bytes, the verdict scan_pass
+    const all = await api.get<{ id: string; card_key: string; scan_status: string; fingerprint: string; row_version: number }[]>('/settings/marketplace/releases');
+    const mine = all.find((r) => r.card_key === 'ui:avatars')!;
+    expect(mine.scan_status).toBe('scan_pass');
+    expect(mine.fingerprint).toMatch(/^[0-9a-f]{64}$/);
+    expect(await screen.findByTestId('mpa-last-scan')).toHaveTextContent(mine.fingerprint);
+    // re-scan the stored package through the screen
+    await u.click(within(rels).getByTestId(`mpa-rel-rescan-${mine.id}`));
+    await u.type(await screen.findByTestId('mpa-rescan-dialog-reason'), 'New signatures');
+    await u.click(screen.getByTestId('mpa-rescan-dialog-submit'));
+    await waitFor(() => expect(screen.getByTestId(`mpa-rel-scan-${mine.id}`)).toHaveTextContent('Scan passed'));
     // enabling the scan_fail release is refused by the compatibility check
-    const all = await api.get<{ id: string; scan_status: string; row_version: number }[]>('/settings/marketplace/releases');
     const bad = all.find((r) => r.scan_status === 'scan_fail')!;
     expect(await errCode(api.put(`/settings/marketplace/releases/${bad.id}/enabled`, { version: bad.row_version, body: { enabled: true, reason: 'Try it' } }))).toBe('422:validation_failed');
+    // a seeded release has no stored package: its re-scan is refused until recorded with the upload
+    expect(await errCode(api.post(`/settings/marketplace/releases/${bad.id}/rescan`, { body: { reason: 'Try it' } }))).toBe('422:validation_failed');
     // the good release enables through the screen
-    const good = all.find((r) => r.scan_status === 'scan_pass')!;
+    const good = all.find((r) => r.scan_status === 'scan_pass' && r.card_key === 'switch:weather')!;
     await u.click(within(rels).getByTestId(`mpa-rel-toggle-${good.id}`));
     await u.type(await screen.findByTestId('mpa-enable-dialog-reason'), 'Ready to use');
     await u.click(screen.getByTestId('mpa-enable-dialog-submit'));
     await waitFor(() => expect(screen.getByTestId(`mpa-rel-enabled-${good.id}`)).toHaveTextContent('On'));
+  }, 30_000);
+
+  it('refuses a self-attested scan, metadata without the package, and an infected package', async () => {
+    await signIn('pm');
+    // the old metadata door: a typed scan verdict is refused, and metadata alone records nothing
+    expect(await errCode(api.post('/settings/marketplace/releases', {
+      body: { card_key: 'ui:avatars', version: '9.9.9', scan_status: 'scan_pass', fingerprint: 'sha256:eeee', scan_result: 'clean', reason: 'Trust me' },
+    }))).toBe('422:validation_failed');
+    expect(await errCode(api.post('/settings/marketplace/releases', {
+      body: { card_key: 'ui:avatars', version: '9.9.9', reason: 'No package' },
+    }))).toBe('422:validation_failed');
+    const form = new FormData();
+    form.append('file', new File(['X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*'], 'evil.zip'));
+    form.append('meta', JSON.stringify({ card_key: 'ui:evil', version: '1.0.0', reason: 'Infected package' }));
+    expect(await errCode(api.post('/settings/marketplace/releases/package', { body: form }))).toBe('422:validation_failed');
+    const all = await api.get<{ card_key: string }[]>('/settings/marketplace/releases');
+    expect(all.some((r) => r.card_key === 'ui:evil' || r.card_key === 'ui:avatars')).toBe(false);
   }, 30_000);
 
   it('saves the approval settings with a reason and shows them', async () => {
@@ -121,5 +155,6 @@ describe('Settings, Marketplace approvals (FT-32 PART 2)', () => {
     expect((await screen.findAllByText('موافقات سوق الإضافات')).length).toBeGreaterThan(0);
     expect(document.documentElement.dir).toBe('rtl');
     expect(await screen.findByTestId('mpa-settings-line')).toHaveTextContent('يبقى الطلب مفتوحًا 30 يومًا');
+    expect(screen.getByTestId('mpa-release-new')).toHaveTextContent('رفع حزمة إصدار');
   });
 });

@@ -19086,6 +19086,9 @@ paths:
                   id: { type: string, format: uuid }
                   scan_status: { type: string, enum: [scan_pending, scan_pass, scan_fail] }
                   fingerprint: { type: string }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/marketplace/releases/{id}/rescan:
     post:
       operationId: rescanMarketplaceRelease
@@ -19133,7 +19136,7 @@ paths:
     post:
       tags: [settings]
       operationId: recordMarketplaceRelease
-      summary: Record a release with its fingerprint and scan result (System Admin; reason, audited)
+      summary: Record release metadata without a package (System Admin; reason, audited; refused while the package scan is required)
       description: 0.15.5073. Audited as `marketplace_release_recorded`. A new release is not enabled.
       requestBody:
         required: true
@@ -40840,22 +40843,19 @@ components:
         enabled: {type: boolean}
         row_version: {type: integer}
     MarketplaceReleaseInput:
+      description: 'Item 7 (migration 12242): the metadata of a release, sent as the `meta` JSON of POST /settings/marketplace/releases/package with the package itself. No fingerprint or scan fields: the server hashes and scans the uploaded bytes and derives the verdict; a body carrying them is refused.'
       allOf:
       - {$ref: '#/components/schemas/WithReason'}
       - type: object
-        required: [card_key, version, scan_status]
+        required: [card_key, version]
         additionalProperties: false
         properties:
           card_key: {type: string, pattern: '^[a-z]+:[a-z0-9_.-]{1,79}$'}
           version: {type: string, minLength: 1, maxLength: 40}
-          fingerprint: {type: [string, 'null'], minLength: 8, maxLength: 128, description: '0.15.5073. The release fingerprint (a content hash).'}
           compat_min: {type: [string, 'null'], pattern: '^0\.15\.[0-9]+$'}
           compat_max: {type: [string, 'null'], pattern: '^0\.15\.[0-9]+$'}
           changelog_en: {type: [string, 'null'], maxLength: 1000}
           changelog_ar: {type: [string, 'null'], maxLength: 1000}
-          scan_status: {type: string, enum: [scan_pending, scan_pass, scan_fail]}
-          scan_result: {type: [string, 'null'], maxLength: 1000}
-          scanned_at: {type: [string, 'null'], format: date-time}
           depends_on: {type: [array, 'null'], items: {type: string}, maxItems: 50}
           conflicts: {type: [array, 'null'], items: {type: string}, maxItems: 50}
           settings_snapshot: {type: [object, 'null'], additionalProperties: true, description: '0.15.5073. Settings keys and values a rollback to this release restores (update only).'}

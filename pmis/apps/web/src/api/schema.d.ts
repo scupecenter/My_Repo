@@ -12234,6 +12234,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/marketplace/releases/package": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record a release with its actual package (server hashes, scans and stores it encrypted; scan_status is derived) */
+        post: operations["recordMarketplaceReleasePackage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/marketplace/releases/{id}
     "/settings/marketplace/releases": {
         parameters: {
             query?: never;
@@ -30484,17 +30502,10 @@ export interface components {
         MarketplaceReleaseInput: components["schemas"]["WithReason"] & {
             card_key: string;
             version: string;
-            /** @description 0.15.5073. The release fingerprint (a content hash). */
-            fingerprint?: string | null;
             compat_min?: string | null;
             compat_max?: string | null;
             changelog_en?: string | null;
             changelog_ar?: string | null;
-            /** @enum {string} */
-            scan_status: "scan_pending" | "scan_pass" | "scan_fail";
-            scan_result?: string | null;
-            /** Format: date-time */
-            scanned_at?: string | null;
             depends_on?: string[] | null;
             conflicts?: string[] | null;
             /** @description 0.15.5073. Settings keys and values a rollback to this release restores (update only). */
@@ -57241,6 +57252,77 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    recordMarketplaceReleasePackage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                    /** @description JSON metadata (card_key, version, compat, changelog, depends_on, conflicts, settings_snapshot, reason). No scan fields. */
+                    meta: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The recorded release id, derived scan_status and server fingerprint. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id?: string;
+                        /** @enum {string} */
+                        scan_status?: "scan_pending" | "scan_pass" | "scan_fail";
+                        fingerprint?: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    rescanMarketplaceRelease: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The release id and its new scan_status. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id?: string;
+                        /** @enum {string} */
+                        scan_status?: "scan_pending" | "scan_pass" | "scan_fail";
+                    };
+                };
+            };
         };
     };
     listMarketplaceReleases: {
