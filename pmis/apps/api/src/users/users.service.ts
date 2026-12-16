@@ -16,7 +16,7 @@ import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { MailMessage, MailPort } from '../mail/mail.port';
 import { MailService } from '../mail/mail.service';
-import { SecurityLogService } from '../logs/security-log.service';
+import { SecurityLogService } from '../common/security-log.service';
 import { FilterCatalogService } from '../views/filter-catalog.service';
 import { EffectiveAccessService, type EffectiveDto } from './effective-access.service';
 import { notifyByMail, PROFILE_MAIL } from '../mail/profile-mail';
