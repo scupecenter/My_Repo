@@ -341,5 +341,6 @@ historical exceptions so the gate can run on any tree.
 | 9971 | automation_flow_fire_alias | #4047 (repair record-kind fire: register_definitions alias shadowed the record variable d) |
 | 12231 | ai48_mobile_persisted | #2610 (renumbered from 12046 above main 12226; 12227 contract of 9799 and 12230 in #4024 skipped) |
 | 12232 | perf_ui_persisted | #2610 (renumbered from 12088) |
+| 12233 | ai48_settings_rollback_guard | #4015 (repair: final server-derived ai48 settings save/rollback, sorting after the later ai48 core carriers 12060-12231 that redefine the doors) |
 | 9799 | rollout_one_plan | #3916 |
 | 9975 | pmo_benefits_rollup_portfolio_scope | #4015 (benefits rollup scoped to its portfolio/goal; acceptance item 9; renumbered from 12239 so it sorts after 9699 in lexicographic order) |
