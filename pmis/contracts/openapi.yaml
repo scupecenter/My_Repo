@@ -57843,6 +57843,7 @@ paths:
       tags: [warehouse]
       operationId: getSiteSignSummary
       summary: Site Sign dashboard counts (live)
+      description: '0.15.12233. Live counts by status, geofence result and claims; region read applies.'
       responses:
         '200':
           description: Counts.
@@ -57855,6 +57856,7 @@ paths:
       tags: [warehouse]
       operationId: getSiteSignDn
       summary: One DN for the signing screen (expected lines and PODs already signed)
+      description: '0.15.12233. The delivery note with its expected lines and any PODs already signed against it; region read applies.'
       responses:
         '200':
           description: The DN.
@@ -57866,6 +57868,7 @@ paths:
       tags: [warehouse]
       operationId: askSiteSignDraft
       summary: AI/Ask draft of a site signing (never writes)
+      description: '0.15.12233. Draft only: returns what was understood and what is still needed; never writes.'
       requestBody:
         required: true
         content:
