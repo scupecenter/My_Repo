@@ -36,6 +36,9 @@ export const OPS_LIMIT_DEFAULTS = {
 
 export type OpsLimitKey = keyof typeof OPS_LIMIT_DEFAULTS;
 
+/** L-1: two-factor attempts per account. Kept out of OPS_LIMIT_DEFAULTS until the limits catalogue migration adds its Settings row; adding the key here first would break the catalogue/code equality test. */
+export const TWO_FACTOR_ATTEMPTS_PER_USER = 5;
+
 let current: Partial<Record<OpsLimitKey, number>> = {};
 
 /** The installer and tests may still set SHAM_IMPORT_MAX_ROWS; it is the default for import.max_rows until an admin saves a value. */
@@ -67,7 +70,7 @@ export function resetLimits(): void {
 }
 
 /** The sign-in rate-limit numbers (migration 0563). The longest wait is never shorter than the first wait, whatever is stored. */
-export function loginLimits(): { perIp: number; windowMs: number; baseSeconds: number; maxSeconds: number; perIdentifier: number } {
+export function loginLimits(): { perIp: number; windowMs: number; baseSeconds: number; maxSeconds: number; perIdentifier: number; twoFactorPerUser: number } {
   const base = limit('login.ip_base_seconds');
-  return { perIp: limit('login.ip_attempts'), windowMs: limit('login.ip_window_seconds') * 1000, baseSeconds: base, maxSeconds: Math.max(limit('login.ip_max_seconds'), base), perIdentifier: limit('login.identifier_attempts') };
+  return { perIp: limit('login.ip_attempts'), windowMs: limit('login.ip_window_seconds') * 1000, baseSeconds: base, maxSeconds: Math.max(limit('login.ip_max_seconds'), base), perIdentifier: limit('login.identifier_attempts'), twoFactorPerUser: TWO_FACTOR_ATTEMPTS_PER_USER };
 }
