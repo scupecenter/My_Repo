@@ -1,6 +1,6 @@
 {
   "baselineNote": "Structural counts and ratchet baselines re-measured 2026-12-16 on this carrier merged with main 275133388a55 (#3931 milestone weight; the pmo-risk and pmo-predictive modules that arrived with main are declared in apiModules, api-folders.json and workspace.dsl); ratchets only shrink after this recording, never raise. The dbServiceFiles/rawQueryFiles ratchets shrank by converting pmo-risk, pmo-predictive, rollout-plan and pmo-governance to the platform DbDoorService (AS result door shape); fetchInPageFiles counts a direct fetch call (word-boundary fetch() only, never refetch()), re-measured 15.",
-  "totalFiles": 7945,
+  "totalFiles": 7944,
   "apiModules": [
     "acceptance",
     "access",
