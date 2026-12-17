@@ -37,6 +37,22 @@ describe('Audit Log screen', () => {
     await waitFor(() => expect(screen.getAllByTestId(/^audit-table-row-/).length).toBe(48)); // the unfiltered pages are still cached
   });
 
+  it('links the entity and the site of a row to their pages without opening the drawer (ML-03)', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    renderApp(<AuditLog />);
+    const list = await screen.findAllByTestId(/^audit-table-row-/);
+    const row = list.find((r) => r.textContent?.includes('task.update'))!;
+    const ent = within(row).getByTestId(/^audit-entity-link-/);
+    expect(ent.getAttribute('href')).toMatch(/^\/sites\/[0-9a-f-]{36}\?task=[0-9a-f-]{36}$/);
+    expect(within(row).getByTestId(/^audit-site-link-/).getAttribute('href')).toMatch(/^\/sites\/[0-9a-f-]{36}$/);
+    await u.click(within(row).getByTestId(/^audit-site-link-/));
+    expect(screen.queryByTestId('audit-drawer-body')).toBeNull();
+    // a setting row names no page: its cells are plain text
+    const setting = list.find((r) => r.textContent?.includes('settings.update'))!;
+    expect(within(setting).queryByTestId(/^audit-entity-link-/)).toBeNull();
+  });
+
   it('filters by action and by free text', async () => {
     await signIn('pm');
     const u = userEvent.setup();
