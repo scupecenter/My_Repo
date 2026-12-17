@@ -1,7 +1,7 @@
 import type { GateCondition } from '@/api/workflowEditor';
 
 /** The shapes the editor reads from a version (the contract types leave the names optional). */
-export type P = { task_code: string; stage_code: string; sort_order?: number; name_en?: string; name_ar?: string | null; is_active?: boolean; is_milestone_task?: boolean; has_documents?: boolean; counts_toward_milestone?: boolean; claim_pool?: boolean; predecessors?: string[] };
+export type P = { task_code: string; stage_code: string; sort_order?: number; name_en?: string; name_ar?: string | null; is_active?: boolean; is_milestone_task?: boolean; repeatable?: boolean; has_documents?: boolean; counts_toward_milestone?: boolean; claim_pool?: boolean; predecessors?: string[] };
 export type M = { code: string; name_en: string; name_ar?: string | null; is_active?: boolean; counts_in_project_status?: boolean; counts_in_weight?: boolean; weight_value?: number; weight_group?: string | null; task_weight_sum?: number; task_weight_tasks?: number };
 export type G = { code: string; name_en: string; name_ar?: string | null; from_milestone: string; to_milestone: string; is_active?: boolean; sla_min_wd?: number | null; sla_max_wd?: number | null; conditions?: GateCondition[] };
 
@@ -79,7 +79,8 @@ export function resolveDrop(activeId: string, overId: string | null, milestones:
 }
 
 export type Diff = { milestones: { added: string[]; removed: string[]; renamed: string[]; reordered: boolean }; gates: { added: string[]; removed: string[]; changed: string[] };
-  tasks: { added: string[]; deactivated: string[]; moved: string[]; renamed: string[]; relinked: string[]; closing: string[]; pool: string[] } };
+  tasks: { added: string[]; deactivated: string[]; moved: string[]; renamed: string[]; relinked: string[]; closing: string[]; repeatable: string[]; pool: string[] } };
+
 
 /** What a draft changes against its parent version (the preview of the impact before publishing). */
 export function diffVersions(parent: { milestones: M[]; gates: G[]; placements: P[] }, draft: { milestones: M[]; gates: G[]; placements: P[] }): Diff {
@@ -106,7 +107,9 @@ export function diffVersions(parent: { milestones: M[]; gates: G[]; placements: 
       renamed: common(pt, dt).filter((c) => pt.get(c)!.name_en !== dt.get(c)!.name_en || (pt.get(c)!.name_ar ?? null) !== (dt.get(c)!.name_ar ?? null)),
       relinked: common(pt, dt).filter((c) => !same([...(pt.get(c)!.predecessors ?? [])].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)), [...(dt.get(c)!.predecessors ?? [])].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)))),
       closing: common(pt, dt).filter((c) => !!pt.get(c)!.is_milestone_task !== !!dt.get(c)!.is_milestone_task),
+      repeatable: common(pt, dt).filter((c) => !!pt.get(c)!.repeatable !== !!dt.get(c)!.repeatable),
       pool: common(pt, dt).filter((c) => !!pt.get(c)!.claim_pool !== !!dt.get(c)!.claim_pool),
+
     },
   };
 }
