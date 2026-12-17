@@ -53535,7 +53535,18 @@ export interface components {
             hash?: string;
             /** @description 0.15.265. The narrowing of the scope (normal form), null when the whole part goes. */
             narrow?: components["schemas"]["DataResetNarrow"] | null;
+            /** @description 0.15.644 (migration 0644). Links of records outside the scope that point at records inside it; empty when none. Information only, never blocks. With a narrowing the counts are an upper bound. */
+            dangling_links?: components["schemas"]["DataResetDanglingLink"][];
         };
+        /** @description 0.15.644. Records of the part `source_part` (not in the scope) that point at records of `target_part` (in the scope). */
+        DataResetDanglingLink: {
+            source_part: string;
+            target_part: string;
+            links: number;
+            source_label_en: string;
+            source_label_ar: string;
+            target_label_en: string;
+            target_label_ar: string;
         /** @description 0.15.265. Narrows the chosen register parts to the entities that match every given key. */
         DataResetNarrow: {
             /** @description Region ids (any of). */

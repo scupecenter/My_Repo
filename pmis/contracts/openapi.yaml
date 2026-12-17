@@ -4,6 +4,7 @@ info:
   version: 0.15.12308
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.644 (2026-11-28): the data reset preview shows the links that would dangle (L6; migration 0644, mirror `db/sql/644_data_reset_dangling_links.sql`). `DataResetPlan.dangling_links` lists, per part that points and per part pointed at, how many records outside the scope still point at a record inside it (today the Procurement link, `procurement_record_id`); with a narrowing the number is an upper bound. Information only: nothing is blocked, the closure, the hash and the approval are unchanged. The screen adds the part to the chosen parts with one click. Read only, additive.
     - 0.15.12308 (2026-12-15, ISDP-08): the GIS network layer (migration 12308, mirror `db/sql/12308_gis_network_layer.sql`; spec `docs/spec/gis-network-layer.md`). Additive. Project, then network, then site over the merged site map and geofence; `UiMap` gains the optional `gis_*` keys (provider `osm` base, `google` only as the 9635 settings option) and the `tile_source`/`google_*`/`geocoding_provider` keys of 0.15.9635. New paths: `GET /gis/overview`, `POST /gis/networks`, `PUT /gis/networks/{id}`, `POST /gis/networks/{id}/sites`, `DELETE /gis/networks/{id}/sites/{siteId}`, `PUT /gis/layers`, `GET /gis/route`, `POST`/`GET /gis/field-collections`, `POST /gis/field-collections/{id}/review`, `GET /gis/report`, `POST /gis/ai-drafts`, `POST /gis/ai-drafts/{id}/decide`, plus the 9635 doors `GET /maps/google/status`, `GET /maps/google/geocode`, `GET /maps/google/tiles/{layer}/{z}/{x}/{y}`, `GET`/`PUT /settings/map-google-key` (write-only key, never returned). Doors are checked against the `sites` grid and the caller's regions; field collection is idempotent by `client_id`; AI drafts apply nothing by themselves.
     - 0.15.12234 (2026-12-15, migration 12234, ISDP-09): AI visual inspection as a human reviewer's assistant only. Feature `visual_inspection` (default off) drafts findings over quality photos with evidence, confidence, checklist diff and sources; a person approves or rejects the draft. No automatic acceptance, sending or deletion (`auto_accepted` always false). `PUT /settings/ai/visual` (scope/model/limits/confidence/retention/cost/external lock/emergency stop/auto-request/maker-checker/escalation; reason, If-Match, step-up, audit), `POST/GET /ai/visual-inspection`, `GET /ai/visual-inspection/stats`, `GET /ai/visual-inspection/{id}`, `POST /ai/visual-inspection/{id}/run`, `POST /ai/visual-inspection/{id}/decision`; region-membership scoped, quality photo/slot/site/task/KCP relations, central notifications, daily expiry/escalation/retention job, forced-RLS door table.
     - 0.15.9735 (2026-12-16, migration 9735): semantic index (embeddings ranking behind the reader gates; the index never answers, it only ranks, every hit re-read as the caller). Feature `semantic_index` default off; `PUT /settings/ai/semantic` per-source doors and chunking knobs, reason/If-Match/step-up/audit; ask gains `semantic: true`. Deploy prerequisite: pgvector on PostgreSQL 16.
@@ -71519,6 +71520,19 @@ components:
         error: {type: [string, 'null'], description: 'Why the plan cannot be counted (a table without a decision, a right missing); a run is then refused (409 `plan_incomplete`). The tables are empty while a run is open.'}
         parts: {type: array, items: {$ref: '#/components/schemas/DataResetPart'}, description: '0.15.71. The catalogue in screen order, with the rows of each part and whether the scope selects it.'}
         narrow: {oneOf: [{$ref: '#/components/schemas/DataResetNarrow'}, {type: 'null'}], description: '0.15.265. The narrowing the counts are for.'}
+        dangling_links: {type: array, items: {$ref: '#/components/schemas/DataResetDanglingLink'}, description: '0.15.644 (migration 0644). Links of records outside the scope that point at records inside it; empty when none. Information only, never blocks. With a narrowing the counts are an upper bound.'}
+    DataResetDanglingLink:
+      type: object
+      required: [source_part, target_part, links, source_label_en, source_label_ar, target_label_en, target_label_ar]
+      description: '0.15.644. Records of the part `source_part` (not in the scope) that point at records of `target_part` (in the scope).'
+      properties:
+        source_part: {type: string}
+        target_part: {type: string}
+        links: {type: integer, minimum: 1}
+        source_label_en: {type: string}
+        source_label_ar: {type: string}
+        target_label_en: {type: string}
+        target_label_ar: {type: string}
     DataResetFiles:
       type: object
       required: [total, moved, missing, refused, pending, problems]
