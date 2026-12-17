@@ -50,6 +50,7 @@ const configSchema = z.object({
   sharing_type: z.enum(['view', 'edit', 'embed']).optional(),
   max_upload_mb: z.number().int().min(1).max(100).optional(),
   file_events: z.array(z.enum(['decision_created', 'document_linked', 'file_uploaded', 'file_shared', 'file_copied'])).max(10).optional(),
+  oauth_redirect_uri: httpsUrl.optional(),
 }).strict();
 const settingBody = z.object({
   enabled: z.boolean(),
@@ -225,6 +226,25 @@ export class ExternalIntegrationsService {
 
   integrationDoor(sql: Prisma.Sql): Promise<Json> {
     return this.door(sql);
+  }
+
+  /** Scheduled-job access (migration 12317): the signed m365_files job reads the setting
+   *  through its own database door; no person and no request transaction are involved. */
+  async integrationSettingForJob(kind: ExtKind, job: string): Promise<{ enabled: boolean; config: Json; secret: string | null }> {
+    const r = await this.doorJob(Prisma.sql`SELECT m365_job_setting(${kind}::text) AS r`, job);
+    let secret: string | null = null;
+    if (typeof r.secret_enc === 'string' && r.secret_enc) {
+      try {
+        secret = decryptSecret(this.encKey(), `ext:${kind}`, r.secret_enc).toString('utf8');
+      } catch {
+        throw new ProblemException(500, 'internal_error', { detail: 'The stored integration secret cannot be read.' });
+      }
+    }
+    return { enabled: r.enabled === true, config: (r.config as Json) ?? {}, secret };
+  }
+
+  integrationDoorJob(sql: Prisma.Sql, job: string): Promise<Json> {
+    return this.doorJob(sql, job);
   }
 
   // ---- Settings (System Admin) ----
