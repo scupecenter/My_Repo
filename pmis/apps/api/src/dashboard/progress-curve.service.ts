@@ -33,7 +33,7 @@ export class ProgressCurveService {
     await this.access.requireDashboardTab(undefined);
     const regionRaw = oneParam(q, 'region_id');
     const weeksRaw = oneParam(q, 'weeks');
-    if (regionRaw !== undefined) await requireRegionId(this.db, regionRaw);
+    if (regionRaw !== undefined) await requireRegionId((id) => this.db.tx.$queryRaw`SELECT id FROM regions WHERE id = ${id}::int`, regionRaw);
     if (weeksRaw !== undefined && !/^[0-9]{1,2}$/.test(weeksRaw)) throw problems.validation([{ path: '/weeks', code: 'invalid', message: `weeks is 2 to ${MAX_WEEKS}.` }]);
     const weeks = weeksRaw === undefined ? DEFAULT_WEEKS : Number(weeksRaw);
     if (weeks < 2 || weeks > MAX_WEEKS) throw problems.validation([{ path: '/weeks', code: 'out_of_range', message: `weeks is 2 to ${MAX_WEEKS}.` }]);

@@ -5,6 +5,7 @@ import { login } from './helpers';
 // catalogues (kind, audience, and the register/state/days of record_idle), and a create goes through the reason dialog.
 for (const c of [{ locale: 'en', theme: 'light' }, { locale: 'ar', theme: 'dark' }] as const) {
   test(`alert rules: list, form and create (${c.locale}/${c.theme})`, async ({ page }) => {
+    test.setTimeout(120_000); // lazy Settings chunk compiles on first navigation in the dev server (N-020)
     await page.addInitScript(([l, t]) => { localStorage.setItem('sham.locale', l); localStorage.setItem('sham.theme', t); }, [c.locale, c.theme]);
     await login(page, 'pm');
     await page.goto('/admin/settings/alerts/rules');
