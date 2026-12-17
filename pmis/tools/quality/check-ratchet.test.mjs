@@ -223,6 +223,18 @@ const exceljsDep = (vulnerabilities) => ({
   vulnerabilities,
 });
 
+// The real baseline allowance is 0 since exceljs left the tree when #4025
+// merged (2026-12-17), and the gate arms its exceljs-presence check only
+// while the allowance is non-zero. Pin the fixture allowance explicitly so
+// both the armed presence check and the zero-allowance behaviour stay
+// tested without touching the real shrink-only baseline.
+function withExceljsAllowance(dir, allowance) {
+  const baselineFile = join(dir, 'ratchet-baseline.json');
+  const edited = JSON.parse(readFileSync(baselineFile, 'utf8'));
+  edited.owasp.knownExceljsVulnerabilitiesAtOrAboveThreshold = allowance;
+  writeFileSync(baselineFile, JSON.stringify(edited));
+}
+
 test('OWASP real scan shape with known exceljs findings at allowance passes', () => {
   const dir = fixtureDir();
   const file = owaspReport(dir, [
@@ -239,6 +251,8 @@ test('OWASP real scan shape with known exceljs findings at allowance passes', ()
 
 test('OWASP empty scan (dependencies=1, the previous false success) fails', () => {
   const dir = fixtureDir();
+  // Non-zero allowance arms the exceljs-presence check asserted below.
+  withExceljsAllowance(dir, 10);
   const file = join(dir, 'dependency-check-report.json');
   writeFileSync(file, JSON.stringify({
     scanInfo: { engineVersion: '13.1.0', dataSource: [], analysisExceptions: [] },
@@ -332,6 +346,8 @@ test('OWASP lookalike package cannot spend the exceljs allowance', () => {
 
 test('OWASP lookalike package does not fake exceljs presence', () => {
   const dir = fixtureDir();
+  // Non-zero allowance arms the exceljs-presence check asserted below.
+  withExceljsAllowance(dir, 10);
   const file = owaspReport(dir, [
     { fileName: 'exceljs-helper:1.0.0', filePath: '/repo/pmis/apps/api/node_modules/exceljs-helper/package.json',
       packages: [{ id: 'pkg:npm/exceljs-helper@1.0.0' }], vulnerabilities: [] },
@@ -339,6 +355,21 @@ test('OWASP lookalike package does not fake exceljs presence', () => {
   const { code, out } = run(dir, ['--owasp', file]);
   assert.equal(code, 1, out);
   assert.match(out, /owasp\.exceljs: exceljs is not among/);
+});
+
+test('OWASP zero exceljs allowance: full scan without exceljs passes, its return with a high finding fails', () => {
+  const dir = fixtureDir();
+  withExceljsAllowance(dir, 0);
+  // exceljs is gone from the tree, so a real full scan no longer lists it;
+  // the enumeration, data-source and both-apps checks still apply.
+  const clean = run(dir, ['--owasp', owaspReport(dir, [])]);
+  assert.equal(clean.code, 0, clean.out);
+  assert.match(clean.out, /owasp\.exceljsKnownVulnerabilities: 0 <= baseline 0/);
+  // If exceljs ever returns with a CVSS >= 7 finding, the zero allowance
+  // fails it like any other package.
+  const returned = run(dir, ['--owasp', owaspReport(dir, [exceljsDep([vuln('CVE-TEST-RETURN', 9.8)])])]);
+  assert.equal(returned.code, 1, returned.out);
+  assert.match(returned.out, /owasp\.exceljsKnownVulnerabilities: measured=1 baseline=0/);
 });
 
 test('a gate count whose baseline limit was deleted fails instead of passing', () => {

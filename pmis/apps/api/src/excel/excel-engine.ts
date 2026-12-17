@@ -25,9 +25,9 @@ export const explainUnreadableWorkbook = explainUnreadable;
  * (compared, never written) and tolerates the inert parts a real Master carries (tables, drawings, media).
  */
 
-export type ExcelScalar = string | number | boolean | Date | null;
+type ExcelScalar = string | number | boolean | Date | null;
 
-export interface ExcelFont {
+interface ExcelFont {
   name?: string;
   /** Complex-script (Arabic) typeface for rich-text runs. */
   complexName?: string;
@@ -42,18 +42,18 @@ export interface ExcelFont {
   charset?: number;
 }
 
-export interface ExcelFill {
+interface ExcelFill {
   pattern?: 'none' | 'solid' | 'gray125' | 'gray0625' | 'darkGray' | 'mediumGray' | 'lightGray' | 'darkHorizontal' | 'darkVertical' | 'darkDown' | 'darkUp' | 'darkGrid' | 'darkTrellis' | 'lightHorizontal' | 'lightVertical' | 'lightDown' | 'lightUp' | 'lightGrid' | 'lightTrellis';
   fgColor?: string;
   bgColor?: string;
 }
 
-export interface ExcelBorderSide {
+interface ExcelBorderSide {
   style?: 'thin' | 'medium' | 'thick' | 'dashed' | 'dotted' | 'double' | 'hair' | 'mediumDashed' | 'dashDot' | 'mediumDashDot' | 'dashDotDot' | 'mediumDashDotDot' | 'slantDashDot';
   color?: string;
 }
 
-export interface ExcelBorder {
+interface ExcelBorder {
   top?: ExcelBorderSide;
   left?: ExcelBorderSide;
   bottom?: ExcelBorderSide;
@@ -63,7 +63,7 @@ export interface ExcelBorder {
   diagonalDown?: boolean;
 }
 
-export interface ExcelAlignment {
+interface ExcelAlignment {
   horizontal?: 'left' | 'center' | 'right' | 'fill' | 'justify' | 'centerContinuous' | 'distributed';
   vertical?: 'top' | 'center' | 'bottom' | 'justify' | 'distributed';
   wrapText?: boolean;
@@ -74,7 +74,7 @@ export interface ExcelAlignment {
   readingOrder?: 0 | 1 | 2;
 }
 
-export interface ExcelStyle {
+interface ExcelStyle {
   font?: ExcelFont;
   fill?: ExcelFill;
   border?: ExcelBorder;
@@ -88,12 +88,12 @@ export interface ExcelStyle {
   quotePrefix?: boolean;
 }
 
-export interface ExcelRichRun {
+interface ExcelRichRun {
   text: string;
   font?: ExcelFont;
 }
 
-export interface ExcelCellObject {
+interface ExcelCellObject {
   value?: ExcelScalar;
   richText?: ExcelRichRun[];
   /** External http/https/mailto/tel link, or an internal location such as "#Data!A1". */
@@ -104,7 +104,7 @@ export interface ExcelCellObject {
 
 export type ExcelCellInput = ExcelScalar | ExcelCellObject | undefined;
 
-export interface ExcelRow {
+interface ExcelRow {
   cells: ExcelCellInput[];
   height?: number;
   hidden?: boolean;
@@ -114,7 +114,7 @@ export interface ExcelRow {
 
 export type ExcelRowInput = ExcelCellInput[] | ExcelRow;
 
-export interface ExcelColumn {
+interface ExcelColumn {
   width?: number;
   hidden?: boolean;
   outlineLevel?: number;
@@ -123,7 +123,7 @@ export interface ExcelColumn {
 }
 
 /** What a protected sheet still allows. Everything not allowed here is refused by the spreadsheet program. */
-export interface ExcelSheetProtection {
+interface ExcelSheetProtection {
   password?: string;
   allowSelectLockedCells?: boolean;
   allowSelectUnlockedCells?: boolean;
@@ -163,7 +163,7 @@ export interface ExcelValidation {
   errorStyle?: 'stop' | 'warning' | 'information';
 }
 
-export interface ExcelConditionalFormat {
+interface ExcelConditionalFormat {
   range: string;
   operator: 'between' | 'notBetween' | 'equal' | 'notEqual' | 'greaterThan' | 'lessThan' | 'greaterThanOrEqual' | 'lessThanOrEqual';
   value: number;
@@ -171,7 +171,7 @@ export interface ExcelConditionalFormat {
   style: ExcelStyle;
 }
 
-export interface ExcelPrintSetup {
+interface ExcelPrintSetup {
   orientation?: 'portrait' | 'landscape';
   /** Excel paper size code: 9 is A4, 1 is Letter. */
   paperSize?: number;
@@ -271,8 +271,8 @@ const invalid = (message: string): never => {
   throw new ExcelEngineError('invalid_input', message);
 };
 
-export const MAX_ROW = 1048576;
-export const MAX_COL = 16384;
+const MAX_ROW = 1048576;
+const MAX_COL = 16384;
 const MAX_CELL_TEXT = 32767;
 
 export const colIndex = (letters: string): number =>
@@ -284,9 +284,9 @@ export const colLetter = (index: number): string => {
   return s;
 };
 
-export const cellRef = (row: number, col: number): string => `${colLetter(col)}${row}`;
+const cellRef = (row: number, col: number): string => `${colLetter(col)}${row}`;
 
-export function parseCellRef(ref: string): { row: number; col: number } {
+function parseCellRef(ref: string): { row: number; col: number } {
   const m = /^\$?([A-Za-z]{1,3})\$?(\d+)$/.exec(ref.trim());
   if (!m) return invalid(`invalid cell reference "${ref}"`);
   const col = colIndex(m[1] as string);
@@ -295,7 +295,7 @@ export function parseCellRef(ref: string): { row: number; col: number } {
   return { row, col };
 }
 
-export function parseRange(range: string): { from: { row: number; col: number }; to: { row: number; col: number } } {
+function parseRange(range: string): { from: { row: number; col: number }; to: { row: number; col: number } } {
   const parts = range.trim().split(':');
   if (parts.length === 1) {
     const at = parseCellRef(parts[0] as string);
@@ -341,7 +341,7 @@ export function dateToSerial(d: Date): number {
   return adjusted;
 }
 
-export function serialToDate(serial: number, date1904 = false): Date {
+function serialToDate(serial: number, date1904 = false): Date {
   if (date1904) return new Date(Date.UTC(1904, 0, 1) + serial * 86400000);
   const adjusted = serial < 60 ? serial + 1 : serial;
   return new Date(Date.UTC(1899, 11, 30) + adjusted * 86400000);
@@ -2077,7 +2077,7 @@ export interface ExcelModelFont {
   color?: ExcelModelColor; vertAlign?: 'baseline' | 'superscript' | 'subscript'; charset?: number;
 }
 export interface ExcelModelFill { type?: 'pattern'; pattern?: ExcelFill['pattern']; fgColor?: ExcelModelColor; bgColor?: ExcelModelColor }
-export interface ExcelModelBorderSide { style?: ExcelBorderSide['style']; color?: ExcelModelColor }
+interface ExcelModelBorderSide { style?: ExcelBorderSide['style']; color?: ExcelModelColor }
 export interface ExcelModelBorder {
   top?: ExcelModelBorderSide; left?: ExcelModelBorderSide; bottom?: ExcelModelBorderSide;
   right?: ExcelModelBorderSide; diagonal?: ExcelModelBorderSide; diagonalUp?: boolean; diagonalDown?: boolean;

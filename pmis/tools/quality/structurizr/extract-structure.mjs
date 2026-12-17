@@ -16,7 +16,7 @@ const SELF_PREFIXES = [
   'structurizr-c4-reports/',
 ];
 
-export function listFiles(root) {
+function listFiles(root) {
   const out = [];
   const walk = (dir) => {
     for (const name of readdirSync(dir)) {
