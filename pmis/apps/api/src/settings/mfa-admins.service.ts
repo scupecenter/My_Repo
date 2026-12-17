@@ -7,7 +7,7 @@ import { StepUpService } from '../auth/step-up.service';
 import { parseIfMatch } from '../common/etag';
 import { ProblemException } from '../common/problem';
 import { parse } from '../common/zod';
-import { DbService } from '../db/db.service';
+import { DbDoorService } from "../platform/db-door";
 
 const putBody = z.object({
   enabled: z.boolean(),
@@ -29,7 +29,7 @@ interface MfaAdminsJson {
  */
 @Injectable()
 export class MfaAdminsService {
-  constructor(private readonly db: DbService, private readonly access: AccessService, private readonly stepUp: StepUpService) {}
+  constructor(private readonly door: DbDoorService, private readonly access: AccessService, private readonly stepUp: StepUpService) {}
 
   private async requireSystemAdmin(): Promise<void> {
     if (!(await this.access.isSystemAdmin())) throw new ProblemException(403, 'action_forbidden', { detail: 'Only a System Admin changes the two-factor policy.' });
@@ -38,7 +38,7 @@ export class MfaAdminsService {
   /** GET /settings/mfa-admins */
   async get(): Promise<MfaAdminsJson> {
     await this.requireSystemAdmin();
-    const r = await this.db.tx.$queryRaw<{ j: MfaAdminsJson }[]>(Prisma.sql`SELECT mfa_admins_state() AS j`);
+    const r = await this.door.queryRows<{ j: MfaAdminsJson }[]>(Prisma.sql`SELECT mfa_admins_state() AS j`);
     return r[0]!.j;
   }
 
@@ -48,7 +48,7 @@ export class MfaAdminsService {
     await this.stepUp.require(auth);
     const version = parseIfMatch(ifMatch);
     const b = parse(putBody, raw);
-    const r = await this.db.tx.$queryRaw<{ j: MfaAdminsJson }[]>(Prisma.sql`
+    const r = await this.door.queryRows<{ j: MfaAdminsJson }[]>(Prisma.sql`
       SELECT admin_set_mfa_admins(${b.enabled}::boolean, ${b.reason}::text, ${version}::int) AS j`);
     return r[0]!.j;
   }
