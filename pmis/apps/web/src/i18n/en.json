@@ -14765,7 +14765,12 @@
     "no_person": "No person",
     "person_records": "{{count}} records",
     "person_active": "{{count}} open today",
-    "person_peak": "peak {{count}} at once"
+    "person_peak": "peak {{count}} at once",
+    "deps": "Dependencies",
+    "deps_hint": "Lines between records linked by a declared link field. Each record sits at its approval date, else its creation date. Only records on the screen are connected.",
+    "deps_empty": "No linked records on this screen.",
+    "dep_title": "{{from}} → {{to}}",
+    "dep_backwards": "{{from}} → {{to}} (dated later)"
   },
   "rowActions": {
     "duplicate": "Duplicate record",

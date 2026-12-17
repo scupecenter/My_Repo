@@ -4,7 +4,7 @@ interface TlPoint { key: string; day: number; iso: string }
 export interface TlRow { id: string; code: string; points: TlPoint[]; from: number; to: number }
 export interface TlModel { rows: TlRow[]; min: number; max: number; months: { day: number; label: string }[] }
 
-const toDay = (v?: string | null): number | null => {
+export const dayOf = (v?: string | null): number | null => {
   if (!v) return null;
   const t = Date.parse(`${v.slice(0, 10)}T00:00:00Z`);
   return Number.isNaN(t) ? null : Math.floor(t / 86_400_000);
@@ -14,11 +14,11 @@ const toDay = (v?: string | null): number | null => {
 export function buildTimeline(rows: { id: string; code: string; values: Record<string, string | null> }[], keys: string[], today: string): TlModel | null {
   const out: TlRow[] = [];
   for (const r of rows) {
-    const points = keys.flatMap((key) => { const iso = r.values[key]; const day = toDay(iso); return day === null || !iso ? [] : [{ key, day, iso: iso.slice(0, 10) }]; });
+    const points = keys.flatMap((key) => { const iso = r.values[key]; const day = dayOf(iso); return day === null || !iso ? [] : [{ key, day, iso: iso.slice(0, 10) }]; });
     if (points.length) out.push({ id: r.id, code: r.code, points, from: Math.min(...points.map((p) => p.day)), to: Math.max(...points.map((p) => p.day)) });
   }
   if (!out.length) return null;
-  const t = toDay(today);
+  const t = dayOf(today);
   const all = [...out.flatMap((r) => [r.from, r.to]), ...(t === null ? [] : [t])];
   const min = Math.min(...all), max = Math.max(...all);
   const months: TlModel['months'] = [];
@@ -47,7 +47,7 @@ export function groupTimelineByPerson(rows: TlRow[], personOf: (id: string) => {
     g.rows.push(r);
     by.set(key, g);
   }
-  const t = toDay(today);
+  const t = dayOf(today);
   for (const g of by.values()) {
     g.active = t === null ? 0 : g.rows.filter((r) => r.from <= t && t <= r.to).length;
     const ev = g.rows.flatMap((r) => [[r.from, 1], [r.to + 1, -1]] as [number, number][]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
