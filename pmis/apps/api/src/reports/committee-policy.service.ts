@@ -10,7 +10,8 @@ import { DbService } from '../db/db.service';
 const setLinkBody = z.object({ review_status: z.enum(['current', 'needs_review', 'superseded']), note: z.string().min(1).max(500), version: z.number().int(), reason: z.string().min(1).max(500) });
 
 /**
- * The committee policy link report (m209). There is no committee entity: the
+ * The committee policy link report (m209). The committee entity itself is
+ * the steering committee (migration 12340, item 11); this report is only the
  * report is the 11-row mapping of #3321 as data, each row with its carrier,
  * its evidence, its carrier state and its proposed owner (the records path
  * that owns the policy). The review workflow notifies the System Admins when
@@ -27,10 +28,13 @@ export class CommitteePolicyService {
   /** GET /reports/committee-policy: the mapping, the summary and the report settings. */
   async report(auth: AuthContext) {
     await this.access.requireAnyModuleView(auth, ['reports']);
-    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(
+    const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(
       Prisma.sql`SELECT committee_policy_links_json() AS j`,
     );
-    return r[0]!.j;
+    // Link slice (item 11): this report stays the policy mapping; the steering
+    // committee entity and its sole decision screen live at
+    // /pmo/steering-committee (migration 12340). Alert and link only here.
+    return { ...r[0]!.j, steering_committee: { route: '/pmo/steering-committee', decision_place: 'steering_committee_screen' } };
   }
 
   /** PATCH /reports/committee-policy/{key}: move one policy through the review workflow. */

@@ -106,3 +106,10 @@ Proposal: `combined-proposal-v2.md`, K-6 — "committee policy link report (m209
   stale version 409, save + restore); the layer (empty project, add 201, duplicate 422, missing
   record 404, reverse view on both sides, remove 200). The suite restores every state it
   changes, so it is re-runnable.
+
+## Steering committee link (item 11)
+This report remains the policy mapping. The steering committee entity, its
+inbox, voting and signed decisions live in migration 12340 at
+`/pmo/steering-committee`, the sole decision place; this page and external
+embeds carry an alert and a link only, never a vote. The report payload
+carries `steering_committee.route` for that link.

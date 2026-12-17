@@ -78,6 +78,11 @@ export function CommitteePolicyReport() {
         )}
       </div>
       <p className="text-xs text-mute">{t('committeepolicy.no_committee_note')}</p>
+      <p className="card p-4 text-sm" data-testid="committee-policy-steering-link">
+        {ar ? 'اللجنة العليا نفسها — الأعضاء والوارد والتصويت والقرار الموقع — في شاشتها الموحدة، وهي مكان القرار الوحيد: '
+            : 'The steering committee itself — members, inbox, voting and the signed decision — lives on its unified screen, the sole decision place: '}
+        <Link to="/pmo/steering-committee" className="text-link">{ar ? 'اللجنة العليا' : 'Steering Committee'}</Link>
+      </p>
       <PolicySettings />
       {dlg && <PolicyReviewDialog item={dlg} version={d.version} onClose={() => setDlg(null)} />}
     </div>
