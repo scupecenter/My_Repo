@@ -4,7 +4,7 @@ import { DndRoot, DragItem, DropZone, useDndState } from './dnd/Dnd';
 import type { CardSize } from '@/lib/tablePrefs';
 
 /** V6 (0.15.574): the card size of the board (Display option of the screen): the cell air and the card list's spacing and base text. */
-export const CARD_SIZE_CLASS: Record<CardSize, { cell: string; list: string }> = {
+const CARD_SIZE_CLASS: Record<CardSize, { cell: string; list: string }> = {
   sm: { cell: 'p-0.5', list: 'space-y-0.5 text-xs' },
   md: { cell: 'p-1', list: 'space-y-1 text-sm' },
   lg: { cell: 'p-2', list: 'space-y-2 text-base' },
@@ -69,7 +69,7 @@ function BoardBody<C>({ columns, lanes, showLanes, cell, card, cardKey, testid, 
   const over = useDndState().overId;
   const hint = (c: string, l: string) => (over === `${c}${ZONE_SEP}${l}` && dropHint ? dropHint(c, l) : null);
   return (
-    <div className="overflow-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent" data-testid={testid} data-card-size={size} tabIndex={0} aria-label={columns.map((c) => c.name).join(', ')}>
+    <div className="overflow-auto focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-accent" data-testid={testid} data-card-size={size} role="region" tabIndex={0} aria-label={columns.map((c) => c.name).join(', ')}>
       <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${Math.max(columns.length, 1)}, minmax(220px, 1fr))` }}>
         {columns.map((c) => (
           <div key={c.key} data-testid={`board-col-${c.key}`} data-over-wip={c.wip?.over || undefined}

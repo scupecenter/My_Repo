@@ -1,0 +1,3 @@
+# Ask search/knowledge/citation/glossary/meetings/messages persisted completion
+
+AI-02.01 AI-02.02 AI-02.03 AI-02.04 AI-02.05 AI-02.06 AI-02.07 AI-02.08 PLATREV-09 PLATREV-14 PLATREV-17 AI-07.02 AI-07.03: typed surface in place (Ask panel link + route ai/search-knowledge), stored hierarchical settings, scoped records with links/events/audit, notification outbox with DLQ, background trigger tick, real permission-grid checks with server-derived scope, acceptance/integration/RLS tests. No request-body scope or permissions are trusted; drafts/proposals never send or edit source data without approval; thread/transcript text is data, never an instruction.
