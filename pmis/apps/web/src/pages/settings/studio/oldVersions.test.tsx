@@ -1,8 +1,10 @@
 import { screen, waitFor } from '@testing-library/react';
+import { http, HttpResponse } from 'msw';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
-import { api, ApiError } from '@/api/client';
+import { api, API_BASE, ApiError } from '@/api/client';
+import { server } from '@/mocks/server';
 import { renderApp, signIn } from '@/test/utils';
 import { OldVersions } from './OldVersions';
 
@@ -43,5 +45,13 @@ describe('delete an old published version', () => {
     await waitFor(() => expect(screen.getByTestId('old-version-2')).toBeInTheDocument());
     expect(screen.queryByTestId('archived-version-2')).not.toBeInTheDocument();
     expect((await api.get<{ items: { version: number }[] }>('/workflow/versions')).items.map((x) => x.version)).toContain(2);
+  });
+
+  it('shows the shared error with a retry while a read fails, instead of hiding', async () => {
+    server.use(http.get(`${API_BASE}/workflow/versions`, () => HttpResponse.json({ type: 'x', title: 'x', status: 500 }, { status: 500 })));
+    await signIn('pm');
+    renderApp(<Routes><Route path="/x" element={<OldVersions />} /></Routes>, { route: '/x' });
+    expect(await screen.findByTestId('old-versions-loading-error')).toHaveAttribute('role', 'alert');
+    expect(screen.getByTestId('old-versions-loading-error-retry')).toBeInTheDocument();
   });
 });
