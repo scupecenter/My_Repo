@@ -49,6 +49,15 @@ const itemSchema = z.object({
   }).strict().optional(),
 }).strict();
 
+const workingHoursSchema = z.object({
+  days: z.array(z.number().int().min(0).max(6)).min(1).max(7),
+  start_time: z.string().regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/),
+  end_time: z.string().regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/),
+  timezone: z.string().trim().min(1).max(80),
+  holidays: z.array(z.string().regex(/^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/)).max(366),
+  reason: z.string().trim().min(3).max(1000),
+}).strict();
+
 interface ScheduleSpec { parts?: string[]; regions?: number[]; view?: unknown; pack?: 'weekly'; format?: 'xlsx' | 'pdf' }
 interface ScheduleRow { id: string; name: string; spec: ScheduleSpec; due: boolean; next_due_at: string; enabled: boolean; mail?: boolean; kind?: string; recipients?: string[]; deleted?: boolean; send_time?: number; retries?: number; last_error?: string | null }
 interface UnattendedRow { id: string; owner_id: string; name: string; spec: ScheduleSpec; mail: boolean; next_due_at: string; kind?: string; recipients?: string[]; retries?: number }
@@ -99,6 +108,39 @@ export class ExportSchedulesService implements OnApplicationBootstrap, OnModuleD
       const p = mapDbError(e);
       if (!p) throw e;
       await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT export_unattended_set`;
+      throw p;
+    }
+  }
+
+  /** GET /exports/working-hours: the working hours the every-working-hour cadence runs in. */
+  async workingHours(): Promise<Record<string, unknown>> {
+    return this.oneJson(Prisma.sql`SELECT org_working_hours_json() AS j`);
+  }
+
+  /** PUT /exports/working-hours: the System Admin sets the working hours (reason, If-Match, audited). */
+  async setWorkingHours(ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown>> {
+    const version = ifMatch === undefined ? null : parseIfMatch(ifMatch);
+    const b = parse(workingHoursSchema, raw);
+    return this.oneJson(Prisma.sql`SELECT admin_set_org_working_hours(${b.days}::integer[], ${b.start_time}::text, ${b.end_time}::text, ${b.timezone}::text, ${b.holidays}::text[], ${b.reason}::text, ${version}::int) AS j`);
+  }
+
+  /** POST /exports/schedules/preview: the next runs of one schedule draft (default 5, at most 10). */
+  async previewRuns(raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(z.object({ item: itemSchema, after: z.string().datetime({ offset: true }).optional(), n: z.number().int().min(1).max(10).optional() }).strict(), raw);
+    return this.oneJson(Prisma.sql`SELECT export_schedule_next_runs(${JSON.stringify(b.item)}::jsonb, ${b.after ?? null}::timestamptz, ${b.n ?? 5}::int) AS j`);
+  }
+
+  private async oneJson(sql: Prisma.Sql): Promise<Record<string, unknown>> {
+    await this.db.tx.$executeRaw`SAVEPOINT export_wh_call`;
+    try {
+      const rows = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(sql);
+      await this.db.tx.$executeRaw`RELEASE SAVEPOINT export_wh_call`;
+      return (rows[0] as { j: Record<string, unknown> }).j;
+    } catch (e) {
+      if (e instanceof ProblemException) throw e;
+      const p = mapDbError(e);
+      if (!p) throw e;
+      await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT export_wh_call`;
       throw p;
     }
   }

@@ -241,6 +241,8 @@ migrations are documented exceptions below, not renames.
   `due_date_overdue` / `due_date_escalation` (9885). #3885's `task_due` /
   `task_overdue` join at **ord 73/74** instead.
 
+| 10284 | export_schedule_hourly_working | #3958 |
+
 ## Contested numbers in open pull requests
 
 A contested number has more than one claimant among open pull requests;

@@ -14655,7 +14655,8 @@
     "cal_settings_reason": "Reason (at least 3 characters)",
     "cal_setting_calendar": "Calendar",
     "cal_setting_subs": "Subscriptions",
-    "cal_setting_digest": "Digest delivery"
+    "cal_setting_digest": "Digest delivery",
+    "cad_hourly_working": "Every working hour"
   },
   "onairboard": {
     "title": "On-Air board of the regions",
@@ -20160,5 +20161,28 @@
     "sod_registers_note": "Register keys, workflow_tasks and site_creation. Empty means every scope.",
     "sod_apply_admins": "Apply to System Admins too",
     "sod_break_glass": "Allow break-glass self-approval (reason + re-authentication, noted in history)"
+  },
+  "workingHours": {
+    "title": "Working hours",
+    "subtitle": "The days, times and holidays the every-working-hour export schedule runs in.",
+    "days": "Working days",
+    "day_0": "Sunday",
+    "day_1": "Monday",
+    "day_2": "Tuesday",
+    "day_3": "Wednesday",
+    "day_4": "Thursday",
+    "day_5": "Friday",
+    "day_6": "Saturday",
+    "start_time": "Start time",
+    "end_time": "End time",
+    "timezone": "Time zone",
+    "holidays": "Holidays (one date per line, YYYY-MM-DD)",
+    "reason": "Reason",
+    "save": "Save working hours",
+    "saved": "Working hours saved.",
+    "need_days": "Pick at least one working day.",
+    "need_reason": "Enter a reason.",
+    "next_runs": "Next runs",
+    "no_runs": "No runs in the next year with these hours."
   }
 }

@@ -92,6 +92,7 @@ const CompanyPage = lazy(() => import('@/pages/CompanyPage').then((m) => ({ defa
 const RegisterBatch = lazy(() => import('@/pages/RegisterBatch').then((m) => ({ default: m.RegisterBatch })));
 const DataHubPage = lazy(() => import('@/pages/DataHub').then((m) => ({ default: m.DataHubPage })));
 const ReportBuilderPage = lazy(() => import('@/pages/ReportBuilder').then((m) => ({ default: m.ReportBuilderPage })));
+const WorkingHoursPage = lazy(() => import('@/pages/WorkingHours').then((m) => ({ default: m.WorkingHoursPage })));
 const FinanceHubPage = lazy(() => import('@/pages/FinanceHub').then((m) => ({ default: m.FinanceHubPage })));
 const ContractLifecycle = lazy(() => import('@/pages/ContractLifecycle').then((m) => ({ default: m.ContractLifecycle })));
 const CustomRegistersHub = lazy(() => import('./pages/CustomRegistersHub').then((m) => ({ default: m.CustomRegistersHub })));
@@ -297,6 +298,7 @@ function staffRoutes() {
         <Route path="registers/:key/batches/:batchId" element={<RegisterBatch />} />
         <Route path="data-hub" element={<DataHubPage />} />
         <Route path="reports" element={<ReportBuilderPage />} />
+        <Route path="exports/working-hours" element={<WorkingHoursPage />} />
         <Route path="reports/center" element={<ReportCenter />} />
         <Route path="reports/ai-report22" element={<AiDesign48Report22 />} />
         <Route path="finance-hub" element={<FinanceHubPage />} />

@@ -48,7 +48,7 @@ export const calendarSettingsSchema = z.object({
 export const scheduleItemHead = {
   id: z.string().uuid().optional(),
   name: z.string().trim().min(1).max(80),
-  cadence: z.enum(['daily', 'weekly', 'monthly']),
+  cadence: z.enum(['daily', 'weekly', 'monthly', 'hourly_working']),
   weekday: z.number().int().min(0).max(6).optional(),
   day_of_month: z.number().int().min(1).max(28).optional(),
 };
