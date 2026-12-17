@@ -112,3 +112,24 @@ BEGIN
     REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON push_subscriptions FROM pmis_app;
   END IF;
 END $$;
+
+-- Data reset coverage: data_reset_core stops (and the Settings reset refuses) on a table without a decision in data_reset_plan(). push_subscriptions holds
+-- the browsers of people, which is identity and access state, so KEEP. The stored function text is patched in place (idempotent), never rebuilt from an
+-- old base, so every table and part added by other migrations stays.
+DO $$
+DECLARE def text; marker text := '''local_credentials'',';
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('push_subscriptions' IN def) = 0 THEN
+    IF position(marker IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan() has no local_credentials row to patch'; END IF;
+    EXECUTE replace(def, marker, marker || ' ''push_subscriptions'',');
+  END IF;
+END $$;
+
+-- the reset role reads every table and takes the share lock of a KEEP table (UPDATE)
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
+    EXECUTE 'GRANT SELECT, UPDATE ON public.push_subscriptions TO pmis_reset_owner';
+  END IF;
+END $$;
