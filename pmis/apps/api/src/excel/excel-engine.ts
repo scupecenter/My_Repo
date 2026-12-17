@@ -25,9 +25,9 @@ export const explainUnreadableWorkbook = explainUnreadable;
  * (compared, never written) and tolerates the inert parts a real Master carries (tables, drawings, media).
  */
 
-export type ExcelScalar = string | number | boolean | Date | null;
+type ExcelScalar = string | number | boolean | Date | null;
 
-export interface ExcelFont {
+interface ExcelFont {
   name?: string;
   /** Complex-script (Arabic) typeface for rich-text runs. */
   complexName?: string;
@@ -42,18 +42,18 @@ export interface ExcelFont {
   charset?: number;
 }
 
-export interface ExcelFill {
+interface ExcelFill {
   pattern?: 'none' | 'solid' | 'gray125' | 'gray0625' | 'darkGray' | 'mediumGray' | 'lightGray' | 'darkHorizontal' | 'darkVertical' | 'darkDown' | 'darkUp' | 'darkGrid' | 'darkTrellis' | 'lightHorizontal' | 'lightVertical' | 'lightDown' | 'lightUp' | 'lightGrid' | 'lightTrellis';
   fgColor?: string;
   bgColor?: string;
 }
 
-export interface ExcelBorderSide {
+interface ExcelBorderSide {
   style?: 'thin' | 'medium' | 'thick' | 'dashed' | 'dotted' | 'double' | 'hair' | 'mediumDashed' | 'dashDot' | 'mediumDashDot' | 'dashDotDot' | 'mediumDashDotDot' | 'slantDashDot';
   color?: string;
 }
 
-export interface ExcelBorder {
+interface ExcelBorder {
   top?: ExcelBorderSide;
   left?: ExcelBorderSide;
   bottom?: ExcelBorderSide;
@@ -63,7 +63,7 @@ export interface ExcelBorder {
   diagonalDown?: boolean;
 }
 
-export interface ExcelAlignment {
+interface ExcelAlignment {
   horizontal?: 'left' | 'center' | 'right' | 'fill' | 'justify' | 'centerContinuous' | 'distributed';
   vertical?: 'top' | 'center' | 'bottom' | 'justify' | 'distributed';
   wrapText?: boolean;
@@ -74,7 +74,7 @@ export interface ExcelAlignment {
   readingOrder?: 0 | 1 | 2;
 }
 
-export interface ExcelStyle {
+interface ExcelStyle {
   font?: ExcelFont;
   fill?: ExcelFill;
   border?: ExcelBorder;
@@ -88,12 +88,12 @@ export interface ExcelStyle {
   quotePrefix?: boolean;
 }
 
-export interface ExcelRichRun {
+interface ExcelRichRun {
   text: string;
   font?: ExcelFont;
 }
 
-export interface ExcelCellObject {
+interface ExcelCellObject {
   value?: ExcelScalar;
   richText?: ExcelRichRun[];
   /** External http/https/mailto/tel link, or an internal location such as "#Data!A1". */
@@ -104,7 +104,7 @@ export interface ExcelCellObject {
 
 export type ExcelCellInput = ExcelScalar | ExcelCellObject | undefined;
 
-export interface ExcelRow {
+interface ExcelRow {
   cells: ExcelCellInput[];
   height?: number;
   hidden?: boolean;
@@ -114,7 +114,7 @@ export interface ExcelRow {
 
 export type ExcelRowInput = ExcelCellInput[] | ExcelRow;
 
-export interface ExcelColumn {
+interface ExcelColumn {
   width?: number;
   hidden?: boolean;
   outlineLevel?: number;
@@ -123,7 +123,7 @@ export interface ExcelColumn {
 }
 
 /** What a protected sheet still allows. Everything not allowed here is refused by the spreadsheet program. */
-export interface ExcelSheetProtection {
+interface ExcelSheetProtection {
   password?: string;
   allowSelectLockedCells?: boolean;
   allowSelectUnlockedCells?: boolean;
@@ -163,7 +163,7 @@ export interface ExcelValidation {
   errorStyle?: 'stop' | 'warning' | 'information';
 }
 
-export interface ExcelConditionalFormat {
+interface ExcelConditionalFormat {
   range: string;
   operator: 'between' | 'notBetween' | 'equal' | 'notEqual' | 'greaterThan' | 'lessThan' | 'greaterThanOrEqual' | 'lessThanOrEqual';
   value: number;
@@ -171,7 +171,7 @@ export interface ExcelConditionalFormat {
   style: ExcelStyle;
 }
 
-export interface ExcelPrintSetup {
+interface ExcelPrintSetup {
   orientation?: 'portrait' | 'landscape';
   /** Excel paper size code: 9 is A4, 1 is Letter. */
   paperSize?: number;
@@ -271,8 +271,8 @@ const invalid = (message: string): never => {
   throw new ExcelEngineError('invalid_input', message);
 };
 
-export const MAX_ROW = 1048576;
-export const MAX_COL = 16384;
+const MAX_ROW = 1048576;
+const MAX_COL = 16384;
 const MAX_CELL_TEXT = 32767;
 
 export const colIndex = (letters: string): number =>
@@ -284,9 +284,9 @@ export const colLetter = (index: number): string => {
   return s;
 };
 
-export const cellRef = (row: number, col: number): string => `${colLetter(col)}${row}`;
+const cellRef = (row: number, col: number): string => `${colLetter(col)}${row}`;
 
-export function parseCellRef(ref: string): { row: number; col: number } {
+function parseCellRef(ref: string): { row: number; col: number } {
   const m = /^\$?([A-Za-z]{1,3})\$?(\d+)$/.exec(ref.trim());
   if (!m) return invalid(`invalid cell reference "${ref}"`);
   const col = colIndex(m[1] as string);
@@ -295,7 +295,7 @@ export function parseCellRef(ref: string): { row: number; col: number } {
   return { row, col };
 }
 
-export function parseRange(range: string): { from: { row: number; col: number }; to: { row: number; col: number } } {
+function parseRange(range: string): { from: { row: number; col: number }; to: { row: number; col: number } } {
   const parts = range.trim().split(':');
   if (parts.length === 1) {
     const at = parseCellRef(parts[0] as string);
@@ -341,7 +341,7 @@ export function dateToSerial(d: Date): number {
   return adjusted;
 }
 
-export function serialToDate(serial: number, date1904 = false): Date {
+function serialToDate(serial: number, date1904 = false): Date {
   if (date1904) return new Date(Date.UTC(1904, 0, 1) + serial * 86400000);
   const adjusted = serial < 60 ? serial + 1 : serial;
   return new Date(Date.UTC(1899, 11, 30) + adjusted * 86400000);
@@ -1205,7 +1205,7 @@ const decodeXml = (s: string): string =>
       case 'quot': return '"';
       case 'apos': return "'";
       default: {
-        const code = (g as string).startsWith('#x') ? parseInt((g as string).slice(2), 16) : parseInt((g as string).slice(1), 10);
+        const code = (g as string).startsWith('#x') ? Number.parseInt((g as string).slice(2), 16) : Number.parseInt((g as string).slice(1), 10);
         return Number.isFinite(code) && code >= 0 && code <= 0x10ffff ? String.fromCodePoint(code) : m;
       }
     }
@@ -1232,7 +1232,7 @@ function checkXml(xml: string, part: string): void {
     throw new ExcelEngineError('invalid_xml', `${part} holds a bare ampersand, which is not valid XML`);
   }
   for (const m of noCdata.matchAll(/&#(x[0-9a-fA-F]+|\d+);/g)) {
-    const code = (m[1] as string).startsWith('x') ? parseInt((m[1] as string).slice(1), 16) : parseInt(m[1] as string, 10);
+    const code = (m[1] as string).startsWith('x') ? Number.parseInt((m[1] as string).slice(1), 16) : Number.parseInt(m[1] as string, 10);
     if (code < 0x20 && ![0x9, 0xa, 0xd].includes(code) || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff) || code === 0xfffe || code === 0xffff) {
       throw new ExcelEngineError('invalid_xml', `${part} holds a character reference a spreadsheet cell cannot hold`);
     }
@@ -1272,7 +1272,32 @@ const BUILTIN_DATE_FORMATS = new Set([14, 15, 16, 17, 18, 19, 20, 21, 22, 27, 30
 const BUILTIN_FORMAT_CODES = new Map([...BUILTIN_NUM_FMTS].map(([code, id]) => [id, code]));
 
 function isDateFormat(code: string): boolean {
-  const s = code.replace(/"[^"]*"/g, '').replace(/\[[^\]]*\]/g, '').replace(/\\./g, '').toLowerCase();
+  // Strip quoted literals, bracketed sections and backslash escapes in the
+  // same order the old regular expressions did, but with plain scans: the
+  // regexes were flagged for super-linear backtracking (Sonar S8786).
+  const stripDelimited = (text: string, open: string, close: string): string => {
+    let out = '';
+    let i = 0;
+    while (i < text.length) {
+      if (text[i] !== open) { out += text[i]; i += 1; continue; }
+      const end = text.indexOf(close, i + 1);
+      if (end < 0) { out += text.slice(i); break; }
+      i = end + 1;
+    }
+    return out;
+  };
+  const stripEscaped = (text: string): string => {
+    let out = '';
+    let i = 0;
+    while (i < text.length) {
+      const next = text[i + 1];
+      if (text[i] === '\\' && next !== undefined && !'\n\r\u2028\u2029'.includes(next)) { i += 2; continue; }
+      out += text[i];
+      i += 1;
+    }
+    return out;
+  };
+  const s = stripEscaped(stripDelimited(stripDelimited(code, '"', '"'), '[', ']')).toLowerCase();
   if (/^[#0.,% e+-]*$/.test(s)) return false;
   return /[dy]/.test(s) || /(^|[^a-z])m{1,4}([^a-z]|$)/.test(s) && /[-/:]/.test(s);
 }
@@ -1490,8 +1515,9 @@ function checkSheetElements(xml: string, sheetName: string, legacy: boolean): vo
     checkExtensionFormulas(region, sheetName);
     rest = rest.replace(region, '');
   }
-  for (const m of rest.matchAll(/<([A-Za-z_][\w.-]*):([A-Za-z_][\w.-]*)(?=[\s/>])/g)) {
-    throw new ExcelEngineError('unknown_element', `sheet "${sheetName}" holds a prefixed element the engine does not know: <${m[1]}:${m[2]}>`);
+  const prefixed = /<([A-Za-z_][\w.-]*):([A-Za-z_][\w.-]*)(?=[\s/>])/.exec(rest);
+  if (prefixed) {
+    throw new ExcelEngineError('unknown_element', `sheet "${sheetName}" holds a prefixed element the engine does not know: <${prefixed[1]}:${prefixed[2]}>`);
   }
   for (const m of rest.matchAll(/<([A-Za-z_][\w.-]*)(?=[\s/>])/g)) {
     const name = m[1] as string;
@@ -2077,7 +2103,7 @@ export interface ExcelModelFont {
   color?: ExcelModelColor; vertAlign?: 'baseline' | 'superscript' | 'subscript'; charset?: number;
 }
 export interface ExcelModelFill { type?: 'pattern'; pattern?: ExcelFill['pattern']; fgColor?: ExcelModelColor; bgColor?: ExcelModelColor }
-export interface ExcelModelBorderSide { style?: ExcelBorderSide['style']; color?: ExcelModelColor }
+interface ExcelModelBorderSide { style?: ExcelBorderSide['style']; color?: ExcelModelColor }
 export interface ExcelModelBorder {
   top?: ExcelModelBorderSide; left?: ExcelModelBorderSide; bottom?: ExcelModelBorderSide;
   right?: ExcelModelBorderSide; diagonal?: ExcelModelBorderSide; diagonalUp?: boolean; diagonalDown?: boolean;
@@ -2289,7 +2315,16 @@ export class ExcelRowModel {
   onCommit: (() => void) | null = null;
   constructor(readonly number: number) {}
   getCell(col: number | string): ExcelCellModel {
-    const c = typeof col === 'string' ? colIndex(col.replace(/\d+$/, '')) : col;
+    let c: number;
+    if (typeof col === 'string') {
+      // Drop a trailing row number with a plain scan (the /\d+$/ regex was
+      // flagged for super-linear backtracking, Sonar S8786).
+      let end = col.length;
+      while (end > 0 && col.charCodeAt(end - 1) >= 48 && col.charCodeAt(end - 1) <= 57) end -= 1;
+      c = colIndex(col.slice(0, end));
+    } else {
+      c = col;
+    }
     if (!Number.isInteger(c) || c < 1 || c > MAX_COL) invalid(`column ${String(col)} is out of range`);
     let cell = this.cells.get(c);
     if (!cell) { cell = new ExcelCellModel(this.number, c); this.cells.set(c, cell); }

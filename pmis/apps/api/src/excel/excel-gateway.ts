@@ -34,7 +34,6 @@ export type ExcelCell = ExcelCellModel;
 export type ExcelRow = ExcelRowModel;
 export type ExcelCellValue = ExcelModelCellValue;
 export type ExcelDataValidation = ExcelModelDataValidation;
-export type ExcelBuffer = Buffer;
 export type ExcelWorkbookWriter = ExcelStreamWorkbookModel;
 
 export class ExcelGatewayError extends Error {
