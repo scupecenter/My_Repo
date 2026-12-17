@@ -7,7 +7,7 @@ import { StepUpService } from '../auth/step-up.service';
 import { parseIfMatch } from '../common/etag';
 import { ProblemException } from '../common/problem';
 import { parse } from '../common/zod';
-import { readSettings, requireSystemAdmin, withUpdatedBy } from '../common/settings-dto';
+import { readSettings, requireSystemAdmin, withUpdatedBy } from '../common/updated-by';
 import { DbCallService } from '../db/db-call.service';
 import { askDraft } from './site-sign.rules';
 

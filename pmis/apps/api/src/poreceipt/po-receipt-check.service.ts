@@ -5,7 +5,7 @@ import { AccessService } from "../access/access.service";
 import type { AuthContext } from "../auth/auth.types";
 import { StepUpService } from "../auth/step-up.service";
 import { parseIfMatch } from "../common/etag";
-import { readSettings, requireSystemAdmin, withUpdatedBy } from "../common/settings-dto";
+import { readSettings, requireSystemAdmin, withUpdatedBy } from "../common/updated-by";
 import { parse } from "../common/zod";
 import { DbCallService } from "../db/db-call.service";
 
