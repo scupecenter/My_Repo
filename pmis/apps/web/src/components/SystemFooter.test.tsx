@@ -4,12 +4,13 @@ import { describe, expect, it } from 'vitest';
 import { SYSTEM_FOOTER_LINK_KEYS } from '@/api/clientSetup';
 import { SystemFooterPage } from '@/pages/SystemFooterPage';
 import { renderApp } from '@/test/utils';
+import { SYSTEM_IDENTIFIER } from '@/lib/engines';
 import { SystemFooter } from './SystemFooter';
 
 describe('SystemFooter', () => {
-  it('shows the fixed Sham notice, all eight links, and the system version', async () => {
+  it('shows the identifier notice from the one source, all eight links, and the system version', async () => {
     renderApp(<SystemFooter surface="login" />);
-    expect(await screen.findByTestId('system-footer-copyright')).toHaveTextContent(`© ${new Date().getFullYear()} Sham`);
+    expect(await screen.findByTestId('system-footer-copyright')).toHaveTextContent(`© ${new Date().getFullYear()} ${SYSTEM_IDENTIFIER}`);
     for (const key of SYSTEM_FOOTER_LINK_KEYS) expect(await screen.findByTestId(`system-footer-${key}`)).toBeInTheDocument();
     expect(screen.getByTestId('system-footer-terms')).toHaveAttribute('href', '/legal/terms');
     expect(screen.getByTestId('system-footer-do_not_share')).toHaveAttribute('href', '/legal/do-not-share');
@@ -17,12 +18,12 @@ describe('SystemFooter', () => {
     expect(screen.getByTestId('system-footer-version')).toHaveAttribute('href', '/legal/version');
   });
 
-  it('opens the standard Terms page with Sham rights and restrictions', async () => {
+  it('opens the standard Terms page with identifier rights and restrictions', async () => {
     renderApp(<Routes><Route path="/legal/:key" element={<SystemFooterPage />} /></Routes>, { route: '/legal/terms' });
     expect(await screen.findByTestId('system-footer-page')).toHaveAttribute('data-key', 'terms');
     expect(await screen.findByText(/reverse engineer, decompile, or disassemble/i)).toBeInTheDocument();
     expect(screen.getByText(/remove, obscure, or alter copyright/i)).toBeInTheDocument();
-    expect(screen.getAllByText(`© ${new Date().getFullYear()} Sham`).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(`© ${new Date().getFullYear()} ${SYSTEM_IDENTIFIER}`).length).toBeGreaterThan(0);
   });
 
   it('opens the system version, live general status, and documentation guide link', async () => {
