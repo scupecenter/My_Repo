@@ -15,6 +15,7 @@ import { TS_TEXT, oneParam } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { DbCallService } from '../db/db-call.service';
+import { hiddenCustomCodes, withoutHidden } from './hidden-custom';
 import { acceptanceSettings, shouldOpenSnag, snagText } from '../acceptance/acceptance-rules';
 import { FilterCatalogService } from '../views/filter-catalog.service';
 import { setVia } from '../db/via';
@@ -716,6 +717,9 @@ export class RegistersService {
       ? riskThresholdsOf((await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT rag_contexts_resolved() AS j`))[0]?.j)
       : RISK_DEFAULT;
     const out: Record<string, unknown>[] = [];
+    // a custom field the caller's field rules mark hidden is not sent (per register, read once)
+    const hiddenByKey = new Map<string, Set<string>>();
+    for (const k of new Set(rows.map((x) => x.register_key))) hiddenByKey.set(k, await hiddenCustomCodes(<T,>(sql: Prisma.Sql) => this.db.tx.$queryRaw<T[]>(sql), FIELD_ENTITY[k]));
     for (const r of rows) {
       if (!defs.has(r.register_key)) defs.set(r.register_key, await this.definition(r.register_key));
       const module = (defs.get(r.register_key) as DefRow).module_key;
@@ -736,7 +740,7 @@ export class RegistersService {
         current_level: r.current_level,
         levels_required: r.n_levels,
         data: r.register_key === 'risks' ? withRiskScore(r.data, riskTh) : invoiced.has(r.id) ? { ...r.data, invoiced_total: invoiced.get(r.id) } : r.data,
-        custom: r.custom,
+        custom: withoutHidden(r.custom, hiddenByKey.get(r.register_key) ?? new Set()),
         return_count: r.return_count,
         last_return_note: r.last_return_note,
         self_approval: r.self_approval,
