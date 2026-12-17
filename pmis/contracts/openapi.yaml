@@ -59677,6 +59677,54 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /matrix/coverage-gate:
+    get:
+      tags: [matrix]
+      operationId: getMatrixCoverageGate
+      summary: Matrix coverage gate settings and current coverage (admin)
+      description: Returns the matrix.coverage_gate setting (enabled, min_percent, block_publish, passing), the current coverage summary (cells, ok, empty, no_active_holder, coverage_percent) and whether the caller may change the gate. Matrix admin only; changes nothing.
+      responses:
+        '200':
+          description: The gate, the coverage summary and whether the caller may change it.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [gate, summary, can_edit]
+                properties:
+                  gate: { $ref: '#/components/schemas/MatrixCoverageGate' }
+                  summary:
+                    type: object
+                    required: [cells, ok, empty, no_active_holder, coverage_percent]
+                    properties:
+                      cells: { type: integer }
+                      ok: { type: integer }
+                      empty: { type: integer }
+                      no_active_holder: { type: integer }
+                      coverage_percent: { type: number }
+                  can_edit: { type: boolean }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [matrix]
+      operationId: putMatrixCoverageGate
+      summary: Set the matrix coverage gate (settings admin, reason, step-up, audited)
+      description: Saves the matrix.coverage_gate setting (enabled, min_percent, block_publish) with a mandatory reason. Settings admin only, step-up required, audited; while enabled with block_publish, publishing a workflow version is refused with 409 when coverage is below min_percent or any cell is empty.
+      x-step-up: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MatrixCoverageGateInput' }
+      responses:
+        '200':
+          description: The saved gate with the current coverage summary.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
 components:
   securitySchemes:
     cookieAuth:
@@ -66677,7 +66725,7 @@ components:
       enum: [procurement, procurement_hlc, contractors, rf_design, acquisition, gecol, hlc, permits_hse, permits_hse_te, permits_hse_acq, permits_hse_om, warehouse, quality, issues, risks, change_control, readiness_handover, as_built, meetings, deliverables, dismantle, quality_te, site_creation]
     MatrixCoverage:
       type: object
-      required: [workflow_version, as_of, regions, summary, rows, modules_without_grants]
+      required: [workflow_version, as_of, regions, summary, gate, rows, modules_without_grants]
       properties:
         workflow_version: { type: integer }
         as_of: { type: string, format: date-time }
@@ -66693,12 +66741,14 @@ components:
               name_ar: { type: [string, 'null'] }
         summary:
           type: object
-          required: [cells, ok, empty, no_active_holder]
+          required: [cells, ok, empty, no_active_holder, coverage_percent]
           properties:
             cells: { type: integer }
             ok: { type: integer }
             empty: { type: integer }
             no_active_holder: { type: integer }
+            coverage_percent: { type: number, minimum: 0, maximum: 100, description: 'ok / cells as a percent (100 when there are no cells).' }
+        gate: { $ref: '#/components/schemas/MatrixCoverageGate' }
         rows:
           type: array
           items:
@@ -92846,3 +92896,20 @@ components:
             rescue_plan: {type: [string, 'null']}
             loto: {type: [string, 'null']}
         note: {type: string, description: 'States that a person reviews and approves and the draft never approves.'}
+    MatrixCoverageGate:
+      type: object
+      description: 'The matrix.coverage_gate setting (migration 9177, OFF by default) and whether coverage passes it now.'
+      required: [enabled, min_percent, block_publish, passing]
+      properties:
+        enabled: { type: boolean, description: 'Off by default.' }
+        min_percent: { type: number, minimum: 0, maximum: 100 }
+        block_publish: { type: boolean, description: 'When on with enabled, publishing a workflow version is refused (409) while coverage is below min_percent or any cell is empty.' }
+        passing: { type: boolean, description: 'No empty cells and coverage_percent at or above min_percent.' }
+    MatrixCoverageGateInput:
+      type: object
+      required: [enabled, min_percent, block_publish, reason]
+      properties:
+        enabled: { type: boolean }
+        min_percent: { type: number, minimum: 0, maximum: 100 }
+        block_publish: { type: boolean }
+        reason: { type: string, minLength: 3, maxLength: 1000 }

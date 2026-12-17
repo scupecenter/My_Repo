@@ -14732,7 +14732,15 @@
     "assignees": "named",
     "holders": "active",
     "none": "No gaps in this view.",
-    "open_matrix": "Open the Responsibility Matrix"
+    "open_matrix": "Open the Responsibility Matrix",
+    "gate_title": "Coverage gate",
+    "gate_note": "Off by default. When on, coverage below the minimum is flagged here; with block-publish on, a workflow version cannot be published until coverage passes.",
+    "gate_coverage": "Coverage now: {{percent}}% ({{empty}} empty cells).",
+    "gate_passing": "Passing.",
+    "gate_failing": "Not passing yet.",
+    "gate_enabled": "Turn on the coverage gate",
+    "gate_min": "Minimum coverage percent",
+    "gate_block": "Block publishing a workflow version below the minimum"
   },
   "sd": {
     "title": "Time in each state",

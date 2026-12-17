@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Headers, Param, Patch, Query, Res } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, Param, Patch, Put, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
@@ -21,6 +21,18 @@ export class MatrixController {
   @Get('coverage')
   coverage(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>): Promise<MatrixCoverageDto> {
     return this.matrix.coverage(auth, q);
+  }
+
+  /** GET /matrix/coverage-gate: gate settings + current coverage (Settings screen). */
+  @Get('coverage-gate')
+  coverageGate(@Auth() auth: AuthContext) {
+    return this.matrix.coverageGate(auth);
+  }
+
+  /** PUT /matrix/coverage-gate: set enabled / min_percent / block_publish (settings admin, reason, step-up). */
+  @Put('coverage-gate')
+  setCoverageGate(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.matrix.setCoverageGate(auth, body);
   }
 
   /** GET /matrix/levels (0.15.1172, FR-7 phase 1): how every kind of record is approved, in one shape. Read only, admin only, changes nothing. */
