@@ -7,9 +7,9 @@ import { actor } from './wf-helpers';
 import { partyWithContract } from './p4b-helpers';
 
 /**
- * Behaviour of the derive rule behind #249 (0.15.89, delivered through derive_values of 0363): a GECOL or HLC record shows the Procurement
- * contractor without storing it. An HLC record links to the scope-HLC Procurement order of its site (the trigger reg_hlc_link_pr fills
- * data.procurement_record_id) and shows that order's company; a GECOL record, and an HLC record on a site with no scope-HLC order, show
+ * Behaviour of the derive rule behind #249 (0.15.89, delivered through derive_values of 0363): a power or optical-fiber record shows the Procurement
+ * contractor without storing it. An optical-fiber record links to the optical-fiber-scope Procurement order of its site (the trigger reg_hlc_link_pr fills
+ * data.procurement_record_id) and shows that order's company; a power record, and an optical-fiber record on a site with no optical-fiber-scope order, show
  * the latest approved current Procurement order of the same site that names a company. Draft orders and the orders of another site never
  * leak in. Read only. The register suites share the advisory lock 770101.
  */
@@ -31,12 +31,12 @@ afterAll(async () => {
 type Item = { id: string; procurement_contractor?: { id: string; name: string; type: string } };
 const find = (items: Item[], id: string): Item | undefined => items.find((x) => x.id === id);
 
-describe('the Procurement contractor of a GECOL / HLC record (0.15.89)', () => {
-  it('is the linked order company for HLC, else the latest approved same-site order with a company, and nothing else', async () => {
+describe('the Procurement contractor of a power / optical-fiber record (0.15.89)', () => {
+  it('is the linked order company for optical-fiber, else the latest approved same-site order with a company, and nothing else', async () => {
     const tG = await team(app, db, 'gecol', 'gecol', R);
     const tH = await team(app, db, 'hlc', 'hlc', R);
     const tP = await team(app, db, 'procurement', 'procurement', R);
-    // scope-HLC orders are gated by their own Matrix row (0042)
+    // optical-fiber-scope orders are gated by their own Matrix row (0042)
     const hEntry = await actor(app, db, { level: 'entry', grants: G('procurement', 'view', 'create', 'edit'), regions: [R], modules: null });
     const hApprove = await actor(app, db, { level: 'approve', grants: G('procurement', 'view', 'approve'), regions: [R], modules: null });
     await regCell(db, 'procurement_hlc', R, 'entry', { user: [hEntry.user.id] });
@@ -48,7 +48,7 @@ describe('the Procurement contractor of a GECOL / HLC record (0.15.89)', () => {
     const partyC = await partyWithContract(db, { name: 'ContC-249' });
     const partyD = await partyWithContract(db, { name: 'ContD-249' });
 
-    // the site's scope-HLC order (company A, the older approval) and a scope-CW order (company B, the newer approval);
+    // the site's optical-fiber-scope order (company A, the older approval) and a scope-CW order (company B, the newer approval);
     // approval timestamps are fixed so the "latest" is deterministic
     const pa = await approveAll(tPH, ...(await createRec(tPH, { ...HLC_PR, pr_no: 'PC-249-A' }, { external_party_id: partyA }).then((r) => [r.id, r.version] as [string, number])));
     const pb = await approveAll(tP, ...(await createRec(tP, { ...PROC, pr_no: 'PC-249-B' }, { external_party_id: partyB }).then((r) => [r.id, r.version] as [string, number])));
@@ -66,7 +66,7 @@ describe('the Procurement contractor of a GECOL / HLC record (0.15.89)', () => {
     const hLinked = await createRec(tH, { ...HLC }, { site_id: tP.site.id });
     const hNoLink = await createRec(tH, { ...HLC, link_received_date: '2026-01-06' }, { site_id: tP2.site.id });
 
-    // the HLC record of the first site is linked to the scope-HLC order by the trigger
+    // the optical-fiber record of the first site is linked to the optical-fiber-scope order by the trigger
     const linked = await db.query<{ v: string | null }>(`SELECT data ->> 'procurement_record_id' AS v FROM register_records WHERE id = $1`, [hLinked.id]);
     expect(linked.rows[0]?.v).toBe(pa.id);
 
@@ -75,7 +75,7 @@ describe('the Procurement contractor of a GECOL / HLC record (0.15.89)', () => {
 
     const hList = (await tH.entry.api.call('get', recPath('hlc'))).body.items as Item[];
     expect(find(hList, hLinked.id)?.procurement_contractor?.name).toBe('ContA-249');
-    // no scope-HLC order on the second site: the latest approved same-site order (company D) shows
+    // no optical-fiber-scope order on the second site: the latest approved same-site order (company D) shows
     expect(find(hList, hNoLink.id)?.procurement_contractor?.name).toBe('ContD-249');
 
     // the derived value is also on the single-record read

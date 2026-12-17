@@ -17,6 +17,22 @@ export class RecycleBinController {
     return r;
   }
 
+  @Get('documents')
+  documents(@Auth() auth: AuthContext) {
+    return this.bin.documents(auth);
+  }
+
+  @Get('sites')
+  sites(@Auth() auth: AuthContext) {
+    return this.bin.sites(auth);
+  }
+
+  @Post('documents/:id/restore')
+  @HttpCode(200)
+  restoreFile(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.bin.restoreFile(auth, id, body);
+  }
+
   @Put('retention')
   async retention(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
     const r = await this.bin.setRetention(auth, ifMatch, body);

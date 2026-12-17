@@ -6,9 +6,9 @@ import { G, HLC, createRec, team } from './reg-helpers';
 import { actor, makeSite } from './wf-helpers';
 
 /**
- * Behaviour of the HLC fiber position card of GET /dashboard/ops (#287, item 4, 0.15.201, migration 0302): the active, not cancelled
- * sites with the HLC fiber scope are counted as in service, waiting (with the age since the request date), installed but not in
- * service, or without any HLC record. The section is available only to a caller with the HLC view, and the region filter narrows it.
+ * Behaviour of the optical-fiber position card of GET /dashboard/ops (#287, item 4, 0.15.201, migration 0302): the active, not cancelled
+ * sites with the optical-fiber scope are counted as in service, waiting (with the age since the request date), installed but not in
+ * service, or without any optical-fiber record. The section is available only to a caller with the optical-fiber view, and the region filter narrows it.
  * Shares the advisory lock 770101 with the register suites so the region stays undisturbed.
  */
 let app: NestExpressApplication;
@@ -27,11 +27,11 @@ afterAll(async () => {
 });
 
 /**
- * Sets one date on the site's HLC record, which the register readers see once it is approved. The hlc register record is the store (U-18); the typed hlc_records table is updated too while it
+ * Sets one date on the site's optical-fiber record, which the register readers see once it is approved. The hlc register record is the store (U-18); the typed hlc_records table is updated too while it
  * still exists, so the test runs before and after that retirement. The expression is a literal of this file, never user input.
  */
 async function hlcDate(site: string, field: string, expr: string): Promise<void> {
-  // the register's own validation asks for the approved HLC purchase request before an in-service date; the test writes the row directly, as the typed-table update did
+  // the register's own validation asks for the approved optical-fiber purchase request before an in-service date; the test writes the row directly, as the typed-table update did
   await db.query('BEGIN');
   await db.query(`SET LOCAL session_replication_role = replica`);
   await db.query(
@@ -52,15 +52,15 @@ type HlcSection = {
   installed_not_in_service: number | null;
 };
 
-describe('the HLC fiber position of GET /dashboard/ops (0.15.201)', () => {
-  it('counts the fiber sites by their HLC record state, scoped to the caller and the region filter', async () => {
+describe('the optical-fiber position of GET /dashboard/ops (0.15.201)', () => {
+  it('counts the fiber sites by their optical-fiber record state, scoped to the caller and the region filter', async () => {
     const [s1, s2, s3, s4] = await Promise.all([makeSite(db, R, { prefix: 'FIB1' }), makeSite(db, R, { prefix: 'FIB2' }), makeSite(db, R, { prefix: 'FIB3' }), makeSite(db, R, { prefix: 'FIB4' })]);
     const sOff = await makeSite(db, R, { prefix: 'FIB0' });
     const sGone = await makeSite(db, R, { prefix: 'FIBX', status: 'cancelled' });
     for (const s of [s1, s2, s3, s4, sGone]) await db.query(`UPDATE sites SET scope_hlc_fiber = 'yes' WHERE id = $1`, [s.id]);
 
     const tH = await team(app, db, 'hlc', 'hlc', R);
-    // the team helper's own site carries the HLC scope too; it is taken out so only the four sites of this test are counted
+    // the team helper's own site carries the optical-fiber scope too; it is taken out so only the four sites of this test are counted
     await db.query(`UPDATE sites SET scope_hlc_fiber = 'na' WHERE id = $1`, [tH.site.id]);
     // in service, waiting 40 days, installed but not in service; s4 has no record at all
     await createRec(tH, { ...HLC }, { site_id: s1.id });
@@ -90,7 +90,7 @@ describe('the HLC fiber position of GET /dashboard/ops (0.15.201)', () => {
     const empty = await viewer.api.call('get', '/dashboard/ops?region_id=99');
     expect((empty.body.gecol_hlc.hlc as HlcSection).in_scope).toBe(0);
 
-    // without the HLC view the section says it is not available and carries no numbers
+    // without the optical-fiber view the section says it is not available and carries no numbers
     const noHlc = await actor(app, db, { level: 'view', grants: G('dashboard', 'view'), regions: [R], modules: null });
     const denied = await noHlc.api.call('get', '/dashboard/ops');
     const section = denied.body.gecol_hlc.hlc as HlcSection;
