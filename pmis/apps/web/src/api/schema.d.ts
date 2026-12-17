@@ -54104,6 +54104,11 @@ export interface components {
             value_type?: "text" | "number" | "date" | "person" | "site" | "vendor";
             multi_select?: boolean;
             parent_catalogue?: string | null;
+            /**
+             * @description state = the list is a state model (closed; labels EN/AR and a colour per value). Default list.
+             * @enum {string}
+             */
+            kind?: "list" | "state";
             dependent_lists?: string[];
             is_active: boolean;
             /** @description ETag (If-Match). */
@@ -54127,6 +54132,11 @@ export interface components {
             value_type?: "text" | "number" | "date" | "person" | "site" | "vendor";
             multi_select?: boolean;
             parent_catalogue?: string | null;
+            /**
+             * @description state = the list is a state model (closed; labels EN/AR and a colour per value). Default list.
+             * @enum {string}
+             */
+            kind?: "list" | "state";
             reason: string;
         };
         ListCataloguePatch: {
@@ -54141,6 +54151,11 @@ export interface components {
             value_type?: "text" | "number" | "date" | "person" | "site" | "vendor";
             multi_select?: boolean;
             parent_catalogue?: string | null;
+            /**
+             * @description state = the list is a state model (closed; labels EN/AR and a colour per value). Default list.
+             * @enum {string}
+             */
+            kind?: "list" | "state";
             is_active?: boolean;
             reason: string;
         };
