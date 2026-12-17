@@ -1,14 +1,16 @@
-import { guardXlsx } from '../templates/xlsx-guard';
-import { colIndex, colLetter, OoxmlError, OoxmlWorkbook, type SheetCell, type SheetData } from './ooxml-reader';
+import { ExcelWorkerError, extractWorkbookInWorker } from '../imports/excel-worker';
+import { excelSecuritySettings } from '../imports/excel-security';
+import { colIndex, colLetter, OoxmlWorkbook, type SheetCell, type SheetData } from './ooxml-reader';
 
 /**
  * Data intake DI-6: a reader for spreadsheets whose layout is not ours. A sheet may start with a title, hold the header row on row 4, carry two tables one
  * below the other, repeat a total row or leave a blank row inside. The reader finds each table (its header row, its columns, its rows) and says what it left
  * out and why. It is read-only and pure: nothing is written, no record is matched or changed here; DI-3 and DI-7 take its tables. The package is checked by
- * guardXlsx (no macros, no embedded objects, no external links, no zip bomb) before it is read, formulas are never evaluated (the cached result is read).
+ * The isolated reader guards it first (no macros, no embedded objects, no external links, no zip bomb);
+ * formulas are never evaluated (the cached result is read).
  */
 
-export interface FreeColumn {
+interface FreeColumn {
   col: string;
   header: string;
   /** The header as an object key: lower case, runs of other characters as one underscore, unique in the table. */
@@ -16,7 +18,7 @@ export interface FreeColumn {
   type: 'text' | 'number' | 'date' | 'boolean' | 'mixed' | 'empty';
   filled: number;
 }
-export interface FreeRow { row_no: number; values: Record<string, string | number | boolean | null> }
+interface FreeRow { row_no: number; values: Record<string, string | number | boolean | null> }
 export interface FreeTable {
   sheet: string;
   title: string | null;
@@ -30,7 +32,7 @@ export interface FreeTable {
   notes: string[];
 }
 export interface FreeLayoutLimits { maxTables: number; maxRows: number; headerLookAhead: number; maxGapRows: number }
-export const FREE_LAYOUT_LIMITS: FreeLayoutLimits = { maxTables: 20, maxRows: 5000, headerLookAhead: 3, maxGapRows: 2 };
+const FREE_LAYOUT_LIMITS: FreeLayoutLimits = { maxTables: 20, maxRows: 5000, headerLookAhead: 3, maxGapRows: 2 };
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const TOTAL = /^\s*(grand\s+total|sub\s*total|total|sum|المجموع|الاجمالي|الإجمالي|إجمالي)\b/i;
@@ -39,7 +41,7 @@ const textOf = (c: SheetCell | undefined): string | null => (c && !c.e && c.v !=
 const looksNumeric = (s: string): boolean => /^[-+]?[\d\s,.]+%?$/.test(s) && /\d/.test(s);
 
 export const headerKey = (h: string): string =>
-  h.trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '_').replace(/^_+|_+$/g, '') || 'column';
+  h.trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '_').replace(/^_+/, '').replace(/([^_])_+$/, '$1') || 'column';
 
 interface Line { row: number; cells: Map<number, SheetCell> }
 
@@ -145,17 +147,22 @@ export function detectTables(sheet: SheetData, limits: FreeLayoutLimits = FREE_L
 export interface FreeLayoutResult { ok: true; sheets: { name: string; tables: FreeTable[] }[] }
 export interface FreeLayoutRefusal { ok: false; reason: string; detail: string }
 
-/** Reads every sheet of an .xlsx file and returns its tables. The package is guarded first. */
-export function readFreeLayout(fileName: string, buf: Buffer, limits: FreeLayoutLimits = FREE_LAYOUT_LIMITS): FreeLayoutResult | FreeLayoutRefusal {
-  const g = guardXlsx(fileName, buf);
-  if (!g.ok) return { ok: false, reason: g.reason ?? 'not_xlsx', detail: g.detail ?? 'The file is not accepted.' };
+/**
+ * Reads every sheet of an .xlsx file and returns its tables. The guard and the one and only parse
+ * run in the isolated reader (item 6); the tables are detected from that extraction.
+ */
+export async function readFreeLayout(fileName: string, buf: Buffer, limits: FreeLayoutLimits = FREE_LAYOUT_LIMITS): Promise<FreeLayoutResult | FreeLayoutRefusal> {
   try {
-    const names = new OoxmlWorkbook(buf, []).sheetNames;
-    const wb = new OoxmlWorkbook(buf, names);
-    const sheets = names.map((name) => ({ name, tables: detectTables(wb.sheet(name, 6000 + limits.maxRows) ?? { name, rows: new Map() }, limits) }));
+    const extracted = await extractWorkbookInWorker(buf, excelSecuritySettings(), {
+      fileName, legacyMasterCompare: true, maxRow: 6000 + limits.maxRows,
+    });
+    const wb = new OoxmlWorkbook(extracted.read);
+    const sheets = wb.sheetNames.map((name) => ({ name, tables: detectTables(wb.sheet(name, 6000 + limits.maxRows) ?? { name, rows: new Map() }, limits) }));
     return { ok: true, sheets };
   } catch (e) {
-    if (e instanceof OoxmlError) return { ok: false, reason: 'not_xlsx', detail: 'The file is not a readable .xlsx workbook.' };
+    if (e instanceof ExcelWorkerError) {
+      return { ok: false, reason: e.reason ?? 'not_xlsx', detail: e.code === 'parse' ? 'The file is not a readable .xlsx workbook.' : e.message };
+    }
     throw e;
   }
 }

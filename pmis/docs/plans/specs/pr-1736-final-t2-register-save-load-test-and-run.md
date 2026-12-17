@@ -8,7 +8,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Summary
 - Title: FINAL-T2: register save load test and run guide
 - Base branch: `main`
-- Size: 5 files changed, 137 insertions(+), 4 deletions(-)
+- Size: 7 files changed (prepared on main 0b9d15be653d in wave11 prep; insertions/deletions in the prepared diff)
 - Class: Behavior-changing: touches apps/api
 - Migration: none
 - Contract (`contracts/openapi.yaml`): unchanged
