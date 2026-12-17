@@ -20,7 +20,7 @@ export class PendingDecisionsService {
     const q = parse(query, raw);
     const kinds = q.kind ? q.kind.split(',') : null;
     const first = await this.db.tx.$queryRaw<Row[]>(Prisma.sql`SELECT * FROM pending_decisions(${kinds}::text[], ${q.limit ?? 100}::int)`);
-    // migration 4530: task approvals and register approvals, read by their own function with the tests of the Approvals inbox and the register inbox
+    // migration 4530: task approvals, register approvals, data-intake names and steering-committee submissions, read by their own function with the tests of the Approvals inbox, the register inbox, the intake queue and the steering vote door
     const work = await this.db.tx.$queryRaw<Row[]>(Prisma.sql`SELECT * FROM pending_decisions_work(${kinds}::text[], ${q.limit ?? 100}::int)`);
     const rows = [...first, ...work];
     const unavailable = rows.filter((r) => r.unavailable).map((r) => r.kind);

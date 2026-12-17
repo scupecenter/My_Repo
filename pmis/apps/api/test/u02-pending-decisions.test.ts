@@ -25,13 +25,13 @@ const seed = async (): Promise<void> => {
 };
 
 describe('pending_decisions_work (4530)', () => {
-  it('a plain user without the Approvals right gets no rows, and an administrator reads without error, only the three kinds', async () => {
+  it('a plain user without the Approvals right gets no rows, and an administrator reads without error, only the four kinds', async () => {
     await db.query('BEGIN');
     await beginAs(db, userId);
     expect((await db.query(`SELECT 1 FROM pending_decisions_work(NULL, 200)`)).rows).toHaveLength(0);
     await beginAs(db, adminId);
     const kinds = (await db.query(`SELECT DISTINCT kind FROM pending_decisions_work(NULL, 200)`)).rows as { kind: string }[];
-    expect(kinds.every((r) => ['task_approval', 'register_approval', 'import_intake'].includes(r.kind))).toBe(true);
+    expect(kinds.every((r) => ['task_approval', 'register_approval', 'import_intake', 'steering_committee'].includes(r.kind))).toBe(true);
     expect((await db.query(`SELECT 1 FROM pending_decisions_work(ARRAY['email_change'], 200)`)).rows).toHaveLength(0);
     await db.query('ROLLBACK');
   });
@@ -121,6 +121,71 @@ describe('pending_decisions_work (4530)', () => {
     await db.query('BEGIN');
     await beginAs(db, reviewer.id);
     expect((await db.query(`SELECT DISTINCT kind FROM pending_decisions_work(ARRAY['register_approval'], 200)`)).rows).toEqual([{ kind: 'register_approval' }]);
+    await db.query('ROLLBACK');
+  });
+  it('steering_committee: only an actual voter sees a committee-stage submission, with the door to its decision file', async () => {
+    const present = ((await db.query(`SELECT to_regclass('public.steering_submissions') IS NOT NULL AS ok`)).rows[0] as { ok: boolean }).ok;
+    if (!present) {
+      // Before migration 12340 lands the kind is absent, never unavailable.
+      await db.query('BEGIN');
+      await beginAs(db, adminId);
+      expect((await db.query(`SELECT 1 FROM pending_decisions_work(ARRAY['steering_committee'], 200)`)).rows).toHaveLength(0);
+      await db.query('ROLLBACK');
+      return;
+    }
+    const mk = async (): Promise<string> => (await makeUser(db, { status: 'active' })).id;
+    const chair = await mk(); const member = await mk(); const alternate = await mk(); const delegate = await mk();
+    const observer = await mk(); const expired = await mk(); const sponsor = await mk(); const presenter = await mk(); const outsider = await mk();
+    await db.query('BEGIN');
+    const committee = ((await db.query(
+      `INSERT INTO steering_committees (code, name_en) VALUES ($1, 'U02 steering') RETURNING id`,
+      [`u02-steering-${Date.now() % 100000000}`])).rows[0] as { id: string }).id;
+    const addMember = (user: string, role: string): Promise<unknown> => db.query(
+      `INSERT INTO steering_committee_members (committee_id, user_id, role) VALUES ($1, $2, $3)`, [committee, user, role]);
+    await addMember(chair, 'chair');
+    await db.query(
+      `INSERT INTO steering_committee_members (committee_id, user_id, role, alternate_user_id, delegate_user_id, delegate_from, delegate_to)
+       VALUES ($1, $2, 'member', $3, $4, current_date - 1, current_date + 1)`, [committee, member, alternate, delegate]);
+    await addMember(observer, 'observer');
+    await db.query(
+      `INSERT INTO steering_committee_members (committee_id, user_id, role, term_start, term_end)
+       VALUES ($1, $2, 'member', current_date - 30, current_date - 1)`, [committee, expired]);
+    await addMember(sponsor, 'sponsor');
+    const sub = async (stage: string, title: string): Promise<string> => ((await db.query(
+      `INSERT INTO steering_submissions (committee_id, kind, title, presenter_id, stage) VALUES ($1, 'change', $2, $3, $4) RETURNING id`,
+      [committee, title, presenter, stage])).rows[0] as { id: string }).id;
+    const waiting = await sub('committee', 'U02 steering waiting');
+    const inReview = await sub('pmo_review', 'U02 steering in review');
+    const decided = await sub('decided', 'U02 steering decided');
+    const sees = async (u: string): Promise<{ ref: string; door: string; total: string; unavailable: boolean }[]> => {
+      await beginAs(db, u);
+      return (await db.query(`SELECT ref, door, total, unavailable FROM pending_decisions_work(ARRAY['steering_committee'], 200)`)).rows as { ref: string; door: string; total: string; unavailable: boolean }[];
+    };
+    // Chair, member, current alternate and current delegate may actually vote: they see it, with the decision-file door.
+    for (const u of [chair, member, alternate, delegate]) {
+      const rows = await sees(u);
+      expect(rows.map((r) => r.ref)).toContain(waiting);
+      expect(rows.find((r) => r.ref === waiting)!.door).toBe(`/pmo/steering-committee?submission=${waiting}`);
+      expect(rows.every((r) => r.unavailable === false)).toBe(true);
+      expect(Number(rows.find((r) => r.ref === waiting)!.total)).toBeGreaterThanOrEqual(1);
+    }
+    // Before committee stage and after the decision: not pending for anyone.
+    const memberRows = (await sees(member)).map((r) => r.ref);
+    expect(memberRows).not.toContain(inReview);
+    expect(memberRows).not.toContain(decided);
+    // Observer, expired member, sponsor (sponsor_votes off by default), presenter, outsider and a System Admin without a seat: nothing.
+    for (const u of [observer, expired, sponsor, presenter, outsider, adminId]) {
+      expect((await sees(u)).map((r) => r.ref)).not.toContain(waiting);
+    }
+    // Settings: sponsor_votes on for this committee makes the sponsor an actual voter.
+    await db.query(`INSERT INTO steering_committee_settings (committee_id, config) VALUES ($1, '{"sponsor_votes": true}'::jsonb)`, [committee]);
+    expect((await sees(sponsor)).map((r) => r.ref)).toContain(waiting);
+    // A seat that already voted is no longer pending for the member or their alternate/delegate; the chair still owes a vote.
+    await db.query(`INSERT INTO steering_votes (submission_id, seat_user_id, voter_id, choice) VALUES ($1, $2, $2, 'approve')`, [waiting, member]);
+    for (const u of [member, alternate, delegate]) {
+      expect((await sees(u)).map((r) => r.ref)).not.toContain(waiting);
+    }
+    expect((await sees(chair)).map((r) => r.ref)).toContain(waiting);
     await db.query('ROLLBACK');
   });
 });

@@ -19,6 +19,7 @@ import { displayAttrs, PastedChip, RowNo, SearchBox, TableCount, TableToolbar } 
 import { ExportMenu } from '@/components/RecordTools';
 import { SavedViews } from '@/components/SavedViews';
 import { UnifiedFilter } from '@/components/UnifiedFilter';
+import { mobileDebounceMs, useDebouncedValue } from '@/lib/mobilePerf';
 import { decodeFilter, encodeFilter, type FilterTree } from '@/api/views';
 import { BallSince, ExternalParty, SlaOverrun, StaleBadge, TIMING_SORTS, sortByTiming, type TimingSort } from '@/components/TaskTiming';
 import { useToast } from '@/components/Toast';
@@ -65,9 +66,11 @@ export function Approvals() {
   const [adv, setAdv] = useState('');
   const advTree = decodeFilter(adv);
   const tbl = useTablePrefs('approvals', NO_COLS);
+  // Connect Mobile perf: filter typing is debounced; the superseded request aborts via its signal.
+  const debouncedQ = useDebouncedValue(q, mobileDebounceMs('filter'));
   const requests = usePendingDecisions();
   const requestsTotal = requests.data?.items.length ?? 0;
-  const list = useApprovals(tab, q, { colours, stale, filter: adv || undefined });
+  const list = useApprovals(tab, debouncedQ, { colours, stale, filter: adv || undefined });
   const decide = useDecide();
   const bulk = useBulk();
   const items = sortByTiming(list.data?.items ?? [], sort, (i) => i.task);

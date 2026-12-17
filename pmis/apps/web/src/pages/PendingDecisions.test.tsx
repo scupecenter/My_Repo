@@ -28,6 +28,16 @@ describe('Requests (U-02)', () => {
     await waitFor(() => expect(screen.queryByTestId('request-task_approval')).toBeNull());
   });
 
+  it('lists a steering-committee submission with the door to its decision file, and the chip narrows to it', async () => {
+    await signIn('pm');
+    page();
+    await screen.findByTestId('request-steering_committee');
+    expect(screen.getByTestId('request-open-00000000-0000-4000-8000-0000000007a6')).toHaveAttribute('href', '/pmo/steering-committee?submission=00000000-0000-4000-8000-0000000007a6');
+    await userEvent.click(screen.getByTestId('requests-kind-steering_committee'));
+    await waitFor(() => expect(screen.queryByTestId('request-task_approval')).toBeNull());
+    expect(screen.getByTestId('request-steering_committee')).toBeInTheDocument();
+  });
+
   it('a viewer with no right sees an empty list', async () => {
     await signIn('engineer');
     page();

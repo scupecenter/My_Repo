@@ -1,4 +1,4 @@
--- 4530_pending_decisions_work: U-02 pending-decisions list, the two kinds the first function does not read: task approvals and register-record approvals. Additive. No table, no policy, no permission key.
+-- 4530_pending_decisions_work: U-02 pending-decisions list, the kinds the first function does not read: task approvals, register-record approvals, data-intake names and steering-committee submissions. Additive. No table, no policy, no permission key.
 -- Mirror: db/sql/4530_pending_decisions_work.sql (kept byte-identical to prisma/migrations/4530_pending_decisions_work/migration.sql).
 --
 -- pending_decisions_work(p_kinds, p_limit) returns the same shape as pending_decisions(text[], integer) (4385, including total and unavailable) and decides nothing. The API appends its rows to that list.
@@ -10,6 +10,13 @@
 --                      over reg_is_eligible and register_level_voters. Entry-level rows where the caller only enters are not decisions and are left out. A System Admin sees every such record, with or without a holder.
 --   import_intake      the pending rows of the data intake queue (intake_staged, status pending), listed one per name as intake_queue lists them; the decision is per row through intake_decide.
 --                      Read through the same gate as intake_queue (templates edit for all regions); a System Admin sees all.
+--   steering_committee a steering-committee submission (12340) at committee stage, listed only for a caller who may actually vote on it through steering_vote:
+--                      chair/member, or sponsor/pmo_secretary when the resolved committee settings let them vote, active and inside their term; or a current
+--                      alternate/delegate of such a seat when the settings allow it (and the caller has no voting membership of their own, as steering_vote decides).
+--                      A seat that already voted is no longer pending for that caller. Observer/presenter, an expired or suspended member, a non-member and a
+--                      System Admin without a seat see nothing: there is no admin bypass, exactly as at the vote door. The door opens that decision file
+--                      (/pmo/steering-committee?submission=<id>); the vote itself stays in the steering screen - no second inbox and no second vote. Before
+--                      migration 12340 lands the steering tables do not exist and the kind is simply absent (never unavailable).
 -- p_limit caps each kind (1 to 200, default 100). `total` is the true count of the kind's actable rows (not capped), repeated on each row. A kind the caller may not read is absent. Any other failure is not hidden: RAISE WARNING with the kind, SQLERRM and SQLSTATE, plus one row with unavailable = true, so the screen shows "source unavailable".
 CREATE OR REPLACE FUNCTION pending_decisions_work(p_kinds text[] DEFAULT NULL, p_limit integer DEFAULT 100) RETURNS TABLE (
   kind text, ref uuid, title text, requester_id uuid, requester_name text, requested_at timestamptz, door text, total bigint, unavailable boolean)
@@ -85,6 +92,55 @@ BEGIN
     WHEN others THEN
       RAISE WARNING 'pending_decisions: kind % failed: % (%)', 'import_intake', SQLERRM, SQLSTATE;
       RETURN QUERY SELECT 'import_intake'::text, NULL::uuid, NULL::text, NULL::uuid, NULL::text, NULL::timestamptz, NULL::text, 0::bigint, true;
+    END;
+  END IF;
+  IF p_kinds IS NULL OR 'steering_committee' = ANY (p_kinds) THEN
+    BEGIN
+      IF to_regclass('public.steering_submissions') IS NOT NULL THEN
+        RETURN QUERY
+        SELECT 'steering_committee'::text, s.id, s.title, s.presenter_id, u.display_name,
+               s.updated_at, '/pmo/steering-committee?submission=' || s.id::text, count(*) OVER ()::bigint, false
+        FROM public.steering_submissions s
+        JOIN public.steering_committees c ON c.id = s.committee_id AND c.enabled
+        LEFT JOIN public.users u ON u.id = s.presenter_id
+        CROSS JOIN LATERAL (SELECT public.steering_settings_resolve(s.committee_id, s.project_code, s.party_key, s.kind) AS cfg) g
+        WHERE s.stage = 'committee'
+          AND coalesce((g.cfg ->> 'enabled')::boolean, true)
+          AND EXISTS (
+            SELECT 1 FROM (
+              SELECT m.user_id AS seat
+              FROM public.steering_committee_members m
+              WHERE m.committee_id = s.committee_id AND m.user_id = me AND m.status = 'active'
+                AND m.term_start <= current_date AND (m.term_end IS NULL OR m.term_end >= current_date)
+                AND (m.role IN ('chair', 'member')
+                  OR (m.role = 'sponsor' AND coalesce((g.cfg ->> 'sponsor_votes')::boolean, false))
+                  OR (m.role = 'pmo_secretary' AND coalesce((g.cfg ->> 'secretary_votes')::boolean, false)))
+              UNION
+              SELECT m.user_id
+              FROM public.steering_committee_members m
+              WHERE m.committee_id = s.committee_id AND m.status = 'active'
+                AND m.term_start <= current_date AND (m.term_end IS NULL OR m.term_end >= current_date)
+                AND (m.role IN ('chair', 'member')
+                  OR (m.role = 'sponsor' AND coalesce((g.cfg ->> 'sponsor_votes')::boolean, false))
+                  OR (m.role = 'pmo_secretary' AND coalesce((g.cfg ->> 'secretary_votes')::boolean, false)))
+                AND ((coalesce((g.cfg ->> 'allow_alternate')::boolean, true) AND m.alternate_user_id = me)
+                  OR (coalesce((g.cfg ->> 'allow_delegation')::boolean, true) AND m.delegate_user_id = me
+                      AND m.delegate_from <= current_date AND m.delegate_to >= current_date))
+                AND NOT EXISTS (
+                  SELECT 1 FROM public.steering_committee_members own
+                  WHERE own.committee_id = s.committee_id AND own.user_id = me
+                    AND (own.role IN ('chair', 'member')
+                      OR (own.role = 'sponsor' AND coalesce((g.cfg ->> 'sponsor_votes')::boolean, false))
+                      OR (own.role = 'pmo_secretary' AND coalesce((g.cfg ->> 'secretary_votes')::boolean, false))))
+            ) seats
+            WHERE NOT EXISTS (SELECT 1 FROM public.steering_votes v WHERE v.submission_id = s.id AND v.seat_user_id = seats.seat)
+          )
+        ORDER BY s.updated_at, s.id LIMIT lim;
+      END IF;
+    EXCEPTION WHEN insufficient_privilege OR raise_exception THEN NULL;
+    WHEN others THEN
+      RAISE WARNING 'pending_decisions: kind % failed: % (%)', 'steering_committee', SQLERRM, SQLSTATE;
+      RETURN QUERY SELECT 'steering_committee'::text, NULL::uuid, NULL::text, NULL::uuid, NULL::text, NULL::timestamptz, NULL::text, 0::bigint, true;
     END;
   END IF;
 END $$;
