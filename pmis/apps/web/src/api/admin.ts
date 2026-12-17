@@ -314,8 +314,8 @@ export function useSaveCommitteePolicySettings() {
   });
 }
 
-export interface ProjectRegisterLink { id: string; project_code: string; register_key: string; record_id: string; note: string | null; created_at: string; record_state: string | null; record_is_current: boolean | null; register_name_en: string; register_name_ar: string }
-export interface ProjectRegisterLinks { project_code: string; enabled: boolean; show_on_mobile: boolean; total: number; links: ProjectRegisterLink[] }
+interface ProjectRegisterLink { id: string; project_code: string; register_key: string; record_id: string; note: string | null; created_at: string; record_state: string | null; record_is_current: boolean | null; register_name_en: string; register_name_ar: string }
+interface ProjectRegisterLinks { project_code: string; enabled: boolean; show_on_mobile: boolean; total: number; links: ProjectRegisterLink[] }
 /** m205: the links of one project — register records bound to the project by project code. */
 export const useProjectRegisterLinks = (code: string, enabled: boolean) => useQuery({ queryKey: ['project-register-links', code], enabled: !!code && enabled, queryFn: () => api.get<ProjectRegisterLinks>(`/projects/${encodeURIComponent(code)}/register-links`) });
 /** Links one current register record to the project (reason, step-up, audited; adding notifies the System Admins). */
