@@ -5,6 +5,7 @@ import { fmtDateTime } from '@/lib/time';
 import { PersonTag } from '@/components/PersonTag';
 import { ViaChip, valueText } from './bits';
 import { useCanReadAudit } from './FieldHistory';
+import { QueryError } from '@/components/States';
 import { LoadingSkeleton } from '@/components/States';
 
 /** The changes of one save (one audit row), grouped, newest group first. */
@@ -29,7 +30,7 @@ export function ChangeDiff({ entityType, entityId }: { entityType: string; entit
     <div className="mt-3" data-testid="change-diff">
       <h4 className="mb-1 font-semibold">{t('logs.diff_title')}</h4>
       {q.isLoading && <LoadingSkeleton rows={3} />}
-      {q.isError && <p role="alert" className="text-sm text-lateInk">{t('errors.generic')}</p>}
+      {q.isError && <QueryError error={q.error} onRetry={() => q.refetch()} testid="change-diff-error" />}
       {q.isSuccess && groups.length === 0 && <p className="text-sm text-mute" data-testid="change-diff-empty">{t('logs.fh_empty')}</p>}
       <ol className="space-y-2">
         {groups.map((g) => (
