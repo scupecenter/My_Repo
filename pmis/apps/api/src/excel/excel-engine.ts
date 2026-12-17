@@ -1277,20 +1277,23 @@ function isDateFormat(code: string): boolean {
   // regexes were flagged for super-linear backtracking (Sonar S8786).
   const stripDelimited = (text: string, open: string, close: string): string => {
     let out = '';
-    for (let i = 0; i < text.length; i += 1) {
-      if (text[i] !== open) { out += text[i]; continue; }
+    let i = 0;
+    while (i < text.length) {
+      if (text[i] !== open) { out += text[i]; i += 1; continue; }
       const end = text.indexOf(close, i + 1);
       if (end < 0) { out += text.slice(i); break; }
-      i = end;
+      i = end + 1;
     }
     return out;
   };
   const stripEscaped = (text: string): string => {
     let out = '';
-    for (let i = 0; i < text.length; i += 1) {
+    let i = 0;
+    while (i < text.length) {
       const next = text[i + 1];
-      if (text[i] === '\\' && next !== undefined && !'\n\r\u2028\u2029'.includes(next)) { i += 1; continue; }
+      if (text[i] === '\\' && next !== undefined && !'\n\r\u2028\u2029'.includes(next)) { i += 2; continue; }
       out += text[i];
+      i += 1;
     }
     return out;
   };
