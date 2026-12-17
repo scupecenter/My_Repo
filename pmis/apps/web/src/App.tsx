@@ -49,6 +49,8 @@ const Approvals = lazy(() => import('@/pages/Approvals').then((m) => ({ default:
 const Field = lazy(() => import('@/pages/Field').then((m) => ({ default: m.Field })));
 const PerfSettings = lazy(() => import('@/pages/PerfSettings').then((m) => ({ default: m.PerfSettings })));
 const AiDesign48Mobile = lazy(() => import('@/pages/AiDesign48Mobile').then((m) => ({ default: m.AiDesign48Mobile })));
+const ReportCenter = lazy(() => import('@/pages/ReportCenter').then((m) => ({ default: m.ReportCenter })));
+const AiDesign48Report22 = lazy(() => import('@/pages/AiDesign48Report22').then((m) => ({ default: m.AiDesign48Report22 })));
 const AiDesign48Automation = lazy(() => import('@/pages/AiDesign48Automation').then((m) => ({ default: m.AiDesign48Automation })));
 const AiDesign48Foundation = lazy(() => import('@/pages/AiDesign48Foundation').then((m) => ({ default: m.AiDesign48Foundation })));
 const AiDesign48Ask29 = lazy(() => import('@/pages/AiDesign48Ask29').then((m) => ({ default: m.AiDesign48Ask29 })));
@@ -295,6 +297,8 @@ function staffRoutes() {
         <Route path="registers/:key/batches/:batchId" element={<RegisterBatch />} />
         <Route path="data-hub" element={<DataHubPage />} />
         <Route path="reports" element={<ReportBuilderPage />} />
+        <Route path="reports/center" element={<ReportCenter />} />
+        <Route path="reports/ai-report22" element={<AiDesign48Report22 />} />
         <Route path="finance-hub" element={<FinanceHubPage />} />
         <Route path="contract-lifecycle" element={<ContractLifecycle />} />
         <Route path="knowledge-base" element={<KnowledgeBase />} />
