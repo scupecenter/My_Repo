@@ -17461,7 +17461,18 @@
     "open": "Open",
     "share": "Share",
     "links": "Linked records",
-    "empty_links": "No linked records yet."
+    "empty_links": "No linked records yet.",
+    "oauth_redirect_uri": "OAuth redirect URI",
+    "connect_oauth": "Connect with Microsoft",
+    "finish_oauth": "Finish connection",
+    "oauth_no_code": "No Microsoft code in this page address yet.",
+    "connected": "Connected.",
+    "download": "Download",
+    "copy": "Copy",
+    "permissions": "Permissions",
+    "invite": "Invite",
+    "invite_email": "Invite email",
+    "delete_item": "Delete"
   },
   "projects": {
     "picker_title": "Choose a project",
