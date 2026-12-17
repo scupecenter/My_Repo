@@ -61,7 +61,7 @@ export function setRequestScope(next: Partial<RequestScope>) { requestScope = { 
 function requestScopeKey(): string {
   let language = requestScope.language ?? '';
   if (!language && typeof document !== 'undefined') language = document.documentElement.lang ?? '';
-  if (!language) { try { language = localStorage.getItem('sham.locale') ?? ''; } catch { language = ''; } }
+  if (!language) { try { language = localStorage.getItem('sham.locale') ?? localStorage.getItem('pmis.locale') ?? ''; } catch { language = ''; } }
   return [requestScope.identity ?? `session-${identityGeneration}`, requestScope.project ?? '', language].join('|');
 }
 /** Called on any 403 `password_change_required`; the app shows the change-password screen. */

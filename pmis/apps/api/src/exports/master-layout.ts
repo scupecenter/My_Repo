@@ -1,4 +1,4 @@
-import ExcelJS from 'exceljs';
+import { streamExcelWorkbookWriter, type ExcelCellValue, type ExcelWorksheet, type ExcelWorkbookWriter } from '../excel/excel-gateway';
 import { isPersonal, normHeader, type RegisterMap } from '../master-import/register-sheets';
 
 /**
@@ -31,12 +31,12 @@ export const PART_LABELS: Partial<Record<PartKey, [string, string]>> = {
   project_status: ['Project Status', 'حالة المشروع'],
 };
 
-/** Sheet of a register part that has no register map (the maps name the sheet of the others). */
+/** Sheet of a register part that has no register map (the maps name the sheet of the others). Every name is a valid Excel sheet name: at most 31 characters and none of []:*?/\\ — the internal engine refuses anything else, so a display name longer than that is shortened here, never truncated silently at write time. */
 const DEFAULT_SHEETS: Partial<Record<PartKey, string>> = {
   quality: 'Quality Inspections', change_control: 'Change Control', readiness_handover: 'Readiness & Handover', warehouse: 'Warehouse', issues: 'Issue Log',
   meetings: 'Meetings', contractors: 'Contractors', dismantle: 'Dismantle', procurement: 'PR-PO', gecol: 'GECOL', hlc: 'HLC', permits_hse: 'Permits & HSE',
   risks: 'Risk Register', as_built: 'As-Built', rf_design: 'RF & Design', acquisition: 'Acquisition',
-  car_dispatcher: 'Car Dispatcher', financial_advances: 'Financial Advances', incidents: 'Incidents', lessons_learned: 'Lessons Learned', invoices: 'Invoices', deliverables: 'Deliverables', tools_equipment: 'Tools & Equipment', permit_to_work: 'Permit to Work', ehs_certificates: 'EHS Certificates', ppe_issues: 'PPE Issues', sms_connectors: 'SMS Connectors', calendar_connectors: 'Calendar Connectors', site_daily_reports: 'Site Daily Report', contract_boq: 'Contract Quantities (BOQ)', acceptance_tests: 'Acceptance Tests & Commissioning', warranty_dlp: 'Warranty / DLP Tracker', hse_indicators: 'HSE Indicators', tenders: 'Bids & Tenders',
+  car_dispatcher: 'Car Dispatcher', financial_advances: 'Financial Advances', incidents: 'Incidents', lessons_learned: 'Lessons Learned', invoices: 'Invoices', deliverables: 'Deliverables', tools_equipment: 'Tools & Equipment', permit_to_work: 'Permit to Work', ehs_certificates: 'EHS Certificates', ppe_issues: 'PPE Issues', sms_connectors: 'SMS Connectors', calendar_connectors: 'Calendar Connectors', site_daily_reports: 'Site Daily Report', contract_boq: 'Contract Quantities (BOQ)', acceptance_tests: 'Acceptance & Commissioning', warranty_dlp: 'Warranty & DLP Tracker', hse_indicators: 'HSE Indicators', tenders: 'Bids & Tenders',
 };
 
 export function partSheet(key: PartKey, map: RegisterMap | undefined): string {
@@ -135,8 +135,8 @@ export function registerLayout(key: PartKey, tpl: TplCol[], map: RegisterMap | u
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
-/** A value as an Excel cell: an ISO day is a date, text stays text (never a formula: exceljs writes a string cell), a list is joined. */
-function cellValue(v: unknown): ExcelJS.CellValue {
+/** A value as an Excel cell: an ISO day is a date, text stays text (never a formula: the gateway writes a string cell), a list is joined. */
+function cellValue(v: unknown): ExcelCellValue {
   if (v === undefined || v === null || v === '') return null;
   if (typeof v === 'string') {
     if (ISO_DAY.test(v)) {
@@ -156,7 +156,7 @@ function cellValue(v: unknown): ExcelJS.CellValue {
 export class SheetWriter {
   private next = 1;
   rows = 0;
-  constructor(private readonly ws: ExcelJS.Worksheet) {}
+  constructor(private readonly ws: ExcelWorksheet) {}
 
   /** Writes the values at row `n` (1-based; skipped rows stay empty). */
   write(n: number, values: unknown[], data = true): void {
@@ -184,10 +184,10 @@ export class SheetWriter {
   }
 }
 
-/** The streaming writer of exceljs (already a dependency of apps/api): each committed row goes to the temporary file, nothing is kept in memory. */
-export function workbookWriter(filename: string): ExcelJS.stream.xlsx.WorkbookWriter {
-  const wb = new ExcelJS.stream.xlsx.WorkbookWriter({ filename, useStyles: true, useSharedStrings: false });
-  wb.creator = 'Sham PMIS';
+/** The streaming writer of the Excel gateway (item 9): each committed row goes to the temporary file, nothing is kept in memory. */
+export function workbookWriter(filename: string): ExcelWorkbookWriter {
+  const wb = streamExcelWorkbookWriter('master-layout', filename);
+  wb.creator = 'Sham EPM';
   wb.created = new Date();
   return wb;
 }

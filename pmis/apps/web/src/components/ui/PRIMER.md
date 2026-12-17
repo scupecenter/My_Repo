@@ -3,14 +3,14 @@
 Presentation only. The Primer method (simple, clear menus, tables, tabs, buttons, search
 and density) is adapted onto the existing tokens and components; it replaces nothing.
 
-Colour/identity profiles: seven `data-brand` designs — current, sham, executive, field,
+Colour/identity profiles: seven `data-brand` designs — current, sapphire, executive, field,
 obsidian, sahara and primer. The primer profile (owner decision 2026-12-13, migration 9667)
 is a GitHub-like neutral identity in both themes: grey canvas and sidebar with white cards
 in light, near-black canvas and sidebar in dark, a blue accent/link and a green primary
 action (`--primary`; every other design keeps `--primary` equal to its accent, so its
 primary button is unchanged). It is selectable wherever the other designs are
 (Settings > Identity & themes, My profile) and stored in the same `users.ui_brand` /
-`ui.identity` values; no stored value is renamed or rewritten.
+`ui.identity` values; stored `sham` design values move to `sapphire` in migration 9731.
 
 Preserved exactly:
 

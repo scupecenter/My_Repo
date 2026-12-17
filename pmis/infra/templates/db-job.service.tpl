@@ -1,5 +1,5 @@
 [Unit]
-Description=Sham PMIS: @@DESCRIPTION@@
+Description=@@SYSTEM_DESCRIPTION@@: @@DESCRIPTION@@
 After=postgresql@@@PG_VER@@-@@PG_CLUSTER@@.service
 
 [Service]

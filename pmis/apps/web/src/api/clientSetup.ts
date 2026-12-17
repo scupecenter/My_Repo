@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from './client';
 import type { UiAsset } from './types';
+import type { SystemIdentifier } from '@/lib/engines';
 
 /** 0.15.10860 (migration 10860): Settings > Client Setup. Footer: 0.15.12230 (migration 12230). */
 interface ClientBranding {
@@ -34,7 +35,7 @@ export const SYSTEM_FOOTER_LINK_KEYS = ['terms', 'privacy', 'security', 'support
 export type SystemFooterLinkKey = (typeof SYSTEM_FOOTER_LINK_KEYS)[number];
 export interface SystemFooterLink { visible: boolean; url: string; title_en: string; title_ar: string; body_en: string; body_ar: string }
 export interface SystemFooter {
-  identifier: 'Sham'; year: number; system_version: string;
+  identifier: SystemIdentifier; year: number; system_version: string;
   responsible_entity_en: string; responsible_entity_ar: string;
   contact_email: string; contact_url: string;
   jurisdiction_en: string; jurisdiction_ar: string; effective_date: string;
