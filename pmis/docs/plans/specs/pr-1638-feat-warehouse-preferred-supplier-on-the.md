@@ -8,7 +8,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Summary
 - Title: feat(warehouse): preferred supplier on the draft purchase request (WH-10, migration 1598)
 - Base branch: `feat/wh10-item-suppliers`
-- Size: 11 files changed, 139 insertions(+), 2 deletions(-)
+- Size: 13 files changed (prepared on main 0b9d15be653d in wave11 prep; insertions/deletions in the prepared diff)
 - Class: Behavior-changing: touches apps/api, apps/web, contracts, db
 - Migration: 1598_wh_vendor_line.sql
 - Contract (`contracts/openapi.yaml`): changed

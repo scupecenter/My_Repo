@@ -12,4 +12,4 @@ Extracted from the diff against `feat/wh10-item-suppliers`. It adds no scope. Sp
 Revert the PR. The migration 1598_wh_vendor_line.sql is forward-only; a follow-up migration is needed to undo it.
 
 ## Status
-Draft PR. This note does not merge anything.
+Open PR. This note does not merge anything.
