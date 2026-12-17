@@ -1,0 +1,16 @@
+{
+  "name": "@sham/depgraph-tools",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Dependency graph tooling (dependency-cruiser and Madge) for the API and web source trees",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "graph": "node generate.mjs"
+  },
+  "devDependencies": {
+    "dependency-cruiser": "18.9.1",
+    "madge": "8.0.0"
+  }
+}

@@ -77,7 +77,7 @@ describe('automatic freeze', () => {
       const dbs = app.get(DbService);
       const run = () => dbs.client.$transaction(async (tx) => {
         await applyContext(tx, jobContext('company_score_freeze'));
-        return freezeLastMonth(tx);
+        return freezeLastMonth((sql) => tx.$queryRaw(sql));
       });
       const first = await run();
       expect(first).toBeGreaterThanOrEqual(1);
