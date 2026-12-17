@@ -13,4 +13,4 @@ Migration 9487 (tighten only) closes the main-baseline gap of the definer-only a
 - `email_in_receive` (0901): grant-gate comment; the inbound-mail webhook has no session and authenticates
   by the sha256 token match inside the function.
 
-Bodies, signatures, ownership and grants are unchanged apart from the check and the comment.
+Bodies are patched in place on their stored text (never rebuilt from an old copy, so later changes to these functions survive); signatures, ownership and grants are unchanged apart from the check and the comment.

@@ -1,0 +1,340 @@
+# Code quality review tools beside the dependency graph: Structurizr/C4
+# (architecture model validity and drift), Knip (unused files,
+# exports and dependencies), jscpd (copy-paste clones) and Spectral (OpenAPI
+# contract) on every pull request and push to main; SonarQube Community
+# (bugs, vulnerabilities, code smells, complexity, duplication) weekly and on
+# manual dispatch as a temporary server inside the job, with no account and
+# no stored secret. First measurement is advisory: findings are counted on
+# the run page and uploaded as artifacts; a job fails only when a tool
+# crashes or a report is missing. Tighten to a shrink-only ratchet once the
+# baseline is recorded (pmis/tools/quality/README.md); never raise a baseline.
+name: Code quality tools
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, labeled]
+    paths:
+      - 'pmis/apps/api/src/**'
+      - 'pmis/apps/api/test/**'
+      - 'pmis/apps/web/src/**'
+      - 'pmis/apps/web/e2e/**'
+      - 'pmis/contracts/openapi.yaml'
+      - 'pmis/tools/quality/**'
+      - 'ARCHITECTURE.md'
+      - 'pmis/packages/**'
+      - 'pmis/docs/architecture/c4/**'
+      - 'pmis/docs/adr/**'
+      - 'pmis/tools/checks/**'
+      - '.jscpd.json'
+      - '.spectral.yaml'
+      - 'sonar-project.properties'
+      - '.github/workflows/quality-tools.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'pmis/apps/api/src/**'
+      - 'pmis/apps/api/test/**'
+      - 'pmis/apps/web/src/**'
+      - 'pmis/apps/web/e2e/**'
+      - 'pmis/contracts/openapi.yaml'
+      - 'pmis/tools/quality/**'
+      - 'ARCHITECTURE.md'
+      - 'pmis/packages/**'
+      - 'pmis/docs/architecture/c4/**'
+      - 'pmis/docs/adr/**'
+      - 'pmis/tools/checks/**'
+      - '.jscpd.json'
+      - '.spectral.yaml'
+      - 'sonar-project.properties'
+      - '.github/workflows/quality-tools.yml'
+  schedule:
+    - cron: '43 3 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quality-tools-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Knip + jscpd + Spectral (advisory)
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4, pinned by commit (S-5)
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v4, pinned by commit (S-5)
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: |
+            pmis/tools/quality/package-lock.json
+            pmis/apps/api/package-lock.json
+            pmis/apps/web/package-lock.json
+
+      # Zero-baseline gate (C4-20261215-21/22): ADR index complete, every
+      # api folder described in api-folders.json, 0 identical ts/tsx files.
+      - name: Architecture docs gate (ADR index, api folders, duplicates)
+        run: node pmis/tools/quality/check-architecture-docs.mjs
+
+      # Medium architecture gate (C4-20261215-10..19): declared engine,
+      # report and notification folders, shrink-only fetch/mocks/migration
+      # baselines, mobile NodeNext imports, settings doors, the
+      # DashboardShare cycle, and Prisma/SQL object parity.
+      - name: Medium architecture gate (C4 medium items)
+        run: node pmis/tools/quality/check-medium-architecture.mjs
+
+      # High architecture gate (C4-20261215-02/03/04/07/08/09): web->api
+      # imports, shared twins, ARCHITECTURE snapshot, app.module ceiling,
+      # raw-SQL and PMO->Db shrink-only baselines, unresolved imports,
+      # OpenAPI/schema path parity.
+      - name: High architecture gate (C4 high items)
+        run: node pmis/tools/quality/architecture/check-architecture.mjs
+
+      - name: Install quality tools and app dependencies
+        run: |
+          (cd pmis/tools/quality && npm ci --ignore-scripts --no-audit --no-fund)
+          (cd pmis/apps/api && npm ci --ignore-scripts --no-audit --no-fund)
+          (cd pmis/apps/web && npm ci --ignore-scripts --no-audit --no-fund)
+
+      - name: Knip (unused files, exports, dependencies)
+        working-directory: pmis/tools/quality
+        run: npm run knip
+
+      - name: jscpd (copy-paste clones)
+        working-directory: pmis/tools/quality
+        run: npm run jscpd
+
+      # Spectral is a gate, not advisory: the contract reached 0 errors and
+      # 0 warnings on 2026-12-15 (TOOLS4-FIND-20261215-03), so any new
+      # finding at warn or above fails the job. Never raise the baseline.
+      - name: Spectral (OpenAPI contract)
+        working-directory: pmis/tools/quality
+        run: |
+          npm run spectral
+          test -s quality-reports/spectral.json
+
+      # Always publish, even when an architecture gate above failed before
+      # any report was generated: summarize.mjs names missing reports in the
+      # summary instead of throwing, and still exits non-zero for them.
+      - name: Publish the counts on the run page
+        if: always()
+        working-directory: pmis/tools/quality
+        run: npm run summary >> "$GITHUB_STEP_SUMMARY"
+
+      # Guarantee the artifact below always has a summary file to upload,
+      # even if the summary step itself crashed before writing one. An
+      # existing non-empty summary is never overwritten.
+      - name: Ensure the quality reports summary exists
+        if: always()
+        run: |
+          mkdir -p pmis/tools/quality/quality-reports
+          if [ ! -s pmis/tools/quality/quality-reports/summary.md ]; then
+            printf '%s\n' \
+              '## Code quality tools (advisory measurement)' \
+              '' \
+              'Summary was not generated: an earlier step failed before the quality reports were produced. See the failed step above for the cause.' \
+              > pmis/tools/quality/quality-reports/summary.md
+          fi
+
+      - name: Upload the full reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7, pinned by commit (S-5)
+        with:
+          name: code-quality-reports
+          path: pmis/tools/quality/quality-reports/
+          if-no-files-found: error
+          retention-days: 30
+
+  structurizr-c4:
+    name: Structurizr/C4 model and drift check
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4, pinned by commit (S-5)
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v4, pinned by commit (S-5)
+        with:
+          node-version: '24'
+
+      # Digest-pinned Structurizr image (2026.09.19-noble, the CI variant):
+      # validate the C4 model and export Mermaid and JSON. Checking and
+      # documentation only; this never runs the system.
+      - name: Validate and export the C4 model
+        run: |
+          # Pull first with backoff: a transient Docker Hub "unauthorized" or
+          # toomanyrequests answer to the anonymous pull (seen 2026-12-16,
+          # before the model
+          # was read) must not fail the gate. Same digest pin (S-5).
+          image='structurizr/structurizr:2026.09.19-noble@sha256:a8f29550c60d1d03691f0dc474deabf31c1c1d72182c0bb02659b0b1d16dfd84'
+          for attempt in 1 2 3 4 5 6; do
+            if docker pull "$image"; then break; fi
+            if [ "$attempt" = 6 ]; then
+              echo "docker pull failed after 6 attempts: $image" >&2
+              exit 1
+            fi
+            sleep $((attempt * 60))
+          done
+          mkdir -p structurizr-c4-reports
+          docker run --rm -v "$GITHUB_WORKSPACE:/usr/local/structurizr" \
+            "$image" \
+            validate -workspace /usr/local/structurizr/pmis/docs/architecture/c4/workspace.dsl
+          docker run --rm -v "$GITHUB_WORKSPACE:/usr/local/structurizr" \
+            "$image" \
+            export -workspace /usr/local/structurizr/pmis/docs/architecture/c4/workspace.dsl \
+            -format mermaid -output /usr/local/structurizr/structurizr-c4-reports
+          docker run --rm -v "$GITHUB_WORKSPACE:/usr/local/structurizr" \
+            "$image" \
+            export -workspace /usr/local/structurizr/pmis/docs/architecture/c4/workspace.dsl \
+            -format json -output /usr/local/structurizr/structurizr-c4-reports
+          test -n "$(ls -A structurizr-c4-reports)"
+
+      - name: Drift check against the recorded inventory
+        working-directory: pmis/tools/quality
+        run: npm run check:c4
+
+      - name: Upload the C4 exports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7, pinned by commit (S-5)
+        with:
+          name: structurizr-c4
+          path: structurizr-c4-reports/
+          if-no-files-found: error
+          retention-days: 30
+
+  sonar:
+    name: SonarQube Community (temporary in-job server, advisory)
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'quality-sonar')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4, pinned by commit (S-5)
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Start a temporary SonarQube Community server
+        run: |
+          sudo sysctl -w vm.max_map_count=524288 fs.file-max=131072
+          db_password="$(openssl rand -hex 24)"
+          admin_password="Aa1!$(openssl rand -hex 16)"
+          echo "::add-mask::$db_password"
+          echo "::add-mask::$admin_password"
+          echo "SONAR_DB_PASSWORD=$db_password" >> "$GITHUB_ENV"
+          echo "SONAR_ADMIN_PASSWORD=$admin_password" >> "$GITHUB_ENV"
+          docker network create sonar-net
+          docker run -d --name sonar-db --network sonar-net \
+            -e POSTGRES_USER=sonar -e POSTGRES_PASSWORD="$db_password" -e POSTGRES_DB=sonar \
+            postgres:17-alpine@sha256:69bacad2d537e24ac7f3e54cf875c3f0c2e8a985a40db3f63d27ab777748cd67
+          docker run -d --name sonarqube --network sonar-net -p 9000:9000 \
+            --ulimit nofile=131072:131072 --ulimit nproc=8192 \
+            -e SONAR_JDBC_URL=jdbc:postgresql://sonar-db:5432/sonar \
+            -e SONAR_JDBC_USERNAME=sonar -e SONAR_JDBC_PASSWORD="$db_password" \
+            sonarqube:26.12.0.136340-community@sha256:94ee8e7807f7eabc591eb00000a71d6d4e13327e631a3af0cd9b8abe2d3d6be6
+
+      - name: Wait for SonarQube and create an ephemeral analysis token
+        run: |
+          for i in $(seq 1 60); do
+            status="$(curl -s http://localhost:9000/api/system/status | jq -r '.status // empty' || true)"
+            echo "attempt $i: ${status:-unreachable}"
+            [ "$status" = "UP" ] && break
+            sleep 10
+          done
+          test "$(curl -s http://localhost:9000/api/system/status | jq -r '.status')" = "UP"
+          curl -sf -u admin:admin -X POST http://localhost:9000/api/users/change_password \
+            --data-urlencode login=admin --data-urlencode previousPassword=admin --data-urlencode "password=$SONAR_ADMIN_PASSWORD"
+          token="$(curl -sf -u "admin:$SONAR_ADMIN_PASSWORD" -X POST http://localhost:9000/api/user_tokens/generate \
+            -d name=ci-ephemeral -d type=GLOBAL_ANALYSIS_TOKEN | jq -r '.token')"
+          test -n "$token" && test "$token" != "null"
+          echo "::add-mask::$token"
+          echo "SONAR_TOKEN=$token" >> "$GITHUB_ENV"
+
+      - name: Scan with SonarScanner
+        run: |
+          docker run --rm --network host \
+            -v "$PWD:/usr/src" \
+            -e SONAR_HOST_URL=http://localhost:9000 \
+            -e SONAR_TOKEN="$SONAR_TOKEN" \
+            sonarsource/sonar-scanner-cli:12.0@sha256:97c145e4f8fe1786906c604272d17901e745051bc6c8173582f31aac8d0eb7fe
+
+      - name: Collect measures and issue counts
+        run: |
+          mkdir -p sonar-reports
+          for i in $(seq 1 60); do
+            pending="$(curl -s -u "admin:$SONAR_ADMIN_PASSWORD" 'http://localhost:9000/api/ce/component?component=pmis' | jq '[.queue[]?] | length' || echo 1)"
+            current="$(curl -s -u "admin:$SONAR_ADMIN_PASSWORD" 'http://localhost:9000/api/ce/component?component=pmis' | jq -r '.current.status // empty' || true)"
+            echo "attempt $i: queued=$pending current=${current:-none}"
+            if [ "$pending" = "0" ] && { [ "$current" = "SUCCESS" ] || [ -z "$current" ]; }; then break; fi
+            sleep 10
+          done
+          curl -sf -u "admin:$SONAR_ADMIN_PASSWORD" \
+            'http://localhost:9000/api/measures/component?component=pmis&metricKeys=bugs,vulnerabilities,code_smells,security_hotspots,duplicated_lines_density,coverage,complexity,cognitive_complexity,ncloc' \
+            > sonar-reports/measures.json
+          # Export every issue (paginated, ps=500), not only counts: repair
+          # waves need file/line/rule per issue. ps=1 hid the detail.
+          python3 - <<'PYEOF'
+          import base64, json, os, urllib.request
+          auth = base64.b64encode(("admin:" + os.environ["SONAR_ADMIN_PASSWORD"]).encode()).decode()
+          issues, components, page, total, facets = [], {}, 1, None, []
+          while total is None or len(issues) < total:
+              url = ("http://localhost:9000/api/issues/search?componentKeys=pmis"
+                     f"&ps=500&p={page}&facets=types,severities,rules")
+              req = urllib.request.Request(url, headers={"Authorization": "Basic " + auth})
+              with urllib.request.urlopen(req, timeout=60) as resp:
+                  data = json.load(resp)
+              total = data["total"]
+              if page == 1:
+                  facets = data.get("facets", [])
+              issues.extend(data.get("issues", []))
+              for comp in data.get("components", []):
+                  components[comp["key"]] = comp
+              if not data.get("issues"):
+                  break
+              page += 1
+          assert len(issues) == total, f"exported {len(issues)} of {total} issues"
+          with open("sonar-reports/issues.json", "w") as fh:
+              json.dump({"total": total, "issues": issues,
+                         "components": list(components.values()), "facets": facets}, fh)
+          print(f"exported {len(issues)} SonarQube issues in full")
+          PYEOF
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          measures = {m['metric']: m.get('value', '') for m in json.load(open('sonar-reports/measures.json'))['component'].get('measures', [])}
+          issues = json.load(open('sonar-reports/issues.json'))
+          print('## SonarQube Community (temporary server, whole-tree measurement)')
+          print()
+          print('| Measure | Count |')
+          print('|---|---:|')
+          for key in ['ncloc','bugs','vulnerabilities','code_smells','security_hotspots','duplicated_lines_density','coverage','complexity','cognitive_complexity']:
+              print(f"| {key} | {measures.get(key, 'n/a')} |")
+          print(f"| total issues | {issues.get('total', 0)} |")
+          for facet in issues.get('facets', []):
+              for value in facet.get('values', []):
+                  print(f"| {facet['property']}:{value['val']} | {value['count']} |")
+          PY
+
+      - name: Upload the SonarQube reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7, pinned by commit (S-5)
+        with:
+          name: sonarqube-reports
+          path: sonar-reports/
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Stop the temporary server
+        if: always()
+        run: |
+          docker logs --tail 50 sonarqube || true
+          docker rm -f sonarqube sonar-db || true
+          docker network rm sonar-net || true
