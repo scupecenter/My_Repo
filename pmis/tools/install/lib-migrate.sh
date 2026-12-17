@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Sham PMIS: apply the database migrations. One place for the Ubuntu installer and the Docker migrate step.
+# PMO/PMIS: apply the database migrations. One place for the Ubuntu installer and the Docker migrate step.
 #   . lib-migrate.sh; sham_apply_migrations
 # The caller defines: psql_su (superuser psql, quiet, one value per line, stops on error), DB_NAME, MIGRATIONS_DIR and LEGACY_LAST, and has
 # sourced (or lets this file source) migration-checksums.sh. Sets APPLIED (count) and APPLIED_NAMES (array). Prints one line per migration applied.
@@ -9,6 +9,9 @@ declare -F sql_lit >/dev/null || sql_lit() { local v=${1//\'/\'\'}; printf "'%s'
 declare -F sham_ensure_table >/dev/null || . "$_LIB_MIGRATE_DIR/migration-checksums.sh"
 
 sham_apply_migrations() {
+  # Official migration order is lexicographic (byte order), decided 2026-12-14: pin collation so the folder glob
+  # sorts exactly like CI's LC_ALL=C sort and the API test setup, on any server locale.
+  export LC_COLLATE=C
   # Applied migrations are recorded in <tracking schema>.migrations (outside the public schema, so the app role cannot see it).
   # The tracking schema is sham_admin when it exists, else pmis_admin.
   # It is looked up again for every migration, because the schema in use may differ after a migration runs. A schema is only created when neither exists.
@@ -31,6 +34,13 @@ sham_apply_migrations() {
     done
   fi
   SHAM_BACKFILL=1 sham_verify
+  # pgvector preflight (migration 9735): stop before applying anything when the semantic-index migration is
+  # present but the extension is not available on this server, naming the remedy.
+  if [[ -d "$MIGRATIONS_DIR/9735_ai_semantic_index" ]] \
+     && [[ $(psql_su -d "$DB_NAME" -c "SELECT 1 FROM pg_available_extensions WHERE name = 'vector'") != 1 ]]; then
+    _pgv_msg="Migration 9735_ai_semantic_index requires the pgvector extension, which is not available on this PostgreSQL server. Install it first (Debian/Ubuntu: postgresql-16-pgvector; Docker: pgvector/pgvector:pg16), then re-run. No migration was applied in this run."
+    if declare -F die >/dev/null; then die "$_pgv_msg"; else echo "xx $_pgv_msg" >&2; return 1; fi
+  fi
   APPLIED=0
   APPLIED_NAMES=()
   for d in "$MIGRATIONS_DIR"/[0-9]*/; do
