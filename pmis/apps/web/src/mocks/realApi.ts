@@ -853,6 +853,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/dashboard/sparklines'],
   // Contract 0.15.1070: the alerts strip of the dashboard (FINAL-D3).
   ['get', '/dashboard/alerts-strip'],
+  // Contract 0.15.7202 (migration 7202): the biggest slips of the dashboard (SC-18).
+  ['get', '/dashboard/slips'],
   // Contract 0.14.6 (migration 0075; apps/api: settings): the background threshold of batches (imports.async_rows) in Settings, Imports.
   ['get', '/settings/imports'],
   ['put', '/settings/imports'],

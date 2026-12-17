@@ -16,6 +16,8 @@ import { AI_CONTROLLERS, AI_PROVIDERS } from './ai/ai-area.providers';
 import { MaskedFieldsController } from './auth/masked-fields.controller';
 import { MaskedFieldsService } from './auth/masked-fields.service';
 import { DashboardFlowService } from './dashboard/dashboard-flow.service';
+import { DashboardSlipsController } from './dashboard/dashboard-slips.controller';
+import { DashboardSlipsService } from './dashboard/dashboard-slips.service';
 import { Module } from '@nestjs/common';
 import { BI_CONTROLLERS, BI_PROVIDERS } from './bi/bi.providers';
 import { PMO_REPORTS_CONTROLLERS, PMO_REPORTS_PROVIDERS } from './pmo-reports/pmo-reports.providers';
@@ -571,7 +573,7 @@ GuestAccessController,
       TeamsSettingsController, TeamsWebhookController, // teams (own line)
       ForecastMethodController, // 0.15.474 (own line)
       CurveSourceController, // 0.15.1190 (own line)
-      DashboardFlowController, DashboardFlowSettingsController,
+      DashboardFlowController, DashboardFlowSettingsController, DashboardSlipsController,
       ProgressCurveController, // 0.15.1190 (own line)
       ForecastWindowController, // 0.15.431 (own line)
       WarrantyDefaultMonthsController, // 0.15.1366 (own line)
@@ -694,7 +696,7 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       ExternalIntegrationsService, // 4296 (own line)
       ForecastMethodService, // 0.15.474 (own line)
       CurveSourceService, // 0.15.1190 (own line)
-      DashboardFlowService,
+      DashboardFlowService, DashboardSlipsService,
       ProgressCurveService, // 0.15.1190 (own line)
       ForecastWindowService, // 0.15.431 (own line)
       WarrantyDefaultMonthsService, // 0.15.1366 (own line)

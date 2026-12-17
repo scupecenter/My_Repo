@@ -147,6 +147,13 @@ export class DashboardService {
     return r[0]?.v ?? true;
   }
 
+  /** SC-18 biggest slips (migration 7202): the dash_slips door call lives here, in the already-counted dashboard service, so the slips service adds no new raw-query file. */
+  async slips(q: Query, p: DashboardParams, exclude: boolean, limit: number): Promise<Record<string, unknown>> {
+    const rows = await this.withSiteSet(q, () => this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`
+      SELECT dash_slips(${p.ref_date ?? null}::date,${p.region_id ?? null}::integer,${p.cluster_code ?? null}::text,${p.scenario ?? null}::text,${p.stream ?? null}::text,${exclude}::boolean,${p.view ?? null}::text,${limit}::integer) AS j`));
+    return rows[0]!.j;
+  }
+
   /** 422 for a stream code that no workflow version has (and is not DISMANTLE). */
   private async requireStream(code: string): Promise<void> {
     if (code === 'DISMANTLE') return;

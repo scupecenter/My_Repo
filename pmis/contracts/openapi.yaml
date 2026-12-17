@@ -5,6 +5,7 @@ info:
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
     - 0.15.12308 (2026-12-15, ISDP-08): the GIS network layer (migration 12308, mirror `db/sql/12308_gis_network_layer.sql`; spec `docs/spec/gis-network-layer.md`). Additive. Project, then network, then site over the merged site map and geofence; `UiMap` gains the optional `gis_*` keys (provider `osm` base, `google` only as the 9635 settings option) and the `tile_source`/`google_*`/`geocoding_provider` keys of 0.15.9635. New paths: `GET /gis/overview`, `POST /gis/networks`, `PUT /gis/networks/{id}`, `POST /gis/networks/{id}/sites`, `DELETE /gis/networks/{id}/sites/{siteId}`, `PUT /gis/layers`, `GET /gis/route`, `POST`/`GET /gis/field-collections`, `POST /gis/field-collections/{id}/review`, `GET /gis/report`, `POST /gis/ai-drafts`, `POST /gis/ai-drafts/{id}/decide`, plus the 9635 doors `GET /maps/google/status`, `GET /maps/google/geocode`, `GET /maps/google/tiles/{layer}/{z}/{x}/{y}`, `GET`/`PUT /settings/map-google-key` (write-only key, never returned). Doors are checked against the `sites` grid and the caller's regions; field collection is idempotent by `client_id`; AI drafts apply nothing by themselves.
+    - 0.15.7202 (2026-12-04): the biggest slips on the dashboard (migration 7202, mirror `db/sql/7202_dash_slips.sql`). Additive and read only. New `GET /dashboard/slips` (`getDashboardSlips`) lists the (site, milestone) pairs achieved after their baseline or still open past it, largest slip in calendar days first (top 200 by default, up to 1000), with the total. Same dashboard region, tab and filter path as `GET /dashboard`; no setting, grant or table.
     - 0.15.12234 (2026-12-15, migration 12234, ISDP-09): AI visual inspection as a human reviewer's assistant only. Feature `visual_inspection` (default off) drafts findings over quality photos with evidence, confidence, checklist diff and sources; a person approves or rejects the draft. No automatic acceptance, sending or deletion (`auto_accepted` always false). `PUT /settings/ai/visual` (scope/model/limits/confidence/retention/cost/external lock/emergency stop/auto-request/maker-checker/escalation; reason, If-Match, step-up, audit), `POST/GET /ai/visual-inspection`, `GET /ai/visual-inspection/stats`, `GET /ai/visual-inspection/{id}`, `POST /ai/visual-inspection/{id}/run`, `POST /ai/visual-inspection/{id}/decision`; region-membership scoped, quality photo/slot/site/task/KCP relations, central notifications, daily expiry/escalation/retention job, forced-RLS door table.
     - 0.15.9735 (2026-12-16, migration 9735): semantic index (embeddings ranking behind the reader gates; the index never answers, it only ranks, every hit re-read as the caller). Feature `semantic_index` default off; `PUT /settings/ai/semantic` per-source doors and chunking knobs, reason/If-Match/step-up/audit; ask gains `semantic: true`. Deploy prerequisite: pgvector on PostgreSQL 16.
     - 0.15.9731 (2026-12-16): the visible UI design list carries `sapphire` (migration 9731, mirror `db/sql/9731_ui_brand_sapphire.sql`). Non-additive. `UiBrand` is `current`, `sapphire`, `executive`, `field`, `obsidian`, `sahara`, `primer`; stored user and organization design values move with the list, and an upgraded client sending the earlier design value reads as `sapphire`. The design is a visual profile only, independent of the internal code identifier and of the display name; status colours never change.
@@ -59676,6 +59677,57 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /dashboard/slips:
+    get:
+      tags: [dashboard]
+      operationId: getDashboardSlips
+      summary: Biggest slips (migration 7202)
+      description: 'The (site, milestone) pairs achieved after their baseline or still open past it, sorted by slip in calendar days (the top 200 by default, up to 1000). Read-only, the same dashboard region, tab and filter path as GET /dashboard. Baseline and actual are those of the pipeline.'
+      parameters:
+      - {$ref: '#/components/parameters/DashboardFilterTree'}
+      - {$ref: '#/components/parameters/DashboardProjectPhase'}
+      - {name: ref_date, in: query, schema: {type: string, format: date}}
+      - {name: region_id, in: query, schema: {type: integer, minimum: 1, maximum: 7}}
+      - {name: cluster_code, in: query, schema: {type: string}}
+      - {name: scenario, in: query, schema: {type: string}}
+      - {name: stream, in: query, schema: {type: string}}
+      - {name: view, in: query, schema: {type: string}}
+      - {name: exclude_overrides, in: query, schema: {type: boolean}}
+      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 1000, default: 200}}
+      responses:
+        '200':
+          description: The slips, largest first, and the total number of slipped pairs.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ref_date, limit, total, items]
+                properties:
+                  ref_date: {type: string, format: date}
+                  limit: {type: integer}
+                  total: {type: integer}
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [site_id, site_code, region_id, milestone, baseline, slip_days]
+                      properties:
+                        site_id: {type: string, format: uuid}
+                        site_code: {type: string}
+                        site_name: {type: [string, 'null']}
+                        site_name_ar: {type: [string, 'null']}
+                        region_id: {type: integer}
+                        region_name: {type: string}
+                        region_name_ar: {type: [string, 'null']}
+                        milestone: {type: string}
+                        milestone_name: {type: [string, 'null']}
+                        milestone_name_ar: {type: [string, 'null']}
+                        baseline: {type: string, format: date}
+                        actual: {type: [string, 'null'], format: date, description: 'Null while the milestone is still open.'}
+                        slip_days: {type: integer}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
 components:
   securitySchemes:
