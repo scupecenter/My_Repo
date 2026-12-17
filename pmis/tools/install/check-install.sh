@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Sham PMIS: check a finished installation (used by CI after a fresh install; also safe to run by hand on a server).
+# Check a finished installation (used by CI after a fresh install; also safe to run by hand on a server).
 #   sudo bash pmis/tools/install/check-install.sh [https-port]
 # Checks: services running, API answers behind nginx, web app served, every migration in the repository applied.
 set -euo pipefail
@@ -24,7 +24,7 @@ grep -qi '<div id="root"' <<<"$body" && ok "web app index has the root element" 
 port=$(sed -n 's/^DATABASE_URL=.*:\([0-9]\+\)\/[^/]*$/\1/p' /etc/sham/sham.env | tail -1)
 db=$(sed -n 's/^DATABASE_URL=.*\/\([^/?]*\).*$/\1/p' /etc/sham/sham.env | tail -1)
 want=$(find "$PMIS_DIR/apps/api/prisma/migrations" -mindepth 1 -maxdepth 1 -type d -name '[0-9]*' | wc -l)
-have=$(sudo -u postgres psql -p "${port:-5432}" -d "${db:-pmis}" -qAt -c 'SELECT count(*) FROM pmis_admin.migrations' || echo 0)
+have=$(sudo -u postgres psql -p "${port:-5432}" -d "${db:-pmis}" -qAt -c 'SELECT count(*) FROM (SELECT to_regclass('sham_admin.migrations') AS r) s, LATERAL (SELECT CASE WHEN s.r IS NOT NULL THEN (SELECT count(*) FROM sham_admin.migrations) ELSE (SELECT count(*) FROM pmis_admin.migrations) END AS c) x' || echo 0)
 [[ $want == "$have" ]] && ok "migrations applied: $have of $want" || bad "migrations applied: $have of $want"
 
 exit $fail

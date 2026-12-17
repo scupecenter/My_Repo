@@ -12,3 +12,12 @@
 0422_section_ar
 0546_name_ar_backfill
 0659_scheduled_export_mail
+# Duplicate migration numbers already on main when the check was written (renumbering applied migrations is not safe).
+# A new duplicate number is an error; remove a line only when its folder is renamed or removed.
+8040_chain_rules_seed
+8040_worker_registry_complete
+9669_pmo_allocation
+9669_settings_registry_ai_reader
+9943_observability_registry_guard
+9943_report_calendar_registry_guard
+9943_report_governance_registry_guard

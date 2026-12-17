@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Sham PMIS: migration hygiene check (run by CI, runnable locally: python3 pmis/tools/check-migrations.py).
+"""Migration hygiene check (run by CI, runnable locally: python3 pmis/tools/check-migrations.py).
 
 Rules:
-  1. Every migration folder is NNNN_name with a migration.sql, and no number is used twice (two open PRs that picked the same number collide here).
+  1. Every migration folder is NNNN_name (four or more digits) with a migration.sql, and no number is used twice (two open PRs that picked the same number collide here), except the duplicate numbers already on main when this check was written, which are listed in the exceptions file and may only shrink.
   2. Numbers only grow: a number lower than the highest number is accepted only when it is already in the tree on main (gaps are allowed, reuse is not).
   3. Every migration has a mirror db/sql/<N-1 or N>_<same name>.sql that is byte for byte identical, except the names listed in
      tools/check-migrations.exceptions (the mirrors that were never kept in step before this check existed). The list may only shrink.
@@ -34,21 +34,24 @@ for d in sorted(os.listdir(MIG)):
     p = os.path.join(MIG, d)
     if not os.path.isdir(p):
         continue
-    m = re.fullmatch(r'(\d{4})_([a-z0-9_]+)', d)
+    m = re.fullmatch(r'(\d{4,})_([a-z0-9_]+)', d)
     if not m:
-        errors.append(f'migration folder name must be NNNN_name: {d}')
+        errors.append(f'migration folder name must be NNNN_name (four or more digits): {d}')
         continue
     if not os.path.isfile(os.path.join(p, 'migration.sql')):
         errors.append(f'{d}: migration.sql is missing')
         continue
     migs[d] = (int(m.group(1)), m.group(2))
 
+used_exceptions = set()
 by_num = collections.defaultdict(list)
 for d, (n, _) in migs.items():
     by_num[n].append(d)
 for n, ds in sorted(by_num.items()):
-    if len(ds) > 1:
+    if len(ds) > 1 and not all(x in exceptions for x in ds):
         errors.append(f'number {n:04d} is used by more than one migration: {", ".join(ds)}')
+    elif len(ds) > 1:
+        used_exceptions.update(ds)
 
 mirrors = {}
 for f in os.listdir(SQL):
@@ -56,7 +59,6 @@ for f in os.listdir(SQL):
     if m:
         mirrors.setdefault(m.group(2), []).append((int(m.group(1)), f))
 
-used_exceptions = set()
 for d, (n, name) in sorted(migs.items()):
     if d in exceptions or name in exceptions:
         used_exceptions.add(d if d in exceptions else name)
