@@ -22,4 +22,17 @@ describe('FR-12 EntitySearch', () => {
     expect(screen.queryByTestId('p-opt-E1')).toBeNull();
     expect(screen.getByTestId('p-opt-E2')).toBeInTheDocument();
   });
+  it('shows a fixed list without typing, disables picked and blocked hits and offers add-all for the rest', () => {
+    const all = vi.fn(); const pick = vi.fn();
+    const fixed: EntitySearchHook = () => ({ hits: [{ id: 'a', label: 'Ann', key: 'E1' }, { id: 'b', label: 'Bob', key: 'E2' }, { id: 'c', label: 'Cy', key: 'E3' }, { id: 'd', label: 'Di', key: 'E4' }], done: true });
+    render(<EntitySearch id="p" useSearch={fixed} alwaysList inline listLabel="results" markPicked={['a']} blocked={(h) => (h.id === 'b' ? 'not you' : undefined)} onPick={pick}
+      addAll={{ label: 'Add all', testId: 'p-all', onAll: all }} />);
+    expect(screen.getByRole('listbox', { name: 'results' })).toBeInTheDocument();
+    expect(screen.getByTestId('p-opt-E1')).toBeDisabled();
+    expect(screen.getByTestId('p-opt-E2')).toBeDisabled();
+    expect(screen.getByText('not you')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('p-all'));
+    expect(all).toHaveBeenCalledWith([expect.objectContaining({ id: 'c' }), expect.objectContaining({ id: 'd' })]);
+    expect(pick).not.toHaveBeenCalled();
+  });
 });

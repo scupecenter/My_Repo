@@ -2,7 +2,7 @@ import { Check, CornerDownRight, MessageSquare, ThumbsUp } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { usePicker } from '@/api/admin';
+import { usePeopleSearch } from './EntityPicker';
 import { useCommentThreadSettings } from '@/api/x';
 import type { Comment, UserPickerItem } from '@/api/types';
 import { slashOptions, splitLinks, splitQuote } from '@/lib/commentRich';
@@ -33,10 +33,10 @@ export function MentionBox({ onSend, pending, label, suffix = '' }: { onSend: (b
   const [text, setText] = useState('');
   const [picked, setPicked] = useState<UserPickerItem[]>([]);
   const q = mentionQuery(text);
+  const found = usePeopleSearch(q ?? '');
+  const options = q !== null && q.length >= 2 ? found.hits.map((h) => h.data as UserPickerItem).filter((u) => !!u.employee_id).slice(0, 6) : [];
   const slash = slashOptions(text);
   const today = new Date().toISOString().slice(0, 10);
-  const found = usePicker(q ?? '');
-  const options = q !== null && q.length >= 2 ? (found.data ?? []).filter((u) => !!u.employee_id).slice(0, 6) : [];
   const choose = (u: UserPickerItem) => { setText((x) => insertMention(x, u.employee_id ?? '')); setPicked((p) => (p.some((x) => x.id === u.id) ? p : [...p, u])); };
   const send = () => {
     const ids = picked.filter((u) => mentionTokens(text).includes(u.employee_id ?? '')).map((u) => u.id);
