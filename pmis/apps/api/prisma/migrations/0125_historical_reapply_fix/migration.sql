@@ -36,7 +36,7 @@
 --   3. A value outside a register list is kept as typed on such a register row (reg_list_value and the submit rule p5_record_rules answer as for a list that
 --      allows other values, the existing rule of list_catalogues.allow_other; at most 200 characters), with the warning not_in_list_kept on the row (the value and the list named), so the record
 --      is loaded and approved; the admin adds the value (or an alias) to the list, or corrects the record. Ordinary uploads keep refusing it.
---   4. site_not_in_scope is unchanged: a Site ID of a register sheet that is no site of GSDN Workspace (or outside the loader's regions; a System Admin has
+--   4. site_not_in_scope is unchanged: a Site ID of a register sheet that is no site of Sham PMIS (or outside the loader's regions; a System Admin has
 --      all of them).
 --
 -- Getting it applied: run f0274405 is applied and is never applied again (0122). Upload the same file again (a new previewed run of the same SHA-256) and apply
@@ -816,7 +816,7 @@ BEGIN
         IF diff = '{}'::jsonb AND NOT resend THEN   -- 0125
           action := 'unchanged';
         ELSIF hist AND (ti.is_na OR ti.state IN ('na', 'skipped', 'suspended', 'rejected', 'approved')) THEN
-          -- 0085: the historical load keeps what GSDN Workspace holds; the value of the file is not read for this task
+          -- 0085: the historical load keeps what Sham PMIS holds; the value of the file is not read for this task
           w := w || jsonb_build_array(public.imp_task_note(p_cols, tc, 'actual_date', CASE WHEN ti.state = 'approved' THEN 'task_approved' ELSE 'task_not_open' END,
             'The task is ' || ti.state::text || ': the value of the file is not read (the task keeps its current value).'));
           action := 'unchanged'; diff := '{}'::jsonb;
