@@ -4,6 +4,7 @@ import type { DashboardOps } from "@/api/dashboard";
 import { Card } from "./dashboardBits";
 import { AgingRow } from "./dashboardOps";
 import { NoAccess } from "./dashboardNoAccess";
+import { LoadingSkeleton } from '@/components/States';
 import { usePendingDecisions } from "@/api/pendingDecisions";
 
 type Ops = DashboardOps | undefined;
@@ -21,9 +22,7 @@ export function OpsApprovalsCard({ ops }: { ops: Ops }) {
   const requestsTotal = requests.data?.items.length ?? 0;
   if (!ops)
     return (
-      <p className="text-mute" role="status" data-testid="dash-approvals-loading">
-        {t("common.loading")}
-      </p>
+      <LoadingSkeleton rows={3} testid="dash-approvals-loading" height={468} />
     );
   const a: Approvals = ops.approvals;
   return (
