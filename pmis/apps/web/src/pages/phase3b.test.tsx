@@ -169,13 +169,14 @@ describe('notification policy', () => {
 });
 
 describe('log retention', () => {
-  it('shows minimums and the fixed audit log, and warns on a reduction', async () => {
+  it('shows minimums including the audit log, and warns on a reduction', async () => {
     await signIn('pm');
     const u = userEvent.setup();
     settings('security/retention');
     expect(await screen.findByTestId('ret-system-min')).toHaveTextContent('90');
     expect(screen.getByTestId('ret-security-min')).toHaveTextContent('365');
-    expect(screen.getByTestId('ret-audit')).toHaveTextContent('10');
+    expect(screen.getByTestId('ret-audit')).toHaveValue(365);
+    expect(screen.getByTestId('ret-audit-min')).toHaveTextContent('365');
     expect(screen.queryByTestId('ret-warning')).toBeNull();
     await u.clear(screen.getByTestId('ret-security')); await u.type(screen.getByTestId('ret-security'), '364');
     expect(screen.getByTestId('ret-save')).toBeDisabled();
@@ -192,9 +193,10 @@ describe('log retention', () => {
   it('raising needs no step-up; reducing without it is challenged; unknown keys are refused', async () => {
     await signIn('pm');
     const r = await api.get<{ version: number }>('/settings/log-retention');
-    expect(await errCode(api.put('/settings/log-retention', { version: r.version, body: { reason: 'raise', system_log_days: 400, security_log_days: 800 } }))).toBeNull();
+    expect(await errCode(api.put('/settings/log-retention', { version: r.version, body: { reason: 'raise', system_log_days: 400, security_log_days: 800, audit_log_days: 400 } }))).toBeNull();
     await stepUpDone();
-    expect(await errCode(api.put('/settings/log-retention', { body: { reason: 'x1', system_log_days: 400, security_log_days: 800, audit_log_years: 5 } }))).toBe('422:validation_failed');
+    expect(await errCode(api.put('/settings/log-retention', { body: { reason: 'x1', system_log_days: 400, security_log_days: 800, audit_log_days: 400, audit_log_years: 5 } }))).toBe('422:validation_failed');
+    expect(await errCode(api.put('/settings/log-retention', { body: { reason: 'x1', system_log_days: 400, security_log_days: 800, audit_log_days: 300 } }))).toBe('422:validation_failed');
   });
 });
 
@@ -243,10 +245,10 @@ describe('security log', () => {
 });
 
 describe('online now', () => {
-  it('polls with X-PMIS-Live, has no revoke on your own row, and ends another session with a reason', async () => {
+  it('polls with X-Sham-Live, has no revoke on your own row, and ends another session with a reason', async () => {
     await signIn('pm'); await stepUpDone();
     const seen: (string | null)[] = [];
-    server.events.on('request:start', ({ request }) => { if (request.url.includes('/sessions/active')) seen.push(request.headers.get('X-PMIS-Live')); });
+    server.events.on('request:start', ({ request }) => { if (request.url.includes('/sessions/active')) seen.push(request.headers.get('X-Sham-Live')); });
     const u = userEvent.setup();
     renderApp(<OnlineNow />);
     const own = await screen.findByTestId('session-own');
