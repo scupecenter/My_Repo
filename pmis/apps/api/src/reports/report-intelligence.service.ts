@@ -6,7 +6,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { ProblemException } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
 import { parseIfMatch } from '../common/etag';
-import { DbService } from '../db/db.service';
+import { DbDoorService } from '../platform/db-door';
 
 /**
  * Report Center intelligence core (10121, R1-6, #837, #828): computed
@@ -45,7 +45,7 @@ const settingsSchema = z.object({
 
 @Injectable()
 export class ReportIntelligenceService {
-  constructor(private readonly db: DbService, private readonly access: AccessService) {}
+  constructor(private readonly door: DbDoorService, private readonly access: AccessService) {}
 
   private async requireReader(auth: AuthContext): Promise<void> {
     if (await this.access.isSystemAdmin()) return;
@@ -56,27 +56,24 @@ export class ReportIntelligenceService {
 
   /** GET /reports/intelligence/settings: the intelligence settings (admin.settings delegation, enforced in the DB). */
   async getSettings() {
-    const rows = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`
+    return this.door.doorJ<Record<string, unknown>>(Prisma.sql`
       SELECT reports_intelligence_json() AS j`);
-    return rows[0]!.j;
   }
 
   /** PUT /reports/intelligence/settings: guarded update (reason + If-Match, enforced in the DB). */
   async setSettings(raw: unknown, ifMatch: string | undefined) {
     const b = parse(settingsSchema, raw);
     const { reason, ...body } = b;
-    const rows = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`
+    return this.door.doorJ<Record<string, unknown>>(Prisma.sql`
       SELECT admin_set_reports_intelligence(${JSON.stringify(body)}::jsonb, ${reason}::text, ${parseIfMatch(ifMatch)}::integer) AS j`);
-    return rows[0]!.j;
   }
 
   /** POST /reports/intelligence/compute: compute + store one snapshot for a scope. */
   async compute(auth: AuthContext, raw: unknown) {
     await this.requireReader(auth);
     const b = parse(computeSchema, raw);
-    const rows = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`
+    return this.door.doorJ<Record<string, unknown>>(Prisma.sql`
       SELECT report_intelligence_compute(${b.scope_key}::text, ${b.ref_date ?? null}::date) AS j`);
-    return rows[0]!.j;
   }
 
   /** GET /reports/intelligence/snapshot?scope_key=&ref_date=: the latest stored snapshot for a scope. */
@@ -84,9 +81,8 @@ export class ReportIntelligenceService {
     await this.requireReader(auth);
     const key = parse(scopeKeySchema, scopeKey);
     const ref = parse(dateSchema, refDate ?? null);
-    const rows = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`
+    return this.door.doorJ<Record<string, unknown>>(Prisma.sql`
       SELECT report_intelligence_get(${key}::text, ${ref ?? null}::date) AS j`);
-    return rows[0]!.j;
   }
 
   /** GET /reports/intelligence/portfolio/:id?ref_date=: the portfolio section of the stored snapshot. */
@@ -94,8 +90,7 @@ export class ReportIntelligenceService {
     await this.requireReader(auth);
     const id = parse(uuidSchema, portfolioId);
     const ref = parse(dateSchema, refDate ?? null);
-    const rows = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`
+    return this.door.doorJ<Record<string, unknown>>(Prisma.sql`
       SELECT report_portfolio_intelligence_json(${id}::uuid, ${ref ?? null}::date) AS j`);
-    return rows[0]!.j;
   }
 }
