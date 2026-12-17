@@ -20160,5 +20160,13 @@
     "sod_registers_note": "Register keys, workflow_tasks and site_creation. Empty means every scope.",
     "sod_apply_admins": "Apply to System Admins too",
     "sod_break_glass": "Allow break-glass self-approval (reason + re-authentication, noted in history)"
+  },
+  "dnd": {
+    "instructions": "Press M to pick up, the arrow keys to choose where, Enter to drop, Escape to cancel.",
+    "picked": "Picked up {{item}}.",
+    "over": "Over {{zone}}.",
+    "over_none": "Not over a drop place.",
+    "dropped": "Dropped on {{zone}}.",
+    "cancelled": "Move cancelled."
   }
 }
