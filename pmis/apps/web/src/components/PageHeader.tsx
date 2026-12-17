@@ -14,7 +14,7 @@ import { Tip } from './Tip';
  * things on it, and where its settings are (or the hover-hint tip when the page has no settings gear). A page may pass its own lines (`help`, up to
  * three) instead. Nothing is stored or sent.
  */
-export function PageHelp({ title, hasSettings, lines }: { title: string; hasSettings: boolean; lines?: string[] }) {
+function PageHelp({ title, hasSettings, lines }: { title: string; hasSettings: boolean; lines?: string[] }) {
   const { t } = useTranslation();
   const shown = lines?.length ? lines.slice(0, 3) : [t('pagehelp.what', { title }), t('pagehelp.find'), t(hasSettings ? 'pagehelp.settings' : 'pagehelp.hover')];
   return (

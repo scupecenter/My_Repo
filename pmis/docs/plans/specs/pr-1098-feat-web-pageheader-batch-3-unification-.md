@@ -8,7 +8,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Summary
 - Title: feat(web): PageHeader batch 3 (unification decision 4)
 - Base branch: `main`
-- Size: 10 files changed, 75 insertions(+), 21 deletions(-)
+- Size: 11 files changed (prepared on main 4d2c38ca8b61 in wave10 prep; insertions/deletions in the prepared diff)
 - Class: Behavior-changing: touches apps/web
 - Migration: none
 - Contract (`contracts/openapi.yaml`): unchanged
