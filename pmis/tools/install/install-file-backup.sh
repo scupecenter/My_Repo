@@ -65,12 +65,13 @@ EOF
 chown root:"$SERVICE_USER" "$BACKUP_ENV"
 chmod 640 "$BACKUP_ENV"
 
+install -d -m 700 -o "$SERVICE_USER" -g "$SERVICE_USER" "$STAGING"
 echo "==> Timer: every night at 02:30"
-install -d -m 755 $SYSTEM_LIB_DIR
-install -m 755 "$SCRIPT" $SYSTEM_LIB_DIR/files-backup.sh   # a copy, so the timer does not depend on the checkout
+install -d -m 750 -o root -g "$SERVICE_USER" $SYSTEM_LIB_DIR
+install -m 750 -o root -g "$SERVICE_USER" "$SCRIPT" $SYSTEM_LIB_DIR/files-backup.sh   # a copy, so the timer does not depend on the checkout
 . "$SYSTEM_DIR/tools/install/lib-render.sh"
 render_template "$SYSTEM_DIR/infra/templates/files-backup.service.tpl" /etc/systemd/system/$SYSTEM_FILES_BACKUP_UNIT.service \
-  SERVICE_USER="$SERVICE_USER" CONF="$CONF" BACKUP_ENV="$BACKUP_ENV" SYSTEM_DESCRIPTION="$SYSTEM_DESCRIPTION" SYSTEM_API_UNIT="$SYSTEM_API_UNIT" SYSTEM_LIB_DIR="$SYSTEM_LIB_DIR"
+  SERVICE_USER="$SERVICE_USER" CONF="$CONF" BACKUP_ENV="$BACKUP_ENV" SYSTEM_DESCRIPTION="$SYSTEM_DESCRIPTION" SYSTEM_API_UNIT="$SYSTEM_API_UNIT" SYSTEM_LIB_DIR="$SYSTEM_LIB_DIR" SYSTEM_CONF_DIR="$SYSTEM_CONF_DIR" SYSTEM_STAGING_DIR="$SYSTEM_STAGING_DIR" SYSTEM_STATE_DIR="$SYSTEM_STATE_DIR"
 render_template "$SYSTEM_DIR/infra/templates/files-backup.timer.tpl" /etc/systemd/system/$SYSTEM_FILES_BACKUP_UNIT.timer SYSTEM_DESCRIPTION="$SYSTEM_DESCRIPTION"
 systemctl daemon-reload
 systemctl enable -q --now $SYSTEM_FILES_BACKUP_UNIT.timer

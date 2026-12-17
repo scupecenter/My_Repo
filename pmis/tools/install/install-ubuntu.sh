@@ -39,6 +39,9 @@ ACME_ROOT=/var/www/letsencrypt
 LE_DIR=${LE_DIR:-/etc/letsencrypt}
 SITE=$SYSTEM_SITE_FILE
 SERVICE_USER=$SYSTEM_USER
+# Protection item 3 (narrower file permissions): shared helpers, see lib-permissions.sh.
+# shellcheck source=lib-permissions.sh
+source "$SCRIPT_DIR/lib-permissions.sh"
 # Migrations the first installer applied without recording them (used only to adopt an older installation).
 LEGACY_LAST=0009_identity_writes
 
@@ -167,11 +170,11 @@ le_renewal_hook() {
   for f in "$dir/reload-nginx" "$dir/$SYSTEM_RELOAD_HOOK"; do
     if [[ -e $f || -L $f ]]; then
       if [[ $(cat "$f" 2>/dev/null) == "$body" ]]; then
-        chmod 755 "$f"; echo "   Renewal hook already in place: $f"; return 0
+        chmod 700 "$f"; echo "   Renewal hook already in place: $f"; return 0
       fi
       continue
     fi
-    printf '%s\n' "$body" > "$f"; chmod 755 "$f"
+    printf '%s\n' "$body" > "$f"; chmod 700 "$f"
     echo "   Renewal hook installed: $f (nginx is reloaded after each renewal)"
     return 0
   done
@@ -627,13 +630,16 @@ service_dir() {
   runuser -u "$SERVICE_USER" -- test -w "$dir" || die "The service user $SERVICE_USER cannot write $dir. A folder above it is closed to that user; check with: namei -l $dir"
 }
 
-install -d $SYSTEM_OPT_DIR
+# Installed code: owner root, service account read+execute only (750/640), other users nothing.
+sham_harden_dir "$SYSTEM_OPT_DIR" 750 root "$SERVICE_USER"
 rm -rf "$API_ROOT.new"
-install -d "$API_ROOT.new"
+sham_harden_dir "$API_ROOT.new" 750 root "$SERVICE_USER"
 cp -a dist node_modules package.json prisma "$API_ROOT.new/"
+sham_harden_code_tree "$API_ROOT.new" root "$SERVICE_USER"
 rm -rf "$API_ROOT.old"; [[ -d $API_ROOT ]] && mv "$API_ROOT" "$API_ROOT.old"
+[[ -d $API_ROOT.old ]] && sham_harden_code_tree "$API_ROOT.old" root "$SERVICE_USER"
 mv "$API_ROOT.new" "$API_ROOT"
-chown -R root:root "$API_ROOT"
+sham_verify_not_writable_by "$SERVICE_USER" "$API_ROOT" || die "The service user $SERVICE_USER can write the installed API code in $API_ROOT. Fix the owners/modes (root:$SERVICE_USER, 750/640) and run the installer again."
 cd - >/dev/null
 
 install -d -m 750 -o root -g "$SERVICE_USER" "$CONF_DIR"
@@ -658,6 +664,10 @@ if [[ $STORAGE_MODE == minio ]]; then
   done
   MINIO_BIN=$(command -v minio); MC_BIN=$(command -v mc)
   id -u $SYSTEM_MINIO_USER >/dev/null 2>&1 || useradd --system --home-dir "$MINIO_DIR" --shell /usr/sbin/nologin $SYSTEM_MINIO_USER
+  # Downloaded binaries: root-owned, execute only for root and the MinIO account.
+  for tool in minio mc; do
+    if [[ -f /usr/local/bin/$tool && ! -L /usr/local/bin/$tool ]]; then chown root:$SYSTEM_MINIO_USER "/usr/local/bin/$tool"; chmod 750 "/usr/local/bin/$tool"; fi
+  done
   install -d -m 700 -o $SYSTEM_MINIO_USER -g $SYSTEM_MINIO_USER "$MINIO_DIR"
   MINIO_ROOT_PASSWORD=${PREV_MINIO_ROOT_PASSWORD:-$(openssl rand -hex 24)}
   umask 077
@@ -748,7 +758,7 @@ HSTS_INCLUDE_SUBDOMAINS=${HSTS_INCLUDE_SUBDOMAINS:-${PREV_HSTS_INCLUDE_SUBDOMAIN
 case $HSTS_INCLUDE_SUBDOMAINS in on|off) ;; *) die "HSTS_INCLUDE_SUBDOMAINS must be on or off (got: $HSTS_INCLUDE_SUBDOMAINS)" ;; esac
 HSTS_VALUE="max-age=31536000"
 [[ $HSTS_INCLUDE_SUBDOMAINS == on ]] && HSTS_VALUE="$HSTS_VALUE; includeSubDomains"
-service_dir "$ANCHOR_DIR" 750
+service_dir "$ANCHOR_DIR" 700
 umask 027
 cat > "$SYSTEM_ENV_FILE" <<EOF
 # GSDN Workspace settings written by install-ubuntu.sh on $(date -Is). Keep this file private.
@@ -784,7 +794,12 @@ PREV_CSP_MODE='$CSP_MODE'
 PREV_HSTS_INCLUDE_SUBDOMAINS='$HSTS_INCLUDE_SUBDOMAINS'
 EOF
 umask 022
-chown root:"$SERVICE_USER" "$SYSTEM_ENV_FILE"; chmod 640 "$SYSTEM_ENV_FILE"; chmod 600 "$CONF_DIR/install.conf"
+# Config/secrets: 640 root:service-group where the service reads them, else 600 root:root.
+sham_harden_secret_file "$SYSTEM_ENV_FILE" 640 root "$SERVICE_USER"
+sham_harden_secret_file "$CONF_DIR/install.conf" 600 root root
+sham_harden_secret_file "$CONF_DIR/backup.env" 640 root "$SERVICE_USER"
+sham_harden_secret_file "$CONF_DIR/restic.password" 640 root "$SERVICE_USER"
+sham_harden_secret_file "$CONF_DIR/minio.env" 640 root "$SYSTEM_MINIO_USER"
 # Derived names for the scripts installed outside the checkout (backup scripts read this file).
 system_write_identifier_env "$CONF_DIR/system-identifier.env"; chmod 644 "$CONF_DIR/system-identifier.env"
 
@@ -845,16 +860,22 @@ else
   rm -f dist/mockServiceWorker.js
   if grep -rlE 'setupWorker|mockServiceWorker' dist >/dev/null 2>&1; then die "The web build contains the mock worker. It was not installed."; fi
 fi
-install -d "$WEB_ROOT"
+# Web code: owner root, nginx worker (www-data) read+execute only; the API service
+# account and other local users get nothing.
+sham_harden_dir "$WEB_ROOT" 750 root www-data
 # previous web app kept next to the new one for rollback.sh
 rm -rf "$WEB_ROOT.old"; cp -a "$WEB_ROOT" "$WEB_ROOT.old"
 rm -rf "${WEB_ROOT:?}"/*
 cp -a dist/. "$WEB_ROOT/"
+sham_harden_code_tree "$WEB_ROOT" root www-data
+[[ -d $WEB_ROOT.old ]] && sham_harden_code_tree "$WEB_ROOT.old" root www-data
+sham_verify_not_writable_by "$SERVICE_USER" "$WEB_ROOT" || die "The service user $SERVICE_USER can write the installed web code in $WEB_ROOT."
 cd - >/dev/null
 
 # ---------------------------------------------------------------- certificate
 say "Preparing the HTTPS certificate"
-install -d "$TLS_DIR" "$ACME_ROOT"
+sham_harden_dir "$TLS_DIR" 750 root root
+sham_harden_dir "$ACME_ROOT" 750 root www-data
 case $TLS_MODE in
   0) CERT_PATH=$PREV_CERT_PATH; KEY_PATH=$PREV_KEY_PATH ;;
   1) # Temporary HTTP server for the ACME challenge, then the real certificate.
@@ -869,15 +890,16 @@ case $TLS_MODE in
      KEY_PATH=/etc/letsencrypt/live/$SERVER_NAME/privkey.pem
      install -d /etc/letsencrypt/renewal-hooks/deploy
      printf '#!/bin/sh\nsystemctl reload nginx\n' > /etc/letsencrypt/renewal-hooks/deploy/reload-nginx
-     chmod +x /etc/letsencrypt/renewal-hooks/deploy/reload-nginx ;;
-  2) install -m 644 "$CERT_FILE" "$TLS_DIR/fullchain.pem"
+     chmod 700 /etc/letsencrypt/renewal-hooks/deploy/reload-nginx ;;
+  2) install -m 640 -o root -g root "$CERT_FILE" "$TLS_DIR/fullchain.pem"
      install -m 600 "$KEY_FILE"  "$TLS_DIR/privkey.pem"
      CERT_PATH=$TLS_DIR/fullchain.pem; KEY_PATH=$TLS_DIR/privkey.pem ;;
   3) if (( IS_IP )); then SAN="IP:$SERVER_NAME"; else SAN="DNS:$SERVER_NAME"; fi
      openssl req -x509 -newkey rsa:3072 -sha256 -days 825 -nodes \
        -keyout "$TLS_DIR/privkey.pem" -out "$TLS_DIR/fullchain.pem" \
        -subj "/CN=$SERVER_NAME" -addext "subjectAltName=$SAN" 2>/dev/null
-     chmod 600 "$TLS_DIR/privkey.pem"
+     chown root:root "$TLS_DIR/fullchain.pem" "$TLS_DIR/privkey.pem"
+     chmod 640 "$TLS_DIR/fullchain.pem"; chmod 600 "$TLS_DIR/privkey.pem"
      CERT_PATH=$TLS_DIR/fullchain.pem; KEY_PATH=$TLS_DIR/privkey.pem ;;
   4) CERT_PATH=$LE_DIR/live/$TLS_LE_NAME/fullchain.pem; KEY_PATH=$LE_DIR/live/$TLS_LE_NAME/privkey.pem
      le_renewal_hook ;;
