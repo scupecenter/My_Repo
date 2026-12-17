@@ -18,7 +18,7 @@ import { wrapContent, type ContentSource } from "./ai-tool-governance.rules";
  */
 
 export type AiProviderKindName = "local" | "external";
-export type AiSensitivity = "public" | "internal" | "sensitive";
+export type AiSensitivity = "public" | "internal" | "sensitive" | "restricted";
 type AiEvalCategory = "arabic_telecom" | "citations" | "refusal" | "rls_leak" | "masking" | "custom";
 
 export interface AiGoldenCase {
@@ -142,6 +142,12 @@ export function validateGovernance(gov: AiGovernance): string[] {
   }
   if (gov.automation.mode === "auto_limited" && !gov.automation.require_approval_high_impact)
     errs.push("auto_limited automation must keep human approval for high-impact actions");
+  if (gov.registry.require_approved && !gov.registry.approved_models.length
+      && !gov.registry.entries.some((e) => e.status === "approved"))
+    errs.push("require_approved needs at least one approved model or approved registry entry");
+  for (const kind of gov.knowledge.allowed_source_kinds)
+    if (gov.knowledge.blocked_source_kinds.includes(kind))
+      errs.push(`source kind ${kind} is both allowed and blocked in knowledge governance`);
   if (gov.automation.mode === "auto_limited" && !gov.automation.idempotency_required)
     errs.push("auto_limited automation must require idempotency keys");
   return errs;
@@ -160,9 +166,10 @@ function registryEntryFor(gov: AiGovernance, provider: string | undefined, model
   return hits.find((e) => e.model.toLowerCase() === model.toLowerCase()) ?? hits[0] ?? null;
 }
 
-/** Registry gate. Null = allowed; a string names why the model may not run. Inert while disabled. */
+/** Registry gate. Null = allowed; a string names why the model may not run. A blocked model and an
+ * explicit require_approved are admin decisions and stay enforced even while the registry section
+ * switch is off; with nothing configured the gate is inert (the defaults). */
 export function registryRefusal(gov: AiGovernance, model: string, provider?: string): string | null {
-  if (!gov.registry.enabled) return null;
   if (gov.registry.blocked_models.some((p) => modelMatches(p, model))) return `model ${model} is blocked by the AI model registry`;
   const entry = registryEntryFor(gov, provider, model);
   if (entry && (entry.status === "blocked" || entry.status === "deprecated"))
@@ -233,9 +240,9 @@ export function routingDecision(
   input: { configured: AiProviderKindName; legacyFallback: boolean; feature: string; language: "ar" | "en"; sensitivity: AiSensitivity; models?: Partial<Record<AiProviderKindName, string>> },
 ): AiRoutingDecision {
   if (!gov.routing.enabled) {
-    // Sensitive data never leaves to an external provider, routing switch or not (AI-01.04).
-    if (input.sensitivity === "sensitive")
-      return { order: ["local"], reason: "sensitive: local only", rule_id: null };
+    // Sensitive/restricted data never leaves to an external provider, routing switch or not (AI-01.04).
+    if (input.sensitivity === "sensitive" || input.sensitivity === "restricted")
+      return { order: ["local"], reason: `${input.sensitivity}: local only`, rule_id: null };
     return { order: routingOrder(gov, input.configured, input.legacyFallback), reason: "routing off: configured provider" + (input.legacyFallback ? " with legacy fallback" : ""), rule_id: null };
   }
   const rule = gov.routing.rules.find((r) =>
@@ -260,10 +267,10 @@ export function routingDecision(
   const chain = rule?.fallback_chain?.length ? rule.fallback_chain : gov.routing.fallback_chain;
   let order: AiProviderKindName[] = [];
   for (const k of [first, ...chain, ...(demoted ? [demoted] : [])]) if (!order.includes(k)) order.push(k);
-  if (input.sensitivity === "sensitive" && gov.routing.sensitive_local_only) {
+  if (input.sensitivity === "restricted" || (input.sensitivity === "sensitive" && gov.routing.sensitive_local_only)) {
     order = order.filter((k) => k === "local");
     if (!order.length) order = ["local"];
-    reasons.push("sensitive: local only");
+    reasons.push(`${input.sensitivity}: local only`);
   }
   order = order.slice(0, Math.max(1, Math.min(2, gov.routing.max_attempts)));
   reasons.push(`order ${order.join(">")}`);
@@ -333,10 +340,11 @@ export function citationFreshness(gov: AiGovernance, kind: string, now: Date = n
   return { kind, source_version: best.version || null, owner: best.owner || null, review_due: best.review_due || null, fresh: best.state === "approved" };
 }
 
-/** Knowledge governance over the source kinds a feature read. Null = allowed. Inert while disabled. */
+/** Knowledge governance over the source kinds a feature read. Null = allowed. An explicit source
+ * allowlist/blocklist (and require_approved_source / block_stale when switched on) stays enforced
+ * even while the knowledge section switch is off; with nothing configured the gate is inert. */
 export function knowledgeRefusal(gov: AiGovernance, sourceKinds: string[], now: Date = new Date()): string | null {
-  if (!gov.knowledge.enabled) return null;
-  if (gov.knowledge.require_sources && sourceKinds.length === 0) return "knowledge governance requires at least one source record";
+  if (gov.knowledge.enabled && gov.knowledge.require_sources && sourceKinds.length === 0) return "knowledge governance requires at least one source record";
   const status = knowledgeStatus(gov, now);
   for (const kind of sourceKinds) {
     if (gov.knowledge.blocked_source_kinds.includes(kind)) return `source kind ${kind} is blocked by knowledge governance`;

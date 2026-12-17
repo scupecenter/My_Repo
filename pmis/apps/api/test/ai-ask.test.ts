@@ -143,6 +143,41 @@ describe('POST /ai/ask', () => {
     }
   });
 
+  it('ask.features off stops POST /ai/ask too; the daily cap and ask_query audit bind this door (9980)', async () => {
+    if (!askPresent) return;
+    const f = await fixtures();
+    // the answered questions above wrote ask_query rows through this door
+    const rows = await q<{ n: number }>(db, `SELECT count(*)::int AS n FROM system_log WHERE message = 'ask_query' AND at >= date_trunc('day', now())`);
+    expect(rows[0]!.n).toBeGreaterThan(0);
+    await db.query(`UPDATE settings SET value = jsonb_set(value, '{enabled}', 'false'::jsonb) WHERE key = 'ask.features'`);
+    try {
+      const off = await ask(aiUser, { question: 'Anything?', records: [{ kind: 'company', id: f.company.id }] });
+      expect(off.status).toBe(403);
+    } finally {
+      await db.query(`UPDATE settings SET value = $1::jsonb WHERE key = 'ask.features'`, [ASK_ON]);
+    }
+    // daily cap of 1 is already spent by the answers above: the next question is a 429
+    await db.query(`UPDATE settings SET value = jsonb_set(value, '{daily_questions_per_user}', '1'::jsonb) WHERE key = 'ask.features'`);
+    try {
+      const capped = await ask(aiUser, { question: 'One more?', records: [{ kind: 'company', id: f.company.id }] });
+      expect(capped.status).toBe(429);
+    } finally {
+      await db.query(`UPDATE settings SET value = $1::jsonb WHERE key = 'ask.features'`, [ASK_ON]);
+    }
+  });
+
+  it('the ai.config.ask scope_kinds allowlist filters what /ai/ask reads and cites (9980)', async () => {
+    const f = await fixtures();
+    await db.query(`UPDATE settings SET value = value || jsonb_build_object('ask', '{"max_records":0,"max_answer_chars":8000,"allow_unanchored":true,"scope_kinds":["company"],"temperature":0.2,"system_prompt_extra":""}'::jsonb) WHERE key = 'ai.config'`);
+    try {
+      const r = await ask(aiUser, { question: 'Describe these.', records: [{ kind: 'register-record', id: f.regIn }, { kind: 'company', id: f.company.id }] });
+      expect(r.status).toBe(200);
+      expect((r.body as { sources: { entity: string }[] }).sources.map((s) => s.entity)).toEqual(['company']);
+    } finally {
+      await db.query(`UPDATE settings SET value = value - 'ask' WHERE key = 'ai.config'`);
+    }
+  });
+
   it('a switched-off ask feature is refused; a user without the ai right is refused; the body is validated', async () => {
     const f = await fixtures();
     await db.query(`UPDATE settings SET value = jsonb_set(value, '{features,ask}', 'false'::jsonb) WHERE key = 'ai.config'`);

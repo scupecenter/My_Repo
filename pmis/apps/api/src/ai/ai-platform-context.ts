@@ -33,37 +33,36 @@ export async function aiPlatformCallerContext(db: DbService): Promise<AiPlatform
 }
 
 /**
- * Live estimated-cost counter for the current day (soft stop): every completed
- * model call records its estimated cost (bytes/4 tokens at the configured
- * per-1k price, or the registry price on the governance carrier); the gate
- * refuses NEW calls once the day's estimate reaches the effective daily limit,
- * while a call already in flight finishes (soft stop, never a mid-call abort).
- * In-process by design: it is the live counter, the ai_calls audit remains the
- * durable record; a restart re-zeroes the estimate, never the audit.
+ * Durable estimated-cost ledger (9980): every completed model call stamps its estimated cost on
+ * its ai_calls row (est_cost), and the day's spend is the sum of those rows. The counter therefore
+ * survives restarts and is shared by every process - it never re-zeroes. The gate refuses a new
+ * call before it starts when the spend plus this call's estimate would pass the daily hard cap.
  */
-class AiCostMeter {
-  private day = "";
-  private spent = 0;
-  private calls = 0;
-  private roll(): void {
-    const today = new Date().toISOString().slice(0, 10);
-    if (today !== this.day) { this.day = today; this.spent = 0; this.calls = 0; }
-  }
-  record(estimatedCost: number): void {
-    this.roll();
-    if (estimatedCost > 0) this.spent += estimatedCost;
-    this.calls += 1;
-  }
-  spentToday(): number { this.roll(); return this.spent; }
-  snapshot(p: AiPlatformSettings, limit: number): Record<string, unknown> {
-    this.roll();
-    return { day: this.day, calls: this.calls, ...costBudget(p, this.spent, limit) };
-  }
+export async function aiCostSpentToday(db: DbService): Promise<{ spent: number; calls: number }> {
+  const rows = await db.tx.$queryRaw<{ spent: string | number | null; calls: number }[]>(
+    Prisma.sql`SELECT public.ai_cost_spent_today() AS spent,
+                      (SELECT count(*)::int FROM public.ai_calls WHERE created_at >= date_trunc('day', now())) AS calls`);
+  return { spent: Number(rows[0]?.spent ?? 0), calls: Number(rows[0]?.calls ?? 0) };
 }
-export const aiCostMeter = new AiCostMeter();
+
+export async function aiCostSnapshot(db: DbService, p: AiPlatformSettings, limit: number): Promise<Record<string, unknown>> {
+  const { spent, calls } = await aiCostSpentToday(db);
+  return { day: new Date().toISOString().slice(0, 10), calls, durable: true, ...costBudget(p, spent, limit) };
+}
 
 /** Estimated cost of one call from its byte sizes at a per-1k-token price (about 4 bytes per token). */
 export function estimateCallCost(requestBytes: number, responseBytes: number, costPer1kTokens: number): number {
   if (costPer1kTokens <= 0) return 0;
   return ((requestBytes + responseBytes) / 4 / 1000) * costPer1kTokens;
+}
+
+/**
+ * The hard daily cost cap, checked before a call starts: the durable spend plus this call's
+ * estimate (request + the response allowance) may not pass the limit. Null = the call may run;
+ * limit 0 = unlimited. Pure, so the refusal is unit-provable without a model.
+ */
+export function hardCostRefusal(spentToday: number, estimate: number, limit: number): string | null {
+  if (limit <= 0) return null;
+  if (spentToday + estimate <= limit) return null;
+  return `AI daily cost hard cap: estimated ${spentToday.toFixed(4)} already spent today and this call is estimated at ${estimate.toFixed(4)}, over the daily limit of ${limit}; the call is refused until tomorrow or an admin raises the limit`;
 }

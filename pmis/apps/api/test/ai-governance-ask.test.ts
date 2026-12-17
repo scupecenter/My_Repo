@@ -1,0 +1,83 @@
+import { describe, expect, it } from 'vitest';
+import { knowledgeRefusal, normalizeGovernance, registryRefusal, routingDecision, validateGovernance } from '../src/ai/ai-governance';
+import { costBudget, normalizePlatform, platformGate } from '../src/ai/ai-platform';
+import { estimateCallCost, hardCostRefusal } from '../src/ai/ai-platform-context';
+import { loadAiInterface } from '../src/ask/ai-interface';
+
+/**
+ * AI governance / Ask activation (9980): the hard durable cost cap, the enforced
+ * source allowlist and approved-model registry, the restricted sensitivity
+ * level, and ai.config.ask governing the /ask path through the one AiInterface.
+ * Pure/unit level; the /ai/ask door behaviour is proven in ai-ask.test.ts.
+ */
+describe('hard daily cost cap (durable ledger arithmetic)', () => {
+  it('refuses before the call when spend plus estimate passes the limit; 0 is unlimited', () => {
+    expect(hardCostRefusal(9, 0.5, 10)).toBeNull();
+    expect(hardCostRefusal(9.5, 0.5, 10)).toBeNull();
+    expect(hardCostRefusal(9.6, 0.5, 10)).toContain('hard cap');
+    expect(hardCostRefusal(999, 999, 0)).toBeNull();
+    expect(estimateCallCost(4000, 4000, 2)).toBe(4);
+  });
+
+  it('a configured cap binds even while the platform layer is off', () => {
+    const p = normalizePlatform({ enabled: false, limits: { max_cost_per_day: 10, alert_at_pct: 80, estimated_cost_per_1k_tokens: 2 } });
+    expect(costBudget(p, 10).state).toBe('soft_stop');
+    expect(platformGate(p, { capability: 'ask', spent_today: 10 }).allowed).toBe(false);
+    expect(platformGate(p, { capability: 'ask', spent_today: 5 }).allowed).toBe(true);
+    const uncapped = normalizePlatform({ enabled: false, limits: { max_cost_per_day: 0 } });
+    expect(platformGate(uncapped, { capability: 'ask', spent_today: 999 }).allowed).toBe(true);
+  });
+});
+
+describe('enforced registry, source allowlist and sensitivity', () => {
+  it('a blocked model and require_approved bind even with the registry switch off', () => {
+    const g = normalizeGovernance({ registry: { enabled: false, require_approved: true, approved_models: ['good-*'], blocked_models: ['bad-*'], entries: [] } });
+    expect(registryRefusal(g, 'good-1', 'external')).toBeNull();
+    expect(registryRefusal(g, 'bad-1', 'external')).toContain('blocked');
+    expect(registryRefusal(g, 'other', 'external')).toContain('not approved');
+    expect(registryRefusal(normalizeGovernance(undefined), 'anything', 'external')).toBeNull();
+  });
+
+  it('require_approved without any approved model is refused at save validation', () => {
+    const g = normalizeGovernance({ registry: { enabled: true, require_approved: true, approved_models: [], blocked_models: [], entries: [] } });
+    expect(validateGovernance(g).join(' ')).toContain('require_approved');
+  });
+
+  it('the source allowlist/blocklist binds even with the knowledge switch off', () => {
+    const g = normalizeGovernance({ knowledge: { enabled: false, allowed_source_kinds: ['company'], blocked_source_kinds: ['document'] } });
+    expect(knowledgeRefusal(g, ['company'])).toBeNull();
+    expect(knowledgeRefusal(g, ['task'])).toContain('allowlist');
+    const blocked = normalizeGovernance({ knowledge: { enabled: false, allowed_source_kinds: [], blocked_source_kinds: ['document'] } });
+    expect(knowledgeRefusal(blocked, ['document'])).toContain('blocked');
+    expect(knowledgeRefusal(normalizeGovernance(undefined), ['anything'])).toBeNull();
+  });
+
+  it('restricted work stays local whatever the routing switches say', () => {
+    const off = normalizeGovernance(undefined);
+    expect(routingDecision(off, { configured: 'external', legacyFallback: true, feature: 'ask', language: 'en', sensitivity: 'restricted' }).order).toEqual(['local']);
+    const on = normalizeGovernance({ routing: { enabled: true, strategy: 'external_first', fallback_chain: ['external'], max_attempts: 2, sensitive_local_only: false, rules: [] } });
+    expect(routingDecision(on, { configured: 'external', legacyFallback: false, feature: 'ask', language: 'en', sensitivity: 'restricted' }).order).toEqual(['local']);
+    // sensitive still follows the admin switch while routing is on
+    expect(routingDecision(on, { configured: 'external', legacyFallback: false, feature: 'ask', language: 'en', sensitivity: 'sensitive' }).order).toContain('external');
+  });
+});
+
+describe('ai.config.ask governs /ask through the one AiInterface', () => {
+  it('askSettings reads the live AI tuning and ask rides the ask feature with source kinds', async () => {
+    const calls: unknown[][] = [];
+    const fakeAi = {
+      askSettings: async () => ({ max_records: 7, max_answer_chars: 1234, allow_unanchored: false, scope_kinds: ['company'], temperature: 0.7, system_prompt_extra: 'Be brief.' }),
+      runFeature: async (...args: unknown[]) => { calls.push(args); return { id: 'c1', text: 'ok' }; },
+    };
+    const iface = await loadAiInterface({ get: () => fakeAi }, async () => ({ records: [], max_records: 7 }));
+    expect(iface).not.toBeNull();
+    await expect(iface!.askSettings()).resolves.toEqual({
+      max_records: 7, max_answer_chars: 1234, allow_unanchored: false,
+      scope_kinds: ['company'], temperature: 0.7, system_prompt_extra: 'Be brief.',
+    });
+    await iface!.runFeature('ask', 'prompt', [3], ['company', 'company', 'task']);
+    expect(calls[0]![0]).toBe('ask');
+    expect(calls[0]![3]).toEqual(['company', 'task']);
+    expect(calls[0]![4]).toEqual({ cited_values: [3] });
+  });
+});

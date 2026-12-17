@@ -23,7 +23,7 @@ import {
   buildCitation, normalizePlatform, platformGate, redactPii, sanitizeModelOutput, verifyNumericClaims,
   type AiPlatformSettings,
 } from "./ai-platform";
-import { aiCostMeter, aiPlatformCallerContext, estimateCallCost } from "./ai-platform-context";
+import { aiCostSpentToday, aiPlatformCallerContext, estimateCallCost, hardCostRefusal } from "./ai-platform-context";
 import { visualSettingsBody } from "./ai-visual";
 
 // One feature list for the whole AI system (union of the ask, memory/semantic and report carriers):
@@ -145,7 +145,7 @@ const configBody = z.object({
       sensitive_local_only: z.boolean(),
       rules: z.array(z.object({
         id: z.string().min(1).max(80), feature: z.string().min(1).max(60),
-        language: z.enum(["any", "ar", "en"]), sensitivity: z.enum(["any", "public", "internal", "sensitive"]),
+        language: z.enum(["any", "ar", "en"]), sensitivity: z.enum(["any", "public", "internal", "sensitive", "restricted"]),
         prefer: z.enum(["configured", "local", "external"]),
         fallback_chain: z.array(z.enum(["local", "external"])).max(2),
         max_cost_per_1k: z.number().min(0).max(1000), max_latency_ms: z.number().int().min(0).max(600000),
@@ -361,6 +361,39 @@ export class AiService {
     }
   }
 
+  /** Per-1k price for one provider/model: the registry entry when priced, else the platform estimate. */
+  private costPer1k(gov: AiGovernance, platform: AiPlatformSettings, kind: AiProviderKind, model: string): number {
+    const entry = gov.registry.entries.find((e) => e.provider === kind && e.model.toLowerCase() === model.toLowerCase());
+    return entry && (entry.input_cost_per_1k + entry.output_cost_per_1k) > 0
+      ? entry.input_cost_per_1k + entry.output_cost_per_1k : platform.limits.estimated_cost_per_1k_tokens;
+  }
+
+  /**
+   * The hard daily cost cap (9980), checked before a model call starts against the durable
+   * ai_calls cost ledger (never an in-process counter): spend + this call's estimate (request
+   * bytes + the response allowance) may not pass limits.max_cost_per_day. An external call with
+   * a cap set but no price configured is refused, because the cap could not be enforced.
+   * Returns the estimate, or 0 while no cap is configured.
+   */
+  private async hardCostGate(platform: AiPlatformSettings, gov: AiGovernance, kind: AiProviderKind, model: string,
+    requestBytes: number, responseAllowanceBytes: number): Promise<number> {
+    const limit = platform.limits.max_cost_per_day;
+    if (limit <= 0) return 0;
+    const per1k = this.costPer1k(gov, platform, kind, model);
+    if (kind === "external" && per1k <= 0)
+      throw new ProblemException(403, "action_forbidden", { detail: "AI daily cost hard cap is set but no cost price is configured for the external model (registry entry or estimated cost per 1k tokens); the call is refused because the cap cannot be enforced." });
+    const estimate = estimateCallCost(requestBytes, responseAllowanceBytes, per1k);
+    const { spent } = await aiCostSpentToday(this.db);
+    const refused = hardCostRefusal(spent, estimate, limit);
+    if (refused) throw new ProblemException(429, "rate_limited", { detail: refused });
+    return estimate;
+  }
+
+  /** Stamps the settled estimated cost on the call's audit row (the durable ledger, 9980). */
+  private async recordCallCost(callId: string, cost: number): Promise<void> {
+    if (cost > 0) await this.db.tx.$executeRaw(Prisma.sql`SELECT public.ai_call_cost_set(${callId}::uuid, ${cost}::numeric)`);
+  }
+
   /** The governance settings in force (9937), read on every call; all off by default. */
   async governanceSettings(): Promise<AiGovernance> {
     const cfg = await this.one<{ governance?: unknown }>(Prisma.sql`SELECT ai_cfg() AS r`);
@@ -419,7 +452,7 @@ export class AiService {
   async routingSimulate(raw: unknown) {
     const b = parse(z.object({
       feature: z.enum(FEATURES), language: z.enum(["ar", "en"]).optional(),
-      sensitivity: z.enum(["public", "internal", "sensitive"]).optional(), prompt: z.string().max(4000).optional(),
+      sensitivity: z.enum(["public", "internal", "sensitive", "restricted"]).optional(), prompt: z.string().max(4000).optional(),
     }).strict(), raw);
     await this.access.requireAdmin("ai", "edit");
     const { cfg } = await this.connection();
@@ -579,6 +612,9 @@ export class AiService {
     const clean = redactText(text, cfg.redact ?? []);
     const primary = cfg.provider;
     const order: AiProviderKind[] = cfg.fallback ? [primary, primary === "local" ? "external" : "local"] : [primary];
+    const platform = await this.platformSettings();
+    const gov = normalizeGovernance((cfg as { governance?: unknown }).governance);
+    await this.hardCostGate(platform, gov, primary, cfg.providers[primary].embeddings_model || "", Buffer.byteLength(clean), 0);
     const callId = await this.one<string>(Prisma.sql`SELECT ai_call_begin('semantic_index'::text, ${primary}::text, ${cfg.providers[primary].embeddings_model || ""}::text, ${Buffer.byteLength(clean)}::int, ${clean}::text) AS r`);
     let lastCode = "error";
     for (const kind of order) {
@@ -589,6 +625,7 @@ export class AiService {
       try {
         const reply = await callEmbeddings(kind, p, model, keys[kind], clean);
         await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_finish(${callId}::uuid, ${kind}::text, ${model}::text, 'ok'::text, ${reply.responseBytes}::int, ${null}::text, ${null}::text)`);
+        await this.recordCallCost(callId, estimateCallCost(Buffer.byteLength(clean), reply.responseBytes, this.costPer1k(gov, platform, kind, model)));
         return reply.vector;
       } catch (e) {
         lastCode = e instanceof Error ? e.message.slice(0, 60) : "error";
@@ -621,11 +658,12 @@ export class AiService {
     const platform = await this.platformSettings();
     const sensitivity0: AiSensitivity = opts.sensitivity ?? "internal";
     const caller = platform.enabled ? await aiPlatformCallerContext(this.db) : {};
+    const spentToday = platform.limits.max_cost_per_day > 0 ? (await aiCostSpentToday(this.db)).spent : 0;
     const gate = platformGate(platform, {
-      ...caller, spent_today: aiCostMeter.spentToday(),
+      ...caller, spent_today: spentToday,
       capability: feature, tool: "ai.feature.run", text: prompt,
       provider_kind: opts.forceProvider ?? cfg.provider,
-      classification: sensitivity0 === "sensitive" ? "sensitive" : undefined,
+      classification: sensitivity0 === "restricted" ? "restricted" : sensitivity0 === "sensitive" ? "sensitive" : undefined,
     });
     if (!gate.allowed) throw new ProblemException(403, "action_forbidden", { detail: gate.reason ?? "AI platform gate refused the call." });
     const knowledge = knowledgeRefusal(gov, sourceKinds);
@@ -654,6 +692,8 @@ export class AiService {
     const imageBytes = images.reduce((n, im) => n + im.data_base64.length, 0);
     const beginKind = order.find((k) => k !== "external" || cfg.external_allowed) ?? order[0]!;
     const beginModel = opts.forceProvider === beginKind && opts.forceModel ? opts.forceModel : opts.model && (beginKind === cfg.provider || opts.allowExternal === false) ? opts.model : providerModel(cfg.providers[beginKind]);
+    const responseAllowance = feature === "ask" ? Number((cfg as { ask?: { max_answer_chars?: number } }).ask?.max_answer_chars ?? 8000) : 32000;
+    await this.hardCostGate(platform, gov, beginKind, beginModel, Buffer.byteLength(clean) + imageBytes, responseAllowance);
     const callId = await this.one<string>(Prisma.sql`SELECT ai_call_begin(${feature}::text, ${beginKind}::text, ${beginModel}::text, ${(Buffer.byteLength(clean) + imageBytes)}::int, ${clean}::text) AS r`);
     const trace = traceFor(gov, clean, callId);
     // Every call is stamped with model (ai_calls.model) + prompt/agent version while versioning is
@@ -691,14 +731,13 @@ export class AiService {
             buildCitation({ metric: "ai.record_count", value, record_count: value, drilldown: "/ai/records/aggregate" })));
           if (!check.ok) {
             await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_finish(${callId}::uuid, ${kind}::text, ${model}::text, 'error'::text, ${reply.responseBytes}::int, ${"uncited_number"}::text, ${null}::text)`);
+            await this.recordCallCost(callId, estimateCallCost(Buffer.byteLength(clean) + imageBytes, reply.responseBytes, this.costPer1k(gov, platform, kind, model)));
             throw new ProblemException(422, "validation_failed", { detail: `Answer blocked: number(s) ${check.uncited.join(", ")} have no citation.` });
           }
         }
         await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_finish(${callId}::uuid, ${kind}::text, ${model}::text, 'ok'::text, ${reply.responseBytes}::int, ${null}::text, ${answerText}::text)`);
-        const entry = gov.registry.entries.find((e) => e.provider === kind && e.model === model);
-        const per1k = entry && (entry.input_cost_per_1k + entry.output_cost_per_1k) > 0
-          ? entry.input_cost_per_1k + entry.output_cost_per_1k : platform.limits.estimated_cost_per_1k_tokens;
-        aiCostMeter.record(estimateCallCost(Buffer.byteLength(clean) + imageBytes, reply.responseBytes, per1k));
+        const per1k = this.costPer1k(gov, platform, kind, model);
+        await this.recordCallCost(callId, estimateCallCost((Buffer.byteLength(clean) + imageBytes) * attempted, reply.responseBytes, per1k));
         return {
           id: callId, text: answerText, trace,
           routing: { order, reason: decision.reason, rule_id: decision.rule_id, provider_used: kind },
@@ -711,6 +750,7 @@ export class AiService {
       }
     }
     await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_finish(${callId}::uuid, ${null}::text, ${null}::text, 'error'::text, ${0}::int, ${lastCode}::text, ${null}::text)`);
+    await this.recordCallCost(callId, estimateCallCost((Buffer.byteLength(clean) + imageBytes) * Math.max(1, attempted), 0, this.costPer1k(gov, platform, beginKind, beginModel)));
     throw new ProblemException(502, 'internal_error', { detail: `The model could not be reached (${lastCode}).` });
   }
 }

@@ -214,7 +214,7 @@ export class AskService extends DoorService {
       const cap = Math.min(50, Math.max(1, capOverride ?? 20));
       const terms = [...(anchors ?? []).map((a) => a.id), question].join(' ').trim().slice(0, 100);
       if (terms.length < 2) return { records: [], max_records: cap };
-      const r = await this.search.search(auth, { q: terms, limit: '10' } as Query);
+      const r = await this.search.search(auth, { q: terms, limit: String(cap) } as Query);
       const wanted = new Set((anchors ?? []).map((a) => a.id));
       const records = r.groups.flatMap((g) =>
         g.items
@@ -738,7 +738,12 @@ export class AskService extends DoorService {
       throw new ProblemException(422, 'validation_failed', { detail: 'Ask is set to anchored questions only.' });
     }
     const anchors = cfg.scope_kinds.length ? (input.records ?? []).filter((r) => cfg.scope_kinds.includes(r.kind)) : input.records;
-    const read = await ai.readRecords(anchors, question, cfg.max_records > 0 ? cfg.max_records : undefined);
+    const rawRead = await ai.readRecords(anchors, question, cfg.max_records > 0 ? cfg.max_records : undefined);
+    // The ai.config.ask scope_kinds allowlist binds what was actually read, not only the anchors:
+    // a kind outside the list never reaches the prompt and can never be cited.
+    const read = cfg.scope_kinds.length
+      ? { ...rawRead, records: rawRead.records.filter((r) => cfg.scope_kinds.includes(r.kind)) }
+      : rawRead;
     const sources = sourcesOf(read.records);
     if (read.records.length === 0) {
       const text = lang === 'ar'
@@ -773,7 +778,7 @@ export class AskService extends DoorService {
     const citedValues = [read.records.length, ...read.records.flatMap((r) => r.fields
       .map((fld) => (typeof fld.value === 'number' ? fld.value : Number(fld.value)))
       .filter((n) => Number.isFinite(n)))];
-    const reply = await ai.runFeature('ask', lines.join('\n'), citedValues);
+    const reply = await ai.runFeature('ask', lines.join('\n'), citedValues, read.records.map((r) => r.kind));
     // Server citation verification is unconditional (8308): a citation naming a record that was
     // not read is stripped whatever require_citations says, and only cited records are returned
     // as sources/citations. require_citations only decides whether the prompt demands citations.
