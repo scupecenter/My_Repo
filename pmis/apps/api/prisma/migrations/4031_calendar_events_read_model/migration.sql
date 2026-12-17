@@ -97,7 +97,7 @@ BEGIN
     FROM public.rsn_visible_absences() ab WHERE ab.from_date <= p_to AND ab.to_date >= p_from;
   END IF;
 END $$;
-COMMENT ON FUNCTION calendar_events(date, date, uuid) IS 'U-25 (4031): one shape for the dated lines of vehicles and people over a period. SECURITY INVOKER: the caller sees only what their own row security shows. Step 1 reads register_records and vehicle_reservations only.';
+COMMENT ON FUNCTION calendar_events(date, date, uuid) IS 'U-25 (4031): one shape for the dated lines of vehicles and people over a period. SECURITY INVOKER: the caller sees only what their own row security shows. Steps 1, 3a and 3b: register_records, vehicle_reservations, holidays, absences (only through rsn_visible_absences()), daily plan, SLA and PM due dates.';
 
 DO $$
 BEGIN
