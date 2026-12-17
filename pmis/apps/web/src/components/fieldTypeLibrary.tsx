@@ -23,6 +23,44 @@ function UserField({ id, value, onChange, disabled }: { id: string; value: Perso
 
 
 const FIELD_INPUTS: Record<string, (p: InputProps) => ReactElement> = {
+  long_text: (p: InputProps) => {
+    const { value, onChange, common } = p;
+    return <textarea className="input min-h-20" rows={3} value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} {...common} />;
+  },
+  email: (p: InputProps) => {
+    const { value, onChange, common } = p;
+    return <input type="email" dir="ltr" className="input" value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} {...common} />;
+  },
+  phone: (p: InputProps) => {
+    const { value, onChange, common } = p;
+    return <input type="tel" dir="ltr" className="input" value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} {...common} />;
+  },
+  link: (p: InputProps) => {
+    const { value, onChange, common } = p;
+    return <input type="url" dir="ltr" className="input" placeholder="https://" value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} {...common} />;
+  },
+  datetime: (p: InputProps) => {
+    const { value, onChange, common } = p;
+    return <input type="datetime-local" className="input mono" value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} {...common} />;
+  },
+  currency: (p: InputProps) => {
+    const { value, onChange, common } = p;
+    return <input type="number" step="0.01" className="input mono" value={(value as number | string) ?? ''} onChange={(e) => onChange(e.target.value === '' ? '' : Number(e.target.value))} {...common} />;
+  },
+  percentage: (p: InputProps) => {
+    const { value, onChange, common } = p;
+    return <input type="number" min={0} max={100} className="input mono" value={(value as number | string) ?? ''} onChange={(e) => onChange(e.target.value === '' ? '' : Number(e.target.value))} {...common} />;
+  },
+  computed: (p: InputProps) => {
+    const { value, id, common } = p;
+    // filled by the server, never typed
+    return <input className="input mono" readOnly disabled value={(value as string | number) ?? ''} data-testid={id} aria-describedby={common['aria-describedby'] as string | undefined} />;
+  },
+  auto_number: (p: InputProps) => {
+    const { value, id, common } = p;
+    // filled by the server, never typed
+    return <input className="input mono" readOnly disabled value={(value as string | number) ?? ''} data-testid={id} aria-describedby={common['aria-describedby'] as string | undefined} />;
+  },
   date: (p: InputProps) => {
     const { value, onChange, common } = p;
     return <DateInput className="input mono" min={DATE_MIN} max={DATE_MAX} value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} {...common} />;
