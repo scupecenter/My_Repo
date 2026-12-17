@@ -9,7 +9,7 @@ export function ChangedBadge({ testid = 'changed-badge' }: { testid?: string }) 
 }
 
 /** Per-row reset: "Reset to default", with the default value as small text beside it. */
-export function ResetToDefault({ onReset, defaultLabel, testid = 'reset-default' }: { onReset: () => void; defaultLabel?: string; testid?: string }) {
+function ResetToDefault({ onReset, defaultLabel, testid = 'reset-default' }: { onReset: () => void; defaultLabel?: string; testid?: string }) {
   const { t } = useTranslation();
   return (
     <span className="inline-flex items-center gap-2">
