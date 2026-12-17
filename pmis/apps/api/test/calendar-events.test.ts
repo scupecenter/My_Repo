@@ -39,6 +39,6 @@ describe('calendar_events', () => {
 
   it('is a read function that runs as the caller (no definer), owned by the definer role, executable by the application role', async () => {
     const rows = await q<{ secdef: boolean; owner: string }>(db, `SELECT p.prosecdef AS secdef, pg_get_userbyid(p.proowner) AS owner FROM pg_proc p WHERE p.proname = 'calendar_events'`);
-    expect(rows).toEqual([{ secdef: false, owner: 'pmis_definer' }]);
+    expect(rows).toEqual([{ secdef: false, owner: 'sham_definer' }]);
   });
 });
