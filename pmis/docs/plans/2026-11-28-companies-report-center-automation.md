@@ -1,6 +1,35 @@
 # Companies, Report Center and automation: plan and status (2026-11-28)
 
-Status of what was agreed and what is built. Update this file as each draft merges. PR numbers are drafts unless marked merged.
+Status (checked against main 2026-12-09): 26 of 51 points executed, 25 open.
+
+## Open points (checked 2026-12-09 against main 554222c87aaa)
+
+- K2b (suspend/blacklist reason, date and approver fields, duplicate check, order value field, status history line)
+- Report Center 3 send-by-email-once
+- Report Center 5 per-role formats and delivery-log retention
+- automation 2 warning when picking a suspended or blacklisted company
+- 5 weekly incomplete-data reminders
+- 9 closing fills linked handover and invoice fields
+- 10 idle-record rule on by default
+- L2 suggested links
+- L4 rollups on site and company pages
+- L8 read-only relationship view
+- L9 consistency alerts
+- L10 recipients and owners filled from links
+- E2 setting-change preview
+- E3 whole-settings export and import
+- E4 rule log and dry run
+- E5 as-of stamp per report run
+- E6 merge of duplicate companies
+- sites and records
+- E7 link-aware search
+- E8 saved-view alerts
+- E10 approver stand-in suggestion
+- gap items: search coverage for the named areas
+- Arabic wording pass
+- security tests for the public intake form
+- order value field
+- Report Center load test
 
 ## 1. Companies (contractors, executing companies, vendors)
 
@@ -20,7 +49,7 @@ One page, one full record per company, ranked automatically with manual input al
 
 ## 2. Report Center
 
-Goal: management picks a report for any team or work area, chooses fields and filters, runs it, and gets it as an on-screen view, a download (Excel, CSV, PDF), a print, or an email. Everything reads live records. Sufficient for the project size, nothing extra.
+Goal: management picks a report for any team or work area, chooses fields and filters, runs it, and gets it as an on-screen view, a download (spreadsheet, CSV, PDF), a print, or an email. Everything reads live records. Sufficient for the project size, nothing extra.
 
 Built or planned, in order:
 1. Shared A4 print layout (title, filters, who printed and when, page numbers): #618.
@@ -84,3 +113,19 @@ Documentation of this batch (this file), search coverage for risks, issues, invo
 
 ## 5. Rules in force
 Additive migrations only. Hide, never delete. No permission widening. Share links call the sharing lock and exports honour the export lock. Every PR lists covered and excluded places, connections checked and overlaps with earlier work. Arabic strings in clear standard Arabic.
+
+## Done (verified 2026-12-09)
+
+- K1 Companies page with tabs (Companies.tsx, PR #615 merged)
+- K2 part 1 record page (CompanyPage.tsx, #621 merged)
+- K3 contacts and documents with expiry (0745, company-records services, #620 merged)
+- K4 onboarding checklist and templates (0746, CompaniesOnboarding.tsx)
+- K5 score engine with factor settings and bounded manual adjustment (0878, company-score.engine.ts, CompanyScoreSettings.tsx)
+- K6 ranking cards, per-trade and per-company reports, dashboard scorecard (CompanyScoreRanking.tsx, ContractorsReports.tsx, dashboardScorecard.tsx)
+- K7 monthly frozen history (1181_company_score_history, company-score.history.ts)
+- K8 factors computed from records (company-score.engine.ts)
+- Report Center 1 shared print layout (#618 merged), 2 report library on the builder (#574 merged, ReportBuilder.tsx), 4 schedule, email and delivery with server-side document rendering (#568 merged, 0251, 0659, export-schedules.service.ts)
+- automation 1 document-expiry alerts (0745 + alert rules), 3 shortage to draft purchase request (shortageDraft), 4 order status updates linked tasks (0770), 6 public intake triaged by assignment rules (intake settings), 7 scheduled reports by email (0659), 8 monthly score freeze (1181)
+- links L1 derived-field fill (derive settings), L3 link health on the alerts strip (dashboard-alerts-strip.service.ts), L5 cross-module triggers (0770, 1626), L6 one-click prefilled create (PR #664 merged), L7 early conflict warning (1626_save_warnings)
+- additions E1 settings search (SettingsSearch.tsx), E9 project start checklist (startChecklist in api/settings.ts)
+- gap items: batch documentation (this file) and the what's-new entry (content/whatsNew.ts)
