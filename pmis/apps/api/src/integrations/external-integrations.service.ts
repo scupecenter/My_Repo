@@ -14,7 +14,7 @@ import { applyContext, jobContext } from '../common/context';
 import { checkWebhookUrl } from './outbound.service';
 
 type Json = Record<string, unknown>;
-const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams'] as const;
+const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams', 'sharepoint', 'onedrive'] as const;
 export type ExtKind = (typeof EXT_KINDS)[number];
 
 const reason = z.string().trim().min(3).max(1000);
@@ -34,6 +34,22 @@ const configSchema = z.object({
   team_name: z.string().trim().min(1).max(200).optional(),
   notify_on: z.array(z.enum(['task_created', 'task_completed', 'task_overdue', 'record_submitted', 'record_approved', 'sla_breach', 'release_published'])).max(20).optional(),
   message_format: z.enum(['card', 'text']).optional(),
+  // Microsoft 365 files (migration 12317): SharePoint / OneDrive through Microsoft Graph.
+  tenant_id: z.string().trim().min(1).max(200).optional(),
+  client_id: z.string().trim().min(1).max(200).optional(),
+  auth_mode: z.enum(['client_credentials', 'delegated_refresh']).optional(),
+  cloud: z.enum(['global', 'gcc', 'gcc_high', 'dod', 'china']).optional(),
+  site_hostname: z.string().trim().regex(/^[A-Za-z0-9.-]+$/).max(253).optional(),
+  site_path: z.string().trim().regex(/^\/[A-Za-z0-9/_-]*$/).max(500).optional(),
+  drive_id: z.string().trim().min(1).max(512).optional(),
+  user_principal_name: z.string().trim().email().max(320).optional(),
+  root_folder: z.string().trim().max(500).optional(),
+  decision_folder: z.string().trim().max(200).optional(),
+  auto_link_decisions: z.boolean().optional(),
+  sharing_scope: z.enum(['anonymous', 'organization', 'users']).optional(),
+  sharing_type: z.enum(['view', 'edit', 'embed']).optional(),
+  max_upload_mb: z.number().int().min(1).max(100).optional(),
+  file_events: z.array(z.enum(['decision_created', 'document_linked', 'file_uploaded', 'file_shared', 'file_copied'])).max(10).optional(),
 }).strict();
 const settingBody = z.object({
   enabled: z.boolean(),
@@ -201,6 +217,16 @@ export class ExternalIntegrationsService {
     return { enabled: r.enabled === true, config: (r.config as Json) ?? {}, secret };
   }
 
+  /** Framework access for sibling connectors (Microsoft 365 files, migration 12317): the stored
+   *  setting with its decrypted secret, and the audited database door. Same checks as internal use. */
+  integrationSetting(kind: ExtKind): Promise<{ enabled: boolean; config: Json; secret: string | null }> {
+    return this.setting(kind);
+  }
+
+  integrationDoor(sql: Prisma.Sql): Promise<Json> {
+    return this.door(sql);
+  }
+
   // ---- Settings (System Admin) ----
   async listSettings(): Promise<Json> {
     return this.door(Prisma.sql`SELECT ext_settings_json() AS r`);
@@ -214,6 +240,20 @@ export class ExternalIntegrationsService {
     }
     if (b.enabled && kind === 'jira' && !b.config.project_key) {
       throw problems.validation([{ path: '/config/project_key', code: 'invalid', message: 'A project key is required to enable this integration.' }]);
+    }
+    if (b.enabled && (kind === 'sharepoint' || kind === 'onedrive')) {
+      // Activation only: every value the Graph connector needs is entered here by the admin.
+      const missing: { path: string; code: string; message: string }[] = [];
+      if (!b.config.tenant_id) missing.push({ path: '/config/tenant_id', code: 'invalid', message: 'A tenant ID is required to enable this integration.' });
+      if (!b.config.client_id) missing.push({ path: '/config/client_id', code: 'invalid', message: 'A client ID is required to enable this integration.' });
+      if (kind === 'sharepoint' && !b.config.drive_id && !(b.config.site_hostname && b.config.site_path)) {
+        missing.push({ path: '/config/site_hostname', code: 'invalid', message: 'A site hostname and site path (or a drive ID) are required to enable SharePoint.' });
+      }
+      if (kind === 'onedrive' && !b.config.drive_id && !b.config.user_principal_name
+        && b.config.auth_mode !== 'delegated_refresh') {
+        missing.push({ path: '/config/user_principal_name', code: 'invalid', message: 'A drive owner (or a drive ID) is required to enable OneDrive.' });
+      }
+      if (missing.length > 0) throw problems.validation(missing);
     }
     if (b.enabled && kind === 'teams' && !b.config.channel) {
       throw problems.validation([{ path: '/config/channel', code: 'invalid', message: 'A channel is required to enable this integration.' }]);
