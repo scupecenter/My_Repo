@@ -2,7 +2,7 @@
 
 Status: spec for the draft PR chain below. Scope: the four-item Report Center, the server PDF engine option B, the company ranking as the first ready report, and the later sections of this file (drill-down, formats, alert me, calculated columns and colours, saved designs, data sources). Not built: drag-and-drop placement of columns on a canvas, joins between two sources, public share links, external BI, AI.
 
-Status on main (re-landed 2026-12-03): this is the spec only. None of the Report Center code is on main (no `reports` API module, no Report Center page, no report migrations). The draft PRs of the chain were closed without merging, so treat the sections that say "built" as the intended design, not as shipped behaviour. The report builder of #574 is the only report feature on main.
+Status on main (re-landed 2026-12-03 as spec only; restacked 2026-12-16): the draft PRs of the chain were closed without merging, and Report Center code has since landed on main through later carriers (the `reports` API module exists). This file is kept as the historical design spec: treat the sections that say "built" as intended design and verify any behaviour against current main, not against this spec.
 
 ## Goal
 Management asks for a report on contractors, sites, procurement, warehouse, issues or equipment. The user picks a ready report, picks region, company and period, and gets it on screen or as a file or by mail, with one click. Everything is read from the live records, nothing is typed in.
