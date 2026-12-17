@@ -639,6 +639,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | security_alerts | KEEP | Security alerts. |
 | security_alert_state | KEEP | Alert state. |
 | job_runs | KEEP | Job runs (append-only). |
+| relation_shift_proposals | KEEP | Proposed date shifts between related records (migration 4209): a journal written only by the relation_shift_* definer functions. The reset plan lists it with the logs (LOG), so a reset leaves it as it is. |
 | deployments | KEEP | Deployment log. |
 | mail_outbox | KEEP | Outgoing mail log with its own retention purge; see Open. |
 | outbound_channels | KEEP | Settings of the messenger channels (WhatsApp, SMS, Telegram, mock): on or off, sender, templates, retry, and the encrypted key. Configuration, like `outbound_destinations`. |
@@ -868,6 +869,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | mi_apply_jobs | Master import apply jobs. |
 | hrf_stage_marks | Staging marks of a Master load (transient). |
 | hgd_marks | Transaction markers (transient). |
+| record_relations | Typed relations between register records (4207); a relation goes with its from record. |
 | notifications | Inbox. |
 | watches | Follows. |
 | progress_snapshots | Project Status snapshots. |

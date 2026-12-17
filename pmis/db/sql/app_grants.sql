@@ -305,3 +305,7 @@ REVOKE ALL ON installation, installer_runs, installation_licenses, installation_
 REVOKE ALL ON vendor_support_contracts, diagnostics_packages, offline_packages FROM sham_app, pmis_app;  -- 9966/9967: vendor support, diagnostics and signed offline packages only through the sales_entitlements_* definer doors
 REVOKE ALL ON protection_events FROM sham_app, pmis_app;  -- 9968: the protection rejection/tamper log only through protection_record_event / protection_status_json
 REVOKE ALL ON rollout_plans, rollout_plan_lines, rollout_plan_events, rollout_setting_overrides FROM sham_app, pmis_app; -- 9799: ISDP-01 rollout plan only through the rollout_* definer doors (owner pmis_definer)
+DO $$ BEGIN  -- 4207 / 4209 (relations stack): the relation tables only through the record_relation_* and relation_shift_* definer functions; guarded so main without the stack still loads
+  IF to_regclass('public.record_relations') IS NOT NULL THEN REVOKE ALL ON public.record_relations FROM sham_app, pmis_app; END IF;
+  IF to_regclass('public.relation_shift_proposals') IS NOT NULL THEN REVOKE ALL ON public.relation_shift_proposals FROM sham_app, pmis_app; END IF;
+END $$;
