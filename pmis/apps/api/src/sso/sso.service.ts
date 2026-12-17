@@ -6,13 +6,12 @@ import type { AuthContext } from '../auth/auth.types';
 import { RateLimiter } from '../auth/rate-limiter';
 import { StepUpService } from '../auth/step-up.service';
 import { SessionService, sha256Hex } from '../auth/session.service';
-import { decryptSecret, encryptSecret, parseEncKey } from '../auth/totp';
+import { decryptSecret, encryptSecret, parseEncKey } from '../common/totp';
 import { parseIfMatch } from '../common/etag';
 import { ProblemException, problems } from '../common/problem';
 import { parse } from '../common/zod';
-import { mapDbError } from '../common/db-errors';
 import { APP_CONFIG, AppConfig } from '../config/config';
-import { DbService } from '../db/db.service';
+import { DbDoorService } from '../platform/db-door';
 import { applyContext, jobContext, UA_MAX } from '../common/context';
 import { checkDiscovery, fetchDiscovery, newNonce, newPkce, newState, verifyIdToken } from './oidc';
 import type { OidcDiscovery } from './oidc';
@@ -188,7 +187,7 @@ const SSO_ERRORS = ['invalid_state', 'access_denied', 'provider_error', 'token_f
 @Injectable()
 export class SsoService {
   constructor(
-    private readonly db: DbService,
+    private readonly doorSvc: DbDoorService,
     private readonly access: AccessService,
     private readonly stepUp: StepUpService,
     private readonly limiter: RateLimiter,
@@ -216,21 +215,12 @@ export class SsoService {
    * job name is the proof). Mirrors the ext doors of migration 4296.
    */
   private async doorJob(sql: Prisma.Sql, job: string): Promise<Json> {
-    if (this.db.inRequestTx) {
+    if (this.doorSvc.underlyingDb().inRequestTx) {
       throw new ProblemException(500, 'internal_error', { detail: 'A public SSO door was called inside a request transaction.' });
     }
-    try {
-      return await this.db.client.$transaction(async (tx) => {
-        await applyContext(tx, jobContext(job));
-        const rows = await tx.$queryRaw<{ r: Json | null }[]>(sql);
-        return rows[0]?.r ?? {};
-      });
-    } catch (e) {
-      if (e instanceof ProblemException) throw e;
-      const p = mapDbError(e);
-      if (!p) throw e;
-      throw p;
-    }
+    return (await this.doorSvc.doorRInOwnTransaction<Json>(
+      (tx) => applyContext(tx, jobContext(job)), sql,
+    )) ?? {};
   }
 
   /** The stored configuration with its encrypted secrets (server only): a signed job, or a System Admin in person. */
@@ -239,7 +229,7 @@ export class SsoService {
   }
 
   private async settingsForActor(): Promise<SsoStored> {
-    const rows = await this.db.tx.$queryRaw<{ r: Json }[]>(Prisma.sql`SELECT sso_settings_for() AS r`);
+    const rows = await this.doorSvc.doorRows<{ r: Json }>(Prisma.sql`SELECT sso_settings_for() AS r`);
     return (rows[0]?.r ?? {}) as SsoStored;
   }
 
@@ -266,7 +256,7 @@ export class SsoService {
   // ---- Settings (System Admin) ----
   /** GET /settings/sso: every signed-in user reads it; can_edit says who may change it. */
   async get(): Promise<SsoSettingsDto> {
-    const rows = await this.db.tx.$queryRaw<{ r: Json }[]>(Prisma.sql`SELECT sso_settings_state() AS r`);
+    const rows = await this.doorSvc.doorRows<{ r: Json }>(Prisma.sql`SELECT sso_settings_state() AS r`);
     const state = rows[0]?.r ?? {};
     // Expiry warning surface (batch D): the SAML certificate expiry date, never the certificate.
     let samlCertExpiresAt: string | null = null;
@@ -327,7 +317,7 @@ export class SsoService {
     if (clear_saml_cert !== undefined) body.clear_saml_cert = clear_saml_cert;
     if (ldap_bind_password !== undefined) body.ldap_bind_password_enc = encryptSecret(this.encKey(), 'sso:ldap', Buffer.from(ldap_bind_password, 'utf8'));
     if (clear_ldap_bind_password !== undefined) body.clear_ldap_bind_password = clear_ldap_bind_password;
-    const rows = await this.db.tx.$queryRaw<{ r: Json }[]>(Prisma.sql`SELECT admin_set_sso_settings(${JSON.stringify(body)}::jsonb, ${reason}::text, ${etag}::int) AS r`);
+    const rows = await this.doorSvc.doorRows<{ r: Json }>(Prisma.sql`SELECT admin_set_sso_settings(${JSON.stringify(body)}::jsonb, ${reason}::text, ${etag}::int) AS r`);
     return { ...(rows[0]?.r ?? {}), redirect_uris: this.redirectUris() };
   }
 
@@ -358,7 +348,7 @@ export class SsoService {
     const r = await this.testConnectionInner(b.provider);
     const out: Json = { ...r, checked_at: new Date().toISOString() };
     try {
-      await this.db.tx.$queryRaw(Prisma.sql`SELECT sso_test_audit(${b.provider}::text, ${r.ok === true}::boolean, ${String(r.detail ?? '')}::text) AS r`);
+      await this.doorSvc.doorRows(Prisma.sql`SELECT sso_test_audit(${b.provider}::text, ${r.ok === true}::boolean, ${String(r.detail ?? '')}::text) AS r`);
     } catch { /* the recorded result never blocks the answer */ }
     return out;
   }
@@ -454,7 +444,7 @@ export class SsoService {
     // SCIM test/verify (the #3895 door, inside the one SSO test): configuration, the stored token
     // itself (decrypted server-side, compared in constant time, never returned) and the real SCIM
     // list doors under the signed scim_inbound job context. Nothing is written.
-    const rows = await this.db.tx.$queryRaw<{ r: Json }[]>(Prisma.sql`SELECT ext_setting_for(${'scim'}::text) AS r`);
+    const rows = await this.doorSvc.doorRows<{ r: Json }>(Prisma.sql`SELECT ext_setting_for(${'scim'}::text) AS r`);
     const ext = rows[0]?.r ?? {};
     const enabled = ext.enabled === true;
     const secretEnc = typeof ext.secret_enc === 'string' && ext.secret_enc ? ext.secret_enc : null;
@@ -632,17 +622,13 @@ export class SsoService {
       sessionId: null, authMethod: 'oidc' as const, via: 'manual' as const,
     };
     try {
-      const created = await this.db.client.$transaction(async (tx) => {
-        await applyContext(tx, { ...ctx, userId });
-        await tx.$executeRaw`SELECT auth_sso_result(${userId}::uuid, ${'oidc'}::text, ${verified.sub}::text)`;
-        return this.db.runIn(tx, async () => {
-          const blocked = await tx.$queryRaw<{ b: boolean }[]>`SELECT signin_block_refused() AS b`;
-          if (blocked[0]?.b === true) {
-            throw problems.forbidden('sign_in_paused', 'Sign-ins are paused for maintenance. A System Admin can still sign in.');
-          }
-          return this.sessions.createSso(userId, ip, userAgent);
-        });
-      });
+      const created = await this.doorSvc.proofCheckedSessionInOwnTransaction(
+        (tx) => applyContext(tx, { ...ctx, userId }),
+        Prisma.sql`SELECT auth_sso_result(${userId}::uuid, ${'oidc'}::text, ${verified.sub}::text)`,
+        null,
+        () => this.sessions.createSso(userId, ip, userAgent),
+        () => problems.forbidden('sign_in_paused', 'Sign-ins are paused for maintenance. A System Admin can still sign in.'),
+      );
       return { token: created.token, redirect: redirectAfter };
     } catch (e) {
       if (e instanceof ProblemException && e.code === 'sign_in_paused') return fail('sign_in_paused');
@@ -779,19 +765,13 @@ export class SsoService {
         sessionId: null, authMethod: 'oidc' as const, via: 'manual' as const,
       };
       try {
-        const created = await this.db.client.$transaction(async (tx) => {
-          await applyContext(tx, { ...ctx, userId });
-          await tx.$executeRaw`SELECT auth_sso_result(${userId}::uuid, ${'ldap'}::text, ${externalId}::text)`;
-          return this.db.runIn(tx, async () => {
-            const blocked = await tx.$queryRaw<{ b: boolean }[]>`SELECT signin_block_refused() AS b`;
-            if (blocked[0]?.b === true) {
-              throw problems.forbidden('sign_in_paused', 'Sign-ins are paused for maintenance. A System Admin can still sign in.');
-            }
-            const session = await this.sessions.createSso(userId, ip, userAgent);
-            await tx.$executeRaw`SELECT sso_signin_audit(${userId}::uuid, ${'ldap'}::text, ${externalId}::text, ${'success'}::text, ${''}::text)`;
-            return session;
-          });
-        });
+        const created = await this.doorSvc.proofCheckedSessionInOwnTransaction(
+          (tx) => applyContext(tx, { ...ctx, userId }),
+          Prisma.sql`SELECT auth_sso_result(${userId}::uuid, ${'ldap'}::text, ${externalId}::text)`,
+          Prisma.sql`SELECT sso_signin_audit(${userId}::uuid, ${'ldap'}::text, ${externalId}::text, ${'success'}::text, ${''}::text)`,
+          () => this.sessions.createSso(userId, ip, userAgent),
+          () => problems.forbidden('sign_in_paused', 'Sign-ins are paused for maintenance. A System Admin can still sign in.'),
+        );
         return {
           token: created.token,
           body: {
@@ -979,19 +959,13 @@ export class SsoService {
       sessionId: null, authMethod: 'oidc' as const, via: 'manual' as const,
     };
     try {
-      const created = await this.db.client.$transaction(async (tx) => {
-        await applyContext(tx, { ...ctx, userId });
-        await tx.$executeRaw`SELECT auth_sso_result(${userId}::uuid, ${'saml'}::text, ${assertion.nameId}::text)`;
-        return this.db.runIn(tx, async () => {
-          const blocked = await tx.$queryRaw<{ b: boolean }[]>`SELECT signin_block_refused() AS b`;
-          if (blocked[0]?.b === true) {
-            throw problems.forbidden('sign_in_paused', 'Sign-ins are paused for maintenance. A System Admin can still sign in.');
-          }
-          const session = await this.sessions.createSso(userId, ip, userAgent);
-          await tx.$executeRaw`SELECT sso_signin_audit(${userId}::uuid, ${'saml'}::text, ${assertion.nameId}::text, ${'success'}::text, ${''}::text)`;
-          return session;
-        });
-      });
+      const created = await this.doorSvc.proofCheckedSessionInOwnTransaction(
+        (tx) => applyContext(tx, { ...ctx, userId }),
+        Prisma.sql`SELECT auth_sso_result(${userId}::uuid, ${'saml'}::text, ${assertion.nameId}::text)`,
+        Prisma.sql`SELECT sso_signin_audit(${userId}::uuid, ${'saml'}::text, ${assertion.nameId}::text, ${'success'}::text, ${''}::text)`,
+        () => this.sessions.createSso(userId, ip, userAgent),
+        () => problems.forbidden('sign_in_paused', 'Sign-ins are paused for maintenance. A System Admin can still sign in.'),
+      );
       return { token: created.token, redirect: redirectAfter };
     } catch (e) {
       if (e instanceof ProblemException && e.code === 'sign_in_paused') {
@@ -1002,54 +976,6 @@ export class SsoService {
       return fail('token_failed');
     }
   }
-
-}
-
-/** True for loopback/private/link-local/reserved addresses (the metadata URL must never reach the inside network). */
-function isPrivateAddress(address: string): boolean {
-  const a = address.toLowerCase();
-  if (a === '::1' || a.startsWith('fe80:') || a.startsWith('fc') || a.startsWith('fd') || a === '::') return true;
-  const parts = a.replace(/^::ffff:/, '').split('.').map(Number);
-  if (parts.length !== 4 || parts.some((n) => Number.isNaN(n))) return true;
-  const [x, y] = parts as [number, number, number, number];
-  return x === 0 || x === 10 || x === 127 || (x === 169 && y === 254) || (x === 172 && y >= 16 && y <= 31)
-    || (x === 192 && y === 168) || (x === 100 && y >= 64 && y <= 127) || x >= 224;
-}
-
-/**
- * Fetches IdP metadata from the admin-configured URL: https only, the host must resolve only to public
- * addresses, no redirects, 10 seconds, 512 KB. (DNS is checked before the fetch; a rebinding race between the
- * check and the connect remains a known residual, so the URL stays an admin-only, step-up-guarded setting.)
- */
-export async function fetchIdpMetadata(url: string): Promise<string> {
-  let parsed: URL;
-  try { parsed = new URL(url); } catch {
-    throw new ProblemException(422, 'validation_failed', { detail: 'The IdP metadata URL is not a valid URL.' });
-  }
-  if (parsed.protocol !== 'https:' || parsed.username || parsed.password) {
-    throw new ProblemException(422, 'validation_failed', { detail: 'The IdP metadata URL must be an https URL without a user name or password.' });
-  }
-  const host = parsed.hostname.toLowerCase();
-  if (host === 'localhost' || host.endsWith('.local') || host.endsWith('.internal')) {
-    throw new ProblemException(422, 'validation_failed', { detail: 'The IdP metadata URL must be a public https address.' });
-  }
-  let addresses: Array<{ address: string }>;
-  try { addresses = await lookup(host, { all: true }); } catch {
-    throw new ProblemException(502, 'internal_error', { detail: 'The IdP metadata host cannot be resolved.' });
-  }
-  if (addresses.length === 0 || addresses.some((a) => isPrivateAddress(a.address))) {
-    throw new ProblemException(422, 'validation_failed', { detail: 'The IdP metadata URL resolves to a private address and is refused.' });
-  }
-  let res: Response;
-  try {
-    res = await fetch(parsed, { signal: AbortSignal.timeout(10_000), redirect: 'error', headers: { Accept: 'application/xml, text/xml' } });
-  } catch {
-    throw new ProblemException(502, 'internal_error', { detail: 'The IdP metadata URL cannot be reached.' });
-  }
-  if (!res.ok) throw new ProblemException(502, 'internal_error', { detail: `The IdP metadata URL answered ${res.status}.` });
-  const text = await res.text();
-  if (text.length > 512_000) throw new ProblemException(502, 'internal_error', { detail: 'The IdP metadata is too large.' });
-  return text;
 
   // ---- Single logout ----
   /** GET /auth/sso/oidc/logout?iss&sid: Entra front-channel logout. The issuer must be this tenant's;
@@ -1114,4 +1040,53 @@ export async function fetchIdpMetadata(url: string): Promise<string> {
         + '<script>document.forms[0].submit()</script>',
     };
   }
+
+}
+
+/** True for loopback/private/link-local/reserved addresses (the metadata URL must never reach the inside network). */
+function isPrivateAddress(address: string): boolean {
+  const a = address.toLowerCase();
+  if (a === '::1' || a.startsWith('fe80:') || a.startsWith('fc') || a.startsWith('fd') || a === '::') return true;
+  const parts = a.replace(/^::ffff:/, '').split('.').map(Number);
+  if (parts.length !== 4 || parts.some((n) => Number.isNaN(n))) return true;
+  const [x, y] = parts as [number, number, number, number];
+  return x === 0 || x === 10 || x === 127 || (x === 169 && y === 254) || (x === 172 && y >= 16 && y <= 31)
+    || (x === 192 && y === 168) || (x === 100 && y >= 64 && y <= 127) || x >= 224;
+}
+
+/**
+ * Fetches IdP metadata from the admin-configured URL: https only, the host must resolve only to public
+ * addresses, no redirects, 10 seconds, 512 KB. (DNS is checked before the fetch; a rebinding race between the
+ * check and the connect remains a known residual, so the URL stays an admin-only, step-up-guarded setting.)
+ */
+export async function fetchIdpMetadata(url: string): Promise<string> {
+  let parsed: URL;
+  try { parsed = new URL(url); } catch {
+    throw new ProblemException(422, 'validation_failed', { detail: 'The IdP metadata URL is not a valid URL.' });
+  }
+  if (parsed.protocol !== 'https:' || parsed.username || parsed.password) {
+    throw new ProblemException(422, 'validation_failed', { detail: 'The IdP metadata URL must be an https URL without a user name or password.' });
+  }
+  const host = parsed.hostname.toLowerCase();
+  if (host === 'localhost' || host.endsWith('.local') || host.endsWith('.internal')) {
+    throw new ProblemException(422, 'validation_failed', { detail: 'The IdP metadata URL must be a public https address.' });
+  }
+  let addresses: Array<{ address: string }>;
+  try { addresses = await lookup(host, { all: true }); } catch {
+    throw new ProblemException(502, 'internal_error', { detail: 'The IdP metadata host cannot be resolved.' });
+  }
+  if (addresses.length === 0 || addresses.some((a) => isPrivateAddress(a.address))) {
+    throw new ProblemException(422, 'validation_failed', { detail: 'The IdP metadata URL resolves to a private address and is refused.' });
+  }
+  let res: Response;
+  try {
+    res = await fetch(parsed, { signal: AbortSignal.timeout(10_000), redirect: 'error', headers: { Accept: 'application/xml, text/xml' } });
+  } catch {
+    throw new ProblemException(502, 'internal_error', { detail: 'The IdP metadata URL cannot be reached.' });
+  }
+  if (!res.ok) throw new ProblemException(502, 'internal_error', { detail: `The IdP metadata URL answered ${res.status}.` });
+  const text = await res.text();
+  if (text.length > 512_000) throw new ProblemException(502, 'internal_error', { detail: 'The IdP metadata is too large.' });
+  return text;
+
 }
