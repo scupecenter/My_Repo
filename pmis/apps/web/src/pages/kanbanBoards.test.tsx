@@ -1,4 +1,5 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { dragTo } from '@/test/dnd';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router-dom';
@@ -121,11 +122,7 @@ describe('tasks board (My Work)', () => {
     const card = await screen.findByTestId(`board-task-${TASK_APPROVE}`);
     expect(card).toHaveAttribute('data-column', 'review');
     const target = screen.getByTestId('board-tcol-approved');
-    const data = new Map<string, string>();
-    const dataTransfer = { setData: (k: string, v: string) => data.set(k, v), getData: (k: string) => data.get(k) ?? '', effectAllowed: '', dropEffect: '' };
-    fireEvent.dragStart(card, { dataTransfer });
-    fireEvent.dragOver(target, { dataTransfer });
-    fireEvent.drop(target, { dataTransfer });
+    await dragTo(card, target);
     const intent = await screen.findByTestId('drawer-intent');
     expect(intent).toHaveTextContent('approve');
     await waitFor(() => expect(screen.getByTestId('drawer-approve')).toHaveFocus());
