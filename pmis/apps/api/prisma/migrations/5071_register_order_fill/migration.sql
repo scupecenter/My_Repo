@@ -2,7 +2,7 @@
 --   target's own derived fields on its own save (and the best-effort refresh below). No new table, no grant or permission change.
 -- Mirror: db/sql/5071_register_order_fill.sql (kept identical to prisma/migrations/5071_register_order_fill/migration.sql).
 --
--- F7: write-time auto-fill exists for 5 registers only (hlc, dismantle, warehouse, issues+quality). The warehouse/issues pattern
+-- F7: write-time auto-fill exists for 5 registers only (the optical-fiber register, dismantle, warehouse, issues+quality). The warehouse/issues pattern
 --   (validate the order + copy PR No. / contractor as derived, never typed) is applied to the remaining procurement-linked registers:
 --   * invoices: PR / PO were already read from the order (0430). What was missing is the contractor: the order's contractor now fills
 --     supplier_party_id (and the supplier name, when empty) and a typed different supplier is refused (contractor_from_order, the
@@ -21,10 +21,10 @@
 -- F4/F10 (fill-at-approval): two halves. (a) Every one of the 9 write-time triggers re-runs on the approval transition (their live
 --   guard covers OLD.state = 'entry'), so a target approved after its order changed is stored with the order's current values.
 --   (b) proc_order_refill_targets() + z_proc_order_refill: when a Procurement record is approved, every entry-state, current record
---   that names it (all 9 registers, link by entity id or by version-record id -- HLC stores the record id) is touched once so its own
+--   that names it (all 9 registers, link by entity id or by version-record id -- the fiber register stores the record id) is touched once so its own
 --   BEFORE trigger rebuilds its derived values. Best effort per row: a target whose own save rules now refuse the refresh keeps its
 --   stored values and the approval is never blocked; the next manual save surfaces the reason. Approved records are history and are
---   never rewritten. car_dispatcher, financial_advances and gecol have no write-time trigger and no stored derived fields, so there is
+--   never rewritten. car_dispatcher, financial_advances and the grid-power register have no write-time trigger and no stored derived fields, so there is
 --   nothing to refill for them (their derive stays read-only).
 SELECT set_config('app.region_ids', '*', true);
 

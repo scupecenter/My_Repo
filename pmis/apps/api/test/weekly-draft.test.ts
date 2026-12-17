@@ -19,7 +19,7 @@ beforeAll(async () => {
   app = await startApp();
   db = await superDb();
   await db.query('SET session_replication_role = replica');
-  await db.query(`DELETE FROM issues WHERE site_id IN (SELECT id FROM sites WHERE site_code = 'WD-1')`);
+  await db.query(`DELETE FROM register_records WHERE register_key = 'issues' AND site_id IN (SELECT id FROM sites WHERE site_code = 'WD-1')`);
   await db.query(`DELETE FROM task_instances WHERE site_id IN (SELECT id FROM sites WHERE site_code = 'WD-1')`);
   await db.query(`DELETE FROM sites WHERE site_code = 'WD-1'`);
   const wf = (await db.query(`SELECT id::text AS id FROM workflow_definitions WHERE version = 1`)).rows[0]!.id as string;
@@ -37,15 +37,15 @@ beforeAll(async () => {
     [siteId, A, wf],
   );
   await db.query(
-    `INSERT INTO issues (site_id, region_id, title, owner_text, raised_date, status, closed_date)
-     VALUES ($1, $2, 'Access blocked', 'Landlord', cal_today() - 5, 'open', NULL),
-            ($1, $2, 'Old fixed issue', NULL, cal_today() - 40, 'closed', cal_today() - 30)`,
+    `INSERT INTO register_records (entity_id, version_no, is_current, register_key, site_id, region_id, state, data)
+     VALUES (gen_random_uuid(), 1, true, 'issues', $1, $2, 'approved', jsonb_build_object('pending_issue', 'Access blocked', 'owner_text', 'Landlord', 'raised_date', to_char(cal_today() - 5, 'YYYY-MM-DD'), 'issue_status', 'Open')),
+            (gen_random_uuid(), 1, true, 'issues', $1, $2, 'approved', jsonb_build_object('pending_issue', 'Old fixed issue', 'raised_date', to_char(cal_today() - 40, 'YYYY-MM-DD'), 'issue_status', 'Closed', 'resolution_date', to_char(cal_today() - 30, 'YYYY-MM-DD')))`,
     [siteId, A],
   );
 });
 
 afterAll(async () => {
-  await db.query(`DELETE FROM issues WHERE site_id = $1`, [siteId]);
+  await db.query(`DELETE FROM register_records WHERE register_key = 'issues' AND site_id = $1`, [siteId]);
   await db.query(`DELETE FROM task_instances WHERE site_id = $1`, [siteId]);
   await db.query(`DELETE FROM sites WHERE id = $1`, [siteId]);
   await db.end();
@@ -82,6 +82,7 @@ describe('0.15.825 weekly site status draft', () => {
     expect(b.progress).toEqual({ done_tasks: exp.done, total_tasks: exp.total, progress_pct: exp.total ? Math.round((exp.done * 1000) / exp.total) / 10 : null });
     expect(b.open_issues.map((i: { title: string }) => i.title)).toEqual(['Access blocked']);
     expect(b.open_issues[0]).toMatchObject({ status: 'open', age_days: 5, owner: 'Landlord' });
+    expect(b.open_issues[0]).toHaveProperty('register_entity_id');
     expect(b.stopped_at).toBeNull();
     expect(b.text_en).toContain('DRAFT weekly status - WD-1');
     expect(b.text_en).toContain('Access blocked');
@@ -98,6 +99,7 @@ describe('0.15.825 weekly site status draft', () => {
     const r = await (await reader()).api.call('get', `/sites/${siteId}/weekly-status-draft`);
     expect(r.status).toBe(200);
     expect(r.body.stopped_at).toMatchObject({ task_code: 'A2', why: 'rejected', open_blocking_tasks: 1 });
+    expect(r.body.stopped_at.task_id).toMatch(/^[0-9a-f-]{36}$/);
     expect(r.body.text_en).toContain('Stopped at: A2');
     await db.query(
       `UPDATE task_instances SET state = 'open'::"TaskState" FROM task_definitions td
