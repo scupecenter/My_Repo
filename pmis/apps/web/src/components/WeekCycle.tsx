@@ -8,7 +8,7 @@ import { api } from '@/api/client';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { buildWeek, carryCandidates, dayTotals, shiftWeek, weekDays, type CellState } from '@/lib/weekCycle';
-import { QueryError } from '@/components/States';
+import { LoadingSkeleton, QueryError } from '@/components/States';
 
 const GLYPH: Record<CellState, string> = { none: '', planned: '●', below: '▲', done: '✓' };
 const TONE: Record<CellState, string> = { none: 'text-mute', planned: 'bg-accentSoft text-accentText', below: 'bg-lateBg text-lateInk', done: 'bg-doneBg text-doneInk' };
@@ -112,7 +112,7 @@ export function WeekCycle({ date, regions, onDate }: { date: string; regions: nu
               </tr>
             ))}
             {failed && <tr><td colSpan={8} className="p-3" data-testid="week-error"><QueryError error={failed.error} onRetry={() => { for (const r of results) if (r.isError) void r.refetch(); }} testid="week-error-state" /></td></tr>}
-            {!failed && rows.length === 0 && <tr><td colSpan={8} className="p-3 text-mute" data-testid="week-empty">{loading ? t('common.loading') : t('week.empty')}</td></tr>}
+            {!failed && rows.length === 0 && <tr><td colSpan={8} className="p-3 text-mute" data-testid="week-empty">{loading ? <LoadingSkeleton rows={1} testid="week-loading" /> : t('week.empty')}</td></tr>}
           </tbody>
         </table>
       </div>

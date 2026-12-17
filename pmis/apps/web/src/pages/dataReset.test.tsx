@@ -65,8 +65,8 @@ describe('Settings, data reset', () => {
     expect(await screen.findByTestId('dr-result')).toHaveAttribute('data-status', 'completed');
     expect(screen.getByTestId('dr-result-sessions')).toHaveTextContent('7 sessions ended.');
     expect(screen.getByTestId('dr-result-files')).toHaveTextContent('30 moved, 1 not found');
-    expect(screen.getByTestId('dr-result-quarantine')).toHaveTextContent('/var/lib/gsdn-pmis/files/.pre-reset-20261124-101500');
-    expect(screen.getByTestId('dr-restore')).toHaveTextContent('cp -a -n /var/lib/gsdn-pmis/files/.pre-reset-20261124-101500/.');
+    expect(screen.getByTestId('dr-result-quarantine')).toHaveTextContent('/var/lib/sham/files/.pre-reset-20261124-101500');
+    expect(screen.getByTestId('dr-restore')).toHaveTextContent('cp -a -n /var/lib/sham/files/.pre-reset-20261124-101500/.');
     expect(screen.getByTestId('dr-restore')).toHaveTextContent('db-restore.sh');
   });
 
