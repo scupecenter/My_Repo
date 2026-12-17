@@ -45,6 +45,23 @@ export interface SteeringDecision {
   effect_status?: string; ack_deadline?: string | null; signature_label?: string;
   pack_still_valid: boolean; actions: SteeringAction[];
 }
+export interface SteeringConnectBridge {
+  vote_without_meeting: boolean; meeting_required: boolean;
+  minutes_is_evidence_only: boolean; alert_payload: string;
+  meeting: {
+    link_id: string; meeting_id: string; round: number; link_status: string;
+    pack_sha256_at_link: string; pack_still_current: boolean;
+    title: string; starts_at: string; ends_at: string; provider: string;
+    location: string | null; status: string; join_url: string | null;
+    participants: number; minutes_sha256: string | null;
+    minutes_captured_at: string | null; link: string;
+  } | null;
+  decision_alerts: Array<{
+    decision_id: string; event_kind: string; dedupe_key: string; outcome: string; status: string;
+    attempts: number; last_error: string | null; link: string;
+    emitted_at: string | null; deliveries: number;
+  }>;
+}
 export interface SteeringSubmission {
   id: string; committee_id: string; project_code: string | null; party_key: string | null;
   kind: string; title: string; summary: string; presenter_id: string;
@@ -61,12 +78,7 @@ export interface SteeringSubmission {
   effect_status?: string; meeting_id?: string | null; meeting_mode?: string;
   ack_deadline?: string | null; escalated_level?: number;
   settings_snapshot?: Record<string, unknown>; settings_sources?: Record<string, { layer: string }>;
-  connect_bridge?: {
-    meeting: { meeting_id: string; meeting_status: string; starts_at: string; provider: string;
-      join_url: string | null; minutes_sha256: string | null; participants: number } | null;
-    alerts: Array<{ id: string; event_kind: string; status: string; attempts: number;
-      last_error: string | null; deliveries: number }>;
-  };
+  connect_bridge?: SteeringConnectBridge;
   tally?: { represented: number; needed: number; seats_total: number; quorum_met: boolean; no_response: number };
   effects?: SteeringEffect[]; notifications?: SteeringNotice[];
   responses: Array<{ actor_id: string; kind: string; note: string; gate_ref: string | null; created_at: string }>;

@@ -750,23 +750,31 @@ BEGIN
             'decision_id', ak.decision_id, 'created_at', ak.created_at) ORDER BY ak.created_at)
           FROM public.steering_acknowledgements ak WHERE ak.submission_id = s.id), '[]'::jsonb),
         'connect_bridge', jsonb_build_object(
-          'meeting', (SELECT jsonb_build_object('link_id', l.id, 'meeting_id', l.meeting_id,
-              'voting_round', l.voting_round, 'status', l.status,
-              'starts_at', cm.starts_at, 'ends_at', cm.ends_at, 'provider', cm.provider,
-              'join_url', cm.join_url, 'location', cm.location, 'meeting_status', cm.status,
-              'minutes_sha256', l.minutes_sha256, 'minutes_captured_at', l.minutes_captured_at,
-              'meeting_required_for_vote', false,
+          'vote_without_meeting', true, 'meeting_required', false,
+          'minutes_is_evidence_only', true, 'alert_payload', 'alert_link_only',
+          'meeting', (SELECT jsonb_build_object(
+              'link_id', l.id, 'meeting_id', l.meeting_id, 'round', l.voting_round,
+              'link_status', l.status, 'pack_sha256_at_link', l.pack_sha256,
+              'pack_still_current', (l.pack_sha256 = public.steering_pack_sha(s.id)),
+              'title', cm.title, 'starts_at', cm.starts_at, 'ends_at', cm.ends_at,
+              'provider', cm.provider, 'location', cm.location, 'status', cm.status,
+              'join_url', CASE WHEN public.steering_bridge_entitled(s.id, public.app_actor())
+                                OR cm.created_by = public.app_actor() THEN cm.join_url END,
               'participants', (SELECT count(*) FROM public.connect_meeting_participants mp
-                WHERE mp.meeting_id = l.meeting_id))
+                                WHERE mp.meeting_id = cm.id),
+              'minutes_sha256', l.minutes_sha256, 'minutes_captured_at', l.minutes_captured_at,
+              'link', '/connect/meetings/' || cm.id::text)
             FROM public.steering_meeting_links l
             JOIN public.connect_meetings cm ON cm.id = l.meeting_id
             WHERE l.submission_id = s.id AND l.status IN ('linked','completed')
             ORDER BY l.voting_round DESC, l.created_at DESC LIMIT 1),
-          'alerts', coalesce((SELECT jsonb_agg(jsonb_build_object('id', al.id, 'event_kind', al.event_kind,
+          'decision_alerts', coalesce((SELECT jsonb_agg(jsonb_build_object(
+              'decision_id', al.decision_id, 'event_kind', al.event_kind, 'dedupe_key', al.dedupe_key, 'outcome', al.outcome,
               'status', al.status, 'attempts', al.attempts, 'last_error', al.last_error,
-              'emitted_at', al.emitted_at, 'dedupe_key', al.dedupe_key,
+              'link', al.link, 'emitted_at', al.emitted_at,
               'deliveries', (SELECT count(*) FROM public.steering_connect_alert_deliveries ad
-                WHERE ad.alert_id = al.id)) ORDER BY al.created_at)
+                              WHERE ad.alert_id = al.id))
+              ORDER BY al.created_at)
             FROM public.steering_connect_alerts al WHERE al.submission_id = s.id), '[]'::jsonb)),
         'effects', coalesce((SELECT jsonb_agg(jsonb_build_object('id', ef.id, 'decision_id', ef.decision_id,
             'action_id', ef.action_id, 'effect_kind', ef.effect_kind, 'effect_key', ef.effect_key,
