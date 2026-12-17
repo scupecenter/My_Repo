@@ -40,8 +40,16 @@ describe('committee policy link report', () => {
     expect(r.body.summary.open_pr).toBe(1);
     expect(r.body.summary.current).toBe(11);
     expect(r.body.show_on_mobile).toBe(true);
+    // Referral only to the steering committee decision file (#4050): no
+    // second committee/quorum/vote in this report.
+    expect(r.body.show_steering_link).toBe(true);
+    expect(r.body.steering_committee).toEqual({ route: '/pmo/steering-committee', decision_place: 'steering_committee_screen', referral_only: true });
+    expect(r.body).not.toHaveProperty('quorum');
+    expect(r.body).not.toHaveProperty('votes');
+    expect(r.body.items.every((p: { steering_committee_route: string }) => p.steering_committee_route === '/pmo/steering-committee')).toBe(true);
     const byKey = new Map<string, { owner_path: string; carrier_status: string }>(r.body.items.map((p: { key: string }) => [p.key, p]));
     expect(byKey.get('membership')?.owner_path).toBe('admin/matrix');
+    expect(byKey.get('decision_levels')?.owner_path).toBe('pmo/steering-committee');
     expect(byKey.get('amount_authority')?.carrier_status).toBe('open_pr');
     expect(byKey.get('audit')?.owner_path).toBe('audit');
 
@@ -85,15 +93,19 @@ describe('committee policy link report', () => {
     expect(s.status).toBe(200);
     expect(s.body.review_cadence_days).toBe(30);
     expect(s.body.show_on_mobile).toBe(true);
+    expect(s.body.show_steering_link).toBe(true);
     const bad = await api.call('put', '/settings/committee-policy-links', { enabled: true, review_cadence_days: 0, notify_on_change: true, show_on_mobile: true, reason: 'bad cadence' }, { 'If-Match': String(s.headers['etag']) });
     expect(bad.status).toBe(422);
     const stale = await api.call('put', '/settings/committee-policy-links', { enabled: true, review_cadence_days: 90, notify_on_change: true, show_on_mobile: true, reason: 'stale version' }, { 'If-Match': '99' });
     expect(stale.status).toBe(409);
-    const ok = await api.call('put', '/settings/committee-policy-links', { enabled: true, review_cadence_days: 90, notify_on_change: true, show_on_mobile: true, reason: 'quarterly review' }, { 'If-Match': String(s.headers['etag']) });
+    const ok = await api.call('put', '/settings/committee-policy-links', { enabled: true, review_cadence_days: 90, notify_on_change: true, show_on_mobile: true, show_steering_link: false, reason: 'quarterly review' }, { 'If-Match': String(s.headers['etag']) });
     expect(ok.status).toBe(200);
     expect(ok.body.review_cadence_days).toBe(90);
+    expect(ok.body.show_steering_link).toBe(false);
+    const hidden = await api.call('get', '/reports/committee-policy');
+    expect(hidden.body.steering_committee.route).toBeNull();
     expect(ok.body.version).toBe(s.body.version + 1);
-    const back = await api.call('put', '/settings/committee-policy-links', { enabled: true, review_cadence_days: 30, notify_on_change: true, show_on_mobile: true, reason: 'restoring the cadence' }, { 'If-Match': String(ok.headers['etag']) });
+    const back = await api.call('put', '/settings/committee-policy-links', { enabled: true, review_cadence_days: 30, notify_on_change: true, show_on_mobile: true, show_steering_link: true, reason: 'restoring the cadence' }, { 'If-Match': String(ok.headers['etag']) });
     expect(back.status).toBe(200);
 
     const p = await api.call('get', '/settings/project-register-links');

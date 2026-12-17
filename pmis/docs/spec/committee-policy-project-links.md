@@ -7,10 +7,10 @@ Proposal: `combined-proposal-v2.md`, K-6 — "committee policy link report (m209
 
 - **m209**: the mapping existed only as a document — open #3321 (docs only, 2 files,
   `pmis/docs/reference/committee-policy-mapping.md` on branch `muse/lane-g-containment-reports`).
-  Its verdict: there is no committee entity in the system; collective decisions are carried by the
-  fixed two-level approval rule plus groups, the responsibility matrix and delegations, and building
-  a separate committee object would duplicate those mechanisms. This PR builds the LIVE report as a
-  read model over those carriers — the mapping as data, not a committee object.
+  Since then the steering committee entity, its quorum/vote and its decision file were built in
+  #4050 (migration 12340, `/pmo/steering-committee`) as the sole decision place. This PR builds
+  only the LIVE policy report as a read model over the carriers and a referral link to that
+  decision file — no second committee, quorum or vote.
 - **m205**: no projects table exists on main (no `pmo_projects`; `project_id` appears only in
   migration 9152 as a project code with no foreign key yet). Registers are generic
   (`register_records`, `register_definitions`); the existing register links (migration 0713) are a
@@ -40,7 +40,8 @@ Proposal: `combined-proposal-v2.md`, K-6 — "committee policy link report (m209
   the report is linked to notifications when a committee policy changes.
 - `GET` / `PUT /settings/committee-policy-links` (System Admin, If-Match, reason, audited):
   setting `committee.policy_links` (enabled, `review_cadence_days` 1–365 default 30,
-  `notify_on_change` default true, `show_on_mobile` default true). The settings live on the
+  `notify_on_change` default true, `show_on_mobile` default true, `show_steering_link`
+  default true gating the referral route). The settings live on the
   report page. Writes are refused while the report is off.
 
 ### m205 — full multi-project layer
@@ -87,8 +88,9 @@ Proposal: `combined-proposal-v2.md`, K-6 — "committee policy link report (m209
 
 ## What this PR does NOT do
 
-- It does not create a committee entity, a quorum or a vote: the two-level rule is a fixed owner
-  decision (2026-11-01) and a multi-signer quorum would need a new owner decision.
+- It does not create a second committee entity, quorum or vote: members, quorum, voting and the
+  signed decision belong to the steering committee (#4050, migration 12340) alone; every policy
+  row here carries only `steering_committee_route` to its decision file.
 - It does not build approval limits (the one unbuilt policy): they stay carried by open PRs
   #1480 and #979, linked from the report.
 - It does not create a projects table or touch DB-P10c (#3467).
@@ -109,7 +111,9 @@ Proposal: `combined-proposal-v2.md`, K-6 — "committee policy link report (m209
 
 ## Steering committee link (item 11)
 This report remains the policy mapping. The steering committee entity, its
-inbox, voting and signed decisions live in migration 12340 at
-`/pmo/steering-committee`, the sole decision place; this page and external
-embeds carry an alert and a link only, never a vote. The report payload
-carries `steering_committee.route` for that link.
+inbox, quorum, voting and signed decision file live in migration 12340
+(#4050) at `/pmo/steering-committee`, the sole decision place; this page
+carries a referral link only, never a vote. The report payload carries
+`steering_committee.route` (null when the `show_steering_link` setting is
+off) and every policy row carries `steering_committee_route`; the
+`decision_levels` policy's owner path is `pmo/steering-committee`.

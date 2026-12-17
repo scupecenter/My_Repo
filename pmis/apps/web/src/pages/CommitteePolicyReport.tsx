@@ -14,11 +14,12 @@ const ROUTES: Record<string, string> = {
   'admin/users': '/admin/users',
   'finance-hub': '/finance-hub',
   audit: '/audit',
+  'pmo/steering-committee': '/pmo/steering-committee',
 };
 
 /**
- * m209: the committee policy link report. There is no committee entity: this
- * is the #3321 mapping as data — every committee-style policy with the
+ * m209: the committee policy link report. This is not a second committee:
+ * it is the #3321 mapping as data — every committee-style policy with the
  * mechanism that actually carries it, its evidence, its carrier state and its
  * proposed owner (the records path that owns the policy). The review workflow
  * (current / needs review / superseded) notifies the System Admins when a
@@ -61,7 +62,8 @@ export function CommitteePolicyReport() {
                   <tr key={p.key} className="border-b border-line align-top" data-testid={`committee-policy-${p.key}`}>
                     <td className="p-2"><p className="font-semibold">{ar && p.policy_ar ? p.policy_ar : p.policy_en}</p>
                       <p className="text-xs text-mute">{p.evidence}</p>
-                      {p.status_note && <p className="text-xs text-mute">{p.status_note}</p>}</td>
+                      {p.status_note && <p className="text-xs text-mute">{p.status_note}</p>}
+                      {d.steering_committee.route && <p className="text-xs"><Link to={p.steering_committee_route} className="text-link" data-testid={`committee-policy-steering-${p.key}`}>{t('committeepolicy.steering_decision')}</Link></p>}</td>
                     <td className="p-2"><p>{ar && p.carrier_ar ? p.carrier_ar : p.carrier_en}</p>
                       <p className="text-xs text-mute">{p.carrier_ref}</p></td>
                     <td className="p-2">{t(`committeepolicy.cs_${p.carrier_status}`)}</td>
@@ -78,11 +80,13 @@ export function CommitteePolicyReport() {
         )}
       </div>
       <p className="text-xs text-mute">{t('committeepolicy.no_committee_note')}</p>
-      <p className="card p-4 text-sm" data-testid="committee-policy-steering-link">
-        {ar ? 'اللجنة العليا نفسها — الأعضاء والوارد والتصويت والقرار الموقع — في شاشتها الموحدة، وهي مكان القرار الوحيد: '
-            : 'The steering committee itself — members, inbox, voting and the signed decision — lives on its unified screen, the sole decision place: '}
-        <Link to="/pmo/steering-committee" className="text-link">{ar ? 'اللجنة العليا' : 'Steering Committee'}</Link>
-      </p>
+      {d.steering_committee.route && (
+        <p className="card p-4 text-sm" data-testid="committee-policy-steering-link">
+          {ar ? 'اللجنة العليا نفسها — الأعضاء والوارد والنصاب والتصويت وملف القرار الموقع — في شاشتها الموحدة، وهي مكان القرار الوحيد؛ هذا التقرير إحالة فقط: '
+              : 'The steering committee itself — members, inbox, quorum, voting and the signed decision file — lives on its unified screen, the sole decision place; this report is a referral only: '}
+          <Link to={d.steering_committee.route} className="text-link">{ar ? 'اللجنة العليا' : 'Steering Committee'}</Link>
+        </p>
+      )}
       <PolicySettings />
       {dlg && <PolicyReviewDialog item={dlg} version={d.version} onClose={() => setDlg(null)} />}
     </div>
@@ -135,7 +139,7 @@ function PolicySettings() {
   if (!cur) return q.isError ? null : <QueryFallback queries={[q]} testid="committee-policy-settings-loading" />;
   const save = () => {
     setErr(null);
-    m.mutate({ version: cur.version, body: { enabled: cur.enabled, review_cadence_days: cur.review_cadence_days, notify_on_change: cur.notify_on_change, show_on_mobile: cur.show_on_mobile, reason: reason.trim() } },
+    m.mutate({ version: cur.version, body: { enabled: cur.enabled, review_cadence_days: cur.review_cadence_days, notify_on_change: cur.notify_on_change, show_on_mobile: cur.show_on_mobile, show_steering_link: cur.show_steering_link, reason: reason.trim() } },
       { onSuccess: () => { toast(t('committeepolicy.settings_saved')); setForm(null); setReason(''); }, onError: (e) => setErr(errText(e, t)) });
   };
   return (
@@ -148,6 +152,7 @@ function PolicySettings() {
           {t('committeepolicy.days')}</label>
         <label className="flex items-center gap-1"><input type="checkbox" checked={cur.notify_on_change} onChange={(e) => setForm({ ...cur, notify_on_change: e.target.checked })} data-testid="committee-policy-notify" />{t('committeepolicy.notify')}</label>
         <label className="flex items-center gap-1"><input type="checkbox" checked={cur.show_on_mobile} onChange={(e) => setForm({ ...cur, show_on_mobile: e.target.checked })} data-testid="committee-policy-mobile" />{t('committeepolicy.show_on_mobile')}</label>
+        <label className="flex items-center gap-1"><input type="checkbox" checked={cur.show_steering_link} onChange={(e) => setForm({ ...cur, show_steering_link: e.target.checked })} data-testid="committee-policy-steering-link-toggle" />{t('committeepolicy.show_steering_link')}</label>
       </div>
       <label className="block text-sm font-semibold">{t('common.reason')}
         <input className="input mt-1 w-full" maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} data-testid="committee-policy-settings-reason" />

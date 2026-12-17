@@ -1,3 +1,4 @@
+import { hideAlerts } from './optimistic';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { api, ApiError, downloadFile } from './client';
 import type {
@@ -45,7 +46,7 @@ export const useEligible = (from: string | undefined, q: string, enabled = true,
 export const usePicker = (q: string) =>
   useQuery({ queryKey: key('picker', q), enabled: q.trim().length >= 2, queryFn: () => api.get<Page<UserPickerItem>>('/users/picker', { query: { q: q.trim() } }).then((r) => r.items) });
 
-export const bulkAssign = (body: BulkAssignRequest) => api.post<BulkResult>('/assignments/bulk-assign', { idempotencyKey: crypto.randomUUID(), body });
+const bulkAssign = (body: BulkAssignRequest) => api.post<BulkResult>('/assignments/bulk-assign', { idempotencyKey: crypto.randomUUID(), body });
 export const useBulkAssign = () => {
   const qc = useQueryClient();
   return useMutation<BulkResult, ApiError, BulkAssignRequest>({ mutationFn: bulkAssign, onSettled: () => refresh(qc, 'users', 'user', 'roles', 'assignments') });
@@ -173,6 +174,13 @@ export const useAddMembers = (groupId: string) => {
   const qc = useQueryClient();
   return useMutation<BulkResult, ApiError, { user_ids: string[]; reason: string }>({ mutationFn: (body) => api.post(`/groups/${groupId}/members`, { body }), onSettled: () => refresh(qc, 'group', 'groups') });
 };
+export const useSetMemberEnd = (groupId: string) => {
+  const qc = useQueryClient();
+  return useMutation<void, ApiError, { userId: string; ends_on: string | null; reason: string }>({
+    mutationFn: ({ userId, ...body }) => api.patch(`/groups/${groupId}/members/${userId}`, { body }),
+    onSettled: () => refresh(qc, 'group'),
+  });
+};
 export function useRemoveMember(groupId: string) {
   const qc = useQueryClient();
   return useMutation<void, ApiError, { userId: string; reason: string }, Snap>({
@@ -232,10 +240,7 @@ export function useReassign() {
     mutationFn: ({ req }) => api.post('/tasks/reassign', { idempotencyKey: crypto.randomUUID(), body: req }),
     onMutate: async ({ hide, req }) => {
       if (req.dry_run) return { rollback: () => {} };
-      await qc.cancelQueries({ queryKey: ['alerts'] });
-      const snaps = qc.getQueriesData<ReassignmentAlert[]>({ queryKey: ['alerts'] });
-      snaps.forEach(([k, d]) => d && qc.setQueryData(k, d.filter((a) => !hide(a))));
-      return { rollback: () => snaps.forEach(([k, d]) => qc.setQueryData(k, d)) };
+      return hideAlerts<ReassignmentAlert>(qc, hide);
     },
     onError: (_e, _v, c) => c?.rollback(),
     onSettled: () => refresh(qc, 'alerts', 'my-work', 'approvals', 'site-tasks', 'task'),
@@ -285,8 +290,8 @@ export function useSaveAccessRequestTexts() {
   });
 }
 
-export interface CommitteePolicyLink { key: string; policy_en: string; policy_ar: string; carrier_en: string; carrier_ar: string; evidence: string; carrier_status: 'on_main' | 'open_pr' | 'excluded'; carrier_ref: string; owner_path: string; review_status: 'current' | 'needs_review' | 'superseded'; status_note: string | null; updated_at: string | null }
-export interface CommitteePolicyReport { version: number; generated_at: string; enabled: boolean; show_on_mobile: boolean; review_cadence_days: number; summary: { total: number; on_main: number; open_pr: number; excluded: number; current: number; needs_review: number; superseded: number }; items: CommitteePolicyLink[] }
+export interface CommitteePolicyLink { steering_committee_route: string; key: string; policy_en: string; policy_ar: string; carrier_en: string; carrier_ar: string; evidence: string; carrier_status: 'on_main' | 'open_pr' | 'excluded'; carrier_ref: string; owner_path: string; review_status: 'current' | 'needs_review' | 'superseded'; status_note: string | null; updated_at: string | null }
+export interface CommitteePolicyReport { version: number; generated_at: string; enabled: boolean; show_on_mobile: boolean; show_steering_link: boolean; steering_committee: { route: string | null; decision_place: string; referral_only: boolean }; review_cadence_days: number; summary: { total: number; on_main: number; open_pr: number; excluded: number; current: number; needs_review: number; superseded: number }; items: CommitteePolicyLink[] }
 /** m209: the committee policy link report — the #3321 mapping as data, each row with its carrier and its owning records path. */
 export const useCommitteePolicyReport = (enabled: boolean) => useQuery({ queryKey: ['committee-policy-report'], enabled, queryFn: () => api.get<CommitteePolicyReport>('/reports/committee-policy') });
 /** Moves one policy through the review workflow (reason, step-up, audited; a change notifies the System Admins). */
@@ -298,7 +303,7 @@ export function useSetCommitteePolicyLink() {
   });
 }
 
-export interface CommitteePolicySettings { enabled: boolean; review_cadence_days: number; notify_on_change: boolean; show_on_mobile: boolean; version: number }
+export interface CommitteePolicySettings { enabled: boolean; review_cadence_days: number; notify_on_change: boolean; show_on_mobile: boolean; show_steering_link: boolean; version: number }
 /** m209: the report settings (review cadence, change notice, mobile). System Admin only. */
 export const useCommitteePolicySettings = (enabled: boolean) => useQuery({ queryKey: ['committee-policy-settings'], enabled, queryFn: () => api.get<CommitteePolicySettings>('/settings/committee-policy-links') });
 export function useSaveCommitteePolicySettings() {

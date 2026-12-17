@@ -1,10 +1,10 @@
 -- 10602_committee_policy_project_links (contract 0.15.10602): the committee policy link report (m209, K-6), the multi-project layer (m205) and the mobile flag (m210).
 -- Mirror: db/sql/10602_committee_policy_project_links.sql (kept byte-identical).
 --
--- m209: there is no committee entity in the system (docs-only report #3321, branch muse/lane-g-containment-reports,
--- pmis/docs/reference/committee-policy-mapping.md): collective decisions are carried by the two-level approval rule, groups,
--- the responsibility matrix and delegations. This migration builds the LIVE report as a read model over those carriers
--- (not a committee object): the 11-row mapping from #3321 as data, each row with its carrier, its evidence, its carrier
+-- m209: the steering committee entity, its quorum/vote and its decision file are owned by migration 12340
+-- (#4050, /pmo/steering-committee); this migration builds only the LIVE policy link report as a read model
+-- over the carriers (no second committee, quorum or vote): the 11-row mapping from #3321 as data, each row
+-- with its carrier, its evidence, its carrier
 -- state (on main / open PR / excluded by owner decision) and its proposed owner — the records path that owns the policy.
 --   1. Table committee_policy_links: the mapping (key, bilingual policy/carrier, evidence, carrier_status, carrier_ref,
 --      owner_path, review workflow status). Seeded with the 11 rows of #3321.
@@ -12,7 +12,8 @@
 --      notifies the System Admins when the setting says so (the "link the report to notifications" improvement).
 --   3. committee_policy_link_set(key, review_status, note, version, reason): the review workflow (current /
 --      needs_review / superseded), settings-edit right, reason, step-up in the service, If-Match version, audited.
---   4. Setting committee.policy_links (enabled, review_cadence_days default 30, notify_on_change, show_on_mobile):
+--   4. Setting committee.policy_links (enabled, review_cadence_days default 30, notify_on_change, show_on_mobile,
+--      show_steering_link default true gating the referral route to the steering decision file):
 --      reader committee_policy_links_settings_json() and audited setter admin_set_committee_policy_links.
 -- m205: the multi-project layer. There is no projects table on main (no pmo_projects; project_id appears only in
 -- migration 9152 as a project code with no foreign key yet), so links bind registers to projects BY PROJECT CODE:
@@ -99,9 +100,9 @@ INSERT INTO committee_policy_links (key, policy_en, policy_ar, carrier_en, carri
    'الأدوار والمسؤوليات + مصفوفة المسؤولية؛ يحمل الشخص أو الدور أو المجموعة المستوى الأول أو الثاني أو كليهما',
    'docs/spec/claude-md-decisions-preserved.md:50', 'on_main', 'matrix', 'admin/matrix'),
   ('decision_levels', 'Number of decision levels / quorum', 'عدد مستويات القرار / النصاب',
-   'Exactly two levels, fixed, not configurable: L1 Data Entry submits, L2 Data Reviewer & Approver decides finally; rejection returns to L1 with a mandatory note',
-   'مستويان فقط وثابتان غير قابلين للضبط: المستوى الأول يدخل البيانات ويقدّم، والمستوى الثاني يراجع ويعتمد ويقرر نهائياً؛ والرفض يعيد إلى المستوى الأول مع ملاحظة إلزامية',
-   'docs/spec/claude-md-decisions-preserved.md:50,162', 'on_main', 'matrix', 'admin/matrix'),
+   'Register approvals: exactly two levels, fixed (L1 submits, L2 decides finally, rejection returns with a note). Steering committee decisions: quorum and vote live only in the steering committee decision file (migration 12340); this report links to it and holds no second quorum or vote',
+   'اعتمادات السجلات: مستويان فقط وثابتان (الأول يقدّم والثاني يقرر نهائياً والرفض يعيد بملاحظة). قرارات اللجنة العليا: النصاب والتصويت في ملف قرار اللجنة العليا وحده (الترحيل 12340)؛ وهذا التقرير يربط به ولا يحمل نصابًا أو تصويتًا ثانيًا',
+   'docs/spec/claude-md-decisions-preserved.md:50,162; migration 12340 steering committee', 'on_main', 'matrix + steering committee 12340', 'pmo/steering-committee'),
   ('self_approval', 'Same person on both sides (self-approval)', 'الشخص نفسه في الطرفين (اعتماد الذات)',
    'Allowed only when explicitly granted both levels; step-up, flagged in KPIs and audit, shown in advance on the matrix screen',
    'مسموح فقط عند منح المستويين معاً صراحة؛ مع إعادة مصادقة وتسجيل في المؤشرات والتدقيق وعرض مسبق في شاشة المصفوفة',
@@ -143,7 +144,7 @@ ON CONFLICT (key) DO NOTHING;
 -- The two settings (both System Admin only to write; show_on_mobile is the m210 flag, default true).
 INSERT INTO public.settings (key, value, description, updated_at)
 VALUES ('committee.policy_links',
-        '{"enabled": true, "review_cadence_days": 30, "notify_on_change": true, "show_on_mobile": true, "version": 0}'::jsonb,
+        '{"enabled": true, "review_cadence_days": 30, "notify_on_change": true, "show_on_mobile": true, "show_steering_link": true, "version": 0}'::jsonb,
         'Committee policy link report (migration 10602, m209). The report itself is on by default; the cadence is how often the mapping is re-checked.',
         now())
 ON CONFLICT (key) DO NOTHING;
@@ -164,6 +165,7 @@ CREATE OR REPLACE FUNCTION committee_policy_links_json() RETURNS jsonb
     'version', coalesce((SELECT (value ->> 'version')::int FROM cfg), 0),
     'enabled', coalesce((SELECT (value ->> 'enabled')::boolean FROM cfg), true),
     'show_on_mobile', coalesce((SELECT (value ->> 'show_on_mobile')::boolean FROM cfg), true),
+    'show_steering_link', coalesce((SELECT (value ->> 'show_steering_link')::boolean FROM cfg), true),
     'review_cadence_days', coalesce((SELECT (value ->> 'review_cadence_days')::int FROM cfg), 30),
     'summary', jsonb_build_object(
       'total', (SELECT count(*) FROM items),
@@ -178,6 +180,7 @@ CREATE OR REPLACE FUNCTION committee_policy_links_json() RETURNS jsonb
         'carrier_en', carrier_en, 'carrier_ar', carrier_ar, 'evidence', evidence,
         'carrier_status', carrier_status, 'carrier_ref', carrier_ref, 'owner_path', owner_path,
         'review_status', review_status, 'status_note', status_note,
+        'steering_committee_route', '/pmo/steering-committee',
         'updated_at', updated_at) ORDER BY key)
       FROM items), '[]'::jsonb))
 $$;
@@ -228,6 +231,7 @@ CREATE OR REPLACE FUNCTION committee_policy_links_settings_json() RETURNS jsonb
            'review_cadence_days', coalesce((s.value ->> 'review_cadence_days')::int, 30),
            'notify_on_change', coalesce((s.value ->> 'notify_on_change')::boolean, true),
            'show_on_mobile', coalesce((s.value ->> 'show_on_mobile')::boolean, true),
+           'show_steering_link', coalesce((s.value ->> 'show_steering_link')::boolean, true),
            'version', coalesce((s.value ->> 'version')::int, 0), 'updated_at', s.updated_at, 'updated_by', s.updated_by)
   FROM (SELECT 1) d LEFT JOIN public.settings s ON s.key = 'committee.policy_links'
 $$;
@@ -252,7 +256,8 @@ BEGIN
   IF p_version IS NOT NULL AND p_version <> v THEN PERFORM public.wf_err('precondition_failed'); END IF;
   nv := jsonb_build_object('version', v + 1, 'enabled', (p_body ->> 'enabled')::boolean,
           'review_cadence_days', cad, 'notify_on_change', (p_body ->> 'notify_on_change')::boolean,
-          'show_on_mobile', (p_body ->> 'show_on_mobile')::boolean);
+          'show_on_mobile', (p_body ->> 'show_on_mobile')::boolean,
+          'show_steering_link', coalesce((p_body ->> 'show_steering_link')::boolean, (cur ->> 'show_steering_link')::boolean, true));
   INSERT INTO public.settings (key, value, description, updated_by, updated_at)
   VALUES ('committee.policy_links', nv, 'Committee policy link report (migration 10602, m209). The report itself is on by default; the cadence is how often the mapping is re-checked.', public.app_actor(), now())
   ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = EXCLUDED.updated_at;

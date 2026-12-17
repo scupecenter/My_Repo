@@ -25,20 +25,20 @@ export function ProjectLinksPage() {
   const q = useProjectRegisterLinks(code, true);
   const [dlg, setDlg] = useState<'add' | { id: string; register_key: string; record_id: string } | null>(null);
   const d = q.data;
-  if (!d) return <div data-testid="page-project-links"><PageHeader title={t('projects.title', { code })} subtitle={t('projects.subtitle')} /><QueryFallback queries={[q]} testid="project-links-loading" /></div>;
+  if (!d) return <div data-testid="page-project-links"><PageHeader title={t('projectlinks.title', { code })} subtitle={t('projectlinks.subtitle')} /><QueryFallback queries={[q]} testid="project-links-loading" /></div>;
   return (
     <div data-testid="page-project-links" className="space-y-4">
-      <PageHeader title={t('projects.title', { code })} subtitle={t('projects.subtitle')} />
-      {!d.enabled && <p className="card p-4 text-sm text-mute" data-testid="project-links-off">{t('projects.off')}</p>}
-      <p className="text-sm text-mute" data-testid="project-links-count">{t('projects.count', { count: d.total })}</p>
-      {!d.show_on_mobile && <p className="card p-4 text-sm text-mute md:hidden" data-testid="project-links-mobile-off">{t('projects.mobile_off')}</p>}
+      <PageHeader title={t('projectlinks.title', { code })} subtitle={t('projectlinks.subtitle')} />
+      {!d.enabled && <p className="card p-4 text-sm text-mute" data-testid="project-links-off">{t('projectlinks.off')}</p>}
+      <p className="text-sm text-mute" data-testid="project-links-count">{t('projectlinks.count', { count: d.total })}</p>
+      {!d.show_on_mobile && <p className="card p-4 text-sm text-mute md:hidden" data-testid="project-links-mobile-off">{t('projectlinks.mobile_off')}</p>}
       <div className={d.show_on_mobile ? '' : 'hidden md:block'}>
-        {!d.links.length ? <EmptyState title={t('projects.empty')} action={<button type="button" className="btn btn-accent" data-testid="project-links-add-empty" onClick={() => setDlg('add')}>{t('projects.add')}</button>} /> : (
+        {!d.links.length ? <EmptyState title={t('projectlinks.empty')} action={<button type="button" className="btn btn-accent" data-testid="project-links-add-empty" onClick={() => setDlg('add')}>{t('projectlinks.add')}</button>} /> : (
           <div className="overflow-auto rounded border border-line" data-testid="project-links-table-wrap">
             <table className="w-full text-sm">
               <thead><tr className="border-b border-line text-start">
-                <th className="p-2 text-start">{t('projects.register')}</th><th className="p-2 text-start">{t('projects.record')}</th>
-                <th className="p-2 text-start">{t('projects.state')}</th><th className="p-2 text-start">{t('projects.note')}</th>
+                <th className="p-2 text-start">{t('projectlinks.register')}</th><th className="p-2 text-start">{t('projectlinks.record')}</th>
+                <th className="p-2 text-start">{t('projectlinks.state')}</th><th className="p-2 text-start">{t('projectlinks.note')}</th>
                 <th className="p-2" />
               </tr></thead>
               <tbody>
@@ -46,9 +46,9 @@ export function ProjectLinksPage() {
                   <tr key={l.id} className="border-b border-line align-top" data-testid={`project-link-${l.id}`}>
                     <td className="p-2">{ar && l.register_name_ar ? l.register_name_ar : l.register_name_en}</td>
                     <td className="p-2"><Link to={`/registers/${l.register_key}/records/${l.record_id}`} className="text-link">{l.record_id}</Link></td>
-                    <td className="p-2">{l.record_state ?? '—'}{l.record_is_current === false ? ` (${t('projects.not_current')})` : ''}</td>
+                    <td className="p-2">{l.record_state ?? '—'}{l.record_is_current === false ? ` (${t('projectlinks.not_current')})` : ''}</td>
                     <td className="p-2">{l.note ?? '—'}</td>
-                    <td className="p-2 text-end"><button type="button" className="btn" data-testid={`project-link-remove-${l.id}`} onClick={() => setDlg({ id: l.id, register_key: l.register_key, record_id: l.record_id })}>{t('projects.remove')}</button></td>
+                    <td className="p-2 text-end"><button type="button" className="btn" data-testid={`project-link-remove-${l.id}`} onClick={() => setDlg({ id: l.id, register_key: l.register_key, record_id: l.record_id })}>{t('projectlinks.remove')}</button></td>
                   </tr>
                 ))}
               </tbody>
@@ -57,7 +57,7 @@ export function ProjectLinksPage() {
         )}
       </div>
       <div className="flex gap-2">
-        <button type="button" className="btn btn-accent" data-testid="project-links-add" onClick={() => setDlg('add')}>{t('projects.add')}</button>
+        <button type="button" className="btn btn-accent" data-testid="project-links-add" onClick={() => setDlg('add')}>{t('projectlinks.add')}</button>
       </div>
       <ProjectLinkSettings />
       {dlg === 'add' && <AddLinkDialog code={code} onClose={() => setDlg(null)} />}
@@ -82,21 +82,21 @@ function AddLinkDialog({ code, onClose }: { code: string; onClose: () => void })
   const submit = () => {
     setErr(null);
     m.mutate({ project_code: code, register_key: registerKey, record_id: recordId.trim(), note: note.trim() || undefined, reason: reason.trim() },
-      { onSuccess: () => { toast(t('projects.added')); onClose(); }, onError: (e) => setErr(errText(e, t)) });
+      { onSuccess: () => { toast(t('projectlinks.added')); onClose(); }, onError: (e) => setErr(errText(e, t)) });
   };
   return (
-    <FormDialog open onClose={onClose} testid="project-link-add-dialog" title={t('projects.add_title', { code })}
+    <FormDialog open onClose={onClose} testid="project-link-add-dialog" title={t('projectlinks.add_title', { code })}
       disabled={!registerKey || !uuidOk || !reason.trim() || m.isPending} busy={m.isPending} error={err} onSubmit={submit}>
-      <label className="block text-sm font-semibold">{t('projects.register')}
+      <label className="block text-sm font-semibold">{t('projectlinks.register')}
         <select className="input mt-1 w-full" value={registerKey} onChange={(e) => setRegisterKey(e.target.value)} data-testid="project-link-register">
-          <option value="">{t('projects.pick_register')}</option>
+          <option value="">{t('projectlinks.pick_register')}</option>
           {(defs.data ?? []).map((d) => <option key={d.register_key} value={d.register_key}>{ar && d.name_ar ? d.name_ar : d.name_en}</option>)}
         </select>
       </label>
-      <label className="mt-3 block text-sm font-semibold">{t('projects.record_id')}
+      <label className="mt-3 block text-sm font-semibold">{t('projectlinks.record_id')}
         <input className="input mt-1 w-full" value={recordId} onChange={(e) => setRecordId(e.target.value)} placeholder="00000000-0000-0000-0000-000000000000" data-testid="project-link-record" />
       </label>
-      <label className="mt-3 block text-sm font-semibold">{t('projects.note')}
+      <label className="mt-3 block text-sm font-semibold">{t('projectlinks.note')}
         <input className="input mt-1 w-full" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} data-testid="project-link-note" />
       </label>
       <label className="mt-3 block text-sm font-semibold">{t('common.reason')}
@@ -116,10 +116,10 @@ function RemoveLinkDialog({ code, link, onClose }: { code: string; link: { id: s
   const submit = () => {
     setErr(null);
     m.mutate({ project_code: code, id: link.id, reason: reason.trim() },
-      { onSuccess: () => { toast(t('projects.removed')); onClose(); }, onError: (e) => setErr(errText(e, t)) });
+      { onSuccess: () => { toast(t('projectlinks.removed')); onClose(); }, onError: (e) => setErr(errText(e, t)) });
   };
   return (
-    <FormDialog open onClose={onClose} testid="project-link-remove-dialog" title={t('projects.remove_title', { register: link.register_key })}
+    <FormDialog open onClose={onClose} testid="project-link-remove-dialog" title={t('projectlinks.remove_title', { register: link.register_key })}
       disabled={!reason.trim() || m.isPending} busy={m.isPending} error={err} onSubmit={submit}>
       <p className="text-sm">{link.record_id}</p>
       <label className="mt-3 block text-sm font-semibold">{t('common.reason')}
@@ -144,15 +144,15 @@ function ProjectLinkSettings() {
   const save = () => {
     setErr(null);
     m.mutate({ version: cur.version, body: { enabled: cur.enabled, show_on_mobile: cur.show_on_mobile, notify_on_link: cur.notify_on_link, reason: reason.trim() } },
-      { onSuccess: () => { toast(t('projects.settings_saved')); setForm(null); setReason(''); }, onError: (e) => setErr(errText(e, t)) });
+      { onSuccess: () => { toast(t('projectlinks.settings_saved')); setForm(null); setReason(''); }, onError: (e) => setErr(errText(e, t)) });
   };
   return (
-    <section className="card space-y-3 p-4" aria-label={t('projects.settings_title')} data-testid="project-links-settings">
-      <h2 className="text-sm font-bold">{t('projects.settings_title')}</h2>
+    <section className="card space-y-3 p-4" aria-label={t('projectlinks.settings_title')} data-testid="project-links-settings">
+      <h2 className="text-sm font-bold">{t('projectlinks.settings_title')}</h2>
       <div className="flex flex-wrap items-center gap-4 text-sm">
-        <label className="flex items-center gap-1"><input type="checkbox" checked={cur.enabled} onChange={(e) => setForm({ ...cur, enabled: e.target.checked })} data-testid="project-links-enabled" />{t('projects.enabled')}</label>
-        <label className="flex items-center gap-1"><input type="checkbox" checked={cur.show_on_mobile} onChange={(e) => setForm({ ...cur, show_on_mobile: e.target.checked })} data-testid="project-links-mobile" />{t('projects.show_on_mobile')}</label>
-        <label className="flex items-center gap-1"><input type="checkbox" checked={cur.notify_on_link} onChange={(e) => setForm({ ...cur, notify_on_link: e.target.checked })} data-testid="project-links-notify" />{t('projects.notify')}</label>
+        <label className="flex items-center gap-1"><input type="checkbox" checked={cur.enabled} onChange={(e) => setForm({ ...cur, enabled: e.target.checked })} data-testid="project-links-enabled" />{t('projectlinks.enabled')}</label>
+        <label className="flex items-center gap-1"><input type="checkbox" checked={cur.show_on_mobile} onChange={(e) => setForm({ ...cur, show_on_mobile: e.target.checked })} data-testid="project-links-mobile" />{t('projectlinks.show_on_mobile')}</label>
+        <label className="flex items-center gap-1"><input type="checkbox" checked={cur.notify_on_link} onChange={(e) => setForm({ ...cur, notify_on_link: e.target.checked })} data-testid="project-links-notify" />{t('projectlinks.notify')}</label>
       </div>
       <label className="block text-sm font-semibold">{t('common.reason')}
         <input className="input mt-1 w-full" maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} data-testid="project-links-settings-reason" />
@@ -169,8 +169,8 @@ export function RecordProjects({ registerKey, recordId }: { registerKey: string;
   const q = useRecordProjects(registerKey, recordId, true);
   if (!q.data || !q.data.projects.length) return null;
   return (
-    <section className="card mt-3 p-4" aria-label={t('projects.record_title')} data-testid="record-projects">
-      <h2 className="text-sm font-bold">{t('projects.record_title')}</h2>
+    <section className="card mt-3 p-4" aria-label={t('projectlinks.record_title')} data-testid="record-projects">
+      <h2 className="text-sm font-bold">{t('projectlinks.record_title')}</h2>
       <ul className="mt-2 flex flex-wrap gap-2">
         {q.data.projects.map((code) => (
           <li key={code}><Link to={`/projects/${encodeURIComponent(code)}`} className="chip" data-testid={`record-project-${code}`}>{code}</Link></li>
