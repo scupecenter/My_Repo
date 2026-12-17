@@ -187,7 +187,7 @@ describe('the guards keep a guest a guest', () => {
     expect(await fails(`INSERT INTO group_members (group_id, user_id) VALUES ($1, $2)`, [gid, id])).toMatch(/cannot receive a delegation or join a group/);
   });
   it('keeps the guest accounts table closed to direct writes', async () => {
-    await db.query('SET ROLE pmis_app');
+    await db.query('SET ROLE sham_app');
     try {
       await expect(db.query(`UPDATE guest_accounts SET expires_at = now() + interval '400 days'`)).rejects.toThrow(/permission denied/);
     } finally {
