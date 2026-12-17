@@ -400,6 +400,14 @@ interface AiProviderCfg {
   default_model: string;
   timeout_ms: number;
   embeddings_model: string;
+  /** 12310 provider adapters (plain settings, never secrets): wire style, Bedrock region + access
+   * key id, Vertex project + location, separate embeddings endpoint. */
+  style?: string;
+  region?: string;
+  access_key_id?: string;
+  vertex_project?: string;
+  vertex_location?: string;
+  embeddings_endpoint_url?: string;
 }
 export interface AiConfig {
   access: 'off' | 'read' | 'read_write';
