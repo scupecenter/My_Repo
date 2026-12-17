@@ -142,11 +142,9 @@ BEGIN
     EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', t);
     EXECUTE format('DROP POLICY IF EXISTS rls_definer ON public.%I', t);
     EXECUTE format('CREATE POLICY rls_definer ON public.%I TO pmis_definer, pmis_identity_owner, pmis_reset_owner USING (true) WITH CHECK (true)', t);
-    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
-      EXECUTE format('REVOKE ALL ON public.%I FROM sham_app, pmis_app', t);
-    ELSE
-      EXECUTE format('REVOKE ALL ON public.%I FROM pmis_app', t);
-    END IF;
+    EXECUTE format('REVOKE ALL ON public.%I FROM %s', t,
+      CASE WHEN EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app')
+        THEN 'sham_app, pmis_app' ELSE 'pmis_app' END);
   END LOOP;
 END $$;
 
