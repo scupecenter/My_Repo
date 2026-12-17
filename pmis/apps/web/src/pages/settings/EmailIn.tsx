@@ -66,7 +66,7 @@ export function EmailInSettingsPage() {
         <h2 className="flex items-center gap-2 font-bold"><Mail size={16} aria-hidden />{t('emailin.title')}</h2>
         <p className="text-sm text-mute">{t('emailin.note')}</p>
       </div>
-      <label className="flex items-start gap-2 text-sm">
+      <label aria-label={t('emailin.enabled')} className="flex items-start gap-2 text-sm">
         <input type="checkbox" className="mt-1" data-testid="emailin-enabled" checked={v.enabled} onChange={(e) => upd({ enabled: e.target.checked })} />
         <span><span className="font-semibold">{t('emailin.enabled')}</span><span className="block text-xs text-mute">{t('emailin.enabled_note')}</span></span>
       </label>
@@ -81,7 +81,7 @@ export function EmailInSettingsPage() {
         <textarea className="input mt-1 w-full" rows={3} data-testid="emailin-allowlist" dir="ltr" value={v.allowlist} onChange={(e) => upd({ allowlist: e.target.value })} />
         <span className="block text-xs text-mute">{t('emailin.allowlist_note')}</span>
       </label>
-      <label className="flex items-start gap-2 text-sm">
+      <label aria-label={t('emailin.authresults')} className="flex items-start gap-2 text-sm">
         <input type="checkbox" className="mt-1" data-testid="emailin-authresults" checked={v.requireAuth} onChange={(e) => upd({ requireAuth: e.target.checked })} />
         <span><span className="font-semibold">{t('emailin.authresults')}</span><span className="block text-xs text-mute">{t('emailin.authresults_note')}</span></span>
       </label>
