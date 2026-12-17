@@ -11,7 +11,7 @@ import type { Actor } from './wf-helpers';
 
 /**
  * Load test (production readiness review, item 1): 100 signed-in users at the same time on 1000 synthetic sites, a mix of the read screens people
- * open all day; the acceptance criterion is CLAUDE.md "pages under 2 s" (95th percentile) with no failed request.
+ * open all day; the acceptance criterion is owner-answers-2026-11-04.md "pages under 2 s" (95th percentile) with no failed request.
  *
  * Repeatable, and off by default (it takes minutes): `LOAD_TEST=1 npm run test:load`. Knobs: LOAD_USERS (100), LOAD_THINK_MS (10000, 0 = back to back, a stress run), LOAD_POOL (database connections of the API, 10), LOAD_ROUNDS (20 passes of the mix per user),
  * LOAD_OUT (a file for the Markdown result table; default: print only). See docs/ops/load-test.md for how to read the result and what it does not prove.
@@ -154,7 +154,7 @@ describe.skipIf(!ON)('load test: 100 users, 1000 sites', () => {
       md2 = [md, `Reports: ${REPORT_PCT}% of rounds, ${reportBad.length} failed, PDF engine ${pdfOk ? 'present' : 'ABSENT (PDF rows skipped, not passed)'}, leftover pmis-pdf-* dirs: ${leftover.length}.`, '',
         '| Report output | Count | p50 ms | p95 ms | Max ms |', '|---|---|---|---|---|', ...g,
         pdfOk ? `| PDF queue wait (request to render start) | ${w.length} | ${w.length ? Math.round(pct(w, 50)) : 0} | ${w.length ? Math.round(pct(w, 95)) : 0} | ${w.length ? Math.round(w[w.length - 1]!) : 0} |` : '| PDF rows | skipped (no Chromium) | | | |', ''].join('\n');
-      console.log(md2);
+      process.stdout.write(md2 + '\n');
       if (process.env.LOAD_OUT) writeFileSync(process.env.LOAD_OUT, md2);
       expect(reportBad.slice(0, 5)).toEqual([]);
       expect(leftover).toEqual([]);
@@ -164,7 +164,7 @@ describe.skipIf(!ON)('load test: 100 users, 1000 sites', () => {
         if (w.length) expect(pct(w, 95)).toBeLessThan(PDF_WAIT_P95_MS);
       }
     } else {
-      console.log(md);
+      process.stdout.write(md + '\n');
       if (process.env.LOAD_OUT) writeFileSync(process.env.LOAD_OUT, md);
     }
     expect(bad.slice(0, 5)).toEqual([]);

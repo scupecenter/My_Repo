@@ -180,6 +180,26 @@ describe('GET /sites?site_codes=', () => {
   });
 });
 
+describe('typo-tolerant search (N-090, 0.15.865)', () => {
+  it('a misspelled site name answers the trigram match with fuzzy true; an exact match keeps fuzzy false', async () => {
+    const site = await makeSite(db, R, { prefix: 'SFZ' });
+    await db.query("UPDATE sites SET name = 'Greenfield Antenna Park' WHERE id = $1", [site.id]);
+    // exact substring: not fuzzy
+    const exact = await inRegion.api.call('get', `/search?q=${encodeURIComponent('Greenfield')}&types=sites`);
+    const eg = exact.body.groups[0];
+    expect(eg.items.some((h: { title: string }) => h.title.includes('Greenfield Antenna Park'))).toBe(true);
+    expect(eg.fuzzy).toBe(false);
+    // one letter wrong: nothing exact, the trigram match finds it and is marked
+    const miss = await inRegion.api.call('get', `/search?q=${encodeURIComponent('Grenfield Antenna')}&types=sites`);
+    const mg = miss.body.groups[0];
+    expect(mg.fuzzy).toBe(true);
+    expect(mg.items.some((h: { title: string }) => h.title.includes('Greenfield Antenna Park'))).toBe(true);
+    // out of reach: the fuzzy match is scoped like the exact one
+    const other = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [OTHER], modules: null });
+    const out = await other.api.call('get', `/search?q=${encodeURIComponent('Grenfield Antenna')}&types=sites`);
+    expect(out.body.groups[0].items.every((h: { title: string }) => !h.title.includes('Greenfield Antenna Park'))).toBe(true);
+  });
+});
 describe('GET /search: risks, issues, invoices and linked records', () => {
   const word = `zqrisk${Date.now().toString(36)}`;
   it('gives risks, issues and invoices their own group, opens the record, and finds a record through its link', async () => {

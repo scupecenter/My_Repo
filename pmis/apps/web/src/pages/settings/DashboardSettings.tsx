@@ -1,3 +1,5 @@
+import { CardRowControls } from "../dashboardCardRowControls";
+import { FlowSettingsPanel } from './FlowSettings';
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { TargetPolicyPanel } from "./TargetPolicyPanel";
 import { useDashboardTargetPolicy } from "@/api/settings";
@@ -17,6 +19,7 @@ import { useToast } from "@/components/Toast";
 import { moveRow, tabRows, toLayout, type CardRow } from "../dashboardLayout";
 import { QueryFallback } from '@/components/States';
 import { FinanceReadersPanel } from "./FinanceReadersPanel";
+import { PortfolioSettings } from "./PortfolioSettings";
 import { ProgressRag } from "./ProgressRag";
 import { SettingsChangeLog } from "./SettingsChangeLog";
 import { CurveSource } from "./CurveSource";
@@ -24,9 +27,12 @@ import { ForecastMethod } from "./ForecastMethod";
 import { ForecastWindow } from "./ForecastWindow";
 import { SnapshotSchedule } from "./SnapshotSchedule";
 import { TabActivities } from "./TabActivities";
+import { SiteComplexitySwitch } from "./SiteComplexitySwitch";
 import { HealthBands } from "./HealthBands";
+import { MilestoneWeightSuggestionSettings } from "./MilestoneWeightSuggestionSettings";
 import { CustomWidgets } from "./CustomWidgets";
 import { ShareLinksCard } from '@/components/DashboardShare';
+import { Switch } from '@/components/ui';
 
 const TABS: DashboardTab[] = ["pmo", "cw", "te"];
 type Thresholds = DashboardSettingsInput["thresholds"];
@@ -89,7 +95,7 @@ export function DashboardSettings() {
     value: string,
   ) => {
     const prev = cur.thresholds[code] ?? { green: 0, amber: 0 };
-    const n = value === "" ? NaN : Number(value);
+    const n = value === "" ? Number.NaN : Number(value);
     setDraft({
       ...cur,
       thresholds: { ...cur.thresholds, [code]: { ...prev, [edge]: n } },
@@ -164,11 +170,14 @@ export function DashboardSettings() {
 
       <SnapshotSchedule />
       <TabActivities />
+      <SiteComplexitySwitch />
+      <PortfolioSettings />
       <ProgressRag />
       <CurveSource />
       <ForecastMethod />
       <ForecastWindow />
       <HealthBands />
+      <MilestoneWeightSuggestionSettings />
       <SettingsChangeLog scope="dashboard" />
 
       <fieldset
@@ -264,24 +273,7 @@ export function DashboardSettings() {
                   className="flex flex-wrap items-center gap-2"
                   data-testid={`dsettings-row-${tab}-${r.code}`}
                 >
-                  <label className="flex items-center gap-2">
-                    <input
-                      type="checkbox"
-                      data-testid={`dsettings-shown-${tab}-${r.code}`}
-                      checked={r.shown}
-                      onChange={(e) =>
-                        setTab(
-                          tab,
-                          rows.map((x) =>
-                            x.code === r.code
-                              ? { ...x, shown: e.target.checked }
-                              : x,
-                          ),
-                        )
-                      }
-                    />
-                    {label(cardsOf[r.code]!)}
-                  </label>
+                  <Switch label={label(cardsOf[r.code]!)} data-testid={`dsettings-shown-${tab}-${r.code}`} checked={r.shown} onChange={(e) => setTab( tab, rows.map((x) => x.code === r.code ? { ...x, shown: e.target.checked } : x, ), ) } />
                   <button
                     type="button"
                     className="btn btn-ghost p-1"
@@ -306,6 +298,8 @@ export function DashboardSettings() {
                   >
                     <ArrowDown size={14} />
                   </button>
+                  {/* DB-R: the default width, left/right arrows of a half card and the heading above it, for everyone who has no layout of their own */}
+                  <CardRowControls row={r} rows={rows} index={i} label={label(cardsOf[r.code]!)} testid={(kind) => `dsettings-${kind}-${tab}-${r.code}`} set={(next) => setTab(tab, next)} />
                 </li>
               ))}
             </ol>
@@ -350,7 +344,7 @@ export function DashboardSettings() {
       <UnsavedGuard scope="settings" dirty={!!draft && !invalid} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: s.version, body: { ...toInput(cur), reason } }, { onSuccess: () => { setDraft(null); res(true); }, onError: () => res(false) }))} />
       <button
         className="btn btn-accent"
-        data-testid="dsettings-save"
+        data-testid="dsettings-save" data-sui-save=""
         disabled={!draft || invalid}
         onClick={() => setOpen(true)}
       >
@@ -379,6 +373,7 @@ export function DashboardSettings() {
         />
       )}
     </section>
+    <FlowSettingsPanel />
     <PartialCreditCard />
       <ShareLinksCard />
     </>

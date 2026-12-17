@@ -1,6 +1,6 @@
 # Load test (100 users, 1000 sites)
 
-The target is stated in CLAUDE.md and in the sizing tool: 100 people signed in at the same time, 1000 sites, pages under 2 seconds. This page is the
+The target is stated in owner-answers-2026-11-04.md and in the sizing tool: 100 people signed in at the same time, 1000 sites, pages under 2 seconds. This page is the
 repeatable test for it, how to read it, and the result of the first run.
 
 ## Run it
@@ -68,9 +68,10 @@ it below PostgreSQL `max_connections` minus what the other services use.
 `GET /dashboard` keeps the result of its heavy database call (`dash_overview`, about 0.9 s on 1000 sites) for 30 seconds, in the memory of each API process.
 The key holds the caller's dashboard and issues region scope (read live on every request), the filters, the view, the override flag and the site set of a filter
 tree, so one scope never receives another scope's figures and a rights change applies on the next request. The right check runs on every request before the cache.
-`meta.as_of` is the time the figures were read, so it can be up to 30 seconds old. What this means for users: a task or register change can take up to 30 seconds to show on
-the dashboard. A write to settings, goals, weights, workflow, matrix, roles, delegations, regions, imports, data hub, templates, custom fields, list catalogues, delay
-periods or a data reset clears the cache at once. `DASHBOARD_CACHE_TTL_MS` changes the time; 0 turns it off. A second API process has its own cache.
+`meta.as_of` is the time the figures were read, so it can be up to 30 seconds old. What this means for users: an execution write (a task transition or a site
+write) clears the cache at once, so the dashboard and the portfolio rollup return the live figure on the next read; another register change can take up to
+30 seconds to show. A write to settings, goals, weights, workflow, matrix, roles, delegations, regions, imports, data hub, templates, custom fields, list
+catalogues, delay periods or a data reset also clears the cache at once. `DASHBOARD_CACHE_TTL_MS` changes the time; 0 turns it off. A second API process has its own cache.
 
 ## Result of the first run (2026-11-27)
 

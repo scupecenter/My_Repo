@@ -11,7 +11,7 @@ describe('SiteLinkedRecords (D60 phase 3)', () => {
     await signIn('pm');
     server.use(http.get(`${API_BASE}/registers/site-linked/s1`, () => HttpResponse.json({ items: [
       { register_key: 'invoices', name_en: 'Invoices', name_ar: null, count: 2, linked: true, items: [
-        { entity_id: 'e1', record_id: 'r1', state: 'entry', title: 'INV-1', links: [{ field: 'procurement_record_id', target_register: 'procurement', entity_id: 'p1', label: 'PO-7' }] },
+        { entity_id: 'e1', record_id: 'r1', state: 'entry', title: 'INV-1', links: [{ field: 'procurement_record_id', target_register: 'procurement', entity_id: 'p1', label: 'PO-7', state: 'approved' }] },
       ] },
       { register_key: 'procurement', name_en: 'Procurement', name_ar: null, count: 1, linked: true, items: [{ entity_id: 'p1', title: 'PO-7', links: [] }] },
       { register_key: 'meetings', name_en: 'Meetings', name_ar: null, count: 3, linked: false, items: [] },
@@ -19,6 +19,7 @@ describe('SiteLinkedRecords (D60 phase 3)', () => {
     renderApp(<SiteLinkedRecords siteId="s1" />);
     expect(await screen.findByTestId('site-linked-invoices')).toHaveTextContent('INV-1');
     expect(screen.getByTestId('site-linked-link')).toHaveTextContent('Procurement: PO-7');
+    expect(screen.getByTestId('site-linked-link-state')).toHaveTextContent('Approved');
     expect(screen.getByTestId('site-linked-count-invoices')).toHaveTextContent('2');
     expect(screen.getByTestId('site-linked-orphan-meetings')).toBeInTheDocument();
     expect(screen.queryByTestId('site-linked-orphan-invoices')).not.toBeInTheDocument();

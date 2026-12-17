@@ -1,10 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { DbService } from '../db/db.service';
 import { ProblemException } from '../common/problem';
-import type { AuthContext } from '../auth/auth.types';
+import type { AuthContext } from '../common/auth.types';
 
 /** Actions the database enum "PermissionAction" knows (the contract lists two more that migration 0007 has not added yet). */
-export type DbAction = 'view' | 'create' | 'edit' | 'delete' | 'approve' | 'export' | 'import' | 'download_documents' | 'view_audit' | 'administer';
+export type DbAction = 'view' | 'create' | 'edit' | 'delete' | 'approve' | 'export' | 'import' | 'download_documents' | 'view_audit' | 'administer' | 'draft' | 'edit_definition' | 'publish' | 'propose_data' | 'approve_data';
 
 /**
  * Permission checks answer from the database resolvers (ADR 0003): the API asks, the database decides.
@@ -36,6 +36,19 @@ export class AccessService {
   async requireModuleView(auth: AuthContext, module: string): Promise<void> {
     if (!(await this.hasGrant(auth, module, 'view'))) {
       throw new ProblemException(403, 'module_forbidden', { detail: `You cannot use ${module}.` });
+    }
+  }
+
+  /** N-050 (migration 0893): may the caller open the security settings pages? System Admin, a settings editor, or a holder of an allowed role. */
+  async mayViewSecuritySettings(): Promise<boolean> {
+    const rows = await this.db.tx.$queryRaw<{ ok: boolean }[]>`SELECT app_may_view_security_settings() AS ok`;
+    return rows[0]?.ok === true;
+  }
+
+  /** 403 module_forbidden when the security settings pages are hidden from this caller (same rule as the UI). */
+  async requireSecuritySettingsView(): Promise<void> {
+    if (!(await this.mayViewSecuritySettings())) {
+      throw new ProblemException(403, 'module_forbidden', { detail: 'You cannot use the security settings.' });
     }
   }
 

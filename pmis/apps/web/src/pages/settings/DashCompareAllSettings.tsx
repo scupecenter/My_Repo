@@ -8,10 +8,10 @@ import { canEditDisplayDefaults } from '@/components/TableStandard';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
+import { LoadingSkeleton } from '@/components/States';
 
 /**
- * Settings > Alerts > Comment threads, second card (N-062, migration 1049): whether a resolved thread is shown collapsed and whether a comment list opens on the
- * open threads only. Saved with a reason, If-Match and an audit row like the other interface features (ui.features, section dash_compare_all). Display only.
+ * Settings > Screens > Dashboard, card (DB-P10, migration 1074): one Compare with period for all dashboard cards. Saved with a reason, If-Match and an audit row like the other interface features (ui.features, section dash_compare_all). Display only.
  */
 export function DashCompareAllSettings() {
   const { t } = useTranslation();
@@ -23,7 +23,7 @@ export function DashCompareAllSettings() {
   const can = canEditDisplayDefaults(me);
   const errs = fieldErrors(save.error);
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="dca-error">{errText(q.error, t)}</p>;
-  if (!q.data) return <p className="text-mute">{t('common.loading')}</p>;
+  if (!q.data) return <LoadingSkeleton rows={3} />;
   const saved = q.data.sections as unknown as { dash_compare_all?: Partial<UiDashCompareAll> };
   const v: UiDashCompareAll = f ?? { ...DASH_COMPARE_ALL_SEED, ...saved.dash_compare_all };
   return (

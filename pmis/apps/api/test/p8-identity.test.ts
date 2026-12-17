@@ -2,7 +2,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { TwoFactorService } from '../src/auth/two-factor.service';
-import { base32Decode, hotp, stepOf } from '../src/auth/totp';
+import { base32Decode, hotp, stepOf } from '../src/common/totp';
 import type { MailMessage } from '../src/mail/mail.port';
 import { MailPort } from '../src/mail/mail.port';
 import { Api, adminApi, delegate, loggedIn, makeProfile, makeRole, makeUser, startApp, superDb, TestUser } from './helpers';

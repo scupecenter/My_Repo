@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { optimisticPatch } from './optimistic';
 import { api, ApiError } from './client';
 import type { components } from './schema';
 
@@ -64,7 +65,13 @@ export function useHomePinOps() {
   const settle = () => void qc.invalidateQueries({ queryKey: PIN_KEY });
   return {
     pin: useMutation<{ view_id: string; pinned_home: boolean }, ApiError, string>({ mutationFn: (id) => api.post(`/saved-views/${id}/pin`, { body: {} }), onSuccess: settle }),
-    unpin: useMutation<{ view_id: string; pinned_home: boolean }, ApiError, string>({ mutationFn: (id) => api.post(`/saved-views/${id}/unpin`, { body: {} }), onSuccess: settle }),
+    // UX-3: an unpin takes the pin off the home page at once; a failed call puts it back.
+    unpin: useMutation<{ view_id: string; pinned_home: boolean }, ApiError, string, { rollback: () => void }>({
+      mutationFn: (id) => api.post(`/saved-views/${id}/unpin`, { body: {} }),
+      onMutate: async (id) => ({ rollback: await optimisticPatch<HomeViewPin[]>(qc, PIN_KEY, (d) => d.filter((p) => p.view_id !== id)) }),
+      onError: (_e, _id, ctx) => ctx?.rollback(),
+      onSettled: settle,
+    }),
   };
 }
 
@@ -93,7 +100,7 @@ export type FilterFieldList = S['FilterFieldList'];
 
 /** The screens whose lists accept the `filter` parameter (the others keep their simple filters). */
 export const hasFilterBuilder = (screen: string) =>
-  screen === 'sites' || screen === 'sites-stream' || screen === 'site-tasks' || screen === 'tasks-board' || screen === 'dashboard' || /^register-[a-z0-9_]{2,60}$/.test(screen) || /^site360-[a-z0-9_]{2,40}$/.test(screen);
+  screen === 'sites' || screen === 'sites-stream' || screen === 'site-tasks' || screen === 'tasks-board' || screen === 'dashboard' || /^register-[a-z0-9_]{2,60}$/.test(screen) || /^(site360|site-master)-[a-z0-9_]{2,40}$/.test(screen);
 
 /** 0.15.45: a field also carries its `group` (key and two labels) and `truncated` (the option list was cut; the search narrows it). */
 export type UnifiedField = FilterField;
@@ -107,8 +114,9 @@ export type FilterFieldValues = S['FilterFieldValues'];
 
 /** 0.15.49: the values of a truncated enum field that match `q`, searched on the server (the caller debounces `q`). */
 export const useFilterFieldValues = (screen: string, field: string, q: string, enabled = true) =>
-  useQuery({ queryKey: ['filter-field-values', screen, field, q], enabled: enabled && !!screen && !!field && q.trim() !== '', staleTime: 60_000, placeholderData: (prev) => prev,
-    queryFn: () => api.get<FilterFieldValues>(`/saved-views/filter-fields/${encodeURIComponent(field)}/values`, { query: { screen_key: screen, q: q.trim(), limit: 50 } }) });
+  useQuery<FilterFieldValues>({ queryKey: ['filter-field-values', screen, field, q], enabled: enabled && !!screen && !!field && q.trim() !== '', staleTime: 60_000, placeholderData: (prev) => prev,
+    // The signal aborts the stale filter search on the network when a newer term supersedes it.
+    queryFn: ({ signal }) => api.get<FilterFieldValues>(`/saved-views/filter-fields/${encodeURIComponent(field)}/values`, { query: { screen_key: screen, q: q.trim(), limit: 50 }, signal }) });
 
 /** A tree for the URL and the `filter` parameter; an empty tree is no filter. */
 export const encodeFilter = (t: FilterTree | null | undefined): string => (t && t.items.length ? JSON.stringify(t) : '');

@@ -2,7 +2,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { OpsLimitsService } from '../src/ops/ops-limits.service';
-import { OPS_LIMIT_DEFAULTS, limit, loginLimits, resetLimits } from '../src/ops/ops-limits';
+import { OPS_LIMIT_DEFAULTS, limit, loginLimits, resetLimits } from '../src/common/ops-limits';
 import { q } from './calc-helpers';
 import { Api, delegate, startApp, superDb } from './helpers';
 import { G } from './reg-helpers';
@@ -61,8 +61,11 @@ describe('defaults', () => {
     expect(limit('session.idle_hours')).toBe(8);
   });
 
-  it('every signed-in user reads; only a System Admin can edit', async () => {
-    for (const [who, can] of [[plain, false], [delegateAll, false], [admin, true]] as [Actor, boolean][]) {
+  it('a plain user is refused (N-050); a settings editor and a System Admin read; only a System Admin can edit', async () => {
+    const refused = await read(plain);
+    expect(refused.status).toBe(403);
+    expect(refused.body.code).toBe('module_forbidden');
+    for (const [who, can] of [[delegateAll, false], [admin, true]] as [Actor, boolean][]) {
       const r = await read(who);
       expect(r.status).toBe(200);
       expect(etag(r)).toMatch(/^"\d{1,10}"$/);
