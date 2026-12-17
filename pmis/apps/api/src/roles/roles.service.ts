@@ -14,12 +14,12 @@ import { customModuleKeys } from '../permissions/custom-modules';
 
 const reason = z.string().trim().min(3).max(1000);
 /** Role capabilities (migration 0055, Q165): who reads the whole Audit Log, and who reads it as a Team Lead (their modules and regions). */
-export const ROLE_CAPABILITIES = ['audit_full_reader', 'team_lead'] as const;
+const ROLE_CAPABILITIES = ['audit_full_reader', 'team_lead'] as const;
 const regionId = z.number().int().min(1).max(99);
 const regionScope = z.union([z.literal('all'), z.array(regionId).max(99)]);
 const moduleScope = z.union([z.literal('all'), z.array(z.string().min(1).max(60)).max(100)]);
 
-export const DASHBOARD_TABS = ['pmo', 'cw', 'te'] as const;
+const DASHBOARD_TABS = ['pmo', 'cw', 'te'] as const;
 
 const inputSchema = z.object({
   code: z.string().regex(/^[A-Z][A-Z0-9_]{1,40}$/),
@@ -56,7 +56,7 @@ const patchSchema = z.object({
   reason,
 }).strict();
 
-export interface RoleRefDto {
+interface RoleRefDto {
   id: string;
   code: string;
   name_en: string;
@@ -222,10 +222,10 @@ export class RolesService {
     const access = new Map((await this.db.tx.$queryRaw<{ id: string; dashboard_tabs: string[]; hide_messages_inbox: boolean }[]>(Prisma.sql`
       SELECT id::text AS id, dashboard_tabs, hide_messages_inbox FROM roles WHERE id = ANY(${rows.map((r) => r.id)}::uuid[])`)).map((c) => [c.id, c]));
     const caps = new Map((await this.db.tx.$queryRaw<{ id: string; capabilities: string[] }[]>(Prisma.sql`
-      SELECT id::text AS id, capabilities FROM roles WHERE id = ANY(${rows.map((r) => r.id)}::uuid[])`)).map((c) => [c.id, [...c.capabilities].sort()]));
+      SELECT id::text AS id, capabilities FROM roles WHERE id = ANY(${rows.map((r) => r.id)}::uuid[])`)).map((c) => [c.id, [...c.capabilities].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0))]));
     return rows.map((r) => {
       const regions = r.default_regions.map((x) => x.region_id).sort((a, b) => a - b);
-      const modules = r.default_modules.map((x) => x.module_key).sort();
+      const modules = r.default_modules.map((x) => x.module_key).sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0));
       return {
         ...ref(r),
         description_en: r.description_en,
@@ -235,7 +235,7 @@ export class RolesService {
         default_module_keys: r.default_all_modules ? 'all' : modules,
         can_hold_matrix_levels: r.can_hold_matrix_levels,
         capabilities: caps.get(r.id) ?? [],
-        dashboard_tabs: [...(access.get(r.id)?.dashboard_tabs ?? ['cw', 'pmo', 'te'])].sort(),
+        dashboard_tabs: [...(access.get(r.id)?.dashboard_tabs ?? ['cw', 'pmo', 'te'])].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)),
         hide_messages_inbox: access.get(r.id)?.hide_messages_inbox ?? false,
         is_active: r.is_active,
         active_assignment_count: count.get(r.id) ?? 0,
