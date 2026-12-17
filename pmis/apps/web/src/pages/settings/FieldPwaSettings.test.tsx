@@ -11,7 +11,7 @@ describe('Settings > Screens > Field mode', () => {
     await api.post('/__mock/step-up');
     renderApp(<App />, { route: '/admin/settings/screens/field-mode' });
     const sw = (await screen.findByTestId('fps-enabled')) as HTMLInputElement;
-    expect(sw.checked).toBe(false);
+    expect(sw).toHaveAttribute('aria-checked', 'false');
     const u = userEvent.setup();
     await u.click(sw);
     fireEvent.change(screen.getByTestId('fps-max_queue'), { target: { value: '30' } });
@@ -19,7 +19,7 @@ describe('Settings > Screens > Field mode', () => {
     await u.type(await screen.findByTestId('fps-dialog-reason'), 'site teams');
     await u.click(screen.getByTestId('fps-dialog-submit'));
     await waitFor(() => expect(screen.getByTestId('fps-save')).toBeDisabled());
-    expect((screen.getByTestId('fps-enabled') as HTMLInputElement).checked).toBe(true);
+    expect(screen.getByTestId('fps-enabled')).toHaveAttribute('aria-checked', 'true');
   });
 
   it('chooses whether Field mode shows the distance to each site, and in which unit (N-099)', async () => {
@@ -27,7 +27,7 @@ describe('Settings > Screens > Field mode', () => {
     await api.post('/__mock/step-up');
     renderApp(<App />, { route: '/admin/settings/screens/field-mode' });
     const sw = (await screen.findByTestId('fps-show-distance')) as HTMLInputElement;
-    expect(sw.checked).toBe(true);
+    expect(sw).toHaveAttribute('aria-checked', 'true');
     expect((screen.getByTestId('fps-distance-unit') as HTMLSelectElement).value).toBe('km');
     const u = userEvent.setup();
     fireEvent.change(screen.getByTestId('fps-distance-unit'), { target: { value: 'mi' } });
@@ -37,7 +37,7 @@ describe('Settings > Screens > Field mode', () => {
     await u.type(await screen.findByTestId('fps-dialog-reason'), 'imperial team');
     await u.click(screen.getByTestId('fps-dialog-submit'));
     await waitFor(() => expect(screen.getByTestId('fps-save')).toBeDisabled());
-    expect((screen.getByTestId('fps-show-distance') as HTMLInputElement).checked).toBe(false);
+    expect(screen.getByTestId('fps-show-distance')).toHaveAttribute('aria-checked', 'false');
   });
   it('is read only for a user who cannot edit display defaults', async () => {
     await signIn('reviewer');
