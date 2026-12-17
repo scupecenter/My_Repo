@@ -16,6 +16,7 @@ No separate spec document covers this slice; this note is its spec.
 API:
 Web:
 - `apps/web/src/components/GridColumnAdmin.tsx`
+- `apps/web/src/components/GridColumnAdmin.test.tsx` (loaded and failed impact preview)
 ## Tests
 ## Docs
 - `docs/changelog-fragments/2026-12-04-grid-column-impact-error.md`
