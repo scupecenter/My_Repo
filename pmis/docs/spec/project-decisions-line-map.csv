@@ -6,7 +6,7 @@ decision_file_line,first_words,new_location,overlap
 7,All paths below are relative to `pmis/` unless marked as rep,pmis/docs/spec/project-decisions-preserved.md (verbatim),
 9,Read before any work:,pmis/docs/spec/project-decisions-preserved.md (verbatim),
 10,1. `docs/reference/PMIS_Workspace_Blueprint_v1.1.html`: the ,pmis/docs/spec/project-decisions-preserved.md (verbatim),
-11,2. `docs/reference/GSDN_Rebuild_Decisions.md`: decisions D1–,pmis/docs/spec/project-decisions-preserved.md (verbatim),
+11,2. the rebuild decisions reference in docs/reference: decisions D1–,pmis/docs/spec/project-decisions-preserved.md (verbatim),
 12,3. The system itself is the reference for the Master structu,pmis/docs/spec/project-decisions-preserved.md (verbatim),
 13,4. `docs/spec/` (written by domain-analyst) and `contracts/o,pmis/docs/spec/project-decisions-preserved.md (verbatim),
 15,## Domain facts (do not change without an ADR),pmis/docs/spec/project-decisions-preserved.md (verbatim),
