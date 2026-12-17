@@ -25,6 +25,32 @@ env:
   NODE_VERSION: '24'
 
 jobs:
+  pr-hygiene:
+    name: Pull request hygiene (migration numbers, fragments)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Fragments (contract history, handover rows) and their test
+        working-directory: pmis
+        run: |
+          bash tools/release/test-merge-fragments.sh
+          python3 tools/release/merge-fragments.py --check
+      - name: Migration numbers are free (pull requests only)
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          git fetch --quiet origin main
+          python3 pmis/tools/check-pr-migrations.py --base origin/main
+
   # Decides which heavy jobs a pull request needs. Fails open: on a push, on any error, or for a file this list does not know,
   # both jobs run. A job skipped by its `if:` counts as passed for a required check (the check name is unchanged).
   changes:
