@@ -195,3 +195,21 @@ Acceptance journey with no manual intermediate step: submit complete change
 trigger notifies chair -> chair signs conditional decision -> tasks generated
 automatically -> owner closes with evidence -> decision auto-closes and PMO
 sees it; an expired round auto-closes undecided with no approval.
+
+## Trust control link (items 24, batch A interface)
+Document control, fingerprints and the trust items enter the committee and
+everywhere else: Business Case, plans and every approved document carry
+version + SHA-256, and their approval enters the one trust policy and
+evidence register with fingerprint, signature, verification and
+revoke/replace semantics. The policy/evidence-register core is batch A in
+#1536 (currently blocked by a GitHub 403, documented in batch-a.md); this
+committee builds no parallel register, policy engine or key. It links to the
+documented interface: assurance level 0-3 in settings (default 1: internal
+seal + re-authentication step-up on the signed decision), scope
+type/project/party on every trust event, and a catalogue-conforming
+`trust_event` (`steering.decision.signed`) stored on the decision with the
+evidence-pack, decision and minutes fingerprints for the batch-A register to
+consume. Revoke/replace of evidence suspends the decision (item 5 semantics);
+`GET .../verify` returns the trust block and validity. Acceptance visible
+below: approved by the steering committee on the same document version,
+verifiable by fingerprint.

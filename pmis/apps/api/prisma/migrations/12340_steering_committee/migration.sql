@@ -136,6 +136,8 @@ CREATE TABLE IF NOT EXISTS steering_decisions (
   submission_id uuid NOT NULL REFERENCES steering_submissions (id) ON DELETE CASCADE,
   outcome text NOT NULL CHECK (outcome IN ('approved','approved_with_conditions','rejected','returned','advice','deferred')),
   binding boolean NOT NULL DEFAULT true,
+  assurance_level integer NOT NULL DEFAULT 1 CHECK (assurance_level BETWEEN 0 AND 3),
+  trust_event jsonb NOT NULL DEFAULT '{}'::jsonb,
   returned_to_id uuid REFERENCES users (id) ON UPDATE CASCADE,
   idempotency_key text UNIQUE,
   rationale text NOT NULL CHECK (char_length(rationale) BETWEEN 3 AND 8000),
@@ -225,7 +227,7 @@ CREATE TRIGGER steering_events_no_update BEFORE UPDATE OR DELETE ON steering_eve
 
 INSERT INTO public.settings (key, value, description, updated_at)
 VALUES ('steering.committee',
-  '{"enabled":true,"quorum_pct":50,"quorum_min":2,"require_chair_for_quorum":true,"sponsor_votes":false,"secretary_votes":false,"require_pmo_review":true,"require_sponsor_review":false,"require_coi_declaration":true,"allow_delegation":true,"allow_alternate":true,"decision_due_days":14,"condition_due_days":30,"reminder_days_before":3,"escalate_after_days":3,"membership_warn_days":30,"sign_decision":true,"sign_minutes":true,"notify_members":true,"show_on_mobile":true,"meeting_mode":"async","automation":{"auto_triage":true,"auto_notify":true,"auto_close_round":true,"auto_escalate":true,"auto_generate_tasks":true,"auto_follow_up":true,"auto_close_decision":true,"auto_escalate_exception":true},"version":0}'::jsonb,
+  '{"enabled":true,"quorum_pct":50,"quorum_min":2,"require_chair_for_quorum":true,"sponsor_votes":false,"secretary_votes":false,"require_pmo_review":true,"require_sponsor_review":false,"require_coi_declaration":true,"allow_delegation":true,"allow_alternate":true,"decision_due_days":14,"condition_due_days":30,"reminder_days_before":3,"escalate_after_days":3,"membership_warn_days":30,"sign_decision":true,"sign_minutes":true,"notify_members":true,"show_on_mobile":true,"meeting_mode":"async","assurance_level":1,"automation":{"auto_triage":true,"auto_notify":true,"auto_close_round":true,"auto_escalate":true,"auto_generate_tasks":true,"auto_follow_up":true,"auto_close_decision":true,"auto_escalate_exception":true},"version":0}'::jsonb,
   'Steering committee (migration 12340, item 11): global defaults; scoped overrides live in steering_committee_settings per committee/project/party/decision kind.',
   now())
 ON CONFLICT (key) DO NOTHING;
@@ -321,7 +323,8 @@ BEGIN
             'via', v.via, 'choice', v.choice, 'coi_declared', v.coi_declared, 'note', v.note) ORDER BY v.created_at)
           FROM public.steering_votes v WHERE v.submission_id = s.id), '[]'::jsonb),
         'decisions', coalesce((SELECT jsonb_agg(jsonb_build_object('id', d.id, 'outcome', d.outcome,
-            'rationale', d.rationale, 'binding', d.binding, 'returned_to_id', d.returned_to_id, 'evidence_pack_sha256', d.evidence_pack_sha256,
+            'rationale', d.rationale, 'binding', d.binding, 'returned_to_id', d.returned_to_id,
+            'assurance_level', d.assurance_level, 'trust_event', d.trust_event, 'evidence_pack_sha256', d.evidence_pack_sha256,
             'decision_sha256', d.decision_sha256, 'signed_by', d.signed_by, 'signed_at', d.signed_at,
             'minutes_sha256', d.minutes_sha256, 'minutes_signed_by', d.minutes_signed_by,
             'minutes_signed_at', d.minutes_signed_at, 'status', d.status, 'created_at', d.created_at,
@@ -663,7 +666,7 @@ BEGIN
     WHERE submission_id = p_submission AND status IN ('active','suspended');
   INSERT INTO public.steering_decisions (submission_id, outcome, rationale, evidence_pack_sha256,
     decision_sha256, votes_snapshot, signed_by, signed_at, minutes_text, minutes_sha256,
-    minutes_signed_by, minutes_signed_at, binding, returned_to_id, idempotency_key)
+    minutes_signed_by, minutes_signed_at, binding, returned_to_id, idempotency_key, assurance_level, trust_event)
   VALUES (p_submission, outcome, p_body->>'rationale', pack, dsha, snap,
     CASE WHEN coalesce((cfg->>'sign_decision')::boolean,true) THEN a END,
     CASE WHEN coalesce((cfg->>'sign_decision')::boolean,true) THEN now() END,
@@ -671,7 +674,17 @@ BEGIN
     CASE WHEN coalesce((cfg->>'sign_minutes')::boolean,true) AND msha IS NOT NULL THEN a END,
     CASE WHEN coalesce((cfg->>'sign_minutes')::boolean,true) AND msha IS NOT NULL THEN now() END,
     outcome IN ('approved','approved_with_conditions','rejected'), s.presenter_id,
-    p_body->>'idempotency_key')
+    p_body->>'idempotency_key',
+    coalesce((cfg->>'assurance_level')::int, 1),
+    -- Trust interface (final-proposal items 1,2,5,18,23; batch A core in #1536
+    -- is the policy/evidence-register owner): this event conforms to the one
+    -- trust event catalogue for that register to consume. No parallel
+    -- register, policy engine or key is built here.
+    jsonb_build_object('event_type','steering.decision.signed','assurance_level',coalesce((cfg->>'assurance_level')::int,1),
+      'scope', jsonb_build_object('type', s.kind, 'project_code', s.project_code, 'party_key', s.party_key),
+      'submission_id', p_submission, 'outcome', outcome, 'evidence_pack_sha256', pack,
+      'decision_sha256', dsha, 'minutes_sha256', msha, 'actor_id', a,
+      'revoke_replace', 'evidence_change_suspends_decision'))
   RETURNING id INTO did;
   FOR act IN SELECT * FROM jsonb_array_elements(coalesce(p_body->'actions','[]'::jsonb)) LOOP
     INSERT INTO public.steering_actions (decision_id, kind, title, owner_id, due_at, evidence_pack_sha256, pmis_task_ref)
@@ -947,6 +960,8 @@ BEGIN
     ORDER BY created_at DESC LIMIT 1;
   RETURN jsonb_build_object('submission_id', p_submission, 'current_pack_sha256', pack,
     'decision_id', d.id, 'decision_status', d.status, 'decision_pack_sha256', d.evidence_pack_sha256,
+    'approved_by', CASE WHEN d.id IS NULL THEN NULL ELSE 'steering_committee' END,
+    'assurance_level', d.assurance_level, 'trust_event', d.trust_event,
     'valid', (d.id IS NOT NULL AND d.status IN ('active','closed') AND d.evidence_pack_sha256 = pack));
 END $$;
 

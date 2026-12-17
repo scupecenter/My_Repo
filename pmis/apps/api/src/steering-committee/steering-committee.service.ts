@@ -48,6 +48,7 @@ const configShape = z.object({
   membership_warn_days: z.number().int().min(0).max(365).optional(),
   sign_decision: z.boolean().optional(), sign_minutes: z.boolean().optional(),
   meeting_mode: z.enum(["async", "virtual", "hybrid"]).optional(),
+  assurance_level: z.number().int().min(0).max(3).optional(),
   automation: z.object({
     auto_triage: z.boolean().optional(), auto_notify: z.boolean().optional(),
     auto_close_round: z.boolean().optional(), auto_escalate: z.boolean().optional(),
