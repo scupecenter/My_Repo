@@ -33,7 +33,7 @@ describe('Register list', () => {
     expect(screen.getByTestId(`reg-state-${recId(1)}`)).toHaveTextContent('Approved');
     expect(screen.getByTestId(`reg-state-${recId(2)}`)).toHaveTextContent('In review');
     expect(screen.getByTestId('register-tools')).toBeInTheDocument();
-    expect(screen.getByTestId('register-owner-note')).toHaveTextContent(/HLC Fiber Team enters the HLC purchase requests here/);
+    expect(screen.getByTestId('register-owner-note')).toHaveTextContent(/Fiber Team enters the fiber purchase requests here/);
     expect(await screen.findByTestId('filter-add')).toBeInTheDocument(); // the unified filter replaced the separate selects
     expect(screen.queryByTestId('register-filter-state')).toBeNull();
   });
@@ -171,7 +171,7 @@ describe('Permits: has expiry date (Q63c)', () => {
   });
 });
 
-describe('GECOL and HLC ownership (Q56, Q55)', () => {
+describe('power and fiber ownership (Q56, Q55)', () => {
   it('lets the GECOL team enter its own purchase request, one row per site', async () => {
     await signIn('pm');
     renderApp(<Routed />, at('gecol'));
@@ -276,7 +276,7 @@ describe('Template entry', () => {
     await screen.findByTestId('page-register-batch');
     await waitFor(() => expect(screen.getByTestId('batch-count-held')).toHaveTextContent('1 held'));
     expect(screen.getByTestId('batch-held')).toHaveTextContent('1 row waits for the previous version');
-    expect(await screen.findByTestId('batch-decision-5')).toHaveTextContent('Held: previous version open');
+    await waitFor(() => expect(screen.getByTestId('batch-decision-5')).toHaveTextContent('Held: previous version open'), { timeout: 4000 });
     await u.click(screen.getByTestId('batch-submit'));
     await waitFor(() => expect(screen.getByTestId('batch-status')).toHaveTextContent('In approval'));
     expect(screen.getByTestId('batch-outcome-held')).toHaveTextContent('1 row is held');

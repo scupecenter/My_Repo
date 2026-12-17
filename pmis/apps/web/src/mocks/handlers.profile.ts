@@ -17,13 +17,24 @@ const navOk = (v: unknown): boolean => {
       if (!Array.isArray(x) || x.length > (k === 'pins' ? 20 : 200) || x.some((e) => typeof e !== 'string' || !NAV_KEY.test(e))) return false;
       continue;
     }
+    if (k === 'mode') { if (x !== 'pinned' && x !== 'autohide') return false; continue; }
+    if (k === 'moves') {
+      if (x === null || typeof x !== 'object' || Array.isArray(x) || Object.keys(x).length > 200) return false;
+      if (Object.entries(x as Record<string, unknown>).some(([mk, h]) => !NAV_KEY.test(mk) || typeof h !== 'string' || !/^[a-z0-9_.-]{1,60}$/.test(h))) return false;
+      continue;
+    }
+    if (k === 'heading_order') {
+      if (!Array.isArray(x) || x.length > 100 || x.some((e) => typeof e !== 'string' || !/^[a-z0-9_.-]{1,60}$/.test(e))) return false;
+      continue;
+    }
     return false;
   }
   return true;
 };
-import { isBrand } from '@/lib/brands';
+import { normalizeBrand } from '@/lib/brands';
 import { checkCode, codeProblem, GENERIC, needAdmin, recordFailure, userByParam, whoOf } from './handlers.auth';
 import { guard, problem, stepUp } from './handlers';
+import { outboundRecipientChannels } from './handlers.settings';
 import { passwordRules } from './handlers.auth';
 import { newRecoveryCodes, newSecret, otpauth } from './totp';
 
@@ -33,7 +44,7 @@ const SELF_EDITABLE = ['display_name', 'locale', 'theme', 'ui_brand', 'ui_prefs'
 export const MOCK_EMAIL_CODE = 'ABCD-2345';
 const ADMIN_OWNED = ['email', 'phone', 'employee_id', 'status', 'team', 'teams', 'region', 'region_id', 'region_ids', 'regions', 'role', 'roles', 'role_ids', 'assignments', 'department', 'department_id', 'manager', 'manager_id', 'position', 'title', 'groups'];
 const E164 = /^\+[1-9][0-9]{7,14}$/;
-const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+const EMAIL = /^[^@\s]+@[^@\s.]+(?:\.[^@\s.]+)+$/;
 const iso = () => new Date().toISOString();
 
 const acct = () => db().session!.account;
@@ -73,7 +84,7 @@ function usedEmails(except: string): Set<string> {
   return out;
 }
 
-export function profileBody(): MyProfile {
+function profileBody(): MyProfile {
   const v = viewer()!, key = acct(), c = cred(key), o = over(key);
   const state = tfLabel(c), enforced = !!c?.tf?.on && !!c.tf.enforced, local = isLocal();
   const mine = changes().filter((x) => x.account === key).sort((a, b) => (a.requested_at < b.requested_at ? 1 : -1))[0];
@@ -126,33 +137,49 @@ const NP_TYPES = [
   { code: 'approval_due', label_en: 'Approval waiting', label_ar: 'اعتماد بانتظار الإجراء', kind: 'approval_due', category: 'approvals', mandatory: false },
   { code: 'security_alert', label_en: 'Security alert', label_ar: 'تنبيه أمني', kind: 'security_alert', category: 'security', mandatory: true },
 ];
-const npState = { version: 0, digest_frequency: 'default' as string, types: {} as Record<string, { in_app: boolean; email: boolean }>, dnd: { enabled: false, start: 1320, end: 420, days: [0, 1, 2, 3, 4, 5, 6], timezone: null as string | null }, snooze_until: null as string | null,
+const npState = { version: 0, channel_optout: [] as string[], digest_frequency: 'default' as string, digest_hour: null as number | null, digest_weekday: null as number | null, types: {} as Record<string, Record<string, boolean>>, dnd: { enabled: false, start: 1320, end: 420, days: [0, 1, 2, 3, 4, 5, 6], timezone: null as string | null }, snooze_until: null as string | null,
   org: { allow_personal: true, allow_dnd: true, dedupe_minutes: 10, decision_retention_days: 30, version: 0 }, decisions: [] as { id: number; kind: string; channel: string; reason: string; title: string | null; link: string | null; created_at: string }[] };
+const NP_CHANNELS = ['in_app', 'email', 'sms', 'whatsapp', 'telegram', 'web_push', 'webhook', 'chat'];
 const npBody = () => ({
-  version: npState.version, digest_frequency: npState.digest_frequency,
-  types: NP_TYPES.map((x) => ({ ...x, in_app: x.mandatory ? true : (npState.types[x.code]?.in_app ?? true), email: x.mandatory ? true : (npState.types[x.code]?.email ?? true) })),
+  version: npState.version, digest_frequency: npState.digest_frequency, digest_hour: npState.digest_hour, digest_weekday: npState.digest_weekday, custom_channels: [] as { key: string; label_en: string; label_ar: string; enabled: boolean }[],
+  types: NP_TYPES.map((x) => {
+    const channels = Object.fromEntries(NP_CHANNELS.map((ch) => [ch, x.mandatory ? true : (npState.types[x.code]?.[ch] ?? true)]));
+    return { ...x, in_app: channels.in_app, email: channels.email, channels };
+  }),
   dnd: { ...npState.dnd, effective_timezone: 'Africa/Tripoli' },
+  channel_optout: npState.channel_optout, recipient_channels: outboundRecipientChannels(),
   snooze_until: npState.snooze_until, quiet_now: !!npState.snooze_until && new Date(npState.snooze_until) > new Date(),
   org: { allow_personal: npState.org.allow_personal, allow_dnd: npState.org.allow_dnd, dedupe_minutes: npState.org.dedupe_minutes },
 });
 let npLastTest = 0;
-let escState: { version: number; steps: { kind: string; after_hours: number; to_manager?: boolean; to_role?: string; max_steps?: number }[] } = { version: 0, steps: [] };
+let cfState = { version: 0, enabled: false, escalate_after_dead: 1, notify_system_admins: true, automation_event: true };
+let adState = { version: 0, enabled: false, window_minutes: 60, grouping_keys: ['kind', 'title', 'link'] as string[], urgent_bypass: true, metrics: { hours: 24, delivered: 0, grouped: 0, noise_removed_pct: 0, escalation_delivered: 0, escalation_grouped: 0, lost_escalation: 0 } };
+let qsState = { version: 0, quiet_summary: false, channel_digest: false, channel_digest_hour: 8, channel_digest_weekday: 1, channel_digest_channels: ['whatsapp', 'sms'] as string[] };
+type EscStepMock = { kind: string; after_hours: number; to_manager?: boolean; to_role?: string; max_steps?: number; channels?: string[]; method?: string; respect_quiet_hours?: boolean; quiet_hours_action?: string };
+let escState: { version: number; steps: EscStepMock[] } = { version: 0, steps: [] };
 const npHandlers = [
   http.get(`${B}/me/notification-prefs`, () => { const g = guard(); if (g) return g; return HttpResponse.json(npBody()); }),
   http.put(`${B}/me/notification-prefs`, async ({ request }) => {
     const g = guard(); if (g) return g;
     if (!npState.org.allow_personal) return problem(403, 'field_read_only', 'Switched off');
     if (request.headers.get('if-match') !== `"${npState.version}"`) return problem(412, 'precondition_failed', 'Changed since read');
-    const b = (await request.json()) as { digest_frequency?: string; types?: Record<string, { in_app?: boolean; email?: boolean }>; dnd?: Partial<typeof npState.dnd> };
+    const b = (await request.json()) as { digest_frequency?: string; digest_hour?: number | null; digest_weekday?: number | null; types?: Record<string, Record<string, boolean>>; dnd?: Partial<typeof npState.dnd>; channel_optout?: string[] };
     if (b.types) {
       npState.types = {};
       for (const [k, v] of Object.entries(b.types)) {
         const t = NP_TYPES.find((x) => x.code === k);
         if (!t) return problem(422, 'validation_failed', 'Unknown type');
-        if (!t.mandatory && (v.in_app === false || v.email === false)) npState.types[k] = { in_app: v.in_app ?? true, email: v.email ?? true };
+        if (Object.keys(v).some((ch) => !NP_CHANNELS.includes(ch) && !/^custom_[a-z][a-z0-9_]{1,39}$/.test(ch))) return problem(422, 'validation_failed', 'Unknown channel');
+        if (!t.mandatory && Object.values(v).some((x) => x === false)) npState.types[k] = { in_app: v.in_app ?? true, email: v.email ?? true, ...v };
       }
     }
+    if (b.channel_optout) {
+      if (b.channel_optout.some((c) => !['whatsapp', 'sms', 'telegram', 'web_push'].includes(c))) return problem(422, 'validation_failed', 'Unknown channel');
+      npState.channel_optout = [...new Set(b.channel_optout)];
+    }
     if (b.digest_frequency) npState.digest_frequency = b.digest_frequency;
+    if (b.digest_hour !== undefined) npState.digest_hour = b.digest_hour;
+    if (b.digest_weekday !== undefined) npState.digest_weekday = b.digest_weekday;
     if (b.dnd) npState.dnd = { ...npState.dnd, ...b.dnd } as typeof npState.dnd;
     npState.version += 1;
     return HttpResponse.json(npBody());
@@ -178,12 +205,36 @@ const npHandlers = [
     npState.org = { ...npState.org, ...b, version: npState.org.version + 1 } as typeof npState.org;
     return HttpResponse.json(npState.org);
   }),
+  http.get(`${B}/admin/notification-quiet-summary`, () => { const g = guard(); if (g) return g; return HttpResponse.json(qsState); }),
+  http.put(`${B}/admin/notification-quiet-summary`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (request.headers.get('if-match') !== `"${qsState.version}"`) return problem(412, 'precondition_failed', 'Changed since read');
+    const b = (await request.json()) as Partial<typeof qsState>;
+    qsState = { ...qsState, ...b, version: qsState.version + 1 };
+    return HttpResponse.json(qsState);
+  }),
+  http.get(`${B}/admin/notification-channel-failure`, () => { const g = guard(); if (g) return g; return HttpResponse.json(cfState); }),
+  http.put(`${B}/admin/notification-channel-failure`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (request.headers.get('if-match') !== `"${cfState.version}"`) return problem(412, 'precondition_failed', 'Changed since read');
+    const b = (await request.json()) as Partial<typeof cfState>;
+    cfState = { ...cfState, ...b, version: cfState.version + 1 };
+    return HttpResponse.json(cfState);
+  }),
+  http.get(`${B}/admin/notification-alert-dedupe`, () => { const g = guard(); if (g) return g; return HttpResponse.json(adState); }),
+  http.put(`${B}/admin/notification-alert-dedupe`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (request.headers.get('if-match') !== `"${adState.version}"`) return problem(412, 'precondition_failed', 'Changed since read');
+    const b = (await request.json()) as Partial<typeof adState>;
+    adState = { ...adState, ...b, urgent_bypass: true, version: adState.version + 1 };
+    return HttpResponse.json(adState);
+  }),
   http.get(`${B}/admin/notification-escalation`, () => { const g = guard(); if (g) return g; return HttpResponse.json(escState); }),
   http.put(`${B}/admin/notification-escalation`, async ({ request }) => {
     const g = guard(); if (g) return g;
     if (request.headers.get('if-match') !== `"${escState.version}"`) return problem(412, 'precondition_failed', 'Changed since read');
-    const b = (await request.json()) as { steps: { kind: string; after_hours: number; to_manager?: boolean; to_role?: string; max_steps?: number }[] };
-    escState = { version: escState.version + 1, steps: b.steps.map((x) => (x.to_role ? { kind: x.kind, after_hours: x.after_hours, to_role: x.to_role, max_steps: 1 } : { kind: x.kind, after_hours: x.after_hours, to_manager: true, max_steps: x.max_steps ?? 1 })) };
+    const b = (await request.json()) as { steps: EscStepMock[] };
+    escState = { version: escState.version + 1, steps: b.steps.map((x) => ({ ...(x.to_role ? { kind: x.kind, after_hours: x.after_hours, to_role: x.to_role, max_steps: 1 } : { kind: x.kind, after_hours: x.after_hours, to_manager: true, max_steps: x.max_steps ?? 1 }), channels: x.channels ?? ['in_app'], method: x.method ?? 'in_app_only', respect_quiet_hours: x.respect_quiet_hours ?? false, quiet_hours_action: x.quiet_hours_action ?? 'defer' })) };
     return HttpResponse.json(escState);
   }),
 ];
@@ -216,12 +267,19 @@ export const profileHandlers = [
     if ('display_name' in b && (typeof b.display_name !== 'string' || !b.display_name.trim() || b.display_name.trim().length > 200)) errors.push({ path: '/display_name', code: 'invalid' });
     if ('locale' in b && !['en', 'ar'].includes(b.locale as string)) errors.push({ path: '/locale', code: 'invalid' });
     if ('theme' in b && !['light', 'dark'].includes(b.theme as string)) errors.push({ path: '/theme', code: 'invalid' });
-    if ('ui_brand' in b && b.ui_brand !== null && !isBrand(b.ui_brand)) errors.push({ path: '/ui_brand', code: 'invalid' });
+    if ('ui_brand' in b && b.ui_brand !== null && !normalizeBrand(b.ui_brand)) errors.push({ path: '/ui_brand', code: 'invalid' });
     if ('ui_prefs' in b) {
       const p = b.ui_prefs;
       if (p === null || typeof p !== 'object' || Array.isArray(p)) errors.push({ path: '/ui_prefs', code: 'invalid' });
       else for (const [k, v] of Object.entries(p)) {
         if (k === 'sidebar') { if (v === null || typeof v !== 'object' || Array.isArray(v) || !navOk(v)) { errors.push({ path: '/ui_prefs', code: 'invalid' }); break; } continue; }
+        if (k === 'connect') { // 8072: the personal connect preferences; an empty object clears the key
+          const ck = v as Record<string, unknown>;
+          if (v === null || typeof v !== 'object' || Array.isArray(v)) { errors.push({ path: '/ui_prefs', code: 'invalid' }); break; }
+          const vis = ck.presence_visibility;
+          if (vis !== undefined && !['everyone', 'organization', 'nobody'].includes(vis as string)) { errors.push({ path: '/ui_prefs', code: 'invalid' }); break; }
+          continue;
+        }
         const opts = (APPEARANCE_OPTIONS as Record<string, readonly string[]>)[k];
         if (!opts || typeof v !== 'string' || !opts.includes(v)) { errors.push({ path: '/ui_prefs', code: 'invalid' }); break; }
       }
@@ -230,18 +288,22 @@ export const profileHandlers = [
     if (b.ui_brand != null && !identity().allow_user_choice) {
       return problem(403, 'field_read_only', 'The administrator set one design for everyone', { errors: [{ path: '/ui_brand', code: 'brand_choice_locked' }] });
     }
-    if (b.ui_prefs != null && Object.keys(b.ui_prefs).some((k) => k !== 'sidebar') && !identity().allow_user_choice) {
+    if (b.ui_prefs != null && Object.keys(b.ui_prefs).some((k) => k !== 'sidebar' && k !== 'connect') && !identity().allow_user_choice) {
       return problem(403, 'field_read_only', 'The administrator set one design for everyone', { errors: [{ path: '/ui_prefs', code: 'appearance_choice_locked' }] });
     }
-    if ('ui_brand' in b) o.ui_brand = isBrand(b.ui_brand) ? b.ui_brand : null;
+    if ('ui_brand' in b) o.ui_brand = normalizeBrand(b.ui_brand);
     // 0196 + 0197 (the door's rules): the dimensions are replaced when the body names one (or has no sidebar), a sidebar-only body
     // keeps them; the sidebar is replaced when the body carries it, kept otherwise.
     if (b.ui_prefs != null) {
       const p = b.ui_prefs as Record<string, unknown>;
       const cur = { ...(o.ui_prefs ?? {}) };
-      const hasDim = Object.keys(p).some((k) => k !== 'sidebar');
-      const next: Record<string, unknown> = hasDim ? {} : Object.fromEntries(Object.entries(cur).filter(([k]) => k in APPEARANCE_OPTIONS));
-      for (const [k, v] of Object.entries(p)) if (k !== 'sidebar') next[k] = v;
+      const hasDim = Object.keys(p).some((k) => k !== 'sidebar' && k !== 'connect');
+      const next: Record<string, unknown> = hasDim ? {} : Object.fromEntries(Object.entries(cur).filter(([k]) => k in APPEARANCE_OPTIONS || k === 'connect'));
+      for (const [k, v] of Object.entries(p)) if (k !== 'sidebar' && k !== 'connect') next[k] = v;
+      if ('connect' in p) { // 8072: the connect key is replaced; an empty object drops it
+        const cv = p.connect as Record<string, unknown>;
+        if (cv && typeof cv === 'object' && Object.keys(cv).length) next.connect = cv; else delete next.connect;
+      }
       const side = 'sidebar' in p ? p.sidebar : cur.sidebar;
       if (side !== null && typeof side === 'object' && !Array.isArray(side) && Object.keys(side).length) next.sidebar = side;
       o.ui_prefs = next;
