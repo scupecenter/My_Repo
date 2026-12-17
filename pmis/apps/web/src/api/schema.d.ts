@@ -51139,6 +51139,14 @@ export interface components {
             vac: number | null;
             /** @description 0.15.9613. CapEx or OpEx from pmo_budget_cost_class; null when the line has no class. */
             cost_class: ("capex" | "opex") | null;
+            /** @description 0.15.1369. Planned value = planned x the share of the schedule window passed today. null without a usable window. */
+            pv: number | null;
+            /** @description 0.15.1369. Schedule performance index = earned value / planned value; null when either is missing or planned value is 0. */
+            spi: number | null;
+            /** Format: date @description 0.15.1369. Start of the window PV uses. */
+            start: string | null;
+            /** Format: date @description 0.15.1369. End of the window PV uses. */
+            finish: string | null;
             /** @enum {string} */
             scope: "site" | "party";
             /** Format: uuid */
@@ -51154,6 +51162,28 @@ export interface components {
             invoices: number;
             over: boolean;
         };
+        /** @description 0.15.1369. Roll-up of the site lines of one region. */
+        FinanceBudgetRegion: {
+            region_id: number;
+            code: string;
+            name_en: string;
+            name_ar: string | null;
+            planned: number;
+            actual: number;
+            pv: number;
+            ev: number;
+            cpi: number | null;
+            spi: number | null;
+            lines: number;
+            lines_without_progress: number;
+        };
+        /** @description 0.15.1369. The site lines together at the end of a month: planned value, earned value and the cumulative actual cost. */
+        FinanceBudgetTrendPoint: {
+            month: string;
+            pv: number;
+            ev: number;
+            ac: number;
+        };
         FinanceBudgetTotals: {
             planned: number;
             actual: number;
@@ -51168,6 +51198,10 @@ export interface components {
                 party: components["schemas"]["FinanceBudgetTotals"];
             } | null;
             cost_class_totals: components["schemas"]["PmoCostClassTotals"] | null;
+            /** @description 0.15.1369. Absent while the caller reads no invoices. */
+            regions?: components["schemas"]["FinanceBudgetRegion"][];
+            /** @description 0.15.1369. 12 points, oldest first. Absent while the caller reads no invoices. */
+            trend?: components["schemas"]["FinanceBudgetTrendPoint"][];
         };
         PmoFinanceSetting: {
             /** @description 0.15.9613. The base currency for converted totals. */
