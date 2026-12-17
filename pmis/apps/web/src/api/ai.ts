@@ -20,6 +20,11 @@ export interface AiTestResult { ok: true; provider: 'local' | 'external'; style:
 export const useTestAiConnection = () => useMutation<AiTestResult, ApiError, { provider: 'local' | 'external' }>({
   mutationFn: (body) => api.post('/settings/ai/test', { body }),
 });
+/** 12310: the saved provider's own model list (discovery), when it offers one. */
+export interface AiDiscoverResult { ok: true; provider: 'local' | 'external'; style: string; models: string[]; ms: number }
+export const useDiscoverAiModels = () => useMutation<AiDiscoverResult, ApiError, { provider: 'local' | 'external' }>({
+  mutationFn: (body) => api.post('/settings/ai/discover-models', { body }),
+});
 export const useAiCalls = (enabled: boolean) => useQuery({
   queryKey: ['ai-calls'], enabled, queryFn: () => api.get<{ items: AiCallRow[] }>('/settings/ai/calls'),
 });
