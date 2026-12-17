@@ -6,7 +6,6 @@ type S = components["schemas"];
 
 /** 0.15.9152 (P-18): the four settings lists (system, project, user, device) and the read-only global list. */
 export type ScopedSettingsList = S["ScopedSettingsList"];
-export type ScopedSettingItem = S["ScopedSettingItem"];
 export type SettingScope = ScopedSettingsList["scope"];
 export type ScopedOwner = { project?: string; user?: string; device?: string };
 
