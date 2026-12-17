@@ -54,3 +54,51 @@ describe('related records panel (LH-2): counted and paged', () => {
     expect(calls.some((c) => c.includes('group=from%3Aprocurement%3Ax') && c.includes('offset=10'))).toBe(true);
   });
 });
+
+describe('LNK-S2 one label on every linked record', () => {
+  it('reads the pages not loaded yet and puts the chosen label on each linked record once', async () => {
+    const posts: { id: string; body: Record<string, unknown> }[] = [];
+    server.use(
+      http.get('*/labels', () => HttpResponse.json({ items: [{ id: '00000000-0000-4000-8000-0000000000l1'.replace('l', '1'), name: 'Urgent', colour: 'red', is_active: true, link_count: 0 }] })),
+      http.get('*/labels/links', () => HttpResponse.json({ items: [] })),
+      http.get('*/registers/warehouse/:id/related', ({ request }) => {
+        const u = new URL(request.url);
+        const group = u.searchParams.get('group'), off = Number(u.searchParams.get('offset') ?? 0), lim = Number(u.searchParams.get('limit') ?? 10);
+        const all = Array.from({ length: 12 }, (_, i) => item(i + 1));
+        const o = group ? off : 0;
+        return HttpResponse.json({ groups: [{ direction: 'from', register_key: 'procurement', field: 'x', total: 12, capped: false, offset: o, items: all.slice(o, o + lim) }] });
+      }),
+      http.post('*/labels/:id/assign', async ({ params, request }) => { posts.push({ id: String(params.id), body: (await request.json()) as Record<string, unknown> }); return HttpResponse.json({ on: true }); }),
+    );
+    const u = userEvent.setup();
+    renderApp(<RelatedRecords registerKey="warehouse" entityId="00000000-0000-4000-8000-0000000000aa" />);
+    await u.selectOptions(await screen.findByTestId('reg-related-label-pick'), '00000000-0000-4000-8000-0000000000l1'.replace('l', '1'));
+    await u.click(screen.getByTestId('reg-related-label-all'));
+    expect(await screen.findByTestId('reg-related-label-done')).toHaveTextContent('12 labelled, 0 failed, 0 not tried');
+    expect(posts).toHaveLength(12);
+    expect(new Set(posts.map((p) => p.body.ref_id)).size).toBe(12);
+    expect(posts.every((p) => p.body.kind === 'register_record' && p.body.context === 'procurement')).toBe(true);
+  });
+
+  it('one failed assign does not stop the rest: the result shows done and failed', async () => {
+    let n = 0;
+    server.use(
+      http.get('*/labels', () => HttpResponse.json({ items: [{ id: '00000000-0000-4000-8000-000000000011', name: 'Urgent', colour: 'red', is_active: true, link_count: 0 }] })),
+      http.get('*/labels/links', () => HttpResponse.json({ items: [] })),
+      http.get('*/registers/warehouse/:id/related', ({ request }) => {
+        const u = new URL(request.url);
+        const group = u.searchParams.get('group'), off = Number(u.searchParams.get('offset') ?? 0), lim = Number(u.searchParams.get('limit') ?? 10);
+        const all = Array.from({ length: 12 }, (_, i) => item(i + 1));
+        const o = group ? off : 0;
+        return HttpResponse.json({ groups: [{ direction: 'from', register_key: 'procurement', field: 'x', total: 12, capped: false, offset: o, items: all.slice(o, o + lim) }] });
+      }),
+      http.post('*/labels/:id/assign', () => { n += 1; return n % 4 === 0 ? HttpResponse.json({ code: 'forbidden' }, { status: 403 }) : HttpResponse.json({ on: true }); }),
+    );
+    const u = userEvent.setup();
+    renderApp(<RelatedRecords registerKey="warehouse" entityId="00000000-0000-4000-8000-0000000000aa" />);
+    await u.selectOptions(await screen.findByTestId('reg-related-label-pick'), '00000000-0000-4000-8000-000000000011');
+    await u.click(screen.getByTestId('reg-related-label-all'));
+    expect(await screen.findByTestId('reg-related-label-done')).toHaveTextContent('9 labelled, 3 failed, 0 not tried');
+    expect(n).toBe(12);
+  });
+});

@@ -15569,7 +15569,13 @@
       "car_dispatcher": "Car dispatcher",
       "financial_advances": "Financial advances",
       "risks": "Risks"
-    }
+    },
+    "label_pick": "Choose one of your labels",
+    "label_all": "Label all linked records",
+    "label_result": "{{done}} labelled, {{failed}} failed, {{left}} not tried.",
+    "label_stop": "Stop",
+    "label_progress": "{{done}} of {{total}} tried...",
+    "label_unread": "{{count}} page(s) of linked records could not be read, so those records were skipped."
   },
   "goals": {
     "title": "Goals",
