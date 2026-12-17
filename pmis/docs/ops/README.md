@@ -15,6 +15,7 @@ For the person who runs the server. Nobody deploys without the owner's permissio
 | Move the Site Master to production | [`site-master-migration.md`](site-master-migration.md) |
 | Repository settings (branch rules, checks) | [`repo-settings.md`](repo-settings.md) |
 | Keep the repository copy on the cloud drive current | [`repo-backup-copy.md`](repo-backup-copy.md) |
+| Security tab in the periodic check (what is read and reported) | [`security-tab-check.md`](security-tab-check.md) |
 | CI and the security checks | [`../../infra/README.md`](../../infra/README.md) |
 | Licenses of shipped packages | [`licenses.md`](licenses.md) |
 | Load test (100 users, 1000 sites) | [`load-test.md`](load-test.md) |
