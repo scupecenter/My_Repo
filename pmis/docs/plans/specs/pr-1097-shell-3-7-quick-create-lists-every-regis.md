@@ -8,7 +8,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Summary
 - Title: Shell 3/7: quick-create lists every register, also in the palette
 - Base branch: `main`
-- Size: 9 files changed, 105 insertions(+), 5 deletions(-)
+- Size: 11 files changed (prepared on main 0b9d15be653d in wave11 prep; insertions/deletions in the prepared diff)
 - Class: Behavior-changing: touches apps/web
 - Migration: none
 - Contract (`contracts/openapi.yaml`): unchanged
