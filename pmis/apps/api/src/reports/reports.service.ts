@@ -553,12 +553,7 @@ export class ReportsService {
       cursor = page.page.next_cursor;
       if (!cursor || truncated) break;
     }
-    return {
-      key: def.key, title_en: def.title_en, title_ar: def.title_ar, as_of: new Date().toISOString(), freshness: 'live',
-      params: { region_id: p.region_id ?? null, from: p.from ?? null, to: p.to ?? null, company_id: p.company_id ?? null, group_by: by },
-      columns, rows, truncated, ...groupRows(columns, rows, by),
-      layout: undefined as never, consistency: undefined as never,
-    };
+    return this.finish(def, p, by, columns, rows, truncated);
   }
 
 
@@ -568,6 +563,21 @@ export class ReportsService {
       SELECT (to_regprocedure('public.pmo_metrics_json()') IS NOT NULL
         AND to_regprocedure('public.pmo_metric_value(text,integer,date)') IS NOT NULL) AS ok`;
     return r[0]?.ok === true;
+  }
+
+
+  /** Membership scope: the requested region intersected with the caller's
+   *  dashboard regions; a restricted caller never gets an all-regions aggregate. */
+  private async dashboardScope(p: z.infer<typeof runBody>): Promise<{ regions: number[] | null; effectiveRegion: number | null }> {
+    const regions = await this.access.requireRegions('dashboard', 'view');
+    if (p.region_id !== undefined && regions !== null && !regions.includes(p.region_id)) {
+      throw new ProblemException(403, 'module_forbidden', { detail: 'That region is outside your membership scope.' });
+    }
+    const effectiveRegion = p.region_id ?? (regions !== null && regions.length === 1 ? regions[0]! : null);
+    if (regions !== null && effectiveRegion === null) {
+      throw problems.validation([{ path: '/region_id', code: 'required', message: 'Pick a region inside your membership scope.' }]);
+    }
+    return { regions, effectiveRegion };
   }
 
   private finish(def: ReportDef, p: z.infer<typeof runBody>, by: ReportBy, columns: Col[], rows: Item[], truncated: boolean): ReportRun {
@@ -617,14 +627,7 @@ export class ReportsService {
     // Membership scope first: the requested region is intersected with the
     // caller's dashboard regions (the sites report is the model), and a
     // restricted caller never receives an all-regions aggregate.
-    const regions = await this.access.requireRegions('dashboard', 'view');
-    if (p.region_id !== undefined && regions !== null && !regions.includes(p.region_id)) {
-      throw new ProblemException(403, 'module_forbidden', { detail: 'That region is outside your membership scope.' });
-    }
-    const effectiveRegion = p.region_id ?? (regions !== null && regions.length === 1 ? regions[0]! : null);
-    if (regions !== null && effectiveRegion === null) {
-      throw problems.validation([{ path: '/region_id', code: 'required', message: 'Pick a region inside your membership scope.' }]);
-    }
+    const { effectiveRegion } = await this.dashboardScope(p);
     p = { ...p, region_id: effectiveRegion ?? undefined };
     if (!(await this.pmoEngineReady())) {
       throw problems.validation([{ path: '/key', code: 'invalid', message: 'The PMO metrics engine is not installed yet.' }]);
@@ -670,14 +673,7 @@ export class ReportsService {
     if (!cfg.enabled) {
       throw new ProblemException(403, 'action_forbidden', { detail: 'The board pack is off in Settings > Reports > Board pack.' });
     }
-    const regions = await this.access.requireRegions('dashboard', 'view');
-    if (p.region_id !== undefined && regions !== null && !regions.includes(p.region_id)) {
-      throw new ProblemException(403, 'module_forbidden', { detail: 'That region is outside your membership scope.' });
-    }
-    const effectiveRegion = p.region_id ?? (regions !== null && regions.length === 1 ? regions[0]! : null);
-    if (regions !== null && effectiveRegion === null) {
-      throw problems.validation([{ path: '/region_id', code: 'required', message: 'Pick a region inside your membership scope.' }]);
-    }
+    await this.dashboardScope(p);
     const sectionDefs = boardPackSections(cfg);
     const readable = new Set((await this.library()).items.map((i) => i.key));
     const narratives = p.narratives ?? {};
