@@ -575,6 +575,7 @@ Planned for the end of the build, after the open work above is merged: multi-pro
 - 2026-12-05 (MB-02 server stamp, migration 7224): a BEFORE INSERT trigger on snag_photos fills stamp_meta from the database for an in-app photo with no client stamp (site, registered coordinates, engineer, task); a client stamp keeps its device fields but its site fields, engineer and task are overwritten by the server before storing. The snag photo DTO always carries stamp (null when none). Test: apps/api/test/snag-photo-stamp.test.ts.
 
 - 2026-12-04 (a11y, stacked on #598): the IntakeForms site-search input had only a div caption and a placeholder; added aria-label. intakeForms.test.tsx 7/7, eslint clean.
+- 2026-12-08 (NOTE-REVOKE-ITEMS, no migration, no contract change): `db/sql/app_grants.sql` revokes INSERT, UPDATE, DELETE and TRUNCATE on `register_record_locks` and `register_column_locks` from sham_app and pmis_app (locks are written only through the reg_*_lock_set doors); SELECT stays for the register service and the locks_open view. db-security case RL-INV-13 added, the two tables dropped from the RL-INV-05 allowlist and the RL-INV-06 exemption; fragment `docs/changelog-fragments/2026-12-08-register-locks-revoke.md`.
 
 > **AH-32 (2026-12-05):** no third-party platform or product names in UI text, EN and AR (and the server messages the UI shows); guard test `genericNames.test.ts`. Spec `docs/specs/generic-names.md`.
 
