@@ -1,4 +1,4 @@
-import { Inject, Injectable, Optional } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
@@ -15,7 +15,6 @@ import { DbService } from '../db/db.service';
 import {
   authenticationOptions, finishAuthentication, finishRegistration, publicKeyFromText, publicKeyToText, registrationOptions, userHandleOf, type RpConfig,
 } from './webauthn';
-import { NotificationCenterService } from '../notifications/notification-center.service';
 
 const SETTING_PER_MINUTE = 10;
 const ENROL_PER_MINUTE = 10;
@@ -52,7 +51,6 @@ export class PasskeyService {
     private readonly limiter: RateLimiter,
     private readonly twoFactor: TwoFactorService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
-    @Optional() private readonly center?: NotificationCenterService,
   ) {}
 
   /** The relying party comes from the public address of the workspace (APP_BASE_URL). Not set, or not https (other than localhost): the feature cannot be used. */
@@ -132,7 +130,7 @@ export class PasskeyService {
   }
 
   private async notify(userId: string, event: string, title: string, body: string): Promise<void> {
-    await this.center?.emit({ event, entity: 'user', entity_id: userId, recipients: [userId], title, body, link: '/settings/passkeys' }).catch(() => 0);
+    await this.db.tx.$queryRaw(Prisma.sql`SELECT notify(${event}, 'user', ${userId}::uuid, ARRAY[${userId}::uuid], ${title}, ${body}, '/settings/passkeys') AS n`).catch(() => []);
   }
 
   private async needTwoFactor(userId: string): Promise<void> {
