@@ -366,7 +366,7 @@ export function RecordLinkSelect({ registerKey, field, siteId, value, onChange, 
  * itself instead of the rules endpoint; the server save stays the source of truth — the values the saved record shows
  * come from derive_values() on read, and an admin-edited rule set is reflected there, never from this preview.
  */
-export type DerivedPreviewRow = { output: string; value: string };
+type DerivedPreviewRow = { output: string; value: string };
 const PROCUREMENT_DERIVE_TARGETS: Readonly<Record<string, readonly string[]>> = {
   warehouse: ['procurement_order_id'],
   issues: ['procurement_order_id'],
