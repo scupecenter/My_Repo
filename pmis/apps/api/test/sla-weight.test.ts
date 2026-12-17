@@ -14,6 +14,7 @@ import {
 /**
  * Migrations 0109 and 0110 (F14, owner request 2026-11-15): the SLA rule of a task is saved as a new effective-dated version, an unused rule is deleted and a used
  * one is deactivated with the reason, a draft shows the weight totals and publishing is refused while a weight group is not 100. Own database (TEST_DATABASE_URL_SLA).
+ * Migration 10030 (M5-2): a milestone carries a weight that is display only; it never enters the weight totals or the publish gate.
  */
 let app: NestExpressApplication;
 let db: PgClient;
@@ -300,5 +301,220 @@ describe("the lock mode of a version (0491: strict by default, stored on the ver
     expect((await admin.api.call("get", `${BASE}/${draft}`)).body.lock_mode).toBe("open");
     const d2 = await read(draft);
     expect((await admin.api.call("put", `${BASE}/${draft}/lock-mode`, body, hdr(d2.tag))).status).toBe(409);
+  });
+});
+
+describe("milestone weight, display only (10030)", () => {
+  // One draft at a time: reuse the draft the earlier describes left open (the lock-mode test does the same).
+  const draftVersion = async (): Promise<number> => {
+    const list = await admin.api.call("get", BASE);
+    const existing = (list.body.items as { version: number; status: string }[]).find((x) => x.status === "draft")?.version;
+    if (existing) return existing;
+    const r = await admin.api.call("post", BASE, { parent_version: 1, reason: REASON });
+    expect(r.status).toBe(201);
+    return r.body.version as number;
+  };
+  it("is refused outside a draft, in a bad range and without a group; it saves in a draft, the items list and the version JSON show it, and the change is audited", async () => {
+    const draft = await draftVersion();
+    const v1 = await admin.api.call("get", `${BASE}/1`);
+    const ms = (v1.body.milestones as { code: string }[])[0]!.code;
+    const body = {
+      counts_in_weight: true,
+      weight_value: 20,
+      weight_group: "CW",
+      reason: REASON,
+    };
+    const pub = await read(1);
+    expect(
+      (await admin.api.call("put", `${BASE}/1/milestones/${ms}/weight`, body, hdr(pub.tag))).status,
+    ).toBe(409);
+    const d = await read(draft);
+    expect(
+      (await admin.api.call("put", `${BASE}/${draft}/milestones/${ms}/weight`, { ...body, weight_value: 120 }, hdr(d.tag))).status,
+    ).toBe(422);
+    const d2 = await read(draft);
+    expect(
+      (await admin.api.call("put", `${BASE}/${draft}/milestones/${ms}/weight`, { counts_in_weight: true, weight_value: 20, reason: REASON }, hdr(d2.tag))).status,
+    ).toBe(422);
+    const d3 = await read(draft);
+    const ok = await admin.api.call("put", `${BASE}/${draft}/milestones/${ms}/weight`, body, hdr(d3.tag));
+    expect(ok.status).toBe(200);
+    const list = await admin.api.call("get", `${BASE}/${draft}/milestone-weights`);
+    expect(list.status).toBe(200);
+    const row = (list.body.items as Record<string, unknown>[]).find((x) => x.code === ms)!;
+    expect(row).toMatchObject({ counts_in_weight: true, weight_value: 20, weight_group: "CW" });
+    expect(typeof row.task_weight_sum).toBe("number");
+    const ver = await admin.api.call("get", `${BASE}/${draft}`);
+    const mrow = (ver.body.milestones as Record<string, unknown>[]).find((x) => x.code === ms)!;
+    expect(mrow).toMatchObject({ counts_in_weight: true, weight_value: 20, weight_group: "CW" });
+    const audit = (
+      await db.query(
+        `SELECT count(*)::int AS n FROM audit_log WHERE action = 'workflow_milestone_weight' AND entity_id = $1`,
+        [ms],
+      )
+    ).rows[0].n as number;
+    expect(audit).toBeGreaterThanOrEqual(1);
+    const d4 = await read(draft);
+    expect(
+      (await admin.api.call("put", `${BASE}/${draft}/milestones/${ms}/weight`, body, hdr(d4.tag))).status,
+    ).toBe(409);
+  });
+
+  it("does not enter the publish gate: the weight totals ignore it and the draft publishes once the task groups total 100", async () => {
+    const draft = await draftVersion();
+    const v1 = await admin.api.call("get", `${BASE}/1`);
+    const ms = (v1.body.milestones as { code: string }[])[0]!.code;
+    let t = await read(draft);
+    const ok = await admin.api.call(
+      "put",
+      `${BASE}/${draft}/milestones/${ms}/weight`,
+      { counts_in_weight: true, weight_value: 20, weight_group: "MSW", reason: REASON },
+      hdr(t.tag),
+    );
+    expect(ok.status).toBe(200);
+    const totals = await admin.api.call("get", `${BASE}/${draft}/weight-totals`);
+    expect(totals.status).toBe(200);
+    expect((totals.body.items as { group: string }[]).some((g) => g.group === "MSW")).toBe(false);
+    // One task per group at 100, the rest not counting: every task group totals 100.
+    const list = await items(draft);
+    const seen = new Set<string>();
+    for (const x of list) {
+      t = await read(draft);
+      if (x.counts_in_weight && x.weight_group && !seen.has(x.weight_group)) {
+        seen.add(x.weight_group);
+        const put = await admin.api.call(
+          "put",
+          `${BASE}/${draft}/tasks/${x.task_code}/weight`,
+          { counts_in_weight: true, weight_value: 100, weight_group: x.weight_group, reason: REASON },
+          hdr(t.tag),
+        );
+        expect(put.status).toBe(200);
+      } else if (x.counts_in_weight) {
+        const put = await admin.api.call(
+          "put",
+          `${BASE}/${draft}/tasks/${x.task_code}/weight`,
+          { counts_in_weight: false, weight_value: 0, weight_group: null, reason: REASON },
+          hdr(t.tag),
+        );
+        expect(put.status).toBe(200);
+      }
+    }
+    const totals2 = await admin.api.call("get", `${BASE}/${draft}/weight-totals`);
+    expect((totals2.body.items as { ok: boolean }[]).every((g) => g.ok)).toBe(true);
+    t = await read(draft);
+    const pub = await admin.api.call(
+      "post",
+      `${BASE}/${draft}/publish`,
+      { reason: REASON, confirm_text: `v${draft}` },
+      hdr(t.tag),
+    );
+    expect(pub.status).toBe(200);
+  });
+});
+
+describe("milestone weight suggestion, advice only (10570, C5-2)", () => {
+  it("suggests the sum of the counting task weights, writes nothing on read, and the setting toggles with audit", async () => {
+    const list = await admin.api.call("get", `${BASE}/1/milestone-weights`);
+    expect(list.status).toBe(200);
+    const rows = list.body.items as Record<string, unknown>[];
+    expect(rows.length).toBeGreaterThan(0);
+    for (const row of rows) {
+      expect(row.suggested_weight).toBe(row.task_weight_sum);
+      expect(typeof row.suggestion_diff).toBe("number");
+      expect(row.suggestion_applicable).toBe(
+        (row.task_weight_tasks as number) > 0 &&
+          (row.task_weight_sum as number) <= 100,
+      );
+    }
+    expect(list.body.suggestion_setting).toMatchObject({
+      enabled: true,
+      show_difference: true,
+      warn_over_100: true,
+      allow_apply: true,
+    });
+    // Reading the suggestion never applies it: the stored weights are unchanged.
+    const before = (
+      await db.query(
+        `SELECT coalesce(sum(weight_value), 0)::float AS s FROM stage_definitions`,
+      )
+    ).rows[0].s as number;
+    await admin.api.call("get", `${BASE}/1/milestone-weights`);
+    const after = (
+      await db.query(
+        `SELECT coalesce(sum(weight_value), 0)::float AS s FROM stage_definitions`,
+      )
+    ).rows[0].s as number;
+    expect(after).toBe(before);
+    // Dashboard display source: weight next to the task sum, display only.
+    const dash = (
+      await db.query(`SELECT dash_milestone_weight_display() AS j`)
+    ).rows[0].j as Record<string, unknown>[];
+    expect(Array.isArray(dash)).toBe(true);
+    for (const row of dash) {
+      expect(row).toHaveProperty("weight_value");
+      expect(row).toHaveProperty("task_weight_sum");
+    }
+    // The setting: read, save with reason and If-Match, audited; a stale version is refused.
+    const cur = await admin.api.call(
+      "get",
+      "/settings/dashboard/milestone-weight-suggestion",
+    );
+    expect(cur.status).toBe(200);
+    const version = cur.body.version as number;
+    const saved = await admin.api.call(
+      "put",
+      "/settings/dashboard/milestone-weight-suggestion",
+      {
+        enabled: true,
+        show_difference: false,
+        warn_over_100: true,
+        allow_apply: false,
+        reason: REASON,
+      },
+      hdr(etag(cur)),
+    );
+    expect(saved.status).toBe(200);
+    expect(saved.body).toMatchObject({
+      show_difference: false,
+      allow_apply: false,
+      version: version + 1,
+    });
+    const stale = await admin.api.call(
+      "put",
+      "/settings/dashboard/milestone-weight-suggestion",
+      {
+        enabled: true,
+        show_difference: true,
+        warn_over_100: true,
+        allow_apply: true,
+        reason: REASON,
+      },
+      hdr(etag(cur)),
+    );
+    expect(stale.status).toBe(412);
+    const audit = (
+      await db.query(
+        `SELECT count(*)::int AS n FROM audit_log WHERE action = 'milestone_weight_suggestion_setting_update'`,
+      )
+    ).rows[0].n as number;
+    expect(audit).toBeGreaterThanOrEqual(1);
+    // Restore the defaults for the suites that share this database shape.
+    const now = await admin.api.call(
+      "get",
+      "/settings/dashboard/milestone-weight-suggestion",
+    );
+    const restored = await admin.api.call(
+      "put",
+      "/settings/dashboard/milestone-weight-suggestion",
+      {
+        enabled: true,
+        show_difference: true,
+        warn_over_100: true,
+        allow_apply: true,
+        reason: REASON,
+      },
+      hdr(etag(now)),
+    );
+    expect(restored.status).toBe(200);
   });
 });

@@ -1,4 +1,4 @@
-import { test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import path from 'node:path';
 
 // Run with: SHOTS=1 npx playwright test e2e/screenshotsAuth.spec.ts   (sign-in, forgot and reset pages; EN/AR, light/dark, desktop/mobile)
@@ -12,7 +12,7 @@ for (const locale of ['en', 'ar'] as const) {
     for (const [size, viewport] of Object.entries(SIZES)) {
       test(`auth pages ${locale} ${theme} ${size}`, async ({ page }) => {
         await page.setViewportSize(viewport);
-        await page.addInitScript(([l, t]) => { localStorage.setItem('pmis.locale', l); localStorage.setItem('pmis.theme', t); }, [locale, theme]);
+        await page.addInitScript(([l, t]) => { localStorage.setItem('sham.locale', l); localStorage.setItem('sham.theme', t); }, [locale, theme]);
         const shot = async (name: string) => { await page.waitForTimeout(350); await page.screenshot({ path: `${OUT}/${name}-${locale}-${theme}-${size}.png` }); };
         await page.goto('/login');
         await page.getByTestId('login-identifier').waitFor();
@@ -33,6 +33,7 @@ for (const locale of ['en', 'ar'] as const) {
         await page.getByTestId('reset-password').fill('Brand-New-Passphrase-2026');
         await page.getByTestId('reset-password2').fill('Brand-New-Passphrase-2026');
         await shot('reset');
+        await expect(page.getByTestId('reset-password')).toBeVisible();
       });
     }
   }

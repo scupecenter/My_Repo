@@ -19,6 +19,9 @@ sed -n -e '/^say()/p' -e '/^warn()/p' -e '/^die()/p' -e '/^ask() {/,/^}/p' "$HER
 . ./helpers.sh
 # shellcheck disable=SC1091
 . ./lib.sh
+# The renewal hook name is derived from the one internal code identifier registry, as in the installer.
+# shellcheck disable=SC1091
+. "$HERE/lib-system-identifier.sh"
 
 FAILS=0
 pass() { echo "ok    $*"; }
@@ -126,15 +129,15 @@ LE_DIR=$WORK/hook2; mkdir -p "$LE_DIR/renewal-hooks/deploy"
 printf '#!/bin/sh\necho mine\n' > "$LE_DIR/renewal-hooks/deploy/reload-nginx"
 le_renewal_hook >/dev/null 2>&1
 if grep -q 'echo mine' "$LE_DIR/renewal-hooks/deploy/reload-nginx" \
-   && [[ $(cat "$LE_DIR/renewal-hooks/deploy/reload-nginx-gsdn-pmis") == "$hook_body" ]]; then
+   && [[ $(cat "$LE_DIR/renewal-hooks/deploy/$SYSTEM_RELOAD_HOOK") == "$hook_body" ]]; then
   pass "other hook kept untouched; ours written beside it"
 else fail "other hook was clobbered or ours missing"; fi
 
 LE_DIR=$WORK/hook3; mkdir -p "$LE_DIR/renewal-hooks/deploy"
 printf 'one\n' > "$LE_DIR/renewal-hooks/deploy/reload-nginx"
-printf 'two\n' > "$LE_DIR/renewal-hooks/deploy/reload-nginx-gsdn-pmis"
+printf 'two\n' > "$LE_DIR/renewal-hooks/deploy/$SYSTEM_RELOAD_HOOK"
 expect_fail "both names taken by other content" "other content" le_renewal_hook
-if [[ $(cat "$LE_DIR/renewal-hooks/deploy/reload-nginx") == one && $(cat "$LE_DIR/renewal-hooks/deploy/reload-nginx-gsdn-pmis") == two ]]; then
+if [[ $(cat "$LE_DIR/renewal-hooks/deploy/reload-nginx") == one && $(cat "$LE_DIR/renewal-hooks/deploy/$SYSTEM_RELOAD_HOOK") == two ]]; then
   pass "both foreign hooks left as they were"
 else fail "foreign hooks changed"; fi
 
