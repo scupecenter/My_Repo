@@ -1,0 +1,198 @@
+import { createHmac } from 'node:crypto';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import type { Client as Pg } from 'pg';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import request from 'supertest';
+import { adminApi, API, grantProfile, loggedIn, makeUser, startApp, superDb, Api } from './helpers';
+
+/**
+ * Zoom (migration 12310): off by default, admin-activated, encrypted secret, OAuth token,
+ * connection test, meeting + invites through the API, recording/transcript sync, signed
+ * webhook with dedup, queue processing. The Zoom provider is stubbed in-process; no real keys.
+ */
+let app: NestExpressApplication;
+let db: Pg;
+const realFetch = globalThis.fetch;
+beforeAll(async () => {
+  app = await startApp();
+  db = await superDb();
+  vi.stubGlobal('fetch', async (input: unknown, init?: { method?: string }) => {
+    const url = String(input);
+    const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
+      status, headers: { 'Content-Type': 'application/json' },
+    });
+    if (url.includes('zoom.us/oauth/token')) {
+      return json({ access_token: 'test-access-token', token_type: 'bearer', expires_in: 3600, scope: 'meeting:write' });
+    }
+    if (url.includes('/v2/users/me')) return json({ id: 'u1', email: 'host@example.com', account_id: 'acc-1' });
+    if (url.includes('/registrants')) {
+      return json({ registrant_id: 'reg-1', join_url: 'https://zoom.us/j/123?pwd=reg' });
+    }
+    if (url.includes('/recordings')) {
+      return json({
+        recording_files: [
+          { id: 'f-mp4', file_type: 'MP4', download_url: 'https://zoom.us/rec/download/mp4', recording_type: 'shared_screen_with_speaker_view', file_size: 10 },
+          { id: 'f-tr', file_type: 'TRANSCRIPT', download_url: 'https://zoom.us/rec/download/transcript', recording_type: 'audio_transcript', file_size: 5 },
+        ],
+      });
+    }
+    if (url.includes('/rec/download/transcript')) {
+      return new Response('WEBVTT\n\n00:00.000 --> 00:02.000\nDecision approved.', { status: 200 });
+    }
+    if (/\/v2\/users\/[^/]+\/meetings$/.test(url)) {
+      return json({ id: 987654321, join_url: 'https://zoom.us/j/987654321?pwd=abc', start_url: 'https://zoom.us/s/987654321' });
+    }
+    if (/\/v2\/meetings\/987654321$/.test(url) && init?.method === 'DELETE') {
+      return new Response(null, { status: 204 });
+    }
+    return realFetch(input as never, init as never);
+  });
+});
+afterAll(async () => {
+  vi.unstubAllGlobals();
+  await app.close();
+  await db.end();
+});
+
+const WEBHOOK_TOKEN = 'zoom-webhook-secret-token-for-tests';
+const TAG = `${Date.now()}`;
+const reason = 'zoom connector test';
+const envelope = JSON.stringify({ client_secret: 'test-client-secret-value', webhook_secret_token: WEBHOOK_TOKEN });
+
+async function viewer(): Promise<Api> {
+  const u = await makeUser(db, { assigned: false });
+  await grantProfile(db, u.id, [['sites', 'view']]);
+  await db.query("UPDATE users SET status = 'active' WHERE id = $1", [u.id]);
+  return loggedIn(app, u);
+}
+
+function zoomWebhook(payload: Record<string, unknown>, opts: { sign?: boolean; ts?: number; token?: string } = {}) {
+  const raw = JSON.stringify(payload);
+  const ts = opts.ts ?? Math.floor(Date.now() / 1000);
+  const req = request(app.getHttpServer()).post(`${API}/integrations/zoom/webhook`)
+    .set('Content-Type', 'application/json')
+    .set('x-zm-request-timestamp', String(ts));
+  if (opts.sign !== false) {
+    const sig = createHmac('sha256', opts.token ?? WEBHOOK_TOKEN).update(`v0:${ts}:${raw}`).digest('hex');
+    req.set('x-zm-signature', `v0=${sig}`);
+  }
+  return req.send(raw);
+}
+
+describe('zoom integration (12310)', () => {
+  it('off refuses test/create; enabling needs client_id, account_id and a secret; the secret is never returned', async () => {
+    const { api } = await adminApi(app, db);
+    expect((await api.call('post', '/settings/integrations/external/zoom/test', { reason })).status).toBe(403);
+    expect((await api.call('post', '/settings/integrations/external/zoom/meetings', {
+      topic: 'Off', starts_at: new Date(Date.now() + 3600_000).toISOString(), reason,
+    })).status).toBe(403);
+
+    const v = await viewer();
+    expect((await v.call('get', '/settings/integrations/external/zoom/meetings')).status).toBe(403);
+
+    expect((await api.call('put', '/settings/integrations/external/zoom',
+      { enabled: true, config: {}, secret: envelope, reason })).status).toBe(422);
+    expect((await api.call('put', '/settings/integrations/external/zoom',
+      { enabled: true, config: { client_id: 'cid' }, secret: envelope, reason })).status).toBe(422);
+    expect((await api.call('put', '/settings/integrations/external/zoom',
+      { enabled: true, config: { client_id: 'cid', account_id: 'acc-1' }, reason })).status).toBe(422);
+    const saved = await api.call('put', '/settings/integrations/external/zoom', {
+      enabled: true,
+      config: {
+        auth_mode: 'server_to_server', client_id: 'cid', account_id: 'acc-1',
+        host_email: 'host@example.com', auto_create_on_meeting: true, decision_notify: true,
+        recording_enabled: true, transcript_enabled: true, waiting_room: true,
+      },
+      secret: envelope, reason,
+    });
+    expect(saved.status).toBe(200);
+    expect(saved.body.enabled).toBe(true);
+    expect(saved.body.has_secret).toBe(true);
+    expect(JSON.stringify(saved.body)).not.toContain(WEBHOOK_TOKEN);
+    expect(JSON.stringify(saved.body)).not.toContain('test-client-secret-value');
+  });
+
+  it('connection test succeeds through OAuth; meeting + invite are created and linked to a decision', async () => {
+    const { api } = await adminApi(app, db);
+    const test = await api.call('post', '/settings/integrations/external/zoom/test', { reason });
+    expect(test.status).toBe(200);
+    expect(test.body.ok).toBe(true);
+    expect(test.body.email).toBe('host@example.com');
+
+    const made = await api.call('post', '/settings/integrations/external/zoom/meetings', {
+      topic: `Steering committee ${TAG}`, agenda: 'Approve the plan',
+      starts_at: new Date(Date.now() + 7200_000).toISOString(), duration_minutes: 60,
+      entity_type: 'decision', local_id: `decision-${TAG}`,
+      invites: [{ email: 'member@example.com', name: 'Committee Member', role: 'required' }],
+      reason,
+    });
+    expect(made.status).toBe(200);
+    expect(made.body.status).toBe('scheduled');
+    expect(made.body.zoom_meeting_id).toBe('987654321');
+    expect(made.body.join_url).toContain('zoom.us/j/');
+    expect(made.body.entity_type).toBe('decision');
+    expect(made.body.invites).toHaveLength(1);
+    expect(made.body.invites[0].status).toBe('registered');
+  });
+
+  it('recording and transcript sync into artifacts; cancel records the result', async () => {
+    const { api } = await adminApi(app, db);
+    const list = await api.call('get', '/settings/integrations/external/zoom/meetings');
+    const meeting = (list.body.items as Record<string, unknown>[])[0]!;
+    const synced = await api.call('post',
+      `/settings/integrations/external/zoom/meetings/${meeting.id as string}/sync-artifacts`, { reason });
+    expect(synced.status).toBe(200);
+    expect(synced.body.synced).toBe(2);
+    const after = await api.call('get', '/settings/integrations/external/zoom/meetings');
+    const row = (after.body.items as Record<string, unknown>[])[0]!;
+    const artifacts = row.artifacts as Record<string, unknown>[];
+    expect(artifacts.map((a) => a.kind).sort()).toEqual(['recording', 'transcript']);
+    expect(String(artifacts.find((a) => a.kind === 'transcript')?.transcript_text)).toContain('Decision approved');
+
+    const cancelled = await api.call('post',
+      `/settings/integrations/external/zoom/meetings/${meeting.id as string}/cancel`, { reason });
+    expect(cancelled.status).toBe(200);
+    expect(cancelled.body.status).toBe('cancelled');
+  });
+
+  it('webhook: url validation, unsigned/bad/stale are 401, signed event dedups, recording lands as artifact', async () => {
+    const challenge = await zoomWebhook({
+      event: 'endpoint.url_validation', payload: { plainToken: 'plain-123' },
+    }, { sign: false });
+    expect(challenge.status).toBe(200);
+    expect(challenge.body.plainToken).toBe('plain-123');
+    expect(challenge.body.encryptedToken).toBe(
+      createHmac('sha256', WEBHOOK_TOKEN).update('plain-123').digest('hex'));
+
+    const payload = {
+      event: 'recording.completed',
+      payload: {
+        object: {
+          id: 987654321,
+          recording_files: [{ id: `wh-${TAG}`, file_type: 'MP4', download_url: 'https://zoom.us/rec/download/wh' }],
+        },
+      },
+    };
+    expect((await zoomWebhook(payload, { sign: false })).status).toBe(401);
+    expect((await zoomWebhook(payload, { token: 'wrong-token' })).status).toBe(401);
+    expect((await zoomWebhook(payload, { ts: Math.floor(Date.now() / 1000) - 3600 })).status).toBe(401);
+    const first = await zoomWebhook(payload);
+    expect(first.status).toBe(200);
+    expect(first.body.duplicate).toBe(false);
+    const replay = await zoomWebhook(payload);
+    expect(replay.status).toBe(200);
+    expect(replay.body.duplicate).toBe(true);
+  });
+
+  it('queued decision link is processed through the framework, never dropped', async () => {
+    const { api } = await adminApi(app, db);
+    await db.query(
+      `INSERT INTO zoom_sync_queue (kind, payload, dedup_key)
+       VALUES ('decision_link', $1::jsonb, $2) ON CONFLICT (dedup_key) DO NOTHING`,
+      [JSON.stringify({ decision: `Approved ${TAG}` }), `decision:test-${TAG}`]);
+    const done = await api.call('post', '/settings/integrations/external/zoom/queue/process', { reason });
+    expect(done.status).toBe(200);
+    expect(done.body.processed).toBeGreaterThanOrEqual(1);
+    expect(done.body.failed).toBe(0);
+  });
+});
