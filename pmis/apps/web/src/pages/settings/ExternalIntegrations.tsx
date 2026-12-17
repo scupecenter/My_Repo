@@ -1,7 +1,7 @@
 import { PlugZap } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useExternalIntegrations, useM365CreateFolder, useM365Items, useM365LinkDecision, useM365Links, useM365ProcessQueue, useM365ShareLink, useM365Status, useM365Test, useM365Upload, useSaveExternalIntegration, useTeamsMessages, useTeamsNotify, type ExtIntegrationSetting } from '@/api/settings';
+import { useExternalIntegrations, useM365Copy, useM365CreateFolder, useM365DeleteItem, useM365Download, useM365Invite, useM365Items, useM365LinkDecision, useM365Links, useM365OAuthCallback, useM365OAuthStart, useM365Permissions, useM365ProcessQueue, useM365ShareLink, useM365Status, useM365Test, useM365Upload, useSaveExternalIntegration, useTeamsMessages, useTeamsNotify, type ExtIntegrationSetting } from '@/api/settings';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -32,6 +32,7 @@ const KIND_FIELDS: Record<string, FieldDef[]> = {
     { key: 'sharing_scope', label: 'extint.sharing_scope', type: 'select', options: ['anonymous', 'organization', 'users'].map((v) => ({ value: v, label: `extint.scope_${v}` })) },
     { key: 'sharing_type', label: 'extint.sharing_type', type: 'select', options: ['view', 'edit', 'embed'].map((v) => ({ value: v, label: `extint.share_${v}` })) },
     { key: 'max_upload_mb', label: 'extint.max_upload_mb', type: 'number' },
+    { key: 'oauth_redirect_uri', label: 'extint.oauth_redirect_uri', type: 'text' },
   ],
   onedrive: [
     { key: 'tenant_id', label: 'extint.tenant_id', type: 'text' },
@@ -46,6 +47,7 @@ const KIND_FIELDS: Record<string, FieldDef[]> = {
     { key: 'sharing_scope', label: 'extint.sharing_scope', type: 'select', options: ['anonymous', 'organization', 'users'].map((v) => ({ value: v, label: `extint.scope_${v}` })) },
     { key: 'sharing_type', label: 'extint.sharing_type', type: 'select', options: ['view', 'edit', 'embed'].map((v) => ({ value: v, label: `extint.share_${v}` })) },
     { key: 'max_upload_mb', label: 'extint.max_upload_mb', type: 'number' },
+    { key: 'oauth_redirect_uri', label: 'extint.oauth_redirect_uri', type: 'text' },
   ],
   // __MORE_KIND_FIELDS__
 };
@@ -215,6 +217,15 @@ function M365Activity({ kind, ar }: { kind: string; ar: boolean }) {
   const shareLink = useM365ShareLink(kind);
   const linkDecision = useM365LinkDecision(kind);
   const processQueue = useM365ProcessQueue(kind);
+  const download = useM365Download(kind);
+  const copyItem = useM365Copy(kind);
+  const deleteItem = useM365DeleteItem(kind);
+  const permissions = useM365Permissions(kind);
+  const invite = useM365Invite(kind);
+  const oauthStart = useM365OAuthStart(kind);
+  const oauthCallback = useM365OAuthCallback(kind);
+  const [inviteEmail, setInviteEmail] = useState('');
+  const [permCount, setPermCount] = useState<number | null>(null);
   const [folderName, setFolderName] = useState('');
   const [decisionId, setDecisionId] = useState('');
   const [sharedUrl, setSharedUrl] = useState('');
@@ -230,6 +241,14 @@ function M365Activity({ kind, ar }: { kind: string; ar: boolean }) {
       <div className="mt-2 flex flex-wrap gap-2">
         <button className="btn" disabled={!enabled || test.isPending} onClick={() => ask(async (reason) => { await test.mutateAsync({ reason }); toast(t('extint.test_ok')); })}>{t('extint.test_connection')}</button>
         <button className="btn" disabled={!enabled || processQueue.isPending} onClick={() => ask(async (reason) => { const r = await processQueue.mutateAsync({ reason }); toast(`${r.done}/${r.queued}`); })}>{t('extint.process_queue')}</button>
+        <button className="btn" disabled={oauthStart.isPending} onClick={() => ask(async (reason) => { const r = await oauthStart.mutateAsync({ reason }); window.open(r.authorize_url, '_blank', 'noopener'); })}>{t('extint.connect_oauth')}</button>
+        <button className="btn" disabled={oauthCallback.isPending} onClick={() => {
+          const params = new URLSearchParams(window.location.search);
+          const code = params.get('code') ?? '';
+          const state = params.get('state') ?? '';
+          if (!code || !state) { toast(t('extint.oauth_no_code')); return; }
+          ask(async (reason) => { await oauthCallback.mutateAsync({ code, state, reason }); toast(t('extint.connected')); });
+        }}>{t('extint.finish_oauth')}</button>
       </div>
       {test.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(test.error, t)}</p>}
       <form className="mt-3 grid gap-2 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); ask(async (reason) => { await createFolder.mutateAsync({ name: folderName, reason }); setFolderName(''); toast(t('settings.audited')); }); }}>
@@ -276,12 +295,22 @@ function M365Activity({ kind, ar }: { kind: string; ar: boolean }) {
               <span className="flex gap-2">
                 {item.web_url && <a className="btn" href={item.web_url} target="_blank" rel="noreferrer">{t('extint.open')}</a>}
                 <button className="btn" disabled={shareLink.isPending} onClick={() => ask(async (reason) => { const r = await shareLink.mutateAsync({ item_id: item.id, reason }); setSharedUrl(r.link.webUrl ?? ''); })}>{t('extint.share')}</button>
+                {!item.is_folder && <button className="btn" disabled={download.isPending} onClick={async () => { const r = await download.mutateAsync({ item_id: item.id }); window.open(r.download_url, '_blank', 'noopener'); }}>{t('extint.download')}</button>}
+                <button className="btn" disabled={copyItem.isPending} onClick={() => ask(async (reason) => { await copyItem.mutateAsync({ item_id: item.id, reason }); toast(t('settings.audited')); })}>{t('extint.copy')}</button>
+                <button className="btn" disabled={permissions.isPending} onClick={async () => { const r = await permissions.mutateAsync({ item_id: item.id }); setPermCount(r.items.length); }}>{t('extint.permissions')}</button>
+                <button className="btn" disabled={!inviteEmail || invite.isPending} onClick={() => ask(async (reason) => { await invite.mutateAsync({ item_id: item.id, email: inviteEmail, reason }); toast(t('settings.audited')); })}>{t('extint.invite')}</button>
+                <button className="btn" disabled={deleteItem.isPending} onClick={() => ask(async (reason) => { await deleteItem.mutateAsync({ item_id: item.id, reason }); toast(t('settings.audited')); })}>{t('extint.delete_item')}</button>
               </span>
             </li>
           ))}
         </ul>
       )}
       {sharedUrl && <p className="mt-2 break-all text-sm">{sharedUrl}</p>}
+      <label className="mt-3 block text-sm">
+        <span className="mb-1 block font-medium">{t('extint.invite_email')}</span>
+        <input className="input w-full" type="email" value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)} />
+      </label>
+      {permCount !== null && <p className="mt-2 text-sm">{t('extint.permissions')}: {permCount}</p>}
       <h4 className="mt-4 font-semibold">{t('extint.links')}</h4>
       {!links.data || links.data.items.length === 0 ? (
         <p className="text-sm text-mute">{t('extint.empty_links')}</p>
