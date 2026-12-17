@@ -1,4 +1,4 @@
-# Sham PMIS continuous integration.
+# Sham EPM continuous integration.
 # Runs the checks a contributor runs locally (see pmis/infra/README.md to reproduce them).
 #
 # Secrets: none. The PostgreSQL passwords below are CI-only test values for a throwaway
@@ -19,7 +19,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # CI-only test values for the postgres:16 service container. Never reused outside CI.
+  # CI-only test values for the pinned pgvector PostgreSQL 16 container. Never reused outside CI.
   CI_PG_SUPERUSER_PASSWORD: ci-only-postgres-test-value
   CI_SHAM_APP_PASSWORD: ci-only-sham-app-test-value
   NODE_VERSION: '24'
@@ -35,7 +35,7 @@ jobs:
       api: ${{ steps.scope.outputs.api }}
       web: ${{ steps.scope.outputs.web }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4, pinned by commit (S-5)
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
         with:
           persist-credentials: false
           fetch-depth: 2
@@ -77,26 +77,33 @@ jobs:
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.api == 'true') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
-    services:
-      postgres:
-        image: pgvector/pgvector:pg16 # PostgreSQL 16 + pgvector (migration 9735 semantic index)
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: ${{ env.CI_PG_SUPERUSER_PASSWORD }}
-          POSTGRES_DB: postgres
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 20
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4, pinned by commit (S-5)
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
         with:
           persist-credentials: false
 
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v4, pinned by commit (S-5)
+      - name: Restore pinned pgvector image cache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0, pinned by commit (S-5)
+        with:
+          path: .tool-images/pgvector.tar
+          key: tool-image-pgvector-e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30-linux-amd64-v1
+      - name: Load or pull the pinned pgvector image (digest-verified)
+        run: python3 .github/scripts/tool-image.py ensure pgvector && rm -rf .tool-images
+      - name: Start PostgreSQL 16 + pgvector (pinned image)
+        run: |
+          docker run -d --name ci-postgres \
+            -e POSTGRES_USER=postgres \
+            -e POSTGRES_PASSWORD="$CI_PG_SUPERUSER_PASSWORD" \
+            -e POSTGRES_DB=postgres \
+            -p 5432:5432 \
+            pgvector/pgvector:pg16@sha256:e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30
+          for i in $(seq 1 60); do
+            docker exec ci-postgres pg_isready -U postgres && break
+            sleep 2
+          done
+          docker exec ci-postgres pg_isready -U postgres
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0, pinned by commit (S-5)
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
@@ -125,7 +132,7 @@ jobs:
       # URL (the engines are fetched from $PRISMA_ENGINES_MIRROR/<commit>/<platform>/...)
       # for the install step; the cache above then stores the mirrored engines the same way.
       - name: Cache the Prisma engines
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4, pinned by commit (S-5)
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0, pinned by commit (S-5)
         with:
           path: ~/.cache/prisma
           key: prisma-engines-${{ runner.os }}-${{ hashFiles('pmis/apps/api/package-lock.json') }}
@@ -206,11 +213,11 @@ jobs:
     # No test, assertion or per-test timeout changes.
     timeout-minutes: 100
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4, pinned by commit (S-5)
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
         with:
           persist-credentials: false
 
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v4, pinned by commit (S-5)
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0, pinned by commit (S-5)
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
@@ -244,7 +251,7 @@ jobs:
         run: echo "version=$(node -p "require('./node_modules/@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
 
       - name: Cache the Playwright browser
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4, pinned by commit (S-5)
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0, pinned by commit (S-5)
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
@@ -271,7 +278,7 @@ jobs:
 
       - name: Upload Playwright report
         if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7, pinned by commit (S-5)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2, pinned by commit (S-5)
         with:
           name: playwright-report
           path: |
@@ -285,11 +292,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4, pinned by commit (S-5)
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
         with:
           persist-credentials: false
 
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v4, pinned by commit (S-5)
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0, pinned by commit (S-5)
         with:
           node-version: ${{ env.NODE_VERSION }}
 
@@ -303,11 +310,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7, pinned by commit (S-5)
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
         with:
           persist-credentials: false
 
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6, pinned by commit (S-5)
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0, pinned by commit (S-5)
         with:
           node-version: ${{ env.NODE_VERSION }}
       # Fails when a migration adds a table without row-level security and no tools/rls-allowlist.txt entry (S-13).
@@ -330,13 +337,18 @@ jobs:
         run: bash pmis/tools/checks/check-mirrors.sh
       - name: Migration reservations (one number one owner, canonical PMO settings)
         run: node pmis/tools/checks/check-migration-reservations.mjs
+      # One code identifier defined once; Sham EPM default display name; sapphire design profile.
+      - name: System identity (one identifier, Sham EPM default, sapphire design)
+        run: |
+          node pmis/tools/checks/check-system-identifier.mjs
+          node --test pmis/tools/checks/check-system-identifier.test.mjs
 
   installer:
     name: Installer scripts (syntax and shellcheck)
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4, pinned by commit (S-5)
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
         with:
           persist-credentials: false
 
@@ -345,7 +357,7 @@ jobs:
 
       - name: Bash syntax check
         working-directory: pmis
-        run: bash -n tools/install/pre-update-backup.sh tools/install/rollback.sh tools/install/restore-drill.sh tools/install/test-rollback.sh tools/install/install-ubuntu.sh tools/install/health-gate.sh tools/install/update.sh tools/install/check-secrets.sh tools/install/install-clamav.sh tools/install/install-file-backup.sh infra/backup/files-backup.sh infra/backup/files-restore.sh tools/install/install-db-backup.sh infra/backup/db-common.sh infra/backup/db-backup.sh infra/backup/db-backup-check.sh infra/backup/db-dump.sh infra/backup/db-restore.sh infra/backup/test-db-backup.sh infra/backup/test-files-backup.sh tools/install/install-map-tiles.sh tools/install/reset-two-factor.sh tools/install/test-map-tiles.sh tools/install/test-migration-glob.sh tools/install/lib-render.sh tools/install/test-templates.sh
+        run: bash -n tools/install/pre-update-backup.sh tools/install/rollback.sh tools/install/restore-drill.sh tools/install/test-rollback.sh tools/install/install-ubuntu.sh tools/install/health-gate.sh tools/install/update.sh tools/install/check-secrets.sh tools/install/install-clamav.sh tools/install/install-file-backup.sh infra/backup/files-backup.sh infra/backup/files-restore.sh tools/install/install-db-backup.sh infra/backup/db-common.sh infra/backup/db-backup.sh infra/backup/db-backup-check.sh infra/backup/db-dump.sh infra/backup/db-restore.sh infra/backup/test-db-backup.sh infra/backup/test-files-backup.sh tools/install/install-map-tiles.sh tools/install/reset-two-factor.sh tools/install/test-map-tiles.sh tools/install/test-migration-glob.sh tools/install/lib-render.sh tools/install/test-templates.sh tools/install/lib-system-identifier.sh tools/install/test-system-identifier.sh tools/install/migrate-layout.sh tools/install/test-migrate-layout.sh
 
       - name: nginx site keeps the security headers (SEC-5)
         working-directory: pmis
@@ -355,13 +367,17 @@ jobs:
         working-directory: pmis
         run: tools/install/test-templates.sh
 
+      - name: Installation names derived from the identifier registry
+        working-directory: pmis
+        run: bash tools/install/test-system-identifier.sh && bash tools/install/test-migrate-layout.sh
+
       - name: Rollback script (P7)
         working-directory: pmis
         run: tools/install/test-rollback.sh
 
       - name: Shellcheck (errors only)
         working-directory: pmis
-        run: shellcheck --severity=error tools/install/pre-update-backup.sh tools/install/rollback.sh tools/install/restore-drill.sh tools/install/test-rollback.sh tools/install/install-ubuntu.sh tools/install/health-gate.sh tools/install/update.sh tools/install/check-secrets.sh tools/install/test-le-existing.sh tools/install/install-clamav.sh tools/install/install-file-backup.sh infra/backup/files-backup.sh infra/backup/files-restore.sh tools/install/install-db-backup.sh infra/backup/db-common.sh infra/backup/db-backup.sh infra/backup/db-backup-check.sh infra/backup/db-dump.sh infra/backup/db-restore.sh infra/backup/test-db-backup.sh infra/backup/test-files-backup.sh tools/install/lib-render.sh tools/install/test-templates.sh
+        run: shellcheck --severity=error tools/install/pre-update-backup.sh tools/install/rollback.sh tools/install/restore-drill.sh tools/install/test-rollback.sh tools/install/install-ubuntu.sh tools/install/health-gate.sh tools/install/update.sh tools/install/check-secrets.sh tools/install/test-le-existing.sh tools/install/install-clamav.sh tools/install/install-file-backup.sh infra/backup/files-backup.sh infra/backup/files-restore.sh tools/install/install-db-backup.sh infra/backup/db-common.sh infra/backup/db-backup.sh infra/backup/db-backup-check.sh infra/backup/db-dump.sh infra/backup/db-restore.sh infra/backup/test-db-backup.sh infra/backup/test-files-backup.sh tools/install/lib-render.sh tools/install/test-templates.sh tools/install/lib-system-identifier.sh tools/install/test-system-identifier.sh
 
       - name: Neutral names in live docs
         working-directory: pmis
@@ -405,11 +421,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4, pinned by commit (S-5)
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
         with:
           persist-credentials: false
 
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v4, pinned by commit (S-5)
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0, pinned by commit (S-5)
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
@@ -506,7 +522,7 @@ jobs:
 
       - name: Upload perf reports
         if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7, pinned by commit (S-5)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2, pinned by commit (S-5)
         with:
           name: perf-budget-reports
           path: |

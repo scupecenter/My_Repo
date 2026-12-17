@@ -11,6 +11,9 @@ import type { Snag } from '@/api/qc';
 import { useUiFeatures } from '@/api/uiFeatures';
 import type { RegisterDefinition, RegisterRecord, RegisterRecordInput, TaskSummary } from '@/api/types';
 import { FieldFormsPanel, type FormDraft } from '@/components/FieldFormsPanel';
+import { GisFieldCollect } from '@/components/GisFieldCollect';
+import type { GisCollectionInput } from '@/lib/gis';
+import { GIS_COLLECTION_KIND, registerGisFieldSender } from '@/lib/gisField';
 import { FieldRegistersPanel, type EntryDraft } from '@/components/FieldRegistersPanel';
 import { PageHeader } from '@/components/PageHeader';
 import { useToast } from '@/components/Toast';
@@ -223,6 +226,18 @@ export function Field() {
     const code = sites.find((s) => s.id === siteId)?.code ?? '';
     return queueAction({ kind: 'register_entry', snagId: `reg:${d.recordId ?? newActionId()}`, snagLabel: `${d.registerLabel} ${code}`.trim(), siteId, registerKey: d.registerKey, recordId: d.recordId, baseVersion: d.baseVersion, recordData: d.data, capturedAt: new Date().toISOString() });
   }
+  // ISDP-08: one GIS field point, queued like a form; the action id is the client_id, so an offline replay never duplicates it.
+  async function addGisCollection(input: GisCollectionInput): Promise<boolean> {
+    if (!store) return false;
+    registerGisFieldSender();
+    const code = sites.find((s) => s.id === input.site_id)?.code ?? '';
+    const r = await enqueue(store, { kind: GIS_COLLECTION_KIND, groupId: `gis:${input.site_id}`, label: `${t('gis.field_title')} ${code}`.trim(), payload: { ...input }, capturedAt: input.captured_at, lat: input.latitude, lon: input.longitude }, cfg);
+    if (!r.ok) { toast(t(r.reason === 'queue_full' ? 'field.queue_full' : 'field.too_large', { max: cfg.max_photo_mb })); return false; }
+    await reload();
+    toast(t('field.queued'));
+    if (online) void sync();
+    return true;
+  }
   async function discard(a: FieldAction) { await store?.remove(a.id); await reload(); }
   /** The person takes an action that needed attention back into the queue and sends it right away when there is a connection. */
   async function retryAction(a: FieldAction) { if (!store) return; await requeue(store, a); await reload(); if (online) void sync(); }
@@ -413,6 +428,7 @@ export function Field() {
       {regKeys.length > 0 && <FieldRegistersPanel siteId={siteId ?? null} keys={regKeys} defs={regDefs.data?.data} entries={regEntries.data?.data} onQueue={addEntry} loadEntries={setRegOpen} />}
 
       {tab === 'forms' && <FieldFormsPanel siteId={siteId ?? null} online={online} onQueue={addForm} />}
+      <GisFieldCollect siteId={siteId ?? null} onQueue={addGisCollection} />
 
       {tab === 'records' && <section className="card space-y-3 p-4" data-testid="field-records">
         <h2 className="font-bold">{t('field.records_title')}</h2>
