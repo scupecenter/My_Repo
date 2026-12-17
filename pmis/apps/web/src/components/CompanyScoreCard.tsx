@@ -1,17 +1,22 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ScoreTrend } from '@/components/ScoreHistory';
 import { ApiError } from '@/api/client';
-import { FACTORS, useCompanyScore, useCompanyScoreSettings, useSetCompanyScoreAdjustment, type CompanyScore } from '@/api/companyScore';
+import { FACTORS, useCompanyScoreSettings, useSetCompanyScoreAdjustment, type CompanyScore } from '@/api/companyScore';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
+import { useRagThresholds } from '@/api/ragThresholds';
+import { ragContext } from '@/lib/rag';
+import { scoreTone } from '@/lib/companyScoreGroups';
 
 const tone = (v: number | null) => (v === null ? 'bg-card2 text-mute' : v >= 75 ? 'bg-card2' : 'bg-lateBg text-lateInk');
 
 /** The score of one company with the figures behind it (K5). Mounted on the company page (Score tab); also the detail of a ranking row. */
 export function CompanyScoreBody({ s, bound }: { s: CompanyScore; bound?: number }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const toast = useToast();
   const settings = useCompanyScoreSettings();
+  const rankingCtx = ragContext(useRagThresholds().data?.items, 'contractor_ranking');
   const set = useSetCompanyScoreAdjustment();
   const [open, setOpen] = useState(false);
   const [points, setPoints] = useState('0');
@@ -22,7 +27,7 @@ export function CompanyScoreBody({ s, bound }: { s: CompanyScore; bound?: number
   return (
     <div className="space-y-3" data-testid={`score-${s.name}`}>
       <div className="flex flex-wrap items-center gap-2">
-        <span className={`chip text-lg font-bold ${tone(s.total)}`} data-testid="score-total" data-total={s.total ?? ''}>{s.total === null ? t('companyScore.no_data') : `${s.total} / 100`}</span>
+        <span className={`chip text-lg font-bold ${scoreTone(s.total, rankingCtx)}`} data-testid="score-total" data-total={s.total ?? ''}>{s.total === null ? t('companyScore.no_data') : `${s.total} / 100`}</span>
         {s.manual && s.adjustment && <span className="chip bg-card2" data-testid="score-manual">{t('companyScore.manual_badge', { points: s.adjustment.points > 0 ? `+${s.adjustment.points}` : s.adjustment.points })}</span>}
         {s.adjustment && <span className="text-sm text-mute">{s.adjustment.reason}</span>}
         {settings.data?.can_edit && <button className="btn ms-auto" data-testid="score-adjust" onClick={() => setOpen(true)}>{t('companyScore.adjust')}</button>}
@@ -40,6 +45,13 @@ export function CompanyScoreBody({ s, bound }: { s: CompanyScore; bound?: number
               </tr>
             );
           })}
+          {s.factors.filter((l) => !(FACTORS as readonly string[]).includes(l.factor)).map((l) => (
+            <tr key={l.factor} className="border-t border-line" data-testid={`factor-${l.factor}`}>
+              <td className="p-2">{(i18n.language === 'ar' ? l.label_ar : l.label_en) ?? l.factor} <span className="chip bg-card2">{t('companyScore.custom_badge')}</span></td>
+              <td className="p-2"><span className={`chip ${tone(l.value)}`}>{l.value === null ? t('companyScore.no_data') : l.value}</span></td>
+              <td className="p-2">{l.value !== null ? `${l.used_weight}%` : '—'}</td>
+            </tr>
+          ))}
         </tbody>
       </table>
       <ul className="space-y-1 text-xs text-mute" data-testid="score-flow">
@@ -49,6 +61,7 @@ export function CompanyScoreBody({ s, bound }: { s: CompanyScore; bound?: number
         {fl.avg_days_access_to_start !== null && <li>{t('companyScore.flow_start', { n: fl.avg_days_access_to_start })}</li>}
         {fl.delay_cost !== null && <li>{t('companyScore.flow_cost', { cost: fl.delay_cost, cur: fl.currency ?? '' })}</li>}
       </ul>
+      <ScoreTrend partyId={s.party_id} />
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="score-dialog" title={t('companyScore.adjust')} busy={set.isPending} disabled={bad}
           error={set.isError ? errText(set.error instanceof ApiError ? set.error : null, t) : null}
@@ -61,15 +74,3 @@ export function CompanyScoreBody({ s, bound }: { s: CompanyScore; bound?: number
   );
 }
 
-export function CompanyScoreCard({ partyId }: { partyId: string }) {
-  const { t } = useTranslation();
-  const q = useCompanyScore(partyId);
-  if (q.error instanceof ApiError && q.error.status === 403) return null;
-  return (
-    <section className="card space-y-2 p-4" data-testid="company-score">
-      <h2 className="font-bold">{t('companyScore.title')}</h2>
-      <p className="text-sm text-mute">{t('companyScore.note')}</p>
-      {q.data && <CompanyScoreBody s={q.data} bound={q.data.adjust_bound} />}
-    </section>
-  );
-}

@@ -1,15 +1,15 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
 import { decodeCursor, encodeCursor, likePattern, parseLimit } from '../common/cursor';
 import { mapDbError } from '../common/db-errors';
-import { IdempotencyService } from '../common/idempotency.service';
+import { IdempotencyService } from '../db/idempotency.service';
 import { ProblemException, problems } from '../common/problem';
 import { oneParam } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { TaskSummaryDto, TaskViewService, UserRefDto, accountStatus, taskSelect } from '../workflow/task-view.service';
+import { TaskSummaryDto, TaskViewService, UserRefDto, accountStatus, taskSelect } from '../documents/task-view.service';
 import { AbsenceDto, AbsenceRow, AbsencesService } from './absences.service';
 
 const CAUSES = ['holder_deactivated', 'absent', 'idle'] as const;
@@ -95,7 +95,7 @@ export class ReassignmentService {
     }
     const user = this.uuidParam(q, 'user_id');
     const regionRaw = oneParam(q, 'region_id');
-    if (regionRaw !== undefined && !/^[1-7]$/.test(regionRaw)) throw problems.validation([{ path: '/region_id', code: 'invalid', message: 'region_id is 1 to 7.' }]);
+    if (regionRaw !== undefined && !/^([1-9]|[1-9][0-9])$/.test(regionRaw)) throw problems.validation([{ path: '/region_id', code: 'invalid', message: 'region_id is 1 to 99.' }]);
     const cursor = decodeCursor(oneParam(q, 'cursor'), 2);
     if (cursor && (!/^[0-2]$/.test(cursor[0] as string) || !uuidSchema.safeParse(cursor[1]).success)) throw problems.badRequest('The cursor is not valid.');
 

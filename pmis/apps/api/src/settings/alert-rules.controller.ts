@@ -1,14 +1,12 @@
-import { Body, Controller, Get, Headers, Param, Post, Put } from '@nestjs/common';
+import { Controller, Get, Param } from '@nestjs/common';
 import { AlertRulesService } from './alert-rules.service';
+import { RulesController } from './rules.controller';
 
 /** The generic alert rules (contract tag `settings`, 0.15.242, migration 0342): notifications only. The session guard is global; the database checks the rights. */
 @Controller('settings/alert-rules')
-export class AlertRulesController {
-  constructor(private readonly svc: AlertRulesService) {}
-
-  @Get()
-  get() {
-    return this.svc.get();
+export class AlertRulesController extends RulesController<AlertRulesService> {
+  constructor(svc: AlertRulesService) {
+    super(svc);
   }
 
   @Get('runs')
@@ -21,13 +19,8 @@ export class AlertRulesController {
     return this.svc.linkOrphans();
   }
 
-  @Post()
-  create(@Body() body: unknown) {
-    return this.svc.create(body);
-  }
-
-  @Put(':id')
-  update(@Param('id') id: string, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown) {
-    return this.svc.update(id, ifMatch, body);
+  @Get(':id/dry-run')
+  dryRun(@Param('id') id: string) {
+    return this.svc.dryRun(id);
   }
 }

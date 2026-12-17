@@ -1,8 +1,9 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import ExcelJS from 'exceljs';
+import * as Xlsx from './workbook';
 import type { Client as PgClient } from 'pg';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { applyLimits, resetLimits } from '../src/common/ops-limits';
 import { q } from './calc-helpers';
 import { Api, delegate, loggedIn, makeUser, startApp, superDbHrap } from './helpers';
 import { day } from './tpl-helpers';
@@ -23,8 +24,12 @@ const REASON = 'Historical Master of the owner, loaded again with direct approva
 beforeAll(async () => {
   app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_HRAP as string });
   db = await superDbHrap();
+  applyLimits({ 'rate.import_per_minute': 0 }, ['rate.import_per_minute']); // 0913 (S-3): this file starts more than ten imports in a minute
+  // and stay off after the 30-second refresh too: the refresh replaces the process cache with the stored setting, so store the 0 (slow shared runners stretched this file past the refresh and it went 429)
+  await q(db, 'INSERT INTO settings (key, value, description, updated_at) VALUES (\'ops.limits\', \'{"rate.import_per_minute": 0}\'::jsonb, \'test: imports unlimited\', now()) ON CONFLICT (key) DO UPDATE SET value = settings.value || EXCLUDED.value');
 });
 afterAll(async () => {
+  resetLimits();
   await db.end();
   await app.close();
 });
@@ -35,7 +40,7 @@ interface Sheet { name: string; headers: string[]; rows: Cell[][] }
 /** A synthetic legacy Master: the Master sheet (three header rows, data from row 5) and the given register sheets (header row 1, data from row 3). */
 async function masterFile(masterRows: Record<string, Cell>[], sheets: Sheet[]): Promise<Buffer> {
   const cols = await q<{ letter: string; group_top: string | null; group_mid: string | null; name: string | null }>(db, 'SELECT letter, group_top, group_mid, name FROM master_columns WHERE is_active ORDER BY ord');
-  const wb = new ExcelJS.Workbook();
+  const wb = new Xlsx.Workbook();
   wb.addWorksheet('Guide').getCell('A1').value = 'Guide';
   const ws = wb.addWorksheet('Master');
   for (const c of cols) {
@@ -46,7 +51,7 @@ async function masterFile(masterRows: Record<string, Cell>[], sheets: Sheet[]): 
   masterRows.forEach((r, i) => {
     for (const [L, v] of Object.entries(r)) {
       const cell = ws.getCell(`${L}${5 + i}`);
-      cell.value = v as ExcelJS.CellValue;
+      cell.value = v as Xlsx.CellValue;
       if (v instanceof Date) cell.numFmt = 'yyyy-mm-dd';
     }
   });
@@ -59,7 +64,7 @@ async function masterFile(masterRows: Record<string, Cell>[], sheets: Sheet[]): 
     s.rows.forEach((r, k) => r.forEach((v, i) => {
       if (v === null) return;
       const cell = sh.getCell(3 + k, i + 1);
-      cell.value = v as ExcelJS.CellValue;
+      cell.value = v as Xlsx.CellValue;
       if (v instanceof Date) cell.numFmt = 'yyyy-mm-dd';
     }));
   }
@@ -68,7 +73,7 @@ async function masterFile(masterRows: Record<string, Cell>[], sheets: Sheet[]): 
 const uploadMaster = (api: Api, buf: Buffer): request.Test => {
   const r = api.raw('post', '/master-import/runs');
   if (api.csrf) r.set('X-CSRF-Token', api.csrf);
-  return r.attach('file', buf, { filename: 'GSDN_Site_Master.xlsx', contentType: 'application/octet-stream' });
+  return r.attach('file', buf, { filename: 'PMIS_Site_Master.xlsx', contentType: 'application/octet-stream' });
 };
 const openWaiver = async (a: Actor) => {
   const r = await a.api.call('put', '/settings/historical-waiver', { open: true, cutoff_date: '2026-06-30', reason: 'Open for the historical load' });

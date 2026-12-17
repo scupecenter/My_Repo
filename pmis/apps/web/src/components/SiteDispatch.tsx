@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { QueryFallback } from './States';
 import type { SiteDispatch as Dispatch } from '@/api/types';
 import { useSiteDispatch } from '@/api/warehouse';
 import { StandardTable, type StdCol } from './StandardTable';
@@ -11,7 +12,7 @@ export const NEED_TONE: Record<string, string> = {
   not_applicable: 'bg-lockBg text-lockInk',
 };
 
-export function DispatchSummary({ d }: { d: Dispatch }) {
+function DispatchSummary({ d }: { d: Dispatch }) {
   const { t } = useTranslation();
   return (
     <div className="grid gap-3 sm:grid-cols-2" data-testid="dispatch-summary">
@@ -34,7 +35,7 @@ export function DispatchSummary({ d }: { d: Dispatch }) {
 export function SiteDispatchPanel({ siteId }: { siteId: string }) {
   const { t, i18n } = useTranslation();
   const q = useSiteDispatch(siteId);
-  if (q.isLoading) return <p className="text-mute">{t('common.loading')}</p>;
+  if (q.isLoading) return <QueryFallback queries={[q]} />;
   if (q.isError || !q.data) return <p role="alert" className="text-lateInk">{t('errors.generic')}</p>;
   const d = q.data;
   const num = (v: number | null | undefined) => (v === null || v === undefined ? '—' : v.toLocaleString(i18n.language));

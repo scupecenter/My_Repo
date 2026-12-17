@@ -2,13 +2,15 @@ import { roleMeaning, roleMeaningOn } from '@/lib/roleMeaning';
 import { ROLE_CODE_RE, isBuiltInRoleCode } from '@/lib/roleCodes';
 import { Copy, Plus } from 'lucide-react';
 import { useState } from 'react';
+import { EmptyState, QueryFallback } from '@/components/States';
 import { useTranslation } from 'react-i18next';
 import { useCreateRole, useProfiles, useRolePatch, useRoles } from '@/api/admin';
 import { useMe } from '@/api/hooks';
 import { isAdmin } from '@/lib/perm';
-import { useRegions } from '@/api/sites';
+import { regionChoice, useRegions } from '@/api/sites';
 import type { Role, RoleInput, RolePatch } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
+import { RequiredMark } from '@/components/RequiredMark';
 import { ScopePicker, useModuleOptions } from '@/components/ScopePicker';
 import { useToast } from '@/components/Toast';
 import { Tip } from '@/components/Tip';
@@ -29,7 +31,7 @@ function RoleForm({ role, from, onClose }: { role?: Role; from?: Role; onClose: 
   const [profile, setProfile] = useState(src?.default_profile_id ?? '');
   // Q165 (contract 0.12.3): who reads the whole Audit Log, and who reads it as a Team Lead. System Admin only.
   const admin = isAdmin(useMe(true).data);
-  const [caps, setCaps] = useState<string[]>([...(src?.capabilities ?? [])].sort());
+  const [caps, setCaps] = useState<string[]>([...(src?.capabilities ?? [])].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)));
   // 0163 (contract 0.15.80): what holders of the role see of the dashboard and the menu. System Admin only.
   const [tabs, setTabs] = useState<string[]>(src?.dashboard_tabs ?? ['pmo', 'cw', 'te']);
   const [hideMsg, setHideMsg] = useState(src?.hide_messages_inbox ?? false);
@@ -49,8 +51,8 @@ function RoleForm({ role, from, onClose }: { role?: Role; from?: Role; onClose: 
           if ((profile || null) !== (role.default_profile_id ?? null)) p.default_profile_id = profile || null;
           if (!same(reg, role.default_region_ids ?? 'all')) p.default_region_ids = reg;
           if (!same(mods, role.default_module_keys ?? 'all')) p.default_module_keys = mods;
-          if (admin && !same(caps, [...(role.capabilities ?? [])].sort())) (p as Record<string, unknown>).capabilities = caps;
-          if (admin && !same([...tabs].sort(), [...(role.dashboard_tabs ?? ['pmo', 'cw', 'te'])].sort())) (p as Record<string, unknown>).dashboard_tabs = ['pmo', 'cw', 'te'].filter((x) => tabs.includes(x));
+          if (admin && !same(caps, [...(role.capabilities ?? [])].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)))) (p as Record<string, unknown>).capabilities = caps;
+          if (admin && !same([...tabs].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)), [...(role.dashboard_tabs ?? ['pmo', 'cw', 'te'])].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)))) (p as Record<string, unknown>).dashboard_tabs = ['pmo', 'cw', 'te'].filter((x) => tabs.includes(x));
           if (admin && hideMsg !== (role.hide_messages_inbox ?? false)) (p as Record<string, unknown>).hide_messages_inbox = hideMsg;
           patch.mutate({ role, reason, patch: p as Partial<Role> }, { onSuccess: done });
         } else {
@@ -60,7 +62,7 @@ function RoleForm({ role, from, onClose }: { role?: Role; from?: Role; onClose: 
             const extra: Record<string, unknown> = {};
             if (!active) extra.is_active = false;
             if (admin && caps.length) extra.capabilities = caps;
-            if (admin && !same([...tabs].sort(), ['cw', 'pmo', 'te'])) extra.dashboard_tabs = ['pmo', 'cw', 'te'].filter((x) => tabs.includes(x));
+            if (admin && !same([...tabs].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)), ['cw', 'pmo', 'te'])) extra.dashboard_tabs = ['pmo', 'cw', 'te'].filter((x) => tabs.includes(x));
             if (admin && hideMsg) extra.hide_messages_inbox = true;
             if (from && Object.keys(extra).length) patch.mutate({ role: made, reason, patch: extra as Partial<Role> }, { onSuccess: done });
             else done();
@@ -73,13 +75,13 @@ function RoleForm({ role, from, onClose }: { role?: Role; from?: Role; onClose: 
             className={`btn px-2 py-1 text-xs ${tab === k ? 'bg-accentSoft text-accentText' : ''}`}>{t(label)}</button>))}
       </div>
       <div role="tabpanel" id="role-tab-panel-basics" aria-labelledby="role-tab-btn-basics" hidden={tab !== 'basics'} className="space-y-3">
-      <label className="block text-sm font-semibold">{t('roles.code')}
+      <label className="block text-sm font-semibold">{t('roles.code')}<RequiredMark />
         <input className="input mono mt-1 font-normal" data-testid="role-code" dir="ltr" value={code} disabled={!!role && builtIn} title={builtIn ? t('roles.code_locked') : undefined} onChange={(e) => setCode(e.target.value.toUpperCase())} />
         <span className="text-xs font-normal text-mute">{builtIn ? t('roles.code_locked') : t('roles.code_hint')}</span>
         {role && !builtIn && code !== role.code && <span className="mt-1 block rounded border border-warn/40 bg-warn/10 p-2 text-xs font-normal" role="note" data-testid="role-code-warning">{t('roles.code_change_warning')}</span>}
       </label>
       <div className="grid gap-3 sm:grid-cols-2">
-        <label className="block text-sm font-semibold">{t('roles.name_en')}<input className="input mt-1 font-normal" data-testid="role-name-en" value={en} onChange={(e) => setEn(e.target.value)} /></label>
+        <label className="block text-sm font-semibold">{t('roles.name_en')}<RequiredMark /><input className="input mt-1 font-normal" data-testid="role-name-en" value={en} onChange={(e) => setEn(e.target.value)} /></label>
         <label className="block text-sm font-semibold">{t('roles.name_ar')}<input className="input mt-1 font-normal" data-testid="role-name-ar" dir="rtl" value={arName ?? ''} onChange={(e) => setAr(e.target.value)} /></label>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
@@ -96,7 +98,7 @@ function RoleForm({ role, from, onClose }: { role?: Role; from?: Role; onClose: 
             <option value="">{t('roles.no_profile')}</option>{(profiles.data ?? []).map((p) => <option key={p.id} value={p.id}>{(ar && p.name_ar) || p.name_en}</option>)}
           </select></label>
       </div>
-      <ScopePicker id="role-regions" label={t('roles.default_regions')} options={(regions.data ?? []).map((r): [number, string] => [r.id, (ar && r.name_ar) || r.name_en])} value={reg} onChange={setReg} />
+      <ScopePicker id="role-regions" label={t('roles.default_regions')} options={(regions.data ?? []).map((r) => regionChoice(r, ar, t))} value={reg} onChange={setReg} />
       <ScopePicker id="role-modules" label={t('roles.default_modules')} options={modules} value={mods} onChange={setMods} />
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="role-can-hold" checked={hold} onChange={(e) => setHold(e.target.checked)} />{t('roles.can_hold')}</label>
       </div>
@@ -106,7 +108,7 @@ function RoleForm({ role, from, onClose }: { role?: Role; from?: Role; onClose: 
           <legend className="px-1 text-sm font-semibold">{t('roles.capabilities')}</legend>
           {(['audit_full_reader', 'team_lead'] as const).map((c) => (
             <label key={c} className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid={`role-cap-${c}`} checked={caps.includes(c)}
-              onChange={(e) => setCaps((x) => (e.target.checked ? [...x, c].sort() : x.filter((y) => y !== c)))} />{t(`roles.cap_${c}`)}</label>))}
+              onChange={(e) => setCaps((x) => (e.target.checked ? [...x, c].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)) : x.filter((y) => y !== c)))} />{t(`roles.cap_${c}`)}</label>))}
           <p className="text-xs text-mute">{t('roles.cap_hint')}</p>
         </fieldset>
       )}
@@ -155,6 +157,8 @@ export function Roles() {
           ))}
         </tbody>
       </table></div>
+      {!roles.data && <QueryFallback queries={[roles]} testid="roles-loading" />}
+      {roles.data && !roles.data.length && <EmptyState testid="roles-empty" title={t('roles.empty')} hint={t('roles.empty_hint')} action={<button type="button" className="btn btn-accent" data-testid="roles-empty-new" onClick={() => setDlg('new')}>{t('roles.new')}</button>} />}
       {copy && <RoleForm key={`copy-${copy.id}`} from={copy} onClose={() => setCopy(null)} />}
       {dlg && <RoleForm key={dlg === 'new' ? 'new' : dlg.id} role={dlg === 'new' ? undefined : dlg} onClose={() => setDlg(null)} />}
     </div>

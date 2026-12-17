@@ -14,6 +14,8 @@ export type DemoAccount = keyof typeof DEMO;
 
 /** Local sign-in through the one box. */
 export async function login(page: Page, account: DemoAccount) {
+  // The "Review the change" step before a settings save is a personal option; the end-to-end flows save directly.
+  await page.addInitScript(() => { if (localStorage.getItem('sham.settingsPreview') === null) localStorage.setItem('sham.settingsPreview', 'off'); });
   await page.goto('/login');
   await page.getByTestId('login-identifier').fill(DEMO[account].id);
   await page.getByTestId('login-password').fill(DEMO[account].password);
@@ -26,6 +28,13 @@ export async function stepUp(page: Page, account: DemoAccount = 'pm') {
   await page.getByTestId('stepup-password').fill(DEMO[account].password);
   await page.getByTestId('stepup-continue').click();
   await expect(page.getByTestId('stepup-dialog')).toHaveCount(0);
+}
+
+/** Saves a Settings page through the sticky save bar: Save opens the review with the reason, Save again runs the page's own save. */
+export async function saveSettingsBar(page: Page, reason: string) {
+  await page.getByTestId('settings-save-bar-save').click();
+  await page.getByTestId('settings-save-bar-reason').fill(reason);
+  await page.getByTestId('settings-save-bar-save').click();
 }
 
 /** Runs `act` (which triggers a step-up), then answers the dialog. */
