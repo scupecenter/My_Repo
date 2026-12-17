@@ -64,7 +64,7 @@ export interface AttendanceFieldDashboard {
   out_of_range: number; avg_distance_m: number | null; team_people: number; ehs_photos: number;
   permits_to_work: number; contractor_teams: number; tasks: number;
 }
-export interface AttendanceFieldLinkInput {
+interface AttendanceFieldLinkInput {
   task_id?: string; ptw_record_id?: string; team_record_id?: string; ehs_attachment_id?: string;
   team_count?: number; team_member_user_ids?: string[];
   client_action_id?: string; source?: 'online' | 'offline' | 'mobile';

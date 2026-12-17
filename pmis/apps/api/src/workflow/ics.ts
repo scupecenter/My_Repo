@@ -44,7 +44,7 @@ const FEED_UID_SUFFIX = '@gsdn-feed';
 
 export function buildIcs(tasks: IcsTask[], stamp: Date): string {
   const dtstamp = stamp.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Sham PMIS//My Work//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:Sham My Work'];
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Sham EPM//My Work//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:Sham EPM My Work'];
   for (const t of tasks) {
     if (!t.due || !/^\d{4}-\d{2}-\d{2}$/.test(t.due)) continue;
     lines.push(
@@ -77,7 +77,7 @@ export interface FeedEvent {
 /** The personal feed as an iCalendar body: all-day events, no attendees, no links, no record text beyond site code, title and code. */
 export function buildFeedIcs(events: FeedEvent[], stamp: Date): string {
   const dtstamp = stamp.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Sham PMIS//Personal feed//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:Sham My dates', 'REFRESH-INTERVAL;VALUE=DURATION:PT6H'];
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Sham EPM//Personal feed//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:Sham EPM My dates', 'REFRESH-INTERVAL;VALUE=DURATION:PT6H'];
   for (const e of events) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(e.date)) continue;
     lines.push(

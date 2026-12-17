@@ -8,8 +8,8 @@ import { z } from "zod";
  * settles the draft itself. Pure helpers only - no model, no database - so the fake-provider tests
  * exercise the exact parsing the live path uses.
  */
-export const VISUAL_SCOPE_KINDS = ["quality_photo", "site", "task", "kcp"] as const;
-export type VisualScopeKind = (typeof VISUAL_SCOPE_KINDS)[number];
+const VISUAL_SCOPE_KINDS = ["quality_photo", "site", "task", "kcp"] as const;
+type VisualScopeKind = (typeof VISUAL_SCOPE_KINDS)[number];
 
 export interface AiVisualSettings {
   scope_kinds: VisualScopeKind[];
@@ -84,7 +84,7 @@ const finding = z.object({
   evidence: z.string().trim().max(1000).default(""),
   note: z.string().trim().max(1000).default(""),
 }).strict();
-export type VisualFinding = z.infer<typeof finding>;
+type VisualFinding = z.infer<typeof finding>;
 
 const modelReply = z.object({
   summary: z.string().trim().min(1).max(4000),
@@ -121,9 +121,10 @@ export function visualPrompt(checklist: ChecklistItem[], contextLines: string[],
 
 /** Parses the model reply (strict; a malformed reply is an error, never a guessed draft) and builds the diff. */
 export function parseVisualReply(text: string, checklist: ChecklistItem[], minConfidence: number): VisualDraft {
-  const m = text.replace(/```[a-z]*|```/gi, "").match(/\{[\s\S]*\}/);
-  if (!m) throw new Error("visual reply is not JSON");
-  const parsed = modelReply.safeParse(JSON.parse(m[0]));
+  const start = text.indexOf("{");
+  const end = text.lastIndexOf("}");
+  if (start < 0 || end < start) throw new Error("visual reply is not JSON");
+  const parsed = modelReply.safeParse(JSON.parse(text.slice(start, end + 1)));
   if (!parsed.success) throw new Error("visual reply does not match the closed shape");
   const byCode = new Map(parsed.data.findings.map((f) => [f.code, f]));
   const diff = checklist.map((c) => {

@@ -1,6 +1,6 @@
 import { Injectable, StreamableFile } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
-import ExcelJS from 'exceljs';
+import { createExcelWorkbook, readStoredExcelSurfaceWorkbook, storeExcelSurfaceWorkbook, writeExcelWorkbookBuffer } from '../excel/excel-gateway';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import { RateLimiter } from '../auth/rate-limiter';
@@ -11,16 +11,16 @@ import { sha256Hex } from '../common/sha256';
 import { ProblemException } from '../common/problem';
 import { DoorService } from '../platform/db-door';
 import { DbService } from '../db/db.service';
-import { StorageService, newObjectKey } from '../documents/storage.service';
+import { StorageService } from '../documents/storage.service';
 import { SiteLocksService } from '../sites/site-locks.service';
 import { TaskViewService } from '../documents/task-view.service';
 import { ImportJobsService } from '../templates/import-jobs.service';
 import { uploadAsyncRows } from '../templates/import.service';
 import { TPL_SHEET } from '../common/template-sheets';
 import type { UploadedFile } from '../imports/upload.interceptor';
-import { normalizeSpreadsheetPrefixes } from '../imports/xlsx-guard';
-import { guardedWorkbookSource } from '../imports/import-runner';
-import { OoxmlError, OoxmlWorkbook, SheetCell, masterHeaders } from './ooxml-reader';
+import { extractGuardedWorkbook } from '../imports/import-runner';
+import { excelAuditContext } from '../imports/excel-security';
+import { OoxmlWorkbook, SheetCell, masterHeaders } from './ooxml-reader';
 import { readFreeLayout } from './free-layout';
 import { RegisterSheets, RegisterTemplate, loadRegisterMaps, withHeaderAliases, readRegisterSheets, registerSheetNames } from './register-sheets';
 import { limit } from '../common/ops-limits';
@@ -46,7 +46,7 @@ const applyBody = z.object({
   historical_load: z.object({
     reason: z.string().trim().min(3).max(2000), approve_directly: z.boolean().optional(), registers: z.boolean().optional(), reapply: z.boolean().optional(),
   }).strict().optional(),
-  // 0155 (owner request 2026-11-25, Q350): create the sites of the file that are not in Sham PMIS first (a System Admin, or the holder of both L1 and L2 of
+  // 0155 (owner request 2026-11-25, Q350): create the sites of the file that are not in Sham EPM first (a System Admin, or the holder of both L1 and L2 of
   // the Matrix row site_creation), then enter their task dates and register rows
   create_sites: z.boolean().optional(),
 }).strict().superRefine((b, ctx) => {
@@ -67,7 +67,7 @@ interface RunRow {
   applied_before_id: string | null; applied_before_at: Date | null;
 }
 
-/** 0155: who may use the option "Create the sites that are not in Sham PMIS from the Master" (mcs_offer, decided by the database). */
+/** 0155: who may use the option "Create the sites that are not in Sham EPM from the Master" (mcs_offer, decided by the database). */
 interface CreateSitesOffer { allowed: boolean; admin: boolean; regions: number[]; reason: string | null }
 
 interface DiffRow {
@@ -109,7 +109,8 @@ export class MasterImportService extends DoorService {
   }
 
   private async reject(auth: AuthContext, requestId: string | undefined, reason: LegacyRejectReason | string, detail: string, ctx: Record<string, unknown>): Promise<never> {
-    await this.syslog.write('warn', `legacy Master import rejected: ${reason}`, { reason, detail, ...ctx }, auth.user.id, requestId, 'master-import');
+    const audit = excelAuditContext('rejected', { reason, detail, ...ctx });
+    if (audit) await this.syslog.write('warn', `legacy Master import rejected: ${reason}`, audit, auth.user.id, requestId, 'master-import');
     throw new ProblemException(422, 'template_rejected', { detail, extra: { reason }, commit: true });
   }
 
@@ -119,7 +120,8 @@ export class MasterImportService extends DoorService {
     if (perMinute > 0) {
       const wait = await this.limiter.hit(`import:${auth.user.id}`, perMinute);
       if (wait > 0) {
-        await this.syslog.write('warn', 'import_rate_limited', { limit: perMinute }, auth.user.id);
+        const audit = excelAuditContext('rejected', { reason: 'rate_limited', limit: perMinute });
+        if (audit) await this.syslog.write('warn', 'import_rate_limited', audit, auth.user.id);
         throw new ProblemException(429, 'rate_limited', { detail: 'Too many imports were started in the last minute. Try again later.', headers: { 'Retry-After': String(wait) }, commit: true });
       }
     }
@@ -132,25 +134,22 @@ export class MasterImportService extends DoorService {
     if (!file || file.size === 0) throw this.problems.validation([{ path: '/file', code: 'required', message: 'Send the Site Master as the form field "file".' }]);
     const sha = sha256Hex(file.buffer);
     const ctx: Record<string, unknown> = { file_name: file.originalname.slice(0, 200), size: file.size, sha256: sha };
-    // One import runner (10900): the shared guarded source (guard, then the prefixed-SpreadsheetML rewrite
-    // through the same guard); the Master keeps its own OOXML reader and refusal door.
-    const source = await guardedWorkbookSource(file, (code, detail) => this.reject(auth, requestId, code, detail, ctx), {
-      guardFallback: 'The file is not accepted.', repack: normalizeSpreadsheetPrefixes,
+    // One import runner (10900): the shared guarded extraction — guard, rewrite and the only parse
+    // inside the isolated reader (item 6); the Master view is built from that extraction.
+    const extracted = await extractGuardedWorkbook(file, (code, detail) => this.reject(auth, requestId, code, detail, ctx), {
+      guardFallback: 'The file is not accepted.',
+      gate: { userId: auth.user.id, source: 'master-import' },
+      onGateVerdict: (v) => { ctx.scan_status = v.scan_status; },
+      extract: { sheets: ['Master', 'Setting'], maxRow: Math.max(limit('master_import.max_rows') + 10, 2000), maxCol: 400 },
     });
-    let wb: OoxmlWorkbook;
-    try {
-      wb = new OoxmlWorkbook(source, ['Master', 'Setting']);
-    } catch (e) {
-      if (e instanceof OoxmlError) return this.reject(auth, requestId, 'not_xlsx', 'The file could not be read as a spreadsheet workbook.', ctx);
-      throw e;
-    }
+    const wb = new OoxmlWorkbook(extracted.read);
     if (wb.sheetNames.includes(TPL_SHEET)) {
-      return this.reject(auth, requestId, 'is_pmis_template', 'This file is a template issued by Sham PMIS (it has the _tpl sheet): upload it on the Templates page. The legacy path is for the real Master only.', ctx);
+      return this.reject(auth, requestId, 'is_pmis_template', 'This file is a template issued by Sham EPM (it has the _tpl sheet): upload it on the Templates page. The legacy path is for the real Master only.', ctx);
     }
     if (!wb.sheetNames.includes('Master')) {
       // DI-6 free-layout reader: name the tables this file actually holds, so
       // the refusal tells the sender what was found instead of a bare no.
-      const free = readFreeLayout(file.originalname, file.buffer);
+      const free = await readFreeLayout(file.originalname, file.buffer);
       const found = free.ok
         ? free.sheets.flatMap((s) => s.tables.map((tb) => `${s.name} row ${tb.header_row} (${tb.columns.length} columns, ${tb.rows.length} rows)`))
         : [];
@@ -177,8 +176,7 @@ export class MasterImportService extends DoorService {
     const staff = this.staffRows(wb);
 
     // the original is kept as it was uploaded (never given a _tpl sheet)
-    const key = newObjectKey('imports');
-    await this.storage.store.put(key, file.buffer);
+    const key = await storeExcelSurfaceWorkbook(this.storage.store, 'master-import', file.buffer, 'uploaded');
     // 0083: a Master with more data rows than imports.async_rows is compared in the background: the identification and structure checks and the run
     // (status staging) now, the rows chunk by chunk under the same person's signed context (ImportJobsService, imp_upload_step)
     // (the rows that name a site count: a formula or numbering row of an empty Master is compared in no time)
@@ -305,7 +303,7 @@ export class MasterImportService extends DoorService {
       applying: r.applying ?? null,
       // 0122: another run applied the same file (same SHA-256): a plain apply is refused; a System Admin may re-apply it with direct approval
       applied_before: r.applied_before_id ? { run_id: r.applied_before_id, applied_at: r.applied_before_at } : null,
-      // 0155: whether the caller may create the sites of the file that are not in Sham PMIS (the reason when not)
+      // 0155: whether the caller may create the sites of the file that are not in Sham EPM (the reason when not)
       create_sites_offer: offer,
     }));
   }
@@ -456,30 +454,35 @@ export class MasterImportService extends DoorService {
     const k = await this.db.tx.$queryRaw<{ storage_key: string | null }[]>(Prisma.sql`SELECT storage_key FROM master_reconciliation_runs WHERE id = ${id}::uuid`);
     const key = k[0]?.storage_key;
     if (!key) throw new ProblemException(409, 'invalid_transition', { detail: 'The original file of this run is not stored: upload the Master again to load its register sheets.' });
-    const chunks: Buffer[] = [];
-    for await (const c of await this.storage.store.get(key)) chunks.push(Buffer.isBuffer(c) ? c : Buffer.from(c as Uint8Array));
-    const buf = Buffer.concat(chunks);
+    const buf = await readStoredExcelSurfaceWorkbook(this.storage.store, 'master-import', key);
     if (sha256Hex(buf) !== sha) {
       await this.syslog.write('warn', 'legacy Master import: the stored file does not match its run', { run_id: id }, auth.user.id, undefined, 'master-import');
       throw new ProblemException(409, 'invalid_transition', { detail: 'The stored file does not match this run: upload the Master again.' });
     }
-    const source = await guardedWorkbookSource({ originalname: fileName, buffer: buf }, async (code, detail) => {
-      throw new ProblemException(422, 'template_rejected', { detail, extra: { reason: code } });
-    }, { guardFallback: 'The file is not accepted.', repack: normalizeSpreadsheetPrefixes });
     const aliasRows = await this.db.tx.$queryRaw<{ register: string; template_header: string; label: string }[]>(Prisma.sql`
       SELECT register, template_header, label FROM register_header_aliases WHERE is_active ORDER BY register, label`);
     const maps = withHeaderAliases(loadRegisterMaps(), aliasRows);
     const tpl = await this.db.tx.$queryRaw<RegisterTemplate[]>(Prisma.sql`
       SELECT d.template_id, d.register_key, v.version, v.columns FROM template_definitions d JOIN template_versions v ON v.template_def_id = d.id AND v.is_current
       WHERE d.kind = 'register' AND d.is_active AND d.template_id = ANY(${maps.map((m) => m.template_id)}::text[])`);
-    let wb: OoxmlWorkbook;
-    try {
-      wb = new OoxmlWorkbook(source, registerSheetNames(maps));
-    } catch (e) {
-      if (e instanceof OoxmlError) throw new ProblemException(422, 'template_rejected', { detail: 'The file could not be read as a spreadsheet workbook.', extra: { reason: 'not_xlsx' } });
-      throw e;
-    }
-    return { file_sha256: sha, ...readRegisterSheets(wb, maps, new Map(tpl.map((t) => [t.template_id, t])), limit('register_import.max_rows')) };
+    // Item 3: the stored file is read again here, so it passes the virus-scan gate again before the
+    // isolated reader extracts it — a file stored while the scanner was down (fail_open /
+    // pending_rescan) is never re-read unscanned, and the parse itself stays in that reader
+    // (item 6). skipRateLimit: applying a run is not a new upload and must not consume the
+    // upload allowance.
+    const maxRows = limit('register_import.max_rows');
+    const extracted = await extractGuardedWorkbook({ originalname: fileName, buffer: buf }, (code, detail, gateCtx?: Record<string, unknown>) =>
+      this.reject(auth, undefined, code, detail, { run_id: id, file_name: fileName.slice(0, 200), ...(gateCtx ?? {}) }), {
+      guardFallback: 'The file is not accepted.',
+      gate: { userId: auth.user.id, source: 'master-import', skipRateLimit: true },
+      extract: {
+        sheets: registerSheetNames(maps),
+        maxRow: Math.max(...maps.map((m) => m.first_data_row + maxRows + 1), 1),
+        maxCol: 400,
+      },
+    });
+    const wb = new OoxmlWorkbook(extracted.read);
+    return { file_sha256: sha, ...readRegisterSheets(wb, maps, new Map(tpl.map((t) => [t.template_id, t])), maxRows) };
   }
 
   async resolve(auth: AuthContext, id: string, raw: unknown): Promise<Record<string, unknown>> {
@@ -516,8 +519,8 @@ export class MasterImportService extends DoorService {
       FROM master_reconciliation_diffs d WHERE ${this.diffWhere(id, q)} ORDER BY d.ord LIMIT 200000`);
     const dtos = await this.diffDtos(rows);
     const regions = new Map((await this.db.tx.$queryRaw<{ id: number; name_en: string }[]>(Prisma.sql`SELECT id, name_en FROM regions`)).map((r) => [r.id, r.name_en]));
-    const wb = new ExcelJS.Workbook();
-    wb.creator = 'Sham PMIS';
+    const wb = createExcelWorkbook('master-import');
+    wb.creator = 'Sham EPM';
     const ws = wb.addWorksheet('Differences');
     ws.columns = [
       { header: 'Site ID', key: 'site', width: 14 }, { header: 'Region', key: 'region', width: 12 }, { header: 'Source (Sheet!row)', key: 'src', width: 16 },
@@ -547,7 +550,7 @@ export class MasterImportService extends DoorService {
     ] as [string, unknown][]) info.addRow([k, { richText: [{ text: String(v ?? '') }] }]);
     info.getColumn(1).width = 16;
     info.getColumn(2).width = 80;
-    const buffer = Buffer.from(await wb.xlsx.writeBuffer());
+    const buffer = await writeExcelWorkbookBuffer('master-import', wb);
     await this.db.tx.$queryRaw(Prisma.sql`SELECT log_audit_write('master_import.export', 'master_reconciliation_run', ${id}::text, NULL,
       ${JSON.stringify({ rows: dtos.length, filters: { kind: this.param(q, 'kind') ?? null, reason: this.param(q, 'reason') ?? null, resolution: this.param(q, 'resolution') ?? null } })}::jsonb, NULL)`);
     void auth;

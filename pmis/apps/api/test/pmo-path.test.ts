@@ -643,7 +643,7 @@ describe("pmo path and automation (contract 0.15.9670)", () => {
 
     const areas = await admin.api.call("get", "/pmo/approval-areas");
     expect(areas.status).toBe(200);
-    const hasApprovalEngine = (await db.query("SELECT to_regproc('public.approval_areas()') AS r")).rows[0].r !== null;
+    const hasApprovalEngine = (await db.query("SELECT to_regprocedure('public.approval_areas()') AS r")).rows[0].r !== null;
     if (hasApprovalEngine) {
       expect((areas.body.areas as unknown[]).length).toBeGreaterThanOrEqual(20);
     } else {
