@@ -85,7 +85,7 @@ BEGIN
 END $$;
 
 DO $$
-DECLARE f text;
+DECLARE f text; app_roles text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['paste_templates_list()', 'paste_template_save(text,text,jsonb)', 'paste_template_delete(uuid)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
@@ -96,7 +96,11 @@ BEGIN
   GRANT SELECT, INSERT, UPDATE, DELETE ON paste_templates TO pmis_definer;
   GRANT EXECUTE ON FUNCTION paste_templates_list(), paste_template_save(text, text, jsonb), paste_template_delete(uuid) TO pmis_app;
   GRANT SELECT ON paste_templates TO pmis_app;
-  REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON paste_templates FROM pmis_app;
+  -- Dual revoke: app_grants.sql grants sham_app directly, so revoke from both app roles that exist.
+  SELECT string_agg(rolname, ', ' ORDER BY rolname) INTO app_roles FROM pg_roles WHERE rolname IN ('sham_app', 'pmis_app');
+  IF app_roles IS NOT NULL THEN
+    EXECUTE format('REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON paste_templates FROM %s', app_roles);
+  END IF;
 END $$;
 
 GRANT SELECT, UPDATE ON public.paste_templates TO pmis_reset_owner;

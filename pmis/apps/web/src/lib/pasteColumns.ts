@@ -8,7 +8,7 @@
  * chosen column is dropped and counted.
  */
 
-export interface PasteColumns {
+interface PasteColumns {
   /** The pasted text reduced to the chosen column, one value per line — feed this to parsePastedNames. */
   text: string;
   /** The most columns found on any one row (1 when nothing was multi-column). */
