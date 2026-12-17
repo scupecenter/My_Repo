@@ -1,14 +1,18 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
+import { createHash, randomBytes } from 'node:crypto';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { ProblemException, problems } from '../common/problem';
 import { parse } from '../common/zod';
+import { APP_CONFIG, AppConfig } from '../config/config';
+import { DbService } from '../db/db.service';
+import { gated } from '../jobs/job-gate';
 import { ExternalIntegrationsService } from './external-integrations.service';
 import {
   M365_KINDS, M365Config, M365Kind, m365Config, m365CreateLinkBody, m365DecisionDocument,
   m365DecisionFileName, m365DrivePath, m365Endpoints, m365InviteBody, m365ItemPathRef,
-  m365JoinPath, m365MissingConfig, m365TokenRequest, m365ValidFileName, mapM365Item,
-  parseM365Secret,
+  m365AuthorizeUrl, m365CodeExchangeBody, m365JoinPath, m365MissingConfig, m365TokenRequest,
+  m365ValidFileName, mapM365Item, parseM365Secret,
 } from './m365-files.graph';
 
 type Json = Record<string, unknown>;
@@ -71,6 +75,12 @@ const linkBody = z.object({
 }).strict();
 const decisionLinkBody = z.object({ file_name: fileName.optional(), reason }).strict();
 const queueBody = z.object({ reason }).strict();
+const oauthStartBody = z.object({ reason }).strict();
+const oauthCallbackBody = z.object({
+  code: z.string().trim().min(1).max(4000),
+  state: z.string().trim().min(16).max(200),
+  reason,
+}).strict();
 
 const GRAPH_TIMEOUT_MS = 30_000;
 const SMALL_UPLOAD_BYTES = 4 * 1024 * 1024;
@@ -88,19 +98,58 @@ interface TokenCache { token: string; expiresAt: number; fingerprint: string }
  * m365_file_links through the audited database doors (RLS-closed tables).
  */
 @Injectable()
-export class M365FilesService {
+export class M365FilesService implements OnApplicationBootstrap, OnModuleDestroy {
+  private readonly log = new Logger('m365-files');
   private readonly tokens = new Map<M365Kind, TokenCache>();
+  private timer: NodeJS.Timeout | undefined;
+  private busy = false;
 
-  constructor(private readonly ext: ExternalIntegrationsService) {}
+  constructor(
+    private readonly ext: ExternalIntegrationsService,
+    private readonly db: DbService,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
+  ) {}
+
+  /** Automatic decision queue: after activation the scheduled pass uploads and links new
+   *  decisions with no manual step (job m365_files, seeded on; kind toggle is the switch). */
+  onApplicationBootstrap(): void {
+    if (!this.config.jobsEnabled) return;
+    this.timer = setInterval(() => void gated(this.db, 'm365_files', () => this.scheduledQueuePass()), 60_000);
+    this.timer.unref();
+  }
+
+  onModuleDestroy(): void {
+    if (this.timer) clearInterval(this.timer);
+    this.timer = undefined;
+  }
+
+  async scheduledQueuePass(): Promise<void> {
+    if (this.busy) return;
+    this.busy = true;
+    try {
+      for (const kind of M365_KINDS) {
+        try {
+          await this.processQueueInternal(kind, 'Scheduled decision document pass.', true);
+        } catch {
+          // Off or incompletely configured kinds queue nothing and stay silent here;
+          // the Settings test button surfaces the exact missing value to the admin.
+        }
+      }
+    } finally {
+      this.busy = false;
+    }
+  }
 
   private kind(raw: string): M365Kind {
     if (!(M365_KINDS as readonly string[]).includes(raw)) throw problems.notFound();
     return raw as M365Kind;
   }
 
-  private async context(rawKind: string): Promise<{ kind: M365Kind; cfg: M365Config; secret: ReturnType<typeof parseM365Secret> }> {
+  private async context(rawKind: string, viaJob = false): Promise<{ kind: M365Kind; cfg: M365Config; secret: ReturnType<typeof parseM365Secret> }> {
     const kind = this.kind(rawKind);
-    const s = await this.ext.integrationSetting(kind);
+    const s = viaJob
+      ? await this.ext.integrationSettingForJob(kind, 'm365_files')
+      : await this.ext.integrationSetting(kind);
     if (!s.enabled) {
       throw new ProblemException(403, 'action_forbidden', {
         detail: `${kind === 'sharepoint' ? 'SharePoint' : 'OneDrive'} is off. A System Admin enables it in Settings first.`,
@@ -183,10 +232,15 @@ export class M365FilesService {
     return { status: res.status, data, location: res.headers.get('location') };
   }
 
+  private door(viaJob: boolean, sql: Prisma.Sql): Promise<Json> {
+    return viaJob ? this.ext.integrationDoorJob(sql, 'm365_files') : this.ext.integrationDoor(sql);
+  }
+
   private async record(kind: M365Kind, operation: string, status: 'ok' | 'failed',
-    itemIdValue: string | null, driveId: string | null, detail: Json, error: string | null): Promise<void> {
+    itemIdValue: string | null, driveId: string | null, detail: Json, error: string | null,
+    viaJob = false): Promise<void> {
     // Recording never masks the operation result; the door itself enforces the write right.
-    await this.ext.integrationDoor(Prisma.sql`SELECT m365_file_event_record(${JSON.stringify({
+    await this.door(viaJob, Prisma.sql`SELECT m365_file_event_record(${JSON.stringify({
       kind, operation, status, item_id: itemIdValue, drive_id: driveId, detail, error,
     })}::jsonb) AS r`).catch(() => undefined);
   }
@@ -457,8 +511,8 @@ export class M365FilesService {
 
   // ---- Links to system records, including the decision document ----
   private async saveLinkRow(kind: M365Kind, entityType: string, localId: string,
-    item: ReturnType<typeof mapM365Item>, relation: string, reasonText: string): Promise<Json> {
-    return this.ext.integrationDoor(Prisma.sql`SELECT m365_file_link_save(${JSON.stringify({
+    item: ReturnType<typeof mapM365Item>, relation: string, reasonText: string, viaJob = false): Promise<Json> {
+    return this.door(viaJob, Prisma.sql`SELECT m365_file_link_save(${JSON.stringify({
       kind, entity_type: entityType, local_id: localId, item_id: item.id,
       drive_id: item.drive_id, name: item.name, web_url: item.web_url, relation,
     })}::jsonb, ${reasonText}::text) AS r`);
@@ -489,11 +543,11 @@ export class M365FilesService {
   }
 
   /** Uploads the decision as a document into the configured decision folder and links it to the decision. */
-  async linkDecisionDocument(rawKind: string, rawDecisionId: string, raw: unknown): Promise<Json> {
+  async linkDecisionDocument(rawKind: string, rawDecisionId: string, raw: unknown, viaJob = false): Promise<Json> {
     const b = parse(decisionLinkBody, raw);
-    const ctx = await this.context(rawKind);
+    const ctx = await this.context(rawKind, viaJob);
     parse(z.string().uuid(), rawDecisionId);
-    const decision = await this.ext.integrationDoor(
+    const decision = await this.door(viaJob,
       Prisma.sql`SELECT m365_decision_get(${rawDecisionId}::uuid) AS r`);
     const name = m365DecisionFileName(rawDecisionId, b.file_name);
     const bytes = Buffer.from(m365DecisionDocument({
@@ -504,9 +558,9 @@ export class M365FilesService {
     }), 'utf8');
     const folder = m365JoinPath(ctx.cfg.root_folder, ctx.cfg.decision_folder ?? 'decisions');
     const item = await this.uploadBytes(ctx, folder, undefined, name, bytes, 'text/plain; charset=utf-8', 'replace');
-    const link = await this.saveLinkRow(ctx.kind, 'decision', rawDecisionId, item, 'decision_document', b.reason);
+    const link = await this.saveLinkRow(ctx.kind, 'decision', rawDecisionId, item, 'decision_document', b.reason, viaJob);
     await this.record(ctx.kind, 'decision_link', 'ok', item.id, item.drive_id,
-      { decision_id: rawDecisionId, name }, null);
+      { decision_id: rawDecisionId, name }, null, viaJob);
     return { kind: ctx.kind, item, link };
   }
 
@@ -517,28 +571,98 @@ export class M365FilesService {
    */
   async processDecisionQueue(rawKind: string, raw: unknown): Promise<Json> {
     const b = parse(queueBody, raw);
-    const ctx = await this.context(rawKind);
-    const queued = await this.ext.integrationDoor(
+    return this.processQueueInternal(this.kind(rawKind), b.reason, false);
+  }
+
+  private async processQueueInternal(kind: M365Kind, reasonText: string, viaJob: boolean): Promise<Json> {
+    const ctx = await this.context(kind, viaJob);
+    const queued = await this.door(viaJob,
       Prisma.sql`SELECT m365_decision_queue_json(${ctx.kind}::text) AS r`);
     const items = (Array.isArray(queued.items) ? queued.items : []) as Json[];
     let done = 0;
     let failed = 0;
     for (const q of items) {
       try {
-        const result = await this.linkDecisionDocument(ctx.kind, String(q.decision_id), { reason: b.reason });
+        const result = await this.linkDecisionDocument(ctx.kind, String(q.decision_id), { reason: reasonText }, viaJob);
         const link = (result.link as Json | undefined) ?? {};
-        await this.ext.integrationDoor(Prisma.sql`SELECT m365_decision_queue_mark(
+        await this.door(viaJob, Prisma.sql`SELECT m365_decision_queue_mark(
           ${String(q.id)}::uuid, 'done', ${'Decision document uploaded and linked.'}::text,
           ${typeof link.id === 'string' ? link.id : null}::uuid) AS r`);
         done += 1;
       } catch (e) {
         failed += 1;
         const note = e instanceof Error ? e.message.slice(0, 500) : 'failed';
-        await this.ext.integrationDoor(Prisma.sql`SELECT m365_decision_queue_mark(
+        await this.door(viaJob, Prisma.sql`SELECT m365_decision_queue_mark(
           ${String(q.id)}::uuid, 'failed', ${note}::text, NULL) AS r`).catch(() => undefined);
       }
     }
     return { kind: ctx.kind, queued: items.length, done, failed };
+  }
+
+  // ---- Interactive OAuth (delegated): admin connects once, refresh token stored encrypted ----
+  async oauthStart(rawKind: string, raw: unknown): Promise<Json> {
+    const b = parse(oauthStartBody, raw);
+    const kind = this.kind(rawKind);
+    const s = await this.ext.integrationSetting(kind);
+    const cfg = m365Config(s.config);
+    const missing = [
+      ...(!cfg.tenant_id ? ['tenant_id'] : []),
+      ...(!cfg.client_id ? ['client_id'] : []),
+      ...(!cfg.oauth_redirect_uri ? ['oauth_redirect_uri'] : []),
+    ];
+    if (missing.length > 0) {
+      throw problems.validation(missing.map((m) => ({
+        path: `/config/${m}`, code: 'invalid', message: `Enter ${m} in Settings before connecting.`,
+      })));
+    }
+    const state = randomBytes(32).toString('base64url');
+    const stateHash = createHash('sha256').update(state).digest('hex');
+    await this.ext.integrationDoor(Prisma.sql`SELECT m365_oauth_state_create(
+      ${kind}::text, ${stateHash}::text, ${b.reason}::text) AS r`);
+    return { kind, authorize_url: m365AuthorizeUrl(cfg, state) };
+  }
+
+  async oauthCallback(rawKind: string, raw: unknown): Promise<Json> {
+    const b = parse(oauthCallbackBody, raw);
+    const kind = this.kind(rawKind);
+    const stateHash = createHash('sha256').update(b.state).digest('hex');
+    await this.ext.integrationDoor(Prisma.sql`SELECT m365_oauth_state_consume(
+      ${kind}::text, ${stateHash}::text) AS r`);
+    const s = await this.ext.integrationSetting(kind);
+    const cfg = m365Config(s.config);
+    const secret = parseM365Secret(s.secret);
+    const ep = m365Endpoints(cfg.cloud);
+    let res: Response;
+    try {
+      res = await fetch(`https://${ep.authority}/${encodeURIComponent(cfg.tenant_id ?? '')}/oauth2/v2.0/token`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: m365CodeExchangeBody(cfg, secret, b.code),
+        redirect: 'error', signal: AbortSignal.timeout(GRAPH_TIMEOUT_MS),
+      });
+    } catch {
+      throw new ProblemException(502, 'service_unavailable', { detail: 'Microsoft sign-in could not be reached.' });
+    }
+    const data = (await res.json().catch(() => ({}))) as Json;
+    if (!res.ok || typeof data.refresh_token !== 'string') {
+      const code = typeof data.error === 'string' ? data.error : `http_${res.status}`;
+      throw new ProblemException(502, 'service_unavailable', {
+        detail: `Microsoft refused the authorization code (${code}). Start the connection again.`,
+      });
+    }
+    const envelope = JSON.stringify({
+      ...(secret.client_secret ? { client_secret: secret.client_secret } : {}),
+      refresh_token: data.refresh_token,
+    });
+    await this.ext.saveSetting(kind, {
+      enabled: s.enabled,
+      config: { ...s.config, auth_mode: 'delegated_refresh' },
+      secret: envelope,
+      clear_secret: false,
+      reason: b.reason,
+    });
+    this.tokens.delete(kind);
+    return { kind, connected: true, auth_mode: 'delegated_refresh' };
   }
 
   async listEvents(rawKind: string): Promise<Json> {
