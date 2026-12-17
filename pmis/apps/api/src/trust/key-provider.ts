@@ -1,0 +1,56 @@
+/**
+ * Optional HSM/KMS/PKCS#11 key provider (trust item 7): off unless a customer or assurance level
+ * imposes it. When imposed, signing goes to the provider and the private key never enters this
+ * process; when the provider is unreachable signing stops (fail closed) — there is no silent
+ * fallback to a local key. Settings choose the provider per purpose.
+ */
+export type KeyProviderKind = 'local' | 'hsm' | 'kms' | 'pkcs11';
+export interface KeyProviderSettings {
+  imposed: boolean;
+  by_purpose: Record<string, { provider: KeyProviderKind; key_id?: string; endpoint?: string }>;
+}
+export const KEY_PROVIDER_DEFAULTS: KeyProviderSettings = { imposed: false, by_purpose: {} };
+export function normalizeKeyProviderSettings(raw: unknown): KeyProviderSettings {
+  const out: KeyProviderSettings = { imposed: false, by_purpose: {} };
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  const r = raw as Record<string, unknown>;
+  if (typeof r.imposed === 'boolean') out.imposed = r.imposed;
+  if (r.by_purpose && typeof r.by_purpose === 'object' && !Array.isArray(r.by_purpose)) {
+    for (const [purpose, v] of Object.entries(r.by_purpose as Record<string, unknown>).slice(0, 50)) {
+      if (!v || typeof v !== 'object' || Array.isArray(v)) continue;
+      const s = v as Record<string, unknown>;
+      const provider = (['local', 'hsm', 'kms', 'pkcs11'] as const).find((p) => p === s.provider);
+      if (!provider) continue;
+      out.by_purpose[purpose.slice(0, 80)] = {
+        provider,
+        key_id: typeof s.key_id === 'string' ? s.key_id.slice(0, 200) : undefined,
+        endpoint: typeof s.endpoint === 'string' ? s.endpoint.slice(0, 500) : undefined,
+      };
+    }
+  }
+  return out;
+}
+export interface ExternalSigner {
+  /** Sign inside the provider; implementations must never return or accept private key material. */
+  sign(input: { provider: Exclude<KeyProviderKind, 'local'>; keyId: string; endpoint: string; message: Buffer }): Promise<Buffer>;
+}
+export class KeyProviderUnavailable extends Error {}
+export async function signWithProvider(
+  cfg: KeyProviderSettings, purpose: string, message: Buffer,
+  deps: { localSign: (message: Buffer) => Buffer; external?: ExternalSigner },
+): Promise<{ signature: Buffer; provider: KeyProviderKind }> {
+  const choice = cfg.by_purpose[purpose];
+  const provider = choice?.provider ?? 'local';
+  if (!cfg.imposed || provider === 'local') {
+    if (cfg.imposed && provider === 'local') throw new KeyProviderUnavailable(`A key provider is imposed but purpose ${purpose} is set to local.`);
+    return { signature: deps.localSign(message), provider: 'local' };
+  }
+  if (!choice?.key_id || !choice?.endpoint) throw new KeyProviderUnavailable(`Key provider for ${purpose} needs key_id and endpoint.`);
+  if (!deps.external) throw new KeyProviderUnavailable(`Key provider ${provider} for ${purpose} is not connected; signing stops.`);
+  try {
+    const signature = await deps.external.sign({ provider, keyId: choice.key_id, endpoint: choice.endpoint, message });
+    return { signature, provider };
+  } catch (e) {
+    throw new KeyProviderUnavailable(`Key provider ${provider} for ${purpose} failed; signing stops without local fallback. (${(e as Error).message})`);
+  }
+}

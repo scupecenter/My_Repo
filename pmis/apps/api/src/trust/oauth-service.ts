@@ -1,0 +1,63 @@
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+
+/**
+ * Service-to-service API slice (trust item 21): OAuth client-credentials for a named external
+ * service consumer, off by default. Personal API tokens stay read-only as they are; this adds
+ * scoped service clients with a per-client quota and idempotency keys so a retried write runs once.
+ * Secrets are stored only as hashes.
+ */
+export interface OAuthSettings { enabled: boolean; token_ttl_seconds: number; default_quota_per_minute: number }
+export const OAUTH_DEFAULTS: OAuthSettings = { enabled: false, token_ttl_seconds: 900, default_quota_per_minute: 120 };
+export function normalizeOAuthSettings(raw: unknown): OAuthSettings {
+  const out = { ...OAUTH_DEFAULTS };
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  const r = raw as Record<string, unknown>;
+  if (typeof r.enabled === 'boolean') out.enabled = r.enabled;
+  if (typeof r.token_ttl_seconds === 'number' && Number.isFinite(r.token_ttl_seconds)) out.token_ttl_seconds = Math.min(86400, Math.max(60, Math.floor(r.token_ttl_seconds)));
+  if (typeof r.default_quota_per_minute === 'number' && Number.isFinite(r.default_quota_per_minute)) out.default_quota_per_minute = Math.min(100000, Math.max(1, Math.floor(r.default_quota_per_minute)));
+  return out;
+}
+export const hashSecret = (s: string): string => createHash('sha256').update(s, 'utf8').digest('hex');
+export function newClientSecret(): { secret: string; hash: string } {
+  const secret = `svc_${randomBytes(32).toString('base64url')}`;
+  return { secret, hash: hashSecret(secret) };
+}
+export function secretMatches(secret: string, hash: string): boolean {
+  const a = Buffer.from(hashSecret(secret), 'hex'); const b = Buffer.from(hash, 'hex');
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+export interface ServiceClient { id: string; scopes: string[]; quota_per_minute: number; revoked_at: string | null }
+export function authorizeClient(cfg: OAuthSettings, client: ServiceClient | null, secret: string, storedHash: string, scope: string):
+  { ok: true; scopes: string[]; expires_in: number } | { ok: false; reason: string } {
+  if (!cfg.enabled) return { ok: false, reason: 'oauth_disabled' };
+  if (!client || client.revoked_at) return { ok: false, reason: 'client_revoked_or_unknown' };
+  if (!secretMatches(secret, storedHash)) return { ok: false, reason: 'bad_secret' };
+  if (!client.scopes.includes(scope)) return { ok: false, reason: 'scope_not_granted' };
+  return { ok: true, scopes: client.scopes, expires_in: cfg.token_ttl_seconds };
+}
+/** Fixed-window quota per client; returns seconds to wait, or 0 when the call may proceed. */
+export class QuotaWindow {
+  private hits = new Map<string, { window: number; count: number }>();
+  hit(clientId: string, quotaPerMinute: number, now = Date.now()): number {
+    const window = Math.floor(now / 60000);
+    const cur = this.hits.get(clientId);
+    if (!cur || cur.window !== window) { this.hits.set(clientId, { window, count: 1 }); return 0; }
+    if (cur.count >= quotaPerMinute) return 60 - Math.floor((now % 60000) / 1000);
+    cur.count += 1; return 0;
+  }
+}
+/** Idempotency: the same key + same body replays the first result; same key + other body refuses. */
+export class IdempotencyStore<T> {
+  private seen = new Map<string, { bodyHash: string; result: T }>();
+  async run(key: string, body: unknown, fn: () => Promise<T>): Promise<{ result: T; replayed: boolean }> {
+    const bodyHash = hashSecret(JSON.stringify(body ?? null));
+    const prev = this.seen.get(key);
+    if (prev) {
+      if (prev.bodyHash !== bodyHash) throw new Error('idempotency_key_reused_with_different_body');
+      return { result: prev.result, replayed: true };
+    }
+    const result = await fn();
+    this.seen.set(key, { bodyHash, result });
+    return { result, replayed: false };
+  }
+}

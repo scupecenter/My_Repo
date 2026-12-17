@@ -71,6 +71,23 @@ export function loadVendorPublicKey(env: NodeJS.ProcessEnv = process.env): strin
   return null;
 }
 
+/** Trust item 16: the licence key is its own purpose — SHAM_LICENSE_PUBLIC_KEY_* first, the shared
+ * vendor key only as the packaging fallback until separate keys are embedded. The update key
+ * (trusted-update-key.pub) never has to be the licence key. */
+export function loadLicensePublicKey(env: NodeJS.ProcessEnv = process.env): string | null {
+  const inline = env.SHAM_LICENSE_PUBLIC_KEY_PEM?.trim();
+  if (inline) return inline.includes("BEGIN PUBLIC KEY") ? inline : null;
+  if (env.SHAM_LICENSE_PUBLIC_KEY_PATH) {
+    try {
+      const text = readFileSync(env.SHAM_LICENSE_PUBLIC_KEY_PATH, "utf8");
+      const match = text.match(/-----BEGIN PUBLIC KEY-----[\s\S]*?-----END PUBLIC KEY-----/);
+      if (match) return match[0];
+    } catch { return null; }
+    return null;
+  }
+  return loadVendorPublicKey(env);
+}
+
 function parsePayload(raw: unknown): SignedLicensePayload {
   const bad = (m: string) => new SignedLicenseError("invalid_payload", m);
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw bad("The license payload must be an object.");
@@ -141,6 +158,9 @@ export function verifySignedLicense(
       "key_mismatch",
       "The installed vendor public key does not match the trusted key fingerprint in the signed-update trust settings.",
     );
+  const purpose = (doc.payload as Record<string, unknown>).purpose;
+  if (purpose !== undefined && purpose !== "license")
+    throw new SignedLicenseError("forged", "This signed document is not a license (purpose mismatch) and was refused.");
   const payload = parsePayload(doc.payload);
   let signatureBytes: Buffer;
   try {
