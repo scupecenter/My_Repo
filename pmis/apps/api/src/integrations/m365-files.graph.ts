@@ -108,6 +108,7 @@ export interface M365Config {
   sharing_type?: 'view' | 'edit' | 'embed';
   max_upload_mb?: number;
   file_events?: string[];
+  oauth_redirect_uri?: string;
 }
 
 function str(v: unknown): string | undefined {
@@ -135,6 +136,7 @@ export function m365Config(raw: Record<string, unknown>): M365Config {
       : 'view') as M365Config['sharing_type'],
     max_upload_mb: typeof raw.max_upload_mb === 'number' && raw.max_upload_mb > 0 ? raw.max_upload_mb : 25,
     file_events: Array.isArray(raw.file_events) ? raw.file_events.filter((e): e is string => typeof e === 'string') : undefined,
+    oauth_redirect_uri: str(raw.oauth_redirect_uri),
   };
 }
 
@@ -297,4 +299,34 @@ export function m365DecisionDocument(input: {
     input.body,
     '',
   ].join('\n');
+}
+
+/** Interactive OAuth (delegated): the authorize URL an admin opens once to grant access;
+ *  Microsoft redirects back with a code the API exchanges for the refresh token, which is
+ *  then stored in the encrypted secret envelope. No token is ever fetched by hand. */
+export function m365AuthorizeUrl(cfg: M365Config, state: string): string {
+  const ep = m365Endpoints(cfg.cloud);
+  const params = new URLSearchParams({
+    client_id: cfg.client_id ?? '',
+    response_type: 'code',
+    redirect_uri: cfg.oauth_redirect_uri ?? '',
+    response_mode: 'query',
+    scope: m365DelegatedScope(ep),
+    state,
+  });
+  return `https://${ep.authority}/${encodeURIComponent(cfg.tenant_id ?? '')}/oauth2/v2.0/authorize?${params.toString()}`;
+}
+
+/** Authorization-code exchange body for the OAuth callback. */
+export function m365CodeExchangeBody(cfg: M365Config, secret: M365SecretEnvelope, code: string): string {
+  const ep = m365Endpoints(cfg.cloud);
+  const params = new URLSearchParams({
+    client_id: cfg.client_id ?? '',
+    grant_type: 'authorization_code',
+    code,
+    redirect_uri: cfg.oauth_redirect_uri ?? '',
+    scope: m365DelegatedScope(ep),
+  });
+  if (secret.client_secret) params.set('client_secret', secret.client_secret);
+  return params.toString();
 }
