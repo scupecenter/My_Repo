@@ -195,6 +195,7 @@ import { SettingsSidebar } from './SettingsSidebar';
 import { SettingsHome } from './SettingsHome';
 import { SettingsGroupPage } from './SettingsGroupPage';
 import { SETTINGS_TABS, type SettingsTab } from './settingsTabs';
+import { WorkStatus } from './WorkStatus';
 
 export { SETTINGS_TABS } from './settingsTabs';
 import { SettingsSaveBar } from './SettingsSaveBar';
@@ -619,6 +620,7 @@ export function SettingsRoutes() {
           <Route path="scoped" element={<ScopedSettings />} />
           <Route path="pmo-type" element={<PmoType />} />
           <Route path="values" element={<SystemValues />} />
+          <Route path="work-status" element={<WorkStatus />} />
           <Route path="pmo-baseline" element={<PmoBaselineSettings />} />
           <Route path="engines" element={<EnginesSettings />} />
           <Route path="registry" element={<SettingsRegistryScreen />} />
