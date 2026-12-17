@@ -1,21 +1,11 @@
 # feat: generic register link declaration, picker and check (D60 phase 1, 0409)
 
-Spec note for PR #430, written in the verification pass from the diff against its base branch (main). It states what the PR contains and adds no scope.
+Spec note for PR #430. The feature itself (migration 0409, contract 0.15.332) is already on main: the `register_links` declaration, the generic picker and check, the declared-links paragraph in `docs/reference/relations-map.md` and the Arabic `link_none` string all landed through other carriers.
 
-## Covering spec
-No separate spec document covers this slice; this note is its spec.
-
-## What the PR changes
-- Title: feat: generic register link declaration, picker and check (D60 phase 1, 0409)
-- Base branch: `main`
-- Migration: none
-- Contract (`contracts/openapi.yaml`): unchanged
-- Strings: no change
-
-## Files
-API:
-Web:
-## Tests
-## Docs
+## What this carrier still adds
+Only the two documents that were missing on main, restacked in wave11 prep:
 - `docs/changelog-fragments/2026-12-04-register-links.md`
-- `docs/reference/relations-map.md`
+- this spec note
+- the HANDOVER row
+
+The stale relations-map and ar.json copies were dropped with proof (their added text is already on main verbatim). No migration, no contract change and no string change in this carrier.
