@@ -305,3 +305,4 @@ REVOKE ALL ON installation, installer_runs, installation_licenses, installation_
 REVOKE ALL ON vendor_support_contracts, diagnostics_packages, offline_packages FROM sham_app, pmis_app;  -- 9966/9967: vendor support, diagnostics and signed offline packages only through the sales_entitlements_* definer doors
 REVOKE ALL ON protection_events FROM sham_app, pmis_app;  -- 9968: the protection rejection/tamper log only through protection_record_event / protection_status_json
 REVOKE ALL ON rollout_plans, rollout_plan_lines, rollout_plan_events, rollout_setting_overrides FROM sham_app, pmis_app; -- 9799: ISDP-01 rollout plan only through the rollout_* definer doors (owner pmis_definer)
+REVOKE ALL ON register_bulk_operations FROM sham_app, pmis_app;  -- 10381: bulk-patch operation history only through the reg_bulk_patch definer door (owner pmis_definer)
