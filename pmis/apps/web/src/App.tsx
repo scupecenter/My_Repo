@@ -171,7 +171,7 @@ function shareLoginTarget(loc: { pathname: string; search: string; hash: string 
   return want && want !== '/' ? `/login?next=${encodeURIComponent(want)}` : '/login';
 }
 
-function Gate() {
+export function Gate() {
   const s = useSession();
   if (s.isLoading) return <ScreenSkeleton testid="gate-loading" />;
   const session = s.data;
