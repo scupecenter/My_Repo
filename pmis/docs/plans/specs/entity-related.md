@@ -23,3 +23,28 @@ Site page, Company page and task drawer show the panel inline (hidden when empty
 
 ## Not in this change
 Grouped counts in lists and the other items of the program.
+
+## Batch 2 (L-A1): the panel in the remaining places
+
+Status: built (2026-12-02). The two APPLY placements below are in the code; the SKIP rows stay skipped.
+
+Agreed 2026-11-29: the Related records panel everywhere the six kinds appear, not only where batch 1 placed it. Same endpoint (`GET /entities/{kind}/{id}/related`), same `EntityRelated` component, same security behaviour (a group the caller may not read is left out whole, counts included). Read only; no migration, no contract change.
+
+### Inventory (apply / skip)
+
+- Site page, Company page, task drawer, snag cards, Site > Documents rows, warehouse item rows: already placed in batch 1, unchanged.
+- Library > Archive document rows: APPLY. A document row is the document kind; the row gains the same Related button that opens the same dialog (reads only when opened).
+- Approvals detail panel: APPLY. The detail renders the task inline without the task drawer, so the panel is unreachable there today; the detail gains the inline `EntityRelated` (task kind), hidden when empty.
+- Sites list rows: SKIP. The row opens the Site page, which hosts the panel inline; no second surface.
+- Companies list rows: SKIP. The row opens the Company page, which hosts the panel inline.
+- My Work rows: SKIP. The row opens the task drawer, which hosts the panel inline.
+- Global search results: SKIP. A result opens the record's own page or drawer, all of which carry the panel.
+- Media items: SKIP. A media file is not one of the six kinds; the reader has no media target.
+
+### Settings
+
+None new: the placements ride the existing per-screen settings of their page (Settings > Screens) and the panel hides itself when empty, as in batch 1.
+
+### Tests
+
+`relatedPlacements.test.tsx` covers the two new placements: the Library Archive row button reads nothing until opened and then lists the document groups; the Approvals detail shows the task panel and hides it when nothing is linked. `EntityRelated.test.tsx` is unchanged.
