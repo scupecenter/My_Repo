@@ -3,28 +3,30 @@ import { Reflector } from '@nestjs/core';
 import type { Request } from 'express';
 import { ProblemException, problems } from '../common/problem';
 import { INCOMPLETE_OK_KEY, PUBLIC_KEY } from './decorators';
-import { COOKIE_NAME, SessionService, parseCookie } from './session.service';
+import { COOKIE_NAME, LEGACY_COOKIE_NAME, SessionService, parseCookie } from './session.service';
 import { UserStateService } from './user-state.service';
 import { ApiTokenAuthService } from './api-token-auth.service';
 import { RateLimiter } from './rate-limiter';
 import { tokenMayCall } from './token-routes';
-import { SecurityLogService } from '../logs/security-log.service';
-import { contextFromRequest } from '../logs/context';
+import { SecurityLogService } from './security-log.service';
+import { contextFromRequest } from '../common/context';
 import { apiPath, guestMayCall } from './guest-routes';
+import { TrialGateService } from './trial-gate.service';
 
-/** The app route the screen reports in X-PMIS-Screen (Online now, current screen). Anything else is ignored. */
+/** The app route the screen reports in X-Sham-Screen (Online now, current screen). Anything else is ignored. */
 const SCREEN_RE = /^\/[A-Za-z0-9/_\-.?=&%]{0,199}$/;
 
 const TOKEN_PER_MINUTE = 120;
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 /**
- * Global guard. In order: session cookie, idle/absolute/revoked check, user status, sliding touch (not for X-PMIS-Live),
+ * Global guard. In order: session cookie, idle/absolute/revoked check, user status, sliding touch (not for X-Sham-Live),
  * CSRF on unsafe methods, then the account gates: must change password (ADR 0012 section 5) and pending assignment (ADR 0002 section 5).
  */
 @Injectable()
 export class SessionGuard implements CanActivate {
   constructor(
+    private readonly trial: TrialGateService,
     private readonly reflector: Reflector,
     private readonly sessions: SessionService,
     private readonly states: UserStateService,
@@ -39,7 +41,7 @@ export class SessionGuard implements CanActivate {
     const incompleteOk = this.reflector.getAllAndOverride<boolean>(INCOMPLETE_OK_KEY, targets) === true;
 
     const req = ctx.switchToHttp().getRequest<Request>();
-    const token = parseCookie(req.headers.cookie, COOKIE_NAME);
+    const token = parseCookie(req.headers.cookie, COOKIE_NAME) ?? parseCookie(req.headers.cookie, LEGACY_COOKIE_NAME);
     if (!token) {
       const bearer = /^Bearer (\S+)$/.exec(req.header('authorization') ?? '')?.[1];
       if (bearer) return this.canActivateWithToken(req, bearer, incompleteOk);
@@ -50,14 +52,14 @@ export class SessionGuard implements CanActivate {
     const { session, user } = found;
     if (user.status === 'suspended' || user.status === 'disabled') throw problems.unauthenticated('The session has ended. Sign in again.');
 
-    const live = req.header('x-pmis-live') === '1';
+    const live = (req.header('x-sham-live') ?? req.header('x-pmis-live')) === '1';
 
     if (!SAFE_METHODS.has(req.method) && !this.sessions.csrfOk(session, req)) {
       throw new ProblemException(403, 'action_forbidden', { detail: 'The CSRF token is missing or wrong. Send the X-CSRF-Token from GET /auth/session.' });
     }
 
     if (!live) {
-      const screen = req.header('x-pmis-screen');
+      const screen = req.header('x-sham-screen') ?? req.header('x-pmis-screen');
       await this.sessions.touch(session.id, screen && SCREEN_RE.test(screen) ? screen : null);
     }
 
@@ -72,6 +74,7 @@ export class SessionGuard implements CanActivate {
       }
     }
 
+    await this.trialGate(req, user.id, state.isAdmin);
     if (!incompleteOk) {
       if (session.authMethod === 'local' && state.mustChange) {
         throw new ProblemException(403, 'password_change_required', { detail: 'Change your password first (POST /auth/local/password).' });
@@ -83,13 +86,31 @@ export class SessionGuard implements CanActivate {
     return true;
   }
   /**
+   * 10860: an expired trial is enforced, not only stored. read_only refuses every write except sign-out,
+   * the own password change, step-up and the presence heartbeat; block_signin refuses everything except
+   * sign-out and the trial status read. A System Admin is always exempt (the function also exempts them),
+   * so the trial setting stays reachable and can be extended or switched off.
+   */
+  private async trialGate(req: Request, userId: string, isAdmin: boolean): Promise<void> {
+    const behaviour = await this.trial.behaviour(userId, isAdmin);
+    if (!behaviour) return;
+    const path = apiPath(req.originalUrl);
+    if (behaviour === 'block_signin') {
+      if ((req.method === 'POST' && path === '/auth/logout') || (req.method === 'GET' && path === '/settings/client-setup/trial/status')) return;
+      throw new ProblemException(403, 'trial_expired', { detail: 'The trial period has ended. A System Admin can still sign in.' });
+    }
+    if (SAFE_METHODS.has(req.method)) return;
+    if (path === '/auth/logout' || path === '/auth/local/password' || path === '/auth/local/step-up' || /^\/me\/presence(\/|$)/.test(path)) return;
+    throw new ProblemException(403, 'trial_read_only', { detail: 'The trial period has ended; the system is read only. A System Admin can extend the trial.' });
+  }
+  /**
    * A personal API token (migration 0890) instead of a session: read only, on the scopes of the token, as its owner. No cookie, no CSRF, no session is made,
    * and the step-up never applies. The same account gates run (pending assignment, password change). A token the database does not know answers 401.
    */
   private async canActivateWithToken(req: Request, secret: string, incompleteOk: boolean): Promise<boolean> {
     const id = await this.apiTokens.identify(secret);
     if (!id) throw problems.unauthenticated('The API token is not valid.');
-    const wait = this.limiter.hit(`api-token:${id.id}`, TOKEN_PER_MINUTE);
+    const wait = await this.limiter.hit(`api-token:${id.id}`, TOKEN_PER_MINUTE);
     if (wait) throw problems.rateLimited(wait);
     if (!tokenMayCall(id.scopes, req.method, apiPath(req.originalUrl))) {
       throw new ProblemException(403, 'action_forbidden', { detail: 'This API token may only read the data of its scopes.' });
@@ -97,6 +118,7 @@ export class SessionGuard implements CanActivate {
     const owner = await this.sessions.loadUser(id.userId);
     if (!owner || owner.status !== 'active') throw problems.unauthenticated('The API token is not valid.');
     const state = await this.states.get(owner.id, owner.email, owner.status);
+    await this.trialGate(req, owner.id, state.isAdmin);
     if (state.mustChange && !incompleteOk) throw new ProblemException(403, 'password_change_required', { detail: 'The owner of this token must change the password first.' });
     if (state.pending && !incompleteOk) throw new ProblemException(403, 'pending_assignment', { detail: 'The owner of this token is waiting for an assignment by an administrator.' });
     const now = new Date();

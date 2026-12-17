@@ -1,0 +1,2 @@
+## 2026-11-28 (WorkflowLockMode): نمط قفل التسلسل لكل نسخة سير عمل: Strict أو Open (العقد 0.15.321، الترحيل 0491)
+**إضافة.** القرار D49 جزء 1: `workflow_definitions.lock_mode` (`strict` افتراضيًا لكل نسخة قائمة فلا يتغير أي سلوك، أو `open`)؛ والباب `admin_wf_lock_mode(version, etag, mode, reason)` والمسار `PUT /workflow/versions/{version}/lock-mode` (صلاحية workflow_versions.administer، تحقق إضافي، If-Match، مسودة فقط، مدقق). لا يتغير أي موقع؛ ومفتاح الموقع يبقى هو التجاوز.
