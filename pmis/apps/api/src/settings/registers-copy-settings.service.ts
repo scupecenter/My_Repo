@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import { parseIfMatch } from '../common/etag';
 import { parse } from '../common/zod';
-import { DbService } from '../db/db.service';
+import { DbDoorService } from "../platform/db-door";
 
 const putSchema = z.object({ reason: z.string().trim().min(3).max(1000), max_sites: z.number().int().min(1).max(100) }).strict();
 
@@ -26,12 +26,12 @@ interface CapJson {
  */
 @Injectable()
 export class RegistersCopySettingsService {
-  constructor(private readonly db: DbService, private readonly access: AccessService) {}
+  constructor(private readonly door: DbDoorService, private readonly access: AccessService) {}
 
   private async dto(j: CapJson) {
     let updated_by: { id: string; display_name: string; employee_id: string | null } | null = null;
     if (j.updated_by) {
-      const u = await this.db.tx.$queryRaw<{ display_name: string; employee_id: string | null }[]>(Prisma.sql`SELECT display_name, employee_id FROM users WHERE id = ${j.updated_by}::uuid`);
+      const u = await this.door.queryRows<{ display_name: string; employee_id: string | null }[]>(Prisma.sql`SELECT display_name, employee_id FROM users WHERE id = ${j.updated_by}::uuid`);
       updated_by = { id: j.updated_by, display_name: u[0]?.display_name ?? '', employee_id: u[0]?.employee_id?.trim() ?? null };
     }
     return { max_sites: j.max_sites, default_max_sites: j.default_max_sites, min: j.min, max: j.max, updated_at: j.updated_at, updated_by, version: j.version, can_edit: j.can_edit };
@@ -39,7 +39,7 @@ export class RegistersCopySettingsService {
 
   /** GET /settings/registers/copy */
   async get() {
-    const r = await this.db.tx.$queryRaw<{ j: CapJson }[]>(Prisma.sql`SELECT registers_copy_cap_json() AS j`);
+    const r = await this.door.queryRows<{ j: CapJson }[]>(Prisma.sql`SELECT registers_copy_cap_json() AS j`);
     return this.dto(r[0]!.j);
   }
 
@@ -48,7 +48,7 @@ export class RegistersCopySettingsService {
     await this.access.requireAdmin('settings', 'edit');
     const version = parseIfMatch(ifMatch);
     const b = parse(putSchema, raw);
-    const r = await this.db.tx.$queryRaw<{ j: CapJson }[]>(Prisma.sql`SELECT admin_set_registers_copy_cap(${b.max_sites}::int, ${b.reason}::text, ${version}::int) AS j`);
+    const r = await this.door.queryRows<{ j: CapJson }[]>(Prisma.sql`SELECT admin_set_registers_copy_cap(${b.max_sites}::int, ${b.reason}::text, ${version}::int) AS j`);
     return this.dto(r[0]!.j);
   }
 }

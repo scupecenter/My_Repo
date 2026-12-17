@@ -261,4 +261,16 @@ describe('Settings, alert rules', () => {
     await u.type(screen.getByTestId('ar-days'), '400');
     expect(screen.getByTestId('ar-days')).toHaveValue(400);
   });
+
+  it('offers a weekly repeat switch for the company document expiry kind, off by default', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    page();
+    await u.click(await screen.findByTestId('ar-new'));
+    expect(screen.queryByTestId('ar-repeat-weekly')).toBeNull();
+    await u.selectOptions(screen.getByTestId('ar-kind'), 'company_doc_expiry');
+    expect(screen.getByTestId('ar-repeat-weekly')).not.toBeChecked();
+    await u.click(screen.getByTestId('ar-repeat-weekly'));
+    expect(screen.getByTestId('ar-repeat-weekly')).toBeChecked();
+  });
 });
