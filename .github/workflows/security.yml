@@ -58,11 +58,16 @@ jobs:
     name: SAST (semgrep)
     if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4, pinned by commit (S-5)
         with:
           persist-credentials: false
+      # Same digest-pinned image as before (S-5), pulled here instead of as a
+      # job container so a transient Docker Hub "unauthorized" or
+      # toomanyrequests answer to the anonymous pull (seen 2026-12-16, before
+      # any scan ran) is retried with
+      # backoff instead of failing the gate. The scan itself is unchanged.
       - name: Scan (fails on ERROR severity)
         run: |
           # Anonymous Docker Hub pulls from shared runners fail with
@@ -80,7 +85,7 @@ jobs:
           image="semgrep/semgrep:1.95.0@sha256:30e6afa99ebd8e7b4115d4904898108eb4bf77025819e9263f09cf14e6f6e549"
           mirror="mirror.gcr.io/semgrep/semgrep:1.95.0@sha256:30e6afa99ebd8e7b4115d4904898108eb4bf77025819e9263f09cf14e6f6e549"
           pulled=""
-          for attempt in 1 2 3; do
+          for attempt in 1 2 3 4 5 6; do
             for candidate in "$mirror" "$image"; do
               if docker pull "$candidate"; then
                 pulled="$candidate"
@@ -88,7 +93,7 @@ jobs:
               fi
               echo "docker pull $candidate failed (round $attempt)"
             done
-            if [ "$attempt" -lt 3 ]; then
+            if [ "$attempt" -lt 6 ]; then
               sleep $((attempt * 30))
             fi
           done
