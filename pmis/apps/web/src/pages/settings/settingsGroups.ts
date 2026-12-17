@@ -13,6 +13,9 @@ export const SETTINGS_GROUPS: readonly SettingsGroup[] = [
   { key: 'pmo', tabs: ['pmo'] },
 ];
 
+/** The sidebar group a tab sits under (SL-9 rollout: a Settings search result names it). */
+export const settingsGroupOf = (tab: string): string => SETTINGS_GROUPS.find((g) => g.tabs.includes(tab))?.key ?? 'administration';
+
 /** "What do you want to change?" (variant C): a goal in the person's words and the sections that serve it. Every setting stays reachable under All settings. */
 export interface SettingsGoal { key: string; targets: readonly string[] }
 export const SETTINGS_GOALS: readonly SettingsGoal[] = [

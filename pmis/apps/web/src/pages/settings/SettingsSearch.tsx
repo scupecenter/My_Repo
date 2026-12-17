@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { useMe } from "@/api/hooks";
 import { WHERE_USED } from "./settingsWhereUsed";
 import { SETTINGS_TABS } from "./settingsTabs";
+import { settingsGroupOf } from "./settingsGroups";
 
 export interface SettingsHit { tab: string; section: string | null; to: string; haystack: string }
 
@@ -67,6 +68,7 @@ export function SettingsSearch() {
             <li key={h.to} id={`settings-search-option-${i}`} role="option" aria-selected={i === active}>
               <Link to={h.to} data-testid={`settings-search-hit-${i}`} className={`block rounded px-2 py-1.5 ${i === active ? "bg-accentSoft font-semibold text-accentText" : "hover:bg-hover"}`} onClick={() => setQ("")}>
                 {nameOf(h)}
+                <span className="ms-2 text-xs text-mute" data-testid={`settings-search-group-${i}`}>{t(`settings.group_${settingsGroupOf(h.tab)}`)}</span>
               </Link>
             </li>
           ))}
