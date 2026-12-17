@@ -16,7 +16,7 @@ export function MfaBanner({ userId, admin, twoFactorOn }: { userId: string | und
   if (!userId || !admin || twoFactorOn !== false || gone || read(userId)) return null;
   const close = () => { try { localStorage.setItem(key(userId), '1'); } catch { /* private mode: hide for this page view only */ } setGone(true); };
   return (
-    <div role="status" data-testid="mfa-banner" className="flex items-center gap-3 border-b border-line bg-waitBg px-4 py-2 text-sm text-waitInk">
+    <div role="status" aria-live="polite" data-testid="mfa-banner" className="flex items-center gap-3 border-b border-line bg-waitBg px-4 py-2 text-sm text-waitInk">
       <ShieldAlert size={16} aria-hidden />
       <span className="flex-1"><strong>{t('mfaBanner.title')}</strong> {t('mfaBanner.body')}</span>
       <Link className="btn" data-testid="mfa-banner-enable" to="/profile">{t('mfaBanner.cta')}</Link>
