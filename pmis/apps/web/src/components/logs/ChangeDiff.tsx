@@ -9,7 +9,7 @@ import { QueryError } from '@/components/States';
 import { LoadingSkeleton } from '@/components/States';
 
 /** The changes of one save (one audit row), grouped, newest group first. */
-export function groupChanges(items: FieldChange[]): { audit_id: number; at: string; head: FieldChange; changes: FieldChange[] }[] {
+function groupChanges(items: FieldChange[]): { audit_id: number; at: string; head: FieldChange; changes: FieldChange[] }[] {
   const groups = new Map<number, FieldChange[]>();
   for (const c of items) groups.set(c.audit_id, [...(groups.get(c.audit_id) ?? []), c]);
   return [...groups.entries()].map(([audit_id, changes]) => ({ audit_id, at: changes[0]!.at, head: changes[0]!, changes }));

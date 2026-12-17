@@ -1,0 +1,74 @@
+graph LR
+  linkStyle default fill:#ffffff
+
+  subgraph diagram ["Container View: Telecom PMO over PMIS"]
+    style diagram fill:#ffffff,stroke:#ffffff
+
+    1["<div style='font-weight: bold'>System Administrator</div><div style='font-size: 70%; margin-top: 0px'>[Person]</div><div style='font-size: 80%; margin-top:10px'>Configures settings,<br />permissions, PMO type;<br />activates features</div>"]
+    style 1 fill:#ffffff,stroke:#444444,color:#444444
+    2["<div style='font-weight: bold'>PMO / Portfolio User</div><div style='font-size: 70%; margin-top: 0px'>[Person]</div><div style='font-size: 80%; margin-top:10px'>Governance, portfolio,<br />benefits, gates, reports</div>"]
+    style 2 fill:#ffffff,stroke:#444444,color:#444444
+    3["<div style='font-weight: bold'>PMIS Project / Site User</div><div style='font-size: 70%; margin-top: 0px'>[Person]</div><div style='font-size: 80%; margin-top:10px'>Project and telecom site<br />delivery execution</div>"]
+    style 3 fill:#ffffff,stroke:#444444,color:#444444
+    4["<div style='font-weight: bold'>Field User (Connect Mobile)</div><div style='font-size: 70%; margin-top: 0px'>[Person]</div><div style='font-size: 80%; margin-top:10px'>Site work, attendance,<br />photos; no PMO on mobile</div>"]
+    style 4 fill:#ffffff,stroke:#444444,color:#444444
+    5["<div style='font-weight: bold'>Microsoft Entra ID / M365</div><div style='font-size: 70%; margin-top: 0px'>[Software System]</div><div style='font-size: 80%; margin-top:10px'>OIDC sign-in and SCIM<br />provisioning (migration<br />8109_m365_sso_scim)</div>"]
+    style 5 fill:#999999,stroke:#6b6b6b,color:#ffffff
+    6["<div style='font-weight: bold'>SMTP Mail Relay</div><div style='font-size: 70%; margin-top: 0px'>[Software System]</div><div style='font-size: 80%; margin-top:10px'>Outbound mail<br />(apps/api/src/mail/smtp.ts,<br />outbox-mail.ts)</div>"]
+    style 6 fill:#999999,stroke:#6b6b6b,color:#ffffff
+    7["<div style='font-weight: bold'>Notification Channels</div><div style='font-size: 70%; margin-top: 0px'>[Software System]</div><div style='font-size: 80%; margin-top:10px'>SMS, WhatsApp, Telegram, web<br />push, webhook, chat<br />(notifications/channel-registry.ts)</div>"]
+    style 7 fill:#999999,stroke:#6b6b6b,color:#ffffff
+    8["<div style='font-weight: bold'>ERP</div><div style='font-size: 70%; margin-top: 0px'>[Software System]</div><div style='font-size: 80%; margin-top:10px'>integrations/erp.*</div>"]
+    style 8 fill:#999999,stroke:#6b6b6b,color:#ffffff
+    9["<div style='font-weight: bold'>GitHub</div><div style='font-size: 70%; margin-top: 0px'>[Software System]</div><div style='font-size: 80%; margin-top:10px'>integrations/github.*</div>"]
+    style 9 fill:#999999,stroke:#6b6b6b,color:#ffffff
+    10["<div style='font-weight: bold'>AI Provider</div><div style='font-size: 70%; margin-top: 0px'>[Software System]</div><div style='font-size: 80%; margin-top:10px'>ai/ai.client.ts, ask/*</div>"]
+    style 10 fill:#999999,stroke:#6b6b6b,color:#ffffff
+    11["<div style='font-weight: bold'>Map Tiles</div><div style='font-size: 70%; margin-top: 0px'>[Software System]</div><div style='font-size: 80%; margin-top:10px'>infra/templates/nginx-tiles.location.tpl,<br />install-map-tiles.sh</div>"]
+    style 11 fill:#999999,stroke:#6b6b6b,color:#ffffff
+    12["<div style='font-weight: bold'>Weather Service</div><div style='font-size: 70%; margin-top: 0px'>[Software System]</div><div style='font-size: 80%; margin-top:10px'>apps/api/src/weather</div>"]
+    style 12 fill:#999999,stroke:#6b6b6b,color:#ffffff
+
+    subgraph 13 ["Telecom PMO over PMIS"]
+      style 13 fill:#ffffff,stroke:#444444,color:#444444
+
+      14["<div style='font-weight: bold'>Web App</div><div style='font-size: 70%; margin-top: 0px'>[Container: React, TypeScript, Vite, Capacitor]</div><div style='font-size: 80%; margin-top:10px'>871 page files, 198 API<br />client files, EN/AR RTL;<br />Capacitor shell for<br />Android/iOS</div>"]
+      style 14 fill:#ffffff,stroke:#444444,color:#444444
+      18["<div style='font-weight: bold'>Connect Mobile Library</div><div style='font-size: 70%; margin-top: 0px'>[Container: TypeScript]</div><div style='font-size: 80%; margin-top:10px'>28 files: offline, sync,<br />push, attendance,<br />marketplace, ai-mobile; no<br />PMO</div>"]
+      style 18 fill:#ffffff,stroke:#444444,color:#444444
+      22["<div style='font-weight: bold'>API</div><div style='font-size: 70%; margin-top: 0px'>[Container: NestJS, TypeScript]</div><div style='font-size: 80%; margin-top:10px'>265 controllers, 323<br />services, 128 module folders,<br />1 app.module.ts (495 imports)</div>"]
+      style 22 fill:#ffffff,stroke:#444444,color:#444444
+      36["<div style='font-weight: bold'>Worker</div><div style='font-size: 70%; margin-top: 0px'>[Container: NestJS]</div><div style='font-size: 80%; margin-top:10px'>Same API binary,<br />PROCESS_ROLE=worker, no HTTP<br />port (src/main.ts)</div>"]
+      style 36 fill:#ffffff,stroke:#444444,color:#444444
+      37[("<div style='font-weight: bold'>Database</div><div style='font-size: 70%; margin-top: 0px'>[Container: PostgreSQL 16]</div><div style='font-size: 80%; margin-top:10px'>PostgreSQL 16, RLS, definer<br />functions, audit; 236 Prisma<br />models, 35 enums; 961<br />migrations + 960 numbered<br />db/sql mirrors</div>")]
+      style 37 fill:#ffffff,stroke:#444444,color:#444444
+      38[("<div style='font-weight: bold'>Object Storage</div><div style='font-size: 70%; margin-top: 0px'>[Container: S3 / MinIO]</div><div style='font-size: 80%; margin-top:10px'>Documents/photos; MinIO<br />template in infra,<br />@aws-sdk/client-s3 in api<br />deps</div>")]
+      style 38 fill:#ffffff,stroke:#444444,color:#444444
+      39["<div style='font-weight: bold'>OpenAPI Contract</div><div style='font-size: 70%; margin-top: 0px'>[Container: OpenAPI 3.1]</div><div style='font-size: 80%; margin-top:10px'>pmis/contracts/openapi.yaml:<br />1923 paths, 2418 operations,<br />5.13 MB</div>"]
+      style 39 fill:#ffffff,stroke:#444444,color:#444444
+      40["<div style='font-weight: bold'>Shared Contracts Package</div><div style='font-size: 70%; margin-top: 0px'>[Container: TypeScript]</div><div style='font-size: 80%; margin-top:10px'>pmis/packages/contracts: 16<br />files, src/index.ts 11 KB</div>"]
+      style 40 fill:#ffffff,stroke:#444444,color:#444444
+    end
+
+    1-. "<div>Configures</div><div style='font-size: 70%'></div>" .->14
+    2-. "<div>Governance and reporting</div><div style='font-size: 70%'></div>" .->14
+    3-. "<div>Project/site execution</div><div style='font-size: 70%'></div>" .->14
+    4-. "<div>Field work, offline-first</div><div style='font-size: 70%'></div>" .->18
+    14-. "<div>HTTPS /api/v1</div><div style='font-size: 70%'></div>" .->22
+    18-. "<div>HTTPS, bearer, sync</div><div style='font-size: 70%'></div>" .->22
+    14-. "<div>Types generated (gen:api -><br />schema.d.ts)</div><div style='font-size: 70%'></div>" .->39
+    22-. "<div>Must implement; parity not<br />proven by this static pass</div><div style='font-size: 70%'></div>" .->39
+    22-. "<div>Prisma/pg, RLS context per<br />transaction</div><div style='font-size: 70%'></div>" .->37
+    36-. "<div>Jobs, digests, escalations</div><div style='font-size: 70%'></div>" .->37
+    22-. "<div>Files</div><div style='font-size: 70%'></div>" .->38
+    36-. "<div>Thumbnails, exports</div><div style='font-size: 70%'></div>" .->38
+    22-. "<div>OIDC / SCIM</div><div style='font-size: 70%'></div>" .->5
+    22-. "<div>Mail channel</div><div style='font-size: 70%'></div>" .->6
+    22-. "<div>SMS/chat/push/webhook<br />channels</div><div style='font-size: 70%'></div>" .->7
+    22-. "<div>Sync</div><div style='font-size: 70%'></div>" .->8
+    22-. "<div>Sync</div><div style='font-size: 70%'></div>" .->9
+    22-. "<div>Completion/reading</div><div style='font-size: 70%'></div>" .->10
+    22-. "<div>Tiles via proxy</div><div style='font-size: 70%'></div>" .->11
+    22-. "<div>Forecast</div><div style='font-size: 70%'></div>" .->12
+
+  end
