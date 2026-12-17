@@ -21,7 +21,7 @@ export function PhotoRulesSettingsCard() {
   return (
     <section className="card mt-4 space-y-4 p-4" data-testid="page-photo-rules">
       <div><h2 className="font-bold">{t('photoRules.title')}</h2><p className="text-sm text-mute">{t('photoRules.note')}</p></div>
-      <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" data-testid="dpg-in-app" checked={a} onChange={(e) => setInApp(e.target.checked)} />
+      <label aria-label={t('photoRules.in_app')} className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" data-testid="dpg-in-app" checked={a} onChange={(e) => setInApp(e.target.checked)} />
         <span><span className="font-semibold">{t('photoRules.in_app')}</span><span className="block text-xs text-mute">{t('photoRules.in_app_note')}</span></span></label>
       <button className="btn btn-accent" data-testid="dpg-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>
       {open && (
