@@ -2,7 +2,7 @@ import { Body, Controller, Get, Headers, HttpCode, Param, Post, Query, Req } fro
 import type { Request } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
-import type { AssignmentDto } from '../users/users.repo';
+import type { AssignmentDto } from '../me/users.repo';
 import { AssignmentsService, BulkResultDto } from './assignments.service';
 
 @Controller()
