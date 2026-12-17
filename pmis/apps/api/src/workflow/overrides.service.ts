@@ -15,7 +15,7 @@ const dateSchema = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/)
   .refine((v) => !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) && new Date(`${v}T00:00:00Z`).toISOString().startsWith(v), 'not a calendar date');
-/** The contract's OverrideRequest. Only `edit_date` is built (0088); the database answers 422 not_supported for the other kinds. */
+/** The contract's OverrideRequest: `edit_date` (0088) and the seven state kinds of ADR 0004 item 10 (9539). */
 const createSchema = z.object({
   kind: z.enum(['unlock', 'skip', 'mark_na', 'accept_without_document', 'accept_without_workflow', 'reopen', 'edit_date', 'reassign']),
   reason: z.string().trim().min(3).max(2000),
@@ -55,6 +55,11 @@ export class OverridesService {
     const version = parseIfMatch(ifMatch);
     const body = parse(createSchema, raw);
     await this.detail.rowFor(auth, taskId);
+    if (body.kind !== 'edit_date') {
+      const r = await this.call(auth, Prisma.sql`
+        SELECT task_override_state_create(${taskId}::uuid, ${version}::int, ${body.kind}::text, ${body.reason}::text, ${body.reassign_to_user_id ?? null}::uuid) AS r`);
+      return (await overrideDtos(this.view, [r]))[0]!;
+    }
     const hasDate = Object.prototype.hasOwnProperty.call(body, 'new_date');
     const r = await this.call(auth, Prisma.sql`
       SELECT task_override_create(${taskId}::uuid, ${version}::int, ${body.kind}::text, ${body.reason}::text, ${body.date_field ?? null}::text, ${body.new_date ?? null}::date, ${hasDate}::boolean) AS r`);
