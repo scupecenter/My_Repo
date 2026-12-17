@@ -5,6 +5,9 @@ import { useRegions } from '@/api/sites';
 import { useCreatePlanFreeze, useHidePlanFreeze, usePlanFreezeReport, usePlanFreezes } from '@/api/x';
 import { errText } from './FormDialog';
 import { EmptyState, ErrorState, LoadingSkeleton } from './States';
+import { StandardTable, type StdCol } from './StandardTable';
+
+type Rep = NonNullable<ReturnType<typeof usePlanFreezeReport>['data']>;
 
 const days = (n: number | null | undefined) => (n === null || n === undefined ? '-' : n > 0 ? `+${n}` : String(n));
 
@@ -60,26 +63,34 @@ export function PlanBaselines({ region }: { region: string }) {
         <div className="space-y-3" data-testid="planfreeze-report">
           <p className="text-sm" data-testid="planfreeze-totals">{t('planfreeze.totals', { rows: r.totals.rows ?? 0, done: r.totals.done ?? 0, late: r.totals.done_late ?? 0, overdue: r.totals.open_overdue ?? 0, avg: days(r.totals.avg_days) })}</p>
           <p className="text-xs text-mute">{t('planfreeze.unit')}</p>
-          <table className="w-full text-sm" data-testid="planfreeze-stages">
-            <thead><tr className="text-start text-mute"><th className="text-start">{t('planfreeze.stage')}</th><th>{t('planfreeze.done')}</th><th>{t('planfreeze.late')}</th><th>{t('planfreeze.overdue')}</th><th>{t('planfreeze.avg')}</th><th>{t('planfreeze.worst')}</th></tr></thead>
-            <tbody>{r.stages.map((s) => (
-              <tr key={s.code} data-testid={`planfreeze-stage-${s.code}`}><td>{(i18n.language === 'ar' && s.name_ar) || s.name_en || s.code}</td><td className="text-center">{s.done}/{s.rows}</td><td className="text-center">{s.done_late}</td><td className="text-center">{s.open_overdue}</td><td className="text-center">{days(s.avg_days)}</td><td className="text-center">{days(s.worst_days)}</td></tr>
-            ))}</tbody>
-          </table>
-          <table className="w-full text-sm" data-testid="planfreeze-regions">
-            <thead><tr><th className="text-start">{t('planfreeze.region')}</th><th>{t('planfreeze.done')}</th><th>{t('planfreeze.late')}</th><th>{t('planfreeze.overdue')}</th><th>{t('planfreeze.avg')}</th></tr></thead>
-            <tbody>{r.regions.map((x) => (
-              <tr key={x.region_id}><td>{regionName(x.region_id)}</td><td className="text-center">{x.done}/{x.rows}</td><td className="text-center">{x.done_late}</td><td className="text-center">{x.open_overdue}</td><td className="text-center">{days(x.avg_days)}</td></tr>
-            ))}</tbody>
-          </table>
+          <StandardTable screen="planfreeze-stages" testid="planfreeze-stages" cols={([
+            { id: 'stage', label: t('planfreeze.stage'), w: 220, cell: (s) => <>{(i18n.language === 'ar' && s.name_ar) || s.name_en || s.code}</>, text: (s) => s.name_en || s.code },
+            { id: 'done', label: t('planfreeze.done'), w: 90, cell: (s) => <span className="block text-center">{s.done}/{s.rows}</span>, text: (s) => `${s.done}/${s.rows}` },
+            { id: 'late', label: t('planfreeze.late'), w: 80, cell: (s) => <span className="block text-center">{s.done_late}</span>, text: (s) => String(s.done_late) },
+            { id: 'overdue', label: t('planfreeze.overdue'), w: 90, cell: (s) => <span className="block text-center">{s.open_overdue}</span>, text: (s) => String(s.open_overdue) },
+            { id: 'avg', label: t('planfreeze.avg'), w: 80, cell: (s) => <span className="block text-center">{days(s.avg_days)}</span>, text: (s) => days(s.avg_days) },
+            { id: 'worst', label: t('planfreeze.worst'), w: 80, cell: (s) => <span className="block text-center">{days(s.worst_days)}</span>, text: (s) => days(s.worst_days) },
+          ] as StdCol<Rep['stages'][number]>[])} rows={r.stages} rowId={(s) => s.code} rowTestId={(s) => `planfreeze-stage-${s.code}`}
+            empty={t('planfreeze.empty')} exportName="planfreeze-stages" noun="records" />
+          <StandardTable screen="planfreeze-regions" testid="planfreeze-regions" cols={([
+            { id: 'region', label: t('planfreeze.region'), w: 220, cell: (x) => <>{regionName(x.region_id)}</>, text: (x) => regionName(x.region_id) },
+            { id: 'done', label: t('planfreeze.done'), w: 90, cell: (x) => <span className="block text-center">{x.done}/{x.rows}</span>, text: (x) => `${x.done}/${x.rows}` },
+            { id: 'late', label: t('planfreeze.late'), w: 80, cell: (x) => <span className="block text-center">{x.done_late}</span>, text: (x) => String(x.done_late) },
+            { id: 'overdue', label: t('planfreeze.overdue'), w: 90, cell: (x) => <span className="block text-center">{x.open_overdue}</span>, text: (x) => String(x.open_overdue) },
+            { id: 'avg', label: t('planfreeze.avg'), w: 80, cell: (x) => <span className="block text-center">{days(x.avg_days)}</span>, text: (x) => days(x.avg_days) },
+          ] as StdCol<Rep['regions'][number]>[])} rows={r.regions} rowId={(x) => String(x.region_id)}
+            empty={t('planfreeze.empty')} exportName="planfreeze-regions" noun="records" />
           <div>
             <h3 className="text-sm font-semibold">{t('planfreeze.by_contractor')}</h3>
-            <table className="w-full text-sm" data-testid="planfreeze-contractors">
-              <thead><tr><th className="text-start">{t('planfreeze.contractor')}</th><th>{t('planfreeze.done')}</th><th>{t('planfreeze.late')}</th><th>{t('planfreeze.overdue')}</th><th>{t('planfreeze.avg')}</th><th>{t('planfreeze.worst')}</th></tr></thead>
-              <tbody>{(r.contractors ?? []).map((c, i) => (
-                <tr key={c.contractor ?? `none-${i}`} data-testid={`planfreeze-contractor-${c.contractor ?? 'none'}`}><td>{c.contractor ?? t('planfreeze.no_contractor')}</td><td className="text-center">{c.done}/{c.rows}</td><td className="text-center">{c.done_late}</td><td className="text-center">{c.open_overdue}</td><td className="text-center">{days(c.avg_days)}</td><td className="text-center">{days(c.worst_days)}</td></tr>
-              ))}</tbody>
-            </table>
+            <StandardTable screen="planfreeze-contractors" testid="planfreeze-contractors" cols={([
+              { id: 'contractor', label: t('planfreeze.contractor'), w: 220, cell: (c) => <>{c.contractor ?? t('planfreeze.no_contractor')}</>, text: (c) => c.contractor ?? '' },
+              { id: 'done', label: t('planfreeze.done'), w: 90, cell: (c) => <span className="block text-center">{c.done}/{c.rows}</span>, text: (c) => `${c.done}/${c.rows}` },
+              { id: 'late', label: t('planfreeze.late'), w: 80, cell: (c) => <span className="block text-center">{c.done_late}</span>, text: (c) => String(c.done_late) },
+              { id: 'overdue', label: t('planfreeze.overdue'), w: 90, cell: (c) => <span className="block text-center">{c.open_overdue}</span>, text: (c) => String(c.open_overdue) },
+              { id: 'avg', label: t('planfreeze.avg'), w: 80, cell: (c) => <span className="block text-center">{days(c.avg_days)}</span>, text: (c) => days(c.avg_days) },
+              { id: 'worst', label: t('planfreeze.worst'), w: 80, cell: (c) => <span className="block text-center">{days(c.worst_days)}</span>, text: (c) => days(c.worst_days) },
+            ] as StdCol<NonNullable<Rep['contractors']>[number]>[])} rows={r.contractors ?? []} rowId={(c) => c.contractor ?? 'none'} rowTestId={(c) => `planfreeze-contractor-${c.contractor ?? 'none'}`}
+              empty={t('planfreeze.empty')} exportName="planfreeze-contractors" noun="records" />
             {r.contractor_source && <p className="text-xs text-mute" data-testid="planfreeze-contractor-source">{t('planfreeze.contractor_source', { field: r.contractor_source.field })}</p>}
           </div>
           {r.worst.length > 0 && (
