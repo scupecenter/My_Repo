@@ -14,7 +14,7 @@ export function fieldsOf(root: HTMLElement): HTMLElement[] {
 }
 
 /** The field after (dir 1) or before (dir -1) `el` inside `root`, or null at the end. */
-export function neighbourField(root: HTMLElement, el: HTMLElement, dir: 1 | -1 = 1): HTMLElement | null {
+function neighbourField(root: HTMLElement, el: HTMLElement, dir: 1 | -1 = 1): HTMLElement | null {
   const list = fieldsOf(root);
   const i = list.indexOf(el);
   return i < 0 ? null : (list[i + dir] ?? null);
