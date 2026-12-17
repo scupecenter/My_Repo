@@ -12,4 +12,4 @@ Extracted from the diff against `main`. It adds no scope. Spec note: `specs/pr-1
 Revert the PR. The migration 1487_recurrence_carry_over.sql is forward-only; a follow-up migration is needed to undo it.
 
 ## Status
-Draft PR. This note does not merge anything.
+Open PR. This note does not merge anything.

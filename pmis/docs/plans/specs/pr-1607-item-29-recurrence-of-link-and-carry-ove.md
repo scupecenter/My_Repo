@@ -8,7 +8,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Summary
 - Title: Item 29: recurrence-of link and carry-over of open meeting actions
 - Base branch: `main`
-- Size: 27 files changed, 1632 insertions(+), 134 deletions(-)
+- Size: 12 files changed (prepared on main eee21f6f75a8 in wave11 prep; insertions/deletions in the prepared diff)
 - Class: Behavior-changing: touches apps/api, apps/web, contracts, db
 - Migration: 1487_recurrence_carry_over.sql
 - Contract (`contracts/openapi.yaml`): changed
@@ -37,7 +37,7 @@ No separate spec document covers this slice; this note is its spec.
 - ar (10): recurrence_of, recurrence_open, title, hint, done, opt_title, opt_hint, opt_note, carried_to, carried_to_hint
 
 ## Tests added
-- recurrence link and meeting carry-over (contract 0.15.1487) (`apps/api/test/meeting-carry.test.ts`)
+- carried-to read and recurrence_of filter (contract 0.15.9877, migration 8076; the link and carry-over are 0.15.6021 on main) (`apps/api/test/meeting-carry.test.ts`)
 - has the column, the patched schedule function, the optional carried_from column once, and EXECUTE for the app on the three functions only (`apps/api/test/meeting-carry.test.ts`)
 - is off by default, the write is admin-only with a reason and If-Match, and the carry is refused while off (`apps/api/test/meeting-carry.test.ts`)
 - carries only the open actions of the previous meeting, once, and writes the carried_from link (`apps/api/test/meeting-carry.test.ts`)

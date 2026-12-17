@@ -18,4 +18,4 @@
 - Meeting registers: new read-only derived "carried to" display; no column or rule change.
 
 ## Rollout
-- New migration (1487) with its db/sql mirror, additive only. Carry-over ships off by default. Not run locally; CI is the first run.
+- The recurrence link and carry-over shipped on main as migration 6021 (contract 0.15.6021), carry-over off by default. This carrier adds the carried-to read and the recurrence_of list filter: migration 8076_recurrence_carry_over with its db/sql mirror, byte-identical, contract 0.15.9877.
