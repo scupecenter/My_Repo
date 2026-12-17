@@ -3,7 +3,8 @@
 -- {site_code}, {type_code}, {date}, {seq} and {original} (120 characters at most). NULL keeps today's naming, so nothing that exists changes.
 -- The rule rides the draft spec JSON (spec.naming_rule), like formats: doc_validate_spec checks it, doc_apply_spec writes it, doc_live_spec
 -- returns it, and the version snapshot picks it up through doc_live_spec. All three functions are rebuilt from their live 0047 text with only
--- the naming_rule lines added; doc_apply_spec also gains the admin door its callers already enforce (calc_require_admin) and an
+-- the naming_rule lines added; doc_apply_spec also gains the admin door its callers already enforce (calc_require_admin, skipped
+-- only for migration/seed sessions via app_ctx_legacy so later seed migrations can call it on a fresh database) and an
 -- explicit REVOKE of PUBLIC EXECUTE. Additive: no policy, role or placement change; the column is metadata on a config table the app role
 -- already reads through the existing doors.
 -- Mirror: db/sql/9615_document_type_naming.sql (kept byte-identical to prisma/migrations/9615_document_type_naming/migration.sql).
@@ -117,7 +118,10 @@ CREATE OR REPLACE FUNCTION doc_apply_spec(p_id uuid, p_spec jsonb) RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE pl jsonb; tdid uuid; sid uuid;
 BEGIN
-  PERFORM public.calc_require_admin('document_types', true);
+  -- The admin door binds app-role sessions (the runtime callers). A migration/seed session (app_ctx_legacy: the
+  -- migrator or a superuser, never pmis_app) has no app actor, and later seed migrations (9787) call this on a fresh
+  -- database, so the check is skipped only there.
+  IF NOT public.app_ctx_legacy() THEN PERFORM public.calc_require_admin('document_types', true); END IF;
   UPDATE public.document_types SET
     kind = (CASE WHEN p_spec ->> 'kind' = 'generated_form' THEN 'scanned_document' ELSE p_spec ->> 'kind' END)::public."DocKind",
     form_kind = CASE WHEN p_spec ->> 'kind' = 'generated_form' THEN p_spec ->> 'form_kind' ELSE NULL END,
