@@ -11,7 +11,8 @@ import { problems } from "../common/problem";
 import { parse } from "../common/zod";
 import { APP_CONFIG, AppConfig } from "../config/config";
 import { DbService } from "../db/db.service";
-import { aiProviderStyle, callEmbeddings, callModel, checkAiEndpoint, providerModel, redactText, type AiConfig, type AiProviderKind } from "./ai.client";
+import { callEmbeddings, callModel, checkAiEndpoint, discoverProviderModels, providerModel, redactText, type AiConfig, type AiProviderKind } from "./ai.client";
+import { aiProviderStyleOf, bedrockCredentials, bedrockRegion, vertexTarget } from "./ai-providers";
 import { runEvalCases } from "./ai-eval";
 import {
   AI_GOVERNANCE_DEFAULTS, activePrompt, candidateFingerprint, citationFreshness, detectLanguage,
@@ -61,6 +62,16 @@ const providerBody = z.object({
   // the wire so an older client that does not know the field cannot wipe a configured model: set()
   // preserves the stored value when the field is absent.
   embeddings_model: z.string().max(120).optional(),
+  // 12310 provider adapters: explicit wire style (empty = detect from host), Bedrock region + access
+  // key id, Vertex project + location, separate embeddings endpoint. Optional on the wire like
+  // embeddings_model: set() preserves the stored value when an older client omits the field. No secret
+  // ever lives here; secrets stay in the encrypted write-only key slot.
+  style: z.enum(["", "openai_compatible", "openrouter", "anthropic", "azure_openai", "gemini", "bedrock", "vertex"]).optional(),
+  region: z.string().max(40).regex(/^[a-z0-9-]*$/).optional(),
+  access_key_id: z.string().max(128).regex(/^[A-Za-z0-9]*$/).optional(),
+  vertex_project: z.string().max(120).regex(/^[a-z0-9-]*$/).optional(),
+  vertex_location: z.string().max(40).regex(/^[a-z0-9-]*$/).optional(),
+  embeddings_endpoint_url: z.string().max(200).regex(/^(https?:\/\/\S+)?$/).optional(),
 }).strict();
 const configBody = z.object({
   access: z.enum(["off", "read", "read_write"]),
@@ -199,7 +210,9 @@ const semanticBody = z.object({
   emergency_stop: z.boolean().default(false),
 }).strict();
 const putSemanticBody = semanticBody.extend({ reason: z.string().trim().min(3).max(1000) }).strict();
-const keyBody = z.object({ provider: z.enum(["local", "external"]), key: z.string().min(8).max(500), reason: z.string().trim().min(3).max(1000) }).strict();
+// 12310: the key slot also holds a Bedrock secret (or its JSON form) and a Vertex service-account
+// JSON, so the ceiling covers a whole service-account document; still write-only and encrypted.
+const keyBody = z.object({ provider: z.enum(["local", "external"]), key: z.string().min(8).max(8192), reason: z.string().trim().min(3).max(1000) }).strict();
 
 export interface AiState extends Record<string, unknown> {
   enabled: boolean; access: "off" | "read" | "read_write"; features: Record<string, boolean>; can_edit: boolean;
@@ -265,6 +278,16 @@ export class AiService {
       if (p.default_model && !p.models.includes(p.default_model)) throw problems.validation([{ path: `/providers/${kind}/default_model`, code: "invalid", message: "The default model is one of the model list." }]);
       const endpointError = p.endpoint_url ? await checkAiEndpoint(kind, p.endpoint_url) : null;
       if (endpointError) throw problems.validation([{ path: `/providers/${kind}/endpoint_url`, code: "invalid", message: `This endpoint is not allowed for the ${kind} provider (${endpointError}).` }]);
+      if (p.embeddings_endpoint_url) {
+        const embError = await checkAiEndpoint(kind, p.embeddings_endpoint_url);
+        if (embError) throw problems.validation([{ path: `/providers/${kind}/embeddings_endpoint_url`, code: "invalid", message: `This embeddings endpoint is not allowed for the ${kind} provider (${embError}).` }]);
+      }
+      // 12310: an adapter that cannot sign or address its calls is refused at save, never at call time.
+      const style = aiProviderStyleOf(p);
+      if (p.endpoint_url && style === "bedrock" && !bedrockRegion(p))
+        throw problems.validation([{ path: `/providers/${kind}/region`, code: "invalid", message: "AWS Bedrock needs its region (the setting, or a bedrock-runtime.<region> endpoint)." }]);
+      if (p.endpoint_url && style === "vertex" && !vertexTarget(p))
+        throw problems.validation([{ path: `/providers/${kind}/vertex_project`, code: "invalid", message: "Google Vertex AI needs its Google Cloud project in the provider settings." }]);
     }
     const etag = parseIfMatch(ifMatch);
     await this.stepUp.require(auth);
@@ -287,10 +310,21 @@ export class AiService {
           throw new ProblemException(422, "validation_failed", { detail: "Evaluation gate: run the golden sets against this candidate (POST /settings/ai/eval with candidate) and pass before activating a model/prompt/provider change." });
       }
     }
-    const providers = {
-      local: { ...body.providers.local, embeddings_model: body.providers.local.embeddings_model ?? cur.providers?.local?.embeddings_model ?? "" },
-      external: { ...body.providers.external, embeddings_model: body.providers.external.embeddings_model ?? cur.providers?.external?.embeddings_model ?? "" },
+    const keepAdapter = (kind: "local" | "external") => {
+      const next = body.providers[kind];
+      const prev = cur.providers?.[kind] as typeof next | undefined;
+      return {
+        ...next,
+        embeddings_model: next.embeddings_model ?? prev?.embeddings_model ?? "",
+        style: next.style ?? prev?.style ?? "",
+        region: next.region ?? prev?.region ?? "",
+        access_key_id: next.access_key_id ?? prev?.access_key_id ?? "",
+        vertex_project: next.vertex_project ?? prev?.vertex_project ?? "",
+        vertex_location: next.vertex_location ?? prev?.vertex_location ?? "",
+        embeddings_endpoint_url: next.embeddings_endpoint_url ?? prev?.embeddings_endpoint_url ?? "",
+      };
     };
+    const providers = { local: keepAdapter("local"), external: keepAdapter("external") };
     const features = Object.fromEntries(FEATURES.map((f) => [f, body.features[f] ?? cur.features?.[f] ?? false]));
     const full = {
       ...body, providers, features,
@@ -342,7 +376,25 @@ export class AiService {
     if (b.provider === "external" && !cfg.external_allowed) throw problems.validation([{ path: "/external_allowed", code: "invalid", message: "The external provider is locked (external_allowed is off)." }]);
     const started = Date.now();
     await callModel(b.provider, p, model, keys[b.provider], "Reply with the single word: OK");
-    return { ok: true, provider: b.provider, style: aiProviderStyle(p.endpoint_url), model, ms: Date.now() - started };
+    return { ok: true, provider: b.provider, style: aiProviderStyleOf(p), model, ms: Date.now() - started };
+  }
+
+  /** Model discovery for one saved provider (12310, admin + step-up): asks the provider for its model
+   * list when it offers one, under the same external lock as the connection test. Names only; the
+   * admin still saves the chosen list through the guarded config door. */
+  async discoverModels(auth: AuthContext, raw: unknown): Promise<{ ok: true; provider: AiProviderKind; style: string; models: string[]; ms: number }> {
+    const b = parse(z.object({ provider: z.enum(["local", "external"]) }).strict(), raw);
+    await this.access.requireAdmin("ai", "edit");
+    await this.stepUp.require(auth);
+    const { cfg, keys } = await this.connection();
+    const p = cfg.providers[b.provider];
+    if (!p?.endpoint_url) throw problems.validation([{ path: `/providers/${b.provider}`, code: "invalid", message: "Save an endpoint first." }]);
+    if (b.provider === "external" && !cfg.external_allowed) throw problems.validation([{ path: "/external_allowed", code: "invalid", message: "The external provider is locked (external_allowed is off)." }]);
+    if (aiProviderStyleOf(p) === "bedrock" && !bedrockCredentials(p, keys[b.provider]))
+      throw problems.validation([{ path: `/providers/${b.provider}/access_key_id`, code: "invalid", message: "AWS Bedrock needs the access key id in the settings and the secret access key in the key slot." }]);
+    const started = Date.now();
+    const found = await discoverProviderModels(b.provider, p, keys[b.provider]);
+    return { ok: true, provider: b.provider, style: found.style, models: found.models, ms: Date.now() - started };
   }
 
   async callsOfDay(day: string | undefined): Promise<{ items: unknown[] }> {
