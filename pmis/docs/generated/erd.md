@@ -2,16 +2,21 @@
 
 Generated from `apps/api/prisma/schema.prisma` by `tools/docs/gen-docs.py`. Do not edit by hand; run the script.
 
-144 models. Each line reads "parent has many children"; `|o` marks an optional parent.
+236 models. Each line reads "parent has many children"; `|o` marks an optional parent.
 
 ```mermaid
 erDiagram
   ANNOUNCEMENTS ||--o{ ANNOUNCEMENT_RECIPIENTS : "announcement"
   ANNOUNCEMENTS ||--o{ ANNOUNCEMENT_TARGETS : "announcement"
   ANNOUNCEMENT_RECIPIENTS ||--o{ ANNOUNCEMENT_RESPONSES : "recipient"
+  ATTACHMENTS ||--o{ ATTACHMENT_DOWNLOADS : "attachment"
+  ATTACHMENT_PROFILES ||--o{ ATTACHMENTS : "profile"
   BASELINE_VERSIONS ||--o{ BASELINE_ENTRIES : "version"
+  BASELINE_VERSIONS ||--o{ PMO_BASELINE_COSTS : "version"
+  BASELINE_VERSIONS ||--o{ PMO_BASELINE_COST_MATCHES : "version"
   CLUSTERS |o--o{ SITES : "cluster"
   COMMENTS ||--o{ COMMENT_MENTIONS : "comment"
+  CONTRACT_SCHEMAS ||--o{ CONTRACT_SCHEMA_VERSIONS : "schema"
   DELEGATIONS |o--o{ DELEGATIONS : "parent"
   DELEGATIONS ||--o{ DELEGATION_GRANTS : "delegation"
   DELEGATIONS ||--o{ DELEGATION_REGIONS : "delegation"
@@ -26,6 +31,9 @@ erDiagram
   EXTERNAL_PARTIES ||--o{ EXTERNAL_TEAMS : "party"
   FIELD_DEFINITIONS ||--o{ FIELD_LIST_VALUES : "field"
   FIELD_DEFINITIONS ||--o{ FIELD_PERMISSIONS : "field"
+  GIS_NETWORKS |o--o{ GIS_AI_DRAFTS : "network"
+  GIS_NETWORKS |o--o{ GIS_FIELD_COLLECTIONS : "network"
+  GIS_NETWORKS ||--o{ GIS_SITE_ASSIGNMENTS : "network"
   GROUPS |o--o{ DELEGATIONS : "target_group"
   GROUPS ||--o{ GROUP_MEMBERS : "group"
   IMPORT_BATCHES ||--o{ IMPORT_BATCH_ROWS : "batch"
@@ -33,13 +41,30 @@ erDiagram
   MASTER_RECONCILIATION_RUNS ||--o{ MASTER_RECONCILIATION_DIFFS : "run"
   MASTER_RECONCILIATION_RUNS ||--o{ MASTER_RECONCILIATION_ROWS : "run"
   MATRIX_CELLS ||--o{ MATRIX_CELL_ASSIGNEES : "cell"
-  MEETINGS ||--o{ MEETING_ACTIONS : "meeting"
+  MESSAGES |o--o{ MESSAGE_ATTACHMENTS : "message"
+  MESSAGE_THREADS |o--o{ MESSAGE_ATTACHMENTS : "thread"
   MESSAGE_THREADS ||--o{ MESSAGES : "thread"
   MESSAGE_THREADS ||--o{ MESSAGE_PARTICIPANTS : "thread"
   PERMISSION_PROFILES |o--o{ FIELD_PERMISSIONS : "profile"
   PERMISSION_PROFILES |o--o{ ROLES : "default_profile"
   PERMISSION_PROFILES ||--o{ PERMISSION_GRANTS : "profile"
   PERMISSION_PROFILES ||--o{ USER_ROLE_ASSIGNMENT_PROFILES : "profile"
+  PMO_FINANCIAL_PERIODS |o--o{ PMO_BASELINE_COST_MATCHES : "period"
+  PMO_METRIC_DEFINITIONS ||--o{ PMO_METRIC_VALUES : "definition"
+  PMO_PORTFOLIOS ||--o{ PMO_PORTFOLIO_MEMBERS : "portfolio"
+  PMO_PORTFOLIOS ||--o{ PMO_PORTFOLIO_PROJECTS : "portfolio"
+  PMO_REBALANCE_RUNS ||--o{ PMO_REBALANCE_ITEMS : "run"
+  PMO_SCENARIOS ||--o{ PMO_SCENARIO_REFS : "scenario"
+  PMO_STRATEGIES ||--o{ PMO_REBALANCE_RUNS : "strategy"
+  PMO_STRATEGIES ||--o{ PMO_STRATEGY_GOALS : "strategy"
+  PMO_TERMINATIONS ||--o{ PMO_TERMINATION_STEPS : "termination"
+  PORTFOLIOS ||--o{ PORTFOLIO_SITES : "portfolio"
+  PORTFOLIOS ||--o{ PORTFOLIO_STATUS_UPDATES : "portfolio"
+  PROJECTS |o--o{ SITES : "project"
+  PROJECTS ||--o{ PMO_PORTFOLIO_PROJECTS : "project"
+  PROJECTS ||--o{ PMO_REBALANCE_ITEMS : "project"
+  PROJECTS ||--o{ PMO_TERMINATIONS : "project"
+  PROJECTS ||--o{ PROJECT_MEMBERS : "project"
   REGIONS |o--o{ PROGRESS_SNAPSHOTS : "region"
   REGIONS |o--o{ SLA_RULES : "region"
   REGIONS ||--o{ DELEGATION_REGIONS : "region"
@@ -51,20 +76,18 @@ erDiagram
   ROLES ||--o{ ROLE_DEFAULT_MODULES : "role"
   ROLES ||--o{ ROLE_DEFAULT_REGIONS : "role"
   ROLES ||--o{ USER_ROLE_ASSIGNMENTS : "role"
+  ROLLOUT_PLANS ||--o{ ROLLOUT_PLAN_EVENTS : "plan"
+  ROLLOUT_PLANS ||--o{ ROLLOUT_PLAN_LINES : "plan"
+  SCORE_PROFILES ||--o{ SCORE_FACTORS : "profile"
+  SCORE_PROFILES ||--o{ SCORE_HISTORY : "profile"
+  SEARCH_CORPORA ||--o{ SEARCH_INDEX_ENTRIES : "corpus"
   SITES |o--o{ CHANGE_REQUESTS : "site"
   SITES |o--o{ WAREHOUSE_SERIALS : "site"
-  SITES ||--o{ ACQUISITION_CANDIDATES : "site"
-  SITES ||--o{ AS_BUILT_RECORDS : "site"
   SITES ||--o{ BASELINE_ENTRIES : "site"
   SITES ||--o{ DOCUMENT_SLOTS : "site"
-  SITES ||--o{ GECOL_RECORDS : "site"
-  SITES ||--o{ HLC_RECORDS : "site"
-  SITES ||--o{ ISSUES : "site"
-  SITES ||--o{ PERMIT_RECORDS : "site"
-  SITES ||--o{ PROCUREMENT_RECORDS : "site"
-  SITES ||--o{ QUALITY_INSPECTIONS : "site"
-  SITES ||--o{ READINESS_HANDOVER : "site"
-  SITES ||--o{ RF_DESIGN_RECORDS : "site"
+  SITES ||--o{ PMO_BASELINE_COSTS : "site"
+  SITES ||--o{ PMO_BASELINE_COST_MATCHES : "site"
+  SITES ||--o{ PORTFOLIO_SITES : "site"
   SITES ||--o{ SNAGS : "site"
   SITES ||--o{ TASK_INSTANCES : "site"
   SITES ||--o{ WAREHOUSE_SITE_QTY : "site"
@@ -92,6 +115,8 @@ erDiagram
   TEMPLATE_VERSIONS ||--o{ IMPORT_BATCHES : "template_version"
   USERS |o--o{ DELEGATIONS : "target_user"
   USERS |o--o{ LOCAL_CREDENTIALS : "setter"
+  USERS |o--o{ PORTFOLIO_SITES : "owner"
+  USERS |o--o{ PROJECT_MEMBERS : "creator"
   USERS |o--o{ USERS : "deleter"
   USERS |o--o{ USERS : "manager"
   USERS |o--o{ USER_ROLE_ASSIGNMENTS : "assigner"
@@ -104,8 +129,14 @@ erDiagram
   USERS ||--o{ GROUP_MEMBERS : "user"
   USERS ||--o{ LOCAL_CREDENTIALS : "user"
   USERS ||--o{ MESSAGES : "author"
+  USERS ||--o{ MESSAGE_ATTACHMENTS : "uploader"
   USERS ||--o{ MESSAGE_PARTICIPANTS : "user"
   USERS ||--o{ MESSAGE_THREADS : "creator"
+  USERS ||--o{ PORTFOLIOS : "creator"
+  USERS ||--o{ PORTFOLIOS : "owner"
+  USERS ||--o{ PORTFOLIO_SITES : "adder"
+  USERS ||--o{ PORTFOLIO_STATUS_UPDATES : "author"
+  USERS ||--o{ PROJECT_MEMBERS : "user"
   USERS ||--o{ USER_RECOVERY_CODES : "user"
   USERS ||--o{ USER_ROLE_ASSIGNMENTS : "user"
   USERS ||--o{ USER_SESSIONS : "user"
@@ -130,37 +161,6 @@ erDiagram
 ```
 
 ## Tables
-
-### acquisition_candidates
-
-| Column | Type | Notes |
-|---|---|---|
-| id | String | primary key |
-| site_id | String |  |
-| region_id | Int |  |
-| candidate_no | String |  |
-| latitude | Decimal | optional |
-| longitude | Decimal | optional |
-| address | String | optional |
-| distance_to_nominal_m | Decimal | optional |
-| within_search_ring | Boolean | optional |
-| submitted_date | DateTime | optional |
-| mw_los_check | String | optional |
-| test_pit_result | String | optional |
-| tss_date | DateTime | optional |
-| selected | Boolean |  |
-| selection_date | DateTime | optional |
-| owner_name | String | optional |
-| ownership_type | String | optional |
-| contact_person | String | optional |
-| phone | String | optional |
-| email | String | optional |
-| negotiation_start | DateTime | optional |
-| contract_no | String | optional |
-| contract_signoff_date | DateTime | optional |
-| lease_expiry_date | DateTime | optional |
-| title_verified | Boolean | optional |
-| custom | Json |  |
 
 ### announcement_recipients
 
@@ -198,17 +198,6 @@ erDiagram
 | created_by | String |  |
 | created_at | DateTime |  |
 
-### as_built_records
-
-| Column | Type | Notes |
-|---|---|---|
-| id | String | primary key |
-| site_id | String | unique |
-| region_id | Int |  |
-| submitted_date | DateTime | optional |
-| quantities | Json |  |
-| custom | Json |  |
-
 ### assignment_readiness
 
 | Column | Type | Notes |
@@ -217,6 +206,62 @@ erDiagram
 | readiness | String |  |
 | ready_date | DateTime | optional |
 | open_advances_after_close | Boolean |  |
+| updated_at | DateTime |  |
+
+### attachment_downloads
+
+| Column | Type | Notes |
+|---|---|---|
+| id | String | primary key |
+| attachment_id | String |  |
+| downloaded_by | String | optional |
+| purpose | String | optional |
+| created_at | DateTime |  |
+
+### attachment_profiles
+
+| Column | Type | Notes |
+|---|---|---|
+| key | String | primary key |
+| label_en | String |  |
+| label_ar | String |  |
+| module | String |  |
+| owner_types | String[] |  |
+| mime_types | String[] |  |
+| extensions | String[] |  |
+| max_bytes | BigInt |  |
+| require_virus_scan | Boolean |  |
+| strip_exif | Boolean |  |
+| retention_days | Int |  |
+| download_audit | Boolean |  |
+| enabled | Boolean |  |
+| created_by | String | optional |
+| created_at | DateTime |  |
+| updated_at | DateTime |  |
+
+### attachments
+
+| Column | Type | Notes |
+|---|---|---|
+| id | String | primary key |
+| profile_key | String |  |
+| owner_type | String |  |
+| owner_id | String |  |
+| region_id | Int | optional |
+| storage_key | String | unique |
+| original_name | String |  |
+| mime_type | String |  |
+| size_bytes | BigInt |  |
+| sha256 | String | optional |
+| status | String |  |
+| scan_status | String |  |
+| exif_stripped | Boolean |  |
+| retention_until | DateTime | optional |
+| download_count | Int |  |
+| last_downloaded_at | DateTime | optional |
+| last_downloaded_by | String | optional |
+| created_by | String | optional |
+| created_at | DateTime |  |
 | updated_at | DateTime |  |
 
 ### audit_field_changes
@@ -314,6 +359,8 @@ erDiagram
 | status | String |  |
 | approved_by | String | optional |
 | approved_at | DateTime | optional |
+| cut_off_date | DateTime | optional |
+| project_id | String | optional |
 | created_at | DateTime |  |
 
 ### change_requests
@@ -376,6 +423,32 @@ erDiagram
 | is_rejection_note | Boolean |  |
 | created_at | DateTime |  |
 
+### contract_schema_versions
+
+| Column | Type | Notes |
+|---|---|---|
+| key | String |  |
+| version | Int |  |
+| definition | Json |  |
+| reason | String |  |
+| created_by | String | optional |
+| created_at | DateTime |  |
+
+### contract_schemas
+
+| Column | Type | Notes |
+|---|---|---|
+| key | String | primary key |
+| title | String |  |
+| version | Int |  |
+| definition | Json |  |
+| openapi_fragment | String |  |
+| db_check_sql | String |  |
+| enabled | Boolean |  |
+| updated_by | String | optional |
+| created_at | DateTime |  |
+| updated_at | DateTime |  |
+
 ### delegation_grants
 
 | Column | Type | Notes |
@@ -437,6 +510,19 @@ erDiagram
 | deployed_by | String | optional |
 | host | String | optional |
 | detail | Json | optional |
+
+### diagnostics_packages
+
+| Column | Type | Notes |
+|---|---|---|
+| id | String | primary key |
+| package_ref | String | unique |
+| manifest | Json |  |
+| manifest_fingerprint | String |  |
+| includes | Json |  |
+| support_case_id | String | optional |
+| created_by | String |  |
+| created_at | DateTime |  |
 
 ### document_blank_forms
 
@@ -617,7 +703,8 @@ erDiagram
 | kind | String |  |
 | alias | String |  |
 | label | String |  |
-| target_id | String |  |
+| target_id | String | optional |
+| target_key | String | optional |
 | source | String |  |
 | is_active | Boolean |  |
 | note | String | optional |
@@ -706,32 +793,96 @@ erDiagram
 | version | Int |  |
 | updated_at | DateTime |  |
 
-### gecol_records
+### gis_ai_drafts
 
 | Column | Type | Notes |
 |---|---|---|
 | id | String | primary key |
-| site_id | String | unique |
+| project_code | String |  |
+| network_id | String | optional |
+| site_id | String | optional |
+| requested_by | String |  |
+| prompt | String |  |
+| draft | Json |  |
+| state | String |  |
+| decided_by | String | optional |
+| decided_at | DateTime | optional |
+| created_at | DateTime |  |
+
+### gis_field_collections
+
+| Column | Type | Notes |
+|---|---|---|
+| id | String | primary key |
+| client_id | String | unique |
+| network_id | String | optional |
+| site_id | String |  |
+| task_id | String | optional |
+| collector_id | String |  |
+| kind | String |  |
+| latitude | Decimal |  |
+| longitude | Decimal |  |
+| accuracy_m | Decimal | optional |
+| distance_m | Decimal | optional |
+| geofence_status | String |  |
+| payload | Json |  |
+| state | String |  |
+| reviewed_by | String | optional |
+| reviewed_at | DateTime | optional |
+| review_note | String | optional |
+| captured_at | DateTime |  |
+| created_at | DateTime |  |
+
+### gis_layers
+
+| Column | Type | Notes |
+|---|---|---|
+| id | String | primary key |
+| code | String | unique |
+| name_en | String |  |
+| name_ar | String | optional |
+| kind | String |  |
+| visible_default | Boolean |  |
+| min_zoom | Int |  |
+| max_zoom | Int |  |
+| opacity | Decimal |  |
+| color | String |  |
+| sort_order | Int |  |
+| settings | Json |  |
+| is_active | Boolean |  |
+| updated_at | DateTime |  |
+
+### gis_networks
+
+| Column | Type | Notes |
+|---|---|---|
+| id | String | primary key |
+| project_code | String |  |
+| project_id | String | optional |
+| code | String |  |
+| name_en | String |  |
+| name_ar | String | optional |
+| kind | String |  |
+| region_id | Int | optional |
+| color | String |  |
+| geometry | Json | optional |
+| is_active | Boolean |  |
+| sort_order | Int |  |
+| row_version | Int |  |
+| created_by | String | optional |
+| created_at | DateTime |  |
+| updated_at | DateTime |  |
+
+### gis_site_assignments
+
+| Column | Type | Notes |
+|---|---|---|
+| network_id | String |  |
+| site_id | String |  |
 | region_id | Int |  |
-| pr_no | String | optional |
-| contractor | String | optional |
-| survey_date | DateTime | optional |
-| layout_received | DateTime | optional |
-| layout_approved | DateTime | optional |
-| notice_date | DateTime | optional |
-| mos_date | DateTime | optional |
-| installation_finish | DateTime | optional |
-| aat_acceptance_date | DateTime | optional |
-| docs_approval_date | DateTime | optional |
-| meter_no | String | optional |
-| power_on_date | DateTime | optional |
-| billing_conversion_date | DateTime | optional |
-| status | String | optional |
-| remark | String | optional |
-| custom | Json |  |
-| request_date | DateTime | optional |
-| register_record_id | String | optional |
-| record_version | Int | optional |
+| role | String |  |
+| assigned_by | String | optional |
+| assigned_at | DateTime |  |
 
 ### group_members
 
@@ -740,6 +891,7 @@ erDiagram
 | group_id | String |  |
 | user_id | String |  |
 | added_at | DateTime |  |
+| ends_on | DateTime | optional |
 
 ### groups
 
@@ -751,29 +903,6 @@ erDiagram
 | is_system_admins | Boolean |  |
 | is_active | Boolean |  |
 | created_at | DateTime |  |
-
-### hlc_records
-
-| Column | Type | Notes |
-|---|---|---|
-| id | String | primary key |
-| site_id | String | unique |
-| region_id | Int |  |
-| request_no | String | optional |
-| request_date | DateTime | optional |
-| fiber_uplink | String | optional |
-| fiber_status | String | optional |
-| internal_fiber_team | String | optional |
-| installation_date | DateTime | optional |
-| tx_link_tested_date | DateTime | optional |
-| status | String | optional |
-| remark | String | optional |
-| custom | Json |  |
-| register_record_id | String | optional |
-| record_version | Int | optional |
-| link_received_date | DateTime | optional |
-| in_service_date | DateTime | optional |
-| procurement_record_id | String | optional |
 
 ### holidays
 
@@ -896,6 +1025,126 @@ erDiagram
 | mode | String |  |
 | file_template_version | Int | optional |
 
+### installation
+
+| Column | Type | Notes |
+|---|---|---|
+| id | Int | primary key |
+| installed_version | String |  |
+| installed_at | DateTime |  |
+| setup_completed_at | DateTime | optional |
+| default_sla_plan | String |  |
+| updated_at | DateTime |  |
+
+### installation_audit_exports
+
+| Column | Type | Notes |
+|---|---|---|
+| id | String | primary key |
+| since | DateTime |  |
+| until | DateTime |  |
+| format | String |  |
+| first_id | BigInt |  |
+| last_id | BigInt |  |
+| row_count | Int |  |
+| sha256 | String |  |
+| exported_at | DateTime |  |
+| exported_by | String | optional |
+
+### installation_audit_seals
+
+| Column | Type | Notes |
+|---|---|---|
+| id | String | primary key |
+| sealed_from | DateTime |  |
+| sealed_to | DateTime |  |
+| first_id | BigInt |  |
+| last_id | BigInt |  |
+| row_count | Int |  |
+| sha256 | String |  |
+| sealed_at | DateTime |  |
+| sealed_by | String | optional |
+
+### installation_backups
+
+| Column | Type | Notes |
+|---|---|---|
+| id | String | primary key |
+| kind | String |  |
+| location | String |  |
+| size_bytes | BigInt | optional |
+| checksum | String | optional |
+| status | String |  |
+| started_at | DateTime |  |
+| finished_at | DateTime | optional |
+| recorded_at | DateTime |  |
+| recorded_by | String | optional |
+
+### installation_licenses
+
+| Column | Type | Notes |
+|---|---|---|
+| id | String | primary key |
+| key_fingerprint | String | unique |
+| issued_to | String |  |
+| issued_at | DateTime |  |
+| expires_at | DateTime | optional |
+| status | String |  |
+| activated_at | DateTime |  |
+| activated_by | String | optional |
+| revoked_at | DateTime | optional |
+| revoke_reason | String | optional |
+| seat_limit | Int | optional |
+| modules | Json |  |
+| edition | String | optional |
+| activation_mode | String |  |
+| offline_request_fingerprint | String | optional |
+| offline_response_fingerprint | String | optional |
+| grace_days | Int |  |
+| license_id | String | optional |
+| signed_payload | Json | optional |
+| signature_fingerprint | String | optional |
+| signing_key_fingerprint | String | optional |
+| verified_at | DateTime | optional |
+
+### installation_restores
+
+| Column | Type | Notes |
+|---|---|---|
+| id | String | primary key |
+| backup_id | String |  |
+| kind | String |  |
+| status | String |  |
+| requested_at | DateTime |  |
+| finished_at | DateTime | optional |
+| note | String | optional |
+| requested_by | String | optional |
+
+### installation_setup_steps
+
+| Column | Type | Notes |
+|---|---|---|
+| step | String | primary key |
+| status | String |  |
+| choice | String | optional |
+| detail | String | optional |
+| updated_at | DateTime |  |
+| updated_by | String | optional |
+
+### installer_runs
+
+| Column | Type | Notes |
+|---|---|---|
+| id | String | primary key |
+| kind | String |  |
+| from_version | String |  |
+| to_version | String |  |
+| status | String |  |
+| backup_ref | String | optional |
+| reason | String |  |
+| recorded_at | DateTime |  |
+| recorded_by | String | optional |
+
 ### intake_staged
 
 | Column | Type | Notes |
@@ -918,25 +1167,6 @@ erDiagram
 | created_by | String | optional |
 | created_at | DateTime |  |
 
-### issues
-
-| Column | Type | Notes |
-|---|---|---|
-| id | String | primary key |
-| site_id | String |  |
-| region_id | Int |  |
-| title | String |  |
-| detail | String | optional |
-| owner_id | String | optional |
-| owner_text | String | optional |
-| party_id | String | optional |
-| raised_date | DateTime |  |
-| due_date | DateTime | optional |
-| status | RegisterStatus |  |
-| closed_date | DateTime | optional |
-| delay_days | Int | optional |
-| custom | Json |  |
-
 ### job_runs
 
 | Column | Type | Notes |
@@ -950,6 +1180,37 @@ erDiagram
 | error | String | optional |
 | detail | Json | optional |
 | host | String | optional |
+
+### label_catalogue
+
+| Column | Type | Notes |
+|---|---|---|
+| key | String | primary key |
+| namespace | String |  |
+| en | String |  |
+| ar | String |  |
+| source | String |  |
+| description | String | optional |
+| version | Int |  |
+| enabled | Boolean |  |
+| updated_by | String | optional |
+| created_at | DateTime |  |
+| updated_at | DateTime |  |
+
+### label_drafts
+
+| Column | Type | Notes |
+|---|---|---|
+| id | String | primary key |
+| label_key | String |  |
+| draft_ar | String |  |
+| status | String |  |
+| source | String |  |
+| created_by | String | optional |
+| reviewed_by | String | optional |
+| review_reason | String | optional |
+| created_at | DateTime |  |
+| reviewed_at | DateTime | optional |
 
 ### list_catalogues
 
@@ -1030,7 +1291,7 @@ erDiagram
 | header | String | optional |
 | field | String | optional |
 | master_value | String | optional |
-| pmis_value | String | optional |
+| sham_value | String | optional |
 | kind | String |  |
 | reason | String |  |
 | applicable | Boolean |  |
@@ -1106,30 +1367,21 @@ erDiagram
 | updated_by | String | optional |
 | updated_at | DateTime |  |
 
-### meeting_actions
+### message_attachments
 
 | Column | Type | Notes |
 |---|---|---|
 | id | String | primary key |
-| meeting_id | String |  |
-| description | String |  |
-| owner_id | String | optional |
-| due_date | DateTime | optional |
-| status | RegisterStatus |  |
-| site_id | String | optional |
-
-### meetings
-
-| Column | Type | Notes |
-|---|---|---|
-| id | String | primary key |
-| title | String |  |
-| meeting_date | DateTime |  |
-| region_id | Int | optional |
-| is_global | Boolean |  |
-| attendees | Json | optional |
-| minutes | String | optional |
-| custom | Json |  |
+| thread_id | String | optional |
+| message_id | String | optional |
+| uploaded_by | String |  |
+| storage_key | String |  |
+| original_name | String |  |
+| mime_type | String |  |
+| ext | String |  |
+| size_bytes | Int |  |
+| sha256 | String |  |
+| created_at | DateTime |  |
 
 ### message_participants
 
@@ -1159,6 +1411,7 @@ erDiagram
 | body | String |  |
 | is_original | Boolean |  |
 | created_at | DateTime |  |
+| mention_user_ids | String[] |  |
 
 ### notifications
 
@@ -1178,6 +1431,30 @@ erDiagram
 | module_key | String | optional |
 | sent_at | DateTime | optional |
 | created_at | DateTime |  |
+
+### offline_packages
+
+| Column | Type | Notes |
+|---|---|---|
+| id | String | primary key |
+| package_ref | String |  |
+| kind | String |  |
+| from_version | String | optional |
+| to_version | String |  |
+| manifest | Json |  |
+| manifest_fingerprint | String |  |
+| signature_fingerprint | String | optional |
+| signing_key_fingerprint | String | optional |
+| compatibility | Json |  |
+| status | String |  |
+| verified_at | DateTime | optional |
+| applied_at | DateTime | optional |
+| version | Int |  |
+| created_by | String |  |
+| created_at | DateTime |  |
+| updated_by | String |  |
+| updated_at | DateTime |  |
+| removed_at | DateTime | optional |
 
 ### permission_grants
 
@@ -1201,29 +1478,6 @@ erDiagram
 | reason | String | optional |
 | changed_by | String | optional |
 | changed_at | DateTime |  |
-
-### permit_records
-
-| Column | Type | Notes |
-|---|---|---|
-| id | String | primary key |
-| site_id | String |  |
-| region_id | Int |  |
-| permit_type | String |  |
-| applied_date | DateTime | optional |
-| status | String | optional |
-| valid_from | DateTime | optional |
-| valid_to | DateTime | optional |
-| has_expiry | Boolean | optional |
-| na_reason | String | optional |
-| na_approved_by | String | optional |
-| hse_checks | Json | optional |
-| stop_work | Boolean |  |
-| stop_lifted_date | DateTime | optional |
-| remark | String | optional |
-| custom | Json |  |
-| register_record_id | String | optional |
-| record_version | Int | optional |
 
 ### permit_types
 
@@ -1256,27 +1510,924 @@ erDiagram
 | is_active | Boolean |  |
 | custom | Json |  |
 
-### procurement_records
+### pmo_ai_assist_calls
 
 | Column | Type | Notes |
 |---|---|---|
 | id | String | primary key |
+| ask_call_id | String | optional |
+| feature | String |  |
+| prompt_ref | String |  |
+| basis | String |  |
+| created_by | String | optional |
+| created_at | DateTime |  |
+
+### pmo_ai_forecasts
+
+| Column | Type | Notes |
+|---|---|---|
+| id | String | primary key |
+| portfolio_id | String |  |
+| project_id | String | optional |
+| forecast_kind | String |  |
+| horizon_date | DateTime |  |
+| predicted_value | Decimal | optional |
+| confidence_pct | Int |  |
+| basis | String |  |
+| method | String |  |
+| created_by | String | optional |
+| created_at | DateTime |  |
+
+### pmo_ai_next_actions
+
+| Column | Type | Notes |
+|---|---|---|
+| id | String | primary key |
+| portfolio_id | String |  |
+| project_id | String | optional |
+| action | String |  |
+| priority | String |  |
+| rationale | String |  |
+| status | String |  |
+| created_by | String | optional |
+| created_at | DateTime |  |
+| updated_at | DateTime |  |
+| row_version | Int |  |
+
+### pmo_audit_package_items
+
+| Column | Type | Notes |
+|---|---|---|
+| id | String | primary key |
+| package_id | String |  |
+| evidence_kind | String |  |
+| ref_id | String |  |
+| detail | Json |  |
+| created_at | DateTime |  |
+
+### pmo_audit_packages
+
+| Column | Type | Notes |
+|---|---|---|
+| id | String | primary key |
+| portfolio_id | String |  |
+| kind | String |  |
+| status | String |  |
+| period_start | DateTime |  |
+| period_end | DateTime |  |
+| evidence_jsonb | Json |  |
+| retention_basis | String |  |
+| sealed_by | String | optional |
+| sealed_at | DateTime | optional |
+| created_by | String | optional |
+| created_at | DateTime |  |
+
+### pmo_baseline_cost_matches
+
+| Column | Type | Notes |
+|---|---|---|
+| id | String | primary key |
+| version_id | String |  |
 | site_id | String |  |
 | region_id | Int |  |
+| currency | String |  |
+| planned_cost | Decimal |  |
+| actual_invoices | Decimal |  |
+| actual_labour | Decimal | optional |
+| labour_hours | Decimal |  |
+| labour_cost_complete | Boolean |  |
+| actual_cost | Decimal | optional |
+| variance | Decimal | optional |
+| period_id | String | optional |
+| computed_at | DateTime |  |
+
+### pmo_baseline_costs
+
+| Column | Type | Notes |
+|---|---|---|
+| id | String | primary key |
+| version_id | String |  |
+| site_id | String |  |
+| region_id | Int |  |
+| currency | String |  |
+| planned_cost | Decimal |  |
+| created_at | DateTime |  |
+| updated_at | DateTime |  |
+
+### pmo_benefit_goal_links
+
+| Column | Type | Notes |
+|---|---|---|
+| id | String | primary key |
+| benefit_id | String |  |
+| goal_id | String |  |
+| measurement_source | String |  |
+| created_by | String | optional |
+| created_at | DateTime |  |
+
+### pmo_capacity_heatmaps
+
+| Column | Type | Notes |
+|---|---|---|
+| id | String | primary key |
+| portfolio_id | String |  |
+| ref_date | DateTime |  |
+| bucket_jsonb | Json |  |
+| basis | String |  |
+| computed_by | String | optional |
+| computed_at | DateTime |  |
+
+### pmo_ccb_members
+
+| Column | Type | Notes |
+|---|---|---|
+| board_id | String |  |
+| user_id | String |  |
+| role | String |  |
+| created_by | String | optional |
+| created_at | DateTime |  |
+
+### pmo_change_control_boards
+
+| Column | Type | Notes |
+|---|---|---|
+| id | String | primary key |
+| portfolio_id | String |  |
+| code | String | unique |
+| name_en | String |  |
+| name_ar | String | optional |
+| status | String |  |
+| created_by | String | optional |
+| created_at | DateTime |  |
+| updated_at | DateTime |  |
+| row_version | Int |  |
+
+### pmo_change_decisions
+
+| Column | Type | Notes |
+|---|---|---|
+| id | String | primary key |
+| change_id | String |  |
+| decision | String |  |
+| decided_by | String | optional |
+| reason | String |  |
+| decided_at | DateTime |  |
+
+### pmo_change_requests
+
+| Column | Type | Notes |
+|---|---|---|
+| id | String | primary key |
+| code | String | unique |
+| board_id | String |  |
+| portfolio_id | String |  |
+| programme_id | String | optional |
+| project_id | String | optional |
+| gate_code | String | optional |
+| baseline_version_id | String | optional |
+| title | String |  |
+| kind | String |  |
+| description | String |  |
+| impact_jsonb | Json |  |
+| status | String |  |
+| requested_by | String | optional |
+| decided_by | String | optional |
+| decided_at | DateTime | optional |
+| created_at | DateTime |  |
+| updated_at | DateTime |  |
+| row_version | Int |  |
+
+### pmo_communication_items
+
+| Column | Type | Notes |
+|---|---|---|
+| id | String | primary key |
+| plan_id | String |  |
+| audience | String |  |
+| channel | String |  |
+| cadence | String |  |
+| report_ref | String | optional |
+| next_due | DateTime | optional |
+| created_by | String | optional |
+| created_at | DateTime |  |
+| updated_at | DateTime |  |
+| row_version | Int |  |
+
+### pmo_communication_plans
+
+| Column | Type | Notes |
+|---|---|---|
+| id | String | primary key |
+| portfolio_id | String |  |
+| name_en | String |  |
+| name_ar | String | optional |
+| status | String |  |
+| created_by | String | optional |
+| created_at | DateTime |  |
+| updated_at | DateTime |  |
+| row_version | Int |  |
+
+### pmo_connectors
+
+| Column | Type | Notes |
+|---|---|---|
+| key | String | primary key |
+| kind | String |  |
+| display_name_en | String |  |
+| display_name_ar | String |  |
+| source_pr | Int | optional |
+| source_ref | String | optional |
+| probe_kind | String |  |
+| probe_name | String | optional |
+| state | String |  |
+| health | String |  |
+| error_code | String | optional |
+| error_message | String | optional |
+| error_since | DateTime | optional |
+| last_seen_at | DateTime | optional |
+| sort_order | Int |  |
+| updated_at | DateTime |  |
+| updated_by | String | optional |
+
+### pmo_demand_project_queue
+
+| Column | Type | Notes |
+|---|---|---|
+| demand_id | String | primary key |
+| status | String |  |
+| attempts | Int |  |
+| last_error | String | optional |
+| queued_at | DateTime |  |
+| processed_at | DateTime | optional |
+
+### pmo_demand_projects
+
+| Column | Type | Notes |
+|---|---|---|
+| demand_id | String | primary key |
+| project_id | String | unique |
+| created_by | String | optional |
+| created_at | DateTime |  |
+
+### pmo_dependency_impacts
+
+| Column | Type | Notes |
+|---|---|---|
+| id | String | primary key |
+| dependency_id | String |  |
+| impacted_project_id | String |  |
+| impact_kind | String |  |
+| depth | Int |  |
+| note | String |  |
+| computed_by | String | optional |
+| computed_at | DateTime |  |
+
+### pmo_financial_periods
+
+| Column | Type | Notes |
+|---|---|---|
+| id | String | primary key |
+| code | String | unique |
+| label | String |  |
+| start_date | DateTime |  |
+| end_date | DateTime |  |
+| currency | String |  |
+| status | String |  |
+| created_at | DateTime |  |
+| updated_at | DateTime |  |
+
+### pmo_gate_decision_deliveries
+
+| Column | Type | Notes |
+|---|---|---|
+| id | String | primary key |
+| decision_id | String |  |
+| recipient_id | String |  |
+| kind | String |  |
+| dedupe_key | String |  |
+| execution_state | String |  |
+| note | String | optional |
+| delivered_at | DateTime |  |
+
+### pmo_gate_due_dates
+
+| Column | Type | Notes |
+|---|---|---|
+| id | String | primary key |
+| gate_key | String |  |
+| subject_kind | String |  |
+| subject_id | String |  |
+| due_date | DateTime |  |
+| status | String |  |
+| created_by | String |  |
+| created_at | DateTime |  |
+| updated_at | DateTime |  |
+
+### pmo_gate_evidence
+
+| Column | Type | Notes |
+|---|---|---|
+| id | String | primary key |
+| gate_code | String |  |
+| site_id | String | optional |
+| project_id | String | optional |
+| document_file_id | String |  |
+| kind | String |  |
+| added_by | String | optional |
+| added_at | DateTime |  |
+
+### pmo_gate_execution_queue
+
+| Column | Type | Notes |
+|---|---|---|
+| decision_id | String | primary key |
+| subject_kind | String |  |
+| subject_id | String |  |
+| requested_action | String |  |
+| state | String |  |
+| requested_by | String | optional |
+| requested_at | DateTime |  |
+| executed_by | String | optional |
+| executed_at | DateTime | optional |
+| execution_note | String | optional |
+
+### pmo_lesson_suggestions
+
+| Column | Type | Notes |
+|---|---|---|
+| id | String | primary key |
+| lesson_id | String |  |
+| project_id | String |  |
+| suggestion | String |  |
+| status | String |  |
+| created_by | String | optional |
+| created_at | DateTime |  |
+
+### pmo_lessons
+
+| Column | Type | Notes |
+|---|---|---|
+| id | String | primary key |
+| portfolio_id | String |  |
+| project_id | String | optional |
+| source_kind | String |  |
+| source_ref | String |  |
+| title | String |  |
+| body | String |  |
+| category | String |  |
+| created_by | String | optional |
+| created_at | DateTime |  |
+| updated_at | DateTime |  |
+| row_version | Int |  |
+
+### pmo_metric_definitions
+
+| Column | Type | Notes |
+|---|---|---|
+| key | String | primary key |
+| name_en | String |  |
+| name_ar | String | optional |
+| formula | String |  |
+| unit | String |  |
 | scope | String |  |
-| delivery | String | optional |
-| pr_no | String | optional |
-| pr_date | DateTime | optional |
-| po_wo_no | String | optional |
-| po_wo_date | DateTime | optional |
-| party_id | String | optional |
-| team_id | String | optional |
-| order_status | String | optional |
-| remark | String | optional |
-| custom | Json |  |
-| register_record_id | String | optional |
-| record_version | Int | optional |
-| hlc_approval_date | DateTime | optional |
+| recomputable | Boolean |  |
+| dependency | String | optional |
+| created_at | DateTime |  |
+
+### pmo_metric_values
+
+| Column | Type | Notes |
+|---|---|---|
+| scope_key | String |  |
+| metric_key | String |  |
+| ref_date | DateTime |  |
+| value | Decimal |  |
+| inputs_hash | String |  |
+| computed_at | DateTime |  |
+| computed_by | String | optional |
+
+### pmo_monte_carlo_inputs
+
+| Column | Type | Notes |
+|---|---|---|
+| id | String | primary key |
+| run_id | String |  |
+| project_id | String |  |
+| optimistic_days | Decimal |  |
+| likely_days | Decimal |  |
+| pessimistic_days | Decimal |  |
+| cost_low | Decimal |  |
+| cost_likely | Decimal |  |
+| cost_high | Decimal |  |
+| correlation_group | String |  |
+| actuals_jsonb | Json |  |
+| source | String |  |
+
+### pmo_monte_carlo_results
+
+| Column | Type | Notes |
+|---|---|---|
+| run_id | String | primary key |
+| p50_finish_days | Decimal |  |
+| p80_finish_days | Decimal |  |
+| p95_finish_days | Decimal |  |
+| p50_cost | Decimal |  |
+| p80_cost | Decimal |  |
+| p95_cost | Decimal |  |
+| finish_date_p80 | DateTime | optional |
+| basis | String |  |
+| stored_by | String | optional |
+| stored_at | DateTime |  |
+
+### pmo_monte_carlo_runs
+
+| Column | Type | Notes |
+|---|---|---|
+| id | String | primary key |
+| portfolio_id | String |  |
+| status | String |  |
+| iterations | Int |  |
+| confidence_pct | Int |  |
+| seed | BigInt |  |
+| correlation | Json |  |
+| feed_basis | String |  |
+| created_by | String | optional |
+| created_at | DateTime |  |
+
+### pmo_optimization_runs
+
+| Column | Type | Notes |
+|---|---|---|
+| id | String | primary key |
+| scenario_id | String |  |
+| method | String |  |
+| budget_cap | Decimal | optional |
+| status | String |  |
+| result_jsonb | Json |  |
+| created_by | String | optional |
+| created_at | DateTime |  |
+
+### pmo_person_rates
+
+| Column | Type | Notes |
+|---|---|---|
+| id | String | primary key |
+| person_id | String | unique |
+| hourly_rate | Decimal |  |
+| currency | String |  |
+| updated_at | DateTime |  |
+
+### pmo_portal_grants
+
+| Column | Type | Notes |
+|---|---|---|
+| id | String | primary key |
+| portfolio_id | String |  |
+| user_id | String |  |
+| role | String |  |
+| scope_jsonb | Json |  |
+| expires_at | DateTime | optional |
+| created_by | String | optional |
+| created_at | DateTime |  |
+| updated_at | DateTime |  |
+| row_version | Int |  |
+
+### pmo_portfolio_change_log
+
+| Column | Type | Notes |
+|---|---|---|
+| id | String | primary key |
+| portfolio_id | String |  |
+| change_id | String | optional |
+| action | String |  |
+| actor_id | String | optional |
+| detail | Json |  |
+| at | DateTime |  |
+
+### pmo_portfolio_members
+
+| Column | Type | Notes |
+|---|---|---|
+| portfolio_id | String |  |
+| user_id | String |  |
+| level | String |  |
+| created_by | String | optional |
+| created_at | DateTime |  |
+
+### pmo_portfolio_projects
+
+| Column | Type | Notes |
+|---|---|---|
+| portfolio_id | String |  |
+| project_id | String |  |
+| created_by | String | optional |
+| created_at | DateTime |  |
+
+### pmo_portfolio_reviews
+
+| Column | Type | Notes |
+|---|---|---|
+| id | String | primary key |
+| portfolio_id | String | optional |
+| cycle_key | String | unique |
+| period_start | DateTime |  |
+| period_end | DateTime |  |
+| due_date | DateTime |  |
+| status | String |  |
+| scope | Json |  |
+| outcome | String | optional |
+| rationale | String | optional |
+| conditions | String | optional |
+| decided_by | String | optional |
+| decided_at | DateTime | optional |
+| escalated_at | DateTime | optional |
+| created_at | DateTime |  |
+| updated_at | DateTime |  |
+
+### pmo_portfolio_scenarios
+
+| Column | Type | Notes |
+|---|---|---|
+| id | String | primary key |
+| portfolio_id | String |  |
+| name_en | String |  |
+| name_ar | String | optional |
+| status | String |  |
+| what_if_scenario_id | String | optional |
+| created_by | String | optional |
+| created_at | DateTime |  |
+| updated_at | DateTime |  |
+| row_version | Int |  |
+
+### pmo_portfolios
+
+| Column | Type | Notes |
+|---|---|---|
+| id | String | primary key |
+| code | String | unique |
+| name_en | String |  |
+| name_ar | String | optional |
+| is_default | Boolean |  |
+| created_by | String | optional |
+| created_at | DateTime |  |
+| updated_at | DateTime |  |
+| row_version | Int |  |
+
+### pmo_programme_projects
+
+| Column | Type | Notes |
+|---|---|---|
+| programme_id | String |  |
+| project_id | String |  |
+| created_by | String | optional |
+| created_at | DateTime |  |
+
+### pmo_programmes
+
+| Column | Type | Notes |
+|---|---|---|
+| id | String | primary key |
+| portfolio_id | String |  |
+| code | String | unique |
+| name_en | String |  |
+| name_ar | String | optional |
+| manager_id | String | optional |
+| sponsor_id | String | optional |
+| benefits_owner_id | String | optional |
+| description_en | String | optional |
+| description_ar | String | optional |
+| planned_start | DateTime | optional |
+| planned_end | DateTime | optional |
+| budget_amount | Decimal | optional |
+| budget_currency | String | optional |
+| status | String |  |
+| lifecycle_stage | String |  |
+| created_by | String | optional |
+| created_at | DateTime |  |
+| updated_at | DateTime |  |
+| row_version | Int |  |
+
+### pmo_project_dependencies
+
+| Column | Type | Notes |
+|---|---|---|
+| id | String | primary key |
+| source_project_id | String |  |
+| target_project_id | String |  |
+| link_type | String |  |
+| lag_days | Int |  |
+| status | String |  |
+| created_by | String | optional |
+| created_at | DateTime |  |
+| updated_at | DateTime |  |
+| row_version | Int |  |
+
+### pmo_rebalance_items
+
+| Column | Type | Notes |
+|---|---|---|
+| id | String | primary key |
+| run_id | String |  |
+| project_id | String |  |
+| action | String |  |
+| reason | String |  |
+| created_at | DateTime |  |
+
+### pmo_rebalance_runs
+
+| Column | Type | Notes |
+|---|---|---|
+| id | String | primary key |
+| strategy_id | String |  |
+| status | String |  |
+| decided_by | String | optional |
+| reason | String |  |
+| created_at | DateTime |  |
+
+### pmo_reconciliation_runs
+
+| Column | Type | Notes |
+|---|---|---|
+| id | String | primary key |
+| run_date | DateTime |  |
+| entries_total | Int |  |
+| matched_total | Int |  |
+| unmatched_total | Int |  |
+| overrun_checked | Boolean |  |
+| overrun_reason | String | optional |
+| result | Json |  |
+| run_by | String | optional |
+| created_at | DateTime |  |
+
+### pmo_report_runs
+
+| Column | Type | Notes |
+|---|---|---|
+| id | String | primary key |
+| schedule_id | String | optional |
+| owner_id | String |  |
+| report_key | String |  |
+| scope | Json |  |
+| status | String |  |
+| result | Json | optional |
+| error | String | optional |
+| idempotency_key | String | unique |
+| started_at | DateTime |  |
+| finished_at | DateTime | optional |
+
+### pmo_resource_forecasts
+
+| Column | Type | Notes |
+|---|---|---|
+| id | String | primary key |
+| portfolio_id | String |  |
+| horizon_weeks | Int |  |
+| forecast_jsonb | Json |  |
+| basis | String |  |
+| created_by | String | optional |
+| created_at | DateTime |  |
+
+### pmo_roadmap_items
+
+| Column | Type | Notes |
+|---|---|---|
+| id | String | primary key |
+| portfolio_id | String |  |
+| project_id | String | optional |
+| milestone | String |  |
+| planned_date | DateTime |  |
+| kind | String |  |
+| sort_order | Int |  |
+| created_by | String | optional |
+| created_at | DateTime |  |
+| updated_at | DateTime |  |
+| row_version | Int |  |
+
+### pmo_roadmap_moves
+
+| Column | Type | Notes |
+|---|---|---|
+| id | String | primary key |
+| scenario_id | String |  |
+| roadmap_item_id | String |  |
+| new_date | DateTime |  |
+| reason | String |  |
+| created_by | String | optional |
+| created_at | DateTime |  |
+
+### pmo_roadmap_scenarios
+
+| Column | Type | Notes |
+|---|---|---|
+| id | String | primary key |
+| portfolio_id | String |  |
+| name_en | String |  |
+| status | String |  |
+| created_by | String | optional |
+| created_at | DateTime |  |
+| updated_at | DateTime |  |
+| row_version | Int |  |
+
+### pmo_scenario_projects
+
+| Column | Type | Notes |
+|---|---|---|
+| id | String | primary key |
+| scenario_id | String |  |
+| project_id | String |  |
+| funded | Boolean |  |
+| funding_amount | Decimal |  |
+| value_score | Decimal |  |
+| note | String | optional |
+| created_by | String | optional |
+| created_at | DateTime |  |
+
+### pmo_scenario_refs
+
+| Column | Type | Notes |
+|---|---|---|
+| id | String | primary key |
+| scenario_id | String |  |
+| source_kind | String |  |
+| source_id | String |  |
+| created_at | DateTime |  |
+
+### pmo_scenarios
+
+| Column | Type | Notes |
+|---|---|---|
+| id | String | primary key |
+| code | String | unique |
+| kind | String |  |
+| label | String |  |
+| status | String |  |
+| created_at | DateTime |  |
+| updated_at | DateTime |  |
+
+### pmo_settlements
+
+| Column | Type | Notes |
+|---|---|---|
+| id | String | primary key |
+| allocation_id | String | unique |
+| site_id | String |  |
+| status | String |  |
+| amount | Decimal | optional |
+| currency | String |  |
+| settled_at | DateTime | optional |
+| settled_by | String | optional |
+| void_reason | String | optional |
+| version | Int |  |
+| created_at | DateTime |  |
+| updated_at | DateTime |  |
+
+### pmo_stakeholders
+
+| Column | Type | Notes |
+|---|---|---|
+| id | String | primary key |
+| portfolio_id | String |  |
+| project_id | String | optional |
+| name | String |  |
+| role | String |  |
+| influence | Int |  |
+| interest | Int |  |
+| contact_note | String | optional |
+| created_by | String | optional |
+| created_at | DateTime |  |
+| updated_at | DateTime |  |
+| row_version | Int |  |
+
+### pmo_strategies
+
+| Column | Type | Notes |
+|---|---|---|
+| id | String | primary key |
+| code | String | unique |
+| name_en | String |  |
+| name_ar | String | optional |
+| horizon | String | optional |
+| status | String |  |
+| created_by | String | optional |
+| created_at | DateTime |  |
+| updated_at | DateTime |  |
+| row_version | Int |  |
+
+### pmo_strategy_goals
+
+| Column | Type | Notes |
+|---|---|---|
+| strategy_id | String |  |
+| goal_id | String |  |
+| created_by | String | optional |
+| created_at | DateTime |  |
+
+### pmo_termination_steps
+
+| Column | Type | Notes |
+|---|---|---|
+| id | String | primary key |
+| termination_id | String |  |
+| step | String |  |
+| status | String |  |
+| dependency | String | optional |
+| carrier_pr | Int | optional |
+| detail | Json |  |
+| created_at | DateTime |  |
+| updated_at | DateTime |  |
+
+### pmo_terminations
+
+| Column | Type | Notes |
+|---|---|---|
+| id | String | primary key |
+| project_id | String |  |
+| decision | String |  |
+| status | String |  |
+| decided_by | String | optional |
+| reason | String |  |
+| created_at | DateTime |  |
+| updated_at | DateTime |  |
+
+### pmo_tick_runs
+
+| Column | Type | Notes |
+|---|---|---|
+| id | String | primary key |
+| tick_code | String |  |
+| started_at | DateTime |  |
+| finished_at | DateTime | optional |
+| status | String |  |
+| result | Json | optional |
+| error | String | optional |
+| run_by | String | optional |
+| created_at | DateTime |  |
+
+### pmo_ticks
+
+| Column | Type | Notes |
+|---|---|---|
+| code | String | primary key |
+| name_en | String |  |
+| name_ar | String |  |
+| enabled | Boolean |  |
+| schedule | String |  |
+| last_run_at | DateTime | optional |
+| last_result | Json | optional |
+| created_at | DateTime |  |
+| updated_at | DateTime |  |
+
+### pmo_wiring_checks
+
+| Column | Type | Notes |
+|---|---|---|
+| id | String | primary key |
+| checked_at | DateTime |  |
+| checked_by | String | optional |
+| kind | String |  |
+| item_key | String |  |
+| status | String |  |
+| detail | String | optional |
+| evidence | String | optional |
+
+### portfolio_sites
+
+| Column | Type | Notes |
+|---|---|---|
+| portfolio_id | String |  |
+| site_id | String |  |
+| priority | String |  |
+| owner_id | String | optional |
+| added_by | String |  |
+| added_at | DateTime |  |
+
+### portfolio_status_updates
+
+| Column | Type | Notes |
+|---|---|---|
+| id | String | primary key |
+| portfolio_id | String |  |
+| week_start | DateTime |  |
+| health | String |  |
+| summary | String |  |
+| author_id | String |  |
+| version | Int |  |
+| created_at | DateTime |  |
+| updated_at | DateTime |  |
+
+### portfolios
+
+| Column | Type | Notes |
+|---|---|---|
+| id | String | primary key |
+| grouping_kind | String |  |
+| name | String |  |
+| description | String | optional |
+| owner_id | String |  |
+| created_by | String |  |
+| version | Int |  |
+| created_at | DateTime |  |
+| updated_at | DateTime |  |
 
 ### progress_snapshots
 
@@ -1295,56 +2446,43 @@ erDiagram
 | values | Json |  |
 | created_at | DateTime |  |
 
-### quality_inspections
+### project_members
+
+| Column | Type | Notes |
+|---|---|---|
+| project_id | String |  |
+| user_id | String |  |
+| is_default | Boolean |  |
+| created_at | DateTime |  |
+| created_by | String | optional |
+
+### projects
 
 | Column | Type | Notes |
 |---|---|---|
 | id | String | primary key |
-| record_code | String | unique |
-| record_type | String |  |
-| site_id | String |  |
-| region_id | Int |  |
-| stage | String | optional |
-| activity | String | optional |
-| point_type | String | optional |
-| description | String | optional |
-| severity | String | optional |
-| team | String | optional |
-| party_id | String | optional |
-| raised_date | DateTime | optional |
-| target_date | DateTime | optional |
-| result | String | optional |
-| closed_date | DateTime | optional |
-| released_by | String | optional |
-| root_cause | String | optional |
-| linked_record_code | String | optional |
-| na_reason | String | optional |
-| status | String | optional |
-| blocking | Boolean |  |
-| snag_id | String | optional |
-| custom | Json |  |
+| code | String | unique |
+| name_en | String |  |
+| name_ar | String | optional |
+| is_active | Boolean |  |
+| status | String |  |
+| project_type | String |  |
+| region_id | Int | optional |
+| created_by | String | optional |
+| created_at | DateTime |  |
+| updated_at | DateTime |  |
+| row_version | Int |  |
 
-### readiness_handover
+### protection_events
 
 | Column | Type | Notes |
 |---|---|---|
 | id | String | primary key |
-| site_id | String | unique |
-| region_id | Int |  |
-| commissioning_power_safe | Boolean | optional |
-| uplink_ready_date | DateTime | optional |
-| om_checklist | String | optional |
-| na_reason | String | optional |
-| om_accepted_by | String | optional |
-| om_acceptance_date | DateTime | optional |
-| site_access_keys_handed | Boolean | optional |
-| hoto_package_date | DateTime | optional |
-| legacy_handover_date | DateTime | optional |
-| obligations_closure_date | DateTime | optional |
-| closure_approved_by | String | optional |
-| closure_approval_date | DateTime | optional |
-| closure_ready | Boolean |  |
-| custom | Json |  |
+| kind | String |  |
+| detail | String |  |
+| fingerprint_prefix | String | optional |
+| actor_id | String | optional |
+| created_at | DateTime |  |
 
 ### region_aliases
 
@@ -1509,51 +2647,6 @@ erDiagram
 | sort_order | Int |  |
 | is_active | Boolean |  |
 
-### rf_design_records
-
-| Column | Type | Notes |
-|---|---|---|
-| id | String | primary key |
-| site_id | String | unique |
-| region_id | Int |  |
-| nominal_plan_issue_date | DateTime | optional |
-| nominal_lat | Decimal | optional |
-| nominal_lon | Decimal | optional |
-| search_ring_radius_m | Int | optional |
-| search_ring_received_date | DateTime | optional |
-| deviation_from_nominal_m | Decimal | optional |
-| antenna_height_m | Decimal | optional |
-| sectors | Int | optional |
-| azimuths | String | optional |
-| tilt | String | optional |
-| tss_plan_date | DateTime | optional |
-| custom | Json |  |
-
-### risks
-
-| Column | Type | Notes |
-|---|---|---|
-| id | String | primary key |
-| risk_code | String | unique |
-| statement | String |  |
-| category | String | optional |
-| scope | String | optional |
-| affected_sites | Int | optional |
-| probability | Int |  |
-| impact | Int |  |
-| response | String | optional |
-| mitigation | String | optional |
-| risk_owner | String | optional |
-| action_owner | String | optional |
-| target_date | DateTime | optional |
-| status | RegisterStatus |  |
-| trend | String | optional |
-| last_review | DateTime | optional |
-| next_review | DateTime | optional |
-| region_id | Int | optional |
-| is_global | Boolean |  |
-| custom | Json |  |
-
 ### role_aliases
 
 | Column | Type | Notes |
@@ -1599,6 +2692,99 @@ erDiagram
 | sort | Int |  |
 | is_active | Boolean |  |
 
+### rollout_plan_events
+
+| Column | Type | Notes |
+|---|---|---|
+| id | String | primary key |
+| plan_id | String |  |
+| event_kind | String |  |
+| occurrence_key | String | unique |
+| payload | Json |  |
+| notified_at | DateTime | optional |
+| created_by | String | optional |
+| created_at | DateTime |  |
+
+### rollout_plan_lines
+
+| Column | Type | Notes |
+|---|---|---|
+| id | String | primary key |
+| plan_id | String |  |
+| line_no | Int |  |
+| site_id | String | optional |
+| site_code | String |  |
+| activity_code | String |  |
+| activity_name_en | String | optional |
+| activity_name_ar | String | optional |
+| wbs_code | String | optional |
+| parent_wbs_code | String | optional |
+| milestone_code | String | optional |
+| plc_stage_code | String | optional |
+| planned_start | DateTime | optional |
+| planned_finish | DateTime | optional |
+| duration_days | Int |  |
+| effort_days | Int |  |
+| skill_code | String | optional |
+| sequence_no | Int | optional |
+| predecessor_activity_codes | Json |  |
+| resource_refs | Json |  |
+| material_refs | Json |  |
+| quality_refs | Json |  |
+| safety_refs | Json |  |
+| contractor_id | String | optional |
+| assignee_user_id | String | optional |
+| match_status | String |  |
+| diff_action | String |  |
+| errors | Json |  |
+| generated_task_id | String | optional |
+| generated_wbs_node_id | String | optional |
+| created_at | DateTime |  |
+| updated_at | DateTime |  |
+
+### rollout_plans
+
+| Column | Type | Notes |
+|---|---|---|
+| id | String | primary key |
+| project_id | String |  |
+| code | String |  |
+| name_en | String |  |
+| name_ar | String | optional |
+| version_no | Int |  |
+| status | String |  |
+| source_kind | String |  |
+| source_name | String | optional |
+| source_hash | String | optional |
+| document_id | String | optional |
+| idempotency_key | String | unique |
+| diff | Json |  |
+| summary | Json |  |
+| ai_rationale | Json | optional |
+| created_by | String |  |
+| approved_by | String | optional |
+| approved_at | DateTime | optional |
+| applied_by | String | optional |
+| applied_at | DateTime | optional |
+| row_version | Int |  |
+| created_at | DateTime |  |
+| updated_at | DateTime |  |
+
+### rollout_setting_overrides
+
+| Column | Type | Notes |
+|---|---|---|
+| id | String | primary key |
+| scope_kind | String |  |
+| scope_id | String | optional |
+| site_type | String | optional |
+| settings | Json |  |
+| reason | String |  |
+| updated_by | String |  |
+| row_version | Int |  |
+| created_at | DateTime |  |
+| updated_at | DateTime |  |
+
 ### scenario_rule_state
 
 | Column | Type | Notes |
@@ -1623,6 +2809,87 @@ erDiagram
 | created_at | DateTime |  |
 | retired_by | String | optional |
 | retired_at | DateTime | optional |
+
+### score_factors
+
+| Column | Type | Notes |
+|---|---|---|
+| profile_key | String |  |
+| code | String |  |
+| label_en | String |  |
+| label_ar | String |  |
+| measure_key | String |  |
+| weight | Decimal |  |
+| good | Decimal |  |
+| bad | Decimal |  |
+| min_sample | Int |  |
+| enabled | Boolean |  |
+
+### score_history
+
+| Column | Type | Notes |
+|---|---|---|
+| id | String | primary key |
+| profile_key | String |  |
+| subject_type | String |  |
+| subject_id | String |  |
+| region_id | Int | optional |
+| total | Decimal | optional |
+| band | String | optional |
+| rag | String | optional |
+| coverage_pct | Decimal |  |
+| factors | Json |  |
+| evaluated_by | String | optional |
+| created_at | DateTime |  |
+
+### score_profiles
+
+| Column | Type | Notes |
+|---|---|---|
+| key | String | primary key |
+| label_en | String |  |
+| label_ar | String |  |
+| module | String |  |
+| bands | Json |  |
+| enabled | Boolean |  |
+| created_by | String | optional |
+| created_at | DateTime |  |
+| updated_at | DateTime |  |
+
+### search_corpora
+
+| Column | Type | Notes |
+|---|---|---|
+| key | String | primary key |
+| label_en | String |  |
+| label_ar | String |  |
+| module | String |  |
+| scope_kind | String |  |
+| owner_package | String |  |
+| consumer_state | String |  |
+| weight | Int |  |
+| enabled | Boolean |  |
+| created_by | String | optional |
+| created_at | DateTime |  |
+| updated_at | DateTime |  |
+
+### search_index_entries
+
+| Column | Type | Notes |
+|---|---|---|
+| id | String | primary key |
+| corpus_key | String |  |
+| entity_id | String |  |
+| title | String |  |
+| subtitle | String | optional |
+| href | String |  |
+| region_id | Int | optional |
+| body | String |  |
+| norm_text | String |  |
+| tsv | Unsupported |  |
+| updated_by | String | optional |
+| created_at | DateTime |  |
+| updated_at | DateTime |  |
 
 ### security_alerts
 
@@ -1766,6 +3033,7 @@ erDiagram
 | name | String |  |
 | name_ar | String | optional |
 | region_id | Int |  |
+| project_id | String | optional |
 | workflow_version_id | String |  |
 | sub_region | String | optional |
 | cluster_id | String | optional |
@@ -1981,6 +3249,53 @@ erDiagram
 | author_id | String |  |
 | version | Int |  |
 | created_at | DateTime |  |
+| updated_at | DateTime |  |
+
+### support_case_events
+
+| Column | Type | Notes |
+|---|---|---|
+| id | String | primary key |
+| case_id | String |  |
+| status | String |  |
+| note | String | optional |
+| at | DateTime |  |
+| by | String | optional |
+
+### support_cases
+
+| Column | Type | Notes |
+|---|---|---|
+| id | String | primary key |
+| title | String |  |
+| severity | String |  |
+| status | String |  |
+| description | String | optional |
+| response_due_at | DateTime |  |
+| resolution_due_at | DateTime |  |
+| opened_at | DateTime |  |
+| opened_by | String | optional |
+| resolved_at | DateTime | optional |
+| breached | Boolean |  |
+| vendor_ticket_ref | String | optional |
+| escalated_at | DateTime | optional |
+| diagnostics_ref | String | optional |
+
+### support_sla_policies
+
+| Column | Type | Notes |
+|---|---|---|
+| plan | String | primary key |
+| response_hours_critical | Int |  |
+| response_hours_high | Int |  |
+| response_hours_medium | Int |  |
+| response_hours_low | Int |  |
+| resolution_hours_critical | Int |  |
+| resolution_hours_high | Int |  |
+| resolution_hours_medium | Int |  |
+| resolution_hours_low | Int |  |
+| business_hours | String |  |
+| channels | Json |  |
 | updated_at | DateTime |  |
 
 ### system_log
@@ -2295,6 +3610,28 @@ erDiagram
 | created_by | String | optional |
 | created_at | DateTime |  |
 | released_at | DateTime | optional |
+
+### vendor_support_contracts
+
+| Column | Type | Notes |
+|---|---|---|
+| id | String | primary key |
+| contract_ref | String |  |
+| vendor_name | String |  |
+| plan | String |  |
+| support_email | String | optional |
+| support_phone | String | optional |
+| support_hours | String | optional |
+| starts_at | DateTime | optional |
+| expires_at | DateTime | optional |
+| included_modules | Json |  |
+| status | String |  |
+| version | Int |  |
+| created_by | String |  |
+| created_at | DateTime |  |
+| updated_by | String |  |
+| updated_at | DateTime |  |
+| removed_at | DateTime | optional |
 
 ### warehouse_items
 

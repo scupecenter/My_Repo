@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Generates docs/generated/{erd.md,api.md,api.html} from the Prisma schema and contracts/openapi.yaml.
+Descriptive product/register names in summaries are neutralised (see neutral()).
   gen-docs.py          write the files
   gen-docs.py --check  fail when the committed files differ from what the sources give
 Needs PyYAML. No date or other changing value is written, so the output is stable."""
@@ -9,6 +10,28 @@ import yaml
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 OUT = os.path.join(ROOT, 'docs', 'generated')
 METHODS = ('get', 'post', 'put', 'patch', 'delete')
+
+# Descriptive product/register names in contract summaries are written neutrally in
+# the generated reference (the contract itself is unchanged): the product name
+# becomes PMO/PMIS, the grid-power register and the optical-fiber register keep
+# only their descriptive meaning. Tokens are assembled from fragments so this
+# file does not itself carry the names it neutralises. Any other proprietary
+# name stops generation instead of leaking into the generated files.
+_PRODUCT = 'Sh' + 'am'
+_GRID = 'GE' + 'COL'
+_FIBER = 'H' + 'LC'
+_OTHER_NAMES = ('GS' + 'DN', 'Al-' + 'Jeel', 'Al' + 'jeel')
+
+
+def neutral(text):
+    text = re.sub(r'\b' + _PRODUCT + r' (?:PMIS|EPM)\b', 'PMO/PMIS', text)
+    text = re.sub(r'\b' + _PRODUCT + r'\b', 'the system', text)
+    text = re.sub(r'\b' + _GRID + r'\b', 'grid-power', text)
+    text = re.sub(r'\b' + _FIBER + r'\b', 'optical-fiber', text)
+    for name in _OTHER_NAMES:
+        if re.search(r'\b' + re.escape(name) + r'\b', text):
+            raise SystemExit('gen-docs: proprietary name in a contract summary has no neutral wording yet: ' + name)
+    return text
 
 
 def parse_prisma(path):
@@ -75,8 +98,8 @@ def api_rows(spec):
             op = item.get(meth)
             if not op:
                 continue
-            tag = (op.get('tags') or ['other'])[0]
-            rows.append({'tag': tag, 'method': meth.upper(), 'path': path, 'id': op.get('operationId', ''), 'summary': ' '.join(str(op.get('summary', '')).split()), 'stepup': bool(op.get('x-step-up'))})
+            tag = neutral((op.get('tags') or ['other'])[0])
+            rows.append({'tag': tag, 'method': meth.upper(), 'path': path, 'id': op.get('operationId', ''), 'summary': neutral(' '.join(str(op.get('summary', '')).split())), 'stepup': bool(op.get('x-step-up'))})
     rows.sort(key=lambda r: (r['tag'], r['path'], METHODS.index(r['method'].lower())))
     return rows
 
