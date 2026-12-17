@@ -31,8 +31,8 @@ export function parseTsv(text: string): string[][] {
 }
 
 /** The selected rectangle of a grid: two corner cells, normalised so r0<=r1 and c0<=c1. */
-export interface RangeRect { r0: number; r1: number; c0: number; c1: number }
-export interface RangeSelection { a: { r: number; c: number }; b: { r: number; c: number } }
+interface RangeRect { r0: number; r1: number; c0: number; c1: number }
+interface RangeSelection { a: { r: number; c: number }; b: { r: number; c: number } }
 
 export function rangeRect(sel: RangeSelection | null): RangeRect | null {
   return sel
@@ -55,7 +55,7 @@ export function copyRangeText(rect: RangeRect, cellText: (r: number, c: number) 
   return toTsv(out);
 }
 
-export interface RangeWriteResult { done: number; skipped: number; rows: number; cols: number; single: boolean }
+interface RangeWriteResult { done: number; skipped: number; rows: number; cols: number; single: boolean }
 
 /**
  * Paste a parsed clipboard block at the rectangle's top-left cell through writeCell (the one-cell
