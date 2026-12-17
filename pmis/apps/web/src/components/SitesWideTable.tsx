@@ -27,7 +27,7 @@ export interface WideRow { site_id: string; site_code: string; row_no?: number |
 export interface WideEdit { row: WideRow; ord: number; target: SiteMasterCellTarget; value: string | number | boolean }
 
 /** The editor of a cell: the API's `input_type`; an older answer without it falls back to a date for a date key or a date-shaped value, else text. */
-export function inputOf(target: SiteMasterCellTarget, raw: string): WideInput {
+function inputOf(target: SiteMasterCellTarget, raw: string): WideInput {
   if (target.input_type) return target.input_type;
   return target.field || /^\d{4}-\d{2}-\d{2}$/.test(raw) ? 'date' : 'text';
 }

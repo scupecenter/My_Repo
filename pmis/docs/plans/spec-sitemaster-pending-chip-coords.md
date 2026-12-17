@@ -1,6 +1,6 @@
 # Spec: Site Master wide table, pending-changes chip and coordinates editor
 
-Status: BUILT in this PR (draft). Site Master wide table (`apps/web/src/components/SitesWideTable.tsx`).
+Status: built in this PR (open). Site Master wide table (`apps/web/src/components/SitesWideTable.tsx`).
 
 ## Agreed requirements
 - Pending chip with the new value and the state on every wide cell whose site identity field (name, Arabic name, coordinates, region, cluster) has an open Change Control draft; a returned draft shows its L2 note once (tooltip). Read from the existing change_control register list, one fetch for the whole table, no new endpoint.
