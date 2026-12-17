@@ -10,6 +10,8 @@ import { MailDelivery } from '@/pages/logs/MailDelivery';
 import { Assignments } from '@/pages/Assignments';
 import { Users } from '@/pages/Users';
 import { renderApp, signIn } from '@/test/utils';
+import { QueryClient } from '@tanstack/react-query';
+import { registerQueryClient, teardownQueryClients } from '@/test/queryClients';
 
 const NEW_SCREENS: ScreenKey[] = ['system_log', 'field_changes', 'job_runs', 'mail_delivery', 'integrity_runs'];
 
@@ -48,5 +50,23 @@ describe('settings gear: log pages', () => {
     const gear = await screen.findByTestId('screen-settings-link');
     expect(gear.getAttribute('data-screen')).toBe(key);
     expect(gear.getAttribute('href')).toBe(screenSettingsPath(key));
+  });
+  it('query teardown leaves no cache or timer behind for the next environment', async () => {
+    const qc = registerQueryClient(new QueryClient({ defaultOptions: { queries: { retry: false } } }));
+    let notifications = 0;
+    const unsubscribe = qc.getQueryCache().subscribe(() => { notifications += 1; });
+    const late = qc.fetchQuery({
+      queryKey: ['teardown-probe'],
+      queryFn: () => new Promise<string>((resolve) => { setTimeout(() => resolve('late'), 30); }),
+    }).then(() => 'settled', () => 'settled');
+    await teardownQueryClients();
+    const afterTeardown = notifications;
+    await new Promise((resolve) => { setTimeout(resolve, 60); });
+    await late;
+    unsubscribe();
+    // The late resolution must not resurrect the cleared cache or notify after teardown:
+    // that post-teardown notification is what fired into a dead jsdom window on CI cf4520.
+    expect(qc.getQueryCache().getAll()).toHaveLength(0);
+    expect(notifications).toBe(afterTeardown);
   });
 });

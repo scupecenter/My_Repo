@@ -5,11 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import { api } from '@/api/client';
 import { useLogout } from '@/api/hooks';
 import type { CountedPage, Me, Region, SiteListItem } from '@/api/types';
-
-/** The one assignment of a guest account (migration 0872): the role GUEST at level view with an end date. Staff never hold it (database guards), so its presence marks a guest. */
-export function guestAssignment(me: Me | undefined) {
-  return me?.assignments.find((a) => a.role.code === 'GUEST' && a.is_active_now !== false) ?? null;
-}
+import { guestAssignment } from '@/lib/guestAssignment';
 
 type RegisterListItem = { register_key: string; name_en: string; name_ar?: string | null; record_count?: number };
 

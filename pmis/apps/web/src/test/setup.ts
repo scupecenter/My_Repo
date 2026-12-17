@@ -2,13 +2,19 @@ import { resetVoiceMock } from '@/mocks/handlers.voice';
 import '@testing-library/jest-dom/vitest';
 import { afterAll, afterEach, beforeAll } from 'vitest';
 import { cleanup, configure } from '@testing-library/react';
-
-// N-020: every page is a lazy chunk now; the first open of a route loads it, which can take longer than the 1 s default of findBy / waitFor.
-configure({ asyncUtilTimeout: 8000 });
 import { File as NodeFile } from 'node:buffer';
 import { server } from '@/mocks/server';
 import { resetDb } from '@/mocks/db';
 import { resetAttendanceMock } from '@/mocks/handlers.attendance';
+import i18n from '@/i18n';
+import ar from '@/i18n/ar.json';
+import { withArabicPlurals } from '@/i18n/arPlurals';
+import { teardownQueryClients } from '@/test/queryClients';
+
+// Production loads the Arabic catalogue as a lazy chunk (N-020); tests switch language
+// synchronously (renderApp locale: 'ar'), so the bundle is registered here, before any test
+// file runs. Test-only code: setup.ts is never in the production bundle.
+i18n.addResourceBundle('ar', 'translation', withArabicPlurals(ar), true, true);
 
 // A heavy page needs ~1.5s for its first data on a quiet VM and ~4s under load (vite.config.ts); the 1000ms testing-library
 // default starves its first findBy/waitFor, so the dashboard-settings tests fail with "element not found" while the server
@@ -55,5 +61,11 @@ beforeAll(async () => {
     return send(input, { ...init, body: native });
   };
 });
-afterEach(() => { cleanup(); server.resetHandlers(); resetDb(); resetAttendanceMock(); resetVoiceMock(); localStorage.clear(); sessionStorage.clear(); });
+afterEach(async () => {
+  cleanup();
+  // Cancel/clear every renderApp QueryClient and flush scheduled notifications while jsdom is
+  // still alive; a leaked timer firing after environment teardown fails the job (see queryClients.ts).
+  await teardownQueryClients();
+  server.resetHandlers(); resetDb(); resetAttendanceMock(); resetVoiceMock(); localStorage.clear(); sessionStorage.clear();
+});
 afterAll(() => server.close());
