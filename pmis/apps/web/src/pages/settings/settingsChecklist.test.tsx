@@ -14,7 +14,7 @@ describe('Settings setup checklist and attention badges (SL-6)', () => {
     open();
     expect(await screen.findByTestId('settings-attention-toggle', {}, { timeout: 10_000 })).not.toBeChecked();
     expect(screen.queryByTestId('settings-checklist')).toBeNull();
-    expect(document.querySelector('[data-testid^="settings-dot-"]')).toBeNull();
+    expect(document.querySelector('[data-testid^="settings-attention-dot-"]')).toBeNull();
   });
 
   it('once switched on, the checklist shows, each open row links to its section, and its tab carries a mark', async () => {
@@ -31,7 +31,7 @@ describe('Settings setup checklist and attention badges (SL-6)', () => {
       else {
         expect(link?.getAttribute('href')).toMatch(/^\/admin\/settings\/[a-z]+\/[a-z]+$/);
         const [, , , tab] = link!.getAttribute('href')!.split('/');
-        expect(screen.getByTestId(`settings-dot-${tab}`)).toBeInTheDocument();
+        expect(screen.getByTestId(`settings-attention-dot-${tab}`)).toBeInTheDocument();
       }
     }
   });

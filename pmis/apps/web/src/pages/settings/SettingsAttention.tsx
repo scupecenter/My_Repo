@@ -65,7 +65,7 @@ export function AttentionDot({ tab, section }: { tab: string; section?: string }
   const items = useSetupItems().filter((i) => i.tab === tab && (section === undefined || i.section === section) && open(i));
   if (items.length === 0) return null;
   const hot = items.some((i) => i.state === 'attention');
-  return <span className={`ms-1 inline-block size-2 rounded-full ${hot ? 'bg-late' : 'bg-wait'}`} data-testid={`settings-dot-${tab}${section ? `-${section}` : ''}`} data-state={hot ? 'attention' : 'todo'} title={t('settings.setup_dot')}><span className="sr-only">{t('settings.setup_dot')}</span></span>;
+  return <span className={`ms-1 inline-block size-2 rounded-full ${hot ? 'bg-late' : 'bg-wait'}`} data-testid={`settings-attention-dot-${tab}${section ? `-${section}` : ''}`} data-state={hot ? 'attention' : 'todo'} title={t('settings.setup_dot')}><span className="sr-only">{t('settings.setup_dot')}</span></span>;
 }
 
 /** The checklist at the top of Settings > All. */
