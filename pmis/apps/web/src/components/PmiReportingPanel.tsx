@@ -97,6 +97,20 @@ export function PmiReportingPanel() {
   const ar = i18n.language === 'ar';
   const settings = usePmiReportingSettings();
   const assemble = useAssemblePmiReport();
+  const pmiSettings = (cfg: NonNullable<ReturnType<typeof usePmiReportingSettings>['data']>, patch: Record<string, unknown>) => ({
+    enabled: cfg.enabled, templates_enabled: cfg.templates_enabled,
+    checkpoint_cadence: cfg.checkpoint_cadence,
+    exception_requires_decision: cfg.exception_requires_decision,
+    sustainability_requires_factor_ref: cfg.sustainability_requires_factor_ref,
+    dedupe_window_hours: cfg.dedupe_window_hours, notify_channels: cfg.notify_channels,
+    ask_context_enabled: cfg.ask_context_enabled, mobile_enabled: cfg.mobile_enabled,
+    initiation_requires_quorum: cfg.initiation_requires_quorum,
+    benefit_deviation_threshold_pct: cfg.benefit_deviation_threshold_pct,
+    acceptance_requires_signoff: cfg.acceptance_requires_signoff,
+    sustainability_requires_business_case: cfg.sustainability_requires_business_case ?? true,
+    declaration_min_rate_pct: cfg.declaration_min_rate_pct ?? 100,
+    supplier_min_coverage_pct: cfg.supplier_min_coverage_pct ?? 100,
+    ...patch });
   const saveSettings = useSavePmiReportingSettings();
   const [template, setTemplate] = useState('');
   const [project, setProject] = useState('');
@@ -122,18 +136,7 @@ export function PmiReportingPanel() {
         <h2 className="font-bold">{ar ? 'تقارير PMI/PRINCE2 الرسمية' : 'Official PMI/PRINCE2 reports'}</h2>
         <button type="button" className="btn" data-testid="pmi-enable" disabled={saveSettings.isPending}
           onClick={() => saveSettings.mutate({ version: cfg.version, reason: 'Enable PMI/PRINCE2 reporting',
-            settings: { enabled: true, templates_enabled: cfg.templates.map((t) => t.key),
-              checkpoint_cadence: cfg.checkpoint_cadence,
-              exception_requires_decision: cfg.exception_requires_decision,
-              sustainability_requires_factor_ref: cfg.sustainability_requires_factor_ref,
-              dedupe_window_hours: cfg.dedupe_window_hours, notify_channels: cfg.notify_channels,
-              ask_context_enabled: cfg.ask_context_enabled, mobile_enabled: cfg.mobile_enabled,
-              initiation_requires_quorum: cfg.initiation_requires_quorum,
-              benefit_deviation_threshold_pct: cfg.benefit_deviation_threshold_pct,
-              acceptance_requires_signoff: cfg.acceptance_requires_signoff,
-              sustainability_requires_business_case: cfg.sustainability_requires_business_case ?? true,
-              declaration_min_rate_pct: cfg.declaration_min_rate_pct ?? 100,
-              supplier_min_coverage_pct: cfg.supplier_min_coverage_pct ?? 100 } })}>
+            settings: pmiSettings(cfg, { enabled: true, templates_enabled: cfg.templates.map((t) => t.key) }) })}>
           {ar ? 'تفعيل كل القوالب' : 'Enable all templates'}
         </button>
       </section>
@@ -141,19 +144,7 @@ export function PmiReportingPanel() {
   }
   const saveSusSettings = (patch: Record<string, unknown>) => saveSettings.mutate({
     version: cfg.version, reason: 'Sustainability reporting settings',
-    settings: { enabled: cfg.enabled, templates_enabled: cfg.templates_enabled,
-      checkpoint_cadence: cfg.checkpoint_cadence,
-      exception_requires_decision: cfg.exception_requires_decision,
-      sustainability_requires_factor_ref: cfg.sustainability_requires_factor_ref,
-      dedupe_window_hours: cfg.dedupe_window_hours, notify_channels: cfg.notify_channels,
-      ask_context_enabled: cfg.ask_context_enabled, mobile_enabled: cfg.mobile_enabled,
-      initiation_requires_quorum: cfg.initiation_requires_quorum,
-      benefit_deviation_threshold_pct: cfg.benefit_deviation_threshold_pct,
-      acceptance_requires_signoff: cfg.acceptance_requires_signoff,
-      sustainability_requires_business_case: cfg.sustainability_requires_business_case ?? true,
-      declaration_min_rate_pct: cfg.declaration_min_rate_pct ?? 100,
-      supplier_min_coverage_pct: cfg.supplier_min_coverage_pct ?? 100,
-      ...patch } as never });
+    settings: pmiSettings(cfg, patch) as never });
   const enabled = cfg.templates.filter((t) => t.enabled);
   const key = template || enabled[0]?.key || '';
   return (

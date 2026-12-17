@@ -48,6 +48,25 @@ export interface ReportRun {
 const norm = (v: unknown): string => (v === null || v === undefined ? '' : String(v)).trim().toLowerCase();
 const num = (v: unknown): number | null => (v === null || v === undefined || v === '' ? null : Number.isFinite(Number(v)) ? Number(v) : null);
 
+/** Groups, totals and chart series of one run, computed once for every source kind. */
+export function groupRows(columns: Col[], rows: Record<string, unknown>[], by: string) {
+  const numeric = columns.filter((c) => c.kind === 'number').map((c) => c.code);
+  const groups = new Map<string, { key: string; label: string; count: number; sums: Record<string, number> }>();
+  const totals = { count: rows.length, sums: Object.fromEntries(numeric.map((c) => [c, 0])) as Record<string, number> };
+  for (const r of rows) {
+    const gk = String(r[by] ?? '');
+    const g = groups.get(gk) ?? { key: gk, label: gk || '-', count: 0, sums: Object.fromEntries(numeric.map((c) => [c, 0])) as Record<string, number> };
+    g.count++;
+    for (const c of numeric) {
+      const v = num(r[c]);
+      if (v !== null) { g.sums[c] = (g.sums[c] ?? 0) + v; totals.sums[c] = (totals.sums[c] ?? 0) + v; }
+    }
+    groups.set(gk, g);
+  }
+  const list = [...groups.values()].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+  return { groups: list, totals, chart: { type: 'bar' as const, series: list.map((g) => ({ label: g.label, value: g.count })) } };
+}
+
 /** The joined run, or null when a key column is missing on its side (the caller answers 422). `limit` is the row limit of the settings. */
 export function joinRuns(left: ReportRun, right: ReportRun, spec: JoinSpec, limit: number): ReportRun | null {
   const pairs = [{ left: spec.left, right: spec.right }, ...(spec.keys ?? [])];
@@ -78,25 +97,10 @@ export function joinRuns(left: ReportRun, right: ReportRun, spec: JoinSpec, limi
       rows.push({ ...l, ...Object.fromEntries(right.columns.map((c, i) => [rcols[i]!.code, h[c.code] ?? null])) });
     }
   }
-  const by = left.params.group_by;
-  const numeric = columns.filter((c) => c.kind === 'number').map((c) => c.code);
-  const groups = new Map<string, { key: string; label: string; count: number; sums: Record<string, number> }>();
-  const totals = { count: rows.length, sums: Object.fromEntries(numeric.map((c) => [c, 0])) as Record<string, number> };
-  for (const r of rows) {
-    const gk = String(r[by] ?? '');
-    const g = groups.get(gk) ?? { key: gk, label: gk || '-', count: 0, sums: Object.fromEntries(numeric.map((c) => [c, 0])) as Record<string, number> };
-    g.count++;
-    for (const c of numeric) {
-      const v = num(r[c]);
-      if (v !== null) { g.sums[c] = (g.sums[c] ?? 0) + v; totals.sums[c] = (totals.sums[c] ?? 0) + v; }
-    }
-    groups.set(gk, g);
-  }
-  const list = [...groups.values()].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
   return {
     ...left,
     title_en: `${left.title_en} + ${right.title_en}`, title_ar: `${left.title_ar} + ${right.title_ar}`,
-    columns, rows, truncated, groups: list, totals, chart: { type: 'bar', series: list.map((g) => ({ label: g.label, value: g.count })) },
+    columns, rows, truncated, ...groupRows(columns, rows, left.params.group_by),
     // ISO-DEEP-E-PROB-04: warn instead of silently multiplying rows on duplicated right keys.
     ...(duplicatedKeys > 0 ? { warnings: [`join_row_multiplication:${duplicatedKeys}`] } : {}),
   };

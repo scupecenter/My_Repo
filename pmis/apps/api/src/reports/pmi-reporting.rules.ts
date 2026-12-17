@@ -36,7 +36,7 @@ export interface PmiReportingSettings {
   declaration_min_rate_pct: number;
   supplier_min_coverage_pct: number;
 }
-export const PMI_REPORTING_DEFAULTS: PmiReportingSettings = {
+const PMI_REPORTING_DEFAULTS: PmiReportingSettings = {
   enabled: false,
   templates_enabled: [],
   checkpoint_cadence: 'stage_gate',
@@ -85,7 +85,7 @@ export function pmiReportingSettings(raw: unknown): PmiReportingSettings {
   };
 }
 
-export interface OfficialTemplateSection {
+interface OfficialTemplateSection {
   key: string;
   /** Existing ready-report key this section reads live; null = narrative slot. */
   report_key: string | null;
@@ -238,7 +238,7 @@ export interface SourcedMetric {
 /** Initiation reflection carried from the governance owners, never invented:
  *  the upcoming gate, committee decisions with their quorum, and the benefit
  *  planned/actual pair the deviation is computed from (with its source). */
-export interface InitiationReflectionInput {
+interface InitiationReflectionInput {
   next_gate_ref?: string;
   next_gate_due?: string;
   gate_readiness_pct?: number;
@@ -251,18 +251,18 @@ export interface InitiationReflectionInput {
   benefit_source_ref?: string;
   next_checkpoint?: string;
 }
-export interface AcceptanceInput {
+interface AcceptanceInput {
   criteria_total?: number;
   criteria_met?: number;
   signoff_ref?: string;
   outstanding_defects?: number;
 }
-export interface HandoverInput {
+interface HandoverInput {
   receiver?: string;
   asset_refs?: string[];
   follow_on?: string;
 }
-export interface BenefitLine {
+interface BenefitLine {
   code: string;
   planned: number;
   actual: number;
@@ -470,7 +470,7 @@ export function sustainabilityFromBusinessCase(
     },
   };
 }
-export interface ReportGovernanceInput {
+interface ReportGovernanceInput {
   board_executive_id?: string | null;
   senior_user_id?: string | null;
   senior_supplier_id?: string | null;

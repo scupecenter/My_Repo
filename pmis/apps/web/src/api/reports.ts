@@ -82,15 +82,13 @@ export function useRemoveReportDesign() {
 }
 
 /** Advanced (11710): settings, comparison, custom packs, performance analytics. */
-export interface AdvancedSettings {
-  calculated_enabled: boolean; max_calculated_fields: number; compare_enabled: boolean; compare_max_rows: number;
-  packs_enabled: boolean; max_packs_per_owner: number; max_pack_sections: number; layout_consistency_enabled: boolean;
-  performance_enabled: boolean; performance_retention_days: number; slow_run_ms: number; unused_days: number;
-  cache_enabled: boolean; cache_ttl_seconds: number; cache_max_rows: number; query_budget_ms: number;
-  quality_enabled: boolean; quality_null_ratio_pct: number; quality_anomaly_pct: number; quality_stale_minutes: number;
-  consistency_block_publish: boolean;
-  version: number; can_edit: boolean;
-}
+type AdvancedBoolKey = 'calculated_enabled' | 'compare_enabled' | 'packs_enabled' | 'layout_consistency_enabled'
+  | 'performance_enabled' | 'cache_enabled' | 'quality_enabled' | 'consistency_block_publish';
+type AdvancedNumKey = 'max_calculated_fields' | 'compare_max_rows' | 'max_packs_per_owner' | 'max_pack_sections'
+  | 'performance_retention_days' | 'slow_run_ms' | 'unused_days' | 'cache_ttl_seconds' | 'cache_max_rows'
+  | 'query_budget_ms' | 'quality_null_ratio_pct' | 'quality_anomaly_pct' | 'quality_stale_minutes';
+export type AdvancedSettings = Record<AdvancedBoolKey, boolean> & Record<AdvancedNumKey, number>
+  & { version: number; can_edit: boolean };
 export const useAdvancedSettings = () => useQuery({ queryKey: ['report-advanced-settings'], retry: false, queryFn: () => api.get<AdvancedSettings>('/reports/advanced/settings') });
 export function useSaveAdvancedSettings() {
   const qc = useQueryClient();
@@ -241,18 +239,15 @@ interface PmiTemplate {
   requires: string[]; enabled: boolean;
   sections: { key: string; report_key: string | null; title_en: string; title_ar: string; required: boolean }[];
 }
-interface PmiReportingSettings {
-  enabled: boolean; templates_enabled: string[];
-  checkpoint_cadence: 'weekly' | 'monthly' | 'stage_gate';
-  exception_requires_decision: boolean; sustainability_requires_factor_ref: boolean;
-  dedupe_window_hours: number; notify_channels: string[];
-  ask_context_enabled: boolean; mobile_enabled: boolean;
-  initiation_requires_quorum: boolean; benefit_deviation_threshold_pct: number;
-  acceptance_requires_signoff: boolean;
-  sustainability_requires_business_case: boolean;
-  declaration_min_rate_pct: number; supplier_min_coverage_pct: number;
-  version: number; can_edit: boolean; templates: PmiTemplate[];
-}
+type PmiBoolKey = 'enabled' | 'exception_requires_decision' | 'sustainability_requires_factor_ref'
+  | 'ask_context_enabled' | 'mobile_enabled' | 'initiation_requires_quorum' | 'acceptance_requires_signoff'
+  | 'sustainability_requires_business_case' | 'can_edit';
+type PmiNumKey = 'dedupe_window_hours' | 'benefit_deviation_threshold_pct' | 'declaration_min_rate_pct'
+  | 'supplier_min_coverage_pct' | 'version';
+type PmiReportingSettings = Record<PmiBoolKey, boolean> & Record<PmiNumKey, number> & {
+  templates_enabled: string[]; notify_channels: string[];
+  checkpoint_cadence: 'weekly' | 'monthly' | 'stage_gate'; templates: PmiTemplate[];
+};
 export const usePmiReportingSettings = () => useQuery({ queryKey: ['report-pmi-settings'], retry: false, queryFn: () => api.get<PmiReportingSettings>('/reports/pmi/settings') });
 export function useSavePmiReportingSettings() {
   const qc = useQueryClient();
@@ -261,15 +256,17 @@ export function useSavePmiReportingSettings() {
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['report-pmi-settings'] }),
   });
 }
+type SourcedMetric = { code: string; value: number; unit: string; source_ref: string }
+  & Partial<Record<'baseline' | 'target', number>>
+  & Partial<Record<'factor_ref' | 'category' | 'lifecycle_stage' | 'impact_direction'
+      | 'measurement_method' | 'period' | 'decision', string>>
+  & Partial<Record<'deviation_vs_baseline_pct' | 'deviation_vs_target_pct', number | null>>;
 interface OfficialReportResult {
   template_key: string; complete: boolean; duplicate: boolean; dedupe_key: string;
   missing_required: string[]; problems: string[];
   sections: { key: string; title_en: string; title_ar: string; required: boolean; present: boolean; narrative?: string }[];
   lineage: { report_key: string; as_of: string; definition_version: number }[];
-  metrics?: { code: string; value: number; unit: string; source_ref: string; factor_ref?: string;
-    baseline?: number; target?: number; category?: string; lifecycle_stage?: string;
-    impact_direction?: string; measurement_method?: string; period?: string; decision?: string;
-    deviation_vs_baseline_pct?: number | null; deviation_vs_target_pct?: number | null }[];
+  metrics?: SourcedMetric[];
   initiation?: { next_gate_ref: string | null; next_gate_due: string | null; gate_readiness_pct: number | null;
     committee_decision_refs: string[]; quorum_required: number | null; quorum_present: number | null;
     quorum_met: boolean | null; benefit_deviation_pct: number | null; benefit_deviation_flagged: boolean;

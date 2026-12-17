@@ -10,13 +10,13 @@ import { DbDoorService } from '../platform/db-door';
 import { CompanyScoreService } from '../contractors/company-score.service';
 import { RegistersService } from '../registers/registers.service';
 import { REPORT_GROUPS, REPORTS, reportByKey, sourceKindOf, type ReportBy, type ReportDef } from './report-catalogue';
-import { joinRuns, joinSchema, type ReportRun } from './report-join';
+import { groupRows, joinRuns, joinSchema, type ReportRun } from './report-join';
 import { assembleBoardPack, boardPackSections, boardPackSettings, type BoardPackSettings } from './board-pack.rules';
 import { assembleOfficialReport, officialTemplate, pmiReportingSettings, OFFICIAL_TEMPLATES, type BusinessCaseEthicsSource, type LiveSectionRun, type PmiReportingSettings } from './pmi-reporting.rules';
 import { ADVANCED_DEFAULTS, applyCalculatedFields, applyLayout, cacheKey, calculatedFieldProblem, calculatedFieldsSchema, reportLayoutSchema, runQuality, type AdvancedSettings, type RunQuality } from './report-advanced.rules';
 
 /** One report run reads at most this many rows (the row limit of Settings > Reports caps it lower in step 5). */
-export const MAX_ROWS = 5000;
+const MAX_ROWS = 5000;
 const PAGE = 200;
 
 const catalogueBody = z.object({
@@ -553,25 +553,10 @@ export class ReportsService {
       cursor = page.page.next_cursor;
       if (!cursor || truncated) break;
     }
-    const numeric = columns.filter((c) => c.kind === 'number').map((c) => c.code);
-    const groups = new Map<string, { key: string; label: string; count: number; sums: Record<string, number> }>();
-    const totals = { count: rows.length, sums: Object.fromEntries(numeric.map((c) => [c, 0])) as Record<string, number> };
-    for (const r of rows) {
-      const gk = String(r[by] ?? '');
-      const g = groups.get(gk) ?? { key: gk, label: gk || '-', count: 0, sums: Object.fromEntries(numeric.map((c) => [c, 0])) as Record<string, number> };
-      g.count++;
-      for (const c of numeric) {
-        const v = Number(r[c]);
-        if (Number.isFinite(v) && r[c] !== null && r[c] !== '') { g.sums[c] = (g.sums[c] ?? 0) + v; totals.sums[c] = (totals.sums[c] ?? 0) + v; }
-      }
-      groups.set(gk, g);
-    }
-    const list = [...groups.values()].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
     return {
       key: def.key, title_en: def.title_en, title_ar: def.title_ar, as_of: new Date().toISOString(), freshness: 'live',
       params: { region_id: p.region_id ?? null, from: p.from ?? null, to: p.to ?? null, company_id: p.company_id ?? null, group_by: by },
-      columns, rows, truncated, groups: list, totals,
-      chart: { type: 'bar', series: list.map((g) => ({ label: g.label, value: g.count })) },
+      columns, rows, truncated, ...groupRows(columns, rows, by),
       layout: undefined as never, consistency: undefined as never,
     };
   }
@@ -586,25 +571,10 @@ export class ReportsService {
   }
 
   private finish(def: ReportDef, p: z.infer<typeof runBody>, by: ReportBy, columns: Col[], rows: Item[], truncated: boolean): ReportRun {
-    const numeric = columns.filter((c) => c.kind === 'number').map((c) => c.code);
-    const groups = new Map<string, { key: string; label: string; count: number; sums: Record<string, number> }>();
-    const totals = { count: rows.length, sums: Object.fromEntries(numeric.map((c) => [c, 0])) as Record<string, number> };
-    for (const r of rows) {
-      const gk = String(r[by] ?? '');
-      const g = groups.get(gk) ?? { key: gk, label: gk || '-', count: 0, sums: Object.fromEntries(numeric.map((c) => [c, 0])) as Record<string, number> };
-      g.count++;
-      for (const c of numeric) {
-        const v = Number(r[c]);
-        if (Number.isFinite(v) && r[c] !== null && r[c] !== '') { g.sums[c] = (g.sums[c] ?? 0) + v; totals.sums[c] = (totals.sums[c] ?? 0) + v; }
-      }
-      groups.set(gk, g);
-    }
-    const list = [...groups.values()].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
     return {
       key: def.key, title_en: def.title_en, title_ar: def.title_ar, as_of: new Date().toISOString(), freshness: 'live',
       params: { region_id: p.region_id ?? null, from: p.from ?? null, to: p.to ?? null, company_id: p.company_id ?? null, group_by: by },
-      columns, rows, truncated, groups: list, totals,
-      chart: { type: 'bar', series: list.map((g) => ({ label: g.label, value: g.count })) },
+      columns, rows, truncated, ...groupRows(columns, rows, by),
       layout: undefined as never, consistency: undefined as never,
     };
   }

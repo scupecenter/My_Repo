@@ -16,10 +16,10 @@ import { z } from 'zod';
  * caller's own grants.
  */
 
-export const CALC_OPS = ['add', 'sub', 'mul', 'div', 'pct', 'avg', 'min', 'max', 'coalesce'] as const;
-export type CalcOp = (typeof CALC_OPS)[number];
+const CALC_OPS = ['add', 'sub', 'mul', 'div', 'pct', 'avg', 'min', 'max', 'coalesce'] as const;
+type CalcOp = (typeof CALC_OPS)[number];
 
-export type CalcOperand =
+type CalcOperand =
   | { kind: 'column'; code: string }
   | { kind: 'const'; value: number }
   | { kind: 'expr'; op: CalcOp; left: CalcOperand; right: CalcOperand };
@@ -32,7 +32,7 @@ const operandSchema: z.ZodType<CalcOperand> = z.lazy(() =>
   ]),
 );
 
-export const calculatedFieldSchema = z.object({
+const calculatedFieldSchema = z.object({
   code: z.string().regex(/^calc_[a-z][a-z0-9_]{0,59}$/),
   label_en: z.string().trim().min(1).max(80),
   label_ar: z.string().trim().min(1).max(80),
@@ -223,7 +223,7 @@ export function applyCalculatedFields<T extends RunLike>(run: T, fields: Calcula
 }
 
 /** The visible columns of a layout, in layout order; unknown codes are dropped, new columns append. */
-export function layoutColumns(columns: Col[], layout?: ReportLayout): Col[] {
+function layoutColumns(columns: Col[], layout?: ReportLayout): Col[] {
   if (!layout?.columns?.length) return columns;
   const byCode = new Map(columns.map((c) => [c.code, c]));
   const out: Col[] = [];
@@ -333,7 +333,7 @@ export function diffRuns(before: RunLike, after: RunLike, keyColumn = 'site_code
   };
 }
 
-export const packSectionSchema = z.object({
+const packSectionSchema = z.object({
   key: z.string().regex(/^[a-z][a-z0-9_]{0,59}$/),
   title_en: z.string().trim().min(1).max(120),
   title_ar: z.string().trim().min(1).max(120),

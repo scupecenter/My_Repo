@@ -66,5 +66,3 @@ export const reportByKey = (key: string): ReportDef | undefined => REPORTS.find(
  */
 export type ReportSourceKind = 'register' | 'company_score' | 'sites' | 'pmo_metrics' | 'board_pack';
 export const sourceKindOf = (r: ReportDef): ReportSourceKind => r.source ?? 'register';
-export const REPORT_SOURCE_INDEX: readonly { key: string; definition_kind: 'ready'; source_kind: ReportSourceKind; group: ReportGroup }[] =
-  REPORTS.map((r) => ({ key: r.key, definition_kind: 'ready' as const, source_kind: sourceKindOf(r), group: r.group }));

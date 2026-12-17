@@ -8,14 +8,13 @@ import { calculatedFieldsSchema, reportLayoutSchema } from './report-advanced.ru
  * every number in it carries a citation. A number without a citation is
  * blocked, never displayed. No model computes a figure here.
  */
-export const REPORT_PERMISSIONS = ['read','draft','edit_definition','publish','propose_data','approve_data'] as const;
+const REPORT_PERMISSIONS = ['read','draft','edit_definition','publish','propose_data','approve_data'] as const;
 export type ReportPermission = (typeof REPORT_PERMISSIONS)[number];
 export const REPORT_PERMISSION_ACTIONS: Record<ReportPermission, string> = {
   read: 'view', draft: 'draft', edit_definition: 'edit_definition',
   publish: 'publish', propose_data: 'propose_data', approve_data: 'approve_data',
 };
-export const APPROVAL_KINDS = ['report_publish','data_change'] as const;
-export function canReport(grants: readonly string[], need: ReportPermission): boolean {
+function canReport(grants: readonly string[], need: ReportPermission): boolean {
   return grants.includes(REPORT_PERMISSION_ACTIONS[need]);
 }
 export function permissionMatrix(): { held: ReportPermission; allowed: ReportPermission[] }[] {
@@ -46,9 +45,9 @@ export const customDefinitionSchema = z.object({
   parameters: z.record(z.string().max(60), z.union([z.string().max(200), z.number(), z.boolean()])).default({}),
 }).strict();
 export type CustomDefinition = z.infer<typeof customDefinitionSchema>;
-export type AskPosition = 'auto' | 'header' | 'navigation';
-export type AskSize = 'compact' | 'standard' | 'large';
-export type AskMobilePosition = 'bottom' | 'navigation' | 'hidden';
+type AskPosition = 'auto' | 'header' | 'navigation';
+type AskSize = 'compact' | 'standard' | 'large';
+type AskMobilePosition = 'bottom' | 'navigation' | 'hidden';
 export interface CustomSettings {
   custom_enabled: boolean; ask_visible: boolean; ask_contextual: boolean;
   /** Ask presence settings: where the fixed entry sits on a wide screen, its
@@ -122,7 +121,7 @@ function matchFilter(row: Record<string, unknown>, f: CustomDefinition['filters'
     default: return true;
   }
 }
-export function aggregateValue(rows: Record<string, unknown>[], column: string,
+function aggregateValue(rows: Record<string, unknown>[], column: string,
   fn: CustomDefinition['aggregations'][number]['fn']): number {
   if (fn === 'count') return rows.length;
   const vals = rows.map((r) => Number(r[column])).filter((v) => Number.isFinite(v));
@@ -132,7 +131,7 @@ export function aggregateValue(rows: Record<string, unknown>[], column: string,
   if (fn === 'min') return Math.min(...vals);
   return Math.max(...vals);
 }
-export const aggregateKey = (a: CustomDefinition['aggregations'][number]) => `${a.fn}_${a.column}`;
+const aggregateKey = (a: CustomDefinition['aggregations'][number]) => `${a.fn}_${a.column}`;
 /** Template parameters narrow a saved definition at use time; unknown keys are ignored, never widened. */
 export function applyParameters(def: CustomDefinition,
   params: Record<string, string | number | boolean> = {}): CustomDefinition {
@@ -241,7 +240,7 @@ export function citationsForRun(run: RunLike2, def: CustomDefinition, plan: Quer
   return out;
 }
 const NUMBER_RE = /-?\d[\d,]*(?:\.\d+)?/g;
-export function uncitedNumbers(text: string, citations: Citation[]): string[] {
+function uncitedNumbers(text: string, citations: Citation[]): string[] {
   const ids = new Set(citations.map((c) => c.id)); const bad: string[] = [];
   for (const m of text.matchAll(NUMBER_RE)) {
     if (text[m.index - 1] === 'c' && text[m.index - 2] === '[') continue;
@@ -380,7 +379,6 @@ export function nextCronRun(cron: string, timezone = 'Africa/Tripoli', from = ne
   }
   return null;
 }
-export type AskFormFactor = 'wide' | 'mobile' | 'connect' | 'field';
 export interface AskVisibility {
   visible: boolean; reason: string; placement: string; panel: string;
   entry: string; contextual: boolean; size: AskSize; shortcut: string;
@@ -436,7 +434,6 @@ export function dataChangeNeedsMakerChecker(input: DataChangeInput, cfg: CustomS
   return (cfg.sensitive_fields.includes(input.field) || (input.bulk_count ?? 1) > cfg.bulk_threshold) && proposerId === approverId;
 }
 
-export type DataChangeStatus = 'proposed' | 'approved' | 'rejected' | 'executed' | 'rolled_back';
 export type DataChangeDecision = 'approve_execute' | 'reject' | 'rollback';
 /**
  * The one state machine of a data-change proposal: only a proposed change
@@ -485,8 +482,8 @@ export function plcRetentionDecision(a: { kind: 'template' | 'version' | 'decisi
 }
 
 /** PLC-134: separate permission per action and scope, checked server-side. */
-export const PLC_SCOPES = ['system', 'organisation', 'portfolio', 'project_type', 'project', 'stage', 'package', 'record'] as const;
-export function plcPermission(action: string, scope: (typeof PLC_SCOPES)[number]): string { return `plc.${scope}.${action}`; }
+const PLC_SCOPES = ['system', 'organisation', 'portfolio', 'project_type', 'project', 'stage', 'package', 'record'] as const;
+function plcPermission(action: string, scope: (typeof PLC_SCOPES)[number]): string { return `plc.${scope}.${action}`; }
 /** PLC-135: project membership never grants gate approval; an external user
  *  sees only what was published to them; share links are temporary/revocable. */
 export function plcGateApprovalAllowed(p: { member: boolean; permissions: string[] }): boolean {
@@ -499,7 +496,7 @@ export function plcShareLinkUsable(l: { expires_at: string; revoked?: boolean; s
 /** PLC-136/137: mobile is a full surface online; offline holds drafts and
  *  evidence only — never approval — encrypted per user/device with expiry;
  *  location only with permission; reconnect re-validates version/permission. */
-export const PLC_OFFLINE_ALLOWED = ['draft', 'evidence'] as const;
+const PLC_OFFLINE_ALLOWED = ['draft', 'evidence'] as const;
 export function plcOfflineProblems(e: { kind: string; encrypted: boolean; user_id: string; device_id: string; expires_at: string; fingerprint: string; location?: unknown; location_permission?: boolean }, now: Date): string[] {
   const out: string[] = [];
   if (!(PLC_OFFLINE_ALLOWED as readonly string[]).includes(e.kind)) out.push('offline_kind_forbidden');
@@ -524,7 +521,6 @@ export function plcSyncPlan(items: { id: string; idempotency_key: string; state:
 
 /** PLC-139: stage/gate/milestone/progress/deviation/condition/exception/gap
  *  indicators; a portfolio report never mixes PLC versions in one row set. */
-export const PLC_INDICATORS = ['stage', 'gate', 'milestone', 'progress', 'deviation', 'open_conditions', 'exceptions', 'gaps'] as const;
 export function plcReportVersionProblems(rows: { plc_version_id: string }[]): string[] {
   return new Set(rows.map((r) => r.plc_version_id)).size > 1 ? ['plc_versions_mixed'] : [];
 }

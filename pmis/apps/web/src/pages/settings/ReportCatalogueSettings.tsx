@@ -140,19 +140,14 @@ function Num({ testid, label, value, min, max, disabled, onChange }: { testid: s
   );
 }
 
-/** Board pack (11619): off by default; section cap and the two required-section switches. */
-function BoardPackSettingsSection() {
-  const { t } = useTranslation();
-  const toast = useToast();
-  const q = useBoardPackSettings();
-  const save = useSaveBoardPackSettings();
-  const [form, setForm] = useState<BoardPackForm | null>(null);
-  const [open, setOpen] = useState(false);
-  const cur = q.data;
-  const value: BoardPackForm | null = form ?? (cur ? { enabled: cur.enabled, max_sections: cur.max_sections, require_decisions_section: cur.require_decisions_section, require_exceptions_section: cur.require_exceptions_section } : null);
-  const dirty = !!cur && !!value && JSON.stringify(value) !== JSON.stringify({ enabled: cur.enabled, max_sections: cur.max_sections, require_decisions_section: cur.require_decisions_section, require_exceptions_section: cur.require_exceptions_section });
+
+/** One settings section's unsaved guard + save dialog, shared by the board-pack
+ *  and customized-reports sections: every save carries a reason and is audited. */
+function useSectionGuard<F>(label: string, dirty: boolean,
+  save: { mutateAsync: (v: { version: number; reason: string; settings: F }) => Promise<unknown> },
+  cur: { version: number; can_edit: boolean } | undefined, value: F | null, setForm: (f: F | null) => void) {
   useUnsavedGuard({
-    scope: 'settings', needsReason: true, label: t('reportCatalogueSet.board_title'), dirty,
+    scope: 'settings', needsReason: true, label, dirty,
     onSave: async (reason) => {
       if (!cur || !value || !cur.can_edit) return false;
       await save.mutateAsync({ version: cur.version, reason, settings: value });
@@ -160,6 +155,37 @@ function BoardPackSettingsSection() {
       return true;
     },
   });
+}
+function SectionSave<F>({ prefix, title, dirty, valid, cur, value, open, setOpen, setForm, save }: {
+  prefix: string; title: string; dirty: boolean; valid: boolean;
+  cur: { version: number; can_edit: boolean }; value: F; open: boolean;
+  setOpen: (o: boolean) => void; setForm: (f: F | null) => void;
+  save: { isPending: boolean; isError: boolean; error: ApiError | null;
+    mutate: (v: { version: number; reason: string; settings: F }, o: { onSuccess: () => void }) => void };
+}) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  return (<>
+    <button type="button" className="btn btn-accent" data-testid={`${prefix}-save`} disabled={!dirty || !valid || !cur.can_edit} onClick={() => setOpen(true)}>{t('common.save')}</button>
+    {open && (
+      <FormDialog open onClose={() => setOpen(false)} testid={`${prefix}-dialog`} title={title} busy={save.isPending}
+        error={save.isError ? errText(save.error, t) : null}
+        onSubmit={(reason) => save.mutate({ version: cur.version, reason, settings: value }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setForm(null); } })} />
+    )}
+  </>);
+}
+
+/** Board pack (11619): off by default; section cap and the two required-section switches. */
+function BoardPackSettingsSection() {
+  const { t } = useTranslation();
+  const q = useBoardPackSettings();
+  const save = useSaveBoardPackSettings();
+  const [form, setForm] = useState<BoardPackForm | null>(null);
+  const [open, setOpen] = useState(false);
+  const cur = q.data;
+  const value: BoardPackForm | null = form ?? (cur ? { enabled: cur.enabled, max_sections: cur.max_sections, require_decisions_section: cur.require_decisions_section, require_exceptions_section: cur.require_exceptions_section } : null);
+  const dirty = !!cur && !!value && JSON.stringify(value) !== JSON.stringify({ enabled: cur.enabled, max_sections: cur.max_sections, require_decisions_section: cur.require_decisions_section, require_exceptions_section: cur.require_exceptions_section });
+  useSectionGuard(t('reportCatalogueSet.board_title'), dirty, save, cur, value, setForm);
   if (!cur || !value) return <QueryFallback queries={[q]} testid="report-board-pack-loading" />;
   const valid = Number.isInteger(value.max_sections) && value.max_sections >= 1 && value.max_sections <= 50;
   const set = (patch: Partial<BoardPackForm>) => setForm({ ...value, ...patch });
@@ -176,12 +202,7 @@ function BoardPackSettingsSection() {
         <Check testid="report-board-pack-require-decisions" label={t('reportCatalogueSet.board_require_decisions')} checked={value.require_decisions_section} disabled={!cur.can_edit} onChange={(v) => set({ require_decisions_section: v })} />
         <Check testid="report-board-pack-require-exceptions" label={t('reportCatalogueSet.board_require_exceptions')} checked={value.require_exceptions_section} disabled={!cur.can_edit} onChange={(v) => set({ require_exceptions_section: v })} />
       </div>
-      <button type="button" className="btn btn-accent" data-testid="report-board-pack-save" disabled={!dirty || !valid || !cur.can_edit} onClick={() => setOpen(true)}>{t('common.save')}</button>
-      {open && (
-        <FormDialog open onClose={() => setOpen(false)} testid="report-board-pack-dialog" title={t('reportCatalogueSet.board_title')} busy={save.isPending}
-          error={save.isError ? errText(save.error, t) : null}
-          onSubmit={(reason) => save.mutate({ version: cur.version, reason, settings: value }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setForm(null); } })} />
-      )}
+      <SectionSave prefix="report-board-pack" title={t('reportCatalogueSet.board_title')} dirty={dirty} valid={valid} cur={cur} value={value} open={open} setOpen={setOpen} setForm={setForm} save={save} />
     </div>
   );
 }
@@ -201,7 +222,6 @@ const CUSTOM_NUM: [keyof CustomForm, number, number][] = [
  *  excluded surfaces and sensitive fields. Citation stays always required, shown locked. */
 function ReportCustomSettingsSection() {
   const { t } = useTranslation();
-  const toast = useToast();
   const q = useReportCustomSettings();
   const save = useSaveReportCustomSettings();
   const [form, setForm] = useState<CustomForm | null>(null);
@@ -210,15 +230,7 @@ function ReportCustomSettingsSection() {
   const base: CustomForm | null = cur ? (({ version: _v, can_edit: _c, ...rest }) => rest)(cur) : null;
   const value = form ?? base;
   const dirty = !!base && !!value && JSON.stringify(value) !== JSON.stringify(base);
-  useUnsavedGuard({
-    scope: 'settings', needsReason: true, label: t('reportCatalogueSet.custom_title'), dirty,
-    onSave: async (reason) => {
-      if (!cur || !value || !cur.can_edit) return false;
-      await save.mutateAsync({ version: cur.version, reason, settings: value });
-      setForm(null);
-      return true;
-    },
-  });
+  useSectionGuard(t('reportCatalogueSet.custom_title'), dirty, save, cur, value, setForm);
   if (!cur || !value) return <QueryFallback queries={[q]} testid="report-custom-loading" />;
   const valid = CUSTOM_NUM.every(([k, lo, hi]) => Number.isInteger(value[k] as number) && (value[k] as number) >= lo && (value[k] as number) <= hi)
     && value.ask_shortcut.trim().length >= 1 && value.ask_shortcut.trim().length <= 20
@@ -272,12 +284,7 @@ function ReportCustomSettingsSection() {
             onChange={(v) => set({ [k]: v })} />
         ))}
       </div>
-      <button type="button" className="btn btn-accent" data-testid="report-custom-save" disabled={!dirty || !valid || !cur.can_edit} onClick={() => setOpen(true)}>{t('common.save')}</button>
-      {open && (
-        <FormDialog open onClose={() => setOpen(false)} testid="report-custom-dialog" title={t('reportCatalogueSet.custom_title')} busy={save.isPending}
-          error={save.isError ? errText(save.error, t) : null}
-          onSubmit={(reason) => save.mutate({ version: cur.version, reason, settings: value }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setForm(null); } })} />
-      )}
+      <SectionSave prefix="report-custom" title={t('reportCatalogueSet.custom_title')} dirty={dirty} valid={valid} cur={cur} value={value} open={open} setOpen={setOpen} setForm={setForm} save={save} />
     </div>
   );
 }
