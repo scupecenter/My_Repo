@@ -2,11 +2,11 @@ import { Injectable } from "@nestjs/common";
 import { Prisma } from "../generated/prisma/client";
 import { AccessService } from "../access/access.service";
 import type { AuthContext } from "../auth/auth.types";
-import { mapDbError } from "../common/db-errors";
 import { parseIfMatch } from "../common/etag";
 import { problems } from "../common/problem";
 import { parse } from "../common/zod";
 import { DbService } from "../db/db.service";
+import { DoorService } from '../platform/db-door';
 import { FilterCatalogService } from "../views/filter-catalog.service";
 import { parseFilterTree } from "../views/filter-compiler";
 import { customWidgetsPutSchema, type CustomWidget } from "./custom-widgets.schema";
@@ -18,23 +18,15 @@ import { customWidgetsPutSchema, type CustomWidget } from "./custom-widgets.sche
  * dashboard.custom_widgets (Settings > Dashboard, admin.settings, reason, If-Match); each one is a card of the dashboard catalogue.
  */
 @Injectable()
-export class CustomWidgetsService {
+export class CustomWidgetsService extends DoorService {
   constructor(
-    private readonly db: DbService,
+    db: DbService,
     private readonly access: AccessService,
     private readonly filters: FilterCatalogService,
-  ) {}
-
-  private async one<T>(sql: Prisma.Sql): Promise<T> {
-    try {
-      const rows = await this.db.tx.$queryRaw<{ r: T }[]>(sql);
-      return rows[0]?.r as T;
-    } catch (e) {
-      const p = mapDbError(e);
-      if (p) throw p;
-      throw e;
-    }
+  ) {
+    super(db);
   }
+
 
   private async dto(j: Record<string, unknown>) {
     let updated_by: { id: string; display_name: string; employee_id: string | null } | null = null;
@@ -143,7 +135,6 @@ export class CustomWidgetsService {
         WHERE ${scope} AND ${match} AND s.latitude IS NOT NULL AND s.longitude IS NOT NULL
         GROUP BY s.id, s.site_code, s.latitude, s.longitude ORDER BY count(*) DESC, s.site_code LIMIT 200`);
       points = pr.map((x) => ({ site_id: x.site_id, site_code: x.site_code, latitude: x.latitude, longitude: x.longitude, count: Number(x.n) }));
-    }
     const round1 = (n: number) => Math.round(n * 10) / 10;
     let value: number | null;
     let unit: string;
@@ -154,6 +145,6 @@ export class CustomWidgetsService {
       value = openN > 0 ? round1((100 * Number(rows[0]?.overdue_n ?? 0)) / openN) : null; unit = "pct";
     }
     else { value = rows[0]?.avg_days == null ? null : round1(rows[0].avg_days); unit = "days"; }
-    return { ...head, available: true, reason: null, value, unit, matching, total, by_state, ...(list ? { rows: list } : {}), ...(points ? { points } : {}) };
+    return { ...head, available: true, reason: null, value, unit, matching, total, by_state, ...(list ? { rows: list } : {}), ...(list ? { rows: list } : {}), ...(points ? { points } : {}) };
   }
 }

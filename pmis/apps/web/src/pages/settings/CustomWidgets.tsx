@@ -9,7 +9,7 @@ import { useToast } from "@/components/Toast";
 import { kindOf, WIDGET_KINDS } from "./widgetLibrary";
 
 const MEASURES = ["count", "share", "avg_days", "overdue_share"] as const;
-const CHARTS = ["none", "bar", "donut", "list", "map"] as const;
+const CHARTS = ["none", "bar", "donut", "list", "list", "map"] as const;
 
 /** Settings, Dashboard, custom metric widgets (contract 0.15.594): the list, "Custom metric..." (add) and Remove. Own save, reason and audit row. */
 export function CustomWidgets({ addOpen, onAddClose }: { addOpen: boolean; onAddClose: () => void }) {

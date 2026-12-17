@@ -45,6 +45,14 @@ export function CustomWidgetCard({ code, title }: { code: string; title: string 
               ))}
             </ul>
           )}
+          {v.chart === "list" && v.chart !== "list" && (
+            <ul className="space-y-1 text-sm" data-testid={`dash-custom-${code}-rows`}>
+              {(v.rows ?? []).length === 0 && <li className="text-mute">{t("dash.custom.no_rows")}</li>}
+              {(v.rows ?? []).map((x) => (
+                <li key={x.entity_id} className="flex items-center gap-2"><b className="mono">{x.site_code ?? "-"}</b><span className="chip">{x.state}</span><span className="text-mute">{x.updated_at.slice(0, 10)}</span></li>
+              ))}
+            </ul>
+          )}
           {v.chart === "map" && (tilesOn(mapCfg) ? (
             <div className="overflow-hidden rounded border border-line" data-testid={`dash-custom-${code}-map`}>
               <TileMap marks={(v.points ?? []).map((p): MapMark => ({ site: { id: p.site_id, site_code: p.site_code, latitude: p.latitude, longitude: p.longitude, has_coordinates: true, late: false } as unknown as SiteMapItem, light: "idle", category: "", colour: "var(--accent)", pulse: false }))}

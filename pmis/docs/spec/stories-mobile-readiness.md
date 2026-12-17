@@ -15,6 +15,7 @@ Source: owner-answers-2026-11-04.md, "Mobile app". These stories set API and dat
   **When** it is uploaded
   **Then** these fields are stored as metadata and drawn visibly on the image: site ID, name, address, registered coordinates, device GPS, date and time, engineer, and task.
 - The v1 API accepts and stores these fields on upload.
+- **Built (migration 7221):** the in-app camera sends the form field `stamp` (JSON: site_id, site_name, address, site_lat, site_lon, device_lat, device_lon, captured_at, engineer, task; checked by `media/photo-stamp.ts`, a bad stamp is a 422). It is stored with the photo (`snag_photos.stamp_meta`, new `document_files.stamp_meta`, plus `burned_in`) and drawn on a band at the bottom of JPEG and PNG images (EXIF kept; the capture date is read from the original bytes first). The stored and hashed file is the stamped one. Snag photos and document photo slots. If the image cannot be drawn on (other format, too large after drawing) the metadata is stored with `burned_in: false`. Field screen: the camera builds the stamp; the field outbox keeps it until sent.
 
 ## MB-03 Geofence flag
 - **Given** a photo whose device GPS is more than 300 m from the site's registered coordinates (the distance is configurable)
