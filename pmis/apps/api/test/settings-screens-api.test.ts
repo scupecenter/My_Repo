@@ -228,6 +228,26 @@ describe('expiry radar setting', () => {
     expect(back.status).toBe(200);
   });
 
+  it('accepts a lead time of 0 (the day itself) and still refuses a negative or a value over 365 (9140)', async () => {
+    const cur = await admin.api.call('get', '/settings/expiry-radar');
+    const body = (lead_days: number[], reason: string) => ({ enabled: true, reason, registers: [{ register_key: 'permits_hse', field: 'valid_to', lead_days }] });
+    for (const bad of [[-1], [7, 366], [1.5]]) {
+      const r = await put(admin, body(bad, 'Out of range'), etag(cur));
+      expect(r.status, JSON.stringify(bad)).toBe(422);
+      expect(codes(r)).toEqual(expect.arrayContaining(['/registers/0/lead_days:out_of_range']));
+    }
+    const ok = await put(admin, body([7, 3, 0], 'Warn on the day itself'), etag(cur));
+    expect(ok.status, JSON.stringify(ok.body)).toBe(200);
+    expect(ok.body.registers[0]).toMatchObject({ register_key: 'permits_hse', lead_days: [0, 3, 7] });
+    expect((await q<{ v: any }>(db, `SELECT value AS v FROM settings WHERE key = 'expiry.radar'`))[0]!.v.registers.permits_hse.lead_days).toEqual([0, 3, 7]);
+    // the screen read returns the saved list in order
+    expect(JSON.stringify((await admin.api.call('get', '/settings/expiry-radar')).body)).toContain('"lead_days":[0,3,7]');
+    // put the seed back so the suite leaves the radar as it found it
+    const again = await admin.api.call('get', '/settings/expiry-radar');
+    const back = await put(admin, { enabled: true, reason: 'Back to the seed', registers: cur.body.registers.map((r: { register_key: string; field: string; lead_days: number[]; enabled: boolean; recipients: string; repeat_days: number; overdue_days: number }) => ({ register_key: r.register_key, field: r.field, lead_days: r.lead_days, enabled: r.enabled, recipients: r.recipients, repeat_days: r.repeat_days, overdue_days: r.overdue_days })) }, etag(again));
+    expect(back.status).toBe(200);
+  });
+
   it('keeps the per-source options (1450): the new sources are off, options are validated and survive a save', async () => {
     const cur = await admin.api.call('get', '/settings/expiry-radar');
     const seeded = cur.body.registers.find((r: { register_key: string }) => r.register_key === 'contractors');

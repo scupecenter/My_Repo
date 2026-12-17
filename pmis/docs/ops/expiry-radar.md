@@ -5,7 +5,7 @@ The daily job `expiry_radar_notify()` writes an in-app notice to the Matrix hold
 ## Settings screen (contract 0.15.640)
 Settings > Alerts > Expiry radar (System Admin or a delegate of `admin.settings` for all regions). It edits the setting `expiry.radar`:
 - the switch (off: no notice is written);
-- for each watched register: the date field (any active date field of an active, enabled register) and 1 to 6 lead times, 1 to 365 days;
+- for each watched register: the date field (any active date field of an active, enabled register) and 1 to 6 lead times, 0 to 365 days (0 warns on the day itself);
 - saved with a reason, If-Match and an audit row `expiry_radar_update` (before and after). `GET` and `PUT /settings/expiry-radar`.
 
 ## What stays where
