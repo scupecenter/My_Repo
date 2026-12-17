@@ -1,12 +1,15 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
-import ExcelJS from 'exceljs';
+import { ExcelGatewayError, loadExcelWorkbook, type ExcelCell, type ExcelWorkbook } from '../excel/excel-gateway';
 import type { SyslogService } from '../auth/syslog.service';
 import { problems, ProblemException } from '../common/problem';
-import type { DbService } from '../db/db.service';
+import type { Tx } from '../db/tx';
 import { DATA_SHEET, TPL_SHEET } from '../common/template-sheets';
 import { importMaxRows, type UploadedFile } from './upload.interceptor';
-import { guardXlsx } from './xlsx-guard';
+import { verifyTemplateIdentity } from './excel-identity';
+import { excelAuditContext, excelSecuritySettings } from './excel-security';
+import { ExcelWorkerError, extractWorkbookInWorker, type ExtractedWorkbook, type WorkbookExtractOptions } from './excel-worker';
+import { gateExcelUploadOrReject, type ExcelGateVerdict } from './excel-upload-gate';
 
 /**
  * U-08: one runner for the importers that take one of the approved templates. Each importer is an ImportProfile (what is different about it); the runner
@@ -58,54 +61,65 @@ export interface ImportProfile<Row, Out, Ctx = undefined> {
   undo?: (out: Out, ctx: Ctx) => Promise<void>;
 }
 
-export interface ImportRunDeps { db: Pick<DbService, 'tx'>; syslog: Pick<SyslogService, 'write'> }
+export interface ImportRunDeps { db: { tx: Tx }; syslog: Pick<SyslogService, 'write'> }
 export interface ImportRunInput<Ctx> { file: UploadedFile | undefined; userId: string; requestId: string | undefined; ctx: Ctx }
 export interface ImportRunResult<Out> { out: Out; templateId: string; version: number; fileName: string; counts: { rows: number; create: number; update: number; unchanged: number } }
 
-const cellText = (cell: ExcelJS.Cell, dates: boolean): string => {
-  if (dates) {
-    const v = cell.value;
-    if (v instanceof Date) return v.toISOString().slice(0, 10);
+export const cellText = (cell: ExcelCell, dates: boolean): string => {
+  const v = cell.value;
+  // A formula or error cell reads as empty: its cached value is never used (EXCEL-ROOT-03), so a
+  // profile row carrying one is refused by its own validation, never applied from the cache.
+  if (v !== null && typeof v === 'object' && !(v instanceof Date) && ('formula' in v || 'sharedFormula' in v || 'error' in v)) {
+    return '';
   }
+  if (dates && v instanceof Date) return v.toISOString().slice(0, 10);
   return (cell.text ?? '').toString().trim();
 };
 
 /**
- * The first two steps every upload shares: the xlsx guard, then the workbook load. `repack` is the optional second chance for a file written with
- * spreadsheet-prefixed XML (the structure upload uses it); the other importers refuse such a file as `not_xlsx`.
+ * The shared opening every upload goes through: the virus-scan/rate gate, then the one and only
+ * parse inside the isolated reader process (item 6) — package guard, prefixed-SpreadsheetML
+ * rewrite and full extraction there, under the settings resource limits. The workbook model is
+ * built from that extraction; the API process never re-parses the uploaded bytes, and there is no
+ * setting that moves the parse back into this process.
  */
+async function rejectReaderError(
+  e: unknown,
+  reject: (code: string, detail: string, ctx?: Record<string, unknown>) => Promise<never>,
+  opts: { guardFallback: string; unreadable?: string; unreadableWith?: (error: ExcelWorkerError) => { detail: string; ctx?: Record<string, unknown> } },
+): Promise<never> {
+  if (e instanceof ExcelGatewayError && e.code === 'file_too_large') {
+    return reject('size_or_rows_exceeded', e.message, { worker_code: 'limits' });
+  }
+  if (e instanceof ExcelWorkerError) {
+    if (e.reason === 'macros_not_allowed') return reject('macros_not_allowed', e.message || opts.guardFallback);
+    if (e.code !== 'parse') return reject('size_or_rows_exceeded', e.message, { worker_code: e.code });
+    if (opts.unreadableWith) { const w = opts.unreadableWith(e); return reject('not_xlsx', w.detail, w.ctx); }
+    return reject('not_xlsx', opts.unreadable ?? 'The file is not a valid .xlsx workbook.');
+  }
+  throw e;
+}
+
 export async function openWorkbook(
   file: { originalname?: string; buffer: Buffer },
   reject: (code: string, detail: string, ctx?: Record<string, unknown>) => Promise<never>,
   opts: {
-    guardFallback: string; unreadable?: string; repack?: (buffer: Buffer) => Buffer | null;
+    guardFallback: string; unreadable?: string;
+    /** Item 3/7: who is uploading, for the virus-scan + rate-limit gate. Required: no caller may
+     * open an uploaded workbook without the scan running before the isolated reader. */
+    gate: { userId: string; source: string; skipRateLimit?: boolean };
+    onGateVerdict?: (verdict: ExcelGateVerdict) => void;
     /** Words the refusal for an unreadable file (the register batches explain strict OOXML and shared formulas). */
-    unreadableWith?: (buffer: Buffer, error: unknown) => { detail: string; ctx?: Record<string, unknown> };
+    unreadableWith?: (error: ExcelWorkerError) => { detail: string; ctx?: Record<string, unknown> };
   },
-): Promise<ExcelJS.Workbook> {
-  const name = file.originalname ?? '';
-  const guard = guardXlsx(name, file.buffer);
-  if (!guard.ok) return reject(guard.reason ?? 'not_xlsx', guard.detail ?? opts.guardFallback);
-  let wb = new ExcelJS.Workbook();
+): Promise<ExcelWorkbook> {
+  // Item 3/7: rate limit + the existing virus scanner, before the isolated reader parses anything.
+  await gateExcelUploadOrReject(file.buffer, opts.gate, reject, opts.onGateVerdict);
   try {
-    await wb.xlsx.load(file.buffer as unknown as ExcelJS.Buffer);
-  } catch (first) {
-    if (opts.repack) {
-      try {
-        const repacked = opts.repack(file.buffer);
-        if (!repacked || !guardXlsx(name, repacked).ok) throw first;
-        wb = new ExcelJS.Workbook();
-        await wb.xlsx.load(repacked as unknown as ExcelJS.Buffer);
-        return wb;
-      } catch (second) {
-        if (opts.unreadableWith) { const w = opts.unreadableWith(file.buffer, second); return reject('not_xlsx', w.detail, w.ctx); }
-        return reject('not_xlsx', opts.unreadable ?? 'The file is not a valid .xlsx workbook.');
-      }
-    }
-    if (opts.unreadableWith) { const w = opts.unreadableWith(file.buffer, first); return reject('not_xlsx', w.detail, w.ctx); }
-    return reject('not_xlsx', opts.unreadable ?? 'The file is not a valid .xlsx workbook.');
+    return await loadExcelWorkbook('import-runner', file.buffer, { fileName: file.originalname });
+  } catch (e) {
+    return rejectReaderError(e, reject, opts);
   }
-  return wb;
 }
 
 /** Runs one importer over one uploaded file. Throws a 422 `template_rejected` (or a validation problem) on any refusal. */
@@ -120,11 +134,18 @@ export async function runTemplateImport<Row, Out, Ctx = undefined>(deps: ImportR
   if (!file || file.size === 0) throw problems.validation([{ path: '/file', code: 'required', message: profile.messages.fileRequired }]);
   const fileName = (file.originalname ?? '').slice(0, 200);
   const reject = async (code: string, detail: string, ctx: Record<string, unknown> = {}): Promise<never> => {
-    await deps.syslog.write('warn', `${profile.label} rejected: ${code}`, { reason: code, detail, ...(profile.logContext ?? {}), file_name: fileName, ...ctx }, input.userId, input.requestId, profile.source);
+    // Item 8: audit switches and retention from the Excel security settings govern the artefact log row.
+    const audit = excelAuditContext('rejected', { reason: code, detail, ...(profile.logContext ?? {}), file_name: fileName, ...ctx });
+    if (audit) await deps.syslog.write('warn', `${profile.label} rejected: ${code}`, audit, input.userId, input.requestId, profile.source);
     throw new ProblemException(422, 'template_rejected', { detail, extra: { reason: code }, commit: true });
   };
-  const wb = await openWorkbook(file, reject, { guardFallback: profile.messages.guardFallback });
-  const text = (c: ExcelJS.Cell) => cellText(c, profile.dateCells);
+  let gateVerdict: ExcelGateVerdict | undefined;
+  const wb = await openWorkbook(file, reject, {
+    guardFallback: profile.messages.guardFallback,
+    gate: { userId: input.userId, source: profile.source },
+    onGateVerdict: (v) => { gateVerdict = v; },
+  });
+  const text = (c: ExcelCell) => cellText(c, profile.dateCells);
   const tpl = wb.getWorksheet(TPL_SHEET);
   if (!tpl) return reject('tpl_missing', profile.messages.tplMissing);
   const kv = new Map<string, string>();
@@ -132,17 +153,35 @@ export async function runTemplateImport<Row, Out, Ctx = undefined>(deps: ImportR
     const k = text(row.getCell(1));
     if (k) kv.set(k, text(row.getCell(2)));
   });
+  // Item 4: the signed identity is verified before the template id is trusted or any row is read.
+  const identity = verifyTemplateIdentity(kv, wb.worksheets.map((w) => w.name));
+  if (identity.status === 'invalid' || identity.status === 'missing') {
+    return reject('identity_signature_invalid', identity.detail, { identity_status: identity.status, identity_key_id: identity.key_id ?? null });
+  }
   const templateId = (kv.get('template_id') ?? '').slice(0, 60);
   const versionText = (kv.get('version') ?? '').slice(0, 12);
   if (!profile.accepts(templateId) || !/^[0-9]{1,6}$/.test(versionText)) return reject('wrong_template', profile.messages.wrongTemplate(templateId), { template_id: templateId });
-  const cur = await deps.db.tx.$queryRaw<{ current_version: number; columns: TemplateColumn[] }[]>(Prisma.sql`
-    SELECT d.current_version, v.columns FROM template_definitions d
+  const cur = await deps.db.tx.$queryRaw<{ current_version: number; columns: TemplateColumn[]; header_checksum: string; field_set_hash: string }[]>(Prisma.sql`
+    SELECT d.current_version, v.columns, v.header_checksum, v.field_set_hash FROM template_definitions d
     JOIN template_versions v ON v.template_def_id = d.id AND v.is_current
     WHERE d.template_id = ${templateId} AND d.is_active`);
   if (!cur[0]) return reject('template_unknown_or_inactive', profile.messages.unknownOrInactive);
   const version = Number(versionText);
+  let compatibleVersion = false;
   if (version !== cur[0].current_version) {
-    return reject('outdated_version', profile.messages.outdated(version, cur[0].current_version, templateId), { version, current_version: cur[0].current_version });
+    // Item 8: a compatible older version (same header checksum and field set, within the lag the
+    // settings allow) is accepted; anything else is outdated exactly as before.
+    const sec = excelSecuritySettings();
+    if (sec.accept_compatible_versions && version < cur[0].current_version && cur[0].current_version - version <= sec.compatible_version_lag) {
+      const old = await deps.db.tx.$queryRaw<{ header_checksum: string; field_set_hash: string }[]>(Prisma.sql`
+        SELECT v.header_checksum, v.field_set_hash FROM template_definitions d
+        JOIN template_versions v ON v.template_def_id = d.id AND v.version = ${version}
+        WHERE d.template_id = ${templateId} AND d.is_active`);
+      compatibleVersion = !!old[0] && old[0].header_checksum === cur[0].header_checksum && old[0].field_set_hash === cur[0].field_set_hash;
+    }
+    if (!compatibleVersion) {
+      return reject('outdated_version', profile.messages.outdated(version, cur[0].current_version, templateId), { version, current_version: cur[0].current_version });
+    }
   }
   const data = wb.getWorksheet(DATA_SHEET);
   if (!data) return reject('checksum_mismatch', 'The Data sheet is missing.');
@@ -170,7 +209,12 @@ export async function runTemplateImport<Row, Out, Ctx = undefined>(deps: ImportR
   if (profile.diffRow) for (const row of rows) counts[profile.diffRow(row)] += 1;
   const meta = { file_name: fileName, template_version: version, template_id: templateId };
   const out = await profile.apply(rows, meta, input.ctx);
-  await deps.syslog.write('info', profile.successMessage, profile.successContext(out, { template_id: templateId, version }), input.userId, input.requestId, profile.source);
+  const accepted = excelAuditContext('accepted', {
+    ...profile.successContext(out, { template_id: templateId, version }),
+    identity_status: identity.status, scan_status: gateVerdict?.scan_status ?? null,
+    compatible_version: compatibleVersion, current_version: cur[0].current_version,
+  });
+  if (accepted) await deps.syslog.write('info', profile.successMessage, accepted, input.userId, input.requestId, profile.source);
   if (profile.afterApply) await profile.afterApply(out, input.ctx);
   return { out, templateId, version, fileName, counts };
 }
@@ -183,7 +227,7 @@ export async function runTemplateImport<Row, Out, Ctx = undefined>(deps: ImportR
  * a profile's apply still runs through the door that enforced the caller's rights before.
  */
 type ImportSourceKind = 'template' | 'file' | 'staging' | 'inbox' | 'paste';
-type ImportRowAction = 'create' | 'update' | 'skip' | 'unchanged' | 'error';
+export type ImportRowAction = 'create' | 'update' | 'skip' | 'unchanged' | 'error';
 
 export interface ImportProfileDescriptor {
   /** Stable registry key, for example `holidays`. */
@@ -365,18 +409,31 @@ export function inboxToStagedRows(input: InboxImportInput): StagedRow<Record<str
 }
 
 /**
- * The shared guarded-source step for importers with their own reader (the Master import's OOXML reader): the xlsx
- * guard first, then the prefixed-SpreadsheetML rewrite, and the rewrite passes the same guard before it is read.
- * Returns the bytes the reader may parse; the original upload is never changed.
+ * The shared guarded extraction for importers with their own reader shape (the Master import):
+ * the virus-scan gate, then the one and only parse inside the isolated reader process (item 6),
+ * in legacy Master comparison mode unless the caller says otherwise. Returns the extraction; the
+ * caller reads its sheets from there and never re-parses the bytes in the API process.
  */
-export async function guardedWorkbookSource(
+export async function extractGuardedWorkbook(
   file: { originalname?: string; buffer: Buffer },
-  reject: (code: string, detail: string) => Promise<never>,
-  opts: { guardFallback: string; repack: (buffer: Buffer) => Buffer | null },
-): Promise<Buffer> {
-  const name = file.originalname ?? '';
-  const guard = guardXlsx(name, file.buffer);
-  if (!guard.ok) return reject(guard.reason ?? 'not_xlsx', guard.detail ?? opts.guardFallback);
-  const repacked = opts.repack(file.buffer);
-  return repacked && guardXlsx(name, repacked).ok ? repacked : file.buffer;
+  reject: (code: string, detail: string, ctx?: Record<string, unknown>) => Promise<never>,
+  opts: {
+    guardFallback: string;
+    gate: { userId: string; source: string; skipRateLimit?: boolean };
+    onGateVerdict?: (verdict: ExcelGateVerdict) => void;
+    extract?: WorkbookExtractOptions;
+  },
+): Promise<ExtractedWorkbook> {
+  // Item 3/7: the virus scan runs before the isolated reader, on every path that hands uploaded
+  // (or stored-upload) bytes to a workbook parser.
+  await gateExcelUploadOrReject(file.buffer, opts.gate, reject, opts.onGateVerdict);
+  try {
+    return await extractWorkbookInWorker(file.buffer, excelSecuritySettings(), {
+      legacyMasterCompare: true,
+      fileName: file.originalname,
+      ...opts.extract,
+    });
+  } catch (e) {
+    return rejectReaderError(e, reject, { guardFallback: opts.guardFallback, unreadable: 'The file could not be read as a spreadsheet workbook.' });
+  }
 }

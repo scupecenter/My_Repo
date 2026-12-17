@@ -178,6 +178,24 @@ export class DbDoorService extends DoorService {
     return runDbDoor(this.db, savepoint, sql, null, false, 'j');
   }
 
+  /** The raw `AS j` shape, typed, no error mapping (door errors surface as-is). */
+  async doorJ<T>(sql: Prisma.Sql): Promise<T> {
+    const rows = await this.db.tx.$queryRaw<{ j: T }[]>(sql);
+    return rows[0]!.j;
+  }
+
+  /** Raw rows in the request transaction, no error mapping (a plain read, e.g. a user name). */
+  async doorRows<T>(sql: Prisma.Sql): Promise<T[]> {
+    return this.db.tx.$queryRaw<T[]>(sql);
+  }
+
+  /** One audit row through the one audit door (`log_audit_write`), metadata only. */
+  async auditWrite(action: string, entity: string, meta: Record<string, unknown>): Promise<void> {
+    await this.db.tx.$queryRaw(
+      Prisma.sql`SELECT log_audit_write(${action}::text, ${entity}::text, NULL, NULL, ${JSON.stringify(meta)}::jsonb, NULL)`,
+    );
+  }
+
   /** The raw `AS j` shape in the request transaction, no error mapping, null when no row answers. */
   async rawDoorJ(sql: Prisma.Sql): Promise<unknown> {
     const rows = await this.db.tx.$queryRaw<{ j: unknown }[]>(sql);
@@ -188,6 +206,16 @@ export class DbDoorService extends DoorService {
   async rawDoorR<T>(sql: Prisma.Sql): Promise<T> {
     const rows = await this.db.tx.$queryRaw<{ r: T }[]>(sql);
     return rows[0]!.r;
+  }
+
+  /** Raw rows in the request transaction, no error mapping (door errors surface as-is). */
+  async rawRows<T>(sql: Prisma.Sql): Promise<T[]> {
+    return this.db.tx.$queryRaw<T[]>(sql);
+  }
+
+  /** The shared database service, for a counted shared store (e.g. Ai48Store) that owns its own transactions. */
+  underlyingDb(): DbService {
+    return this.db;
   }
 
   /** The raw `AS result` shape in the request transaction, no error mapping (door errors surface as-is). */
