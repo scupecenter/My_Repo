@@ -7,6 +7,7 @@ import { useMe } from '@/api/hooks';
 import type { AsBuiltItem } from '@/api/types';
 import { useAsBuiltItems, useSaveItem, useWhItems } from '@/api/warehouse';
 import { errText, FormDialog } from '@/components/FormDialog';
+import { StandardTable, type StdCol } from '@/components/StandardTable';
 import { useToast } from '@/components/Toast';
 import { isAdmin } from '@/lib/perm';
 import { registerErrorMessage } from '@/lib/registerErrors';
@@ -63,6 +64,17 @@ export function AsBuiltItems() {
     </label>
   );
 
+  const cols: StdCol<AsBuiltItem>[] = [
+    { id: 'code', label: t('wh.code'), w: 120, pinned: true, text: (x) => x.code, cell: (x) => <span className="mono font-bold">{x.code}</span> },
+    { id: 'section', label: t('asb.section'), w: 140, text: (x) => t(`asb.${x.section}`), cell: (x) => <>{t(`asb.${x.section}`)}</> },
+    { id: 'name', label: t('wh.name'), w: 260, text: (x) => `${x.name_en ?? ''} ${x.name_ar ?? ''}`.trim(), cell: (x) => <>{(i18n.language === 'ar' && x.name_ar) || x.name_en}</> },
+    { id: 'unit', label: t('asb.unit'), w: 90, text: (x) => x.unit ?? '', cell: (x) => <>{x.unit}</> },
+    { id: 'link', label: t('asb.link'), w: 130, text: (x) => x.warehouse_item_code ?? '', cell: (x) => <span className="mono">{x.warehouse_item_code ?? '—'}</span> },
+    { id: 'status', label: t('wh.status'), w: 110, text: (x) => t(x.is_active ? 'wh.active' : 'wh.inactive'), cell: (x) => <span className={`chip ${x.is_active ? 'bg-doneBg text-doneInk' : 'bg-lockBg text-lockInk'}`}>{t(x.is_active ? 'wh.active' : 'wh.inactive')}</span> },
+    { id: 'act', label: '', w: 220, action: true, multi: true, text: () => '', cell: (x) => (admin && x.is_active ? <>
+      <button className="btn" data-testid={`asb-edit-${x.code}`} onClick={() => open({ mode: 'edit', item: x })}>{t('wh.edit')}</button>{' '}
+      <button className="btn" data-testid={`asb-off-${x.code}`} onClick={() => open({ mode: 'off', item: x })}>{t('wh.deactivate')}</button></> : null) },
+  ];
   return (
     <div data-testid="page-asbuilt-items">
       <div className="mb-3 flex flex-wrap items-center gap-2">
@@ -74,25 +86,8 @@ export function AsBuiltItems() {
         <Link className="btn ms-auto" to="/registers/as_built">{t('asb.back')}</Link>
         {admin && <button className="btn btn-primary" data-testid="asb-new" onClick={() => open({ mode: 'new' })}><Plus size={16} />{t('wh.new_item')}</button>}
       </div>
-      <div className="card overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead><tr className="border-b border-line bg-card2 text-mute">{[['code', 'wh.code'], ['section', 'asb.section'], ['name', 'wh.name'], ['unit', 'asb.unit'], ['link', 'asb.link'], ['status', 'wh.status']].map(([c, l]) => <th key={c} className="px-3 py-2 text-start font-semibold">{t(l!)}</th>)}<th /></tr></thead>
-          <tbody data-testid="asb-list">
-            {items.map((x) => (
-              <tr key={x.id} data-testid={`asb-item-${x.code}`} className="border-b border-line">
-                <td className="mono px-3 py-2 font-bold">{x.code}</td><td className="px-3 py-2">{t(`asb.${x.section}`)}</td>
-                <td className="px-3 py-2">{(i18n.language === 'ar' && x.name_ar) || x.name_en}</td><td className="px-3 py-2">{x.unit}</td><td className="mono px-3 py-2">{x.warehouse_item_code ?? '—'}</td>
-                <td className="px-3 py-2"><span className={`chip ${x.is_active ? 'bg-doneBg text-doneInk' : 'bg-lockBg text-lockInk'}`}>{t(x.is_active ? 'wh.active' : 'wh.inactive')}</span></td>
-                <td className="px-3 py-2 text-end">{admin && x.is_active && <>
-                  <button className="btn" data-testid={`asb-edit-${x.code}`} onClick={() => open({ mode: 'edit', item: x })}>{t('wh.edit')}</button>{' '}
-                  <button className="btn" data-testid={`asb-off-${x.code}`} onClick={() => open({ mode: 'off', item: x })}>{t('wh.deactivate')}</button></>}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {list.isSuccess && !items.length && <p className="p-6 text-center text-mute" data-testid="asb-empty">{t('wh.empty')}</p>}
-        {list.isError && <p role="alert" className="p-6 text-center text-lateInk">{t('errors.generic')}</p>}
-      </div>
+      <StandardTable<AsBuiltItem> screen="asbuilt-items" testid="asb" cols={cols} rows={items} rowId={(x) => String(x.id)} rowTestId={(x) => `asb-item-${x.code}`}
+        loading={list.isLoading} error={list.isError} onRetry={() => void list.refetch()} empty={t('wh.empty')} exportName="as-built-items" noun="items" />
       {dlg && (
         <FormDialog open onClose={close} testid="asb-dialog" busy={save.isPending} error={err} onSubmit={submit}
           title={t(dlg.mode === 'new' ? 'asb.new_title' : dlg.mode === 'edit' ? 'asb.edit_title' : 'asb.deactivate_title')}
