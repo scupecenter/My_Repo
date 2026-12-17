@@ -1,15 +1,14 @@
 # Plan note for PR #1543: S-4: the rate-limit table behind definer doors, data-reset coverage (migration 1460)
 
-Extracted from the diff against `feat/rate-limits-in-database`. It adds no scope. Spec note: `specs/pr-1543-s-4-the-rate-limit-table-behind-definer-.md`.
+Docs only against `main`: the rate-limit store itself (migration 1380, table `rate_limit_events`, five definer doors, KEEP in the data reset plan) is already on main and is described in `docs/spec/rate-limit-store.md`. No migration 1460 exists on main; this carrier adds no migration and no code. Spec note: `specs/pr-1543-s-4-the-rate-limit-table-behind-definer-.md`.
 
 ## Steps
-1. Review the changed code listed in the spec note (48 runtime file(s), 12 test file(s)).
-2. Run the typecheck and the tests named in the spec note in CI.
-3. Check connections: migration number unique against main and open heads; routes and contract paths match; en and ar keys paired; docs updated in the same PR.
-4. Land through the final review only, in stacked order where the base is another branch (`feat/rate-limits-in-database`).
+1. Review the four documentation files listed in the spec note.
+2. Check connections: the data-reset row matches the KEEP decision already on main; the heavy-rate-limits note no longer calls the limiter in-memory.
+3. Land on `main`.
 
 ## Rollback
-Revert the PR. The migration 1020_finance_aging_bands.sql, 1494_site_compare.sql, 1621_header_aliases.sql, 2771_file_limits.sql, 2772_job_hours.sql is forward-only; a follow-up migration is needed to undo it.
+Revert the PR. No migration is involved.
 
 ## Status
-Draft PR. This note does not merge anything.
+Prepared on current main in wave 7. This note does not merge anything.
