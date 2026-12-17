@@ -20294,5 +20294,19 @@
     "sod_registers_note": "مفاتيح السجلات وworkflow_tasks وsite_creation. الفراغ يعني كل النطاقات.",
     "sod_apply_admins": "التطبيق على مسؤولي النظام أيضاً",
     "sod_break_glass": "السماح بالاعتماد الذاتي الطارئ (سبب + إعادة مصادقة، ويُدوَّن في السجل)"
+  },
+  "rtis": {
+    "title": "المدة في هذه الحالة",
+    "now_at": "الآن: {{state}}",
+    "days_zero": "{{count}} يوم عمل",
+    "days_one": "يوم عمل واحد",
+    "days_two": "يومان من أيام العمل",
+    "days_few": "{{count}} أيام عمل",
+    "days_many": "{{count}} يوم عمل",
+    "days_other": "{{count}} يوم عمل",
+    "since": "منذ {{date}}",
+    "none": "لا تغيير مسجّل بعد.",
+    "created": "إنشاء",
+    "override": "تجاوز المدير"
   }
 }

@@ -185,6 +185,10 @@ export function useRecordTransfer(key: string) {
 export const useRecordHistory = (key: string, id: string | null) =>
   useQuery({ queryKey: ['register-history', key, id], enabled: !!id, retry: false, queryFn: () => api.get<Page<RegisterRecordStep>>(`/registers/${key}/records/${id}/history`) });
 
+/** `GET .../time-in-state` (contract 0.15.17): the state the record sits in, since when, the working days in it and its recorded transitions (C3-04). */
+export const useRecordTimeInState = (key: string, id: string | null) =>
+  useQuery({ queryKey: ['register-time-in-state', key, id], enabled: !!id, queryFn: () => api.get<components['schemas']['RecordTimeInState']>(`/registers/${key}/records/${id}/time-in-state`) });
+
 /** `POST .../versions`: a new version (state `entry`) of an approved record; the approved one stays in force until the new one is approved. */
 export function useNewVersion(key: string) {
   const qc = useQueryClient();

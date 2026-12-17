@@ -216,6 +216,10 @@ describe('register drawer with the real record shape', () => {
     const u = userEvent.setup();
     await u.click(await screen.findByTestId('reg-new-version'));
     await waitFor(() => expect(screen.getByTestId('reg-state')).toHaveTextContent('Entry'));
+    // C3-04: the History tab shows the state the record sits in and its transitions
+    await u.click(screen.getByRole('tab', { name: 'History' }));
+    const tis = await screen.findByTestId('record-time-in-state');
+    await waitFor(() => expect(within(tis).getByTestId('rtis-current')).toHaveTextContent('Now:'));
     const list = await api.get<{ items: RegisterRecord[] }>(`/registers/procurement/records/${recId(1)}/versions`);
     expect(list.items.map((v) => v.version_no)).toEqual([2, 1]);
     expect(list.items[0]!.supersedes_id).toBe(recId(1));

@@ -20160,5 +20160,15 @@
     "sod_registers_note": "Register keys, workflow_tasks and site_creation. Empty means every scope.",
     "sod_apply_admins": "Apply to System Admins too",
     "sod_break_glass": "Allow break-glass self-approval (reason + re-authentication, noted in history)"
+  },
+  "rtis": {
+    "title": "Time in this state",
+    "now_at": "Now: {{state}}",
+    "days_one": "{{count}} working day",
+    "days_other": "{{count}} working days",
+    "since": "since {{date}}",
+    "none": "No recorded change yet.",
+    "created": "Created",
+    "override": "Admin override"
   }
 }
