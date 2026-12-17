@@ -103,3 +103,25 @@ describe("site document expiry in the radar (4133)", () => {
     expect((await notices(uploader, site)).map((n) => n.title)).toEqual([`Expired: ${site.code} / ${s.typeName} (${await day(-3)})`]);
   });
 });
+
+describe("expired candidates and disposal block reasons (item 13)", () => {
+  it("an expired slot is a candidate; a legal hold blocks it and nothing is deleted (negative)", async () => {
+    await setEnabled(true);
+    const site = await makeSite(db, REGION);
+    const s = await slot(site, { validTo: -5 });
+    const before = (await db.query(`SELECT site_document_disposal_block_reason($1, NULL) AS b`, [s.id])).rows[0].b;
+    expect(before).toBeNull();
+    await db.query(
+      `INSERT INTO legal_holds (scope, site_id, region_id, reason, placed_by) VALUES ('site', $1, $2, 'item13 test hold', $3)`,
+      [site.id, REGION, uploader],
+    );
+    try {
+      const blocked = (await db.query(`SELECT site_document_disposal_block_reason($1, NULL) AS b`, [s.id])).rows[0].b;
+      expect(blocked).toBe("legal_hold");
+      const files = (await db.query(`SELECT count(*)::int AS n FROM document_files WHERE slot_id = $1 AND withdrawn_at IS NULL`, [s.id])).rows[0].n;
+      expect(files).toBe(1);
+    } finally {
+      await db.query(`UPDATE legal_holds SET released_at = now(), released_by = $2, release_reason = 'test done' WHERE site_id = $1 AND released_at IS NULL`, [site.id, uploader]);
+    }
+  });
+});

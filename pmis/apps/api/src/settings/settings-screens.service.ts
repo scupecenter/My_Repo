@@ -174,6 +174,11 @@ export class SettingsScreensService {
     return { ...saved, ...merged };
   }
 
+  /** GET /settings/expiry-radar/disposal-candidates (item 13): expired site documents with legal-hold / signed block reasons; read only. */
+  expiryDisposalCandidates(): Promise<Record<string, unknown>> {
+    return this.one(Prisma.sql`SELECT site_document_expiry_candidates(NULL::date) AS j`);
+  }
+
   // ------------------------------------------------------------------ table display (W8, migration 0148)
   /** GET /settings/table-display (every signed-in user: every site-data table starts from these defaults) */
   tableDisplay(): Promise<{ version: number }> {

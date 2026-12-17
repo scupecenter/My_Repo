@@ -22,9 +22,18 @@ describe("site document expiry radar source (4133)", () => {
   it("every patch anchor exists in the 1450 text", () => {
     for (const k of ["notify_marker", "name_en_old", "name_ar_old", "lab_en_old", "lab_ar_old", "cand_marker", "v_old1", "v_old2"]) expect(base, k).toContain(dollar(k));
   });
-  it("is additive: no table, no column, no grant to the app role, entry disabled", () => {
-    expect(mig).not.toMatch(/CREATE TABLE|ALTER TABLE|ADD COLUMN|TO pmis_app/);
+  it("is additive: no table or column, entry disabled; only the read doors are granted to the app role", () => {
+    expect(mig).not.toMatch(/CREATE TABLE|ALTER TABLE|ADD COLUMN/);
     expect(mig).toContain("'enabled', false");
+    expect(mig).toContain("GRANT EXECUTE ON FUNCTION site_document_expiry_candidates(date)");
+  });
+  it("item 13: legal hold overrides, signed never disposed, expiry deletes nothing", () => {
+    expect(mig).toContain("site_document_disposal_block_reason");
+    expect(mig).toContain("doc_legal_hold_on_site");
+    expect(mig).toContain("doc_file_marked(p_file, 'signed')");
+    expect(mig).toContain("Disposal is blocked by a legal hold: nothing is deleted.");
+    expect(mig).not.toMatch(/DELETE FROM public\.document_files|withdrawn_at =/);
+    expect(mig).toContain("CREATE TRIGGER site_document_expiry_notify");
   });
   it("reads only approved slots of types that track expiry on active sites", () => {
     expect(mig).toContain("dt.has_expiry");

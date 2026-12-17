@@ -42,6 +42,11 @@ export class SettingsScreensController {
     return r;
   }
 
+  @Get('expiry-radar/disposal-candidates')
+  expiryDisposalCandidates() {
+    return this.screens.expiryDisposalCandidates();
+  }
+
   @Put('expiry-radar')
   async setExpiryRadar(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
     const r = await this.screens.setExpiryRadar(ifMatch, body);

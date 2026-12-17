@@ -33,7 +33,8 @@ DECLARE
       IF reg.v ->> 'field' IS DISTINCT FROM 'valid_to' THEN CONTINUE; END IF;
       FOR wrec IN
         SELECT s.id, s.region_id, si.site_code, dt.name_en, s.valid_to AS dt,
-               (SELECT f.uploaded_by FROM public.document_files f WHERE f.slot_id = s.id AND f.is_current AND f.withdrawn_at IS NULL ORDER BY f.uploaded_at DESC LIMIT 1) AS uploader
+               (SELECT f.uploaded_by FROM public.document_files f WHERE f.slot_id = s.id AND f.is_current AND f.withdrawn_at IS NULL ORDER BY f.uploaded_at DESC LIMIT 1) AS uploader,
+               (SELECT f.id FROM public.document_files f WHERE f.slot_id = s.id AND f.is_current AND f.withdrawn_at IS NULL ORDER BY f.uploaded_at DESC LIMIT 1) AS file_id
           FROM public.document_slots s
           JOIN public.document_types dt ON dt.id = s.doc_type_id AND dt.has_expiry
           JOIN public.sites si ON si.id = s.site_id AND si.is_active AND si.overall_status <> 'cancelled'
@@ -52,7 +53,11 @@ DECLARE
         FOR u IN SELECT x AS user_id FROM public.site_document_expiry_recipients(wrec.region_id, wrec.uploader) x LOOP
           INSERT INTO public.notifications (user_id, channel, kind, title, body, link)
           SELECT u.user_id, 'in_app', 'expiry_radar', v_title,
-                 CASE WHEN days_left >= 0 THEN days_left::text || ' day(s) left (valid_to ' ELSE (-days_left)::text || ' day(s) ago (valid_to ' END || to_char(wrec.dt, 'YYYY-MM-DD') || '). Open the site documents to upload the renewed document.',
+                 CASE WHEN days_left >= 0 THEN days_left::text || ' day(s) left (valid_to ' ELSE (-days_left)::text || ' day(s) ago (valid_to ' END || to_char(wrec.dt, 'YYYY-MM-DD') || '). Open the site documents to upload the renewed document.'
+                 || CASE public.site_document_disposal_block_reason(wrec.id, wrec.file_id)
+                      WHEN 'legal_hold' THEN ' Disposal is blocked by a legal hold: nothing is deleted.'
+                      WHEN 'signed' THEN ' This is a signed copy: it is never disposed.'
+                      ELSE '' END,
                  '/sites/' || (SELECT s2.site_id::text FROM public.document_slots s2 WHERE s2.id = wrec.id) || '?tab=documents'
           WHERE NOT EXISTS (SELECT 1 FROM public.notifications nt WHERE nt.user_id = u.user_id AND nt.kind = 'expiry_radar' AND nt.title = v_title);
           GET DIAGNOSTICS rows_n = ROW_COUNT;
@@ -123,4 +128,96 @@ DO $$
 BEGIN
   REVOKE ALL ON FUNCTION site_document_expiry_recipients(integer, uuid) FROM PUBLIC;
   GRANT EXECUTE ON FUNCTION site_document_expiry_recipients(integer, uuid) TO pmis_definer;
+END $$;
+
+-- ---------------------------------------------------------------------------------------------------------------------
+-- Trust item 13 (expiry half, reconciled with #1630 retention): expiry never deletes. An expired approved slot
+-- becomes a disposal CANDIDATE (slot_id feeds the #1630 approval door); a legal hold overrides and a signed copy
+-- is never disposed - both are shown as block_reason on the candidate and in the radar notice body.
+-- ---------------------------------------------------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION site_document_disposal_block_reason(p_slot uuid, p_file uuid) RETURNS text
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE v_site uuid;
+BEGIN
+  IF p_slot IS NULL THEN RETURN NULL; END IF;
+  SELECT site_id INTO v_site FROM public.document_slots WHERE id = p_slot;
+  IF (p_file IS NOT NULL AND public.doc_legal_hold_on_file(p_file, p_slot) IS NOT NULL)
+     OR (v_site IS NOT NULL AND public.doc_legal_hold_on_site(v_site) IS NOT NULL) THEN
+    RETURN 'legal_hold';
+  END IF;
+  IF p_file IS NOT NULL AND coalesce(public.doc_file_marked(p_file, 'signed'), false) THEN RETURN 'signed'; END IF;
+  RETURN NULL;
+END $$;
+
+-- Expired candidates for the disposal-approval list (read only; execution stays with the retention door in #1630).
+CREATE OR REPLACE FUNCTION site_document_expiry_candidates(p_as_of date DEFAULT NULL) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE d date := coalesce(p_as_of, public.cal_today());
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'site document expiry: no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  RETURN jsonb_build_object('as_of', d, 'items', coalesce((
+    SELECT jsonb_agg(item ORDER BY item ->> 'valid_to', item ->> 'site_code')
+      FROM (
+        SELECT jsonb_build_object(
+                 'slot_id', s.id, 'file_id', f.id, 'site_id', s.site_id, 'site_code', si.site_code,
+                 'region_id', s.region_id, 'doc_type_id', dt.id, 'doc_code', dt.code, 'doc_name_en', dt.name_en,
+                 'valid_to', s.valid_to, 'days_overdue', (d - s.valid_to),
+                 'block_reason', public.site_document_disposal_block_reason(s.id, f.id),
+                 'disposal_eligible', public.site_document_disposal_block_reason(s.id, f.id) IS NULL) AS item
+          FROM public.document_slots s
+          JOIN public.document_types dt ON dt.id = s.doc_type_id AND dt.has_expiry
+          JOIN public.sites si ON si.id = s.site_id AND si.is_active AND si.overall_status <> 'cancelled'
+          LEFT JOIN LATERAL (SELECT x.id FROM public.document_files x
+                              WHERE x.slot_id = s.id AND x.is_current AND x.withdrawn_at IS NULL
+                              ORDER BY x.uploaded_at DESC, x.id DESC LIMIT 1) f ON true
+         WHERE s.status = 'approved' AND s.valid_to IS NOT NULL AND s.valid_to < d
+           AND public.app_region_read(s.is_global, s.region_id)
+         ORDER BY s.valid_to, si.site_code
+         LIMIT 200) rows), '[]'::jsonb));
+END $$;
+
+-- Trigger: a slot that becomes approved-and-expired (or its valid_to moves into the past) notifies the central
+-- unit once (same title/dedupe as the radar, so the radar never repeats it), only while the source is enabled.
+CREATE OR REPLACE FUNCTION site_document_expiry_trigger() RETURNS trigger
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE enabled boolean; v_site_code text; v_name text; v_uploader uuid; v_file uuid; v_title text; u uuid;
+BEGIN
+  IF NEW.status::text <> 'approved' OR NEW.valid_to IS NULL OR NEW.valid_to >= public.cal_today() THEN RETURN NEW; END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.document_types dt WHERE dt.id = NEW.doc_type_id AND dt.has_expiry) THEN RETURN NEW; END IF;
+  SELECT coalesce((value #>> '{registers,site_documents,enabled}')::boolean, false) INTO enabled
+    FROM public.settings WHERE key = 'expiry.radar';
+  IF enabled IS NOT TRUE THEN RETURN NEW; END IF;
+  SELECT si.site_code, dt.name_en INTO v_site_code, v_name
+    FROM public.sites si, public.document_types dt WHERE si.id = NEW.site_id AND dt.id = NEW.doc_type_id;
+  SELECT f.id, f.uploaded_by INTO v_file, v_uploader FROM public.document_files f
+   WHERE f.slot_id = NEW.id AND f.is_current AND f.withdrawn_at IS NULL ORDER BY f.uploaded_at DESC, f.id DESC LIMIT 1;
+  v_title := 'Expired: ' || v_site_code || ' / ' || v_name || ' (' || to_char(NEW.valid_to, 'YYYY-MM-DD') || ')';
+  FOR u IN SELECT x FROM public.site_document_expiry_recipients(NEW.region_id, v_uploader) x LOOP
+    PERFORM public.notify_one(u, 'expiry_radar', v_title,
+      'This site document has expired. Open the site documents to upload the renewed document.'
+      || CASE public.site_document_disposal_block_reason(NEW.id, v_file)
+           WHEN 'legal_hold' THEN ' Disposal is blocked by a legal hold: nothing is deleted.'
+           WHEN 'signed' THEN ' This is a signed copy: it is never disposed.'
+           ELSE '' END,
+      '/sites/' || NEW.site_id::text || '?tab=documents', NULL, NEW.region_id, NULL, 'title', NULL);
+  END LOOP;
+  RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS site_document_expiry_notify ON public.document_slots;
+CREATE TRIGGER site_document_expiry_notify AFTER INSERT OR UPDATE OF valid_to, status ON public.document_slots
+  FOR EACH ROW EXECUTE FUNCTION site_document_expiry_trigger();
+
+DO $$
+DECLARE f text;
+BEGIN
+  FOREACH f IN ARRAY ARRAY['site_document_disposal_block_reason(uuid,uuid)',
+                           'site_document_expiry_candidates(date)', 'site_document_expiry_trigger()'] LOOP
+    EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
+    EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
+  END LOOP;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    GRANT EXECUTE ON FUNCTION site_document_expiry_candidates(date),
+      site_document_disposal_block_reason(uuid, uuid) TO pmis_app;
+  END IF;
 END $$;
