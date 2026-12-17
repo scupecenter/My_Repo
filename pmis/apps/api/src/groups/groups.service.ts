@@ -22,6 +22,7 @@ const createSchema = z.object({
   member_ids: z.array(z.guid()).max(500).optional(),
   reason: reasonSchema,
 }).strict();
+const endSchema = z.object({ ends_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(), reason: reasonSchema }).strict();
 const addSchema = z.object({ user_ids: z.array(z.guid()).min(1).max(500), reason: reasonSchema }).strict();
 
 interface GroupRow {
@@ -47,7 +48,7 @@ export interface GroupDto {
 }
 
 export interface GroupDetailDto extends GroupDto {
-  members: { user: { id: string; display_name: string; employee_id: string | null }; status: string; added_at: Date }[];
+  members: { user: { id: string; display_name: string; employee_id: string | null }; status: string; added_at: Date; ends_on: string | null }[];
 }
 
 interface BulkIssue { ref: string; code: string; message?: string }
@@ -122,6 +123,7 @@ export class GroupsService {
         user: { id: m.user.id, display_name: m.user.display_name, employee_id: m.user.employee_id?.trim() ?? null },
         status: m.user.status,
         added_at: m.added_at,
+        ends_on: m.ends_on ? m.ends_on.toISOString().slice(0, 10) : null,
       })),
     };
   }
@@ -208,6 +210,22 @@ export class GroupsService {
     await this.db.tx.$executeRaw`SET CONSTRAINTS ALL IMMEDIATE`;
     this.states.invalidate(userId);
     await this.syslog.write('info', 'group_member_removed', { group: groupId, user: userId }, auth.user.id);
+  }
+
+  /** Item 15: the optional end date of a membership; it drives the end reminder only and removes nobody. */
+  async setMemberEnd(auth: AuthContext, groupId: string, userId: string, raw: unknown): Promise<void> {
+    const body = parse(endSchema, raw);
+    await this.access.requireAdmin('groups', 'edit');
+    await this.stepUp.require(auth);
+    if (!uuidSchema.safeParse(groupId).success || !uuidSchema.safeParse(userId).success || !(await this.groupExists(groupId))) throw problems.notFound();
+    const member = await this.db.tx.groupMember.findUnique({ where: { group_id_user_id: { group_id: groupId, user_id: userId } } });
+    if (!member) throw problems.notFound('That user is not a member of the group.');
+    if (body.ends_on !== null) {
+      const today = (await this.db.tx.$queryRaw<{ d: string }[]>`SELECT cal_today()::text AS d`)[0]?.d ?? '';
+      if (Number.isNaN(Date.parse(body.ends_on)) || body.ends_on < today) throw problems.validation([{ path: '/ends_on', code: 'must_be_future', message: 'The end date cannot be in the past.' }]);
+    }
+    await this.db.tx.$executeRaw`SELECT idm_group_set_member_end(${groupId}::uuid, ${userId}::uuid, ${body.ends_on}::date, ${body.reason}::text)`;
+    await this.syslog.write('info', 'group_member_end_set', { group: groupId, user: userId }, auth.user.id);
   }
 
   private async groupExists(id: string): Promise<boolean> {
