@@ -3,7 +3,7 @@ import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { loggedIn, makeAdmin, startApp, superDb } from './helpers';
 
-/** Migration 8111: the Referrals register. */
+/** Migration 8112: the Referrals register. */
 let app: NestExpressApplication;
 let db: PgClient;
 
