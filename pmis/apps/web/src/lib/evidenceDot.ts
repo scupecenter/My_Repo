@@ -1,0 +1,2 @@
+/** The evidence of a date (owner decision 2026-11-26): `red` a document still has to be uploaded, `yellow` all uploaded but waiting for review or approval, `green` all approved. No dot when nothing is required. Owned here, in lib, so lib never imports from components. */
+export interface EvidenceDotData { state: 'green' | 'yellow' | 'red'; need: number; approved: number; pending: number; missing: number; rejected: number; expired: number }
