@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
 import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
@@ -12,6 +12,7 @@ import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
 import { applyContext, jobContext } from '../common/context';
 import { checkWebhookUrl } from './outbound.service';
+import { gated } from '../jobs/job-gate';
 
 type Json = Record<string, unknown>;
 const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams', 'zoom'] as const;
@@ -154,12 +155,50 @@ const PUBLIC_LIMIT = 120;
  * base URL after the same public-address check the outbound webhooks use.
  */
 @Injectable()
-export class ExternalIntegrationsService {
+export class ExternalIntegrationsService implements OnApplicationBootstrap, OnModuleDestroy {
+  private readonly log = new Logger('external-integrations');
+  private zoomTimer: NodeJS.Timeout | undefined;
+  private zoomBusy: Promise<unknown> | null = null;
+
   constructor(
     private readonly db: DbService,
     private readonly limiter: RateLimiter,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
+
+  /**
+   * Automatic Zoom queue worker (job_registry code zoom_sync, seeded ON): after a System Admin
+   * enables Zoom, queued Connect meetings and decision links are processed with no manual step.
+   * The manual endpoint stays as an admin override; both paths claim rows atomically, so a row
+   * is never processed twice. Off/unconfigured Zoom is a silent no-op, never an error loop.
+   */
+  onApplicationBootstrap(): void {
+    if (!this.config.jobsEnabled) return;
+    this.zoomTimer = setInterval(() => {
+      void gated(this.db, 'zoom_sync', () => this.zoomQueueTick())
+        .catch((e: unknown) => this.log.warn(`zoom_sync failed: ${e instanceof Error ? e.message : 'error'}`));
+    }, 60_000);
+    this.zoomTimer.unref();
+  }
+
+  async onModuleDestroy(): Promise<void> {
+    if (this.zoomTimer) clearInterval(this.zoomTimer);
+    this.zoomTimer = undefined;
+    if (this.zoomBusy) await this.zoomBusy.catch(() => undefined);
+  }
+
+  private async zoomQueueTick(): Promise<void> {
+    if (this.zoomBusy) return;
+    const s = await this.setting('zoom', true);
+    if (!s.enabled || !s.secret) return;
+    this.zoomBusy = this.zoomProcessQueue({ reason: 'Automatic Zoom queue processing (zoom_sync).' }, true);
+    try { await this.zoomBusy; } finally { this.zoomBusy = null; }
+  }
+
+  /** Zoom door: the signed zoom_sync job in the background, the signed-in admin otherwise. */
+  private doorZoom(sql: Prisma.Sql, job: boolean): Promise<Json> {
+    return job ? this.doorJob(sql, 'zoom_sync') : this.door(sql);
+  }
 
   private encKey(): Buffer {
     const k = parseEncKey(this.config.totpEncKey);
@@ -643,7 +682,7 @@ export class ExternalIntegrationsService {
     return fetch(url, { ...init, signal: AbortSignal.timeout(15_000), redirect: 'error' });
   }
 
-  private async zoomAccessToken(s: { enabled: boolean; config: Json; secret: string | null }): Promise<string> {
+  private async zoomAccessToken(s: { enabled: boolean; config: Json; secret: string | null }, job = false): Promise<string> {
     if (this.zoomTokenCache && this.zoomTokenCache.expiresAt > Date.now() + 60_000) {
       return this.zoomTokenCache.token;
     }
@@ -656,7 +695,7 @@ export class ExternalIntegrationsService {
     const basic = Buffer.from(`${cfg.clientId}:${clientSecret}`).toString('base64');
     let body: URLSearchParams;
     if (cfg.authMode === 'oauth') {
-      const stored = await this.door(Prisma.sql`SELECT zoom_token_read() AS r`);
+      const stored = await this.doorZoom(Prisma.sql`SELECT zoom_token_read() AS r`, job);
       const enc = typeof stored.token_enc === 'string' ? stored.token_enc : null;
       if (!enc) throw new ProblemException(403, 'action_forbidden', { detail: 'Zoom OAuth is not connected yet. A System Admin connects it in Settings first.' });
       let refresh = '';
@@ -694,13 +733,13 @@ export class ExternalIntegrationsService {
       const enc = encryptSecret(this.encKey(), 'ext:zoom:oauth', Buffer.from(JSON.stringify({
         access_token: token, refresh_token: data.refresh_token, expires_at: expiresAt, scope: data.scope,
       }), 'utf8'));
-      await this.door(Prisma.sql`SELECT zoom_token_save(${enc}::text, ${'Zoom OAuth token refreshed.'}::text) AS r`);
+      await this.doorZoom(Prisma.sql`SELECT zoom_token_save(${enc}::text, ${'Zoom OAuth token refreshed.'}::text) AS r`, job);
     }
     return token;
   }
 
-  private async zoomSetting(): Promise<{ enabled: boolean; config: Json; secret: string | null }> {
-    const s = await this.setting('zoom');
+  private async zoomSetting(job = false): Promise<{ enabled: boolean; config: Json; secret: string | null }> {
+    const s = await this.setting('zoom', job);
     if (!s.enabled || !s.secret) {
       throw new ProblemException(403, 'action_forbidden', { detail: 'Zoom is off. A System Admin enables it in Settings first.' });
     }
@@ -786,24 +825,28 @@ export class ExternalIntegrationsService {
   }
 
   /** Creates a Zoom meeting through the API, registers invites, and links it to Connect/the entity. */
-  async zoomCreateMeeting(raw: unknown): Promise<Json> {
+  async zoomCreateMeeting(raw: unknown, job = false): Promise<Json> {
     const b = parse(zoomMeetingBody, raw);
-    const s = await this.zoomSetting();
+    const s = await this.zoomSetting(job);
     const cfg = this.zoomConfig(s);
-    const created = await this.door(Prisma.sql`SELECT zoom_meeting_create(${JSON.stringify({
+    const created = await this.doorZoom(Prisma.sql`SELECT zoom_meeting_create(${JSON.stringify({
       connect_meeting_id: b.connect_meeting_id, entity_type: b.entity_type, local_id: b.local_id,
       topic: b.topic, agenda: b.agenda, starts_at: b.starts_at,
       duration_minutes: b.duration_minutes, timezone: b.timezone ?? cfg.timezone,
       host_email: b.host_email ?? cfg.hostEmail, dedup_key: b.dedup_key ?? randomUUID(),
       payload: {},
-    })}::jsonb, ${b.reason}::text) AS r`);
+    })}::jsonb, ${b.reason}::text) AS r`, job);
+    // Dedup: the same dedup_key already produced a Zoom meeting; never call the provider twice
+    // for it (a queue row claimed by the worker and the manual endpoint, or a retried request).
+    if (typeof created.zoom_meeting_id === 'string' && created.zoom_meeting_id
+      && created.status !== 'failed') return created;
     const id = created.id as string;
     let error: string | null = null;
     let zoomId = '';
     let joinUrl: string | undefined;
     let startUrl: string | undefined;
     try {
-      const token = await this.zoomAccessToken(s);
+      const token = await this.zoomAccessToken(s, job);
       const host = encodeURIComponent(b.host_email ?? cfg.hostEmail);
       const res = await this.zoomFetch(`${cfg.apiBase}/v2/users/${host}/meetings`, {
         method: 'POST',
@@ -832,15 +875,15 @@ export class ExternalIntegrationsService {
     } catch (e) {
       error = e instanceof ProblemException ? 'provider request refused' : 'provider request failed';
     }
-    const marked = await this.door(Prisma.sql`SELECT zoom_meeting_mark(${id}::uuid, ${JSON.stringify({
+    const marked = await this.doorZoom(Prisma.sql`SELECT zoom_meeting_mark(${id}::uuid, ${JSON.stringify({
       status: error ? 'failed' : 'scheduled', zoom_meeting_id: zoomId || undefined,
       join_url: joinUrl, start_url: startUrl, note: error ?? 'created through the Zoom API',
-    })}::jsonb) AS r`);
+    })}::jsonb) AS r`, job);
     if (!error && zoomId) {
       for (const invite of b.invites) {
-        await this.zoomInvite(id, zoomId, invite, b.reason, s);
+        await this.zoomInvite(id, zoomId, invite, b.reason, s, job);
       }
-      return this.door(Prisma.sql`SELECT zoom_meetings_json() AS r`)
+      return this.doorZoom(Prisma.sql`SELECT zoom_meetings_json() AS r`, job)
         .then((all) => ((all.items as Json[]).find((m) => m.id === id) ?? marked));
     }
     return marked;
@@ -848,14 +891,14 @@ export class ExternalIntegrationsService {
 
   private async zoomInvite(meetingRowId: string, zoomId: string,
     invite: { email: string; name: string; role: string }, reasonText: string,
-    s: { enabled: boolean; config: Json; secret: string | null }): Promise<Json> {
+    s: { enabled: boolean; config: Json; secret: string | null }, job = false): Promise<Json> {
     const cfg = this.zoomConfig(s);
     let status = 'invited';
     let registrantId: string | undefined;
     let joinUrl: string | undefined;
     let note = 'invited through the Zoom API';
     try {
-      const token = await this.zoomAccessToken(s);
+      const token = await this.zoomAccessToken(s, job);
       const [first, ...rest] = invite.name.trim().split(/\s+/);
       const res = await this.zoomFetch(
         `${cfg.apiBase}/v2/meetings/${encodeURIComponent(zoomId)}/registrants`, {
@@ -876,10 +919,10 @@ export class ExternalIntegrationsService {
       status = 'failed';
       note = 'provider request failed';
     }
-    return this.door(Prisma.sql`SELECT zoom_invite_record(${JSON.stringify({
+    return this.doorZoom(Prisma.sql`SELECT zoom_invite_record(${JSON.stringify({
       zoom_meeting_id: meetingRowId, email: invite.email, name: invite.name, role: invite.role,
       status, registrant_id: registrantId, join_url: joinUrl, note,
-    })}::jsonb, ${reasonText}::text) AS r`);
+    })}::jsonb, ${reasonText}::text) AS r`, job);
   }
 
   /** Adds invites to an existing Zoom meeting row (registrants through the API). */
@@ -970,15 +1013,18 @@ export class ExternalIntegrationsService {
   }
 
   /**
-   * Processes the trigger queue through the framework: create_meeting builds the Zoom meeting for
+   * Processes the trigger queue through the framework (automatic zoom_sync worker, or the manual
+   * admin endpoint as an override): create_meeting builds the Zoom meeting for
    * the queued Connect meeting; decision_link binds the decision to its Zoom meeting row. Nothing
    * queued is dropped: every row ends processed or failed with a note.
    */
-  async zoomProcessQueue(raw: unknown): Promise<Json> {
+  async zoomProcessQueue(raw: unknown, job = false): Promise<Json> {
     const b = parse(z.object({ reason }).strict(), raw);
-    await this.zoomSetting();
-    const all = await this.zoomMeetings();
-    const queue = (all.queue as Json[] | undefined) ?? [];
+    await this.zoomSetting(job);
+    // Atomic claim (SKIP LOCKED): the automatic worker and the manual endpoint can race, but a
+    // queued meeting/decision row is claimed by exactly one of them, so it is never sent twice.
+    const claimed = await this.doorZoom(Prisma.sql`SELECT zoom_queue_claim(${50}::integer) AS r`, job);
+    const queue = (claimed.items as Json[] | undefined) ?? [];
     let processed = 0;
     let failed = 0;
     for (const q of queue) {
@@ -994,15 +1040,15 @@ export class ExternalIntegrationsService {
             local_id: q.connect_meeting_id, topic: String(payload.topic ?? 'Meeting'),
             agenda: String(payload.agenda ?? ''), starts_at: starts, duration_minutes: duration,
             invites: [], dedup_key: `queue:${String(q.id)}`, reason: b.reason,
-          });
+          }, job);
           if (made.status === 'failed') throw new Error('create failed');
         }
-        await this.door(Prisma.sql`SELECT zoom_queue_mark(${String(q.id)}::uuid, ${'processed'}::text,
-          ${q.kind === 'decision_link' ? 'decision linked to its Connect/Zoom meeting through the framework' : 'Zoom meeting created'}::text) AS r`);
+        await this.doorZoom(Prisma.sql`SELECT zoom_queue_mark(${String(q.id)}::uuid, ${'processed'}::text,
+          ${q.kind === 'decision_link' ? 'decision linked to its Connect/Zoom meeting through the framework' : 'Zoom meeting created'}::text) AS r`, job);
         processed += 1;
       } catch {
-        await this.door(Prisma.sql`SELECT zoom_queue_mark(${String(q.id)}::uuid, ${'failed'}::text,
-          ${'processing failed; see the Zoom meeting row'}::text) AS r`);
+        await this.doorZoom(Prisma.sql`SELECT zoom_queue_mark(${String(q.id)}::uuid, ${'failed'}::text,
+          ${'processing failed; see the Zoom meeting row'}::text) AS r`, job);
         failed += 1;
       }
     }

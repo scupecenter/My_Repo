@@ -27,7 +27,9 @@
 --   * Triggers: when Zoom is enabled with auto_create_on_meeting, inserting/updating a Connect
 --     meeting with provider 'zoom' and no join link enqueues a zoom_sync_queue row; a decision added
 --     to a Connect meeting enqueues a decision_link row when decision_notify is on. The queue is
---     processed through the framework (admin endpoint), so no meeting or decision is dropped.
+--     processed automatically by the zoom_sync worker (job_registry, seeded ON, every minute;
+--     the admin endpoint is only an override), claiming rows atomically so no meeting or
+--     decision is dropped or sent twice: dedup_key is unique per Connect meeting / decision.
 --   * Webhook: POST /integrations/zoom/webhook (public) verifies Zoom's signature
 --     (v0=HMAC-SHA256("v0:{timestamp}:{raw body}", webhook_secret_token)) and answers Zoom's
 --     endpoint.url_validation challenge; events land in zoom_events as the signed job zoom_inbound,
@@ -168,10 +170,11 @@ CREATE TABLE IF NOT EXISTS public.zoom_sync_queue (
   connect_meeting_id uuid REFERENCES public.connect_meetings(id) ON UPDATE CASCADE ON DELETE CASCADE,
   decision_id     uuid,
   payload         jsonb NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(payload) = 'object'),
-  status          text NOT NULL DEFAULT 'queued' CHECK (status IN ('queued', 'processed', 'failed')),
+  status          text NOT NULL DEFAULT 'queued' CHECK (status IN ('queued', 'processing', 'processed', 'failed')),
   dedup_key       text NOT NULL UNIQUE CHECK (char_length(btrim(dedup_key)) BETWEEN 1 AND 512),
   note            text,
   created_at      timestamptz NOT NULL DEFAULT now(),
+  claimed_at      timestamptz,
   processed_at    timestamptz
 );
 
@@ -214,6 +217,15 @@ BEGIN
   END LOOP;
 END $$;
 
+-- Write proof for the Zoom doors: a signed-in person with the integration write right, or the
+-- signed zoom_sync background job (no person) that drains the queue automatically.
+CREATE OR REPLACE FUNCTION public.zoom_require_write_or_job() RETURNS void
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_ctx_get('job_name') = 'zoom_sync' THEN RETURN; END IF;
+  PERFORM public.ext_require_write();
+END $$;
+
 CREATE OR REPLACE FUNCTION public.zoom_meeting_json(p public.zoom_meetings) RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
   SELECT jsonb_build_object('id', p.id, 'connect_meeting_id', p.connect_meeting_id,
@@ -239,7 +251,7 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public,
 DECLARE row public.zoom_meetings%ROWTYPE;
 BEGIN
   PERFORM public.ext_require_enabled('zoom');
-  PERFORM public.ext_require_write();
+  PERFORM public.zoom_require_write_or_job();
   PERFORM public.calc_require_reason(p_reason);
   IF NULLIF(btrim(COALESCE(p_json->>'topic', '')), '') IS NULL THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'A topic is required.'));
@@ -270,7 +282,7 @@ CREATE OR REPLACE FUNCTION public.zoom_meeting_mark(p_id uuid, p_json jsonb) RET
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE row public.zoom_meetings%ROWTYPE;
 BEGIN
-  PERFORM public.ext_require_write();
+  PERFORM public.zoom_require_write_or_job();
   UPDATE public.zoom_meetings SET
     status = COALESCE(NULLIF(p_json->>'status', ''), status),
     zoom_meeting_id = COALESCE(NULLIF(p_json->>'zoom_meeting_id', ''), zoom_meeting_id),
@@ -295,7 +307,7 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public,
 DECLARE row public.zoom_invites%ROWTYPE;
 BEGIN
   PERFORM public.ext_require_enabled('zoom');
-  PERFORM public.ext_require_write();
+  PERFORM public.zoom_require_write_or_job();
   PERFORM public.calc_require_reason(p_reason);
   INSERT INTO public.zoom_invites (zoom_meeting_id, email, name, role, status, registrant_id, join_url, note)
   VALUES ((p_json->>'zoom_meeting_id')::uuid, lower(btrim(p_json->>'email')),
@@ -355,7 +367,8 @@ END $$;
 CREATE OR REPLACE FUNCTION public.zoom_meetings_json() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
-  IF NOT (public.app_actor_is_admin('admin.settings', 'view'::"PermissionAction")
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'zoom_sync'
+     AND NOT (public.app_actor_is_admin('admin.settings', 'view'::"PermissionAction")
        OR public.app_actor_is_admin('admin.settings', 'edit'::"PermissionAction")) THEN
     PERFORM public.wf_err('action_forbidden');
   END IF;
@@ -374,15 +387,49 @@ BEGIN
       FROM (SELECT * FROM public.zoom_events ORDER BY created_at DESC LIMIT 100) e), '[]'::jsonb));
 END $$;
 
+-- Atomic claim for the automatic worker and the manual override alike: SKIP LOCKED hands each
+-- queued row to exactly one caller; a claim abandoned for over 15 minutes is reclaimed, so a
+-- crashed worker never strands a meeting or a decision.
+CREATE OR REPLACE FUNCTION public.zoom_queue_claim(p_limit integer) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  PERFORM public.ext_require_enabled('zoom');
+  PERFORM public.zoom_require_write_or_job();
+  RETURN jsonb_build_object('items', COALESCE((
+    WITH picked AS (
+      SELECT id FROM public.zoom_sync_queue
+       WHERE status = 'queued'
+          OR (status = 'processing' AND claimed_at < now() - interval '15 minutes')
+       ORDER BY created_at
+       LIMIT greatest(1, least(coalesce(p_limit, 50), 200))
+       FOR UPDATE SKIP LOCKED),
+    claimed AS (
+      UPDATE public.zoom_sync_queue q
+         SET status = 'processing', claimed_at = now()
+        FROM picked WHERE q.id = picked.id
+      RETURNING q.*)
+    SELECT jsonb_agg(jsonb_build_object('id', c.id, 'kind', c.kind,
+        'connect_meeting_id', c.connect_meeting_id, 'decision_id', c.decision_id,
+        'payload', c.payload, 'status', c.status, 'created_at', c.created_at)
+        ORDER BY c.created_at)
+      FROM claimed c), '[]'::jsonb));
+END $$;
+
 CREATE OR REPLACE FUNCTION public.zoom_queue_mark(p_id uuid, p_status text, p_note text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE row public.zoom_sync_queue%ROWTYPE;
 BEGIN
-  PERFORM public.ext_require_write();
+  PERFORM public.zoom_require_write_or_job();
   IF p_status NOT IN ('processed', 'failed') THEN PERFORM public.wf_err('validation_failed'); END IF;
   UPDATE public.zoom_sync_queue SET status = p_status, note = p_note, processed_at = now()
-   WHERE id = p_id RETURNING * INTO row;
-  IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
+   WHERE id = p_id AND status IN ('queued', 'processing') RETURNING * INTO row;
+  IF NOT FOUND THEN
+    -- Already finished by the other path (worker vs manual override): a duplicate, never re-sent.
+    SELECT * INTO row FROM public.zoom_sync_queue WHERE id = p_id;
+    IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
+    RETURN jsonb_build_object('id', row.id, 'kind', row.kind, 'status', row.status,
+      'note', row.note, 'duplicate', true);
+  END IF;
   PERFORM public.ext_audit('zoom_queue_mark', 'zoom_sync_queue', row.id::text, NULL,
     jsonb_build_object('kind', row.kind, 'status', row.status), 'Zoom queue result.');
   RETURN jsonb_build_object('id', row.id, 'kind', row.kind, 'status', row.status, 'note', row.note);
@@ -454,8 +501,8 @@ CREATE OR REPLACE FUNCTION public.zoom_token_save(p_token_enc text, p_reason tex
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
   IF public.app_actor() IS NULL THEN
-    IF public.app_ctx_get('job_name') IS DISTINCT FROM 'zoom_oauth' THEN
-      RAISE EXCEPTION 'permission denied: this door runs only as the signed zoom_oauth job' USING ERRCODE = 'insufficient_privilege';
+    IF public.app_ctx_get('job_name') NOT IN ('zoom_oauth', 'zoom_sync') THEN
+      RAISE EXCEPTION 'permission denied: this door runs only as a signed zoom job' USING ERRCODE = 'insufficient_privilege';
     END IF;
   ELSE
     PERFORM public.ext_require_write();
@@ -471,8 +518,8 @@ CREATE OR REPLACE FUNCTION public.zoom_token_read() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
   IF public.app_actor() IS NULL THEN
-    IF public.app_ctx_get('job_name') IS DISTINCT FROM 'zoom_oauth' THEN
-      RAISE EXCEPTION 'permission denied: this door runs only as the signed zoom_oauth job' USING ERRCODE = 'insufficient_privilege';
+    IF public.app_ctx_get('job_name') NOT IN ('zoom_oauth', 'zoom_sync') THEN
+      RAISE EXCEPTION 'permission denied: this door runs only as a signed zoom job' USING ERRCODE = 'insufficient_privilege';
     END IF;
   ELSE
     PERFORM public.ext_require_write();
@@ -525,6 +572,12 @@ DROP TRIGGER IF EXISTS zoom_enqueue_decision_trg ON public.connect_meeting_decis
 CREATE TRIGGER zoom_enqueue_decision_trg AFTER INSERT
   ON public.connect_meeting_decisions FOR EACH ROW EXECUTE FUNCTION public.zoom_enqueue_decision();
 
+-- Automatic queue worker registration: seeded ON, so enabling Zoom is the only activation
+-- step; an admin can still switch the loop off in Settings > Logs > Scheduler (zoom_sync).
+INSERT INTO public.job_registry (code, label_en, label_ar, cadence, is_active)
+VALUES ('zoom_sync', 'Zoom meeting/decision queue', 'طابور اجتماعات وقرارات Zoom', 'minutes', true)
+ON CONFLICT (code) DO NOTHING;
+
 -- Data reset: KEEP (integration configuration, meetings, recordings and audit history are records).
 DO $$
 DECLARE def text; marker text := '''api_tokens'', ';
@@ -540,9 +593,10 @@ END $$;
 DO $$
 DECLARE f text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['zoom_meeting_json(zoom_meetings)', 'zoom_meeting_create(jsonb,text)',
+  FOREACH f IN ARRAY ARRAY['zoom_require_write_or_job()', 'zoom_meeting_json(zoom_meetings)', 'zoom_meeting_create(jsonb,text)',
       'zoom_meeting_mark(uuid,jsonb)', 'zoom_invite_record(jsonb,text)',
-      'zoom_artifact_record(jsonb,text)', 'zoom_meetings_json()', 'zoom_queue_mark(uuid,text,text)',
+      'zoom_artifact_record(jsonb,text)', 'zoom_meetings_json()', 'zoom_queue_claim(integer)',
+      'zoom_queue_mark(uuid,text,text)',
       'zoom_event_inbound(jsonb)', 'zoom_oauth_state_create(text,text)',
       'zoom_oauth_state_consume(text)', 'zoom_token_save(text,text)', 'zoom_token_read()',
       'zoom_enqueue_meeting()', 'zoom_enqueue_decision()'] LOOP
@@ -558,7 +612,7 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION zoom_meeting_create(jsonb, text), zoom_meeting_mark(uuid, jsonb),
       zoom_invite_record(jsonb, text), zoom_artifact_record(jsonb, text), zoom_meetings_json(),
-      zoom_queue_mark(uuid, text, text), zoom_event_inbound(jsonb),
+      zoom_queue_claim(integer), zoom_queue_mark(uuid, text, text), zoom_event_inbound(jsonb),
       zoom_oauth_state_create(text, text), zoom_oauth_state_consume(text),
       zoom_token_save(text, text), zoom_token_read() TO pmis_app;
   END IF;

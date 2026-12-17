@@ -12,6 +12,7 @@ import { adminApi, API, grantProfile, loggedIn, makeUser, startApp, superDb, Api
  */
 let app: NestExpressApplication;
 let db: Pg;
+let meetingsCreated = 0;
 const realFetch = globalThis.fetch;
 beforeAll(async () => {
   app = await startApp();
@@ -40,6 +41,7 @@ beforeAll(async () => {
       return new Response('WEBVTT\n\n00:00.000 --> 00:02.000\nDecision approved.', { status: 200 });
     }
     if (/\/v2\/users\/[^/]+\/meetings$/.test(url)) {
+      meetingsCreated += 1;
       return json({ id: 987654321, join_url: 'https://zoom.us/j/987654321?pwd=abc', start_url: 'https://zoom.us/s/987654321' });
     }
     if (/\/v2\/meetings\/987654321$/.test(url) && init?.method === 'DELETE') {
@@ -184,15 +186,48 @@ describe('zoom integration (12310)', () => {
     expect(replay.body.duplicate).toBe(true);
   });
 
-  it('queued decision link is processed through the framework, never dropped', async () => {
+  it('queued decision link is processed once, never dropped or duplicated; the worker is registered ON', async () => {
     const { api } = await adminApi(app, db);
-    await db.query(
-      `INSERT INTO zoom_sync_queue (kind, payload, dedup_key)
-       VALUES ('decision_link', $1::jsonb, $2) ON CONFLICT (dedup_key) DO NOTHING`,
-      [JSON.stringify({ decision: `Approved ${TAG}` }), `decision:test-${TAG}`]);
+    // The automatic zoom_sync worker is seeded ON: enabling Zoom is the only activation step.
+    const reg = await db.query(
+      `SELECT is_active FROM job_registry WHERE code = 'zoom_sync'`);
+    expect(reg.rows).toHaveLength(1);
+    expect(reg.rows[0].is_active).toBe(true);
+    // The same decision enqueued twice (trigger replay / two paths) is one queue row.
+    for (let i = 0; i < 2; i++) {
+      await db.query(
+        `INSERT INTO zoom_sync_queue (kind, payload, dedup_key)
+         VALUES ('decision_link', $1::jsonb, $2) ON CONFLICT (dedup_key) DO NOTHING`,
+        [JSON.stringify({ decision: `Approved ${TAG}` }), `decision:test-${TAG}`]);
+    }
+    const rows = await db.query(
+      `SELECT status FROM zoom_sync_queue WHERE dedup_key = $1`, [`decision:test-${TAG}`]);
+    expect(rows.rows).toHaveLength(1);
     const done = await api.call('post', '/settings/integrations/external/zoom/queue/process', { reason });
     expect(done.status).toBe(200);
     expect(done.body.processed).toBeGreaterThanOrEqual(1);
     expect(done.body.failed).toBe(0);
+    // A second pass (worker racing the manual endpoint) claims nothing: no duplicate send.
+    const again = await api.call('post', '/settings/integrations/external/zoom/queue/process', { reason });
+    expect(again.status).toBe(200);
+    expect(again.body.total).toBe(0);
+    const after = await db.query(
+      `SELECT status FROM zoom_sync_queue WHERE dedup_key = $1`, [`decision:test-${TAG}`]);
+    expect(after.rows[0].status).toBe('processed');
+  });
+
+  it('the same dedup_key never creates a second Zoom meeting at the provider', async () => {
+    const { api } = await adminApi(app, db);
+    const before = meetingsCreated;
+    const body = {
+      topic: `Dedup ${TAG}`, starts_at: new Date(Date.now() + 7200_000).toISOString(),
+      duration_minutes: 30, dedup_key: `dedup:test-${TAG}`, reason,
+    };
+    const first = await api.call('post', '/settings/integrations/external/zoom/meetings', body);
+    const second = await api.call('post', '/settings/integrations/external/zoom/meetings', body);
+    expect(first.status).toBe(200);
+    expect(second.status).toBe(200);
+    expect(second.body.id).toBe(first.body.id);
+    expect(meetingsCreated).toBe(before + 1);
   });
 });
