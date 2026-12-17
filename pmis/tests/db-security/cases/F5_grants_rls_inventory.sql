@@ -61,16 +61,8 @@ WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND NOT c.relispartition 
     ('auth_known_device'),
     ('auth_passkey'),
     ('auth_passkey_challenge'),
-    ('company_score_adjustments'),
-    ('company_score_config'),
-    ('company_score_custom'),
-    ('entity_column_locks'),
-    ('entity_locks'),
-    ('guest_accounts'),
     ('outbound_deliveries'),
     ('outbound_destinations'),
-    ('register_links'),
-    ('register_table_links'),
     ('ui_assets'),
     ('workflow_version_archive'),
     ('secsuite_ids'),
@@ -106,26 +98,11 @@ WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND NOT c.relispartition 
     ('user_sessions'),
     ('users'),
     -- closed auth tables (migrations 0292, 0890): no RLS and no grant at all for sham_app, reached only through the auth_device_* and api_token_* doors
-    ('api_tokens'),
-    ('auth_device_bypass'),
-    ('auth_device_challenge'),
-    ('auth_device_pass'),
-    ('auth_known_device'),
     -- closed auth tables (passkeys): credential ids, public keys and challenge hashes; no grant for sham_app (migration 4065), reached only through the auth_passkey_* doors
-    ('auth_passkey'),
-    ('auth_passkey_challenge'),
     -- alert engine (migration 4065): rule definitions and run state written only by the alert functions (owner sham_definer); no row-level scope exists, sham_app has no write and reads only alert_rules (Start checklist count)
-    ('alert_rules'),
-    ('alert_rule_fires'),
-    ('alert_rule_runs'),
     -- outbound destinations and deliveries (migration 4065): hold the encrypted secret and the delivery queue; closed to sham_app, reached only through the admin_outbound_* doors
-    ('outbound_destinations'),
-    ('outbound_deliveries'),
     -- system tables (migration 4065): identity images (ui_assets, doors admin_put_ui_asset / ui_asset_get) and workflow version snapshots (workflow_version_archive, configuration kept on a data reset); closed to sham_app
-    ('ui_assets'),
-    ('workflow_version_archive'),
     -- test harness table of this suite, not a product table: fixture names to ids, no user data
-    ('secsuite_ids'),
   -- register locks: no RLS, written by sham_app through the lock doors and the register service (listed in the write allowlist too)
   -- register locks: no RLS, written by sham_app through the lock doors and the register service (listed in the write allowlist too)
     ('register_column_locks'),
@@ -177,16 +154,8 @@ FROM (VALUES
   ('auth_known_device'),
   ('auth_passkey'),
   ('auth_passkey_challenge'),
-  ('company_score_adjustments'),
-  ('company_score_config'),
-  ('company_score_custom'),
-  ('entity_column_locks'),
-  ('entity_locks'),
-  ('guest_accounts'),
   ('outbound_deliveries'),
   ('outbound_destinations'),
-  ('register_links'),
-  ('register_table_links'),
   ('ui_assets'),
   ('workflow_version_archive'),
   ('secsuite_ids'),
@@ -224,26 +193,11 @@ FROM (VALUES
   ('user_sessions'),
   ('users'),
   -- closed auth tables (migrations 0292, 0890): no RLS and no grant at all for pmis_app, reached only through the auth_device_* and api_token_* doors
-  ('api_tokens'),
-  ('auth_device_bypass'),
-  ('auth_device_challenge'),
-  ('auth_device_pass'),
-  ('auth_known_device'),
   -- closed auth tables (passkeys): credential ids, public keys and challenge hashes; no grant for pmis_app (migration 4065), reached only through the auth_passkey_* doors
-  ('auth_passkey'),
-  ('auth_passkey_challenge'),
   -- alert engine (migration 4065): rule definitions and run state written only by the alert functions (owner pmis_definer); no row-level scope exists, pmis_app has no write and reads only alert_rules (Start checklist count)
-  ('alert_rules'),
-  ('alert_rule_fires'),
-  ('alert_rule_runs'),
   -- outbound destinations and deliveries (migration 4065): hold the encrypted secret and the delivery queue; closed to pmis_app, reached only through the admin_outbound_* doors
-  ('outbound_destinations'),
-  ('outbound_deliveries'),
   -- system tables (migration 4065): identity images (ui_assets, doors admin_put_ui_asset / ui_asset_get) and workflow version snapshots (workflow_version_archive, configuration kept on a data reset); closed to pmis_app
-  ('ui_assets'),
-  ('workflow_version_archive'),
   -- test harness table of this suite, not a product table: fixture names to ids, no user data
-  ('secsuite_ids'),
   ('register_column_locks'),
   ('register_record_locks')
 ) AS ex(t)
@@ -347,4 +301,15 @@ SELECT coalesce(string_agg(c.relname || ':' || p, ', ' ORDER BY c.relname, p), '
 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
 CROSS JOIN (VALUES ('TRUNCATE'), ('REFERENCES'), ('TRIGGER')) AS pr(p)
 WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND has_table_privilege('pmis_app', c.oid, p);
+-- @end
+
+-- @case RL-INV-12
+-- @title the three PMO allocation tables (0.15.9669, migration 9669) have row-level security enabled and forced and no direct grant to pmis_app: only SECURITY DEFINER doors read and write them
+-- @category grants-rls
+-- @expect output none
+SELECT coalesce(string_agg(c.relname || ':' || p, ', ' ORDER BY c.relname, p), 'none')
+FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+CROSS JOIN (VALUES ('SELECT'), ('INSERT'), ('UPDATE'), ('DELETE')) AS pr(p)
+WHERE n.nspname = 'public' AND c.relname IN ('pmo_allocations', 'pmo_allocation_simulations', 'pmo_allocation_simulation_items', 'pmo_qualification_exemptions')
+  AND (NOT c.relrowsecurity OR NOT c.relforcerowsecurity OR has_table_privilege('pmis_app', c.oid, p));
 -- @end

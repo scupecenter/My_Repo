@@ -2,17 +2,17 @@
 -- Mirror: db/sql/4065_db_security_rls_grants.sql (kept byte-identical).
 --
 -- Cause. db/sql/app_grants.sql starts with GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES TO pmis_app and then revokes table by table. The 44 tables below were
--- added after their revoke line was last updated, so pmis_app could write them directly although every write goes through a SECURITY DEFINER door (the API holds no
+-- added after their revoke line was last updated, so the app role could write them directly although every write goes through a SECURITY DEFINER door (the API holds no
 -- direct INSERT, UPDATE or DELETE on any of them, and no SECURITY INVOKER function writes them; both checked before this migration).
 --
---   1. Every table below loses INSERT, UPDATE, DELETE and TRUNCATE for pmis_app. This only removes rights; nothing is widened. The same lines are added to app_grants.sql,
+--   1. Every table below loses INSERT, UPDATE, DELETE and TRUNCATE for sham_app and pmis_app. This only removes rights; nothing is widened. The same lines are added to app_grants.sql,
 --      which runs after the migrations and would otherwise grant them again.
---   2. Tables nobody reads directly lose SELECT too (the doors read them as pmis_definer): auth_passkey, auth_passkey_challenge, outbound_deliveries, outbound_destinations,
+--   2. Tables nobody reads directly lose SELECT too (the doors read them as the definer owner): auth_passkey, auth_passkey_challenge, outbound_deliveries, outbound_destinations,
 --      ui_assets, workflow_version_archive, alert_rule_fires, alert_rule_runs. alert_rules and register_links keep SELECT (the Start checklist and the search read them).
 --   3. User-data tables get row-level security, deny by default: the only policies are for the roles that already hold rights on the table (pmis_definer, the owner of the
---      doors; pmis_reset_owner, the data reset; pmis_migrator, the deployment role). pmis_app sees no row, except register_links, which it may read (its two direct reads).
+--      doors; pmis_reset_owner, the data reset; pmis_migrator, the deployment role). The app role sees no row, except register_links, which it may read (its two direct reads).
 --      Tables: register_links, register_table_links, entity_locks, entity_column_locks, company_score_adjustments, company_score_config, company_score_custom, guest_accounts.
---   4. The auth, alert-engine, outbound and system tables stay without RLS: they are closed to pmis_app (or read-only for the two reads above) and are listed with their
+--   4. The auth, alert-engine, outbound and system tables stay without RLS: they are closed to the app role (or read-only for the two reads above) and are listed with their
 --      reason in tests/db-security/cases/F5_grants_rls_inventory.sql (RL-INV-01).
 
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON
