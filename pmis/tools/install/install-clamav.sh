@@ -1,19 +1,20 @@
 #!/usr/bin/env bash
-# Sham PMIS: optional ClamAV virus scan for uploads (owner answer Q134). Called by install-ubuntu.sh when the owner chooses it, and runnable
+# PMO/PMIS: optional ClamAV virus scan for uploads (owner answer Q134). Called by install-ubuntu.sh when the owner chooses it, and runnable
 # on its own after a git pull:   sudo bash pmis/tools/install/install-clamav.sh
 #
 # What it does: installs clamav-daemon and clamav-freshclam (virus signatures, updated by freshclam), enables both services, lets the
-# API user read the clamd socket (group clamav), makes the API start after clamd, and sets in /etc/sham/sham.env:
+# API user read the clamd socket (group clamav), makes the API start after clamd, and sets in $SYSTEM_ENV_FILE:
 #   MALWARE_SCAN=clamd, CLAMD_SOCKET=/run/clamav/clamd.ctl, SCAN_FAILURE=fail_closed (an upload is refused with 503 while clamd is down).
 # Use SCAN_FAILURE=fail_open only with the owner's decision (Q195): the file is then stored and rescanned at 04:00.
 # Running it again changes nothing that is already in place.
 set -euo pipefail
+_install_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; . "$_install_dir/lib-system-identifier.sh"  # installation names derived from the one identifier registry
 
 [[ $EUID -eq 0 ]] || { echo "Run as root: sudo bash $0" >&2; exit 1; }
-CONF=/etc/sham/sham.env
-SERVICE_USER=sham
+CONF=$SYSTEM_ENV_FILE
+SERVICE_USER=$SYSTEM_USER
 SOCKET=/run/clamav/clamd.ctl
-DROPIN_DIR=/etc/systemd/system/sham-api.service.d
+DROPIN_DIR=/etc/systemd/system/$SYSTEM_API_UNIT.service.d
 
 [[ -r $CONF ]] || { echo "No installation found ($CONF missing). Run install-ubuntu.sh first." >&2; exit 1; }
 
@@ -64,7 +65,7 @@ Wants=clamav-daemon.service
 After=clamav-daemon.service
 EOF
 systemctl daemon-reload
-systemctl restart sham-api
+systemctl restart $SYSTEM_API_UNIT
 
 for _ in $(seq 1 30); do
   code=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$(sed -n 's/^PORT=//p' "$CONF")/api/v1/auth/session" || true)
