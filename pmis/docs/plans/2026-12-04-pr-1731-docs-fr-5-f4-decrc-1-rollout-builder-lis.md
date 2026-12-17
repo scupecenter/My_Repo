@@ -12,4 +12,4 @@ Extracted from the diff against `main`. It adds no scope. Spec note: `specs/pr-1
 Revert the PR. No migration is involved.
 
 ## Status
-Draft PR. This note does not merge anything.
+Docs only; prepared on current main in wave 7 (the generated schema.d.ts change of the original branch is already on main and is not carried).
