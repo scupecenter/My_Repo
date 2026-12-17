@@ -224,6 +224,41 @@ export class LibraryMenuService {
     return { ...doc, warnings: [...out.missing, ...asb] };
   }
 
+  /** GET /settings/library-generate-signing (item 14): enabled / assurance / due days / bulk. */
+  generateSigningSetting(): Promise<{ version: number } & Record<string, unknown>> {
+    return this.one(Prisma.sql`SELECT lib_generate_signing_json() AS j`);
+  }
+
+  /** PUT /settings/library-generate-signing: admin.settings delegate, reason, If-Match (database door checks). */
+  async setGenerateSigningSetting(ifMatch: string | undefined, raw: unknown): Promise<{ version: number } & Record<string, unknown>> {
+    const version = parseIfMatch(ifMatch);
+    if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) throw problems.validation([{ path: '/', code: 'invalid', message: 'The body is a JSON object.' }]);
+    const { reason, ...rest } = raw as Record<string, unknown>;
+    if (reason !== undefined && typeof reason !== 'string') throw problems.validation([{ path: '/reason', code: 'invalid', message: 'The reason is text.' }]);
+    return this.one(Prisma.sql`SELECT admin_set_lib_generate_signing(${JSON.stringify(rest)}::jsonb, ${(reason as string | undefined) ?? null}::text, ${version}::int) AS j`);
+  }
+
+  /** POST /library/signing-requests/:id/complete {reason}: assurance >= 1 needs a signed copy in the slot (database refuses otherwise). */
+  async completeSigning(requestId: string, raw: unknown) {
+    if (!uuidSchema.safeParse(requestId).success) throw problems.notFound();
+    const b = parse(reasonBody, raw);
+    return this.one(Prisma.sql`SELECT lib_generated_signing_complete(${requestId}::uuid, ${b.reason}::text) AS j`);
+  }
+
+  /** POST /library/forms/:id/generate-bulk {record_ids, remarks}: approved records only, settings-gated and capped; each lands in its slot with a signing request. */
+  async generateBulk(templateId: string, raw: unknown) {
+    const id = this.templateId(templateId);
+    const b = parse(z.object({ record_ids: z.array(uuidSchema).min(1).max(500), remarks: z.string().max(1000).nullable().optional() }).strict(), raw);
+    const cfg = await this.generateSigningSetting();
+    if (cfg.bulk_enabled !== true) throw problems.validation([{ path: '/record_ids', code: 'invalid', message: 'Bulk generation is not enabled in Settings > Library generate signing.' }]);
+    if (b.record_ids.length > (typeof cfg.bulk_max === 'number' ? cfg.bulk_max : 50)) throw problems.validation([{ path: '/record_ids', code: 'out_of_range', message: 'More than the configured bulk maximum.' }]);
+    const items = [];
+    for (const recordId of b.record_ids) {
+      items.push(await this.generate(id, { record_id: recordId, remarks: b.remarks ?? null }));
+    }
+    return { items, count: items.length };
+  }
+
   /** GET /library/generated/{id}/download: the stored file (audited with its purpose). */
   async download(docId: string, purpose: string | undefined) {
     if (!uuidSchema.safeParse(docId).success) throw problems.notFound();

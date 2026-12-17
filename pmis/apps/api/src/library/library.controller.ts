@@ -47,6 +47,32 @@ export class LibraryMenuController {
     return r.html;
   }
 
+  @Post('library/forms/:id/generate-bulk')
+  @HttpCode(201)
+  generateBulk(@Param('id') id: string, @Body() body: unknown) {
+    return this.lib.generateBulk(id, body);
+  }
+
+  @Post('library/signing-requests/:id/complete')
+  @HttpCode(200)
+  completeSigning(@Param('id') id: string, @Body() body: unknown) {
+    return this.lib.completeSigning(id, body);
+  }
+
+  @Get('settings/library-generate-signing')
+  async generateSigningSetting(@Res({ passthrough: true }) res: Response) {
+    const r = await this.lib.generateSigningSetting();
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
+  @Put('settings/library-generate-signing')
+  async setGenerateSigningSetting(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.lib.setGenerateSigningSetting(ifMatch, body);
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
   @Post('library/generated/:id/void')
   @HttpCode(200)
   voidDoc(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {

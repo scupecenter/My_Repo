@@ -305,3 +305,16 @@ describe('6007: generate from a register record (body and refusals)', () => {
     expect(bad.rows).toHaveLength(1);
   });
 });
+
+describe('6007 item 14: slot landing and signing journey (source negatives)', () => {
+  it('generation lands in a slot and opens a signing request; completion needs a signed copy', async () => {
+    const mig = (await db.query(`SELECT pg_get_functiondef('public.lib_generate_record(uuid,uuid,text)'::regprocedure) AS d`)).rows[0].d as string;
+    expect(mig).toContain('lib_generated_land_and_sign');
+    expect(mig).toContain('record_not_approved');
+    const complete = (await db.query(`SELECT pg_get_functiondef('public.lib_generated_signing_complete(uuid,text)'::regprocedure) AS d`)).rows[0].d as string;
+    expect(complete).toContain('No signed copy is in the slot yet');
+    expect(complete).toContain('signing request has expired');
+    const bulk = (await db.query(`SELECT pg_get_functiondef('public.lib_generate_record_bulk(uuid,uuid[],text)'::regprocedure) AS d`)).rows[0].d as string;
+    expect(bulk).toContain('Bulk generation is not enabled');
+  });
+});
