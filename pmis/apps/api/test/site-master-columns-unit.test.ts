@@ -20,7 +20,7 @@ import {
   displayOrder,
   menuColumns,
   type SiteMasterColumnRow,
-} from '../src/site-master/site-master-sections';
+} from '../src/views/site-master-sections';
 
 /** Workflow Studio S2 (contract 0.15.43, migration 0133): the pure parts, with no database. */
 const REASON = 'Studio test change';
