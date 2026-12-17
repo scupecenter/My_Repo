@@ -1,5 +1,5 @@
 import { randomInt } from 'node:crypto';
-import ExcelJS from 'exceljs';
+import * as Xlsx from './workbook';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -395,6 +395,9 @@ describe('deactivate, reactivate, bulk and TPL-STAFF import (9103)', () => {
     const existing = await freeRow(db);
     const fresh = await freeRow(db, { status: 'inactive' });
     await db.query('UPDATE staff_registry SET status = $1 WHERE employee_id = $2', ['inactive', fresh.id]);
+    // The status-change error row is created once, before newId is chosen: build() must not create rows,
+    // or a freeRow inside it could randomly take newId itself (still absent) and turn the 'new' row 'changed'.
+    const other = await freeRow(db);
     // A brand-new ID the file creates, plus a changed existing row, an unchanged row and two error rows.
     let newId = '';
     for (;;) {
@@ -406,7 +409,7 @@ describe('deactivate, reactivate, bulk and TPL-STAFF import (9103)', () => {
     const e = cur.rows[0];
     const headers = ['employee_id', 'name_en', 'name_ar', 'email', 'phone', 'position', 'team', 'main_role', 'region', 'status', 'notes'];
     const build = async (tpl: boolean) => {
-      const wb = new ExcelJS.Workbook();
+      const wb = new Xlsx.Workbook();
       const data = wb.addWorksheet('Data');
       data.addRow(headers);
       data.addRow([newId, 'Imported Person', 'شخص مستورد', `imported.${newId}@example.com`, '+218 91 234 5600', 'Site Engineer', 'cw', '', 'Tripoli', 'active', '']);
@@ -415,7 +418,6 @@ describe('deactivate, reactivate, bulk and TPL-STAFF import (9103)', () => {
       data.addRow(['12x4', 'Bad Person', 'شخص خاطئ', 'bad@example.com', '123', 'Site Engineer', 'cw', '', 'Nowhere', 'active', '']);
       const f = (await db.query('SELECT * FROM staff_registry WHERE employee_id = $1', [fresh.id])).rows[0];
       data.addRow([fresh.id, f.name_en, f.name_ar, f.email, f.phone, f.position, f.team, f.main_role ?? '', f.region, 'inactive', f.notes ?? '']);
-      const other = await freeRow(db);
       const o = (await db.query('SELECT * FROM staff_registry WHERE employee_id = $1', [other.id])).rows[0];
       data.addRow([other.id, o.name_en, o.name_ar, o.email, o.phone, o.position, o.team, o.main_role ?? '', o.region, 'inactive', o.notes ?? '']);
       if (tpl) { const t = wb.addWorksheet('_tpl'); t.addRows([['template_id', 'TPL-STAFF'], ['version', '1']]); t.state = 'veryHidden'; }
@@ -448,12 +450,17 @@ describe('deactivate, reactivate, bulk and TPL-STAFF import (9103)', () => {
     });
     expect(tpl.status).toBe(200);
     expect(String(tpl.headers['content-disposition'])).toContain('TPL-STAFF.xlsx');
-    const wb = new ExcelJS.Workbook();
-    await wb.xlsx.load(tpl.body as unknown as ExcelJS.Buffer);
+    const wb = new Xlsx.Workbook();
+    await wb.xlsx.load(tpl.body as unknown as Xlsx.Buffer);
     const data = wb.getWorksheet('Data')!;
     expect(data.getRow(1).getCell(1).value).toBe('employee_id');
     expect(data.getCell(2, 1).protection?.locked).toBe(false);
     expect(wb.getWorksheet('_tpl')?.state).toBe('veryHidden');
+    // Audit gap EXCEL-ROOT-04: the issued TPL-STAFF carries a signed identity, not legacy-unsigned.
+    const tplKv = new Map<string, string>();
+    wb.getWorksheet('_tpl')!.eachRow((row) => { tplKv.set(String(row.getCell(1).value ?? ''), String(row.getCell(2).value ?? '')); });
+    expect(tplKv.get('identity_signature')).toMatch(/^v1\./);
+    expect(tplKv.get('identity_sheets')).toContain('_tpl');
   });
 
   it('lists, searches and creates through the admin doors; plain users and missing step-up refused', async () => {
@@ -466,7 +473,7 @@ describe('deactivate, reactivate, bulk and TPL-STAFF import (9103)', () => {
     const wild = await admin.api.call('get', '/staff-registry?q=%25');
     expect(wild.status).toBe(200);
     expect(wild.body.items).toHaveLength(0);
-    let newId = '';
+    let newId: string;
     for (;;) {
       newId = String(randomInt(9500, 10000));
       const hit = await db.query('SELECT 1 FROM staff_registry WHERE employee_id = $1 UNION SELECT 1 FROM users WHERE employee_id = $1', [newId]);
