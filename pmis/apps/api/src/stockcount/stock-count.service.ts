@@ -7,7 +7,7 @@ import { StepUpService } from "../auth/step-up.service";
 import { parseIfMatch } from "../common/etag";
 import { ProblemException } from "../common/problem";
 import { parse } from "../common/zod";
-import { DbService } from "../db/db.service";
+import { DbDoorService } from "../platform/db-door";
 
 const putSettings = z.object({ reason: z.string().trim().min(3).max(1000), enabled: z.boolean() }).strict();
 
@@ -21,13 +21,13 @@ interface SettingJson { enabled: boolean; version: number; updated_at: string | 
 @Injectable()
 export class StockCountService {
   constructor(
-    private readonly db: DbService,
+    private readonly door: DbDoorService,
     private readonly access: AccessService,
     private readonly stepUp: StepUpService,
   ) {}
 
   private async setting(): Promise<SettingJson> {
-    const r = await this.db.tx.$queryRaw<{ j: SettingJson }[]>(Prisma.sql`SELECT wh_stock_count_json() AS j`);
+    const r = await this.door.queryRows<{ j: SettingJson }[]>(Prisma.sql`SELECT wh_stock_count_json() AS j`);
     return r[0]!.j;
   }
 
@@ -40,7 +40,7 @@ export class StockCountService {
   private async dto(j: SettingJson) {
     let updated_by: { id: string; display_name: string } | null = null;
     if (j.updated_by) {
-      const u = await this.db.tx.$queryRaw<{ display_name: string }[]>(Prisma.sql`SELECT display_name FROM users WHERE id = ${j.updated_by}::uuid`);
+      const u = await this.door.queryRows<{ display_name: string }[]>(Prisma.sql`SELECT display_name FROM users WHERE id = ${j.updated_by}::uuid`);
       updated_by = { id: j.updated_by, display_name: u[0]?.display_name ?? "" };
     }
     return { enabled: j.enabled, version: j.version, updated_at: j.updated_at, updated_by };
@@ -60,7 +60,7 @@ export class StockCountService {
     await this.stepUp.require(auth);
     const version = parseIfMatch(ifMatch);
     const b = parse(putSettings, raw);
-    const r = await this.db.tx.$queryRaw<{ j: SettingJson }[]>(Prisma.sql`
+    const r = await this.door.queryRows<{ j: SettingJson }[]>(Prisma.sql`
       SELECT admin_save_wh_stock_count(${JSON.stringify({ enabled: b.enabled })}::jsonb, ${b.reason}::text, ${version}::int) AS j`);
     return this.dto(r[0]!.j);
   }
