@@ -8,6 +8,8 @@ for (const c of [{ locale: 'en', w: 1280 }, { locale: 'ar', w: 1280 }, { locale:
     await page.addInitScript((l) => { localStorage.setItem('pmis.locale', l); }, c.locale);
     await login(page, 'pm');
     await answerAnnouncements(page, 'agree');
+
+    await page.getByTestId('nav-dashboard').click();
     await page.goto('/dashboard');
     await expect(page.getByTestId('page-dashboard')).toBeVisible();
     const chart = page.getByTestId('dash-status-chart');
@@ -16,6 +18,7 @@ for (const c of [{ locale: 'en', w: 1280 }, { locale: 'ar', w: 1280 }, { locale:
     const btn = page.getByTestId('dash-status-chart-png');
     await expect(btn).toBeVisible();
     await expect(btn).toHaveAttribute('aria-label', /.+/);
+
     const [dl] = await Promise.all([page.waitForEvent('download'), btn.click()]);
     expect(dl.suggestedFilename()).toMatch(/\.png$/);
     await page.screenshot({ path: `test-results/chart-png-${c.locale}-${c.w}.png` });
