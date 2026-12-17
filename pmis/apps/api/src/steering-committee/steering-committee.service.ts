@@ -5,7 +5,7 @@ import { AccessService } from "../access/access.service";
 import type { AuthContext } from "../auth/auth.types";
 import { StepUpService } from "../auth/step-up.service";
 import { parse } from "../common/zod";
-import { DbService } from "../db/db.service";
+import { DbDoorService } from "../platform/db-door";
 import { parseDocumentRef } from "../engines/document-esign";
 import { DECISION_OUTCOMES, EVIDENCE_KINDS, MEMBER_ROLES, RESPONSE_KINDS, SUBMISSION_KINDS, VOTE_CHOICES } from "./steering-committee.rules";
 
@@ -232,13 +232,12 @@ const scheduleMeetingBody = z.object({
 @Injectable()
 export class SteeringCommitteeService {
   constructor(
-    private readonly db: DbService,
+    private readonly doorSvc: DbDoorService,
     private readonly access: AccessService,
     private readonly stepUp: StepUpService,
   ) {}
   private async door<T>(sql: Prisma.Sql): Promise<T> {
-    const rows = await this.db.tx.$queryRaw<{ j: T }[]>(sql);
-    return rows[0]!.j;
+    return this.doorSvc.doorJ<T>(sql);
   }
   async screen(auth: AuthContext, submissionId?: string) {
     await this.access.requireAnyModuleView(auth, ["dashboard", "reports"]);

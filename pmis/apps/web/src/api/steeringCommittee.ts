@@ -8,36 +8,36 @@ export interface SteeringMember {
   alternate_user_id: string | null; delegate_user_id: string | null;
   delegate_from: string | null; delegate_to: string | null; coi_declared_at: string | null;
 }
-export interface SteeringCommitteeRow {
+interface SteeringCommitteeRow {
   id: string; code: string; name_en: string; name_ar: string | null;
   scope_kind: string; project_code: string | null; party_key: string | null;
   enabled: boolean; members: SteeringMember[]; settings: Record<string, unknown>;
 }
-export interface SteeringEvidence {
+interface SteeringEvidence {
   id: string; kind: string; ref: string; version_label: string;
   sha256: string; title: string; status: string;
 }
-export interface SteeringVote {
+interface SteeringVote {
   seat_user_id: string; voter_id: string; via: string; choice: string;
   coi_declared: boolean; note: string;
 }
-export interface SteeringAction {
+interface SteeringAction {
   id: string; kind: string; title: string; owner_id: string; due_at: string;
   status: string; escalation_level: number; evidence_note: string | null;
   evidence_required?: boolean; delivery_status?: string; effect_kind?: string | null;
   effect_key?: string | null; pmis_task_id?: string | null;
   closed_by: string | null; closed_at: string | null;
 }
-export interface SteeringEffect {
+interface SteeringEffect {
   id: string; decision_id: string; action_id: string | null; effect_kind: string;
   effect_key: string; status: string; attempts: number; last_error: string | null;
   next_retry_at: string | null; escalated_at: string | null; result: Record<string, unknown>;
 }
-export interface SteeringNotice {
+interface SteeringNotice {
   event_kind: string; user_id: string; role_key: string | null; channel: string;
   status: string; link: string | null; created_at: string;
 }
-export interface SteeringDecision {
+interface SteeringDecision {
   id: string; outcome: string; binding: boolean; returned_to_id: string | null; rationale: string; evidence_pack_sha256: string;
   decision_sha256: string; signed_by: string | null; signed_at: string | null;
   minutes_sha256: string | null; minutes_signed_by: string | null;
@@ -45,7 +45,7 @@ export interface SteeringDecision {
   effect_status?: string; ack_deadline?: string | null; signature_label?: string;
   pack_still_valid: boolean; actions: SteeringAction[];
 }
-export interface SteeringConnectBridge {
+interface SteeringConnectBridge {
   vote_without_meeting: boolean; meeting_required: boolean;
   minutes_is_evidence_only: boolean; alert_payload: string;
   meeting: {
@@ -93,7 +93,7 @@ export interface SteeringSubmission {
   votes: SteeringVote[]; decisions: SteeringDecision[];
   events: Array<{ event: string; actor_id: string | null; detail: Record<string, unknown>; created_at: string }>;
 }
-export interface SteeringScreen {
+interface SteeringScreen {
   generated_at: string; settings: Record<string, unknown>;
   settings_sources?: Record<string, { layer: string }>;
   selected_submission_id?: string | null;
