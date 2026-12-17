@@ -1,5 +1,7 @@
 # وثائق العميل | Customer Documents
 
+المنظومة منصة إدارة مشاريع المؤسسة، أي Enterprise Project Management (EPM)، تجمع حوكمة PMO وتنفيذ مشاريع PMIS لتسليم الاتصالات. The product is an Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery.
+
 > النظام مبني: التطبيق (واجهة وخادم وقاعدة بيانات) موجود في المستودع، وسجل ما بُني هو `CHANGELOG.md` و`HANDOVER.md`. بعض الصور في الوثائق الأقدم مأخوذة من النموذج الأولي ببيانات تجريبية مصطنعة.
 > The application (web, API and database) is built. `CHANGELOG.md` and `HANDOVER.md` are the record of what exists. Some screens in the older documents come from the prototype with synthetic data.
 
@@ -26,6 +28,9 @@
 | [file-limits.md](file-limits.md) | حدود الملفات والتصدير | Files and exports limits |
 | [schedules.md](schedules.md) | الجداول الزمنية | Schedules |
 | [stage-times.md](stage-times.md) | الوقت في المرحلة | Time in stage |
+| [10-installation-and-setup.md](10-installation-and-setup.md) | التركيب والإعداد | Installation and setup (on-prem) |
+| [11-backup-restore-and-audit.md](11-backup-restore-and-audit.md) | النسخ الاحتياطي والاستعادة والتدقيق | Backup, restore and audit |
+| [12-support-sla-and-training.md](12-support-sla-and-training.md) | الدعم وSLA والتدريب | Support, SLA and training |
 
 ## وثائق مخططة لاحقاً | Planned later
 
@@ -75,7 +80,6 @@
 | [report-center.md](report-center.md) | Report Center |
 | [record-links.md](record-links.md) | Links between records |
 | [settings-bundle-and-registry.md](settings-bundle-and-registry.md) | Settings bundle and Settings registry |
-| [bi-feed.md](bi-feed.md) | Report feed for business intelligence tools |
 | [settings-redesign.md](settings-redesign.md) | Settings screens, the new look |
 | [assistant.md](assistant.md) | Assistant |
 | [files-panel.md](files-panel.md) | Files panel |

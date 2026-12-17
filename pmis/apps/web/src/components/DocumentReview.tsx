@@ -3,6 +3,7 @@ import { GitCompareArrows, Stamp } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
 import { useDocCompare, useDocStamp, useDocStamps, type StampType, type VersionReview } from '@/api/documentReview';
+import { AskAboutRecordButton } from '@/components/AskAboutRecord';
 import { useMyProfile } from '@/api/profile';
 import { QueryFallback } from '@/components/States';
 
@@ -46,6 +47,7 @@ export function DocumentReview({ file, others }: { file: ReviewableFile; others:
   return (
     <div className="mt-2 w-full rounded-md border border-line bg-card2 p-2 text-sm" data-testid={`doc-review-${file.id}`}>
       <h4 className="flex items-center gap-2 font-semibold"><Stamp size={14} aria-hidden />{t('docReview.title')}</h4>
+      <AskAboutRecordButton kind="document" id={file.id} />
       {!stamps.data ? (
         <QueryFallback queries={[stamps]} testid={`doc-stamps-loading-${file.id}`} />
       ) : (

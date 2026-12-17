@@ -1,17 +1,17 @@
 # m208 BI feed: PostgreSQL test suites and customer connect guide (steps 6 and 7)
 
-Spec note for PR #1758, extracted from the diff against its base branch (`feat/pkgA-m208-bi-feed-core`). It states what the PR contains and adds no scope.
+Spec note for PR #1758, extracted from the diff against `main` (the BI feed core, migration 1701, is already on main). It states what the PR contains and adds no scope.
 
 ## Covering spec
 No separate spec document covers this slice; this note is its spec.
 
 ## Summary
 - Title: m208 BI feed: PostgreSQL test suites and customer connect guide (steps 6 and 7)
-- Base branch: `feat/pkgA-m208-bi-feed-core`
-- Size: 10 files changed, 428 insertions(+), 20 deletions(-)
-- Class: Behavior-changing: touches apps/web, contracts
+- Base branch: `main`
+- Size: 10 files, tests and docs only
+- Class: No runtime change: two API test suites and customer docs
 - Migration: none
-- Contract (`contracts/openapi.yaml`): changed
+- Contract (`contracts/openapi.yaml`): unchanged
 - Strings: unchanged
 
 ## API routes added or changed
@@ -51,8 +51,6 @@ No separate spec document covers this slice; this note is its spec.
 ## Files
 Code:
 - `HANDOVER.md`
-- `apps/web/src/pages/settings/Settings.tsx`
-- `contracts/openapi.yaml`
 Tests:
 - `apps/api/test/bi-feed-paging.test.ts`
 - `apps/api/test/bi-feed.test.ts`
@@ -62,3 +60,5 @@ Docs:
 - `docs/customer/bi-feed-ar.md`
 - `docs/customer/bi-feed.md`
 - `docs/guides/bi-feed-customer-activation.md`
+- `docs/plans/2026-12-04-pr-1758-m208-bi-feed-postgresql-test-suites-and-.md`
+- `docs/plans/specs/pr-1758-m208-bi-feed-postgresql-test-suites-and-.md`
