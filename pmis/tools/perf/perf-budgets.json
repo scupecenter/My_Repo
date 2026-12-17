@@ -1,0 +1,53 @@
+{
+  "mode": "warn",
+  "baseline": {
+    "established": false,
+    "requiredMainRuns": 10,
+    "note": "Warn-first: budgets only warn until a baseline from at least 10 main-branch CI runs is recorded here and mode is switched to enforce in a separate reviewed change. Enforcement without an established baseline is automatically downgraded to warn so a merge is never blocked unfairly.",
+    "bundleTotalGzipBytes": null,
+    "vitalsMedian": null
+  },
+  "bundle": {
+    "regressionWarnPct": 10,
+    "note": "Total and per-asset raw/gzip sizes are always reported. A regression warning fires when total gzip grows more than regressionWarnPct over baseline.bundleTotalGzipBytes (once recorded)."
+  },
+  "profiles": {
+    "mid-mobile-slow-4g": {
+      "device": "mid-range mobile (412x823 CSS px, deviceScaleFactor 2.625, touch)",
+      "cpuThrottlingRate": 4,
+      "network": { "downloadKbps": 1600, "uploadKbps": 750, "latencyMs": 150 },
+      "budgeted": true
+    },
+    "mid-mobile-slow-3g": {
+      "device": "mid-range mobile (412x823 CSS px, deviceScaleFactor 2.625, touch)",
+      "cpuThrottlingRate": 4,
+      "network": { "downloadKbps": 400, "uploadKbps": 400, "latencyMs": 400 },
+      "budgeted": false,
+      "note": "Report-only: measured and published, never budgeted, so very slow networks stay visible without gating merges."
+    }
+  },
+  "vitalsBudgets": {
+    "lcpMs": 2500,
+    "inpMs": 200,
+    "cls": 0.1,
+    "runsPerProfile": 3,
+    "aggregation": "median of runs"
+  },
+  "exemptions": [],
+  "exemptionSchema": {
+    "metric": "lcpMs | inpMs | cls | bundleTotalGzipBytes",
+    "profile": "optional profile name; omit to cover every profile",
+    "route": "optional route; omit to cover every route",
+    "reason": "required: why the budget cannot be met yet",
+    "approvedBy": "required: who approved the exemption",
+    "expires": "required: YYYY-MM-DD; an expired exemption is ignored and the budget applies again"
+  },
+  "slowQuery": {
+    "note": "No index is added from guesswork. A candidate index needs measured evidence from pg_stat_statements (see slow-query-report.sql) plus the acceptance plan in docs/ops/perf-budgets.md.",
+    "candidateThresholds": {
+      "minCalls": 100,
+      "minMeanExecMs": 50,
+      "minTotalExecSharePct": 1
+    }
+  }
+}
