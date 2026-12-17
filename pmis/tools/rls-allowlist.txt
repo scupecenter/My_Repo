@@ -69,7 +69,6 @@ entity_column_locks # edit locks; definer writes, read-only to sham_app (0565_en
 stored_object_meta # encrypted-object metadata; definer only (0048_storage_protection)
 outbound_destinations # webhook destinations; definer and reset owner only (0613)
 outbound_deliveries # webhook deliveries; definer and reset owner only (0613)
-outbound_channels # messenger channel config with the encrypted key; pmis_app has no INSERT/UPDATE/DELETE and SELECT only on the columns other than secret_enc (db/sql/app_grants.sql, 4038 migration), written only by definer functions, definer and reset owner hold the table grants (4038_notification_channels)
 data_reset_marker # reset coordination; definer and reset owner only (0146)
 data_reset_requests # reset requests; definer and reset owner only (0146)
 data_reset_request_files # reset request files; definer and reset owner only (0146)
@@ -83,3 +82,10 @@ api_tokens # personal API token hashes; REVOKE ALL from PUBLIC, definer and rese
 inbound_sources # inbound integrations config; REVOKE ALL from PUBLIC and from pmis_app (app_grants, C3), definer functions only (4084_inbound_integrations)
 inbound_keys # inbound integration keys; REVOKE ALL from PUBLIC and from pmis_app (app_grants, C3), definer functions only (4084_inbound_integrations)
 inbound_requests # inbound request log; REVOKE ALL from PUBLIC and from pmis_app (app_grants, C3), definer functions only (4084_inbound_integrations)
+
+# Measured without RLS at runtime by the PUBLIC-execute gate (isolated-test repair item 8).
+# The identity tables (users, groups, delegations, user_role_assignments + children) are
+# no-RLS by design (0003_region_rls: write-protected by privileges, backstop triggers and
+# idm_* functions) and are classified in the gate test, not here: listing them here would
+# demand app_grants write revokes that the identity write path does not allow.
+job_runs # job run log; REVOKE ALL from sham_app/pmis_app in app_grants.sql, definer only (0045)

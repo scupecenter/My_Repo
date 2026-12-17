@@ -343,6 +343,7 @@ historical exceptions so the gate can run on any tree.
 | 12226 | pmo_competing_decision_rights | #3916 |
 | 12230 | system_footer | #4024 |
 | 9971 | automation_flow_fire_alias | #4047 (repair record-kind fire: register_definitions alias shadowed the record variable d) |
+| 9972 | pmo_termination_release | #4026 |
 | 9977 | pmo_regprocedure_forward_fix | #805 (renumbered 2026-12-16 from 12233, site_sign_logistics keeper in #2506 with 12234 in #3811 and 12235 in #4026 after it; 9977 also sorts after 9670/9671/9674/9676 in lexicographic order so the forward fix is final on a fresh database) |
 | 9978 | rollout_contract_regprocedure_forward_fix | #805 (forward fix for the remaining to_regproc signature probes in historical 9799 and 9636; sorts after both in lexicographic order) |
 | 12231 | ai48_mobile_persisted | #2610 (renumbered from 12046 above main 12226; 12227 contract of 9799 and 12230 in #4024 skipped) |
@@ -350,6 +351,7 @@ historical exceptions so the gate can run on any tree.
 | 12234 | ai_visual_inspection | #3811 (renumbered from 12232 on restack onto main a63efae46754; 12232 keeper is perf_ui_persisted in #2610 on main, 12231 keeper is ai48_mobile_persisted; originally renumbered from 12226) |
 | 9970 | ai_visual_late_binding | #3811 (late binding for 12234: ai_calls FK, feature check, registry rows, union shared functions) |
 | 9973 | pmo_no_self_approval_late_binding | #3811 (repair 12226 section 03: lexicographic order let 9674 overwrite the no-self-approval route, 9643 drop the viewer level, and the backstop triggers were never created) |
+| 12235 | ai48_tick_lock_wait | #4026 (renumbered 2026-12-16 from 12233, site_sign_logistics keeper in #2506; earlier renumbered from 12231 after #2610 took 12231/12232 on main; earlier renumbered from 12226, pmo_competing_decision_rights keeper) |
 | 12308 | gis_network_layer | #3900 |
 | 9799 | rollout_one_plan | #3916 |
 | 12309 | system_identifier_footer | #4025 |
