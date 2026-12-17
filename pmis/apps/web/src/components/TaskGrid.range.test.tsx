@@ -77,7 +77,7 @@ describe('TaskGrid range edit (N-054)', () => {
   });
 
   it('does nothing when the Display option rangeedit is off', () => {
-    localStorage.setItem('pmis.table.task-grid.anon', JSON.stringify({ display: { rangeedit: false }, hidden: [], width: {}, order: [] }));
+    localStorage.setItem('sham.table.task-grid.anon', JSON.stringify({ display: { rangeedit: false }, hidden: [], width: {}, order: [] }));
     grid();
     selectRect('t1', 't2');
     const c = clip();
