@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { LogOut } from 'lucide-react';
+import { ErrorState, LoadingSkeleton } from '@/components/States';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { api } from '@/api/client';
@@ -67,6 +68,8 @@ export function Portal({ me }: { me: Me }) {
 
       <section className="mb-4">
         <h2 className="mb-1 text-sm font-semibold">{t('portal.sites', { count: siteTotal })}</h2>
+        {sites.isError ? <ErrorState onRetry={() => void sites.refetch()} testid="portal-sites-error" />
+          : sites.isLoading ? <LoadingSkeleton rows={3} testid="portal-sites-loading" /> : null}
         <ul className="space-y-1" data-testid="portal-sites">
           {(sites.data?.items ?? []).map((s) => (
             <li key={s.id} className="rounded border border-line px-2 py-1 text-sm">
@@ -79,6 +82,8 @@ export function Portal({ me }: { me: Me }) {
 
       <section className="mb-4">
         <h2 className="mb-1 text-sm font-semibold">{t('portal.registers', { count: registers.data?.items.length ?? 0 })}</h2>
+        {registers.isError ? <ErrorState onRetry={() => void registers.refetch()} testid="portal-registers-error" />
+          : registers.isLoading ? <LoadingSkeleton rows={3} testid="portal-registers-loading" /> : null}
         <ul className="space-y-1" data-testid="portal-registers">
           {(registers.data?.items ?? []).map((r) => (
             <li key={r.register_key} className="flex items-center justify-between rounded border border-line px-2 py-1 text-sm">

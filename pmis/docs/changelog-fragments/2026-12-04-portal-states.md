@@ -1,0 +1,1 @@
+- Client portal: the shared sites and registers lists show a loading skeleton while they load and an error card with a retry on failure. Before, a failed load read as an empty list. No contract change, no new table, grant or permission.

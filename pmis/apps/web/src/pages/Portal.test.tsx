@@ -1,7 +1,10 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { App } from '@/App';
+import { server } from '@/mocks/server';
+import { API_BASE } from '@/api/client';
 import { renderApp, signIn } from '@/test/utils';
 
 /** The client read-only portal (spec `docs/spec/client-readonly-portal.md`): a guest lands on the calm portal, staff never see it. */
@@ -23,6 +26,16 @@ describe('Client portal', () => {
     // no write, export, download or message control: the only button is the sign-out
     expect(within(portal).getAllByRole('button')).toHaveLength(1);
     expect(screen.queryByTestId('filter-add')).toBeNull();
+  });
+
+  it('a failed sites or registers load shows an error with a retry, never an empty list', async () => {
+    await signIn('guest');
+    server.use(http.get(`${API_BASE}/sites`, () => HttpResponse.json({ type: 'x', title: 'Boom', status: 500, code: 'unknown' }, { status: 500 })));
+    renderApp(<App />, { route: '/' });
+    await screen.findByTestId('portal');
+    expect(await screen.findByTestId('portal-sites-error', {}, { timeout: 4000 })).toBeInTheDocument();
+    // the registers list still loads
+    await waitFor(() => expect(screen.getByTestId('portal-registers').querySelectorAll('li').length).toBeGreaterThan(0));
   });
 
   it('redirects a guest from a staff route to the portal', async () => {
