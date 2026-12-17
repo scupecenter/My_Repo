@@ -126,6 +126,9 @@ const pmfRecon = () => {
 };
 let fbud: { budgets: { currency: string; lines: { scope: 'site' | 'party'; ref: string; planned: number; note?: string }[] }; version: number } = { budgets: { currency: 'LYD', lines: [] }, version: 1 };
 let perf = { thresholds: structuredClone(PERF_DEFAULT), version: 1 };
+/** 0.15.9635 (migration 9635): whether a Google Maps API key is stored (the key itself is never kept here, only the flag). */
+let mapGoogleKey = false;
+let mapGoogleKeyVersion = 0;
 const notificationIntelligence = { enabled: false, fatigue_cap_per_day: 50, collapse_window_minutes: 60, urgent_score_floor: 80, kind_weights: { security_alert: 90, approval_due: 70, task_rejected: 60, no_holder: 65, sla_negative_duration: 75 } as Record<string, number>, role_weights: { admin: 5, member: 0 } as Record<string, number>, deadline_window_hours: 72, deadline_boost: 20, fatigue_cap_by_role: {} as Record<string, number>, smart_send_time_enabled: false, quiet_start_hour: 22, quiet_end_hour: 7, send_step_minutes: 30, max_defer_hours: 12, conflict_notify_owner: false, conflict_dedupe_window_hours: 24, version: 1, updated_at: null as string | null };
 let PC = { enabled: false, version: 1, updated_at: null as string | null, updated_by: null as { id: string; display_name: string; employee_id: string | null } | null };
 let scoreCfg = { weights: { schedule: 25, quality: 25, snags: 10, delays: 10, cost_of_delay: 10, completed_work: 10, compliance: 5, responsiveness: 5 } as Record<string, number>, adjust_bound: 10 as number, delay_ceiling: 30, grace_days: 7, cost_ceiling_pct: 10, version: 1 };
@@ -5004,7 +5007,7 @@ export const settingsHandlers = [
           if (typeof n !== 'number' || !Number.isInteger(n) || n < lo || n > hi) errs.push({ path: `${path}/${k}`, code: 'invalid' });
         }
       } else if (name === 'map') {
-        for (const k of Object.keys(o)) if (!['enabled', 'tile_url', 'min_zoom', 'max_zoom', 'attribution', 'center_lat', 'center_lon', 'default_zoom', 'weather_mode', 'weather_note_en', 'weather_note_ar', 'route_link_url'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+        for (const k of Object.keys(o)) if (!['enabled', 'tile_url', 'min_zoom', 'max_zoom', 'attribution', 'center_lat', 'center_lon', 'default_zoom', 'weather_mode', 'weather_note_en', 'weather_note_ar', 'route_link_url', 'tile_source', 'google_enabled', 'google_layer', 'geocoding_provider', 'google_region', 'gis_enabled', 'gis_provider', 'gis_layers_visible', 'gis_cluster_radius_px', 'gis_geofence_radius_m', 'gis_field_collection_enabled', 'gis_offline_enabled', 'gis_require_geofence', 'gis_max_accuracy_m', 'gis_notify_on_collection', 'gis_ai_draft_enabled', 'gis_route_max_stops'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
         if (typeof o.enabled !== 'boolean') errs.push({ path: `${path}/enabled`, code: 'invalid' });
         if (typeof o.tile_url !== 'string' || !isSafeTileTemplate(o.tile_url)) errs.push({ path: `${path}/tile_url`, code: 'invalid' });
         if (o.route_link_url !== undefined && (typeof o.route_link_url !== 'string' || (o.route_link_url !== '' && (!/^https:\/\/[A-Za-z0-9.-]+(\/[A-Za-z0-9._~%/{}?=&,+:@!-]*)?$/.test(o.route_link_url) || !o.route_link_url.includes('{points}'))))) errs.push({ path: `${path}/route_link_url`, code: 'invalid' });
@@ -5016,6 +5019,18 @@ export const settingsHandlers = [
         if (!['off', 'manual', 'forecast'].includes(o.weather_mode as string)) errs.push({ path: `${path}/weather_mode`, code: 'invalid' });
         if (typeof o.weather_note_en !== 'string' || o.weather_note_en.length > 500) errs.push({ path: `${path}/weather_note_en`, code: 'invalid' });
         if (typeof o.weather_note_ar !== 'string' || o.weather_note_ar.length > 500) errs.push({ path: `${path}/weather_note_ar`, code: 'invalid' });
+        oneOf(o, path, 'tile_source', ['self_hosted', 'google']);
+        oneOf(o, path, 'google_layer', ['roadmap', 'satellite']);
+        oneOf(o, path, 'geocoding_provider', ['none', 'google']);
+        if (typeof o.google_enabled !== 'boolean') errs.push({ path: `${path}/google_enabled`, code: 'invalid' });
+        if (typeof o.google_region !== 'string' || (o.google_region !== '' && !/^[A-Za-z]{2}$/.test(o.google_region))) errs.push({ path: `${path}/google_region`, code: 'invalid' });
+        if ((o.tile_source === 'google' || o.geocoding_provider === 'google') && o.google_enabled !== true) errs.push({ path: `${path}/google_enabled`, code: 'invalid' });
+        // 0.15.12308 (migration 12308): the GIS layer keys are optional in a stored section; when present they are checked exactly as the database checks them.
+        for (const k of ['gis_enabled', 'gis_field_collection_enabled', 'gis_offline_enabled', 'gis_require_geofence', 'gis_notify_on_collection', 'gis_ai_draft_enabled'] as const) if (o[k] !== undefined && typeof o[k] !== 'boolean') errs.push({ path: `${path}/${k}`, code: 'invalid' });
+        if (o.gis_provider !== undefined && o.gis_provider !== 'osm' && o.gis_provider !== 'google') errs.push({ path: `${path}/gis_provider`, code: 'invalid' });
+        if (o.gis_provider === 'google' && o.google_enabled !== true) errs.push({ path: `${path}/gis_provider`, code: 'invalid' });
+        if (o.gis_layers_visible !== undefined && (!Array.isArray(o.gis_layers_visible) || o.gis_layers_visible.length > 50 || o.gis_layers_visible.some((e) => typeof e !== 'string' || e.length > 60))) errs.push({ path: `${path}/gis_layers_visible`, code: 'invalid' });
+        for (const [k, lo, hi] of [['gis_cluster_radius_px', 0, 200], ['gis_geofence_radius_m', 10, 100000], ['gis_max_accuracy_m', 1, 10000], ['gis_route_max_stops', 1, 200]] as const) if (o[k] !== undefined && (!Number.isInteger(o[k]) || (o[k] as number) < lo || (o[k] as number) > hi)) errs.push({ path: `${path}/${k}`, code: 'invalid' });
       } else if (name === 'derived_dates') {
         for (const k of Object.keys(o)) {
           if (!['warranty_end', 'equipment_next_due', 'equipment_interval_months', 'template_tokens'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
@@ -5134,6 +5149,36 @@ export const settingsHandlers = [
     if (errs.length) return fields(...errs);
     C().uiFeatures = { sections: { ...UF().sections, ...sec } as UiFeaturesSetting['sections'], version: UF().version + 1, updated_by: me(), updated_at: new Date().toISOString() }; save();
     return HttpResponse.json(UF(), tag(UF().version));
+  }),
+  // 0.15.9635 (migration 9635): Google Maps as a settings option (status, geocoding, the write-only API key)
+  http.get(`${B}/maps/google/status`, () => {
+    const g = guard(); if (g) return g;
+    const m = (UF().sections as unknown as Record<string, Record<string, unknown>>).map ?? {};
+    const enabled = m.google_enabled === true;
+    const available = enabled && mapGoogleKey;
+    return HttpResponse.json({ available, enabled, key_configured: mapGoogleKey, tile_source: m.tile_source ?? 'self_hosted', google_layer: m.google_layer ?? 'roadmap', geocoding: available && m.geocoding_provider === 'google', region: m.google_region ?? '' });
+  }),
+  http.get(`${B}/maps/google/geocode`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    const q = new URL(request.url).searchParams.get('q') ?? '';
+    if (q.trim() === '') return problem(422, 'validation_failed', 'An address.');
+    return HttpResponse.json({ results: [{ lat: 32.9, lon: 13.2, label: 'Tripoli, Libya', place_id: 'mock-tripoli' }] });
+  }),
+  http.get(`${B}/settings/map-google-key`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ key_configured: mapGoogleKey, version: mapGoogleKeyVersion }, tag(mapGoogleKeyVersion)); }),
+  http.put(`${B}/settings/map-google-key`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'Send the ETag you last read in If-Match.');
+    const p = ver(request, mapGoogleKeyVersion); if (p) return p;
+    const b = await body<{ reason?: string; key?: string; clear?: boolean }>(request);
+    const errs: { path: string; code: string }[] = [];
+    if (typeof b.reason !== 'string' || b.reason.trim().length < 3) errs.push({ path: '/reason', code: 'invalid' });
+    if (b.clear === true) { if (b.key) errs.push({ path: '/key', code: 'invalid' }); }
+    else if (typeof b.key !== 'string' || !/^[A-Za-z0-9_-]{20,100}$/.test(b.key)) errs.push({ path: '/key', code: 'invalid' });
+    if (errs.length) return fields(...errs);
+    mapGoogleKey = b.clear === true ? false : true;
+    mapGoogleKeyVersion += 1;
+    save();
+    return HttpResponse.json({ key_configured: mapGoogleKey, version: mapGoogleKeyVersion }, tag(mapGoogleKeyVersion));
   }),
   // 9886: the due-date overdue escalation policy
   http.get(`${B}/settings/due-date-escalation`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(DDE(), tag(DDE().version)); }),
@@ -6967,3 +7012,83 @@ const handlers = [
 ];
   return handlers;
 })();
+
+// ISDP-08 GIS mocks (consolidated here: mocks file-count ratchet).
+
+
+/** ISDP-08 (migration 12308): GIS network layer mocks — one project, one network, no sites yet. */
+const overview = {
+  settings: { gis_enabled: true, gis_provider: 'osm', gis_geofence_radius_m: 500 },
+  projects: [{ id: null, code: 'program', name_en: 'Program', name_ar: null, status: 'active' }],
+  layers: [
+    { code: 'networks', name_en: 'Networks', name_ar: 'الشبكات', kind: 'networks', visible_default: true, min_zoom: 0, max_zoom: 19, opacity: 1, color: '#0f766e', sort_order: 10, is_active: true },
+    { code: 'sites', name_en: 'Sites', name_ar: 'المواقع', kind: 'sites', visible_default: true, min_zoom: 0, max_zoom: 19, opacity: 1, color: '#1d4ed8', sort_order: 20, is_active: true },
+    { code: 'geofence', name_en: 'Geofence', name_ar: 'السياج الجغرافي', kind: 'geofence', visible_default: true, min_zoom: 0, max_zoom: 19, opacity: 1, color: '#9333ea', sort_order: 40, is_active: true },
+  ],
+  networks: [],
+  summary: {
+    networks: 0, assigned_sites: 0, unassigned_sites: 0, sites_without_coordinates: 0,
+    open_tasks: 0, late_tasks: 0, field_pending: 0, field_outside_geofence: 0,
+  },
+  as_of: '2026-12-15T00:00:00.000Z',
+};
+
+export const gisHandlers = [
+  http.get(`${B}/gis/overview`, () => guard() ?? HttpResponse.json(overview)),
+  http.post(`${B}/gis/networks`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const b = (await request.json()) as Record<string, unknown>;
+    return HttpResponse.json({ id: crypto.randomUUID(), project_code: b.project_code ?? 'program', code: b.code, name_en: b.name_en, sites: [], site_count: 0 }, { status: 201 });
+  }),
+  http.put(`${B}/gis/networks/:id`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const b = (await request.json()) as Record<string, unknown>;
+    return HttpResponse.json({ id: params.id, ...b, sites: [], site_count: 0 });
+  }),
+  http.post(`${B}/gis/networks/:id/sites`, ({ params }) => guard() ?? HttpResponse.json({ id: params.id, sites: [], site_count: 0 })),
+  http.delete(`${B}/gis/networks/:id/sites/:siteId`, ({ params }) => guard() ?? HttpResponse.json({ id: params.id, sites: [], site_count: 0 })),
+  http.put(`${B}/gis/layers`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const b = (await request.json()) as { layers: unknown[] };
+    return HttpResponse.json(b.layers);
+  }),
+  http.get(`${B}/gis/route`, () => guard() ?? HttpResponse.json({
+    network_id: '', provider: 'osm', start: { lat: 32.9, lon: 13.2 }, stops: [], total_m: 0,
+    navigation_link: '', sites_without_coordinates: 0,
+  })),
+  http.post(`${B}/gis/field-collections`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const b = (await request.json()) as Record<string, unknown>;
+    return HttpResponse.json({
+      id: crypto.randomUUID(), client_id: b.client_id, site_id: b.site_id,
+      geofence_status: 'unknown', distance_m: null, state: 'pending', replayed: false,
+      created_at: new Date().toISOString(),
+    }, { status: 201 });
+  }),
+  http.get(`${B}/gis/field-collections`, () => guard() ?? HttpResponse.json([])),
+  http.post(`${B}/gis/field-collections/:id/review`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const b = (await request.json()) as Record<string, unknown>;
+    return HttpResponse.json({ id: params.id, state: b.state });
+  }),
+  http.get(`${B}/gis/report`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (new URL(request.url).searchParams.get('format') === 'csv') {
+      return new HttpResponse('project_code,network_code,site_code\n', { headers: { 'Content-Type': 'text/csv' } });
+    }
+    return HttpResponse.json({ rows: [] });
+  }),
+  http.post(`${B}/gis/ai-drafts`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const b = (await request.json()) as Record<string, unknown>;
+    return HttpResponse.json({
+      id: crypto.randomUUID(), state: 'draft', prompt: b.prompt,
+      draft: { findings: [], applied: false }, created_at: new Date().toISOString(),
+    }, { status: 201 });
+  }),
+  http.post(`${B}/gis/ai-drafts/:id/decide`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const b = (await request.json()) as Record<string, unknown>;
+    return HttpResponse.json({ id: params.id, state: b.state, draft: { applied: false } });
+  }),
+];

@@ -1,9 +1,10 @@
 openapi: 3.1.0
 info:
   title: Telecom Site Delivery Workspace EPM API
-  version: 0.15.12234
+  version: 0.15.12308
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.12308 (2026-12-15, ISDP-08): the GIS network layer (migration 12308, mirror `db/sql/12308_gis_network_layer.sql`; spec `docs/spec/gis-network-layer.md`). Additive. Project, then network, then site over the merged site map and geofence; `UiMap` gains the optional `gis_*` keys (provider `osm` base, `google` only as the 9635 settings option) and the `tile_source`/`google_*`/`geocoding_provider` keys of 0.15.9635. New paths: `GET /gis/overview`, `POST /gis/networks`, `PUT /gis/networks/{id}`, `POST /gis/networks/{id}/sites`, `DELETE /gis/networks/{id}/sites/{siteId}`, `PUT /gis/layers`, `GET /gis/route`, `POST`/`GET /gis/field-collections`, `POST /gis/field-collections/{id}/review`, `GET /gis/report`, `POST /gis/ai-drafts`, `POST /gis/ai-drafts/{id}/decide`, plus the 9635 doors `GET /maps/google/status`, `GET /maps/google/geocode`, `GET /maps/google/tiles/{layer}/{z}/{x}/{y}`, `GET`/`PUT /settings/map-google-key` (write-only key, never returned). Doors are checked against the `sites` grid and the caller's regions; field collection is idempotent by `client_id`; AI drafts apply nothing by themselves.
     - 0.15.12234 (2026-12-15, migration 12234, ISDP-09): AI visual inspection as a human reviewer's assistant only. Feature `visual_inspection` (default off) drafts findings over quality photos with evidence, confidence, checklist diff and sources; a person approves or rejects the draft. No automatic acceptance, sending or deletion (`auto_accepted` always false). `PUT /settings/ai/visual` (scope/model/limits/confidence/retention/cost/external lock/emergency stop/auto-request/maker-checker/escalation; reason, If-Match, step-up, audit), `POST/GET /ai/visual-inspection`, `GET /ai/visual-inspection/stats`, `GET /ai/visual-inspection/{id}`, `POST /ai/visual-inspection/{id}/run`, `POST /ai/visual-inspection/{id}/decision`; region-membership scoped, quality photo/slot/site/task/KCP relations, central notifications, daily expiry/escalation/retention job, forced-RLS door table.
     - 0.15.9735 (2026-12-16, migration 9735): semantic index (embeddings ranking behind the reader gates; the index never answers, it only ranks, every hit re-read as the caller). Feature `semantic_index` default off; `PUT /settings/ai/semantic` per-source doors and chunking knobs, reason/If-Match/step-up/audit; ask gains `semantic: true`. Deploy prerequisite: pgvector on PostgreSQL 16.
     - 0.15.9731 (2026-12-16): the visible UI design list carries `sapphire` (migration 9731, mirror `db/sql/9731_ui_brand_sapphire.sql`). Non-additive. `UiBrand` is `current`, `sapphire`, `executive`, `field`, `obsidian`, `sahara`, `primer`; stored user and organization design values move with the list, and an upgraded client sending the earlier design value reads as `sapphire`. The design is a visual profile only, independent of the internal code identifier and of the display name; status colours never change.
@@ -992,6 +993,8 @@ tags:
   - name: projects
     description: The project directory and the caller's default project.
 
+  - name: gis
+    description: "ISDP-08 GIS network layer (migration 12308) and Google Maps settings option (migration 9635): project, then network, then site; OpenStreetMap base, Google only with the admin write-only key."
 paths:
   /pmo-integration/connectors:
     get:
@@ -58010,6 +58013,311 @@ paths:
         '409': {$ref: '#/components/responses/Conflict'}
         '410': {$ref: '#/components/responses/Gone'}
 
+  /gis/overview:
+    get:
+      tags: [gis]
+      operationId: getGisOverview
+      summary: The GIS hierarchy, layers and live summary
+      description: 'ISDP-08. Project, then network, then site with live task counts; sites or dashboard view, caller regions.'
+      parameters: [{ name: project_code, in: query, schema: { type: string } }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /gis/networks:
+    post:
+      tags: [gis]
+      operationId: createGisNetwork
+      summary: Create a GIS network
+      description: 'sites edit in the caller regions; audited; central notification.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /gis/networks/{id}:
+    put:
+      tags: [gis]
+      operationId: saveGisNetwork
+      summary: Edit a GIS network
+      description: 'sites edit; audited.'
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /gis/networks/{id}/sites:
+    post:
+      tags: [gis]
+      operationId: assignGisSites
+      summary: Assign sites to a network
+      description: 'A site joins only a network of its own project and inside the caller regions.'
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /gis/networks/{id}/sites/{siteId}:
+    delete:
+      tags: [gis]
+      operationId: unassignGisSite
+      summary: Remove a site from a network
+      description: 'sites edit; audited.'
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }, { name: siteId, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /gis/layers:
+    put:
+      tags: [gis]
+      operationId: saveGisLayers
+      summary: Save GIS layer definitions
+      description: 'admin.settings edit with a reason; audited.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /gis/route:
+    get:
+      tags: [gis]
+      operationId: getGisRoute
+      summary: Navigation order for one network
+      description: 'Nearest-first from lat/lon, late sites first when close; external link only from the admin route-link template.'
+      parameters: [{ name: network_id, in: query, schema: { type: string, format: uuid } }, { name: lat, in: query, schema: { type: number } }, { name: lon, in: query, schema: { type: number } }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /gis/field-collections:
+    post:
+      tags: [gis]
+      operationId: createGisFieldCollection
+      summary: Capture one field point
+      description: 'Idempotent by client_id for the offline outbox; the server judges the geofence.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    get:
+      tags: [gis]
+      operationId: listGisFieldCollections
+      summary: List field collections
+      description: 'sites view, caller regions.'
+      parameters: [{ name: state, in: query, schema: { type: string, enum: [pending, reviewed, accepted, rejected] } }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /gis/field-collections/{id}/review:
+    post:
+      tags: [gis]
+      operationId: reviewGisFieldCollection
+      summary: Review a field collection
+      description: 'sites approve; the collector is notified centrally.'
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /gis/report:
+    get:
+      tags: [gis]
+      operationId: getGisReport
+      summary: GIS report rows (JSON or CSV)
+      description: 'sites export in the door; format=csv downloads the same rows.'
+      parameters: [{ name: project_code, in: query, schema: { type: string } }, { name: format, in: query, schema: { type: string, enum: [json, csv] } }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /gis/ai-drafts:
+    post:
+      tags: [gis]
+      operationId: createGisAiDraft
+      summary: Create an AI draft review
+      description: 'Draft only, off by default in the map settings; approval applies nothing.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /gis/ai-drafts/{id}/decide:
+    post:
+      tags: [gis]
+      operationId: decideGisAiDraft
+      summary: Approve or reject an AI draft
+      description: 'Human verdict only; nothing is applied by this door.'
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /maps/google/status:
+    get:
+      tags: [gis]
+      operationId: getGoogleMapsStatus
+      summary: Google Maps availability
+      description: '0.15.9635. Whether Google is on and a key is stored; the key is never returned.'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /maps/google/geocode:
+    get:
+      tags: [gis]
+      operationId: googleGeocode
+      summary: Address lookup through the server
+      description: '0.15.9635. 404 while Google is off or has no key.'
+      parameters: [{ name: q, in: query, required: true, schema: { type: string } }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /maps/google/tiles/{layer}/{z}/{x}/{y}:
+    get:
+      tags: [gis]
+      operationId: googleTile
+      summary: One Google tile through the server
+      description: '0.15.9635. The browser never contacts Google. The layer must equal the google_layer setting; the other layer answers 404 and spends nothing.'
+      parameters: [{ name: layer, in: path, required: true, schema: { type: string, enum: [roadmap, satellite] } }, { name: z, in: path, required: true, schema: { type: integer } }, { name: x, in: path, required: true, schema: { type: integer } }, { name: y, in: path, required: true, schema: { type: integer } }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/map-google-key:
+    get:
+      tags: [gis]
+      operationId: getMapGoogleKey
+      summary: Is a Google Maps key stored
+      description: '0.15.9635. Returns only key_configured and version (the If-Match value for the write), also as ETag.'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    put:
+      tags: [gis]
+      operationId: saveMapGoogleKey
+      summary: Save or clear the Google Maps key
+      description: '0.15.9635. Write-only, System Admin only (a delegate of admin.settings is refused) with a fresh step-up, a reason and If-Match on the version last read (428 missing, 412 stale); clearing is refused while Google is on.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /field-forms/{id}/photos/{key}:
     get:
       tags: [sites]
@@ -69856,6 +70164,23 @@ components:
         weather_note_en: { type: string, maxLength: 500, description: 'The manual weather and access note in English (mode manual).' }
         weather_note_ar: { type: string, maxLength: 500, description: 'The manual weather and access note in Arabic (mode manual).' }
         route_link_url: { type: string, maxLength: 200, description: '0.15.863. The map link of the route planner: empty (the built-in default) or an https address with {points}. Optional in a stored section.' }
+        tile_source: { type: string, enum: [self_hosted, google], description: '0.15.9635. The tile layer; self-hosted (OpenStreetMap) is the base and the default.' }
+        google_enabled: { type: boolean, description: '0.15.9635. Master switch for Google Maps; off by default, needs the admin-entered write-only key.' }
+        google_layer: { type: string, enum: [roadmap, satellite] }
+        geocoding_provider: { type: string, enum: [none, google] }
+        google_region: { type: string, maxLength: 2 }
+        gis_enabled: { type: boolean, description: '0.15.12308 ISDP-08. The GIS network layer switch.' }
+        gis_provider: { type: string, enum: [osm, google], description: '0.15.12308. osm is the base; google needs google_enabled and the admin key.' }
+        gis_layers_visible: { type: array, maxItems: 50, items: { type: string, maxLength: 60 } }
+        gis_cluster_radius_px: { type: integer, minimum: 0, maximum: 200 }
+        gis_geofence_radius_m: { type: integer, minimum: 10, maximum: 100000 }
+        gis_field_collection_enabled: { type: boolean }
+        gis_offline_enabled: { type: boolean }
+        gis_require_geofence: { type: boolean }
+        gis_max_accuracy_m: { type: integer, minimum: 1, maximum: 10000 }
+        gis_notify_on_collection: { type: boolean }
+        gis_ai_draft_enabled: { type: boolean }
+        gis_route_max_stops: { type: integer, minimum: 1, maximum: 200 }
     UiViewPills:
       type: object
       description: '0.15.845. Saved-view tabs as pills a person can reorder. `enabled` (default true); when off the tabs stay plain.'

@@ -58,11 +58,16 @@ jobs:
     name: SAST (semgrep)
     if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4, pinned by commit (S-5)
         with:
           persist-credentials: false
+      # Same digest-pinned image as before (S-5), pulled here instead of as a
+      # job container so a transient Docker Hub "unauthorized" or
+      # toomanyrequests answer to the anonymous pull (seen 2026-12-16, before
+      # any scan ran) is retried with
+      # backoff instead of failing the gate. The scan itself is unchanged.
       - name: Scan (fails on ERROR severity)
         run: |
           # Anonymous Docker Hub pulls from shared runners fail with
