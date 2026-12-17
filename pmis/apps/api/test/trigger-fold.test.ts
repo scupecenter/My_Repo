@@ -40,6 +40,7 @@ describe('register_records trigger fold (1369)', () => {
     // 4216: the HLC notice text moved into the generic ready-notice applier; the contractors host calls it for every other register.
     expect(await src('p4b_contractors_on_approved')).toContain('reg_ready_notify_apply');
     expect(await src('reg_ready_notify_apply')).toContain('Procurement approved: HLC execution data can be entered');
+    expect(await src('p4b_contractors_on_approved')).toContain('5131 (F6): the first approved procurement record of a site'); // the F6 ready-notify of the other procurement-linked registers, folded the same way (no new trigger)
   });
 
   it('keeps the hosts as definer functions, with the owner they had', async () => {
