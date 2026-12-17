@@ -52,7 +52,7 @@ export const useGlobalSearch = (q: string, scope?: SearchScope | null) =>
   });
 
 /** L-A3: what a prefix in the search box limits the search to: one group (`snags: leak`) or one register (`in:procurement cable`). */
-export interface SearchScope { types?: SearchType[]; register?: string }
+interface SearchScope { types?: SearchType[]; register?: string }
 
 /** Reads the scope prefix of a search text. Without a known prefix the whole text is the query and there is no scope. */
 export function parseSearchScope(text: string): { scope: SearchScope | null; text: string } {
