@@ -590,27 +590,9 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       local_id: b.local_id, event_type: b.event_type, title: b.title, text: b.text,
       dedup_key: randomUUID(), payload: {},
     })}::jsonb, ${b.reason}::text) AS r`);
-    let error: string | null = null;
-    if (graphChannel) {
-      error = await this.teamsPostChannel(s.config, env, b.title, b.text);
-    } else {
-      const bad = await checkWebhookUrl(webhookUrl);
-      error = bad ? `provider URL refused: ${bad}` : null;
-      if (!error) {
-        try {
-          const res = await fetch(webhookUrl, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(this.teamsCard(s.config, b)),
-            signal: AbortSignal.timeout(10_000),
-            redirect: 'error',
-          });
-          if (!res.ok) error = `provider answered ${res.status}`;
-        } catch {
-          error = 'provider request failed';
-        }
-      }
-    }
+    const error = graphChannel
+      ? await this.teamsPostChannel(s.config, env, b.title, b.text)
+      : await this.teamsPostWebhook(s.config, env, b);
     return this.door(Prisma.sql`SELECT teams_message_mark(${created.id as string}::uuid,
       ${error ? 'failed' : 'sent'}::text, ${error ?? 'posted'}::text) AS r`);
   }
@@ -727,6 +709,23 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     } catch (e) {
       return e instanceof Error ? e.message : 'graph request failed';
     }
+  }
+
+  /** Post one message to the configured incoming webhook; returns an error string or null.
+   *  The single webhook door for the notify, manual dispatch and scheduler paths. */
+  private async teamsPostWebhook(config: Json, env: Json,
+    b: { event_type: string; entity_type?: string; local_id?: string; title: string; text: string }): Promise<string | null> {
+    const webhookUrl = typeof env.webhook_url === 'string' ? env.webhook_url : '';
+    const bad = /^https:\/\/[^/\s]+/.test(webhookUrl) ? await checkWebhookUrl(webhookUrl) : 'no webhook URL configured';
+    if (bad) return `provider URL refused: ${bad}`;
+    try {
+      const res = await fetch(webhookUrl, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(this.teamsCard(config, b)),
+        signal: AbortSignal.timeout(10_000), redirect: 'error',
+      });
+      return res.ok ? null : `provider answered ${res.status}`;
+    } catch { return 'provider request failed'; }
   }
 
   private async teamsGraphSetting(): Promise<{ config: Json; env: Json; missing: string[] }> {
@@ -929,24 +928,10 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       let error: string | null = null;
       if (!s.enabled) error = 'Team chat is off.';
       else if (graphChannel) error = await this.teamsPostChannel(s.config, env, String(m.title ?? ''), String(m.text ?? ''));
-      else {
-        const webhookUrl = typeof env.webhook_url === 'string' ? env.webhook_url : '';
-        const bad = /^https:\/\/[^/\s]+/.test(webhookUrl) ? await checkWebhookUrl(webhookUrl) : 'no webhook URL configured';
-        if (bad) error = `provider URL refused: ${bad}`;
-        else {
-          try {
-            const res = await fetch(webhookUrl, {
-              method: 'POST', headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify(this.teamsCard(s.config, {
-                event_type: String(m.event_type ?? 'meeting_created'),
-                title: String(m.title ?? 'Teams event'), text: String(m.text ?? ''),
-              })),
-              signal: AbortSignal.timeout(10_000), redirect: 'error',
-            });
-            if (!res.ok) error = `provider answered ${res.status}`;
-          } catch { error = 'provider request failed'; }
-        }
-      }
+      else error = await this.teamsPostWebhook(s.config, env, {
+        event_type: String(m.event_type ?? 'meeting_created'),
+        title: String(m.title ?? 'Teams event'), text: String(m.text ?? ''),
+      });
       if (error === null) sent += 1; else failed += 1;
       await this.door(Prisma.sql`SELECT teams_message_mark(${String(m.id)}::uuid,
         ${error === null ? 'sent' : 'failed'}::text, ${error ?? 'dispatched'}::text) AS r`).catch(() => undefined);
@@ -988,24 +973,10 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       for (const m of messages) {
         let error: string | null = null;
         if (graphChannel) error = await this.teamsPostChannel(s.config, env, String(m.title ?? ''), String(m.text ?? ''));
-        else {
-          const webhookUrl = typeof env.webhook_url === 'string' ? env.webhook_url : '';
-          const bad = /^https:\/\/[^/\s]+/.test(webhookUrl) ? await checkWebhookUrl(webhookUrl) : 'no webhook URL configured';
-          if (bad) error = `provider URL refused: ${bad}`;
-          else {
-            try {
-              const res = await fetch(webhookUrl, {
-                method: 'POST', headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(this.teamsCard(s.config, {
-                  event_type: String(m.event_type ?? 'meeting_created'),
-                  title: String(m.title ?? 'Teams event'), text: String(m.text ?? ''),
-                })),
-                signal: AbortSignal.timeout(10_000), redirect: 'error',
-              });
-              if (!res.ok) error = `provider answered ${res.status}`;
-            } catch { error = 'provider request failed'; }
-          }
-        }
+        else error = await this.teamsPostWebhook(s.config, env, {
+          event_type: String(m.event_type ?? 'meeting_created'),
+          title: String(m.title ?? 'Teams event'), text: String(m.text ?? ''),
+        });
         await this.doorJob(Prisma.sql`SELECT teams_message_mark_job(${String(m.id)}::uuid,
           ${error === null ? 'sent' : 'failed'}::text, ${error ?? 'dispatched by scheduler'}::text) AS r`, 'teams_dispatch')
           .catch(() => undefined);
