@@ -20,10 +20,17 @@
 -- 12048 definitions verbatim as the final definitions. Idempotent
 -- CREATE OR REPLACE only; no table, data or grant shape changes.
 --
--- It also restores the final ai48_item_module as the union of the 12231
--- definition (the last core carrier) and the report22 items of 12048
--- (AI-03.01..16 and PLATREV-20/21/23/24/25/30 map to reports), which the
--- later-sorting 12231 definition dropped to the ELSE ai module.
+-- It also restores the final ai48_item_module as the complete union of
+-- every definition that ever shipped: all ai48 carrier migrations on main
+-- (12041, 12042, 12044, 12045, 12047, 12060, 12071, 12072, 12073, 12074,
+-- 12076, 12079, 12081, 12087, 12089 and the last core carrier 12231), the
+-- report22 items of 12048 (AI-03.01..16 and PLATREV-20/21/23/24/25/30 map
+-- to reports) and the AI48_ITEM_MODULE map in ai-design48/persisted.ts,
+-- which the database door must agree with. Each carrier redefined the
+-- function with only its own items, so later definitions dropped earlier
+-- mappings to the ELSE ai module and the module permission check was wrong
+-- for those items. The union maps 123 items, no item to two modules, and
+-- persisted.ts carries the same 123-item map.
 --
 -- Scope is always server-derived: app_actor() decides the user layer, the
 -- shared global/tenant layers are the '' layer, and save keeps enforcing the
@@ -83,25 +90,34 @@ END $$;
 
 CREATE OR REPLACE FUNCTION public.ai48_item_module(p_item text) RETURNS text
 LANGUAGE sql IMMUTABLE AS $$ SELECT CASE
-  WHEN p_item IN ('AI-04.04','AI-08.02','MOB-04','MOB-18') THEN 'quality'
-  WHEN p_item IN ('AI-06.02','AI-06.03','AI-06.06','QAL-28') THEN 'library'
-  WHEN p_item IN ('AI-08.03','AI-08.04') THEN 'rf_design'
-  WHEN p_item = 'AI-08.05' THEN 'sites'
-  WHEN p_item IN ('AI-09.03','AI-09.05') THEN 'risks'
+  WHEN p_item IN ('AI-04.01','AI-04.02','AI-04.03','AI-04.04','AI-04.05','AI-04.06','AI-04.07','AI-08.01','AI-08.02','APPROVED-12','MOB-04','MOB-08','MOB-18','SYS-08') THEN 'quality'
+  WHEN p_item IN ('AI-06.01','AI-06.02','AI-06.03','AI-06.04','AI-06.05','AI-06.06','QAL-28') THEN 'library'
+  WHEN p_item IN ('AI-08.03','AI-08.04','APPROVED-33') THEN 'rf_design'
+  WHEN p_item IN ('AI-08.05','APPROVED-18','APPROVED-34','APPROVED-35') THEN 'sites'
+  WHEN p_item IN ('AI-09.02','AI-09.03','AI-09.04','AI-09.05','APPROVED-04','APPROVED-16','PLC-072','PLC-073') THEN 'risks'
   WHEN p_item = 'AI-10.02' THEN 'procurement'
-  WHEN p_item IN ('AI-03.17','QAL-08','AI-03.01','AI-03.02','AI-03.03','AI-03.04','AI-03.05','AI-03.06','AI-03.07','AI-03.08','AI-03.09','AI-03.10','AI-03.11','AI-03.12','AI-03.13','AI-03.14','AI-03.15','AI-03.16','PLATREV-20','PLATREV-21','PLATREV-23','PLATREV-24','PLATREV-25','PLATREV-30') THEN 'reports'
-  WHEN p_item = 'QAL-25' THEN 'audit'
-  WHEN p_item = 'AI-07.01' THEN 'meetings'
-  WHEN p_item IN ('AI-07.04','AI-07.05') THEN 'mail.self'
-  WHEN p_item IN ('MOB-13','MOB-11') THEN 'messages'
-  WHEN p_item IN ('SEC-06','MOB-16','SURF-09','PLATREV-26') THEN 'admin.settings'
-  WHEN p_item = 'APPROVED-12' THEN 'quality'
-  WHEN p_item IN ('APPROVED-04','APPROVED-16','PLC-072','PLC-073') THEN 'risks'
-  WHEN p_item IN ('APPROVED-08','APPROVED-25') THEN 'audit'
-  WHEN p_item IN ('APPROVED-18','APPROVED-34','APPROVED-35') THEN 'sites'
-  WHEN p_item = 'APPROVED-33' THEN 'rf_design'
-  WHEN p_item IN ('AI-06.01','AI-06.04','AI-06.05') THEN 'library'
-  WHEN p_item = 'AI-08.01' THEN 'quality'
+  WHEN p_item IN ('AI-03.01','AI-03.02','AI-03.03','AI-03.04','AI-03.05','AI-03.06','AI-03.07','AI-03.08','AI-03.09','AI-03.10','AI-03.11','AI-03.12','AI-03.13','AI-03.14','AI-03.15','AI-03.16','AI-03.17','APPROVED38-14','APPROVED38-19','APPROVED38-30','APPROVED38-31','MOB-06','MOB-07','PLATREV-20','PLATREV-21','PLATREV-23','PLATREV-24','PLATREV-25','PLATREV-30','QAL-08') THEN 'reports'
+  WHEN p_item IN ('AI-01.08','AI-10.04','APPROVED-08','APPROVED-25','QAL-25','SURF-04','SYS-11') THEN 'audit'
+  WHEN p_item IN ('AI-07.01','APPROVED38-29','PLATREV-14','PLATREV-17') THEN 'meetings'
+  WHEN p_item IN ('AI-07.02','AI-07.03','AI-07.04','AI-07.05') THEN 'mail.self'
+  WHEN p_item IN ('AI-13.10','MOB-11','MOB-13') THEN 'messages'
+  WHEN p_item IN ('AI-14.07','AI-14.10','MOB-12','MOB-14','MOB-16','PLATREV-26','SEC-06','SURF-09') THEN 'admin.settings'
+  WHEN p_item IN ('PLC-029','PLC-030') THEN 'deliverables'
+  WHEN p_item IN ('PLC-031','PLC-032','PLC-033') THEN 'task_definitions'
+  WHEN p_item IN ('PLC-034','PLC-035','PLC-036') THEN 'baseline'
+  WHEN p_item IN ('APPROVED38-28','PLC-037') THEN 'change_control'
+  WHEN p_item IN ('PLC-038','PLC-039','PLC-040') THEN 'workflow_versions'
+  WHEN p_item = 'APPROVED38-26' THEN 'readiness'
+  WHEN p_item = 'APPROVED38-27' THEN 'warehouse'
+  WHEN p_item IN ('AI-10.03','APPROVED38-32') THEN 'contractors'
+  WHEN p_item IN ('AI-10.05','AI-13.09','APPROVED38-20') THEN 'approvals'
+  WHEN p_item = 'AI-13.06' THEN 'templates'
+  WHEN p_item = 'PLATREV-08' THEN 'my_work'
+  WHEN p_item IN ('APPROVED38-01','APPROVED38-13') THEN 'dashboard'
+  WHEN p_item IN ('APPROVED38-02','APPROVED38-22') THEN 'benefits_realization'
+  WHEN p_item IN ('AI-10.01','APPROVED38-09') THEN 'invoices'
+  WHEN p_item = 'APPROVED38-17' THEN 'issues'
+  WHEN p_item = 'APPROVED38-36' THEN 'lessons_learned'
   ELSE 'ai' END $$;
 
 DO $$ DECLARE f text; BEGIN
