@@ -3,19 +3,20 @@ import { HttpException } from '@nestjs/common';
 /** Error codes of contracts/openapi.yaml (ErrorCode). */
 export type ErrorCode =
   | 'validation_failed' | 'unauthenticated' | 'mfa_required' | 'step_up_required' | 'pending_assignment'
-  | 'module_forbidden' | 'action_forbidden' | 'field_read_only' | 'not_eligible_holder' | 'self_beneficiary'
+  | 'module_forbidden' | 'license_module_not_licensed' | 'action_forbidden' | 'field_read_only' | 'not_eligible_holder' | 'self_beneficiary'
   | 'delegate_forbidden' | 'guest_read_only' | 'last_admin' | 'not_found' | 'already_claimed' | 'already_assigned'
   | 'invalid_transition' | 'note_required' | 'role_in_use' | 'precondition_failed' | 'precondition_required' | 'duplicate' | 'rate_limited'
   | 'account_locked' | 'invalid_credentials' | 'invalid_code' | 'invalid_enrol_code' | 'enrol_code_expired' | 'password_change_required' | 'weak_password' | 'internal_error'
   | 'mandatory_slots_missing' | 'mandatory_fields_missing' | 'open_snags' | 'empty_cell' | 'insufficient_stock' | 'item_in_use' | 'template_rejected'
   | 'file_too_large' | 'file_rejected' | 'malware_scan_unavailable' | 'export_expired' | 'team_scope_mismatch' | 'two_factor_enforced'
+  | 'legal_hold' | 'restricted_document'
   | 'scope_scenario_conflict' | 'override_not_revertible' | 'week_locked' | 'timer_running' | 'timer_not_running'
   | 'scope_scenario_conflict' | 'override_not_revertible' | 'unknown_module'
   | 'gone' | 'conflict'
   | 'too_many_rows' | 'integrity_too_large' | 'mail_not_configured'
   | 'self_approval_forbidden' | 'document_rule_pending' | 'file_pending_scan' | 'procurement_pending' | 'permit_missing'
   | 'list_not_configured' | 'confirmation_mismatch'
-  | 'email_not_verified'
+  | 'email_not_verified' | 'email_in_disabled' | 'email_in_unauthorized' | 'email_in_sender_blocked' | 'email_in_auth_failed'
   | 'batch_processing' | 'vehicle_already_reserved' | 'upload_processing'
   | 'column_in_use' | 'input_already_mapped' | 'field_already_mapped'
   | 'system_field' | 'conversion_blocked' | 'conversion_unconfirmed' | 'section_not_empty'
@@ -24,10 +25,15 @@ export type ErrorCode =
   | 'single_admin' | 'backup_missing' | 'request_expired' | 'reset_running' | 'plan_incomplete' | 'storage_not_supported' | 'quarantine_unavailable' | 'maintenance'
   // 0904 (N-108, block part): sign-ins paused by the explicit switch
   | 'sign_in_paused'
+  // 10860: an expired trial that is read-only or blocks sign-in
+  | 'trial_read_only' | 'trial_expired'
   // 0396 (0.15.292): the Media gallery thumbnails
   | 'thumbnail_unsupported' | 'thumbnails_unavailable'
   // 0371 (0.15.266): the archive before a project data reset
-  | 'archive_required' | 'archive_expired' | 'cooloff_active';
+  | 'archive_required' | 'archive_expired' | 'cooloff_active'
+  // 2200 (0.15.75): the Mail section switch
+  | 'mail_off'
+  | 'ask_model_unavailable' | 'service_unavailable';
 
 export interface FieldError {
   path: string;
@@ -42,6 +48,7 @@ const TITLES: Record<string, string> = {
   mfa_required: 'Two-factor sign-in required',
   pending_assignment: 'Account is waiting for an assignment',
   module_forbidden: 'Module not available',
+  license_module_not_licensed: 'Module not in the signed license',
   action_forbidden: 'Action not allowed',
   self_beneficiary: 'You cannot do this to your own account',
   delegate_forbidden: 'Not allowed for a delegate',
@@ -89,12 +96,18 @@ const TITLES: Record<string, string> = {
   file_too_large: 'The file is too large',
   file_rejected: 'The file is not accepted',
   export_expired: 'The export has expired',
+  legal_hold: 'Under a legal hold',
+  restricted_document: 'Restricted document',
   team_scope_mismatch: 'The team does not match the order scope',
   two_factor_enforced: 'Two-factor is enforced by an administrator',
   field_read_only: 'This field is managed by an administrator',
   too_many_rows: 'Too many rows for one file',
   integrity_too_large: 'The check is too large for one request',
   mail_not_configured: 'Mail is not configured',
+  email_in_disabled: 'Inbound mail is disabled',
+  email_in_unauthorized: 'Inbound mail not authorized',
+  email_in_sender_blocked: 'Sender not allowed',
+  email_in_auth_failed: 'Sender authentication failed',
   email_not_verified: 'The new email address is not confirmed',
   batch_processing: 'The batch is being processed',
   upload_processing: 'The file is being checked',
@@ -121,7 +134,11 @@ const TITLES: Record<string, string> = {
   storage_not_supported: 'The document store is not supported here',
   quarantine_unavailable: 'The quarantine directory cannot be made',
   maintenance: 'A project data reset is running',
+  mail_off: 'The Mail section is off',
   sign_in_paused: 'Sign-ins are paused',
+  trial_read_only: 'The trial period has ended (read only)',
+  trial_expired: 'The trial period has ended',
+  service_unavailable: 'Service unavailable',
 };
 
 export const problemTitle = (code: string): string => TITLES[code] ?? code;
@@ -168,3 +185,4 @@ export const problems = {
   rateLimited: (retryAfterSeconds: number) =>
     new ProblemException(429, 'rate_limited', { detail: 'Too many attempts. Try again later.', headers: { 'Retry-After': String(retryAfterSeconds) } }),
 };
+

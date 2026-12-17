@@ -1,4 +1,4 @@
-# PR 2804: docs(registers): widening-by-config audit, report only (#1838)
+# PR 3278: docs(registers): widening-by-config audit, report only (#1838)
 
 Status: built in this draft PR (branch `docs/registers-widening-audit`). CI is the gate; the writer of this note ran nothing locally.
 Type: Docs, CI or tooling only.

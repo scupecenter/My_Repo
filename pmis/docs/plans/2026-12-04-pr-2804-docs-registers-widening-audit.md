@@ -1,4 +1,4 @@
-# PR 2804 plan: docs(registers): widening-by-config audit, report only (#1838)
+# PR 3278 plan: docs(registers): widening-by-config audit, report only (#1838)
 
 Spec: docs/plans/specs/pr-2804-docs-registers-widening-audit.md
 
