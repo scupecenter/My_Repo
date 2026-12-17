@@ -1,0 +1,201 @@
+import { createHash, createHmac, hkdfSync, timingSafeEqual } from 'node:crypto';
+import { readEnvWithFallback } from '../common/env-fallback';
+import { excelSecuritySettings, type ExcelSecuritySettings } from './excel-security';
+
+/**
+ * Cryptographic template identity (item 4, Ahmed 2026-12-16). The hidden `_tpl` sheet used to carry a
+ * plain fingerprint anyone could edit: template id, version and header checksum were claims, not proof.
+ * Every issued template now also carries an HMAC-SHA256 signature over its identity — template (project
+ * scope: register/stream), source, version, header checksum, field-set hash, the exact sheet set,
+ * issuer and issue time — and the import engine verifies it before a single row is read. Editing the
+ * hidden sheet, swapping a sheet, or reusing the identity of another template breaks the signature.
+ *
+ * Key: SHAM_EXCEL_SIGNING_KEY when the installer sets one; otherwise a key derived with HKDF from the
+ * already-required server secret SHAM_CONTEXT_KEY (domain-separated, never the raw key). Rotation:
+ * SHAM_EXCEL_SIGNING_OLD_KEYS (comma-separated) are verify-only, and the derived key stays verify-only
+ * after a dedicated key is introduced, so templates issued before rotation keep verifying.
+ */
+export interface TemplateIdentity {
+  template_id: string;
+  version: number;
+  kind: string;
+  /** Project scope of the template: its register, stream, or module. */
+  project_scope: string;
+  /** Where the template was issued from (the template engine surface). */
+  source: string;
+  header_checksum: string;
+  field_set_hash: string;
+  /** The exact sheet names of the issued workbook, in order. */
+  sheets: string[];
+  /** Per-part header checksums (`sheet=checksum`), for multi-sheet templates. */
+  parts?: string[];
+  issued_by: string;
+  issued_at: string;
+  prefilled: boolean;
+}
+
+export type IdentityStatus = 'valid' | 'legacy_unsigned' | 'invalid' | 'missing';
+
+export interface IdentityVerdict {
+  status: IdentityStatus;
+  detail: string;
+  key_id?: string;
+}
+
+const SALT = 'excel-template-identity';
+const INFO = 'hmac-sha256-v1';
+
+function derive(secret: string): Buffer {
+  return Buffer.from(hkdfSync('sha256', Buffer.from(secret, 'utf8'), SALT, INFO, 32));
+}
+
+function keyId(key: Buffer): string {
+  return createHash('sha256').update(key).digest('hex').slice(0, 12);
+}
+
+interface KeyEntry { id: string; key: Buffer }
+
+function signingKey(): KeyEntry {
+  const dedicated = readEnvWithFallback('SHAM_EXCEL_SIGNING_KEY', 'PMIS_EXCEL_SIGNING_KEY');
+  const secret = dedicated && dedicated.trim() !== '' ? dedicated.trim() : serverSecret();
+  const key = derive(secret);
+  return { id: keyId(key), key };
+}
+
+let configuredSecret: string | undefined;
+
+/**
+ * The app factory hands the loaded configuration's context key here at startup: the configuration is
+ * the one source of the server secret (the installer writes it to the env file loadConfig reads, and
+ * the tests build the same configuration in process), so signing never depends on the process env
+ * having been populated separately from the configuration the app actually runs with.
+ */
+export function configureExcelSigningSecret(secret: string | undefined): void {
+  configuredSecret = secret && secret.trim() !== '' ? secret.trim() : undefined;
+}
+
+function serverSecret(): string {
+  if (configuredSecret) return configuredSecret;
+  const ctx = readEnvWithFallback('SHAM_CONTEXT_KEY', 'PMIS_CONTEXT_KEY');
+  if (ctx && ctx.trim() !== '') return ctx.trim();
+  const file = process.env.FILE_ENC_KEY;
+  if (file && file.trim() !== '') return file.trim();
+  throw new Error('No server secret is configured to sign template identities (SHAM_EXCEL_SIGNING_KEY or SHAM_CONTEXT_KEY).');
+}
+
+/** Every key a signature may verify under: the current signing key first, then verify-only old keys. */
+function verifyKeys(): KeyEntry[] {
+  const out: KeyEntry[] = [signingKey()];
+  const old = readEnvWithFallback('SHAM_EXCEL_SIGNING_OLD_KEYS', 'PMIS_EXCEL_SIGNING_OLD_KEYS');
+  for (const part of (old ?? '').split(',')) {
+    const s = part.trim();
+    if (s) { const key = derive(s); out.push({ id: keyId(key), key }); }
+  }
+  // Templates signed with the derived key before a dedicated key existed keep verifying.
+  const dedicated = readEnvWithFallback('SHAM_EXCEL_SIGNING_KEY', 'PMIS_EXCEL_SIGNING_KEY');
+  if (dedicated && dedicated.trim() !== '') {
+    try { const key = derive(serverSecret()); out.push({ id: keyId(key), key }); } catch { /* no fallback secret */ }
+  }
+  return out.filter((e, i) => out.findIndex((x) => x.id === e.id) === i);
+}
+
+/** Stable canonical form: sorted keys, sheets in issued order, no whitespace ambiguity. */
+export function canonicalIdentity(id: TemplateIdentity): string {
+  const ordered: Record<string, unknown> = {
+    field_set_hash: id.field_set_hash,
+    header_checksum: id.header_checksum,
+    issued_at: id.issued_at,
+    issued_by: id.issued_by,
+    kind: id.kind,
+    parts: id.parts ?? [],
+    prefilled: id.prefilled,
+    project_scope: id.project_scope,
+    sheets: id.sheets,
+    source: id.source,
+    template_id: id.template_id,
+    version: id.version,
+  };
+  return JSON.stringify(ordered);
+}
+
+/** Signs an issued template identity. Returns the `_tpl` rows to write beside the plain identity. */
+export function signTemplateIdentity(id: TemplateIdentity): [string, string][] {
+  const { id: kid, key } = signingKey();
+  const mac = createHmac('sha256', key).update(canonicalIdentity(id), 'utf8').digest('base64url');
+  return [
+    ['identity_source', id.source],
+    ['identity_project_scope', id.project_scope],
+    ['identity_sheets', id.sheets.join('|')],
+    ['identity_parts', (id.parts ?? []).join('|')],
+    ['identity_key_id', kid],
+    ['identity_signature', `v1.${kid}.${mac}`],
+  ];
+}
+
+/** Rebuilds the claimed identity from the hidden sheet rows an upload carries. */
+export function identityFromKv(kv: Map<string, string>): TemplateIdentity | null {
+  const templateId = kv.get('template_id') ?? '';
+  const version = Number(kv.get('version') ?? '');
+  if (!templateId || !Number.isInteger(version) || version < 1) return null;
+  return {
+    template_id: templateId,
+    version,
+    kind: kv.get('kind') ?? '',
+    project_scope: kv.get('identity_project_scope') ?? kv.get('register_key') ?? kv.get('stream') ?? '',
+    source: kv.get('identity_source') ?? '',
+    header_checksum: kv.get('header_checksum') ?? '',
+    field_set_hash: kv.get('field_set_hash') ?? '',
+    sheets: (kv.get('identity_sheets') ?? '').split('|').filter((s) => s !== ''),
+    parts: (kv.get('identity_parts') ?? '').split('|').filter((s) => s !== ''),
+    issued_by: kv.get('issued_by') ?? '',
+    issued_at: kv.get('issued_at') ?? '',
+    prefilled: kv.get('prefilled') === 'yes',
+  };
+}
+
+/**
+ * Verifies an uploaded workbook's identity: the signature must match the claimed identity and the
+ * actual sheet set must be the signed one. An unsigned file is `legacy_unsigned` (issued before
+ * signing) — the settings decide whether that is still accepted; a present-but-wrong signature is
+ * always `invalid`, whatever the settings say.
+ */
+export function verifyTemplateIdentity(
+  kv: Map<string, string>,
+  actualSheets: string[],
+  settings: ExcelSecuritySettings = excelSecuritySettings(),
+): IdentityVerdict {
+  const signature = kv.get('identity_signature') ?? '';
+  if (!signature) {
+    if (settings.require_signed_template || !settings.allow_legacy_unsigned) {
+      return { status: 'missing', detail: 'This template carries no signed identity. Download the template again from the system and fill that file.' };
+    }
+    return { status: 'legacy_unsigned', detail: 'Template issued before signed identities; accepted by the Excel security settings.' };
+  }
+  const claimed = identityFromKv(kv);
+  const parts = signature.split('.');
+  if (!claimed || parts.length !== 3 || parts[0] !== 'v1' || !parts[1] || !parts[2]) {
+    return { status: 'invalid', detail: 'The signed identity of this template is not readable. Download the template again from the system.' };
+  }
+  // The signed sheet set is exact (item 4): adding, removing or renaming a sheet breaks the
+  // identity, so no unsigned sheet can ride beside the issued ones into the importer.
+  const actual = new Set(actualSheets);
+  if (actual.size !== claimed.sheets.length || claimed.sheets.some((s) => !actual.has(s))) {
+    return { status: 'invalid', detail: 'The sheets of this file are not the issued template sheets. Download the template again and fill it without adding, removing or renaming its sheets.', key_id: parts[1] };
+  }
+  const claimedParts = [...kv.entries()].filter(([k]) => k.startsWith('part:')).map(([k, v]) => `${k.slice(5)}=${v}`).sort();
+  const signedParts = [...(claimed.parts ?? [])].sort();
+  if (claimedParts.length !== signedParts.length || claimedParts.some((x, i) => x !== signedParts[i])) {
+    return { status: 'invalid', detail: 'The part checksums of this file are not the issued ones. Download the template again from the system.', key_id: parts[1] };
+  }
+  const canonical = canonicalIdentity(claimed);
+  for (const entry of verifyKeys()) {
+    if (entry.id !== parts[1]) continue;
+    const expected = createHmac('sha256', entry.key).update(canonical, 'utf8').digest();
+    let given: Buffer;
+    try { given = Buffer.from(parts[2], 'base64url'); } catch { break; }
+    if (given.length === expected.length && timingSafeEqual(given, expected)) {
+      return { status: 'valid', detail: 'Signed template identity verified.', key_id: entry.id };
+    }
+  }
+  return { status: 'invalid', detail: 'The signed identity of this template does not verify: the file was changed after it was issued, or it was not issued by this system. Download the template again from the system.', key_id: parts[1] };
+}

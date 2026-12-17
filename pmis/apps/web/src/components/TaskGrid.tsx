@@ -214,7 +214,7 @@ export function TaskGrid({ siteId, stages, onOpen, selected, onVisible, views, l
     const isActive = active.row === rowIx && kcols[active.col] === field;
     if (edit?.id === task.id && edit.field === field) {
       return (
-        <input autoFocus className={`input mono px-1 py-1 ${bad ? 'border-late' : ''}`} dir="ltr" inputMode="numeric" placeholder="YYYY-MM-DD" aria-label={t(`grid.${name}`)} aria-invalid={bad} data-testid={`grid-input-${task.id}-${name}`}
+        <input ref={(el) => { if (el && !el.dataset.focused) { el.dataset.focused = '1'; el.focus(); } }} className={`input mono px-1 py-1 ${bad ? 'border-late' : ''}`} dir="ltr" inputMode="numeric" placeholder="YYYY-MM-DD" aria-label={t(`grid.${name}`)} aria-invalid={bad} data-testid={`grid-input-${task.id}-${name}`}
           value={draft} onChange={(e) => { setDraft(e.target.value); setBad(false); }} onBlur={() => commit(task)}
           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); commit(task); } else if (e.key === 'Escape') { e.stopPropagation(); cancelled.current = true; stop(); } }} />
       );
@@ -290,7 +290,7 @@ export function TaskGrid({ siteId, stages, onOpen, selected, onVisible, views, l
       </div>
       <ActiveChips chips={chips} onClear={clearAll} />
       <div className="card overflow-hidden" data-testid="task-grid" {...displayAttrs(api2.display)}>
-        <div ref={box} role="grid" tabIndex={0} aria-label={t('grid.title')} aria-rowcount={rows.length} aria-multiselectable data-testid="task-grid-body" className="relative overflow-auto outline-none focus-visible:ring-2 focus-visible:ring-accent" style={{ height: viewport }}
+        <div ref={box} role="grid" tabIndex={0} aria-label={t('grid.title')} aria-rowcount={rows.length} aria-multiselectable data-testid="task-grid-body" className="relative overflow-auto outline-hidden focus-visible:ring-2 focus-visible:ring-accent" style={{ height: viewport }}
           onScroll={(e) => { v.onScroll(e); sessionStorage.setItem(`sham.scroll.grid.${siteId}`, String(e.currentTarget.scrollTop)); }} onKeyDown={onKey}>
           <HeaderRow api={api2} label={label} testid="task-grid-head" select={{ checked: allPicked, indeterminate: picked.size > 0, onChange: () => setPicked(allPicked ? new Set() : new Set(allIds)), label: t('table.select_all'), testid: 'grid-select-all' }} />
           <div role="rowgroup" className="relative" style={{ height: v.total, minWidth: W }}>
