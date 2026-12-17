@@ -17595,7 +17595,18 @@
     "open": "فتح",
     "share": "مشاركة",
     "links": "السجلات المرتبطة",
-    "empty_links": "لا سجلات مرتبطة بعد."
+    "empty_links": "لا سجلات مرتبطة بعد.",
+    "oauth_redirect_uri": "عنوان إعادة توجيه OAuth",
+    "connect_oauth": "الاتصال بـ Microsoft",
+    "finish_oauth": "إتمام الاتصال",
+    "oauth_no_code": "لا يوجد رمز Microsoft في عنوان الصفحة بعد.",
+    "connected": "تم الاتصال.",
+    "download": "تنزيل",
+    "copy": "نسخ",
+    "permissions": "الصلاحيات",
+    "invite": "دعوة",
+    "invite_email": "بريد الدعوة",
+    "delete_item": "حذف"
   },
   "projects": {
     "picker_title": "اختر مشروعا",
