@@ -89,3 +89,11 @@ html[data-inbox-docked] body { padding-inline-end: 26rem; }
 [data-dash-density=compact] section.card > div:first-child { margin-bottom: 0.5rem; }
 [data-dash-density=compact].space-y-4 > * + * { margin-top: 0.5rem; }
 [data-dash-density=compact] .grid { gap: 0.5rem; }
+
+/* DB-P2: the size of the big numbers of the Dashboard (View menu). Standard is the base look; the headline figures grow, labels and body text do not. */
+[data-dash-numsize=large] section.card .tnum { --dn: 1.25; }
+[data-dash-numsize=xlarge] section.card .tnum { --dn: 1.5; }
+[data-dash-numsize] section.card .tnum.text-2xl { font-size: calc(var(--text-2xl, 1.5rem) * var(--dn, 1)); line-height: 1.15; }
+[data-dash-numsize] section.card .tnum.text-3xl { font-size: calc(var(--text-3xl, 1.875rem) * var(--dn, 1)); line-height: 1.15; }
+[data-dash-numsize] section.card .tnum.text-4xl { font-size: calc(var(--text-4xl, 2.25rem) * var(--dn, 1)); line-height: 1.1; }
+[data-dash-numsize] section.card .tnum.text-5xl { font-size: calc(var(--text-5xl, 3rem) * var(--dn, 1)); line-height: 1.1; }
