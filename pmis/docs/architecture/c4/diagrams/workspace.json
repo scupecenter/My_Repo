@@ -1,0 +1,1087 @@
+{
+  "configuration" : { },
+  "description" : "Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. C4 model extracted statically from main 275133388a55c54944156fc66691a3a390e511a3 merged into the quality-tools carrier (2026-12-16); approved for continuous checking. Known problems C4-20261215-01..22 are tracked in the Master; this model describes the actual structure, not the target. Inventory re-measured 2026-12-16 on #4025 (Excel engine module, Client Setup migration/import and checklist, footer identifier single source with migration 12309, identity defaults, and installation names derived from the SYSTEM_IDENTIFIER registry) unioned with main d607851e9413 (#3811 AI semantic index and visual inspection, includes #3030 at 42d3f5063e76): 8118 files; unioned 2026-12-16 with main 4b10d240e740 (#805 saved-view pills and regprocedure forward fixes 9977/9978): 8128 files; unioned 2026-12-16 with main 18e9171eeb2c (#3777 visit checklists with a photo per item and KCP/Smart QC control points, migrations 1507/1510): 8146 files; container/component counts below are the union counts. Corrected 2026-12-16 on #4025 to the drift-gate measurement (8157 files and 1852 docs files at head 64ddf17eed39; the gate excludes its own C4 and structurizr files) unioned with main 97edd02e6a93 (+2 docs changelog fragments): 8159 files, 1854 docs files, 942 migrations. Unioned 2026-12-17 with main 4d2c38ca8b61 (#3900 Google Maps settings option and GIS network layer merged): 8186 files, 1857 docs files, 944 migrations; container/component counts below are the union counts. Unioned 2026-12-17 with main 49dabb8a52d1 (#3892 SMTP env example merged): main adds 1 docs file (SMTP env example changelog fragment), so totalFiles is 8187 and docsFiles is 1858; container/component counts below are the union counts. Re-measured 2026-12-17 and unioned with main 78dc04836d38 (#4025 merged) into #3231: totalFiles is 8206, webPageFiles 863 and docsFiles 1876; container/component counts below are the union counts. Unioned 2026-12-17 with main 78dc04836d38 (#4025 merged) on carrier #4026: totalFiles is 8245 and docsFiles is 1887; container/component counts below are the union counts. Re-measured 2026-12-17 and unioned with main 58d02d8c4dcf (#3231 merged) on carrier #4026: totalFiles is 8248, webPageFiles 865 and docsFiles 1889; container/component counts below are the union counts. Unioned 2026-12-17 with main f1465fe1fdcc (#4026 merged) on carrier #4048: totalFiles is 8256, webPageFiles 865 and docsFiles 1889; container/component counts below are the union counts. Unioned 2026-12-17 with main c985379c25a8 (#4048 merged) into #3380 (migration and mirror 9979): totalFiles is 8258, webPageFiles 865 and docsFiles 1889; container/component counts below are the union counts. Unioned 2026-12-17 with main cf4520ad6d11 on carrier #2961: totalFiles is 8265, docsFiles is 1892, 950 migrations; container/component counts below are the union counts.",
+  "documentation" : { },
+  "id" : 0,
+  "model" : {
+    "people" : [ {
+      "description" : "Configures settings, permissions, PMO type; activates features",
+      "id" : "1",
+      "name" : "System Administrator",
+      "properties" : {
+        "structurizr.dsl.identifier" : "admin"
+      },
+      "relationships" : [ {
+        "description" : "Configures",
+        "destinationId" : "14",
+        "id" : "41",
+        "sourceId" : "1",
+        "tags" : "Relationship"
+      }, {
+        "description" : "Configures",
+        "destinationId" : "13",
+        "id" : "42",
+        "linkedRelationshipId" : "41",
+        "sourceId" : "1"
+      } ],
+      "tags" : "Element,Person"
+    }, {
+      "description" : "Governance, portfolio, benefits, gates, reports",
+      "id" : "2",
+      "name" : "PMO / Portfolio User",
+      "properties" : {
+        "structurizr.dsl.identifier" : "pmoUser"
+      },
+      "relationships" : [ {
+        "description" : "Governance and reporting",
+        "destinationId" : "14",
+        "id" : "43",
+        "sourceId" : "2",
+        "tags" : "Relationship"
+      }, {
+        "description" : "Governance and reporting",
+        "destinationId" : "13",
+        "id" : "44",
+        "linkedRelationshipId" : "43",
+        "sourceId" : "2"
+      } ],
+      "tags" : "Element,Person"
+    }, {
+      "description" : "Project and telecom site delivery execution",
+      "id" : "3",
+      "name" : "PMIS Project / Site User",
+      "properties" : {
+        "structurizr.dsl.identifier" : "pmisUser"
+      },
+      "relationships" : [ {
+        "description" : "Project/site execution",
+        "destinationId" : "14",
+        "id" : "45",
+        "sourceId" : "3",
+        "tags" : "Relationship"
+      }, {
+        "description" : "Project/site execution",
+        "destinationId" : "13",
+        "id" : "46",
+        "linkedRelationshipId" : "45",
+        "sourceId" : "3"
+      } ],
+      "tags" : "Element,Person"
+    }, {
+      "description" : "Site work, attendance, photos; no PMO on mobile",
+      "id" : "4",
+      "name" : "Field User (Connect Mobile)",
+      "properties" : {
+        "structurizr.dsl.identifier" : "fieldUser"
+      },
+      "relationships" : [ {
+        "description" : "Field work, offline-first",
+        "destinationId" : "18",
+        "id" : "47",
+        "sourceId" : "4",
+        "tags" : "Relationship"
+      }, {
+        "description" : "Field work, offline-first",
+        "destinationId" : "13",
+        "id" : "48",
+        "linkedRelationshipId" : "47",
+        "sourceId" : "4"
+      } ],
+      "tags" : "Element,Person"
+    } ],
+    "softwareSystems" : [ {
+      "description" : "OIDC sign-in and SCIM provisioning (migration 8109_m365_sso_scim)",
+      "documentation" : { },
+      "id" : "5",
+      "name" : "Microsoft Entra ID / M365",
+      "properties" : {
+        "structurizr.dsl.identifier" : "entra"
+      },
+      "tags" : "Element,Software System,External"
+    }, {
+      "description" : "Outbound mail (apps/api/src/mail/smtp.ts, outbox-mail.ts)",
+      "documentation" : { },
+      "id" : "6",
+      "name" : "SMTP Mail Relay",
+      "properties" : {
+        "structurizr.dsl.identifier" : "mailRelay"
+      },
+      "tags" : "Element,Software System,External"
+    }, {
+      "description" : "SMS, WhatsApp, Telegram, web push, webhook, chat (notifications/channel-registry.ts)",
+      "documentation" : { },
+      "id" : "7",
+      "name" : "Notification Channels",
+      "properties" : {
+        "structurizr.dsl.identifier" : "channels"
+      },
+      "tags" : "Element,Software System,External"
+    }, {
+      "description" : "integrations/erp.* ",
+      "documentation" : { },
+      "id" : "8",
+      "name" : "ERP",
+      "properties" : {
+        "structurizr.dsl.identifier" : "erp"
+      },
+      "tags" : "Element,Software System,External"
+    }, {
+      "description" : "integrations/github.* ",
+      "documentation" : { },
+      "id" : "9",
+      "name" : "GitHub",
+      "properties" : {
+        "structurizr.dsl.identifier" : "github"
+      },
+      "tags" : "Element,Software System,External"
+    }, {
+      "description" : "ai/ai.client.ts, ask/*",
+      "documentation" : { },
+      "id" : "10",
+      "name" : "AI Provider",
+      "properties" : {
+        "structurizr.dsl.identifier" : "aiProvider"
+      },
+      "tags" : "Element,Software System,External"
+    }, {
+      "description" : "infra/templates/nginx-tiles.location.tpl, install-map-tiles.sh",
+      "documentation" : { },
+      "id" : "11",
+      "name" : "Map Tiles",
+      "properties" : {
+        "structurizr.dsl.identifier" : "maps"
+      },
+      "tags" : "Element,Software System,External"
+    }, {
+      "description" : "apps/api/src/weather",
+      "documentation" : { },
+      "id" : "12",
+      "name" : "Weather Service",
+      "properties" : {
+        "structurizr.dsl.identifier" : "weather"
+      },
+      "tags" : "Element,Software System,External"
+    }, {
+      "containers" : [ {
+        "components" : [ {
+          "description" : "src/pages (865 files)",
+          "documentation" : { },
+          "id" : "15",
+          "name" : "Pages",
+          "properties" : {
+            "structurizr.dsl.identifier" : "webPages"
+          },
+          "tags" : "Element,Component",
+          "technology" : "React"
+        }, {
+          "description" : "src/api (196 files) + generated schema.d.ts from OpenAPI",
+          "documentation" : { },
+          "id" : "16",
+          "name" : "API Clients",
+          "properties" : {
+            "structurizr.dsl.identifier" : "webApi"
+          },
+          "tags" : "Element,Component",
+          "technology" : "TypeScript"
+        }, {
+          "description" : "src/mocks (85 files) - dev/test only, must not ship as behaviour",
+          "documentation" : { },
+          "id" : "17",
+          "name" : "Mocks",
+          "properties" : {
+            "structurizr.dsl.identifier" : "webMocks"
+          },
+          "tags" : "Element,Component",
+          "technology" : "MSW"
+        } ],
+        "description" : "865 page files, 196 API client files, EN/AR RTL; Capacitor shell for Android/iOS",
+        "documentation" : { },
+        "id" : "14",
+        "name" : "Web App",
+        "properties" : {
+          "structurizr.dsl.identifier" : "web"
+        },
+        "relationships" : [ {
+          "description" : "HTTPS /api/v1",
+          "destinationId" : "22",
+          "id" : "49",
+          "sourceId" : "14",
+          "tags" : "Relationship"
+        }, {
+          "description" : "Types generated (gen:api -> schema.d.ts)",
+          "destinationId" : "39",
+          "id" : "51",
+          "sourceId" : "14",
+          "tags" : "Relationship"
+        } ],
+        "tags" : "Element,Container",
+        "technology" : "React, TypeScript, Vite, Capacitor"
+      }, {
+        "components" : [ {
+          "description" : "src/sync.ts, offline.ts, offline-store.ts",
+          "documentation" : { },
+          "id" : "19",
+          "name" : "Offline Sync",
+          "properties" : {
+            "structurizr.dsl.identifier" : "cmSync"
+          },
+          "tags" : "Element,Component",
+          "technology" : "TypeScript"
+        }, {
+          "description" : "src/push.ts",
+          "documentation" : { },
+          "id" : "20",
+          "name" : "Push",
+          "properties" : {
+            "structurizr.dsl.identifier" : "cmPush"
+          },
+          "tags" : "Element,Component",
+          "technology" : "TypeScript"
+        }, {
+          "description" : "src/marketplace.ts - app file from own App Marketplace",
+          "documentation" : { },
+          "id" : "21",
+          "name" : "Marketplace Client",
+          "properties" : {
+            "structurizr.dsl.identifier" : "cmMarket"
+          },
+          "tags" : "Element,Component",
+          "technology" : "TypeScript"
+        } ],
+        "description" : "28 files: offline, sync, push, attendance, marketplace, ai-mobile; no PMO",
+        "documentation" : { },
+        "id" : "18",
+        "name" : "Connect Mobile Library",
+        "properties" : {
+          "structurizr.dsl.identifier" : "connectMobile"
+        },
+        "relationships" : [ {
+          "description" : "HTTPS, bearer, sync",
+          "destinationId" : "22",
+          "id" : "50",
+          "sourceId" : "18",
+          "tags" : "Relationship"
+        } ],
+        "tags" : "Element,Container",
+        "technology" : "TypeScript"
+      }, {
+        "components" : [ {
+          "description" : "auth, users, roles, permissions, matrix, security, delegations (auth 27, security 22 files)",
+          "documentation" : { },
+          "id" : "23",
+          "name" : "Identity & Access",
+          "properties" : {
+            "structurizr.dsl.identifier" : "identity"
+          },
+          "tags" : "Element,Component",
+          "technology" : "NestJS"
+        }, {
+          "description" : "pmo, pmo-foundation, pmo-baseline, pmo-allocation, pmo-benefits, pmo-demand, pmo-wbs, pmo-wbs21, pmo14, pmo-reports, pmo-exports, pmo-features, pmo-governance, pmo-integration, pmo-path, pmo-risk, pmo-predictive, rollout-plan, sales-readiness, portfolios, portfolio-insight, board-pack",
+          "documentation" : { },
+          "id" : "24",
+          "name" : "PMO Layer",
+          "properties" : {
+            "structurizr.dsl.identifier" : "pmo"
+          },
+          "relationships" : [ {
+            "description" : "Governs projects only; portfolio may contain projects; no programme layer",
+            "destinationId" : "25",
+            "id" : "78",
+            "sourceId" : "24",
+            "tags" : "Relationship"
+          }, {
+            "description" : "Through unified engines (intended)",
+            "destinationId" : "26",
+            "id" : "79",
+            "sourceId" : "24",
+            "tags" : "Relationship"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "NestJS"
+        }, {
+          "description" : "sites, site-master, workflow (17), registers (32), contractors, warehouse, gis, maps, qc, sla, schedules, templates, master-import (15)",
+          "documentation" : { },
+          "id" : "25",
+          "name" : "PMIS Execution",
+          "properties" : {
+            "structurizr.dsl.identifier" : "pmisExec"
+          },
+          "relationships" : [ {
+            "description" : "Through unified engines (intended)",
+            "destinationId" : "26",
+            "id" : "80",
+            "sourceId" : "25",
+            "tags" : "Relationship"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "NestJS"
+        }, {
+          "description" : "engines (10) + engines-hub (4) + excel (3: one internal Excel engine/gateway/surfaces) + imports (7) + template-engine + approvals-engine (4) + automation-ops (1); intended: 1 unified engine per concern",
+          "documentation" : { },
+          "id" : "26",
+          "name" : "Engines",
+          "properties" : {
+            "structurizr.dsl.identifier" : "engines"
+          },
+          "tags" : "Element,Component",
+          "technology" : "NestJS"
+        }, {
+          "description" : "settings (81 files) + scattered settings controllers in pmo-foundation/connect-mobile/messages/dashboard",
+          "documentation" : { },
+          "id" : "27",
+          "name" : "Settings Engine",
+          "properties" : {
+            "structurizr.dsl.identifier" : "settings"
+          },
+          "relationships" : [ {
+            "description" : "PMO type changes governance only, never feature set",
+            "destinationId" : "23",
+            "id" : "83",
+            "sourceId" : "27",
+            "tags" : "Relationship"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "NestJS"
+        }, {
+          "description" : "notifications (15): notification-center.service is the 1 writer; channel-registry; escalation; dedupe",
+          "documentation" : { },
+          "id" : "28",
+          "name" : "Central Notifications",
+          "properties" : {
+            "structurizr.dsl.identifier" : "notifications"
+          },
+          "relationships" : [ {
+            "description" : "Mail channel",
+            "destinationId" : "6",
+            "id" : "59",
+            "sourceId" : "28",
+            "tags" : "Relationship"
+          }, {
+            "description" : "SMS/chat/push/webhook channels",
+            "destinationId" : "7",
+            "id" : "62",
+            "sourceId" : "28",
+            "tags" : "Relationship"
+          }, {
+            "description" : "1 writer (intended and largely actual)",
+            "destinationId" : "34",
+            "id" : "82",
+            "sourceId" : "28",
+            "tags" : "Relationship"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "NestJS"
+        }, {
+          "description" : "reports (12) + pmo-reports (6) + bi (12) + dashboard (81) + exports (12) + insights",
+          "documentation" : { },
+          "id" : "29",
+          "name" : "Report Center",
+          "properties" : {
+            "structurizr.dsl.identifier" : "reports"
+          },
+          "relationships" : [ {
+            "description" : "Reads (direct SQL today)",
+            "destinationId" : "34",
+            "id" : "81",
+            "sourceId" : "29",
+            "tags" : "Relationship"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "NestJS"
+        }, {
+          "description" : "ai (29) + ask (9) + connect-ask (3) + ai-design48 (42) + ai-governance52 + ai-qal22",
+          "documentation" : { },
+          "id" : "30",
+          "name" : "AI / Ask",
+          "properties" : {
+            "structurizr.dsl.identifier" : "aiAsk"
+          },
+          "relationships" : [ {
+            "description" : "Completion/reading",
+            "destinationId" : "10",
+            "id" : "71",
+            "sourceId" : "30",
+            "tags" : "Relationship"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "NestJS"
+        }, {
+          "description" : "documents (27), library, media, file-limits",
+          "documentation" : { },
+          "id" : "31",
+          "name" : "Documents & Media",
+          "properties" : {
+            "structurizr.dsl.identifier" : "documents"
+          },
+          "tags" : "Element,Component",
+          "technology" : "NestJS"
+        }, {
+          "description" : "integrations (15): ERP, GitHub, inbound/outbound, channels",
+          "documentation" : { },
+          "id" : "32",
+          "name" : "Integrations",
+          "properties" : {
+            "structurizr.dsl.identifier" : "integrations"
+          },
+          "relationships" : [ {
+            "description" : "Sync",
+            "destinationId" : "8",
+            "id" : "65",
+            "sourceId" : "32",
+            "tags" : "Relationship"
+          }, {
+            "description" : "Sync",
+            "destinationId" : "9",
+            "id" : "68",
+            "sourceId" : "32",
+            "tags" : "Relationship"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "NestJS"
+        }, {
+          "description" : "jobs (10): in-process timers, hourly policy tick; no Redis/BullMQ on main",
+          "documentation" : { },
+          "id" : "33",
+          "name" : "Jobs & Automation",
+          "properties" : {
+            "structurizr.dsl.identifier" : "jobs"
+          },
+          "tags" : "Element,Component",
+          "technology" : "NestJS"
+        }, {
+          "description" : "db (9): DbService ratchet baseline 331 files (sales-readiness, pmo-risk, pmo-predictive, rollout-plan, pmo-governance, client-setup and the trial gate go through the platform DbDoorService), $queryRaw ratchet baseline 271 files, DbCallService gateway in 5 files",
+          "documentation" : { },
+          "id" : "34",
+          "name" : "DB Access",
+          "properties" : {
+            "structurizr.dsl.identifier" : "dbAccess"
+          },
+          "tags" : "Element,Component",
+          "technology" : "Prisma, pg"
+        }, {
+          "description" : "connect-mobile (6), push, connect-advanced, connect-ask",
+          "documentation" : { },
+          "id" : "35",
+          "name" : "Connect Mobile API",
+          "properties" : {
+            "structurizr.dsl.identifier" : "connectApi"
+          },
+          "tags" : "Element,Component",
+          "technology" : "NestJS"
+        } ],
+        "description" : "263 controllers, 318 services, 128 module folders, 1 app.module.ts (500 imports)",
+        "documentation" : { },
+        "id" : "22",
+        "name" : "API",
+        "properties" : {
+          "structurizr.dsl.identifier" : "api"
+        },
+        "relationships" : [ {
+          "description" : "Must implement; parity not proven by this static pass",
+          "destinationId" : "39",
+          "id" : "52",
+          "sourceId" : "22",
+          "tags" : "Relationship"
+        }, {
+          "description" : "Prisma/pg, RLS context per transaction",
+          "destinationId" : "37",
+          "id" : "53",
+          "sourceId" : "22",
+          "tags" : "Relationship"
+        }, {
+          "description" : "Files",
+          "destinationId" : "38",
+          "id" : "55",
+          "sourceId" : "22",
+          "tags" : "Relationship"
+        }, {
+          "description" : "OIDC / SCIM",
+          "destinationId" : "5",
+          "id" : "57",
+          "sourceId" : "22",
+          "tags" : "Relationship"
+        }, {
+          "description" : "Mail channel",
+          "destinationId" : "6",
+          "id" : "60",
+          "linkedRelationshipId" : "59",
+          "sourceId" : "22"
+        }, {
+          "description" : "SMS/chat/push/webhook channels",
+          "destinationId" : "7",
+          "id" : "63",
+          "linkedRelationshipId" : "62",
+          "sourceId" : "22"
+        }, {
+          "description" : "Sync",
+          "destinationId" : "8",
+          "id" : "66",
+          "linkedRelationshipId" : "65",
+          "sourceId" : "22"
+        }, {
+          "description" : "Sync",
+          "destinationId" : "9",
+          "id" : "69",
+          "linkedRelationshipId" : "68",
+          "sourceId" : "22"
+        }, {
+          "description" : "Completion/reading",
+          "destinationId" : "10",
+          "id" : "72",
+          "linkedRelationshipId" : "71",
+          "sourceId" : "22"
+        }, {
+          "description" : "Tiles via proxy",
+          "destinationId" : "11",
+          "id" : "74",
+          "sourceId" : "22",
+          "tags" : "Relationship"
+        }, {
+          "description" : "Forecast",
+          "destinationId" : "12",
+          "id" : "76",
+          "sourceId" : "22",
+          "tags" : "Relationship"
+        } ],
+        "tags" : "Element,Container",
+        "technology" : "NestJS, TypeScript"
+      }, {
+        "description" : "Same API binary, PROCESS_ROLE=worker, no HTTP port (src/main.ts)",
+        "documentation" : { },
+        "id" : "36",
+        "name" : "Worker",
+        "properties" : {
+          "structurizr.dsl.identifier" : "worker"
+        },
+        "relationships" : [ {
+          "description" : "Jobs, digests, escalations",
+          "destinationId" : "37",
+          "id" : "54",
+          "sourceId" : "36",
+          "tags" : "Relationship"
+        }, {
+          "description" : "Thumbnails, exports",
+          "destinationId" : "38",
+          "id" : "56",
+          "sourceId" : "36",
+          "tags" : "Relationship"
+        } ],
+        "tags" : "Element,Container",
+        "technology" : "NestJS"
+      }, {
+        "description" : "PostgreSQL 16, RLS, definer functions, audit; 236 Prisma models, 35 enums; 950 migrations + 949 numbered db/sql mirrors",
+        "documentation" : { },
+        "id" : "37",
+        "name" : "Database",
+        "properties" : {
+          "structurizr.dsl.identifier" : "db"
+        },
+        "tags" : "Element,Container,Database",
+        "technology" : "PostgreSQL 16"
+      }, {
+        "description" : "Documents/photos; MinIO template in infra, @aws-sdk/client-s3 in api deps",
+        "documentation" : { },
+        "id" : "38",
+        "name" : "Object Storage",
+        "properties" : {
+          "structurizr.dsl.identifier" : "objectStore"
+        },
+        "tags" : "Element,Container,Database",
+        "technology" : "S3 / MinIO"
+      }, {
+        "description" : "pmis/contracts/openapi.yaml: 1879 paths, 2363 operations, 5.06 MB",
+        "documentation" : { },
+        "id" : "39",
+        "name" : "OpenAPI Contract",
+        "properties" : {
+          "structurizr.dsl.identifier" : "contract"
+        },
+        "tags" : "Element,Container",
+        "technology" : "OpenAPI 3.1"
+      }, {
+        "description" : "pmis/packages/contracts: 16 files, src/index.ts 11 KB",
+        "documentation" : { },
+        "id" : "40",
+        "name" : "Shared Contracts Package",
+        "properties" : {
+          "structurizr.dsl.identifier" : "contractsPkg"
+        },
+        "tags" : "Element,Container",
+        "technology" : "TypeScript"
+      } ],
+      "description" : "One Enterprise Project Management (EPM) product: PMO governance over PMIS project/site execution; settings-driven; no mandatory programme layer",
+      "documentation" : { },
+      "id" : "13",
+      "name" : "Telecom PMO over PMIS",
+      "properties" : {
+        "structurizr.dsl.identifier" : "product"
+      },
+      "relationships" : [ {
+        "description" : "OIDC / SCIM",
+        "destinationId" : "5",
+        "id" : "58",
+        "linkedRelationshipId" : "57",
+        "sourceId" : "13"
+      }, {
+        "description" : "Mail channel",
+        "destinationId" : "6",
+        "id" : "61",
+        "linkedRelationshipId" : "59",
+        "sourceId" : "13"
+      }, {
+        "description" : "SMS/chat/push/webhook channels",
+        "destinationId" : "7",
+        "id" : "64",
+        "linkedRelationshipId" : "62",
+        "sourceId" : "13"
+      }, {
+        "description" : "Sync",
+        "destinationId" : "8",
+        "id" : "67",
+        "linkedRelationshipId" : "65",
+        "sourceId" : "13"
+      }, {
+        "description" : "Sync",
+        "destinationId" : "9",
+        "id" : "70",
+        "linkedRelationshipId" : "68",
+        "sourceId" : "13"
+      }, {
+        "description" : "Completion/reading",
+        "destinationId" : "10",
+        "id" : "73",
+        "linkedRelationshipId" : "71",
+        "sourceId" : "13"
+      }, {
+        "description" : "Tiles via proxy",
+        "destinationId" : "11",
+        "id" : "75",
+        "linkedRelationshipId" : "74",
+        "sourceId" : "13"
+      }, {
+        "description" : "Forecast",
+        "destinationId" : "12",
+        "id" : "77",
+        "linkedRelationshipId" : "76",
+        "sourceId" : "13"
+      } ],
+      "tags" : "Element,Software System"
+    } ]
+  },
+  "name" : "Telecom PMO over PMIS",
+  "properties" : {
+    "structurizr.inspection.error" : "56",
+    "structurizr.dsl" : "d29ya3NwYWNlICJUZWxlY29tIFBNTyBvdmVyIFBNSVMiICJFbnRlcnByaXNlIFByb2plY3QgTWFuYWdlbWVudCAoRVBNKSBwbGF0Zm9ybSBjb21iaW5pbmcgUE1PIGdvdmVybmFuY2UgYW5kIFBNSVMgcHJvamVjdCBleGVjdXRpb24gZm9yIHRlbGVjb20gZGVsaXZlcnkuIEM0IG1vZGVsIGV4dHJhY3RlZCBzdGF0aWNhbGx5IGZyb20gbWFpbiAyNzUxMzMzODhhNTVjNTQ5NDQxNTZmYzY2NjkxYTNhMzkwZTUxMWEzIG1lcmdlZCBpbnRvIHRoZSBxdWFsaXR5LXRvb2xzIGNhcnJpZXIgKDIwMjYtMTItMTYpOyBhcHByb3ZlZCBmb3IgY29udGludW91cyBjaGVja2luZy4gS25vd24gcHJvYmxlbXMgQzQtMjAyNjEyMTUtMDEuLjIyIGFyZSB0cmFja2VkIGluIHRoZSBNYXN0ZXI7IHRoaXMgbW9kZWwgZGVzY3JpYmVzIHRoZSBhY3R1YWwgc3RydWN0dXJlLCBub3QgdGhlIHRhcmdldC4gSW52ZW50b3J5IHJlLW1lYXN1cmVkIDIwMjYtMTItMTYgb24gIzQwMjUgKEV4Y2VsIGVuZ2luZSBtb2R1bGUsIENsaWVudCBTZXR1cCBtaWdyYXRpb24vaW1wb3J0IGFuZCBjaGVja2xpc3QsIGZvb3RlciBpZGVudGlmaWVyIHNpbmdsZSBzb3VyY2Ugd2l0aCBtaWdyYXRpb24gMTIzMDksIGlkZW50aXR5IGRlZmF1bHRzLCBhbmQgaW5zdGFsbGF0aW9uIG5hbWVzIGRlcml2ZWQgZnJvbSB0aGUgU1lTVEVNX0lERU5USUZJRVIgcmVnaXN0cnkpIHVuaW9uZWQgd2l0aCBtYWluIGQ2MDc4NTFlOTQxMyAoIzM4MTEgQUkgc2VtYW50aWMgaW5kZXggYW5kIHZpc3VhbCBpbnNwZWN0aW9uLCBpbmNsdWRlcyAjMzAzMCBhdCA0MmQzZjUwNjNlNzYpOiA4MTE4IGZpbGVzOyB1bmlvbmVkIDIwMjYtMTItMTYgd2l0aCBtYWluIDRiMTBkMjQwZTc0MCAoIzgwNSBzYXZlZC12aWV3IHBpbGxzIGFuZCByZWdwcm9jZWR1cmUgZm9yd2FyZCBmaXhlcyA5OTc3Lzk5NzgpOiA4MTI4IGZpbGVzOyB1bmlvbmVkIDIwMjYtMTItMTYgd2l0aCBtYWluIDE4ZTkxNzFlZWIyYyAoIzM3NzcgdmlzaXQgY2hlY2tsaXN0cyB3aXRoIGEgcGhvdG8gcGVyIGl0ZW0gYW5kIEtDUC9TbWFydCBRQyBjb250cm9sIHBvaW50cywgbWlncmF0aW9ucyAxNTA3LzE1MTApOiA4MTQ2IGZpbGVzOyBjb250YWluZXIvY29tcG9uZW50IGNvdW50cyBiZWxvdyBhcmUgdGhlIHVuaW9uIGNvdW50cy4gQ29ycmVjdGVkIDIwMjYtMTItMTYgb24gIzQwMjUgdG8gdGhlIGRyaWZ0LWdhdGUgbWVhc3VyZW1lbnQgKDgxNTcgZmlsZXMgYW5kIDE4NTIgZG9jcyBmaWxlcyBhdCBoZWFkIDY0ZGRmMTdlZWQzOTsgdGhlIGdhdGUgZXhjbHVkZXMgaXRzIG93biBDNCBhbmQgc3RydWN0dXJpenIgZmlsZXMpIHVuaW9uZWQgd2l0aCBtYWluIDk3ZWRkMDJlNmE5MyAoKzIgZG9jcyBjaGFuZ2Vsb2cgZnJhZ21lbnRzKTogODE1OSBmaWxlcywgMTg1NCBkb2NzIGZpbGVzLCA5NDIgbWlncmF0aW9ucy4gVW5pb25lZCAyMDI2LTEyLTE3IHdpdGggbWFpbiA0ZDJjMzhjYThiNjEgKCMzOTAwIEdvb2dsZSBNYXBzIHNldHRpbmdzIG9wdGlvbiBhbmQgR0lTIG5ldHdvcmsgbGF5ZXIgbWVyZ2VkKTogODE4NiBmaWxlcywgMTg1NyBkb2NzIGZpbGVzLCA5NDQgbWlncmF0aW9uczsgY29udGFpbmVyL2NvbXBvbmVudCBjb3VudHMgYmVsb3cgYXJlIHRoZSB1bmlvbiBjb3VudHMuIFVuaW9uZWQgMjAyNi0xMi0xNyB3aXRoIG1haW4gNDlkYWJiOGE1MmQxICgjMzg5MiBTTVRQIGVudiBleGFtcGxlIG1lcmdlZCk6IG1haW4gYWRkcyAxIGRvY3MgZmlsZSAoU01UUCBlbnYgZXhhbXBsZSBjaGFuZ2Vsb2cgZnJhZ21lbnQpLCBzbyB0b3RhbEZpbGVzIGlzIDgxODcgYW5kIGRvY3NGaWxlcyBpcyAxODU4OyBjb250YWluZXIvY29tcG9uZW50IGNvdW50cyBiZWxvdyBhcmUgdGhlIHVuaW9uIGNvdW50cy4gUmUtbWVhc3VyZWQgMjAyNi0xMi0xNyBhbmQgdW5pb25lZCB3aXRoIG1haW4gNzhkYzA0ODM2ZDM4ICgjNDAyNSBtZXJnZWQpIGludG8gIzMyMzE6IHRvdGFsRmlsZXMgaXMgODIwNiwgd2ViUGFnZUZpbGVzIDg2MyBhbmQgZG9jc0ZpbGVzIDE4NzY7IGNvbnRhaW5lci9jb21wb25lbnQgY291bnRzIGJlbG93IGFyZSB0aGUgdW5pb24gY291bnRzLiBVbmlvbmVkIDIwMjYtMTItMTcgd2l0aCBtYWluIDc4ZGMwNDgzNmQzOCAoIzQwMjUgbWVyZ2VkKSBvbiBjYXJyaWVyICM0MDI2OiB0b3RhbEZpbGVzIGlzIDgyNDUgYW5kIGRvY3NGaWxlcyBpcyAxODg3OyBjb250YWluZXIvY29tcG9uZW50IGNvdW50cyBiZWxvdyBhcmUgdGhlIHVuaW9uIGNvdW50cy4gUmUtbWVhc3VyZWQgMjAyNi0xMi0xNyBhbmQgdW5pb25lZCB3aXRoIG1haW4gNThkMDJkOGM0ZGNmICgjMzIzMSBtZXJnZWQpIG9uIGNhcnJpZXIgIzQwMjY6IHRvdGFsRmlsZXMgaXMgODI0OCwgd2ViUGFnZUZpbGVzIDg2NSBhbmQgZG9jc0ZpbGVzIDE4ODk7IGNvbnRhaW5lci9jb21wb25lbnQgY291bnRzIGJlbG93IGFyZSB0aGUgdW5pb24gY291bnRzLiBVbmlvbmVkIDIwMjYtMTItMTcgd2l0aCBtYWluIGYxNDY1ZmUxZmRjYyAoIzQwMjYgbWVyZ2VkKSBvbiBjYXJyaWVyICM0MDQ4OiB0b3RhbEZpbGVzIGlzIDgyNTYsIHdlYlBhZ2VGaWxlcyA4NjUgYW5kIGRvY3NGaWxlcyAxODg5OyBjb250YWluZXIvY29tcG9uZW50IGNvdW50cyBiZWxvdyBhcmUgdGhlIHVuaW9uIGNvdW50cy4gVW5pb25lZCAyMDI2LTEyLTE3IHdpdGggbWFpbiBjOTg1Mzc5YzI1YTggKCM0MDQ4IG1lcmdlZCkgaW50byAjMzM4MCAobWlncmF0aW9uIGFuZCBtaXJyb3IgOTk3OSk6IHRvdGFsRmlsZXMgaXMgODI1OCwgd2ViUGFnZUZpbGVzIDg2NSBhbmQgZG9jc0ZpbGVzIDE4ODk7IGNvbnRhaW5lci9jb21wb25lbnQgY291bnRzIGJlbG93IGFyZSB0aGUgdW5pb24gY291bnRzLiBVbmlvbmVkIDIwMjYtMTItMTcgd2l0aCBtYWluIGNmNDUyMGFkNmQxMSBvbiBjYXJyaWVyICMyOTYxOiB0b3RhbEZpbGVzIGlzIDgyNjUsIGRvY3NGaWxlcyBpcyAxODkyLCA5NTAgbWlncmF0aW9uczsgY29udGFpbmVyL2NvbXBvbmVudCBjb3VudHMgYmVsb3cgYXJlIHRoZSB1bmlvbiBjb3VudHMuIiB7CgogICAgbW9kZWwgewogICAgICAgIGFkbWluID0gcGVyc29uICJTeXN0ZW0gQWRtaW5pc3RyYXRvciIgIkNvbmZpZ3VyZXMgc2V0dGluZ3MsIHBlcm1pc3Npb25zLCBQTU8gdHlwZTsgYWN0aXZhdGVzIGZlYXR1cmVzIgogICAgICAgIHBtb1VzZXIgPSBwZXJzb24gIlBNTyAvIFBvcnRmb2xpbyBVc2VyIiAiR292ZXJuYW5jZSwgcG9ydGZvbGlvLCBiZW5lZml0cywgZ2F0ZXMsIHJlcG9ydHMiCiAgICAgICAgcG1pc1VzZXIgPSBwZXJzb24gIlBNSVMgUHJvamVjdCAvIFNpdGUgVXNlciIgIlByb2plY3QgYW5kIHRlbGVjb20gc2l0ZSBkZWxpdmVyeSBleGVjdXRpb24iCiAgICAgICAgZmllbGRVc2VyID0gcGVyc29uICJGaWVsZCBVc2VyIChDb25uZWN0IE1vYmlsZSkiICJTaXRlIHdvcmssIGF0dGVuZGFuY2UsIHBob3Rvczsgbm8gUE1PIG9uIG1vYmlsZSIKCiAgICAgICAgZW50cmEgPSBzb2Z0d2FyZVN5c3RlbSAiTWljcm9zb2Z0IEVudHJhIElEIC8gTTM2NSIgIk9JREMgc2lnbi1pbiBhbmQgU0NJTSBwcm92aXNpb25pbmcgKG1pZ3JhdGlvbiA4MTA5X20zNjVfc3NvX3NjaW0pIiAiRXh0ZXJuYWwiCiAgICAgICAgbWFpbFJlbGF5ID0gc29mdHdhcmVTeXN0ZW0gIlNNVFAgTWFpbCBSZWxheSIgIk91dGJvdW5kIG1haWwgKGFwcHMvYXBpL3NyYy9tYWlsL3NtdHAudHMsIG91dGJveC1tYWlsLnRzKSIgIkV4dGVybmFsIgogICAgICAgIGNoYW5uZWxzID0gc29mdHdhcmVTeXN0ZW0gIk5vdGlmaWNhdGlvbiBDaGFubmVscyIgIlNNUywgV2hhdHNBcHAsIFRlbGVncmFtLCB3ZWIgcHVzaCwgd2ViaG9vaywgY2hhdCAobm90aWZpY2F0aW9ucy9jaGFubmVsLXJlZ2lzdHJ5LnRzKSIgIkV4dGVybmFsIgogICAgICAgIGVycCA9IHNvZnR3YXJlU3lzdGVtICJFUlAiICJpbnRlZ3JhdGlvbnMvZXJwLiogIiAiRXh0ZXJuYWwiCiAgICAgICAgZ2l0aHViID0gc29mdHdhcmVTeXN0ZW0gIkdpdEh1YiIgImludGVncmF0aW9ucy9naXRodWIuKiAiICJFeHRlcm5hbCIKICAgICAgICBhaVByb3ZpZGVyID0gc29mdHdhcmVTeXN0ZW0gIkFJIFByb3ZpZGVyIiAiYWkvYWkuY2xpZW50LnRzLCBhc2svKiIgIkV4dGVybmFsIgogICAgICAgIG1hcHMgPSBzb2Z0d2FyZVN5c3RlbSAiTWFwIFRpbGVzIiAiaW5mcmEvdGVtcGxhdGVzL25naW54LXRpbGVzLmxvY2F0aW9uLnRwbCwgaW5zdGFsbC1tYXAtdGlsZXMuc2giICJFeHRlcm5hbCIKICAgICAgICB3ZWF0aGVyID0gc29mdHdhcmVTeXN0ZW0gIldlYXRoZXIgU2VydmljZSIgImFwcHMvYXBpL3NyYy93ZWF0aGVyIiAiRXh0ZXJuYWwiCgogICAgICAgIHByb2R1Y3QgPSBzb2Z0d2FyZVN5c3RlbSAiVGVsZWNvbSBQTU8gb3ZlciBQTUlTIiAiT25lIEVudGVycHJpc2UgUHJvamVjdCBNYW5hZ2VtZW50IChFUE0pIHByb2R1Y3Q6IFBNTyBnb3Zlcm5hbmNlIG92ZXIgUE1JUyBwcm9qZWN0L3NpdGUgZXhlY3V0aW9uOyBzZXR0aW5ncy1kcml2ZW47IG5vIG1hbmRhdG9yeSBwcm9ncmFtbWUgbGF5ZXIiIHsKICAgICAgICAgICAgd2ViID0gY29udGFpbmVyICJXZWIgQXBwIiAiODY1IHBhZ2UgZmlsZXMsIDE5NiBBUEkgY2xpZW50IGZpbGVzLCBFTi9BUiBSVEw7IENhcGFjaXRvciBzaGVsbCBmb3IgQW5kcm9pZC9pT1MiICJSZWFjdCwgVHlwZVNjcmlwdCwgVml0ZSwgQ2FwYWNpdG9yIiB7CiAgICAgICAgICAgICAgICB3ZWJQYWdlcyA9IGNvbXBvbmVudCAiUGFnZXMiICJzcmMvcGFnZXMgKDg2NSBmaWxlcykiICJSZWFjdCIKICAgICAgICAgICAgICAgIHdlYkFwaSA9IGNvbXBvbmVudCAiQVBJIENsaWVudHMiICJzcmMvYXBpICgxOTYgZmlsZXMpICsgZ2VuZXJhdGVkIHNjaGVtYS5kLnRzIGZyb20gT3BlbkFQSSIgIlR5cGVTY3JpcHQiCiAgICAgICAgICAgICAgICB3ZWJNb2NrcyA9IGNvbXBvbmVudCAiTW9ja3MiICJzcmMvbW9ja3MgKDg1IGZpbGVzKSAtIGRldi90ZXN0IG9ubHksIG11c3Qgbm90IHNoaXAgYXMgYmVoYXZpb3VyIiAiTVNXIgogICAgICAgICAgICB9CiAgICAgICAgICAgIGNvbm5lY3RNb2JpbGUgPSBjb250YWluZXIgIkNvbm5lY3QgTW9iaWxlIExpYnJhcnkiICIyOCBmaWxlczogb2ZmbGluZSwgc3luYywgcHVzaCwgYXR0ZW5kYW5jZSwgbWFya2V0cGxhY2UsIGFpLW1vYmlsZTsgbm8gUE1PIiAiVHlwZVNjcmlwdCIgewogICAgICAgICAgICAgICAgY21TeW5jID0gY29tcG9uZW50ICJPZmZsaW5lIFN5bmMiICJzcmMvc3luYy50cywgb2ZmbGluZS50cywgb2ZmbGluZS1zdG9yZS50cyIgIlR5cGVTY3JpcHQiCiAgICAgICAgICAgICAgICBjbVB1c2ggPSBjb21wb25lbnQgIlB1c2giICJzcmMvcHVzaC50cyIgIlR5cGVTY3JpcHQiCiAgICAgICAgICAgICAgICBjbU1hcmtldCA9IGNvbXBvbmVudCAiTWFya2V0cGxhY2UgQ2xpZW50IiAic3JjL21hcmtldHBsYWNlLnRzIC0gYXBwIGZpbGUgZnJvbSBvd24gQXBwIE1hcmtldHBsYWNlIiAiVHlwZVNjcmlwdCIKICAgICAgICAgICAgfQogICAgICAgICAgICBhcGkgPSBjb250YWluZXIgIkFQSSIgIjI2MyBjb250cm9sbGVycywgMzE4IHNlcnZpY2VzLCAxMjggbW9kdWxlIGZvbGRlcnMsIDEgYXBwLm1vZHVsZS50cyAoNTAwIGltcG9ydHMpIiAiTmVzdEpTLCBUeXBlU2NyaXB0IiB7CiAgICAgICAgICAgICAgICBpZGVudGl0eSA9IGNvbXBvbmVudCAiSWRlbnRpdHkgJiBBY2Nlc3MiICJhdXRoLCB1c2Vycywgcm9sZXMsIHBlcm1pc3Npb25zLCBtYXRyaXgsIHNlY3VyaXR5LCBkZWxlZ2F0aW9ucyAoYXV0aCAyNywgc2VjdXJpdHkgMjIgZmlsZXMpIiAiTmVzdEpTIgogICAgICAgICAgICAgICAgcG1vID0gY29tcG9uZW50ICJQTU8gTGF5ZXIiICJwbW8sIHBtby1mb3VuZGF0aW9uLCBwbW8tYmFzZWxpbmUsIHBtby1hbGxvY2F0aW9uLCBwbW8tYmVuZWZpdHMsIHBtby1kZW1hbmQsIHBtby13YnMsIHBtby13YnMyMSwgcG1vMTQsIHBtby1yZXBvcnRzLCBwbW8tZXhwb3J0cywgcG1vLWZlYXR1cmVzLCBwbW8tZ292ZXJuYW5jZSwgcG1vLWludGVncmF0aW9uLCBwbW8tcGF0aCwgcG1vLXJpc2ssIHBtby1wcmVkaWN0aXZlLCByb2xsb3V0LXBsYW4sIHNhbGVzLXJlYWRpbmVzcywgcG9ydGZvbGlvcywgcG9ydGZvbGlvLWluc2lnaHQsIGJvYXJkLXBhY2siICJOZXN0SlMiCiAgICAgICAgICAgICAgICBwbWlzRXhlYyA9IGNvbXBvbmVudCAiUE1JUyBFeGVjdXRpb24iICJzaXRlcywgc2l0ZS1tYXN0ZXIsIHdvcmtmbG93ICgxNyksIHJlZ2lzdGVycyAoMzIpLCBjb250cmFjdG9ycywgd2FyZWhvdXNlLCBnaXMsIG1hcHMsIHFjLCBzbGEsIHNjaGVkdWxlcywgdGVtcGxhdGVzLCBtYXN0ZXItaW1wb3J0ICgxNSkiICJOZXN0SlMiCiAgICAgICAgICAgICAgICBlbmdpbmVzID0gY29tcG9uZW50ICJFbmdpbmVzIiAiZW5naW5lcyAoMTApICsgZW5naW5lcy1odWIgKDQpICsgZXhjZWwgKDM6IG9uZSBpbnRlcm5hbCBFeGNlbCBlbmdpbmUvZ2F0ZXdheS9zdXJmYWNlcykgKyBpbXBvcnRzICg3KSArIHRlbXBsYXRlLWVuZ2luZSArIGFwcHJvdmFscy1lbmdpbmUgKDQpICsgYXV0b21hdGlvbi1vcHMgKDEpOyBpbnRlbmRlZDogMSB1bmlmaWVkIGVuZ2luZSBwZXIgY29uY2VybiIgIk5lc3RKUyIKICAgICAgICAgICAgICAgIHNldHRpbmdzID0gY29tcG9uZW50ICJTZXR0aW5ncyBFbmdpbmUiICJzZXR0aW5ncyAoODEgZmlsZXMpICsgc2NhdHRlcmVkIHNldHRpbmdzIGNvbnRyb2xsZXJzIGluIHBtby1mb3VuZGF0aW9uL2Nvbm5lY3QtbW9iaWxlL21lc3NhZ2VzL2Rhc2hib2FyZCIgIk5lc3RKUyIKICAgICAgICAgICAgICAgIG5vdGlmaWNhdGlvbnMgPSBjb21wb25lbnQgIkNlbnRyYWwgTm90aWZpY2F0aW9ucyIgIm5vdGlmaWNhdGlvbnMgKDE1KTogbm90aWZpY2F0aW9uLWNlbnRlci5zZXJ2aWNlIGlzIHRoZSAxIHdyaXRlcjsgY2hhbm5lbC1yZWdpc3RyeTsgZXNjYWxhdGlvbjsgZGVkdXBlIiAiTmVzdEpTIgogICAgICAgICAgICAgICAgcmVwb3J0cyA9IGNvbXBvbmVudCAiUmVwb3J0IENlbnRlciIgInJlcG9ydHMgKDEyKSArIHBtby1yZXBvcnRzICg2KSArIGJpICgxMikgKyBkYXNoYm9hcmQgKDgxKSArIGV4cG9ydHMgKDEyKSArIGluc2lnaHRzIiAiTmVzdEpTIgogICAgICAgICAgICAgICAgYWlBc2sgPSBjb21wb25lbnQgIkFJIC8gQXNrIiAiYWkgKDI5KSArIGFzayAoOSkgKyBjb25uZWN0LWFzayAoMykgKyBhaS1kZXNpZ240OCAoNDIpICsgYWktZ292ZXJuYW5jZTUyICsgYWktcWFsMjIiICJOZXN0SlMiCiAgICAgICAgICAgICAgICBkb2N1bWVudHMgPSBjb21wb25lbnQgIkRvY3VtZW50cyAmIE1lZGlhIiAiZG9jdW1lbnRzICgyNyksIGxpYnJhcnksIG1lZGlhLCBmaWxlLWxpbWl0cyIgIk5lc3RKUyIKICAgICAgICAgICAgICAgIGludGVncmF0aW9ucyA9IGNvbXBvbmVudCAiSW50ZWdyYXRpb25zIiAiaW50ZWdyYXRpb25zICgxNSk6IEVSUCwgR2l0SHViLCBpbmJvdW5kL291dGJvdW5kLCBjaGFubmVscyIgIk5lc3RKUyIKICAgICAgICAgICAgICAgIGpvYnMgPSBjb21wb25lbnQgIkpvYnMgJiBBdXRvbWF0aW9uIiAiam9icyAoMTApOiBpbi1wcm9jZXNzIHRpbWVycywgaG91cmx5IHBvbGljeSB0aWNrOyBubyBSZWRpcy9CdWxsTVEgb24gbWFpbiIgIk5lc3RKUyIKICAgICAgICAgICAgICAgIGRiQWNjZXNzID0gY29tcG9uZW50ICJEQiBBY2Nlc3MiICJkYiAoOSk6IERiU2VydmljZSByYXRjaGV0IGJhc2VsaW5lIDMzMSBmaWxlcyAoc2FsZXMtcmVhZGluZXNzLCBwbW8tcmlzaywgcG1vLXByZWRpY3RpdmUsIHJvbGxvdXQtcGxhbiwgcG1vLWdvdmVybmFuY2UsIGNsaWVudC1zZXR1cCBhbmQgdGhlIHRyaWFsIGdhdGUgZ28gdGhyb3VnaCB0aGUgcGxhdGZvcm0gRGJEb29yU2VydmljZSksICRxdWVyeVJhdyByYXRjaGV0IGJhc2VsaW5lIDI3MSBmaWxlcywgRGJDYWxsU2VydmljZSBnYXRld2F5IGluIDUgZmlsZXMiICJQcmlzbWEsIHBnIgogICAgICAgICAgICAgICAgY29ubmVjdEFwaSA9IGNvbXBvbmVudCAiQ29ubmVjdCBNb2JpbGUgQVBJIiAiY29ubmVjdC1tb2JpbGUgKDYpLCBwdXNoLCBjb25uZWN0LWFkdmFuY2VkLCBjb25uZWN0LWFzayIgIk5lc3RKUyIKICAgICAgICAgICAgfQogICAgICAgICAgICB3b3JrZXIgPSBjb250YWluZXIgIldvcmtlciIgIlNhbWUgQVBJIGJpbmFyeSwgUFJPQ0VTU19ST0xFPXdvcmtlciwgbm8gSFRUUCBwb3J0IChzcmMvbWFpbi50cykiICJOZXN0SlMiCiAgICAgICAgICAgIGRiID0gY29udGFpbmVyICJEYXRhYmFzZSIgIlBvc3RncmVTUUwgMTYsIFJMUywgZGVmaW5lciBmdW5jdGlvbnMsIGF1ZGl0OyAyMzYgUHJpc21hIG1vZGVscywgMzUgZW51bXM7IDk1MCBtaWdyYXRpb25zICsgOTQ5IG51bWJlcmVkIGRiL3NxbCBtaXJyb3JzIiAiUG9zdGdyZVNRTCAxNiIgIkRhdGFiYXNlIgogICAgICAgICAgICBvYmplY3RTdG9yZSA9IGNvbnRhaW5lciAiT2JqZWN0IFN0b3JhZ2UiICJEb2N1bWVudHMvcGhvdG9zOyBNaW5JTyB0ZW1wbGF0ZSBpbiBpbmZyYSwgQGF3cy1zZGsvY2xpZW50LXMzIGluIGFwaSBkZXBzIiAiUzMgLyBNaW5JTyIgIkRhdGFiYXNlIgogICAgICAgICAgICBjb250cmFjdCA9IGNvbnRhaW5lciAiT3BlbkFQSSBDb250cmFjdCIgInBtaXMvY29udHJhY3RzL29wZW5hcGkueWFtbDogMTg3OSBwYXRocywgMjM2MyBvcGVyYXRpb25zLCA1LjA2IE1CIiAiT3BlbkFQSSAzLjEiCiAgICAgICAgICAgIGNvbnRyYWN0c1BrZyA9IGNvbnRhaW5lciAiU2hhcmVkIENvbnRyYWN0cyBQYWNrYWdlIiAicG1pcy9wYWNrYWdlcy9jb250cmFjdHM6IDE2IGZpbGVzLCBzcmMvaW5kZXgudHMgMTEgS0IiICJUeXBlU2NyaXB0IgogICAgICAgIH0KCiAgICAgICAgYWRtaW4gLT4gd2ViICJDb25maWd1cmVzIgogICAgICAgIHBtb1VzZXIgLT4gd2ViICJHb3Zlcm5hbmNlIGFuZCByZXBvcnRpbmciCiAgICAgICAgcG1pc1VzZXIgLT4gd2ViICJQcm9qZWN0L3NpdGUgZXhlY3V0aW9uIgogICAgICAgIGZpZWxkVXNlciAtPiBjb25uZWN0TW9iaWxlICJGaWVsZCB3b3JrLCBvZmZsaW5lLWZpcnN0IgogICAgICAgIHdlYiAtPiBhcGkgIkhUVFBTIC9hcGkvdjEiCiAgICAgICAgY29ubmVjdE1vYmlsZSAtPiBhcGkgIkhUVFBTLCBiZWFyZXIsIHN5bmMiCiAgICAgICAgd2ViIC0+IGNvbnRyYWN0ICJUeXBlcyBnZW5lcmF0ZWQgKGdlbjphcGkgLT4gc2NoZW1hLmQudHMpIgogICAgICAgIGFwaSAtPiBjb250cmFjdCAiTXVzdCBpbXBsZW1lbnQ7IHBhcml0eSBub3QgcHJvdmVuIGJ5IHRoaXMgc3RhdGljIHBhc3MiCiAgICAgICAgYXBpIC0+IGRiICJQcmlzbWEvcGcsIFJMUyBjb250ZXh0IHBlciB0cmFuc2FjdGlvbiIKICAgICAgICB3b3JrZXIgLT4gZGIgIkpvYnMsIGRpZ2VzdHMsIGVzY2FsYXRpb25zIgogICAgICAgIGFwaSAtPiBvYmplY3RTdG9yZSAiRmlsZXMiCiAgICAgICAgd29ya2VyIC0+IG9iamVjdFN0b3JlICJUaHVtYm5haWxzLCBleHBvcnRzIgogICAgICAgIGFwaSAtPiBlbnRyYSAiT0lEQyAvIFNDSU0iCiAgICAgICAgbm90aWZpY2F0aW9ucyAtPiBtYWlsUmVsYXkgIk1haWwgY2hhbm5lbCIKICAgICAgICBub3RpZmljYXRpb25zIC0+IGNoYW5uZWxzICJTTVMvY2hhdC9wdXNoL3dlYmhvb2sgY2hhbm5lbHMiCiAgICAgICAgaW50ZWdyYXRpb25zIC0+IGVycCAiU3luYyIKICAgICAgICBpbnRlZ3JhdGlvbnMgLT4gZ2l0aHViICJTeW5jIgogICAgICAgIGFpQXNrIC0+IGFpUHJvdmlkZXIgIkNvbXBsZXRpb24vcmVhZGluZyIKICAgICAgICBhcGkgLT4gbWFwcyAiVGlsZXMgdmlhIHByb3h5IgogICAgICAgIGFwaSAtPiB3ZWF0aGVyICJGb3JlY2FzdCIKICAgICAgICBwbW8gLT4gcG1pc0V4ZWMgIkdvdmVybnMgcHJvamVjdHMgb25seTsgcG9ydGZvbGlvIG1heSBjb250YWluIHByb2plY3RzOyBubyBwcm9ncmFtbWUgbGF5ZXIiCiAgICAgICAgcG1vIC0+IGVuZ2luZXMgIlRocm91Z2ggdW5pZmllZCBlbmdpbmVzIChpbnRlbmRlZCkiCiAgICAgICAgcG1pc0V4ZWMgLT4gZW5naW5lcyAiVGhyb3VnaCB1bmlmaWVkIGVuZ2luZXMgKGludGVuZGVkKSIKICAgICAgICByZXBvcnRzIC0+IGRiQWNjZXNzICJSZWFkcyAoZGlyZWN0IFNRTCB0b2RheSkiCiAgICAgICAgbm90aWZpY2F0aW9ucyAtPiBkYkFjY2VzcyAiMSB3cml0ZXIgKGludGVuZGVkIGFuZCBsYXJnZWx5IGFjdHVhbCkiCiAgICAgICAgc2V0dGluZ3MgLT4gaWRlbnRpdHkgIlBNTyB0eXBlIGNoYW5nZXMgZ292ZXJuYW5jZSBvbmx5LCBuZXZlciBmZWF0dXJlIHNldCIKICAgIH0KCiAgICB2aWV3cyB7CiAgICAgICAgc3lzdGVtQ29udGV4dCBwcm9kdWN0ICJDb250ZXh0IiB7CiAgICAgICAgICAgIGluY2x1ZGUgKgogICAgICAgICAgICBhdXRvTGF5b3V0IGxyCiAgICAgICAgfQogICAgICAgIGNvbnRhaW5lciBwcm9kdWN0ICJDb250YWluZXJzIiB7CiAgICAgICAgICAgIGluY2x1ZGUgKgogICAgICAgICAgICBhdXRvTGF5b3V0IGxyCiAgICAgICAgfQogICAgICAgIGNvbXBvbmVudCBhcGkgIkFwaUNvbXBvbmVudHMiIHsKICAgICAgICAgICAgaW5jbHVkZSAqCiAgICAgICAgICAgIGF1dG9MYXlvdXQgbHIKICAgICAgICB9CiAgICAgICAgY29tcG9uZW50IHdlYiAiV2ViQ29tcG9uZW50cyIgewogICAgICAgICAgICBpbmNsdWRlICoKICAgICAgICAgICAgYXV0b0xheW91dCBscgogICAgICAgIH0KICAgICAgICBjb21wb25lbnQgY29ubmVjdE1vYmlsZSAiQ29ubmVjdE1vYmlsZUNvbXBvbmVudHMiIHsKICAgICAgICAgICAgaW5jbHVkZSAqCiAgICAgICAgICAgIGF1dG9MYXlvdXQgbHIKICAgICAgICB9CiAgICAgICAgc3R5bGVzIHsKICAgICAgICAgICAgZWxlbWVudCAiRXh0ZXJuYWwiIHsKICAgICAgICAgICAgICAgIGJhY2tncm91bmQgIzk5OTk5OQogICAgICAgICAgICAgICAgY29sb3IgI2ZmZmZmZgogICAgICAgICAgICB9CiAgICAgICAgICAgIGVsZW1lbnQgIkRhdGFiYXNlIiB7CiAgICAgICAgICAgICAgICBzaGFwZSBDeWxpbmRlcgogICAgICAgICAgICB9CiAgICAgICAgICAgIGVsZW1lbnQgIlBlcnNvbiIgewogICAgICAgICAgICAgICAgc2hhcGUgUGVyc29uCiAgICAgICAgICAgIH0KICAgICAgICB9CiAgICB9Cn0=",
+    "structurizr.inspection.info" : "0",
+    "structurizr.inspection.ignore" : "0",
+    "structurizr.inspection.warning" : "0"
+  },
+  "views" : {
+    "componentViews" : [ {
+      "automaticLayout" : {
+        "edgeSeparation" : 50,
+        "nodeSeparation" : 50,
+        "rankDirection" : "LeftRight",
+        "rankSeparation" : 100,
+        "vertices" : true
+      },
+      "containerId" : "22",
+      "elements" : [ {
+        "id" : "6",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "7",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "8",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "9",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "10",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "23",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "24",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "25",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "26",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "27",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "28",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "29",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "30",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "31",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "32",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "33",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "34",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "35",
+        "x" : 0,
+        "y" : 0
+      } ],
+      "externalContainerBoundariesVisible" : false,
+      "key" : "ApiComponents",
+      "name" : "Component View: Telecom PMO over PMIS - API",
+      "order" : 3,
+      "relationships" : [ {
+        "id" : "59"
+      }, {
+        "id" : "62"
+      }, {
+        "id" : "65"
+      }, {
+        "id" : "68"
+      }, {
+        "id" : "71"
+      }, {
+        "id" : "78"
+      }, {
+        "id" : "79"
+      }, {
+        "id" : "80"
+      }, {
+        "id" : "81"
+      }, {
+        "id" : "82"
+      }, {
+        "id" : "83"
+      } ]
+    }, {
+      "automaticLayout" : {
+        "edgeSeparation" : 50,
+        "nodeSeparation" : 50,
+        "rankDirection" : "LeftRight",
+        "rankSeparation" : 100,
+        "vertices" : true
+      },
+      "containerId" : "14",
+      "elements" : [ {
+        "id" : "15",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "16",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "17",
+        "x" : 0,
+        "y" : 0
+      } ],
+      "externalContainerBoundariesVisible" : false,
+      "key" : "WebComponents",
+      "name" : "Component View: Telecom PMO over PMIS - Web App",
+      "order" : 4
+    }, {
+      "automaticLayout" : {
+        "edgeSeparation" : 50,
+        "nodeSeparation" : 50,
+        "rankDirection" : "LeftRight",
+        "rankSeparation" : 100,
+        "vertices" : true
+      },
+      "containerId" : "18",
+      "elements" : [ {
+        "id" : "19",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "20",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "21",
+        "x" : 0,
+        "y" : 0
+      } ],
+      "externalContainerBoundariesVisible" : false,
+      "key" : "ConnectMobileComponents",
+      "name" : "Component View: Telecom PMO over PMIS - Connect Mobile Library",
+      "order" : 5
+    } ],
+    "configuration" : {
+      "styles" : {
+        "elements" : [ {
+          "shape" : "Cylinder",
+          "tag" : "Database"
+        }, {
+          "background" : "#999999",
+          "color" : "#ffffff",
+          "tag" : "External"
+        }, {
+          "shape" : "Person",
+          "tag" : "Person"
+        } ]
+      },
+      "terminology" : { }
+    },
+    "containerViews" : [ {
+      "automaticLayout" : {
+        "edgeSeparation" : 50,
+        "nodeSeparation" : 50,
+        "rankDirection" : "LeftRight",
+        "rankSeparation" : 100,
+        "vertices" : true
+      },
+      "elements" : [ {
+        "id" : "1",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "2",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "3",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "4",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "5",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "6",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "7",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "8",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "9",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "10",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "11",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "12",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "14",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "18",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "22",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "36",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "37",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "38",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "39",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "40",
+        "x" : 0,
+        "y" : 0
+      } ],
+      "externalSoftwareSystemBoundariesVisible" : false,
+      "key" : "Containers",
+      "name" : "Container View: Telecom PMO over PMIS",
+      "order" : 2,
+      "relationships" : [ {
+        "id" : "41"
+      }, {
+        "id" : "43"
+      }, {
+        "id" : "45"
+      }, {
+        "id" : "47"
+      }, {
+        "id" : "49"
+      }, {
+        "id" : "50"
+      }, {
+        "id" : "51"
+      }, {
+        "id" : "52"
+      }, {
+        "id" : "53"
+      }, {
+        "id" : "54"
+      }, {
+        "id" : "55"
+      }, {
+        "id" : "56"
+      }, {
+        "id" : "57"
+      }, {
+        "id" : "60"
+      }, {
+        "id" : "63"
+      }, {
+        "id" : "66"
+      }, {
+        "id" : "69"
+      }, {
+        "id" : "72"
+      }, {
+        "id" : "74"
+      }, {
+        "id" : "76"
+      } ],
+      "softwareSystemId" : "13"
+    } ],
+    "systemContextViews" : [ {
+      "automaticLayout" : {
+        "edgeSeparation" : 50,
+        "nodeSeparation" : 50,
+        "rankDirection" : "LeftRight",
+        "rankSeparation" : 100,
+        "vertices" : true
+      },
+      "elements" : [ {
+        "id" : "1",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "2",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "3",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "4",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "5",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "6",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "7",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "8",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "9",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "10",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "11",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "12",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "13",
+        "x" : 0,
+        "y" : 0
+      } ],
+      "enterpriseBoundaryVisible" : true,
+      "key" : "Context",
+      "name" : "System Context View: Telecom PMO over PMIS",
+      "order" : 1,
+      "relationships" : [ {
+        "id" : "42"
+      }, {
+        "id" : "44"
+      }, {
+        "id" : "46"
+      }, {
+        "id" : "48"
+      }, {
+        "id" : "58"
+      }, {
+        "id" : "61"
+      }, {
+        "id" : "64"
+      }, {
+        "id" : "67"
+      }, {
+        "id" : "70"
+      }, {
+        "id" : "73"
+      }, {
+        "id" : "75"
+      }, {
+        "id" : "77"
+      } ],
+      "softwareSystemId" : "13"
+    } ]
+  }
+}

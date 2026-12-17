@@ -1,6 +1,8 @@
 -- 4127_dq_register_checks: CP-01 (joint review 2026-12-05), with the R-3 register-completeness fields folded in. The Data quality
 -- report (0476) checked sites, tasks and document slots only; register records — the largest entry surface — were never read. This
--- adds four register checks to the same engine and the same report page (Settings > Data > Quality), all OFF by default: the closed
+-- adds three register checks (register_required_empty already landed with DI-8, 10210; here it gains the designated fields) to the same
+-- engine and the same report page (Settings > Data > Quality), all OFF by default: the closed check list is the union with the DI-8 list
+-- (intake_waiting, pmo_data_freshness kept), so this door never rejects a check main already knows. The closed
 -- check list grows, but the default setting does not switch any of them on.
 --   * register_required_empty: current (is_current) records where a required field (register_fields.required, active, not derived) or
 --     an admin-designated expected field is empty. The designations are a new closed-list setting key required_register_fields whose
@@ -29,7 +31,7 @@ CREATE OR REPLACE FUNCTION data_quality_normalize(p jsonb, p_strict boolean) RET
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE
   d jsonb := '{"enabled": true, "checks": ["site_required_empty", "dates_out_of_order", "site_without_contractor", "orphan_ids", "missing_photos"], "required_site_fields": ["latitude", "longitude", "site_type"], "required_register_fields": ["procurement.supplier_party_id", "warehouse.invoice_record_id", "contractors.insurance_expiry", "incidents.contractor_record_id", "incidents.authority_notified_date", "change_control.cost_impact", "change_control.time_impact_days", "gecol.billing_account_no", "invoices.gecol_record_id"], "max_rows": 100}'::jsonb;
-  chk text[] := ARRAY['site_required_empty', 'dates_out_of_order', 'site_without_contractor', 'orphan_ids', 'missing_photos', 'register_required_empty', 'register_duplicate_number', 'register_dates_out_of_order', 'register_dangling_links'];
+  chk text[] := ARRAY['site_required_empty', 'dates_out_of_order', 'site_without_contractor', 'orphan_ids', 'missing_photos', 'register_required_empty', 'intake_waiting', 'pmo_data_freshness', 'register_duplicate_number', 'register_dates_out_of_order', 'register_dangling_links'];
   flds text[] := ARRAY['name_ar', 'latitude', 'longitude', 'address', 'site_type', 'site_scenario', 'sub_region', 'cluster_id', 'rf_survey_date', 'acquisition_date', 'project_phase'];
   rflds text[] := ARRAY['procurement.supplier_party_id', 'warehouse.invoice_record_id', 'contractors.insurance_expiry', 'incidents.contractor_record_id', 'incidents.authority_notified_date', 'change_control.cost_impact', 'change_control.time_impact_days', 'gecol.billing_account_no', 'invoices.gecol_record_id'];
   bad text; out jsonb := '{}'::jsonb; arr jsonb; el jsonb; k text; allowed text[]; maxlen int;

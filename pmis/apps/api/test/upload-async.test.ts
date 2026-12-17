@@ -1,5 +1,5 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import ExcelJS from 'exceljs';
+import * as Xlsx from './workbook';
 import { randomBytes } from 'node:crypto';
 import { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -53,7 +53,7 @@ const setAsyncRows = (n: number) => db.query(`UPDATE settings SET value = to_jso
 
 interface Col { header: string; kind: string; type: string; derived?: boolean; options?: string[] }
 
-/** The filled TPL-MASTER of the admin: every typed task column of the Master sheet on every seeded site, an As-Built row per site, a sheet Sham PMIS does not know. */
+/** The filled TPL-MASTER of the admin: every typed task column of the Master sheet on every seeded site, an As-Built row per site, . */
 async function masterFile(api: Api, sites: string[]): Promise<Buffer> {
   const tv = await q<{ columns: { kind: string; sheet: string; columns: Col[] }[] }>(db,
     `SELECT v.columns FROM template_versions v JOIN template_definitions d ON d.id = v.template_def_id WHERE d.template_id = 'TPL-MASTER' AND v.is_current`);
@@ -85,7 +85,7 @@ async function masterFile(api: Api, sites: string[]): Promise<Buffer> {
     asb.getRow(i + 2).getCell(ah.get('Site ID')!).value = code;
     asb.getRow(i + 2).getCell(ah.get('As-Built Date')!).value = new Date(Date.UTC(2026, 4, 1 + i));
   });
-  wb.addWorksheet('Scratch').addRow(['not a part of the template']);
+  // no added sheet: the signed template identity (item 4) covers the exact issued sheet set
   return Buffer.from((await wb.xlsx.writeBuffer()) as ArrayBuffer);
 }
 
@@ -151,7 +151,7 @@ describe('a big TPL-MASTER upload is staged in the background', () => {
     expect(up.body.group_id).toBe(up.body.upload_id);
     expect(up.body.progress).toMatchObject({ kind: 'upload', state: 'running', rows_total: SITES + 1 + 20, rows_done: 0, parts_done: 0, percent: 0 });
     expect(up.body.progress.parts_total).toBe(syncSnap.length);
-    expect(up.body.warnings.map((w: { code: string }) => w.code)).toContain('unknown_sheet');
+    expect(up.body.warnings.map((w: { code: string }) => w.code)).not.toContain('unknown_sheet');
     const id = up.body.id as string;
     // nothing is staged yet; the parsed rows are not readable by the application role
     expect(Number((await q<{ n: string }>(db, 'SELECT count(*) AS n FROM import_batches WHERE group_id = $1', [id]))[0]!.n)).toBe(0);
@@ -235,7 +235,7 @@ interface MasterCol { letter: string; group_top: string | null; group_mid: strin
 
 async function legacyFile(sites: string[]): Promise<Buffer> {
   const cols = await q<MasterCol>(db, 'SELECT letter, group_top, group_mid, name FROM master_columns WHERE is_active ORDER BY ord');
-  const wb = new ExcelJS.Workbook();
+  const wb = new Xlsx.Workbook();
   const ws = wb.addWorksheet('Master');
   for (const c of cols) {
     ws.getCell(`${c.letter}1`).value = c.group_top ?? null;
@@ -267,7 +267,7 @@ const uploadLegacy = (api: Api, buf: Buffer) => {
 const runSnapshot = async (runId: string): Promise<unknown> => ({
   run: (await q(db, 'SELECT structure, summary, status FROM master_reconciliation_runs WHERE id = $1', [runId]))[0],
   rows: await q(db, 'SELECT row_no, site_code, site_id, region_id, cells FROM master_reconciliation_rows WHERE run_id = $1 ORDER BY row_no', [runId]),
-  diffs: await q(db, `SELECT ord, sheet, row_no, source_ref, site_code, site_id, region_id, master_col, header, field, master_value, pmis_value, kind, reason, applicable
+  diffs: await q(db, `SELECT ord, sheet, row_no, source_ref, site_code, site_id, region_id, master_col, header, field, master_value, sham_value, kind, reason, applicable
     FROM master_reconciliation_diffs WHERE run_id = $1 ORDER BY ord`, [runId]),
 });
 
