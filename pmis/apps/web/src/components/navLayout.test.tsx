@@ -51,7 +51,9 @@ describe('the layout model (lib/navLayout)', () => {
 
     expect([...list, ...added.map((a) => a.key)].filter((k) => !['contractor_reports', 'templates', 'master_import', 'column_mapping'].includes(k)).sort()).toEqual(NAV_SIDE.map((n) => n.key).sort());
     // Templates, Master import and Column mapping are tabs of the Data hub page (decision 4): in the catalogue, not in the menu
-    for (const a of added.filter((x) => !['master_import', 'column_mapping'].includes(x.key))) expect(NAV_SIDE.find((n) => n.key === a.key)?.group).toBe(a.group);
+    // 0982 moved two screens from the Data hub heading to Administration
+    const moved: Record<string, string> = { data_reset: 'admin', recycle_bin: 'admin' };
+    for (const a of added.filter((x) => !['master_import', 'column_mapping'].includes(x.key))) expect(NAV_SIDE.find((n) => n.key === a.key)?.group).toBe(moved[a.key] ?? a.group);
     expect(cleanNavLayout(defaultLayout()).errors).toEqual([]);
   });
 
@@ -116,9 +118,9 @@ describe('the layout model (lib/navLayout)', () => {
     const sub = (l.headings[6]!.children.at(-1) as { id: string }).id;
     l = dropOn(l, itemRef('admin.users'), `end:${sub}`)!;
     l = removeHeading(l, sub)!;
-    expect(l.headings[6]!.children).toEqual(['admin.settings', 'announcements', 'admin.users']);
+    expect(l.headings[6]!.children).toEqual(['admin.settings', 'data_reset', 'recycle_bin', 'announcements', 'admin.users']);
     l = removeHeading(l, 'admin')!;
-    expect(l.headings.at(-1)).toMatchObject({ id: OTHER_ID, children: ['admin.settings', 'announcements', 'admin.users'] });
+    expect(l.headings.at(-1)).toMatchObject({ id: OTHER_ID, children: ['admin.settings', 'data_reset', 'recycle_bin', 'announcements', 'admin.users'] });
     expect(removeHeading(l, OTHER_ID)).toBeNull(); // Other with screens stays
     expect(addMain(l, { name_en: 'X', name_ar: 'س', icon: null }).headings.at(-1)!.id).toMatch(/^h\d+$/);
   });
