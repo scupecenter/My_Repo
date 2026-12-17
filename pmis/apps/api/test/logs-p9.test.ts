@@ -8,7 +8,7 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { RateLimiter } from '../src/auth/rate-limiter';
 import { IntegrityService } from '../src/logs/integrity.service';
-import { JobRunsService } from '../src/logs/job-runs.service';
+import { JobRunsService } from '../src/jobs/job-runs.service';
 import { LogsService } from '../src/logs/logs.service';
 import { API, Api, PASSWORD, adminApi, assign, beginAs, delegate, grantProfile, loggedIn, makeRole, makeUser, startApp } from './helpers';
 
