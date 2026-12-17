@@ -24,7 +24,7 @@ import { useFieldPwaSettings } from '@/api/fieldPwa';
 import { fieldPendingCount } from '@/lib/fieldOutbox';
 import { wipeFieldData } from '@/lib/fieldPwa';
 import { isAdmin } from '@/lib/perm';
-import { quickCreateItems, siteContext } from '@/lib/quickCreate';
+import { quickCreateItems, siteContext, useCreatableRegisters, visitRegister } from '@/lib/quickCreate';
 import { useRecordMemory } from '@/lib/recordMemory';
 import { applyLocale, applyTheme, currentLocale, currentTheme } from '@/i18n';
 import { HYBRID } from '@/lib/hybrid';
@@ -417,7 +417,12 @@ function QuickCreate({ me, allowed }: { me: ReturnType<typeof useMe>['data']; al
   const nav = useNavigate();
   const loc = useLocation();
   const mem = useRecordMemory();
-  const items = quickCreateItems(me, allowed, t, siteContext(loc.pathname, [...mem.pins, ...mem.recent]));
+  // shell 3/7: the register pages visited order the register entries of the "+" (lib/quickCreate)
+  useEffect(() => { const m = /^\/registers\/([a-z][a-z0-9_]*)(?:\/|$)/.exec(loc.pathname); if (m?.[1]) visitRegister(m[1]); }, [loc.pathname]);
+  const registers = useCreatableRegisters(allowed);
+  const fixed = quickCreateItems(me, allowed, t, siteContext(loc.pathname, [...mem.pins, ...mem.recent]));
+  const fixedTo = new Set(fixed.map((i) => i.to));
+  const items = [...fixed, ...registers.filter((r) => !fixedTo.has(r.to)).map((r) => ({ key: `reg-${r.key}`, to: r.to, label: r.label }))];
   if (items.length === 0) return null;
   // N-119: when only one thing is allowed, the + opens it directly (no menu with a single entry).
   if (items.length === 1) {
@@ -430,7 +435,7 @@ function QuickCreate({ me, allowed }: { me: ReturnType<typeof useMe>['data']; al
         <button className="btn" data-testid="topbar-quick-create" aria-label={t('top.quick_create')} title={t('top.quick_create')}><Plus size={16} /></button>
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Content align="end" sideOffset={6} data-testid="quick-create-menu" className={`primer-menu z-50 ${MENU_W}`}>
+        <Popover.Content align="end" sideOffset={6} data-testid="quick-create-menu" className={`primer-menu z-50 max-h-[70vh] overflow-y-auto ${MENU_W}`}>
           {items.map((i) => <Popover.Close asChild key={i.key}><button className="btn primer-menu-item" data-testid={`qc-${i.key}`} onClick={() => nav(i.to)}><Plus size={14} />{i.label}</button></Popover.Close>)}
         </Popover.Content>
       </Popover.Portal>

@@ -2344,6 +2344,7 @@
     "open_inbox": "Open the inbox",
     "my_profile": "My profile",
     "quick_create": "Quick create",
+    "qc_register": "New {{name}}",
     "qc_site": "New site",
     "qc_status": "Status update",
     "qc_message": "New message",

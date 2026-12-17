@@ -8,7 +8,7 @@ import { useRecordClaim, useRegisterRecord } from '@/api/registers';
 import { useToast } from '@/components/Toast';
 import { NAV } from '@/components/navItems';
 import { ICONS, ICON_PROPS, type Concept } from '@/lib/icons';
-import { quickCreateItems, recordClaimOps, siteContext } from '@/lib/quickCreate';
+import { quickCreateItems, recordClaimOps, siteContext, useCreatableRegisters } from '@/lib/quickCreate';
 import { useRecordMemory } from '@/lib/recordMemory';
 import { SEARCH_GROUP_ORDER, useGlobalSearch, useSiteIdLookup, type SearchHit, type SearchType } from '@/api/search';
 import { loadShortcutPrefs, saveShortcutPrefs, validShortcutKey, type ShortcutPrefs } from '@/lib/shortcuts';
@@ -88,6 +88,7 @@ export function CommandPalette({ open, onOpenChange, items }: { open: boolean; o
   const loc = useLocation();
   const toast = useToast();
   const me = useMe(true);
+  const createRegs = useCreatableRegisters(new Set(me.data?.effective.nav ?? []));
   const memory = useRecordMemory();
   // UX-1: on a register record page the bar can take or give back the claim of the level, with the exact rule the record drawer uses (server allowed_actions, a group level, not claimed yet).
   const onRecord = /^\/registers\/([^/]+)\/records\/([^/]+)\/?$/.exec(loc.pathname);
@@ -157,7 +158,8 @@ export function CommandPalette({ open, onOpenChange, items }: { open: boolean; o
       .filter((i) => t(`nav.${i.key}`).toLowerCase().includes(term.toLowerCase()))
       .map((i): Option => ({ testid: `palette-${i.key}`, run: () => go(i.to), content: t(`nav.${i.key}`), icon: NAV.find((n) => n.key === i.key)?.icon ?? 'site', badge: t('palette.type_page') }));
     if (navOptions.length > 0) sections.push({ key: 'nav', heading: t('palette.nav'), options: navOptions });
-    const qc = quickCreateItems(me.data, new Set(me.data?.effective.nav ?? []), t, siteContext(loc.pathname, [...memory.pins, ...memory.recent])).filter((i) => i.label.toLowerCase().includes(term.toLowerCase()));
+    // shell 3/7: Create also lists every register the person can open, recents first, capped at 8 (the same list as the "+" of the top bar)
+    const qc = [...quickCreateItems(me.data, new Set(me.data?.effective.nav ?? []), t, siteContext(loc.pathname, [...memory.pins, ...memory.recent])), ...createRegs.slice(0, 8).map((r) => ({ key: `reg-${r.key}`, to: r.to, label: r.label }))].filter((i) => i.label.toLowerCase().includes(term.toLowerCase()));
     if (qc.length > 0) sections.push({ key: 'create', heading: t('palette.create'), options: qc.map((i): Option => ({ testid: `palette-create-${i.key}`, run: () => go(i.to), content: i.label, icon: CREATE_ICON[i.key] ?? 'site', badge: t('palette.type_create') })) });
     // context commands: copy the address of the page (no right needed), and take or give back the claim of a record level (only when the record says the person may)
     const actions: Option[] = [];
