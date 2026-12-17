@@ -329,6 +329,18 @@ export class M365FilesController {
     return this.svc.processDecisionQueue(kind, body);
   }
 
+  @Post('oauth/start')
+  @HttpCode(200)
+  oauthStart(@Param('kind') kind: string, @Body() body: unknown) {
+    return this.svc.oauthStart(kind, body);
+  }
+
+  @Post('oauth/callback')
+  @HttpCode(200)
+  oauthCallback(@Param('kind') kind: string, @Body() body: unknown) {
+    return this.svc.oauthCallback(kind, body);
+  }
+
   @Get('events')
   @Header('Cache-Control', 'no-store')
   events(@Param('kind') kind: string) {
