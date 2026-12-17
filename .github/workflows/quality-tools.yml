@@ -174,13 +174,16 @@ jobs:
         run: |
           mkdir -p structurizr-c4-reports
           # Anonymous Docker Hub pulls from shared runners fail with
-          # "unauthorized: incorrect username or password" for this public
-          # digest-pinned image, and bounded retries only escalate to
-          # "toomanyrequests: too many failed login attempts" (2026-12-16,
-          # 5 attempts). Pull the identical manifest digest through
-          # Google's Docker Hub mirror instead; the digest pin is unchanged
-          # and still verifies the exact image content. Bounded retries
-          # remain for a transient mirror refusal.
+          # "unauthorized: incorrect username or password" and then
+          # "toomanyrequests: too many failed login attempts" for this
+          # public digest-pinned image; five retries over several
+          # minutes did not clear the shared-runner refusal, so the
+          # model check never ran. Pull the identical digest from the
+          # public registry mirror first (mirror.gcr.io is a
+          # pull-through cache of Docker Hub, so the digest pin still
+          # selects exactly the same image manifest), falling back to
+          # Docker Hub itself, with bounded retries and backoff. The
+          # validate/export commands below are unchanged.
           image="structurizr/structurizr:2026.09.19-noble@sha256:a8f29550c60d1d03691f0dc474deabf31c1c1d72182c0bb02659b0b1d16dfd84"
           mirror="mirror.gcr.io/structurizr/structurizr:2026.09.19-noble@sha256:a8f29550c60d1d03691f0dc474deabf31c1c1d72182c0bb02659b0b1d16dfd84"
           pulled=""

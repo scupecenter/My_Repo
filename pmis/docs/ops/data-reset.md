@@ -482,6 +482,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | master_columns | KEEP | Master columns. |
 | master_header_aliases | KEEP | Accepted Master header aliases. |
 | import_column_mappings | KEEP | Learned import column mappings per profile (migration 10960, classified by 10961): header-to-field configuration with confirmation counts, no site or record data; kept like the accepted Master header aliases so imports keep mapping themselves after a reset. |
+| commercial_checklist_items | KEEP | Commercial checklist steps of Client Setup (migration 10870): client configuration from sale to operation, no project data. |
 | gis_layers | KEEP | GIS layer definitions (migration 12308): seeded layer configuration the admin edits, kept like the other configuration tables so the map layers survive a reset. |
 | regions | KEEP | Regions (seed). |
 | projects | KEEP | Projects (2640 seed `program`): configuration, row-level security on and forced; the carrier of the project access scope. |
@@ -855,6 +856,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | document_site_overrides | Document "not required" per site. |
 | document_task_snapshots | Snapshot of a task's documents. |
 | document_export_jobs | Export jobs, Master and log exports (files quarantined). |
+| client_import_runs | Client Setup migration/import runs (migration 10870); they go with the imports part. |
+| client_import_rows | Staged rows of the Client Setup import runs; they follow their run. |
 | library_generated_docs | Documents generated for sites in Library > Forms (W5, migration 0151; the file is kept in the row, nothing to quarantine). Their numbers stay issued in doc_number_issues (KEEP), so a number is never reused after a reset. |
 | wiki_pages | Wiki pages of the Library (FT-08, migrations 4250/8066): project knowledge, hidden pages included; they go with the documents part. |
 | wiki_page_versions | The saved history of the wiki pages (8066); they follow their page. |

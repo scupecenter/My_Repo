@@ -190,6 +190,8 @@ import { MaskedFields } from './MaskedFields';
 import { ChangePreviewSwitch } from '@/components/ChangePreview';
 import { SettingsSearch, WhereUsed } from './SettingsSearch';
 import { SettingsBundle } from './SettingsBundle';
+import { ClientSetupMigrationImport } from './ClientSetupMigrationImport';
+import { ClientSetupChecklist } from './ClientSetupChecklist';
 import { SettingsSidebar } from './SettingsSidebar';
 import { SettingsHome } from './SettingsHome';
 import { SettingsGroupPage } from './SettingsGroupPage';
@@ -469,6 +471,8 @@ export function SettingsRoutes() {
           <Route path="branding" element={<ClientBrandingSettings />} />
           <Route path="trial" element={<ClientTrialSettings />} />
           <Route path="footer" element={<ClientFooterSettings />} />
+          <Route path="import" element={<ClientSetupMigrationImport />} />
+          <Route path="checklist" element={<ClientSetupChecklist />} />
         </Route>
         <Route path="screens" element={<TabFrame tab="screens" />}>
           <Route index element={<Navigate to="dashboard" replace />} />

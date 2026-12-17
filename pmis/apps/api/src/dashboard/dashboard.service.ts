@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
-import ExcelJS from 'exceljs';
+import { authorizeExcelSurface, createExcelWorkbook, writeExcelWorkbookBuffer, type ExcelWorksheet } from '../excel/excel-gateway';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
 import { problems } from '../common/problem';
@@ -418,9 +418,7 @@ export class DashboardService {
   async export(auth: AuthContext, q: Query): Promise<{ filename: string; body: Buffer; contentType: string }> {
     await this.access.requireRegions('dashboard', 'view');
     await this.access.requireDashboardTab(oneParam(q, 'view'));
-    if (!(await this.access.hasGrant(auth, 'dashboard', 'export'))) {
-      throw problems.forbidden('action_forbidden', 'You need the export right on the dashboard.');
-    }
+    await authorizeExcelSurface(this.access, auth, 'dashboard-export');
     const format = oneParam(q, 'format') ?? 'xlsx';
     if (format !== 'xlsx' && format !== 'csv') throw problems.validation([{ path: '/format', code: 'invalid', message: 'format is xlsx or csv.' }]);
     const query: Query = { ...q };
@@ -514,7 +512,7 @@ const DETAIL_SHEETS = ['Late tasks', 'Delay attribution', 'Project Status items'
 const CONTRACT_VERSION = '0.12.7';
 
 /** Writes the rows of a sheet: text is always a text cell (number format @), never a formula, so "=..." stays text (no formula injection). */
-function fillSheet(ws: ExcelJS.Worksheet, rows: Cell[][], widths: number[]): void {
+function fillSheet(ws: ExcelWorksheet, rows: Cell[][], widths: number[]): void {
   ws.columns = widths.map((width) => ({ width }));
   for (const r of rows) {
     const row = ws.addRow(r.map((c) => (c === null ? null : typeof c === 'number' ? c : String(c))));
@@ -533,8 +531,8 @@ function fillSheet(ws: ExcelJS.Worksheet, rows: Cell[][], widths: number[]): voi
  * are those of GET /dashboard, the same calculation as the screen.
  */
 export async function exportWorkbook(d: Json, streams: { name: string; data: Json }[], filters: Query): Promise<Buffer> {
-  const wb = new ExcelJS.Workbook();
-  wb.creator = 'Sham PMIS';
+  const wb = createExcelWorkbook('dashboard-export');
+  wb.creator = 'Sham EPM';
   wb.created = new Date();
   fillSheet(wb.addWorksheet('Project Overview'), exportRows(d), [24, 44, 24, 16]);
   for (const s of streams) fillSheet(wb.addWorksheet(s.name), exportRows(s.data), [24, 44, 24, 16]);
@@ -574,7 +572,7 @@ export async function exportWorkbook(d: Json, streams: { name: string; data: Jso
     ['definition: working days', 'Default work calendar: weekend Friday and Saturday, holidays table.'],
     ['sheets', `Project Overview, ${streams.map((x) => x.name).join(', ')}${streams.length ? ', ' : ''}${DETAIL_SHEETS.join(', ')}, About`]];
   fillSheet(wb.addWorksheet('About'), about, [36, 90]);
-  return Buffer.from(await wb.xlsx.writeBuffer());
+  return await writeExcelWorkbookBuffer('dashboard-export', wb);
 }
 
 /** One CSV cell. A text that a spreadsheet would read as a formula (=, +, -, @, tab, CR) gets a leading quote; numbers stay numbers. */

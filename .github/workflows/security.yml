@@ -70,11 +70,18 @@ jobs:
       # backoff instead of failing the gate. The scan itself is unchanged.
       - name: Scan (fails on ERROR severity)
         run: |
-          # Mirror first (the #2506 carrier fix): anonymous Docker Hub pulls
-          # from shared runners fail with "unauthorized" for this public
-          # digest-pinned image; mirror.gcr.io is a pull-through cache, so
-          # the digest pin still selects exactly the same manifest, with
-          # Docker Hub itself as the fallback and bounded retries.
+          # Anonymous Docker Hub pulls from shared runners fail with
+          # "unauthorized: incorrect username or password" and then
+          # "toomanyrequests: too many failed login attempts" for this
+          # public digest-pinned image; five retries over several
+          # minutes did not clear the shared-runner refusal, so the
+          # scan never ran. As a job container the pull happens before
+          # any step and cannot retry, so pull explicitly: the
+          # identical digest from the public registry mirror first
+          # (mirror.gcr.io is a pull-through cache of Docker Hub, so
+          # the digest pin still selects exactly the same image
+          # manifest), falling back to Docker Hub itself, with bounded
+          # retries and backoff. The scan command below is unchanged.
           image="semgrep/semgrep:1.95.0@sha256:30e6afa99ebd8e7b4115d4904898108eb4bf77025819e9263f09cf14e6f6e549"
           mirror="mirror.gcr.io/semgrep/semgrep:1.95.0@sha256:30e6afa99ebd8e7b4115d4904898108eb4bf77025819e9263f09cf14e6f6e549"
           pulled=""
@@ -92,12 +99,13 @@ jobs:
           done
           test -n "$pulled"
           image="$pulled"
-          docker run --rm -v "$GITHUB_WORKSPACE:/src" -w /src \
-            --entrypoint semgrep "$image" \
-            scan --config p/default --disable-version-check --metrics off \
-              --severity ERROR --error \
-              --exclude node_modules --exclude dist \
-              pmis/apps
+          docker run --rm --entrypoint semgrep \
+            -e HOME=/tmp \
+            -v "$GITHUB_WORKSPACE:/src" -w /src \
+            "$image" scan --config p/default --disable-version-check --metrics off \
+            --severity ERROR --error \
+            --exclude node_modules --exclude dist \
+            pmis/apps
 
   dependencies:
     name: Dependencies (grype)

@@ -295,8 +295,11 @@ historical exceptions so the gate can run on any tree.
 | 9968 | signed_license_protection | #3912 |
 | 9969 | client_setup_registry_guard | #4024 (renumbered from 9960, installer_upgrade_rollback keeper) |
 | 9974 | warehouse_registry_reset | #2506 (renumbered 2026-12-16 from 9970 after collision with #3811 ai_visual_late_binding; 9971 taken on main, 9972 pmo_termination_release in #4026, 9973 pmo_termination_release in #3962; warehouse settings keys in the central registry and Site Sign data-reset classification) |
+| 9976 | client_setup_excel_registry_guard | #4025 (renumbered from 9970, ai_visual_late_binding keeper in #3811; registry declarations for the 10870/10910 keys, client_setup_overdue job seed and data-reset classification; 10870/10910 replay before 9639/1097 in lexical order) |
 | 10810 | report_designs | #3962/#4015 |
 | 10900 | engine_unification_g | #2145 |
+| 10910 | excel_security_settings | #4025 |
+| 10920 | excel_download_rate_limit | #4025 |
 | 10946 | launch_scenario_pack | #3873 |
 | 10960 | import_column_mapping_learning | #2145 |
 | 10961 | import_column_mappings_data_reset | #2145 |
@@ -351,3 +354,6 @@ historical exceptions so the gate can run on any tree.
 | 9973 | pmo_no_self_approval_late_binding | #3811 (repair 12226 section 03: lexicographic order let 9674 overwrite the no-self-approval route, 9643 drop the viewer level, and the backstop triggers were never created) |
 | 12308 | gis_network_layer | #3900 |
 | 9799 | rollout_one_plan | #3916 |
+| 12309 | system_identifier_footer | #4025 |
+| 9730 | product_name_default | #4025 (lexical order after 8623: ui.product_name display-name default, custom admin values kept) |
+| 9731 | ui_brand_sapphire | #4025 (lexical order after 8857/9667/9679: visible UI design list with sapphire, stored values moved) |
