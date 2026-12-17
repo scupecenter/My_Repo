@@ -1,5 +1,5 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import ExcelJS from 'exceljs';
+import * as Xlsx from './workbook';
 import { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { dbDate, q } from './calc-helpers';
@@ -263,6 +263,47 @@ describe('expiry radar setting', () => {
     const back = await put(admin, { enabled: true, reason: 'Put the seed back', registers: keep }, etag(again));
     expect(back.status).toBe(200);
   });
+  it('exposes the contract-payment and end reminders (4731): off by default, editable, validated, preserved when omitted', async () => {
+    const cur = await admin.api.call('get', '/settings/expiry-radar');
+    expect(cur.body.contract_payments).toEqual({ enabled: false, lead_days: [7, 14] });
+    expect(cur.body.delegation_ends).toEqual({ enabled: false, lead_days: [7, 14], roles: true, delegations: true, groups: true });
+    const keep = cur.body.registers.map((r: { register_key: string; field: string; lead_days: number[]; enabled: boolean; recipients: string; repeat_days: number; overdue_days: number }) => ({ register_key: r.register_key, field: r.field, lead_days: r.lead_days, enabled: r.enabled, recipients: r.recipients, repeat_days: r.repeat_days, overdue_days: r.overdue_days }));
+    const bad = await put(admin, {
+      enabled: true, registers: keep, reason: 'Bad reminder sources',
+      contract_payments: { enabled: 'yes', lead_days: [7, 7, 400], extra: 1 },
+      delegation_ends: { enabled: true, lead_days: [], groups: 'yes' },
+    }, etag(cur));
+    expect(bad.status).toBe(422);
+    expect(codes(bad)).toEqual(expect.arrayContaining(['/contract_payments/enabled:invalid', '/contract_payments/lead_days:out_of_range', '/contract_payments/lead_days:duplicate', '/contract_payments/extra:unknown_key', '/delegation_ends/lead_days:invalid', '/delegation_ends/groups:invalid']));
+    const res = await put(admin, {
+      enabled: true, registers: keep, reason: 'Turn on payment and end reminders',
+      contract_payments: { enabled: true, lead_days: [14, 3] },
+      delegation_ends: { enabled: true, lead_days: [30, 7], roles: true, delegations: false, groups: true },
+    }, etag(cur));
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(res.body.contract_payments).toEqual({ enabled: true, lead_days: [3, 14] });
+    expect(res.body.delegation_ends).toEqual({ enabled: true, lead_days: [7, 30], roles: true, delegations: false, groups: true });
+    const stored = (await q<{ v: any }>(db, `SELECT value AS v FROM settings WHERE key = 'expiry.radar'`))[0]!.v;
+    expect(stored.contract_payments).toEqual({ enabled: true, lead_days: [3, 14] });
+    expect(stored.delegation_ends.enabled).toBe(true);
+    const rows = await audit('expiry_radar_reminders_update');
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ entity_id: 'expiry.radar', reason: 'Turn on payment and end reminders' });
+    // a save without the two keys (an older client) preserves them instead of dropping them
+    const again = await admin.api.call('get', '/settings/expiry-radar');
+    const preserved = await put(admin, { enabled: true, registers: keep, reason: 'Registers only save' }, etag(again));
+    expect(preserved.status, JSON.stringify(preserved.body)).toBe(200);
+    expect(preserved.body.contract_payments).toEqual({ enabled: true, lead_days: [3, 14] });
+    expect(preserved.body.delegation_ends).toEqual({ enabled: true, lead_days: [7, 30], roles: true, delegations: false, groups: true });
+    // put the seed back so the suite leaves the reminders off as it found them
+    const last = await admin.api.call('get', '/settings/expiry-radar');
+    const back = await put(admin, {
+      enabled: true, registers: keep, reason: 'Back to the seed',
+      contract_payments: { enabled: false, lead_days: [7, 14] },
+      delegation_ends: { enabled: false, lead_days: [7, 14], roles: true, delegations: true, groups: true },
+    }, etag(last));
+    expect(back.status).toBe(200);
+  });
 });
 
 // =====================================================================================================================
@@ -286,7 +327,8 @@ describe('notification policy', () => {
     expect((await new Api(app).raw('get', '/settings/notification-policy')).status).toBe(401);
     const cat = await delegateReg.api.call('get', '/settings/notification-policy/catalogue');
     expect(cat.status).toBe(200);                                                               // reading: a delegate of any region
-    expect(cat.body.items).toHaveLength(25);
+    expect(cat.body.items).toHaveLength(52); // main 51 + approval_escalation (9920)
+    expect(cat.body.items.find((t: any) => t.code === 'wbs_assignment')).toMatchObject({ category: 'tasks', mandatory: false });
     const sec = cat.body.items.filter((t: any) => t.category === 'security');
     expect(sec.every((t: any) => t.mandatory && t.system_admins_only && t.default_channels.email && t.immediate)).toBe(true);
     expect(cat.body.items.find((t: any) => t.code === 'no_holder')).toMatchObject({ mandatory: true, immediate: true, default_recipients: ['system_admins'] });
@@ -297,7 +339,7 @@ describe('notification policy', () => {
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({ enabled: true, timezone: 'Africa/Tripoli', digest_hour: 8, work_days_follow_calendar: true, work_days: [0, 1, 2, 3, 4],
       thresholds: { approval_remind_hours: 48, approval_escalate_days: 5, sla_warning_days_before_max: 2, rate_cap_per_hour: 50, retention_days: 180 } });
-    expect(res.body.matrix).toHaveLength(25);
+    expect(res.body.matrix).toHaveLength(52); // main 51 + approval_escalation (9920)
     expect(res.body.columns.map((c: any) => c.id)).toContain(await sa());
     expect(row(res.body, 'audit_integrity_failure').cells).toEqual([{ kind: 'group', id: await sa(), on: true }]);   // System Admins only
     expect(etag(res)).toBe(`"${res.body.version}"`);
@@ -308,11 +350,11 @@ describe('notification policy', () => {
     const b: any = bodyOf(p, 'Unknown keys', { colour: 'red' });
     b.thresholds.reminder_minutes = 5;
     b.matrix[0].priority = 'high';
-    b.matrix[0].channels.sms = true;
+    b.matrix[0].channels.fax = true;   // sms is a known matrix channel now (9623)
     b.matrix[0].cells[0].weight = 1;
     const res = await put(admin, b, etag(await get(admin)));
     expect(res.status).toBe(422);
-    expect(codes(res).sort()).toEqual(['/colour:unknown_key', '/matrix/0/cells/0/weight:unknown_key', '/matrix/0/channels/sms:unknown_key', '/matrix/0/priority:unknown_key',
+    expect(codes(res).sort()).toEqual(['/colour:unknown_key', '/matrix/0/cells/0/weight:unknown_key', '/matrix/0/channels/fax:unknown_key', '/matrix/0/priority:unknown_key',
       '/thresholds/reminder_minutes:unknown_key']);
   });
 
@@ -352,8 +394,8 @@ describe('notification policy', () => {
     const res = await put(delegateAll, b, etag(cur));
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({ digest_hour: 8, version: cur.body.version + 1, updated_by: { id: delegateAll.user.id } });
-    expect(row(res.body, 'task_rejected').channels).toEqual({ in_app: true, email: true });
-    expect(row(res.body, 'sla_near_max').channels).toEqual({ in_app: true, email: false });   // catalogue default
+    expect(row(res.body, 'task_rejected').channels).toEqual({ in_app: true, email: true, sms: false, whatsapp: false, telegram: false, chat: false, web_push: false, webhook: false });
+    expect(row(res.body, 'sla_near_max').channels).toEqual({ in_app: true, email: false, sms: false, whatsapp: false, telegram: false, chat: false, web_push: false, webhook: false });   // catalogue default
     const rows = await audit('notification_policy_update');
     expect(rows).toHaveLength(1);
     expect(row(rows[0]!.before, 'task_rejected').channels.email).toBe(false);
@@ -456,9 +498,9 @@ describe('holidays import from the approved template', () => {
     expect(res.status).toBe(200);
     return res.body as Buffer;
   };
-  const fill = async (tpl: Buffer, rows: string[][], tamper?: (wb: ExcelJS.Workbook) => void): Promise<Buffer> => {
-    const wb = new ExcelJS.Workbook();
-    await wb.xlsx.load(tpl as unknown as ExcelJS.Buffer);
+  const fill = async (tpl: Buffer, rows: string[][], tamper?: (wb: Xlsx.Workbook) => void): Promise<Buffer> => {
+    const wb = new Xlsx.Workbook();
+    await wb.xlsx.load(tpl as unknown as Xlsx.Buffer);
     const data = wb.getWorksheet('Data')!;
     rows.forEach((r, i) => r.forEach((v, j) => { data.getRow(i + 2).getCell(j + 1).value = v; }));
     tamper?.(wb);
@@ -503,15 +545,19 @@ describe('holidays import from the approved template', () => {
     const c = await upload(admin, csv, 'A CSV file', 'holidays.csv');
     expect(c.status).toBe(422);
     expect(c.body).toMatchObject({ code: 'template_rejected', reason: 'not_xlsx' });
+    // Item 4: the signed identity is verified before the template id or version in the hidden
+    // sheet is trusted, so editing either claim breaks the signature and is refused as such —
+    // never read as a genuine other template or a genuine older version.
     const other = await fill(tpl, [[D1, 'Revolution Day', '', 'national', 'no', '']], (wb) => { wb.getWorksheet('_tpl')!.eachRow((r) => { if (r.getCell(1).text === 'template_id') r.getCell(2).value = 'TPL-LISTVALUES'; }); });
-    expect((await upload(admin, other)).body).toMatchObject({ code: 'template_rejected', reason: 'wrong_template' });
+    expect((await upload(admin, other)).body).toMatchObject({ code: 'template_rejected', reason: 'identity_signature_invalid' });
     const old = await fill(tpl, [[D1, 'Revolution Day', '', 'national', 'no', '']], (wb) => { wb.getWorksheet('_tpl')!.eachRow((r) => { if (r.getCell(1).text === 'version') r.getCell(2).value = '99'; }); });
-    expect((await upload(admin, old)).body).toMatchObject({ code: 'template_rejected', reason: 'outdated_version' });
+    expect((await upload(admin, old)).body).toMatchObject({ code: 'template_rejected', reason: 'identity_signature_invalid' });
     const head = await fill(tpl, [[D1, 'Revolution Day', '', 'national', 'no', '']], (wb) => { wb.getWorksheet('Data')!.getRow(1).getCell(2).value = 'Holiday'; });
     expect((await upload(admin, head)).body).toMatchObject({ code: 'template_rejected', reason: 'checksum_mismatch' });
     const logged = await q<{ message: string }>(db, `SELECT message FROM system_log WHERE source = 'holidays-import' AND message LIKE 'holidays import rejected:%'`);
-    expect(logged.map((l) => l.message)).toEqual(expect.arrayContaining(['holidays import rejected: not_xlsx', 'holidays import rejected: wrong_template',
-      'holidays import rejected: outdated_version', 'holidays import rejected: checksum_mismatch']));
+    expect(logged.map((l) => l.message)).toEqual(expect.arrayContaining(['holidays import rejected: not_xlsx', 'holidays import rejected: identity_signature_invalid',
+      'holidays import rejected: checksum_mismatch']));
+    expect(logged.filter((l) => l.message === 'holidays import rejected: identity_signature_invalid')).toHaveLength(2);
     expect(await holidays([D1])).toHaveLength(0);
   });
 
