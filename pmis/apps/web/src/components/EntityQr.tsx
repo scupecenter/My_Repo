@@ -11,7 +11,7 @@ import type { RegisterDefinition, RegisterRecord } from '@/api/types';
 import type { TFunction } from 'i18next';
 
 /** One printable label: the QR of a page address, a big code, the names in both languages and optional extra lines (owner, region, expiry, bin ...). */
-export interface QrLabel { url: string; code: string; name?: string | null; name_ar?: string | null; lines?: string[] }
+export interface QrLabel { url: string; code: string; name?: string | null; name_ar?: string | null; lines?: string[]; family?: string; ref_id?: string }
 
 /** Item 4 (ENG-5): the address a scan opens, per kind. Existing pages only, so a scan gives exactly the rights the person already has (no new door). */
 export const entityLink = (kind: 'site' | 'task' | 'document' | 'company' | 'register_record' | 'warehouse_item' | 'warehouse_serial', ref: { id?: string; key?: string; code?: string; site_id?: string; doc_code?: string }, origin = window.location.origin): string => {
@@ -35,6 +35,7 @@ export function recordLabel(def: RegisterDefinition, r: RegisterRecord, lang: st
   const tool = def.register_key === "tools_equipment";
   const dueLabel = t("entity_qr.due", { date: f("next_due_date") });
   return {
+    family: 'register_record', ref_id: r.id,
     url: entityLink("register_record", { key: def.register_key, id: r.id }),
     code: shown && shown !== "—" ? shown : r.id.slice(0, 8),
     name: tool ? f("name") || regName : regName,
@@ -53,14 +54,30 @@ export interface QrStrings { title: string; note: string; button_hint: string; s
 export function QrLabelButton({ labels, prefix, strings, trigger, initialOpen = false, onClosed }: { labels: QrLabel[]; prefix: string; strings: QrStrings; trigger?: ReactNode; initialOpen?: boolean; onClosed?: () => void }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(initialOpen);
+  const [signed, setSigned] = useState<QrLabel[] | null>(null);
+  const shown = signed ?? labels;
+  const openSheet = async (o: boolean) => {
+    setOpen(o);
+    if (!o || signed || !labels.some((l) => l.family && l.ref_id)) return;
+    try {
+      const out: QrLabel[] = [];
+      for (const l of labels) {
+        if (l.family && l.ref_id) {
+          const r = await api.post<{ verify_path: string }>('/qr-labels/issue', { family: l.family, ref_id: l.ref_id, code: l.code });
+          out.push({ ...l, url: `${window.location.origin}${r.verify_path}` });
+        } else out.push(l);
+      }
+      setSigned(out);
+    } catch { /* plain link stays; the scan door still reports unsigned */ }
+  };
   const [copied, setCopied] = useState(false);
   const [failed, setFailed] = useState(false);
-  const one = labels.length === 1 ? labels[0]! : null;
+  const one = shown.length === 1 ? shown[0]! : null;
   const copy = async () => {
-    try { await navigator.clipboard.writeText(labels.map((l) => l.url).join('\n')); setCopied(true); setFailed(false); } catch { setFailed(true); }
+    try { await navigator.clipboard.writeText(shown.map((l) => l.url).join('\n')); setCopied(true); setFailed(false); } catch { setFailed(true); }
   };
   return (
-    <Dialog.Root open={open} onOpenChange={(o) => { setOpen(o); if (!o) { setCopied(false); setFailed(false); onClosed?.(); } }}>
+    <Dialog.Root open={open} onOpenChange={(o) => { void openSheet(o); if (!o) { setCopied(false); setFailed(false); onClosed?.(); } }}>
       <Tip text={strings.button_hint}>
         <Dialog.Trigger asChild>
           {trigger ?? <button type="button" className="btn px-2" data-testid={`${prefix}-open`} aria-label={strings.button_hint}><QrIcon size={16} /></button>}
@@ -88,7 +105,7 @@ export function QrLabelButton({ labels, prefix, strings, trigger, initialOpen = 
             </div>
           ) : (
             <div data-qr-sheet="" data-testid={`${prefix}-sheet`} className="grid grid-cols-2 gap-3 rounded-md border border-line bg-white p-3 text-black">
-              {labels.map((l, i) => (
+              {shown.map((l, i) => (
                 <div key={`${l.url}-${i}`} data-testid={`${prefix}-label`} className="flex items-center gap-3 break-inside-avoid rounded border border-line p-2">
                   <QrCode value={l.url} label={strings.qr_label(l.code)} />
                   <div className="min-w-0 space-y-0.5">
@@ -132,7 +149,7 @@ export function SerialLabelsButton({ item }: { item: { id: string; code: string;
       const r = await api.get<{ items: { id: string; serial_no: string; status?: string | null; site_code?: string | null }[]; truncated: boolean }>(`/warehouse/items/${item.id}/serials`);
       if (r.items.length === 0) { toast(t('entity_qr.no_serials'), 'err'); return; }
       if (r.truncated) toast(t('entity_qr.serials_truncated'), 'err');
-      setLabels(r.items.map((x) => ({ url: entityLink('warehouse_serial', { code: x.serial_no }), code: x.serial_no, name: item.name_en, name_ar: item.name_ar, lines: [item.code, x.site_code ?? ''].filter(Boolean) })));
+      setLabels(r.items.map((x) => ({ family: 'warehouse_serial', ref_id: x.id, url: entityLink('warehouse_serial', { code: x.serial_no }), code: x.serial_no, name: item.name_en, name_ar: item.name_ar, lines: [item.code, x.site_code ?? ''].filter(Boolean) })));
     } catch (e) { toast((e as ApiError).message, 'err'); } finally { setBusy(false); }
   };
   return (
