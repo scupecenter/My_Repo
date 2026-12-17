@@ -4,7 +4,7 @@
 export function rowsOf(row: HTMLElement): HTMLElement[] {
   const parent = row.parentElement;
   if (!parent) return [row];
-  return Array.from(parent.children).filter((c): c is HTMLElement => c instanceof HTMLElement && c.classList.contains('gx-row'));
+  return Array.from(parent.children).filter((c): c is HTMLElement => c instanceof HTMLElement && (c.classList.contains('gx-row') || c.hasAttribute('data-kbrow')));
 }
 
 /** The row to focus after `from` in direction `dir` (1 next, -1 previous). Stops at the ends, no wrap. With no current row: first for J, last for K. */
@@ -16,7 +16,7 @@ export function stepRow(rows: HTMLElement[], from: HTMLElement | null, dir: 1 | 
 }
 
 /** What the menu attaches to: grid rows, marked cards and bars, table body rows, list items and ARIA rows. Not the navigation, the headers or anything marked `data-no-ctx`. */
-export const CTX_TARGET = '.gx-row,[data-ctx],tbody tr,li[data-testid],[role="listitem"],[role="row"]';
+const CTX_TARGET = '.gx-row,[data-ctx],tbody tr,li[data-testid],[role="listitem"],[role="row"]';
 
 function excluded(el: Element): boolean {
   return !!el.closest('nav,header,thead,[data-no-ctx],[role="menu"],[role="menubar"],[role="listbox"],[role="tablist"]') && !el.matches('[data-ctx]');

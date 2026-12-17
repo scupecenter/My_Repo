@@ -15,7 +15,7 @@ const SiteAt = () => <Routes><Route path="/sites/:siteId" element={<Site />} /><
 const DEFS: ColDef[] = [{ id: 'code', w: 80, pinned: true }, { id: 'a', w: 100 }, { id: 'b', w: 100 }, { id: 'c', w: 100, off: true }, { id: 'sec', w: 100, forbidden: true }];
 
 // The grid tests drive the list layout; the site page now opens on the Excel-like row by default (2026-11-08).
-beforeEach(() => { localStorage.clear(); sessionStorage.clear(); localStorage.setItem('pmis.site.layout', '"list"'); });
+beforeEach(() => { localStorage.clear(); sessionStorage.clear(); localStorage.setItem('sham.site.layout', '"list"'); });
 
 describe('column prefs (pure)', () => {
   it('keeps the pinned column first, drops forbidden and unknown ids, and appends new columns', () => {
@@ -60,12 +60,38 @@ describe('Sites list: prefs, chips, selection', () => {
     await screen.findByTestId('sites-list');
     await waitFor(() => expect(screen.queryByRole('columnheader', { name: /Scenario/ })).toBeNull());
     const heads = screen.getAllByRole('columnheader').map((h) => h.getAttribute('data-col')).filter(Boolean);
-    const stored = JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k.startsWith('pmis.table.sites.'))!)!);
+    const stored = JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k.startsWith('sham.table.sites.'))!)!);
     expect(stored.order.indexOf('region')).toBeGreaterThan(stored.order.indexOf('scenario')); // region moved past the hidden scenario and survived the reload
     expect(heads.indexOf('region')).toBeGreaterThan(heads.indexOf('code'));
     await u.click(screen.getByTestId('cols-menu'));
     await u.click(screen.getByTestId('cols-reset'));
     expect(await screen.findByRole('columnheader', { name: /Scenario/ })).toBeInTheDocument();
+  }, 20000);
+
+  it('column chooser: search narrows the list, None keeps the pinned column, All brings everything back, drag moves a column (TA-1)', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    renderApp(<Sites />, { route: '/sites?layout=list' });
+    await firstCode();
+    await u.click(screen.getByTestId('cols-menu'));
+    const total = screen.getAllByTestId(/^col-row-/).length;
+    expect(screen.getByTestId('cols-count')).toHaveTextContent(`of ${total} columns`);
+    await u.type(screen.getByTestId('cols-search'), 'zzzz-none');
+    expect(screen.queryAllByTestId(/^col-row-/)).toHaveLength(0);
+    await u.clear(screen.getByTestId('cols-search'));
+    await u.click(screen.getByTestId('cols-none'));
+    expect(screen.getByTestId('col-toggle-scenario')).not.toBeChecked();
+    expect(Number(screen.getByTestId('cols-count').textContent!.split(' ')[0])).toBeLessThan(total);
+    expect(screen.getByTestId('col-toggle-code')).toBeChecked();
+    await u.click(screen.getByTestId('cols-all'));
+    expect(screen.getByTestId('cols-count')).toHaveTextContent(`${total} of ${total}`);
+    const order = () => screen.getAllByTestId(/^col-row-/).map((r) => r.getAttribute('data-testid'));
+    const before = order();
+    const rows = screen.getAllByTestId(/^col-row-/).filter((r) => r.getAttribute('draggable') === 'true');
+    fireEvent.dragStart(rows[rows.length - 1]!);
+    fireEvent.drop(rows[0]!);
+    expect(order()).not.toEqual(before);
+    await u.click(screen.getByTestId('cols-reset'));
   }, 20000);
 
   it('shows active-filter chips from the URL, removes one, clears all, and tells no data from no results', async () => {
