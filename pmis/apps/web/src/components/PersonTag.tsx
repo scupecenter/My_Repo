@@ -61,6 +61,7 @@ function CardBody({ employeeId, open }: { employeeId: string; open: boolean }) {
   const { t, i18n } = useTranslation();
   const q = useStaffCard(employeeId, open);
   if (q.isLoading) return <LoadingSkeleton rows={2} testid="person-card-loading" />;
+  if (q.isError) return <p role="alert">{t('states.load_failed')}</p>;
   if (!q.data) return <p>{t('card.unavailable')}</p>;
   const c = q.data;
   const hidden = t('card.hidden');
