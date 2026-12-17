@@ -11,7 +11,8 @@ import { DrawerFrame } from './DrawerFrame';
 import { EChart } from './EChart';
 import { ScreenSettingsLink } from './ScreenSettingsLink';
 import { TileMap } from './TileMap';
-import { tilesOn, useMapSettings } from '@/api/mapSettings';
+import { tilesOn, googleTilesOn, useMapSettings } from '@/api/mapSettings';
+import { useGoogleStatus } from '@/api/mapsGoogle';
 import { Holders } from './HolderChip';
 import { RoutePlanner } from './RoutePlanner';
 import { WeatherBadge, WeatherPanel, WeatherStrip } from './WeatherBadge';
@@ -20,6 +21,7 @@ import type { Stop } from '@/lib/routePlan';
 import { EmptyState } from './States';
 import { QuickFilter } from './TableKit';
 import { useFixedListCodes } from '@/api/lists';
+import { LoadingSkeleton } from '@/components/States';
 import {
   activeCount, applyFilters, buildMapOption, categories, categoryOf, categoryToken, facet, filterParams, lightOf, LIST_KEYS, marks, readFilters, token,
   type ListKey, type MapFilters, type OuterScope, type SiteMapGroup, type SiteMapItem,
@@ -33,7 +35,7 @@ const LIST_LIMIT = 300;
 const OPEN_STATES = new Set(['open', 'entry', 'in_review', 'in_approval']);
 
 /** True when the person asked the system for less motion: the lights then do not pulse (a steady halo instead). */
-export function useReducedMotion(): boolean {
+function useReducedMotion(): boolean {
   const q = '(prefers-reduced-motion: reduce)';
   const get = () => currentMotion() === 'reduced' || (typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(q).matches);
   const [v, setV] = useState(get);
@@ -102,9 +104,10 @@ export function SiteMap({ outer: outerIn, height = 460, testid = 'site-map', leg
   const [layout, setLayout] = useState<'map' | 'list'>('map');
   // the tile layer (Settings > Screens > Map): on when the switch is on and a same-origin tile address is set; a person can switch back to the outline
   const mapCfg = useMapSettings();
+  const googleStatus = useGoogleStatus();
   const wx = useWeatherForecast();
   const [wxOn, setWxOn] = useState(false);
-  const tiles = tilesOn(mapCfg);
+  const tiles = tilesOn(mapCfg) || googleTilesOn(mapCfg, googleStatus);
   const [outline, setOutline] = useState(false);
   const onTiles = tiles && !outline;
   const [viewKey, setViewKey] = useState(0);
@@ -322,7 +325,7 @@ function SiteCard({ item, id, streamName, msName, regionName, onAddStop, inRoute
         {s && row('owner_site_id', t('siteMap.owner_site_id'), dash(s.owner_site_id))}
         {row('stream', t('siteMap.f.stream'), item.stream_code ? streamName(item.stream_code) : '—')}
         {row('ms', t('siteMap.f.ms'), item.milestone_code ? msName(item.milestone_code) : '—')}
-        {item.milestone_code && row('task', t('siteMap.current_task'), tasks.isLoading ? t('common.loading') : current
+        {item.milestone_code && row('task', t('siteMap.current_task'), tasks.isLoading ? <span className="motion-shimmer inline-block h-4 w-16 rounded bg-card2" data-testid="sitemap-task-loading" /> : current
           ? <span className="flex flex-col gap-1"><span><span className="mono">{current.task_code}</span> · {(i18n.language === 'ar' && current.name_ar) || current.name_en}</span>
             <Holders holders={current.ball_in_court?.holders ?? []} /></span>
           : '—')}
@@ -331,7 +334,7 @@ function SiteCard({ item, id, streamName, msName, regionName, onAddStop, inRoute
       </dl>
       <WeatherStrip siteId={id} />
       <h3 className="mb-1 mt-3 font-semibold">{t('siteMap.reached')}</h3>
-      {site.isLoading ? <p className="text-sm text-mute">{t('common.loading')}</p> : reached.length ? (
+      {site.isLoading ? <LoadingSkeleton rows={3} /> : reached.length ? (
         <ul className="text-sm" data-testid="card-reached">
           {reached.map((n) => <li key={n.code} className="flex justify-between border-b border-line py-0.5"><span>{(i18n.language === 'ar' && n.name_ar) || n.name_en}</span><span className="mono">{n.actual_date}</span></li>)}
         </ul>

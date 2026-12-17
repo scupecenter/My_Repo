@@ -7,6 +7,7 @@ import type { SiteDataGap } from '@/api/types';
 import { errText, FormDialog } from './FormDialog';
 import { useToast } from './Toast';
 import { ScreenSettingsLink } from './ScreenSettingsLink';
+import { LoadingSkeleton } from '@/components/States';
 import { StandardTable, type StdCol } from '@/components/StandardTable';
 
 /**
@@ -71,7 +72,7 @@ export function ImportSitesPanel({ source, id, canManage }: { source: 'run' | 'b
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="import-sites-gaps-only" checked={only} onChange={(e) => setOnly(e.target.checked)} />{t('locks.gaps_only')}</label>
         {canManage && anyOpen && <button type="button" className="btn px-2 py-1 text-xs" data-testid="import-sites-lock-all" onClick={() => setLock(true)}><Lock size={14} />{t('locks.lock_all')}</button>}
       </div>
-      {q.isLoading ? <p className="text-mute">{t('common.loading')}</p> : !items.length ? <p className="text-mute" data-testid="import-sites-empty">{t('locks.sites_empty')}</p> : (
+      {q.isLoading ? <LoadingSkeleton rows={3} /> : !items.length ? <p className="text-mute" data-testid="import-sites-empty">{t('locks.sites_empty')}</p> : (
         <StandardTable screen="workflow-locks" testid="import-sites" cols={([
           { id: 'code', label: t('sites.code'), w: 110, cell: (s) => <Link className="mono text-link" to={`/sites/${s.site_id}`}>{s.site_code}</Link>, text: (s) => s.site_code },
           { id: 'status', label: t('sites.status'), w: 110, cell: (s) => <>{t(`status.${s.overall_status}`)}</>, text: (s) => t(`status.${s.overall_status}`) },
