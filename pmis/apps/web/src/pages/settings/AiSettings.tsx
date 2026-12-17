@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useAiCalls, useAiPlatform, useSetAiPlatform, useAiPlatformSimulate, useAiState, useSetAiConfig, useSetAiKey, useSetAiSemantic, useSetAiVisual, useTestAiConnection } from '@/api/ai';
+import { useAiCalls, useAiPlatform, useSetAiPlatform, useAiPlatformSimulate, useAiState, useSetAiConfig, useSetAiKey, useSetAiSemantic, useSetAiVisual, useTestAiConnection, useDiscoverAiModels } from '@/api/ai';
 import { AI_ASK_DEFAULTS, AI_GOVERNANCE_DEFAULTS, type AiAskSettings, type AiConfig, type AiGovernance, type AiProviderKind, type AiSemanticSettings, type AiSemanticState, type AiVisualScopeKind, type AiVisualSettings, type AiVisualState } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
@@ -12,17 +12,26 @@ import { AiWriteSettings } from './AiWriteSettings';
 const FEATURES = ['draft_text', 'summarize', 'nl_search', 'data_quality', 'doc_reading', 'ask', 'ask_memory', 'semantic_index', 'visual_inspection'] as const;
 /** Ready-made connections: picking one fills only the endpoint; the admin adds model names and the sealed key.
  * Local servers and paid providers share this screen; Anthropic/Azure wire shapes are detected server-side. */
-const PRESETS: Record<AiProviderKind, { key: string; endpoint: string }[]> = {
+type AiPreset = { key: string; endpoint: string; style: string; region?: string; vertex_location?: string };
+const PRESETS: Record<AiProviderKind, AiPreset[]> = {
   local: [
-    { key: 'ollama', endpoint: 'http://localhost:11434/v1' },
-    { key: 'lmstudio', endpoint: 'http://localhost:1234/v1' },
-    { key: 'vllm', endpoint: 'http://localhost:8000/v1' },
+    { key: 'ollama', endpoint: 'http://localhost:11434/v1', style: 'openai_compatible' },
+    { key: 'lmstudio', endpoint: 'http://localhost:1234/v1', style: 'openai_compatible' },
+    { key: 'vllm', endpoint: 'http://localhost:8000/v1', style: 'openai_compatible' },
   ],
   external: [
-    { key: 'openai', endpoint: 'https://api.openai.com/v1' },
-    { key: 'anthropic', endpoint: 'https://api.anthropic.com/v1' },
-    { key: 'azure', endpoint: 'https://RESOURCE.openai.azure.com/openai/deployments/DEPLOYMENT' },
-    { key: 'gemini', endpoint: 'https://generativelanguage.googleapis.com/v1beta/openai' },
+    { key: 'openai', endpoint: 'https://api.openai.com/v1', style: 'openai_compatible' },
+    { key: 'openrouter', endpoint: 'https://openrouter.ai/api/v1', style: 'openrouter' },
+    { key: 'groq', endpoint: 'https://api.groq.com/openai/v1', style: 'openai_compatible' },
+    { key: 'mistral', endpoint: 'https://api.mistral.ai/v1', style: 'openai_compatible' },
+    { key: 'deepseek', endpoint: 'https://api.deepseek.com/v1', style: 'openai_compatible' },
+    { key: 'together', endpoint: 'https://api.together.xyz/v1', style: 'openai_compatible' },
+    { key: 'anthropic', endpoint: 'https://api.anthropic.com/v1', style: 'anthropic' },
+    { key: 'azure', endpoint: 'https://RESOURCE.openai.azure.com/openai/deployments/DEPLOYMENT', style: 'azure_openai' },
+    { key: 'gemini', endpoint: 'https://generativelanguage.googleapis.com/v1beta', style: 'gemini' },
+    { key: 'gemini_compatible', endpoint: 'https://generativelanguage.googleapis.com/v1beta/openai', style: 'openai_compatible' },
+    { key: 'bedrock', endpoint: 'https://bedrock-runtime.us-east-1.amazonaws.com', style: 'bedrock', region: 'us-east-1' },
+    { key: 'vertex', endpoint: 'https://us-central1-aiplatform.googleapis.com', style: 'vertex', vertex_location: 'us-central1' },
   ],
 };
 const trimCfg = (c: AiConfig): AiConfig => ({
@@ -78,7 +87,7 @@ const platAt = (o: PlatObj, path: string[]): unknown => path.reduce<unknown>((ac
 export function AiSettings() {
   const { t, i18n } = useTranslation();
   const toast = useToast();
-  const q = useAiState(), set = useSetAiConfig(), setKey = useSetAiKey(), testConn = useTestAiConnection();
+  const q = useAiState(), set = useSetAiConfig(), setKey = useSetAiKey(), testConn = useTestAiConnection(), discover = useDiscoverAiModels();
   const calls = useAiCalls(!!q.data?.can_edit);
   const platformQ = useAiPlatform(!!q.data?.can_edit), setPlatform = useSetAiPlatform(), simulatePlatform = useAiPlatformSimulate();
   const [platformText, setPlatformText] = useState<string | null>(null);
@@ -139,7 +148,7 @@ export function AiSettings() {
       <fieldset className="space-y-2 rounded border border-line p-3" data-testid={`aiset-prov-${kind}`}>
         <legend className="px-1 text-sm font-medium">{t(`aiset.prov_${kind}`)}</legend>
         <label className="block space-y-1 text-sm"><span>{t('aiset.preset')}</span>
-          <select className="input" data-testid={`aiset-preset-${kind}`} value="" onChange={(e) => { const pr = PRESETS[kind].find((x) => x.key === e.target.value); if (pr) setP(kind, { endpoint_url: pr.endpoint }); }}>
+          <select className="input" data-testid={`aiset-preset-${kind}`} value="" onChange={(e) => { const pr = PRESETS[kind].find((x) => x.key === e.target.value); if (pr) setP(kind, { endpoint_url: pr.endpoint, style: pr.style, ...(pr.region ? { region: pr.region } : {}), ...(pr.vertex_location ? { vertex_location: pr.vertex_location } : {}) }); }}>
             <option value="">{t('aiset.preset_pick')}</option>
             {PRESETS[kind].map((pr) => <option key={pr.key} value={pr.key}>{t(`aiset.preset_${pr.key}`)}</option>)}
           </select>
@@ -162,10 +171,34 @@ export function AiSettings() {
         <label className="block space-y-1 text-sm" title={t('aiset.embeddings_model_tip')}><span>{t('aiset.embeddings_model')}</span>
           <input className="input" dir="ltr" maxLength={120} data-testid={`aiset-embeddings-${kind}`} value={p.embeddings_model} onChange={(e) => setP(kind, { embeddings_model: e.target.value })} />
         </label>
+        <label className="block space-y-1 text-sm"><span>{t('aiset.embeddings_endpoint')}</span>
+          <input className="input" dir="ltr" maxLength={200} placeholder="https://api.voyageai.com/v1" data-testid={`aiset-embeddings-endpoint-${kind}`} value={p.embeddings_endpoint_url ?? ''} onChange={(e) => setP(kind, { embeddings_endpoint_url: e.target.value })} />
+        </label>
+        {(p.style === 'bedrock' || p.endpoint_url.includes('bedrock-runtime.')) && (
+          <div className="grid gap-2 sm:grid-cols-2">
+            <label className="space-y-1 text-sm"><span>{t('aiset.aws_region')}</span>
+              <input className="input" dir="ltr" maxLength={40} placeholder="us-east-1" data-testid={`aiset-region-${kind}`} value={p.region ?? ''} onChange={(e) => setP(kind, { region: e.target.value })} />
+            </label>
+            <label className="space-y-1 text-sm"><span>{t('aiset.aws_access_key_id')}</span>
+              <input className="input" dir="ltr" maxLength={128} autoComplete="off" data-testid={`aiset-access-key-id-${kind}`} value={p.access_key_id ?? ''} onChange={(e) => setP(kind, { access_key_id: e.target.value })} />
+            </label>
+          </div>
+        )}
+        {(p.style === 'vertex' || p.endpoint_url.includes('aiplatform.googleapis.com')) && (
+          <div className="grid gap-2 sm:grid-cols-2">
+            <label className="space-y-1 text-sm"><span>{t('aiset.vertex_project')}</span>
+              <input className="input" dir="ltr" maxLength={120} data-testid={`aiset-vertex-project-${kind}`} value={p.vertex_project ?? ''} onChange={(e) => setP(kind, { vertex_project: e.target.value })} />
+            </label>
+            <label className="space-y-1 text-sm"><span>{t('aiset.vertex_location')}</span>
+              <input className="input" dir="ltr" maxLength={40} placeholder="us-central1" data-testid={`aiset-vertex-location-${kind}`} value={p.vertex_location ?? ''} onChange={(e) => setP(kind, { vertex_location: e.target.value })} />
+            </label>
+          </div>
+        )}
         <div className="flex items-center gap-2 text-sm text-mute">
           <button type="button" className="btn" data-testid={`aiset-key-open-${kind}`} onClick={() => { setKeyProvider(kind); setKeyOpen(true); }}>{cur.has_key?.[kind] ? t('aiset.key_replace') : t('aiset.key_set')}</button>
           {cur.has_key?.[kind] && <span data-testid={`aiset-key-state-${kind}`}>{t('aiset.key_saved')}</span>}
           <button type="button" className="btn" data-testid={`aiset-test-${kind}`} disabled={testConn.isPending} onClick={() => testConn.mutate({ provider: kind }, { onSuccess: (r) => toast(t('aiset.test_ok', { model: r.model, ms: r.ms })), onError: (e) => toast(errText(e, t)) })}>{t('aiset.test')}</button>
+          <button type="button" className="btn" data-testid={`aiset-discover-${kind}`} disabled={discover.isPending} onClick={() => discover.mutate({ provider: kind }, { onSuccess: (r) => { const models = r.models.slice(0, 20); setP(kind, { models, default_model: models.includes(p.default_model) ? p.default_model : (models[0] ?? '') }); toast(t('aiset.discover_ok', { count: r.models.length })); }, onError: (e) => toast(errText(e, t)) })}>{t('aiset.discover')}</button>
         </div>
       </fieldset>
     );
@@ -421,7 +454,7 @@ export function AiSettings() {
       <FormDialog open={killOpen} onClose={() => setKillOpen(false)} title={t('aiset.kill_title')} testid="aiset-kill-dialog" onSubmit={kill} busy={set.isPending} error={set.isError ? errText(set.error, t) : null} submitLabel={t('aiset.kill')} />
       <FormDialog open={keyOpen} onClose={() => { setKeyOpen(false); setKeyText(''); }} title={t('aiset.key_title')} testid="aiset-key-dialog" onSubmit={saveKey} busy={setKey.isPending} error={setKey.isError ? errText(setKey.error, t) : null} disabled={key.trim().length < 8} submitLabel={t('common.save')}>
         <p className="text-sm font-medium">{t(`aiset.prov_${keyProvider}`)}</p>
-        <input className="input" dir="ltr" type="password" autoComplete="off" maxLength={500} placeholder={t('aiset.key_ph')} aria-label={t('aiset.key_ph')} data-testid="aiset-key-input" value={key} onChange={(e) => setKeyText(e.target.value)} />
+        <input className="input" dir="ltr" type="password" autoComplete="off" maxLength={8192} placeholder={t('aiset.key_ph')} aria-label={t('aiset.key_ph')} data-testid="aiset-key-input" value={key} onChange={(e) => setKeyText(e.target.value)} />
         <p className="text-sm text-mute">{t('aiset.key_note')}</p>
       </FormDialog>
       <AiWriteSettings />
