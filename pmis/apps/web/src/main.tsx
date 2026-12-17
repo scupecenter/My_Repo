@@ -10,6 +10,7 @@ import { applyLocale, applyTheme, currentLocale, currentTheme } from './i18n';
 import { applyAppearance, savedAppearance } from './lib/appearance';
 import { applyBrand, savedBrand } from './lib/brands';
 import { applyMotion, currentMotion } from './lib/motion';
+import { applyMobilePerfProfile } from './lib/mobilePerf';
 import './styles/index.css';
 import './styles/motion.css';
 
@@ -18,6 +19,7 @@ applyTheme(currentTheme());
 applyBrand(savedBrand());
 applyMotion(currentMotion());
 applyAppearance(savedAppearance());
+applyMobilePerfProfile();
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } });
 
