@@ -5,6 +5,7 @@
  *
  * Reads: the session and the profile screen, the project data screens (sites, Site Master, registers, dashboard, reports, project status) and the
  * shell lookups those screens need (regions, UI settings). Writes: only sign-out and the password change of the guest's own account.
+ * The staff alerts strip `/dashboard/alerts-strip` stays closed to a guest (contract 0.15.1378); the client view reads `/dashboard/client-alerts-strip` instead.
  * Everything else is refused with 403 guest_read_only: people, messages, announcements, exports and downloads, imports, settings, logs, admin.
  */
 const READ_PREFIXES = [
@@ -14,7 +15,10 @@ const READ_PREFIXES = [
 ];
 const WRITE_PATHS = new Set(['/auth/logout', '/auth/local/password']);
 /** Parts of a read prefix that stay closed: file downloads, exports, the people lists and anything that is a write in disguise. */
-const READ_DENY = [/\/(download|downloads|export|exports|zip|files|documents\/[^/]+\/(download|content))(\/|$)/, /^\/me\/announcements/, /^\/me\/messages/];
+const READ_DENY = [/\/(download|downloads|export|exports|zip|files|documents\/[^/]+\/(download|content))(\/|$)/, /^\/me\/announcements/, /^\/me\/messages/,
+  // the staff alerts strip (FINAL-D3): a guest reads the expiry chips only through the client endpoint, which follows a Settings option (off by default)
+  /^\/dashboard\/alerts-strip(\/|$)/,
+];
 
 export function guestMayCall(method: string, path: string): boolean {
   if (method === 'POST' || method === 'DELETE' || method === 'PUT' || method === 'PATCH') return WRITE_PATHS.has(path);

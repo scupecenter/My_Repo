@@ -386,6 +386,7 @@ Menu numbers (N-002): the Approvals and My Work totals are read on demand throug
 **Withdrawn files in the recycle bin (1451, ENG-2).** `recycle_bin_documents_json()` reads `document_files` (withdrawn_at, withdrawn_by) with `document_slots`, `document_types`, `sites`, `users`; retention from the existing setting `recycle_bin.settings`. System Admin only, read only. Shown in Settings > Registers > Recycle bin.
 
 **Restore of withdrawn files, merged sites in the bin (1454, ENG-2).** `admin_restore_document_file()` updates `document_files` (is_current, withdrawn_at/by) and `document_slots.status`, audit `document_file_restore`; `recycle_bin_sites_json()` reads `sites` (merged_into_site_id, merged_at). Retention from `recycle_bin.settings`. System Admin only. Shown in Settings > Registers > Recycle bin.
+**Guest lock on the staff alerts strip (0.15.1378, FINAL-D3).** `auth/guest-routes.ts` READ_DENY now refuses `GET /dashboard/alerts-strip` to a guest (403 `guest_read_only`). No table, setting or permission change; staff and admin unaffected. The client view reads `/dashboard/client-alerts-strip` (setting `security.guest_alerts_strip`, off by default).
 
 **Dashboard keyboard and still page (Settings > Screens > Dashboard, migration 1075).** No table or column. `ui.features.dash_keyboard` {`card_keys`, `still`} is display only. It reuses the reduced-motion rule of styles/motion.css and `motionReduced()` (EChart), and the J / K keys of the shortcuts help.
 
