@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { feedUrl, useMyCalendarFeed, useRevokeCalendarFeed, useSetCalendarFeed } from '@/api/calendarFeed';
 import { Tip } from '@/components/Tip';
+import { QueryFallback } from './States';
 
 /**
  * Profile > My calendar feed (D4, contract 0.15.460). A private link a calendar app subscribes to: it lists only my own dated items (my planned
@@ -32,6 +33,7 @@ export function CalendarFeedSection() {
     <section className="card space-y-2 p-4" id="calendar-feed" data-testid="profile-calfeed">
       <h2 className="flex items-center gap-2 font-bold"><CalendarDays size={18} aria-hidden />{t('calFeed.title')}</h2>
       <p className="text-sm text-mute">{t('calFeed.note')}</p>
+      {!q.data && <QueryFallback queries={[q]} testid="calfeed-loading" />}
       {q.data && (
         <div className="flex flex-wrap items-center gap-3">
           <span className="text-sm" data-testid="calfeed-state">{on ? t('calFeed.on') : t('calFeed.off')}</span>

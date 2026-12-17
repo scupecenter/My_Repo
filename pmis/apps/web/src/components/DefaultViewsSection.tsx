@@ -4,6 +4,7 @@ import { useDefaultViewOps, useDefaultViews } from '@/api/views';
 import { errText } from './FormDialog';
 import { useToast } from './Toast';
 import { Tip } from './Tip';
+import { QueryFallback } from './States';
 
 /**
  * My profile > Default views: every screen where I made a saved view my default, with the view's name and a reset. The default itself is chosen on the
@@ -20,7 +21,8 @@ export function DefaultViewsSection() {
     <section className="card space-y-3 p-4" aria-labelledby="default-views-title" data-testid="profile-default-views">
       <h2 id="default-views-title" className="flex items-center gap-2 text-lg font-bold"><Star size={18} aria-hidden />{t('dv.title')}</h2>
       <p className="text-sm text-mute">{t('dv.hint')}</p>
-      {items.length === 0
+      {!q.data && <QueryFallback queries={[q]} testid="dv-loading" />}
+      {!!q.data && (items.length === 0
         ? <p className="text-sm" data-testid="dv-empty">{t('dv.none')}</p>
         : (
           <ul>
@@ -35,7 +37,7 @@ export function DefaultViewsSection() {
               </li>
             ))}
           </ul>
-        )}
+        ))}
     </section>
   );
 }
