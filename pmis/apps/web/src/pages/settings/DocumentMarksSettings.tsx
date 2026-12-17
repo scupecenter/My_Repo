@@ -1,3 +1,5 @@
+import { SwitchRow } from '@/components/SwitchRow';
+import { SaveModelNote } from '@/components/SaveModelNote';
 import { useState } from 'react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useTranslation } from 'react-i18next';
@@ -33,13 +35,14 @@ export function DocumentMarksSettings({ types }: { types: { code: string; name: 
   return (
     <fieldset className="card p-3" data-testid="settings-doc-marks">
       <legend className="px-1 font-semibold">{t('marks.title')}</legend>
+      <SaveModelNote model="button" />
       <p className="mb-2 text-sm text-mute">{t('marks.note')}</p>
       <ul className="space-y-1">
         {types.map((x) => (
           <li key={x.code} className="flex flex-wrap items-center gap-3 text-sm" data-testid={`marks-row-${x.code}`}>
             <span className="mono w-28">{x.code}</span><span className="min-w-40 flex-1">{x.name}</span>
-            <label className="flex items-center gap-1"><input type="checkbox" data-testid={`marks-signature-${x.code}`} checked={cur(x.code).signature} onChange={(e) => set(x.code, 'signature', e.target.checked)} />{t('marks.signature')}</label>
-            <label className="flex items-center gap-1"><input type="checkbox" data-testid={`marks-stamp-${x.code}`} checked={cur(x.code).stamp} onChange={(e) => set(x.code, 'stamp', e.target.checked)} />{t('marks.stamp')}</label>
+            <SwitchRow label={t('marks.signature')} checked={cur(x.code).signature} testid={`marks-signature-${x.code}`} onChange={(on) => set(x.code, 'signature', on)} />
+            <SwitchRow label={t('marks.stamp')} checked={cur(x.code).stamp} testid={`marks-stamp-${x.code}`} onChange={(on) => set(x.code, 'stamp', on)} />
           </li>
         ))}
       </ul>

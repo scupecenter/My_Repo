@@ -1,7 +1,8 @@
 import { cleanup, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
+import type { TFunction } from 'i18next';
 import { api, ApiError } from '@/api/client';
 import type { DocumentsQcSettings, SnagSeverityList } from '@/api/qc';
 import { SlotList } from '@/components/DocSlots';
@@ -72,12 +73,11 @@ describe('P6: QC snags', () => {
     await signIn('pm');
     db().session!.stepupAt = Date.now(); save();   // contract 0.13.2 (Q265): accepting pending evidence needs a recent step-up, like the closure
     renderApp(<SiteAt />, { route: `/sites/${SITE}?tab=snags` });
-    const prompt = vi.spyOn(window, 'prompt').mockReturnValue('camera clock was wrong');
     const accept = (await screen.findAllByTestId(/^snag-evidence-accept-/))[0]!;
     await u.click(accept);
+    await u.type(await screen.findByTestId('snag-evidence-dialog-reason'), 'camera clock was wrong');
+    await u.click(screen.getByTestId('snag-evidence-dialog-submit'));
     await waitFor(() => expect(screen.queryAllByTestId(/^snag-photo-pending-/)).toHaveLength(0));
-    expect(prompt).toHaveBeenCalled();
-    prompt.mockRestore();
   });
 
   it('is in Arabic in the Arabic interface', async () => {
@@ -90,7 +90,7 @@ describe('P6: QC snags', () => {
   });
 
   it('says plainly why an approval is refused', () => {
-    const t = (k: string) => k;
+    const t = ((k: string) => k) as unknown as TFunction<'translation', undefined>;
     const err = new ApiError(403, { type: 'about:blank', title: 'x', status: 403, code: 'self_approval_forbidden' } as never);
     expect(snagError(t, err)).toBe('snags.err.self_approval_forbidden');
   });
