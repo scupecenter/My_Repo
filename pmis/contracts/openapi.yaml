@@ -59682,16 +59682,16 @@ paths:
     get:
       operationId: getWorkingHours
       summary: Working hours for the every-working-hour cadence
-      tags: [Exports]
-      security: [ { sessionAuth: [] } ]
+      description: Migration 10284. The working days, start and end times, time zone and holidays the every-working-hour cadence runs in, with the version for If-Match. Any signed-in user may read it; can_edit is true for a System Admin.
+      tags: [exports]
       responses:
         '200': { description: Working hours, content: { application/json: { schema: { $ref: '#/components/schemas/WorkingHours' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
     put:
       operationId: setWorkingHours
       summary: Set working hours
-      tags: [Exports]
-      security: [ { sessionAuth: [] } ]
+      description: Migration 10284. A System Admin sets the working hours with a reason and If-Match; the change is audited. Days are 0 (Sunday) to 6, start before end, and a holiday is skipped even when it falls on a working day.
+      tags: [exports]
       parameters: [ { $ref: '#/components/parameters/IfMatch' } ]
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/WorkingHoursInput' } } } }
       responses:
@@ -59703,8 +59703,8 @@ paths:
     post:
       operationId: previewScheduleRuns
       summary: Next runs of one schedule draft
-      tags: [Exports]
-      security: [ { sessionAuth: [] } ]
+      description: Migration 10284. The next runs of one schedule draft (default 5, at most 10), each strictly after the previous one; the draft is not saved.
+      tags: [exports]
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/SchedulePreviewInput' } } } }
       responses:
         '200': { description: Next runs, content: { application/json: { schema: { type: object, properties: { runs: { type: array, items: { type: string, format: date-time } } } } } } }
@@ -92888,8 +92888,8 @@ components:
         timezone: { type: string }
         holidays: { type: array, items: { type: string } }
         version: { type: integer }
-        updated_at: { type: string, format: date-time, nullable: true }
-        updated_by: { type: string, format: uuid, nullable: true }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { type: [string, 'null'], format: uuid }
         can_edit: { type: boolean }
     WorkingHoursInput:
       type: object
