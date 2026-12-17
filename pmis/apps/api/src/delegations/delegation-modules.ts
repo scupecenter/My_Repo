@@ -21,5 +21,5 @@ export function modulesFromGrants(grants: readonly { module_key: string; action:
   const by = new Map<string, Set<string>>();
   for (const g of grants) by.set(g.module_key, (by.get(g.module_key) ?? new Set()).add(g.action));
   const full = [...by.entries()].every(([, a]) => ALL_ACTIONS.every((x) => a.has(x)));
-  return full ? [...by.keys()].sort() : null;
+  return full ? [...by.keys()].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)) : null;
 }
