@@ -69,7 +69,7 @@ export function JobRuns() {
   ];
   return (
     <div data-testid="page-job-runs" className="space-y-3">
-      <PageHeader title={t('nav.logs.job_runs')} subtitle={t('logs.jobs_subtitle')} />
+      <PageHeader title={t('nav.logs.job_runs')} subtitle={t('logs.jobs_subtitle')} settings="job_runs" />
       <JobRegistryPanel />
       <StandardTable<JobRun> screen="job-runs" testid="jobs" cols={cols} rows={q.items} rowId={(j) => j.id} rowTestId={(j) => `job-${j.id}`}
         loading={q.isLoading} empty={t('logs.empty')} exportName="job-runs" noun="items"
@@ -91,7 +91,7 @@ export function Deployments() {
   ];
   return (
     <div data-testid="page-deployments" className="space-y-3">
-      <PageHeader title={t('nav.logs.deployments')} subtitle={t('logs.deps_subtitle')} />
+      <PageHeader title={t('nav.logs.deployments')} subtitle={t('logs.deps_subtitle')} settings="job_runs" />
       <StandardTable<Deployment> screen="deployments" testid="deployments" cols={cols} rows={q.items} rowId={(d) => d.id} rowTestId={(d) => `deployment-${d.id}`}
         loading={q.isLoading} empty={t('logs.empty')} exportName="deployments" noun="items"
         hasMore={!!q.hasNextPage} loadingMore={q.isFetchingNextPage} onMore={() => void q.fetchNextPage()} />

@@ -1,4 +1,5 @@
 import { RotateCcw, Send } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMailOutbox, useMailStatus, useRetryMail, useSendTestMail, type MailOutboxItem, type MailStatus } from '@/api/logs';
@@ -38,7 +39,13 @@ export function MailDelivery() {
     { id: 'at', label: t('mail.h_at'), w: 160, pinned: true, text: (m) => stamp(m.created_at), cell: (m) => <span className="mono text-xs" dir="ltr">{stamp(m.created_at)}</span> },
     { id: 'kind', label: t('mail.h_kind'), w: 120, text: (m) => m.kind, cell: (m) => <span className="mono text-xs" dir="ltr">{m.kind}</span> },
     { id: 'to', label: t('mail.h_to'), w: 200, text: (m) => m.to, cell: (m) => <span className="mono text-xs" dir="ltr">{m.to}</span> },
-    { id: 'subject', label: t('mail.h_subject'), w: 240, text: (m) => (m.sensitive ? '' : m.subject ?? ''), cell: (m) => <span dir="auto">{m.sensitive ? <span className="text-mute">{t('mail.hidden')}</span> : m.subject}</span> },
+    { id: 'subject', label: t('mail.h_subject'), w: 240, text: (m) => (m.sensitive ? '' : m.subject ?? ''), cell: (m) => (<span dir="auto">{m.sensitive ? <span className="text-mute">{t('mail.hidden')}</span> : m.subject}
+        {/* 0.15.4285 (gap 27): the typed record context the caller named */}
+        {m.register_key && m.record_id && (
+          <Link className="block text-xs text-link" dir="ltr" to={`/registers/${m.register_key}/records/${m.record_id}`} data-testid={`mail-record-${m.id}`}>{m.register_key}</Link>
+        )}
+        {m.task_id && <span className="block text-xs text-mute" dir="ltr" data-testid={`mail-task-${m.id}`}>{t('mail.ctx_task')}</span>}
+      </span>) },
     { id: 'status', label: t('mail.h_status'), w: 110, text: (m) => t(`mail.s_${m.status}`), cell: (m) => <span className={`chip ${ROW_TONE[m.status] ?? 'bg-card2'}`} data-testid={`mail-status-${m.id}`}>{t(`mail.s_${m.status}`)}</span> },
     { id: 'attempts', label: t('mail.h_attempts'), w: 80, text: (m) => String(m.attempts), cell: (m) => <span className="mono text-xs">{m.attempts}</span> },
     { id: 'error', label: t('mail.h_error'), w: 200, text: (m) => m.last_error ?? '', cell: (m) => <span className="text-xs text-lateInk" dir="ltr">{m.last_error ?? ''}</span> },
@@ -46,7 +53,7 @@ export function MailDelivery() {
   ];
   return (
     <div data-testid="page-mail" className="space-y-3">
-      <PageHeader title={t('nav.logs.mail')} subtitle={t('mail.subtitle')} />
+      <PageHeader title={t('nav.logs.mail')} subtitle={t('mail.subtitle')} settings="mail_delivery" />
       {!s ? <LoadingSkeleton /> : (
         <section className="card space-y-2 p-4" aria-labelledby="mail-state-h" data-testid="mail-status">
           <div className="flex flex-wrap items-center gap-2">
