@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
-import ExcelJS from 'exceljs';
+import { createExcelWorkbook, writeExcelWorkbookBuffer } from '../excel/excel-gateway';
 import type { AuthContext } from '../auth/auth.types';
 import { StepUpService } from '../auth/step-up.service';
 import { SyslogService } from '../auth/syslog.service';
@@ -175,7 +175,7 @@ export class DailyPlanService {
       messages: {
         fileRequired: 'Send the filled TPL-DAILY-PLAN template as the form field "file".',
         guardFallback: 'The file is not accepted: upload the TPL-DAILY-PLAN template (.xlsx).',
-        tplMissing: 'This file is not an approved Sham PMIS template: the hidden _tpl sheet is missing. Download TPL-DAILY-PLAN from the Templates page.',
+        tplMissing: 'This file is not an approved Sham EPM template: the hidden _tpl sheet is missing. Download TPL-DAILY-PLAN from the Templates page.',
         wrongTemplate: (id) => `This file is not the Daily Plan template (TPL-DAILY-PLAN); it names ${id || 'no template'}.`,
         unknownOrInactive: 'The Daily Plan template is not in use.',
         outdated: (v, cur) => `This file was made from version ${v} of TPL-DAILY-PLAN; the current version is ${cur}. Download the template again.`,
@@ -231,8 +231,8 @@ const cellText = (row: J, key: string, n: number): string | number => {
 
 /** The workbook: the title row and the table of each day, one below the other, as in the owner's sheet. */
 async function buildWorkbook(progress: J, tomorrow: J): Promise<Buffer> {
-  const wb = new ExcelJS.Workbook();
-  wb.creator = 'Sham PMIS';
+  const wb = createExcelWorkbook('daily-plan');
+  wb.creator = 'Sham EPM';
   const ws = wb.addWorksheet('Daily Plan', { views: [{ state: 'frozen', ySplit: 0 }] });
   const block = (title: string, cols: [string, string][], rows: J[]) => {
     const t = ws.addRow([title]);
@@ -258,5 +258,5 @@ async function buildWorkbook(progress: J, tomorrow: J): Promise<Buffer> {
   block(`Tomorrow Plan ${String(tomorrow.date)}`, TOMORROW_EXPORT_COLUMNS, (tomorrow.rows as J[]) ?? []);
   const widths = [6, 14, 16, 14, 11, 11, 12, 12, 24, 24, 20, 36, 36, 30];
   widths.forEach((w, i) => { ws.getColumn(i + 1).width = w; });
-  return Buffer.from(await wb.xlsx.writeBuffer());
+  return await writeExcelWorkbookBuffer('daily-plan', wb);
 }

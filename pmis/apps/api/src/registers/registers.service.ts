@@ -35,6 +35,8 @@ import { DocumentsService } from '../documents/documents.service';
 import { FinanceControlsService } from '../finance-hub/finance-controls.service';
 import { WorkflowService } from '../workflow/workflow.service';
 import { MatrixAssigneeDto, TaskViewService, UserRefDto, accountStatus, levelCode } from '../documents/task-view.service';
+import { assertSeparationOfDuties } from '../approvals-engine/sod';
+import { DbDoorService } from '../platform/db-door';
 
 export type RegisterTransition = 'submit' | 'review' | 'approve' | 'reject';
 
@@ -75,7 +77,9 @@ const patchSchema = z
   })
   .strict()
   .refine((v) => Object.keys(v).length > 0, 'send at least one field');
-const noteSchema = transitionNoteSchema;
+const noteSchema = transitionNoteSchema.extend({
+    break_glass_reason: z.string().trim().min(10).max(1000).optional(),
+  }).strict();
 const transferSchema = z.object({ note: z.string().trim().max(2000).optional() }).strict();
 const convertSchema = z
   .object({
@@ -218,6 +222,7 @@ export class RegistersService {
   constructor(
     private readonly db: DbService,
     private readonly dbCall: DbCallService,
+    private readonly door: DbDoorService,
     private readonly access: AccessService,
     private readonly stepUp: StepUpService,
     private readonly view: TaskViewService,
@@ -1060,17 +1065,23 @@ export class RegistersService {
     if (action === 'reject' && (!body.note || body.note.trim() === '')) {
       throw new ProblemException(422, 'note_required', { detail: 'A rejection needs a note.', errors: [{ path: '/note', code: 'required', message: 'A note is required.' }] });
     }
-    const { row: transRow } = await this.rowFor(auth, key, id);
-    if (action === 'approve' && ['acceptance_tests', 'readiness_handover'].includes(key) && transRow.site_id) {
-      const blockers = blockingNcrs(await this.qualityCapa(), await this.openNcrs(transRow.site_id));
+    const { row } = await this.rowFor(auth, key, id);
+    if (action === 'approve' && ['acceptance_tests', 'readiness_handover'].includes(key) && row.site_id) {
+      const blockers = blockingNcrs(await this.qualityCapa(), await this.openNcrs(row.site_id));
       if (blockers.length) throw new ProblemException(409, 'conflict', {
         detail: `A critical non-conformance is still open for this site (${blockers.join(', ')}); acceptance stays blocked until its CAPA closure is verified.` });
     }
     if (key === 'corrective_work_orders' && ['submit', 'approve'].includes(action)) {
-      await this.workOrderGuard(key, { data: transRow.data });
+      await this.workOrderGuard(key, { data: row.data });
     }
     await setVia(this.db.tx, body.via);
     const stepOk = Boolean(await this.stepUp.validUntil(auth));
+    // Separation of duties (approvals.separation_of_duties, seeded by 9920): the one shared helper
+    // (approvals-engine/sod.ts) — a missing setting falls back to SOD_DEFAULT (off, as seeded), never on.
+    // Break-glass needs an explicit reason + step-up and is written into the decision note.
+    if (action === 'approve' || action === 'review') {
+      body.note = (await assertSeparationOfDuties(this.door, auth, key, row.created_by, body.break_glass_reason, stepOk, body.note ?? null)) ?? undefined;
+    }
     if (body.rejected_slots && action !== 'reject') {
       throw problems.validation([{ path: '/rejected_slots', code: 'invalid', message: 'Slots are named only with a rejection.' }]);
     }

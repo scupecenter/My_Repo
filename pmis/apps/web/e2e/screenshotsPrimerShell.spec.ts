@@ -11,7 +11,7 @@ import { login } from './helpers';
 const OUT = process.env.SHOTS_OUT ?? path.resolve('../../design/screens/primer-shell');
 test.skip(!process.env.SHOTS, 'screenshots are generated on demand');
 
-const BRANDS = ['current', 'sham', 'executive', 'field', 'obsidian', 'sahara', 'primer'] as const;
+const BRANDS = ['current', 'sapphire', 'executive', 'field', 'obsidian', 'sahara', 'primer'] as const;
 
 async function paint(page: Page, locale: string, theme: string, brand: string) {
   await page.evaluate(([l, t, b]) => {

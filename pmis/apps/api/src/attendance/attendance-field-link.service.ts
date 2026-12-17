@@ -6,6 +6,7 @@ import { ProblemException } from '../common/problem';
 import { parse } from '../common/zod';
 import type { AuthContext } from '../auth/auth.types';
 import { DbCallService } from '../db/db-call.service';
+import { attendancePunchSchema } from './attendance.service';
 
 type Json = Record<string, unknown>;
 const clientActionId = z.string().regex(/^[A-Za-z0-9._:-]{8,128}$/);
@@ -23,23 +24,14 @@ export const attendanceFieldLinkSchema = z
   })
   .strict();
 
+// The atomic clock-in plus link body: the punch fields and the link fields are
+// composed from their owning schemas, never redeclared, so the two doors can
+// never drift apart.
 export const attendanceClockInFieldSchema = z
   .object({
-    site_id: z.string().uuid().optional(),
-    latitude: z.number().min(-90).max(90),
-    longitude: z.number().min(-180).max(180),
-    accuracy_m: z.number().min(0).max(100000),
-    reason: z.string().trim().min(3).max(500).optional(),
-    captured_at: z.string().datetime({ offset: true }).optional(),
-    client_action_id: clientActionId.optional(),
-    task_id: z.string().uuid().optional(),
-    ptw_record_id: z.string().uuid().optional(),
-    team_record_id: z.string().uuid().optional(),
-    ehs_attachment_id: z.string().uuid().optional(),
-    team_count: z.number().int().min(1).max(500).optional(),
-    team_member_user_ids: z.array(z.string().uuid()).max(500).optional(),
+    ...attendancePunchSchema.shape,
+    ...attendanceFieldLinkSchema.shape,
     link_client_action_id: clientActionId.optional(),
-    source: z.enum(['online', 'offline', 'mobile']).optional(),
   })
   .strict();
 

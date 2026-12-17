@@ -14,11 +14,16 @@
     "check:architecture-docs": "node check-architecture-docs.mjs",
     "check:c4": "node structurizr/check-drift.mjs",
     "check:medium-architecture": "node check-medium-architecture.mjs",
-    "check:architecture": "node architecture/check-architecture.mjs"
+    "check:architecture": "node architecture/check-architecture.mjs",
+    "check:ratchet": "node check-ratchet.mjs",
+    "test:ratchet": "node --test check-ratchet.test.mjs"
   },
   "devDependencies": {
     "@stoplight/spectral-cli": "6.17.1",
     "jscpd": "5.4.3",
-    "knip": "6.56.0"
+    "knip": "6.56.2"
+  },
+  "overrides": {
+    "glob": "^14.0.6"
   }
 }
