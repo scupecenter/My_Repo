@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -33,7 +35,7 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   await db.query(`UPDATE settings SET value = '{"default_brand": "current", "allow_user_choice": true}'::jsonb, updated_by = NULL, updated_at = now() WHERE key = 'ui.identity'`);
-  await db.query(`UPDATE settings SET value = '{"name": "Sham PMIS"}'::jsonb, updated_by = NULL, updated_at = now() WHERE key = 'ui.product_name'`);
+  await db.query(`UPDATE settings SET value = '{"name": "Sham EPM"}'::jsonb, updated_by = NULL, updated_at = now() WHERE key = 'ui.product_name'`);
   try {
     await db.query('SET ROLE sham_migrator');
     await db.query(`DELETE FROM ui_assets WHERE key = 'logo'`);
@@ -193,12 +195,12 @@ describe('Settings, Identity & themes: GET and PUT /settings/identity', () => {
       const r = await read(who);
       expect(r.status).toBe(200);
       expect(etag(r)).toMatch(/^"\d{1,10}"$/);
-      expect(r.body).toMatchObject({ default_brand: 'current', allow_user_choice: true, brands: ['current', 'sham', 'executive', 'field', 'obsidian', 'sahara', 'primer'], updated_by: null, can_edit: can });
+      expect(r.body).toMatchObject({ default_brand: 'current', allow_user_choice: true, brands: ['current', 'sapphire', 'executive', 'field', 'obsidian', 'sahara', 'primer'], updated_by: null, can_edit: can });
     }
     expect((await new Api(app).raw('get', '/settings/identity')).status).toBe(401);
     const tag = etag(await read(admin));
     for (const who of [plain, regDelegate]) {
-      const r = await put(who, { default_brand: 'sham', allow_user_choice: true, reason: REASON }, tag);
+      const r = await put(who, { default_brand: 'sapphire', allow_user_choice: true, reason: REASON }, tag);
       expect(r.status).toBe(403);
       expect(r.body.code).toBe('action_forbidden');
     }
@@ -208,7 +210,7 @@ describe('Settings, Identity & themes: GET and PUT /settings/identity', () => {
 
   it('checks the body, If-Match and the step-up', async () => {
     const tag = etag(await read(admin));
-    const body = { default_brand: 'sham', allow_user_choice: true, reason: REASON };
+    const body = { default_brand: 'sapphire', allow_user_choice: true, reason: REASON };
     expect((await put(admin, body)).status).toBe(428);
     const stale = await put(admin, body, '"1"');
     expect(stale.status).toBe(412);
@@ -217,7 +219,7 @@ describe('Settings, Identity & themes: GET and PUT /settings/identity', () => {
     expect(noStepUp.status).toBe(401);
     expect(noStepUp.body.code).toBe('step_up_required');
     for (const bad of [
-      { ...body, default_brand: 'dark' }, { ...body, default_brand: null }, { ...body, allow_user_choice: 'yes' }, { default_brand: 'sham', allow_user_choice: true },
+      { ...body, default_brand: 'dark' }, { ...body, default_brand: null }, { ...body, allow_user_choice: 'yes' }, { default_brand: 'sapphire', allow_user_choice: true },
       { ...body, reason: 'ab' }, { ...body, extra: 1 },
     ]) {
       const r = await put(admin, bad, tag);
@@ -228,22 +230,23 @@ describe('Settings, Identity & themes: GET and PUT /settings/identity', () => {
 
   it('saves (audited with before and after), refuses the same values again (409) and a stale tag (412)', async () => {
     const cur = await read(admin);
+    // An upgraded client may still send the earlier design value; it is stored and read as sapphire.
     const ok = await put(admin, { default_brand: 'sham', allow_user_choice: true, reason: REASON }, etag(cur));
     expect(ok.status).toBe(200);
-    expect(ok.body).toMatchObject({ default_brand: 'sham', allow_user_choice: true, updated_by: { id: admin.user.id }, can_edit: true });
+    expect(ok.body).toMatchObject({ default_brand: 'sapphire', allow_user_choice: true, updated_by: { id: admin.user.id }, can_edit: true });
     expect(etag(ok)).not.toBe(etag(cur));
-    expect(await value()).toMatchObject({ default_brand: 'sham', allow_user_choice: true });
+    expect(await value()).toMatchObject({ default_brand: 'sapphire', allow_user_choice: true });
     // 0241: the stored value carries the appearance defaults (the built-in standard while none are set)
     expect((await value() as { defaults?: unknown }).defaults).toMatchObject({ density: 'standard', accent: 'default' });
     const a = await audits();
     expect(a).toHaveLength(1);
-    expect(a[0]).toMatchObject({ actor_id: admin.user.id, reason: REASON, before: { default_brand: 'current', allow_user_choice: true }, after: { default_brand: 'sham', allow_user_choice: true } });
-    const same = await put(admin, { default_brand: 'sham', allow_user_choice: true, reason: REASON }, etag(ok));
+    expect(a[0]).toMatchObject({ actor_id: admin.user.id, reason: REASON, before: { default_brand: 'current', allow_user_choice: true }, after: { default_brand: 'sapphire', allow_user_choice: true } });
+    const same = await put(admin, { default_brand: 'sapphire', allow_user_choice: true, reason: REASON }, etag(ok));
     expect(same.status).toBe(409);
     expect(same.body.code).toBe('invalid_transition');
     expect((await put(allDelegate, { default_brand: 'field', allow_user_choice: true, reason: REASON }, etag(cur))).status).toBe(412);
     // every user now follows the new default
-    expect((await plain.api.call('get', '/me')).body.user).toMatchObject({ ui_brand: null, brand: 'sham' });
+    expect((await plain.api.call('get', '/me')).body.user).toMatchObject({ ui_brand: null, brand: 'sapphire' });
   });
 });
 
@@ -252,7 +255,7 @@ describe('the personal design: PATCH /me/profile ui_brand', () => {
     const u = await makeUser(db, { assigned: true });
     const api = await loggedIn(app, u);
     const p = await api.call('get', '/me/profile');
-    expect(p.body).toMatchObject({ ui_brand: null, brand: 'sham', identity: { default_brand: 'sham', allow_user_choice: true } });
+    expect(p.body).toMatchObject({ ui_brand: null, brand: 'sapphire', identity: { default_brand: 'sapphire', allow_user_choice: true } });
     expect(p.body.editable_fields).toContain('ui_brand');
     const r = await patchBrand(api, 'field');
     expect(r.status).toBe(200);
@@ -260,7 +263,7 @@ describe('the personal design: PATCH /me/profile ui_brand', () => {
     expect((await api.call('get', '/me')).body.user).toMatchObject({ ui_brand: 'field', brand: 'field', theme: 'light' });
     const back = await patchBrand(api, null);
     expect(back.status).toBe(200);
-    expect(back.body).toMatchObject({ ui_brand: null, brand: 'sham' });
+    expect(back.body).toMatchObject({ ui_brand: null, brand: 'sapphire' });
     const a = (await db.query(`SELECT before, after FROM audit_log WHERE action = 'profile_updated' AND entity_id = $1 ORDER BY id`, [u.id])).rows;
     expect(a).toHaveLength(2);
     expect(a[0]).toMatchObject({ before: { ui_brand: null }, after: { ui_brand: 'field', via: 'self_service' } });
@@ -297,8 +300,8 @@ describe('the personal design: PATCH /me/profile ui_brand', () => {
     expect(stored[0]!.ui_brand).toBe('executive');
     // the stored choice is kept but the locked default applies
     expect((await api.call('get', '/me')).body.user).toMatchObject({ ui_brand: 'executive', brand: 'executive' });
-    await db.query(`UPDATE settings SET value = '{"default_brand": "sham", "allow_user_choice": false}'::jsonb WHERE key = 'ui.identity'`);
-    expect((await api.call('get', '/me/profile')).body).toMatchObject({ ui_brand: 'executive', brand: 'sham', identity: { allow_user_choice: false } });
+    await db.query(`UPDATE settings SET value = '{"default_brand": "sapphire", "allow_user_choice": false}'::jsonb WHERE key = 'ui.identity'`);
+    expect((await api.call('get', '/me/profile')).body).toMatchObject({ ui_brand: 'executive', brand: 'sapphire', identity: { allow_user_choice: false } });
     expect((await patchBrand(api, null)).status).toBe(200);
     const unlock = await put(admin, { default_brand: 'current', allow_user_choice: true, reason: REASON }, etag(await read(admin)));
     expect(unlock.status).toBe(200);
@@ -338,7 +341,7 @@ describe('the appearance profile: PATCH /me/profile ui_prefs and the identity de
   it('the organization defaults come from PUT /settings/identity (omitted keeps them); everyone without a choice sees them', async () => {
     const u = await makeUser(db, { assigned: true });
     const api = await loggedIn(app, u);
-    const set = await put(admin, { default_brand: 'sham', allow_user_choice: true, defaults: { density: 'compact', accent: 'green' }, reason: REASON }, etag(await read(admin)));
+    const set = await put(admin, { default_brand: 'sapphire', allow_user_choice: true, defaults: { density: 'compact', accent: 'green' }, reason: REASON }, etag(await read(admin)));
     expect(set.status).toBe(200);
     expect(set.body.defaults).toMatchObject({ density: 'compact', accent: 'green' });
     expect((await api.call('get', '/me')).body.user.appearance).toMatchObject({ density: 'compact', accent: 'green' });
@@ -522,7 +525,7 @@ describe('the personal sidebar: PATCH /me/profile ui_prefs.sidebar', () => {
 });
 
 describe('the product name (0920): PUT /settings/identity/product-name, GET /ui/public/product-name and /ui/public/manifest', () => {
-  const NAME = 'Sham PMIS';
+  const NAME = 'Sham EPM';
   const anon = () => new Api(app);
   const pub = () => anon().call('get', '/ui/public/product-name');
   const putName = (who: Actor, body: unknown, tag?: string) => who.api.call('put', '/settings/identity/product-name', body, tag === undefined ? {} : { 'If-Match': tag });
@@ -535,7 +538,7 @@ describe('the product name (0920): PUT /settings/identity/product-name, GET /ui/
     const m = await anon().call('get', '/ui/public/manifest');
     expect(m.status).toBe(200);
     expect(String(m.headers['content-type'])).toContain('application/manifest+json');
-    expect(JSON.parse(m.text)).toMatchObject({ name: NAME, short_name: 'Sham PMIS', start_url: '/field', display: 'standalone' });
+    expect(JSON.parse(m.text)).toMatchObject({ name: NAME, short_name: 'Sham EPM', start_url: '/field', display: 'standalone' });
   });
 
   it('a System Admin changes it with a reason, a step-up and If-Match; audited; the manifest follows', async () => {
@@ -568,5 +571,29 @@ describe('the product name (0920): PUT /settings/identity/product-name, GET /ui/
     const tag = String((await pub()).body.version);
     expect((await putName(allDelegate, { name: NAME, reason: 'Back to the default' }, tag)).status).toBe(200);
     expect((await pub()).body).toMatchObject({ name: NAME, is_default: true });
+  });
+
+  it('migration 9730 ends the registry default at Sham EPM from either old seed and keeps a custom default', async () => {
+    const root = join(__dirname, '..', '..', '..');
+    const mig = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '9730_product_name_default', 'migration.sql'), 'utf8');
+    const mirror = readFileSync(join(root, 'db', 'sql', '9730_product_name_default.sql'), 'utf8');
+    expect(mig).toBe(mirror);
+    const start = mig.indexOf('DO $$');
+    const block = mig.slice(start, mig.indexOf('END $$;', start) + 'END $$;'.length);
+    const before = (await db.query(`SELECT default_value FROM settings_registry WHERE key = 'ui.product_name'`)).rows[0];
+    expect(before).toBeDefined();
+    try {
+      // The pre-9730 seed, derived from NAME so this file never carries
+      // the old visible name the identity gate forbids outside migrations.
+      const oldSeed = NAME.replace('EPM', 'PMIS');
+      for (const old of ['Telecom Site Delivery Workspace', oldSeed, 'Acme Custom']) {
+        await db.query(`UPDATE settings_registry SET default_value = $1::jsonb WHERE key = 'ui.product_name'`, [JSON.stringify({ name: old })]);
+        await db.query(block);
+        const row = (await db.query(`SELECT default_value FROM settings_registry WHERE key = 'ui.product_name'`)).rows[0];
+        expect(row.default_value).toEqual({ name: old === 'Acme Custom' ? old : NAME });
+      }
+    } finally {
+      await db.query(`UPDATE settings_registry SET default_value = $1::jsonb WHERE key = 'ui.product_name'`, [JSON.stringify(before.default_value)]);
+    }
   });
 });

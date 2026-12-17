@@ -9,7 +9,8 @@
     "ai-qal22": "AI quality feature surface over the AI engine",
     "engines": "Engine catalogue and dispatch home",
     "engines-hub": "Engine hub dispatch interface over engines/, not a parallel engine",
-    "template-engine": "Template engine; templates/record-templates are data surfaces over it"
+    "template-engine": "Template engine; templates/record-templates are data surfaces over it",
+    "approvals-engine": "State/approval engine surface (one approval concern; areas keep their own decision calls and permissions, quorum stays in workflow)"
   },
   "reportFolders": {
     "reports": "Report Center facade and report library (the one reporting entry)",

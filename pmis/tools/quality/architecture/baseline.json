@@ -13,7 +13,8 @@
     "pmis/apps/api/src/engines/graph.ts": "pmis/packages/contracts/src/shared/graph.ts",
     "pmis/apps/api/src/messages/link-url.ts": "pmis/packages/contracts/src/shared/link-url.ts",
     "pmis/apps/api/src/reports/report-library.ts": "pmis/packages/contracts/src/shared/report-library.ts",
-    "pmis/apps/api/src/reports/report-template.ts": "pmis/packages/contracts/src/shared/report-template.ts"
+    "pmis/apps/api/src/reports/report-template.ts": "pmis/packages/contracts/src/shared/report-template.ts",
+    "pmis/apps/api/src/settings/system-identifier.ts": "pmis/packages/contracts/src/shared/system-identifier.ts"
   },
   "rawSqlOutsideDbEngines": [
     "pmis/apps/api/src/access/access.service.ts",
