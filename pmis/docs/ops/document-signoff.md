@@ -9,7 +9,7 @@
 - Rights: one new permission `sign_documents` (region-scoped, default off, in the permission grid). The table `document_signoffs` grants only SELECT and INSERT to the application role; row-level rules allow reading by the document's region and visibility, and inserting only with the sign right for that region. A database trigger re-checks the level order and the switch, so a bypassed API still cannot skip level 1 or sign a revoked document.
 - Rollback: switch the setting off. Signed copies already made stay as ordinary stored files; the panel disappears.
 
-## Trust core (migration 12453)
+## Trust core (migration 12310)
 
 - One scoped assurance policy (`trust_assurance_policies`: global/organization/project/role/document_type, latest row wins, winning source shown) and one hash-chained evidence register (`trust_evidence_log`, insert-only) over this carrier. Key purposes stay separated at their owners (`trust_key_purposes` names purposes and status only, no key material).
 - Assurance: 0 uploader declaration (0555 marks, honest, opens no mandatory gate, replaced file inherits nothing), 1 internal stamp on a frozen copy + step-up, 2 external esign envelope, 3 PAdES + timestamp. Mandatory fails closed; a visible second-approved exception expires automatically and never repairs invalid evidence; an override is visible with fresh step-up and likewise never flips invalid evidence.

@@ -15,8 +15,8 @@ const KINDS = new Set([
   'delegation', 'mfa_exemption', 'template_updated', 'import_batch', 'system', 'mention', 'task_rejected', 'no_eligible_holder', 'register_assigned',
   'register_rejected', 'gate_closed_again', 'sla_negative_duration', 'followed_change', 'email_change_requested', 'email_change_decided', 'security_alert',
   'levels_converted', 'permit_transferred', 'site_region_moved', 'assignment_request', 'data_reset_request', 'triage_decision', 'alert_rule',
-  'trust_signed', 'trust_revoked', 'trust_voided', 'trust_superseded', 'trust_expired', 'trust_policy_changed', 'trust_exception_granted',
-  'trust_override_used', 'trust_verification_failed', 'trust_evidence_chain_broken', 'trust_rerequested',
+  'trust_signed', 'trust_revoked', 'trust_voided', 'trust_superseded', 'trust_expired', 'trust_re_requested', 'trust_exception',
+  'trust_override', 'trust_policy_changed', 'trust_verification_failed', 'trust_subject_suspended',
 ]);
 
 const snoozeSchema = z

@@ -4,7 +4,7 @@ info:
   version: 0.15.8905
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
-    - 0.15.12453 (2026-12-17): trust core over the sign-off carrier (migration 12453, mirror `db/sql/12453_trust_core.sql`). Additive. One scoped assurance policy (global/organization/project/role/document_type, source visible, mandatory fails closed, visible second-approved expiring exceptions) and one hash-chained insert-only evidence register; key purposes separated at their owners (register names purposes only). Assurance 0 = 0555 uploader declaration (honest, opens no gate, no inheritance on replacement), 1 = internal stamp on a frozen copy + step-up, 2 = esign envelope, 3 = PAdES + timestamp. Void/supersede/expire as new rows; independent frozen-copy SHA-256 verification; trust events delivered once per recipient through central notifications (`NotificationKind` gains `trust_signed`, `trust_revoked`, `trust_voided`, `trust_superseded`, `trust_expired`, `trust_policy_changed`, `trust_exception_granted`, `trust_override_used`, `trust_verification_failed`, `trust_evidence_chain_broken`, `trust_rerequested`). New operations: `POST /documents/signoffs/lifecycle`, `GET /documents/signoffs/{signoff_id}/verify`, `GET`/`PUT /settings/trust-policy`, `POST /settings/trust-policy/exceptions`, `GET /documents/trust/key-purposes`, `GET /documents/trust/evidence`.
+    - 0.15.12310 (2026-12-17): trust core over the sign-off carrier (migration 12310, mirror `db/sql/12310_trust_core.sql`). Additive. One scoped assurance policy (global/organization/project/role/document_type, source visible, mandatory fails closed, visible second-approved expiring exceptions) and one hash-chained insert-only evidence register; key purposes separated at their owners (register names purposes only). Assurance 0 = 0555 uploader declaration (honest, opens no gate, no inheritance on replacement), 1 = internal stamp on a frozen copy + step-up, 2 = esign envelope, 3 = PAdES + timestamp. Void/supersede/expire as new rows; independent frozen-copy SHA-256 verification; trust events delivered once per recipient through central notifications (`NotificationKind` gains `trust_signed`, `trust_revoked`, `trust_voided`, `trust_superseded`, `trust_expired`, `trust_policy_changed`, `trust_re_requested`, `trust_exception`, `trust_override`, `trust_policy_changed`, `trust_verification_failed`, `trust_subject_suspended`). New operations: `POST /documents/signoffs/lifecycle`, `GET /documents/signoffs/{signoff_id}/verify`, `GET`/`PUT /settings/trust-policy`, `POST /settings/trust-policy/exceptions`, `GET /documents/trust/key-purposes`, `GET /documents/trust/evidence`.
     - 0.15.6021 (2026-12-04): item 29, recurrence of and the carry-over of open meeting actions (migration 6021, mirror `db/sql/6021_recurrence_carry_over.sql`; spec `docs/spec/recurrence-and-carry-over.md`). Additive. (1) `RegisterRecord.recurrence_of` (`id`, `state`; absent when empty): the previous occurrence of a recurring record, set by the schedule job (`pm_schedule_mark_generated`) when it opens the next one; read under the caller's own visibility. New column `register_records.recurrence_of_entity_id`. (2) The setting `meetings.carry_over` (`enabled`, default false) with `GET`/`PUT /settings/meeting-carry-over` (`admin.settings`, reason, If-Match, audit `meeting_carry_over_update`). (3) `GET /registers/meetings/records/{record_id}/carry-state` and `POST /registers/meetings/records/{record_id}/carry-actions`: the open rows of the child list `action_items_list` (status in the ActionStatus group `open`) of the previous meeting of the same title and region are copied into this meeting while it is in entry, through the register's own save (edit right, region, lock and field rules of a normal edit), once per source row, up to the list limit. New child column `carried_from` on `action_items_list` (text, `<entity id>#<row number>`). The POST needs the database EXECUTE of `meeting_carry_actions`, which is a separate step; until it is given the answer is 403 `action_forbidden`.
     - 0.15.8857 (2026-12-07): the UI design list and the delay-party list (migration 8857, mirror `db/sql/8857_sham_brand_delay_party.sql`). Non-additive. `UiBrand` is `current`, `sham`, `executive`, `field`, `obsidian`, `sahara` (users.ui_brand, `ui.identity` default_brand, `PATCH /me/profile`) and `DelayParty` is `gecol`, `hlc`, `client`, `contractor`, `external`, `sham` (`POST /tasks/{task_id}/delay-periods`). The design changes the sidebar, the accent, the page background, lines and type size only, never the status colours. A delay period is attributed to its party; the value is checked by `delay_period_propose`.
     - 0.15.9152 (2026-12-07): P-18, settings inheritance system > global > project > user (migration 9152, mirror `db/sql/9152_settings_inheritance.sql`). Additive. New table `settings_scoped` (one row per key and scope owner; scopes `system`, `project`, `user`, `device`; the `global` layer stays the `settings` table itself, so every existing reader and writer is unchanged). New `GET /settings/resolved` (`getResolvedSetting`, `admin.settings` view): the effective value of one key for the caller, with the scope it won at (user, then device, then project, then global, then system; a device override beats the project default but never the user's own choice). New `GET /settings/scoped` (`listScopedSettings`, `admin.settings` view): the rows of one list (admin, user, device or multi-project). New `PUT /settings/scoped` (`saveScopedSetting`) and `DELETE /settings/scoped` (`deleteScopedSetting`, both `admin.settings` edit, reason, audited `scoped_setting_update` / `scoped_setting_delete`); the global layer is not writable here — it stays owned by the existing per-setting doors. No permission, role or grant change; the new table, grants and functions are listed in the pull request for the owner.
@@ -6224,7 +6224,7 @@ paths:
       tags: [documents]
       operationId: lifecycleSignoff
       summary: Void, supersede or expire a sign-off (a new row, never erasure)
-      description: '12453. The signer or a System Admin, a reason, a password step-up. A terminal row ends later approval on that sign-off; supersede re-requests signing. Audited and delivered as a trust event through central notifications.'
+      description: '12310. The signer or a System Admin, a reason, a password step-up. A terminal row ends later approval on that sign-off; supersede re-requests signing. Audited and delivered as a trust event through central notifications.'
       x-db-path: document_signoffs_guard
       requestBody:
         required: true
@@ -6240,8 +6240,8 @@ paths:
       tags: [documents]
       operationId: verifySignoff
       summary: Independently verify a frozen signed copy (SHA-256, state, assurance floor)
-      description: '12453. Re-hashes the stored frozen copy (or compares a presented SHA-256); one changed character fails. `digitally_signed` only with valid esign verification, the same frozen fingerprint, assurance at or above `floor`, and a live state (steering rule).'
-      x-db-path: trust_verify_signoff
+      description: '12310. Re-hashes the stored frozen copy (or compares a presented SHA-256); one changed character fails. `digitally_signed` only with valid esign verification, the same frozen fingerprint, assurance at or above `floor`, and a live state (steering rule).'
+      x-db-path: trust_gate
       parameters:
         - { name: signoff_id, in: path, required: true, schema: { type: string, format: uuid } }
         - { name: presented_sha256, in: query, required: false, schema: { type: string } }
@@ -6256,7 +6256,7 @@ paths:
       tags: [documents]
       operationId: getTrustPolicy
       summary: The effective scoped assurance policy, with its visible source
-      description: '12453. Scope priority document_type, role, project, organization, global; latest row per scope wins. Also returns the trust-event catalogue and the separated key purposes.'
+      description: '12310. Scope priority document_type, role, project, organization, global; latest row per scope wins. Also returns the trust-event catalogue and the separated key purposes.'
       x-db-path: trust_resolve_policy
       parameters:
         - { name: document_type, in: query, required: false, schema: { type: string } }
@@ -6270,8 +6270,8 @@ paths:
       tags: [documents]
       operationId: putTrustPolicy
       summary: Append a scoped assurance policy row (System Admin, step-up, reason)
-      description: '12453. Insert-only; old policy rows are never rewritten and old sign-offs are never re-judged.'
-      x-db-path: trust_policy_guard
+      description: '12310. Insert-only; old policy rows are never rewritten and old sign-offs are never re-judged.'
+      x-db-path: admin_save_trust_policy
       requestBody:
         required: true
         content:
@@ -6285,8 +6285,8 @@ paths:
       tags: [documents]
       operationId: postTrustException
       summary: Grant a visible, second-approved, expiring trust exception
-      description: '12453. An expired exception never passes; an exception waives a level, never repairs invalid evidence.'
-      x-db-path: trust_policy_guard
+      description: '12310. An expired exception never passes; an exception waives a level, never repairs invalid evidence.'
+      x-db-path: admin_save_trust_policy
       requestBody:
         required: true
         content:
