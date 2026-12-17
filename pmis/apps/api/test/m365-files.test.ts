@@ -5,7 +5,7 @@ import {
   m365Config, m365CreateLinkBody, m365DecisionDocument, m365DecisionFileName, m365DrivePath,
   m365Endpoints, m365InviteBody, m365ItemPathRef, m365MissingConfig, m365TokenRequest,
   m365ValidFileName, mapM365Item, parseM365Secret,
-} from '../src/integrations/m365-files.graph';
+} from '../src/integrations/m365-files-graph';
 
 const root = join(__dirname, '..', '..', '..');
 const read = (p: string) => readFileSync(join(root, p), 'utf8');

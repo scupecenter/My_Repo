@@ -996,8 +996,8 @@ export const useTeamsNotify = () => {
 };
 
 /** SharePoint / OneDrive files (migration 12317): connection test, items, links, decision document. */
-export type M365Item = { id: string; name: string; is_folder: boolean; size: number | null; web_url: string | null; mime_type: string | null; modified_at: string | null; child_count: number | null };
-export type M365Link = { id: string; kind: string; item_id: string; name: string; web_url: string | null; entity_type: string; local_id: string; relation: string; created_at: string };
+type M365Item = { id: string; name: string; is_folder: boolean; size: number | null; web_url: string | null; mime_type: string | null; modified_at: string | null; child_count: number | null };
+type M365Link = { id: string; kind: string; item_id: string; name: string; web_url: string | null; entity_type: string; local_id: string; relation: string; created_at: string };
 export const useM365Status = (kind: string) => useQuery({ queryKey: ['m365-status', kind], retry: false, queryFn: () => api.get<{ kind: string; enabled: boolean; last_test: { ok: boolean; tested_at: string } | null }>(`/settings/integrations/external/${kind}/files/status`) });
 export const useM365Test = (kind: string) => {
   const qc = useQueryClient();

@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { ProblemException, problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
-import { DbService } from '../db/db.service';
+import { DbDoorService } from '../platform/db-door';
 import { gated } from '../jobs/job-gate';
 import { ExternalIntegrationsService } from './external-integrations.service';
 import {
@@ -13,7 +13,7 @@ import {
   m365DecisionFileName, m365DrivePath, m365Endpoints, m365InviteBody, m365ItemPathRef,
   m365AuthorizeUrl, m365CodeExchangeBody, m365JoinPath, m365MissingConfig, m365TokenRequest,
   m365ValidFileName, mapM365Item, parseM365Secret,
-} from './m365-files.graph';
+} from './m365-files-graph';
 
 type Json = Record<string, unknown>;
 const reason = z.string().trim().min(3).max(1000);
@@ -106,7 +106,7 @@ export class M365FilesService implements OnApplicationBootstrap, OnModuleDestroy
 
   constructor(
     private readonly ext: ExternalIntegrationsService,
-    private readonly db: DbService,
+    private readonly door: DbDoorService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
@@ -114,7 +114,7 @@ export class M365FilesService implements OnApplicationBootstrap, OnModuleDestroy
    *  decisions with no manual step (job m365_files, seeded on; kind toggle is the switch). */
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
-    this.timer = setInterval(() => void gated(this.db, 'm365_files', () => this.scheduledQueuePass()), 60_000);
+    this.timer = setInterval(() => void gated(this.door.database(), 'm365_files', () => this.scheduledQueuePass()), 60_000);
     this.timer.unref();
   }
 
