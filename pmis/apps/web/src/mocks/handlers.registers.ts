@@ -28,7 +28,7 @@ const canAt = (key: string, level: number, n?: number) => { const v = viewer(); 
 /** Migration 0042: a Procurement record of scope HLC is decided by the Matrix row of its scope (the HLC Fiber Team's), every other record by its register's row. */
 const SCOPE_ROWS: Record<string, Record<string, string>> = { procurement: { HLC: 'procurement_hlc' } };
 /** Migration 0054 (Q220, D220b): the stream of a permit type (fixed) or the streams a purpose-based type may be entered on (chosen per permit). */
-export const PERMIT_STREAM: Record<string, string | string[]> = {
+const PERMIT_STREAM: Record<string, string | string[]> = {
   'City Council Permit': 'ACQ', 'Civil Aviation Authority Permit': 'ACQ', 'Security Clearance': ['CW', 'TE', 'ACQ', 'OM'], 'Other Permit': ['CW', 'TE', 'ACQ', 'OM'],
   'Access - Survey': ['ACQ', 'CW'], 'Access - CW': 'CW', 'Access - TE': 'TE', 'Access - Dismantle': ['CW', 'TE'], 'Access - QC / Maintenance': ['CW', 'TE', 'OM'],
   'PTW - CW': 'CW', 'PTW - TE': 'TE', 'PTW - Dismantle': ['CW', 'TE'],
@@ -125,6 +125,10 @@ async function setColumnLock(params: { key?: unknown; code?: unknown }, request:
   return HttpResponse.json({ register_key: params.key, field_code: params.code, locked });
 }
 
+function failedInspection(r: MockRecord): boolean {
+  return r.register_key === 'quality' && (r.record_type === 'qc' || r.record_type === 'itp') && ['fail', 'rejected'].includes(String((r.data as Record<string, unknown>).result ?? '').trim().toLowerCase());
+}
+
 function actions(r: MockRecord): RegisterRecord['allowed_actions'] {
   const out: NonNullable<RegisterRecord['allowed_actions']> = [];
   const L = r.levels_required ?? levelsOf(r.register_key), row = rk(r);
@@ -133,6 +137,11 @@ function actions(r: MockRecord): RegisterRecord['allowed_actions'] {
   if (r.state === 'in_approval' && canAt(row, L, L)) out.push('approve', 'reject');
   if (r.state === 'approved' && isCurrent(r) && !hasOpenVersion(r) && canAt(row, 1, L)) out.push('new_version');
   if (r.state !== 'voided' && viewer()?.key === 'pm') out.push('void');
+  // B14 (F12): a failed QC or ITP inspection can be re-inspected by an entry holder of its row
+  if (failedInspection(r) && isCurrent(r) && r.state !== 'voided' && (viewer()?.key === 'pm' || canAt(row, 1, L))) out.push('reinspect', 'raise_ncr');
+  // 11990: an open NCR closes through the CAPA door
+  if (r.register_key === 'quality' && r.record_type === 'ncr' && isCurrent(r) && r.state !== 'voided'
+    && !['closed', 'verified'].includes(String((r.data as Record<string, unknown>).ncr_status ?? '').toLowerCase())) out.push('close_capa');
   // contract 0.13.2 (Q267): a System Admin (the `pm` account in the mock) cancels an approved Quality snag record entered by mistake
   if (viewer()?.key === 'pm' && r.register_key === 'quality' && r.record_type === 'snag' && isCurrent(r) && !hasOpenVersion(r)) out.push('cancel_snag');
   // Q221: a permit draft whose holder no longer holds L1 of its stream row is handed over (contract 0.12.2)
@@ -354,6 +363,64 @@ export const registerHandlers = [
     return tag(r);
   }),
 
+  // B14 (F12): re-inspection of a failed QC or ITP inspection: a new linked record, result Pending, one open at a time
+  http.post(`${B}/registers/quality/records/:id/reinspect`, async ({ params }) => {
+    const g = guard(); if (g) return g;
+    const o = R().records.find((x) => x.id === params.id && x.register_key === 'quality');
+    if (!o) return problem(404, 'not_found', 'Record not found');
+    if (!failedInspection(o) || !isCurrent(o)) return invalid([{ path: '/data/result', code: 'invalid' }]);
+    const code = String((o.data as Record<string, unknown>).record_code ?? '');
+    const kids = R().records.filter((x) => x.register_key === 'quality' && x.state !== 'voided' && (x.data as Record<string, unknown>).linked_record === code);
+    if (kids.some((x) => ['', 'pending'].includes(String((x.data as Record<string, unknown>).result ?? '').toLowerCase()))) return problem(409, 'conflict', 'This inspection already has a re-inspection that is still pending.');
+    const d = o.data as Record<string, unknown>;
+    const data: Record<string, unknown> = { record_code: `${code}-R${kids.length + 1}`, result: 'Pending', linked_record: code };
+    for (const k of ['title', 'stage', 'activity', 'point_type', 'description', 'severity', 'team_id']) if (d[k] !== undefined && d[k] !== null && d[k] !== '') data[k] = d[k];
+    const now = new Date().toISOString();
+    const id = recId(++R().seq);
+    const r: MockRecord = { ...o, id, entity_id: id, version_no: 1, state: 'entry', current_level: 1, data, version: 1, return_count: 0, last_return_note: null, created_by: viewer()!.employee_id ?? '9999', created_at: now, updated_at: now, steps: [] };
+    step(r, 'create', 1);
+    R().records.unshift(r); save();
+    return HttpResponse.json(toRecord(r), { status: 201, headers: { ETag: `"${r.version}"` } });
+  }),
+
+  // 11990: the one NCR of a failure event (idempotent) and CAPA closure
+  http.post(`${B}/registers/quality/records/:id/ncr`, async ({ params }) => {
+    const g = guard(); if (g) return g;
+    const o = R().records.find((x) => x.id === params.id && x.register_key === 'quality');
+    if (!o) return problem(404, 'not_found', 'Record not found');
+    if (!failedInspection(o) || !isCurrent(o)) return invalid([{ path: '/data/result', code: 'invalid' }]);
+    const code = String((o.data as Record<string, unknown>).record_code ?? '');
+    const key = `quality-failure:${code}`;
+    const existing = R().records.find((x) => x.register_key === 'quality' && x.record_type === 'ncr' && x.state !== 'voided'
+      && (x.data as Record<string, unknown>).failure_event_key === key);
+    if (existing) return HttpResponse.json(toRecord(existing), { status: 201, headers: { ETag: `"${existing.version}"` } });
+    const d = o.data as Record<string, unknown>;
+    const today = new Date().toISOString().slice(0, 10);
+    const data: Record<string, unknown> = { record_code: `${code}-NCR`, linked_record: code, failure_event_key: key,
+      severity: d.severity, description: d.description, ncr_status: 'Open', raised_date: today };
+    const now = new Date().toISOString();
+    const id = recId(++R().seq);
+    const r: MockRecord = { ...o, id, entity_id: id, version_no: 1, record_type: 'ncr', state: 'entry', current_level: 1, data, version: 1, return_count: 0, last_return_note: null, created_by: viewer()!.employee_id ?? '9999', created_at: now, updated_at: now, steps: [] };
+    step(r, 'create', 1);
+    R().records.unshift(r); save();
+    return HttpResponse.json(toRecord(r), { status: 201, headers: { ETag: `"${r.version}"` } });
+  }),
+  http.post(`${B}/registers/quality/records/:id/capa-close`, async ({ params }) => {
+    const g = guard(); if (g) return g;
+    const r = R().records.find((x) => x.id === params.id && x.register_key === 'quality' && x.record_type === 'ncr');
+    if (!r) return problem(404, 'not_found', 'Record not found');
+    const d = r.data as Record<string, unknown>;
+    if (['closed', 'verified'].includes(String(d.ncr_status ?? '').toLowerCase())) return problem(409, 'conflict', 'This non-conformance is already closed.');
+    const failed = String(d.linked_record ?? '');
+    const passed = R().records.some((x) => x.register_key === 'quality' && x.state === 'approved'
+      && (x.data as Record<string, unknown>).linked_record === failed
+      && ['pass', 'passed', 'accepted'].includes(String((x.data as Record<string, unknown>).result ?? '').toLowerCase()));
+    if (!String(d.evidence_refs ?? '').trim() || !passed || !String(d.effectiveness_check ?? '').trim())
+      return invalid([{ path: '/data', code: 'capa_incomplete' }]);
+    d.ncr_status = 'Verified'; d.closed_date = new Date().toISOString().slice(0, 10); touch(r); save();
+    return tag(r);
+  }),
+
   // 0.15.240: one intake-triage decision (accept / reject / merge as a duplicate / defer) of the reviewer (L2)
   http.post(`${B}/registers/:key/records/:id/triage`, async ({ params, request }) => {
     const g = guard(); if (g) return g;
@@ -500,7 +567,6 @@ export const registerHandlers = [
     return HttpResponse.json(toRecord(v), { status: 201, headers: { ETag: `"${v.version}"` } });
   }),
 
-
   // ---- template entry (contract 0.7.0). The upload is staged at once (status `validated`); the uploader sends it into the flow (the rows become records
   // waiting for L2); L2 approves rows, returns them with a note, or approves all; a row whose record has an open version is held.
   // Data hub landing (contract 0.15.311): nothing waits in the demo store until a batch is uploaded; the downloads list stays empty.
@@ -588,16 +654,15 @@ export const registerHandlers = [
       if (bigRows) {
         // 0.15.3: a big file is staged in the background: 202 `parsing` with the progress; each read of the upload stages 100 more rows, then it answers its parts
         const up: MockUpload = { id: gid, file_name: f.name, parts, rows_total: Number(bigRows[1]), rows_done: 0, created_at: new Date().toISOString(), warnings: [
-          { code: 'column_not_owned', sheet: 'Master', column: 'Milestone / PRE-CW Completion Date', count: 3, message: 'The column "Milestone / PRE-CW Completion Date" is calculated by Sham PMIS: 3 value(s) ignored.' }] };
+          { code: 'column_not_owned', sheet: 'Master', column: 'Milestone / PRE-CW Completion Date', count: 3, message: 'The column "Milestone / PRE-CW Completion Date" is calculated by Sham EPM: 3 value(s) ignored.' }] };
         UPLOADS.set(gid, up);
         return HttpResponse.json(uploadDto(up), { status: 202, headers: { ETag: '"0"' } });
       }
       for (const p of [...parts].reverse()) R().batches.unshift(p);
       save();
       const warnings = [
-        { code: 'column_not_owned', sheet: 'Master', column: 'Milestone / PRE-CW Completion Date', count: 3, message: 'The column "Milestone / PRE-CW Completion Date" is calculated by Sham PMIS: 3 value(s) ignored.' },
-        { code: 'extra_column', sheet: 'Master', column: 'My own notes', message: 'The column "My own notes" is not owned by Sham PMIS: it is ignored.' },
-        ...(text.includes('skipgecol') ? [] : []),
+        { code: 'column_not_owned', sheet: 'Master', column: 'Milestone / PRE-CW Completion Date', count: 3, message: 'The column "Milestone / PRE-CW Completion Date" is calculated by Sham EPM: 3 value(s) ignored.' },
+        { code: 'extra_column', sheet: 'Master', column: 'My own notes', message: 'The column "My own notes" is not owned by Sham EPM: it is ignored.' },
       ];
       return HttpResponse.json({ ...toBatch(parts[0]!), parts: parts.map(toBatch), warnings }, { status: 202, headers: { ETag: `"${parts[0]!.version}"` } });
     }
@@ -829,7 +894,7 @@ export const registerHandlers = [
  * Contract 0.14.4: a New sites batch with more rows than imports.async_rows (50) is sent or approved in the background, 25 rows per chunk. Contract 0.14.6: register
  * batches (50 rows per chunk) and stream batches (25) too, for a send and for an approve, review or return.
  */
-export const ASYNC_ROWS = 50;
+const ASYNC_ROWS = 50;
 const CHUNK = 25;
 const CHUNK_OF: Record<string, number> = { site: 25, register: 50, stream: 25 };
 type DecideBody = { action: 'review' | 'approve' | 'reject' | 'discard' | 'admin_approve'; scope: 'all' | 'rows'; rows?: { row_id: string; decision: 'approved' | 'rejected'; note?: string }[]; note?: string };

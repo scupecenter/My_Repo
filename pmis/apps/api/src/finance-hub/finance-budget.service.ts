@@ -66,7 +66,7 @@ export class FinanceBudgetService {
     const regs = await this.access.regions('invoices', 'view');
     const cfg = await this.json();
     const currency = cfg.budgets.currency;
-    if (regs !== null && regs.length === 0) return { available: false, currency, lines: [], totals: null };
+    if (regs !== null && regs.length === 0) return { available: false, currency, lines: [], totals: null, cost_class_totals: null };
     const vis = regs === null ? Prisma.sql`true` : Prisma.sql`(r.is_global OR r.region_id = ANY(${regs}::int[]))`;
     const rows = await this.db.tx.$queryRaw<{ site_id: string | null; party_id: string | null; actual: unknown; paid: unknown; cnt: bigint }[]>(Prisma.sql`
       SELECT r.site_id::text AS site_id, nullif(r.data ->> 'supplier_party_id', '') AS party_id,
@@ -109,6 +109,12 @@ export class FinanceBudgetService {
           WHERE td.counts_toward_milestone AND NOT t.is_na AND t.state NOT IN ('na', 'skipped')
             AND (t.site_id = ANY(${sites}::uuid[]) OR t.external_party_id = ANY(${parties}::uuid[]))`)
       : [];
+    // Cost class per budget line (0.15.9613, migration 9613): CapEx or OpEx from pmo_budget_cost_class; a line
+    // with no row is unclassified. The class never changes the planned or actual figures.
+    const clsJson = await this.db.tx.$queryRaw<{ j: { classes: { scope: string; ref: string; cost_class: string }[] } }[]>(Prisma.sql`SELECT pmo07_cost_classes_json() AS j`);
+    const classes = clsJson[0]!.j.classes;
+    const classOf = (scope: string, ref: string) => classes.find((c) => c.scope === scope && c.ref.toLowerCase() === ref.toLowerCase())?.cost_class ?? null;
+    const round2 = (n: number) => Math.round(n * 100) / 100;
     const tasksOf = (scope: 'site' | 'party', ref: string): EvTask[] => taskRows
       .filter((t) => (scope === 'site' ? t.site_id : t.party_id ?? '') === ref.toLowerCase())
       .map((t) => ({ state: t.state, start: t.start, finish: t.finish, approved: t.approved }));
@@ -121,6 +127,7 @@ export class FinanceBudgetService {
       const paid = Math.round(a.paid * 100) / 100;
       const evs = summarize(l.planned, actual, tasksOf(l.scope, l.ref), today);
       return {
+        cost_class: classOf(l.scope, l.ref),
         progress_pct: evs.progress_pct, ev: evs.ev, cpi: evs.cpi, eac: evs.eac, vac: evs.vac,
         pv: evs.pv, spi: evs.spi, start: evs.start, finish: evs.finish,
         scope: l.scope, ref: l.ref, label, note: l.note ?? null,
@@ -132,6 +139,7 @@ export class FinanceBudgetService {
       };
     });
     const sum = (s: 'site' | 'party', k: 'planned' | 'actual' | 'paid') => Math.round(lines.filter((l) => l.scope === s).reduce((t, l) => t + l[k], 0) * 100) / 100;
+    const classSum = (cls: string | null) => lines.filter((l) => (l.cost_class ?? null) === cls).reduce((t, l) => t + Math.round(l.planned * 100), 0) / 100;
     // Roll-up by region (from the site lines; lines whose progress is unknown stay out of the EV sums and are counted).
     const siteInfo = sites.length
       ? await this.db.tx.$queryRaw<{ id: string; region_id: number; code: string; name_en: string; name_ar: string | null }[]>(Prisma.sql`
@@ -183,6 +191,7 @@ export class FinanceBudgetService {
         site: { planned: sum('site', 'planned'), actual: sum('site', 'actual'), paid: sum('site', 'paid') },
         party: { planned: sum('party', 'planned'), actual: sum('party', 'actual'), paid: sum('party', 'paid') },
       },
+      cost_class_totals: { capex: classSum('capex'), opex: classSum('opex'), unclassified: classSum(null) },
     };
   }
 }
