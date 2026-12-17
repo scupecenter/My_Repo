@@ -1,5 +1,5 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import ExcelJS from 'exceljs';
+import * as Xlsx from './workbook';
 import { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ago, buildFixture, q, wdBetween } from './dash-fixture';
@@ -417,7 +417,7 @@ describe('Q182, Q184: a period is proposed, then decided by somebody else', () =
     expect(self.status).toBe(403);
     expect(self.body.code).toBe('self_beneficiary');
     expect((await decide(admin, t1b8, r.body.id, { decision: 'approve' })).status).toBe(200);
-    const a = await propose(admin, t1b8, { from_date: await ago(db, 1), to_date: await ago(db, 1), party: 'aljeel', reason: 'our own delay' });
+    const a = await propose(admin, t1b8, { from_date: await ago(db, 1), to_date: await ago(db, 1), party: 'sham', reason: 'our own delay' });
     expect((await decide(admin, t1b8, a.body.id, { decision: 'approve' })).status).toBe(403);
   });
 
@@ -459,7 +459,7 @@ describe('Q187: the Excel workbook', () => {
     r.on('data', (c: Buffer) => chunks.push(c));
     r.on('end', () => cb(null, Buffer.concat(chunks)));
   });
-  const rowsOf = (ws: ExcelJS.Worksheet): unknown[][] => {
+  const rowsOf = (ws: Xlsx.Worksheet): unknown[][] => {
     const out: unknown[][] = [];
     ws.eachRow((r) => out.push((r.values as unknown[]).slice(1)));
     return out;
@@ -468,8 +468,8 @@ describe('Q187: the Excel workbook', () => {
   it('has Project Overview, CW, TE, the detail sheets and About; the CSV stays flat', async () => {
     const res = await download(exporter, '');
     expect(res.status).toBe(200);
-    const wb = new ExcelJS.Workbook();
-    await wb.xlsx.load(res.body as unknown as ExcelJS.Buffer);
+    const wb = new Xlsx.Workbook();
+    await wb.xlsx.load(res.body as unknown as Xlsx.Buffer);
     expect(wb.worksheets.map((w) => w.name)).toEqual(['Project Overview', 'CW', 'TE', 'Late tasks', 'Delay attribution', 'Project Status items', 'Regions', 'About']);
     expect(rowsOf(wb.getWorksheet('Project Overview')!)).toContainEqual(['headline', 'sites', 'active', 8]);
     // the CW sheet is the CW view: its pipeline is MS2 to MS4

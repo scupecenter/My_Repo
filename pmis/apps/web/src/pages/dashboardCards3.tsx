@@ -17,6 +17,8 @@ import { type DashboardExtras } from "@/api/dashboard";
 import { COUNTER_TONE } from "./dashboardShared";
 import { type Dashboard as Dash } from "@/api/dashboard";
 import { Bar, Card, MiniShare, num, pct } from "./dashboardBits";
+import { RAG_TONE } from "@/lib/rag";
+import { LoadingSkeleton } from '@/components/States';
 export function card_counters(c: DashCtx): ReactNode {
   const { extras } = c;
   return <CountersPanel ex={extras.data} />;
@@ -69,6 +71,17 @@ export function card_regions(c: DashCtx): ReactNode {
                               data-testid={`dash-region-${r.region_id}`}
                             >
                               <td className="py-1">
+                                {/* ENG-19 (0.15.4918): the worst site health of the region (null while every site-health context is off) */}
+                                {r.site_health && r.site_health !== "null" && (
+                                  <span
+                                    className={`chip me-1 ${RAG_TONE[r.site_health]}`}
+                                    data-testid={`dash-region-site-health-${r.region_id}`}
+                                    data-colour={r.site_health}
+                                    title={t("dash.regions.site_health_hint")}
+                                  >
+                                    {t("dash.regions.site_health")}
+                                  </span>
+                                )}
                                 <Link
                                   className="font-semibold hover:underline"
                                   to={`/sites?region_id=${r.region_id}`}
@@ -162,9 +175,7 @@ function RegionHealthCard({ d }: { d: Dash }) {
           <SitesTreemapBody d={d} />
         </div>
       ) : !q.data ? (
-        <p className="text-mute" role="status" data-testid="dash-region-health-loading">
-          {t("common.loading")}
-        </p>
+        <LoadingSkeleton rows={3} testid="dash-region-health-loading" height={144} />
       ) : (
         <>
           <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
@@ -204,13 +215,7 @@ function CountersPanel({ ex }: { ex: DashboardExtras | undefined }) {
   const { t, i18n } = useTranslation();
   if (!ex)
     return (
-      <p
-        className="text-mute"
-        role="status"
-        data-testid="dash-counters-loading"
-      >
-        {t("common.loading")}
-      </p>
+      <LoadingSkeleton rows={3} testid="dash-counters-loading" height={206} />
     );
   const c = ex.counters;
   if (!c.available) {

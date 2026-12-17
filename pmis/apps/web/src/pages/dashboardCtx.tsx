@@ -38,6 +38,8 @@ import { ragTone } from "@/lib/progressRag";
 import { decodeFilter, encodeFilter } from "@/api/views";
 import { DASH_TABS, readRemembered, resolveTab, allowedTabs, clampTab, tabView, teamTabs, writeRemembered, type DashTab } from "./dashboardTabs";
 import { DashMilestone, STATUSES, FONT, type DashStream, type DelayItem, delayName } from "./dashboardShared";
+import { makeSetParams } from "@/lib/searchParams";
+import type { OpsCompare } from "./dashboardL4";
 
 /** Decision 36 item 5: the collapsed blocks of one user, remembered in this browser per user (view preference only). */
 const collapsedKey = (userId: string | undefined) => `dash.collapsed.${userId ?? "anon"}`;
@@ -131,6 +133,12 @@ export function useDashCtx() {
   const prevStream = (code: string) => pd?.streams.items.find((x) => x.code === code);
   const extras = useDashboardExtras(q, !!d);
   const ops = useDashboardOps(q, !!d);
+  // DB-P10b: the finance and operations cards read the same ops endpoint for the earlier day, only while a period is chosen and the option all_cards is on
+  const opsCmpOn = !!cmp && cmpAll.all_cards;
+  const opsPrev = useDashboardOps(q, opsCmpOn && !!d, opsCmpOn && cmp ? compareRefDate(refDate, cmp) : "");
+  const opsCompare: OpsCompare | undefined = opsCmpOn
+    ? { prev: opsPrev.data, chip: (testid, cur, prev, goodUp) => cmpChip(testid, cur, prev, "", goodUp) }
+    : undefined;
   const issuesTrend = useIssuesTrend(12, !!d && issuesBy === "trend");
   const sparks = useSparklines(!!d);
   const snaps = useProjectStatusSnapshots(!!d);
@@ -175,18 +183,7 @@ export function useDashCtx() {
         (g) =>
           g.module_key === "dashboard" && (g.action as string) === "export",
       ));
-  const setParam = (kv: Record<string, string>) =>
-    setSp(
-      (p) => {
-        const n = new URLSearchParams(p);
-        for (const [k, v] of Object.entries(kv)) {
-          if (v) n.set(k, v);
-          else n.delete(k);
-        }
-        return n;
-      },
-      { replace: true },
-    );
+  const setParam = makeSetParams(setSp);
   // DB-P9: the default filter of this user (this browser), applied when the page opens without a filter
   const defFilter = useDashDefaultFilterSettings();
   const [, bump] = useState(0);
@@ -591,6 +588,18 @@ export function useDashCtx() {
           m ? (
             <>
               {t("dash.pipeline.done_of", { done: m.done, app: m.applicable })}
+              {(m as { weight_value?: number | null }).weight_value != null && (
+                <>
+                  {" "}
+                  ·{" "}
+                  <span data-testid={`dash-kpi-${key}-weight`}>
+                    {t("dash.pipeline.milestone_weight", {
+                      value: (m as { weight_value?: number | null }).weight_value,
+                      sum: (m as { task_weight_sum?: number | null }).task_weight_sum ?? "—",
+                    })}
+                  </span>
+                </>
+              )}
               {cmpChip(`dash-kpi-${key}-change`, m.done_pct, pd?.headline.milestones.find((x) => x.code === code)?.done_pct, " pt", true)}
               {(m.plan ?? 0) > 0 && (
                 <>
@@ -625,7 +634,7 @@ export function useDashCtx() {
     { label: t("dash.print_compare"), value: cmp ? t(`dash.compare.${cmp}`) : "" },
   ]);
 
-  return { gate, numFmt, t, i18n, ar, emptyCfg, issuesBy, setIssuesBy, toast, nav, sp, setSp, me, dashPrefs, setDashPrefs, resetDashPrefs, today, userId, tabsAllowed, dashSettings, myLayouts, savedLayout, savedCodes, rag, cmp, barSticky, setBarSticky, advTree, refDate, dash, d, prevDash, pd, dashPrint, dashKb, cmpAll, cmpChip, prevRegion, prevStream, extras, ops, issuesTrend, sparks, snaps, psByPhase, exporting, setExporting, linkCopied, setLinkCopied, format, setFormat, shareOpen, setShareOpen, preview, setPreview, pipeDefault, canExport, setParam, defFilter, bump, cmpKey, selectTab, activeFilters, name, sites, doExport, statusRing, streamBars, slaBars, ownerBars, catPareto, reasonPareto, paretoTexts, catBars, reasonBars, trendBars, delayBars, gauge, delayLabel, loadingView, errorView, byCode, ms, regionName, ps, spiValue, spiTone, gapTone, fc, basis, basisNote, mileKpi, regionRow, regionLabel, printFilter, nodes, pipeSetting, pipeStyle, q, tab, shownTabs, tabRefs, onTabsKeyDown, flowSettings, pipelineTab, setPipelineTab, isCollapsed, toggleBlock, setCollapsedSaved, blockLabel };
+  return { gate, numFmt, t, i18n, ar, emptyCfg, issuesBy, setIssuesBy, toast, nav, sp, setSp, me, dashPrefs, setDashPrefs, resetDashPrefs, today, userId, tabsAllowed, dashSettings, myLayouts, savedLayout, savedCodes, rag, cmp, barSticky, setBarSticky, advTree, refDate, dash, d, prevDash, pd, dashPrint, dashKb, cmpAll, cmpChip, prevRegion, prevStream, extras, ops, opsCompare, issuesTrend, sparks, snaps, psByPhase, exporting, setExporting, linkCopied, setLinkCopied, format, setFormat, shareOpen, setShareOpen, preview, setPreview, pipeDefault, canExport, setParam, defFilter, bump, cmpKey, selectTab, activeFilters, name, sites, doExport, statusRing, streamBars, slaBars, ownerBars, catPareto, reasonPareto, paretoTexts, catBars, reasonBars, trendBars, delayBars, gauge, delayLabel, loadingView, errorView, byCode, ms, regionName, ps, spiValue, spiTone, gapTone, fc, basis, basisNote, mileKpi, regionRow, regionLabel, printFilter, nodes, pipeSetting, pipeStyle, q, tab, shownTabs, tabRefs, onTabsKeyDown, flowSettings, pipelineTab, setPipelineTab, isCollapsed, toggleBlock, setCollapsedSaved, blockLabel };
 }
 
 export type DashCtx = ReturnType<typeof useDashCtx>;

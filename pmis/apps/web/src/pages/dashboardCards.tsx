@@ -6,6 +6,8 @@ import { PinnedCardsCard } from "./dashboardCardPins";
 import { card_site_map, card_f13, card_ops_procurement, card_pinned_views, card_ops_scurve, card_ops_permits_hse, card_ops_gecol_hlc, card_ops_contractors, card_ops_quality, card_ops_approvals, card_ops_finance, card_activity_calendar, card_ops_compare, card_ops_phase, card_ops_invoices, card_ops_warehouse, card_ops_stale, card_ops_changes, card_headline, card_pipeline, card_health_ps } from "./dashboardCards1";
 import { card_hub_cards, card_kpi_disciplines, card_warehouse_stock, card_ps_detail, card_streams, card_sla, card_gates_issues_delay } from "./dashboardCards2";
 import { card_counters, card_goals, card_regions, card_region_health } from "./dashboardCards3";
+import { EhsPtwCard } from "./dashboardEhsPtw";
+import { AttendanceCard } from "./dashboardAttendance";
 
 /** The dashboard cards by code, in the order the screen lists them. */
 export function dashboardCards(c: DashCtx): Record<string, ReactNode> {
@@ -29,6 +31,12 @@ export function dashboardCards(c: DashCtx): Record<string, ReactNode> {
     ),
     ops_scurve: card_ops_scurve(c),
     ops_permits_hse: card_ops_permits_hse(c),
+    ehs_ptw: (
+      <>
+        {/* 0.15.4136 (ISDP-06): live Permit to Work, certificates and PPE figures in the caller's scope */}
+        <EhsPtwCard />
+      </>
+    ),
     ops_gecol_hlc: card_ops_gecol_hlc(c),
     ops_contractors: card_ops_contractors(c),
     ops_quality: card_ops_quality(c),
@@ -36,6 +44,7 @@ export function dashboardCards(c: DashCtx): Record<string, ReactNode> {
     ops_finance: card_ops_finance(c),
     activity_calendar: card_activity_calendar(c),
     ops_compare: card_ops_compare(c),
+    attendance: <AttendanceCard />,
     hub_cards: card_hub_cards(c),
     kpi_disciplines: card_kpi_disciplines(c),
     warehouse_stock: card_warehouse_stock(c),

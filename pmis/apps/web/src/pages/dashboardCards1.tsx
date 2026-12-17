@@ -21,7 +21,7 @@ import { OpsScorecardCard } from "./dashboardScorecard";
 import { OpsQualityCard } from "./dashboardQuality";
 import { OpsApprovalsCard } from "./dashboardApprovals";
 import { OpsChangesCard } from "./dashboardChanges";
-import { OpsInvoicesCard, OpsStaleCard, OpsWarehouseCard } from "./dashboardL4";
+import { OpsInvoicesCard, OpsStaleCard, OpsWarehouseCard, type OpsCompare } from "./dashboardL4";
 import { OpsFinanceCard } from "./dashboardFinance";
 import { OpsCompareCard } from "./dashboardCompare";
 import { RAG_CLASS } from "@/lib/progressRag";
@@ -38,6 +38,8 @@ import { type ComponentProps } from "react";
 import { type Dashboard as Dash } from "@/api/dashboard";
 import { Bar, Card, Kpi, num, pct, signed } from "./dashboardBits";
 import { OpsProcurementCard } from "./dashboardOps";
+import { RAG_TONE } from "@/lib/rag";
+import { LoadingSkeleton } from '@/components/States';
 export function card_site_map(c: DashCtx): ReactNode {
   const { dash, d, pd, cmpChip, sites, q } = c;
   return (
@@ -119,7 +121,7 @@ export function card_ops_gecol_hlc(c: DashCtx): ReactNode {
   const { ops, sites } = c;
   return (
                 <>
-                  {/* 0.15.201 (owner approval 2026-11-26, item 4): GECOL/HLC readiness, the waiting sites by age, civilly ready but not electrified */}
+                  {/* 0.15.201 (owner approval 2026-11-26, item 4): grid readiness, the waiting sites by age, civilly ready but not electrified */}
                   <OpsReadinessCard ops={ops.data} />
                 </>
               );
@@ -156,11 +158,11 @@ export function card_ops_approvals(c: DashCtx): ReactNode {
 }
 
 export function card_ops_finance(c: DashCtx): ReactNode {
-  const { savedCodes, ops } = c;
+  const { savedCodes, ops, opsCompare } = c;
   return (
                 <>
                   {/* 0.15.206 (owner approval 2026-11-26, item 9): restricted financial summary; renders nothing unless the caller is a configured reader */}
-                  <OpsFinanceCard ops={ops.data} listed={savedCodes.has("ops_finance")} />
+                  <OpsFinanceCard ops={ops.data} listed={savedCodes.has("ops_finance")} compare={opsCompare} />
                 </>
               );
 }
@@ -190,26 +192,26 @@ export function card_ops_phase(c: DashCtx): ReactNode {
 }
 
 export function card_ops_invoices(c: DashCtx): ReactNode {
-  const { ops } = c;
-  return <OpsInvoicesCard ops={ops.data} />;
+  const { ops, opsCompare } = c;
+  return <OpsInvoicesCard ops={ops.data} compare={opsCompare} />;
 }
 
 export function card_ops_warehouse(c: DashCtx): ReactNode {
-  const { ops } = c;
-  return <OpsWarehouseCard ops={ops.data} />;
+  const { ops, opsCompare } = c;
+  return <OpsWarehouseCard ops={ops.data} compare={opsCompare} />;
 }
 
 export function card_ops_stale(c: DashCtx): ReactNode {
-  const { ops } = c;
-  return <OpsStaleCard ops={ops.data} />;
+  const { ops, opsCompare } = c;
+  return <OpsStaleCard ops={ops.data} compare={opsCompare} />;
 }
 
 export function card_ops_changes(c: DashCtx): ReactNode {
-  const { ops } = c;
+  const { ops, opsCompare } = c;
   return (
                 <>
                   {/* 0.15.205 (owner approval 2026-11-26, item 8): pending change requests and overdue meeting actions */}
-                  <OpsChangesCard ops={ops.data} />
+                  <OpsChangesCard ops={ops.data} compare={opsCompare} />
                 </>
               );
 }
@@ -334,6 +336,7 @@ export function card_headline(c: DashCtx): ReactNode {
                         <div className="w-32 shrink-0" title={t("dash.card_tools.drill")}>
                           <EChart
                             build={statusRing}
+                            kind="pie"
                             height={128}
                             label={t("dash.kpi.status_chart", {
                               list: STATUSES.filter((s) => s !== "cancelled")
@@ -524,7 +527,7 @@ export function card_pipeline(c: DashCtx): ReactNode {
                       </span>
                     }
                   >
-                    <div className="mb-3 flex gap-1" role="tablist" aria-label={t("dash.pipeline.title")} onKeyDown={(e) => { if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) { e.preventDefault(); const tabs = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')); const next = e.key === "Home" ? tabs[0] : e.key === "End" ? tabs[tabs.length - 1] : tabs.find((x) => x !== document.activeElement); next?.focus(); next?.click(); } }}>
+                    <div className="mb-3 flex gap-1" role="tablist" tabIndex={-1} aria-label={t("dash.pipeline.title")} onKeyDown={(e) => { if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) { e.preventDefault(); const tabs = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')); const next = e.key === "Home" ? tabs[0] : e.key === "End" ? tabs[tabs.length - 1] : tabs.find((x) => x !== document.activeElement); next?.focus(); next?.click(); } }}>
                       <button type="button" className="btn" role="tab" id="pipeline-view-tab" aria-controls="pipeline-card-body" tabIndex={pipelineTab === "pipeline" || !flowSettings.data?.enabled ? 0 : -1} aria-selected={pipelineTab === "pipeline" || !flowSettings.data?.enabled} onClick={() => setPipelineTab("pipeline")}>{t("dash.pipeline.title")}</button>
                       {flowSettings.data?.enabled && <button type="button" className="btn" data-testid="dash-flow-tab" role="tab" id="pipeline-flow-tab" aria-controls="pipeline-card-body" tabIndex={pipelineTab === "flow" ? 0 : -1} aria-selected={pipelineTab === "flow"} onClick={() => setPipelineTab("flow")}>{t("dash.flow.tab")}</button>}
                     </div>
@@ -559,6 +562,17 @@ export function card_pipeline(c: DashCtx): ReactNode {
                           if (!n) return null;
                           return (
                             <span data-testid={`dash-node-${m.code}`}>
+                              {/* ENG-19 (0.15.4918): the milestone colour from the milestone_late_days context (null while off) */}
+                              {n.rag && (
+                                <span
+                                  className={`chip ${RAG_TONE[n.rag]}`}
+                                  data-testid={`dash-node-rag-${m.code}`}
+                                  data-colour={n.rag}
+                                  title={t("dash.pipeline.rag_title")}
+                                >
+                                  {t("dash.pipeline.rag", { days: n.late_days })}
+                                </span>
+                              )}{" "}
                               <span className="mono">
                                 {n.completed}/{n.sites_total}
                               </span>
@@ -631,6 +645,7 @@ export function card_health_ps(c: DashCtx): ReactNode {
                         <div className="text-center">
                           <EChart
                             build={gauge}
+                            kind="pie"
                             height={150}
                             label={t("dash.health.chart", {
                               score: d.health.score ?? na(),
@@ -797,9 +812,7 @@ function F13Panel({
   const { t } = useTranslation();
   if (!ex)
     return (
-      <p className="text-mute" role="status" data-testid="dash-f13-loading">
-        {t("common.loading")}
-      </p>
+      <LoadingSkeleton rows={3} testid="dash-f13-loading" height={683} />
     );
   const rm = ex.risk_matrix;
   const dq = ex.data_quality;
@@ -1029,7 +1042,7 @@ function F13Panel({
           <NoAccess testid="dash-f13-sw-no-access" reason={t("dash.f13.sw_unavailable")} />
         ) : (
           <>
-            <div className="overflow-x-auto" tabIndex={0} role="group" aria-label={t("dash.f13.sw_title")}>
+            <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={t("dash.f13.sw_title")}>
             <table className="w-full text-sm" data-testid="dash-swap-table">
               <thead>
                 <tr className="text-start text-mute">

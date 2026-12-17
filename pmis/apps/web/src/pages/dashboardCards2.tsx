@@ -11,6 +11,8 @@ import { pareto, PARETO_MARKER } from "./dashboardPareto";
 import { KpiDisciplinesCard } from "./dashboardKpis";
 import { HubCardsCard } from "./dashboardHubCards";
 import { Card, MoreLine, num } from "./dashboardBits";
+import { RAG_TONE } from "@/lib/rag";
+import { LoadingSkeleton } from '@/components/States';
 
 export function card_hub_cards(c: DashCtx): ReactNode {
   const { ops } = c;
@@ -563,7 +565,7 @@ export function card_gates_issues_delay(c: DashCtx): ReactNode {
                               <h3 className="mb-1 text-sm font-semibold">{t("dash.issues.by_trend")}</h3>
                               <p className="mb-1 text-xs text-mute">{t("dash.issues.trend_hint")}</p>
                               {!issuesTrend.data ? (
-                                <p className="text-mute" role="status">{t("common.loading")}</p>
+                                <LoadingSkeleton rows={3} />
                               ) : issuesTrend.data.items.length === 0 ? (
                                 <p className="text-mute" data-testid="dash-issues-trend-empty">{t("dash.issues.trend_empty")}</p>
                               ) : (
