@@ -1,6 +1,8 @@
 # System health page (N-095, part 2)
 
-Status: built, draft PR. No migration, no contract change, no new endpoint.
+Status (checked against main 2026-12-09): 4 of 4 points executed, 0 open.
+
+## Done (verified 2026-12-09)
 
 ## What it does
 Settings, Data, System health (System Admin only). One read-only page:
