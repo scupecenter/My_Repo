@@ -4,6 +4,17 @@ import { makeUser, superDb } from './helpers';
 import { regCell } from './reg-helpers';
 import { addAssignment, makeSite, newRole } from './wf-helpers';
 
+// 9518: the scheduled-producer doors refuse a session without their signed job context; run the call as that job, then clear it.
+const jobQuery = async (job: string, sql: string, params?: unknown[]) => {
+  await db.query(`SELECT set_config('app.job_name', $1, false)`, [job]);
+  try {
+    return await db.query(sql, params);
+  } finally {
+    await db.query(`SELECT set_config('app.job_name', '', false)`);
+  }
+};
+
+
 /**
  * Migration 0362 (A9): approval_digest_notify(). One in-app notice per person per day for what waits at THEIR Matrix level (review or approve), with the count
  * that waited longer than the stale threshold of the setting approvals.digest. Nothing for a person outside the cell, for a claimed level (except the claimant),
@@ -50,7 +61,7 @@ describe('approval_digest_notify', () => {
     await waiting('in_approval', 2);
     await waiting('entry', 20);             // not waiting for a reviewer
 
-    expect((await db.query('SELECT approval_digest_notify() AS n')).rows[0].n as number).toBeGreaterThanOrEqual(2);
+    expect((await jobQuery('approval_digest', 'SELECT approval_digest_notify() AS n')).rows[0].n as number).toBeGreaterThanOrEqual(2);
     const r = await notices(reviewer.id);
     expect(r).toHaveLength(1);
     expect(r[0]).toMatchObject({ channel: 'in_app', link: '/my-work' });
@@ -59,7 +70,7 @@ describe('approval_digest_notify', () => {
     expect(await notices(outsider.id)).toEqual([]);
 
     // daily cap
-    await db.query('SELECT approval_digest_notify()');
+    await jobQuery('approval_digest', 'SELECT approval_digest_notify()');
     expect(await notices(reviewer.id)).toHaveLength(1);
   });
 
@@ -71,13 +82,13 @@ describe('approval_digest_notify', () => {
     await regCell(db, 'permits_hse', 6, 'review', { user: [a.id, b.id] });
     await waiting('in_review', 5, a.id, 6);
     await db.query(`UPDATE settings SET value = jsonb_set(value, '{registers}', '{"permits_hse": {"stale_days": 10}}'::jsonb) WHERE key = 'approvals.digest'`);
-    await db.query('SELECT approval_digest_notify()');
+    await jobQuery('approval_digest', 'SELECT approval_digest_notify()');
     expect((await notices(a.id))[0]!.body).toMatch(/^1 item\(s\).*; 0 waiting more than/);
     expect(await notices(b.id)).toEqual([]);
 
     await db.query(`DELETE FROM notifications WHERE kind = 'approval_digest' AND user_id = $1`, [a.id]);
     await db.query(`UPDATE settings SET value = jsonb_set(value, '{enabled}', 'false'::jsonb) WHERE key = 'approvals.digest'`);
-    await db.query('SELECT approval_digest_notify()');
+    await jobQuery('approval_digest', 'SELECT approval_digest_notify()');
     expect(await notices(a.id)).toEqual([]);
   });
 });

@@ -4,6 +4,17 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { makeUser, superDb } from './helpers';
 import { addAssignment, makeSite, newRole, taskDef, type Site } from './wf-helpers';
 
+// 9518: the scheduled-producer doors refuse a session without their signed job context; run the call as that job, then clear it.
+const jobQuery = async (job: string, sql: string, params?: unknown[]) => {
+  await db.query(`SELECT set_config('app.job_name', $1, false)`, [job]);
+  try {
+    return await db.query(sql, params);
+  } finally {
+    await db.query(`SELECT set_config('app.job_name', '', false)`);
+  }
+};
+
+
 /**
  * Migration 0166: weekly_digest_notify(), the weekly digest (IN-APP ONLY). One notification per person per week, only on a Sunday, only for active people whose
  * assignment covers the Sites module, counting only the open tasks in their region scope. It changes nothing else.
@@ -56,10 +67,10 @@ describe('weekly_digest_notify', () => {
     await db.query("UPDATE users SET deleted_at = now(), status = 'disabled' WHERE id = $1", [deleted.id]);
 
     // not a Sunday: nothing is written
-    expect((await db.query('SELECT weekly_digest_notify($1::date) AS n', [MONDAY])).rows[0].n).toBe(0);
+    expect((await jobQuery('weekly_digest', 'SELECT weekly_digest_notify($1::date) AS n', [MONDAY])).rows[0].n).toBe(0);
     expect(await digest(inScope.id)).toEqual([]);
 
-    const n = (await db.query('SELECT weekly_digest_notify($1::date) AS n', [SUNDAY])).rows[0].n as number;
+    const n = (await jobQuery('weekly_digest', 'SELECT weekly_digest_notify($1::date) AS n', [SUNDAY])).rows[0].n as number;
     expect(n).toBeGreaterThanOrEqual(1);
     const mine = await digest(inScope.id);
     expect(mine).toHaveLength(1);
@@ -68,12 +79,12 @@ describe('weekly_digest_notify', () => {
     for (const u of [wrongModule, expired, deleted, noAssignment]) expect(await digest(u.id)).toEqual([]);
 
     // safe to repeat: one per person per week
-    await db.query('SELECT weekly_digest_notify($1::date) AS n', [SUNDAY]);
+    await jobQuery('weekly_digest', 'SELECT weekly_digest_notify($1::date) AS n', [SUNDAY]);
     expect(await digest(inScope.id)).toHaveLength(1);
     // the count follows the region: an all-regions person sees at least the two tasks of this test, the one-region person fewer
     const all = await makeUser(db, { status: 'active' });
     await addAssignment(db, all.id, { roleId, regions: null, modules: null });
-    await db.query('SELECT weekly_digest_notify($1::date) AS n', ['2031-03-09']);
+    await jobQuery('weekly_digest', 'SELECT weekly_digest_notify($1::date) AS n', ['2031-03-09']);
     const a = Number(/^(\d+) open/.exec((await digest(all.id))[0]!.body)![1]);
     const b = Number(/^(\d+) open/.exec((await digest(inScope.id)).find((x) => x.title.includes('2031-03-09'))!.body)![1]);
     expect(a).toBeGreaterThan(b);

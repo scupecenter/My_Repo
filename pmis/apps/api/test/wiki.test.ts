@@ -6,6 +6,17 @@ import { beginAs, makeAdmin, startApp, superDb } from './helpers';
 import { G } from './reg-helpers';
 import { type Actor, actor } from './wf-helpers';
 
+// 9518: the scheduled-producer doors refuse a session without their signed job context; run the call as that job, then clear it.
+const jobQuery = async (job: string, sql: string, params?: unknown[]) => {
+  await db.query(`SELECT set_config('app.job_name', $1, false)`, [job]);
+  try {
+    return await db.query(sql, params);
+  } finally {
+    await db.query(`SELECT set_config('app.job_name', '', false)`);
+  }
+};
+
+
 /**
  * Migration 4250 (FT-08): the wiki. Pages are created under the Library view, saved only by the owner or a System Admin
  * (a stale If-Match is 412, a missing one 428), verified by the owner, and listed as stale once the re-verification falls
@@ -124,13 +135,13 @@ describe('wiki_verification_due alert kind (4250)', () => {
     // The page is due 90 days after creation: run the daily evaluation on that day.
     const dueDay = new Date(Date.now() + 90 * 86400000).toISOString().slice(0, 10);
     const due = new Date(p.due_at).toISOString().slice(0, 10);
-    await db.query(`SELECT alert_rules_run($1::date) AS n`, [dueDay]);
+    await jobQuery('alert_rules', `SELECT alert_rules_run($1::date) AS n`, [dueDay]);
     const fires = Number((await db.query('SELECT count(*)::int AS n FROM alert_rule_fires WHERE rule_id = $1 AND target = $2', [ruleId, p.id])).rows[0].n);
     expect(fires).toBe(1);
     const period = `due:${due}`;
     const notes = Number((await db.query(`SELECT count(*)::int AS n FROM notifications WHERE kind = 'alert_rule' AND link = '/wiki' AND title LIKE $1`, [`%${'Lifting plan'}%`])).rows[0].n);
     expect(notes).toBeGreaterThanOrEqual(1);
-    await db.query(`SELECT alert_rules_run($1::date) AS n`, [dueDay]);
+    await jobQuery('alert_rules', `SELECT alert_rules_run($1::date) AS n`, [dueDay]);
     const again = Number((await db.query('SELECT count(*)::int AS n FROM alert_rule_fires WHERE rule_id = $1 AND period_key = $2 AND target = $3', [ruleId, period, p.id])).rows[0].n);
     expect(again).toBe(1);
     await db.query('SELECT admin_alert_rule_save($1::jsonb, $2, $3::uuid, $4::int) AS j',

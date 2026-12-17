@@ -4,6 +4,17 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { loggedIn, makeAdmin, startApp, superDb } from './helpers';
 import { actor } from './wf-helpers';
 
+// 9518: the scheduled-producer doors refuse a session without their signed job context; run the call as that job, then clear it.
+const jobQuery = async (job: string, sql: string, params?: unknown[]) => {
+  await db.query(`SELECT set_config('app.job_name', $1, false)`, [job]);
+  try {
+    return await db.query(sql, params);
+  } finally {
+    await db.query(`SELECT set_config('app.job_name', '', false)`);
+  }
+};
+
+
 /** Contract 0.15.94: GET /matrix/coverage is read only, admin only, and its counts are consistent. */
 let app: NestExpressApplication;
 let db: PgClient;
@@ -64,8 +75,8 @@ describe('GET /matrix/coverage', () => {
     }
     await db.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
     const grants = await db.query('SELECT count(*)::int AS n FROM permission_grants');
-    await db.query('SELECT modules_no_grants_notify()');
-    const again = await db.query('SELECT modules_no_grants_notify() AS n');
+    await jobQuery('module_no_grants', 'SELECT modules_no_grants_notify()');
+    const again = await jobQuery('module_no_grants', 'SELECT modules_no_grants_notify() AS n');
     expect(again.rows[0].n).toBe(0);
     const dup = await db.query(`SELECT count(*)::int AS n FROM (SELECT user_id, module_key FROM notifications WHERE kind = 'module_no_grants' GROUP BY 1, 2 HAVING count(*) > 1) x`);
     expect(dup.rows[0].n).toBe(0);
