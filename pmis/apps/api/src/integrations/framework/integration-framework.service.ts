@@ -2,11 +2,10 @@ import { Inject, Injectable } from '@nestjs/common';
 import { Prisma } from '../../generated/prisma/client';
 import { z } from 'zod';
 import { parseEncKey } from '../../common/totp';
-import { mapDbError } from '../../common/db-errors';
 import { ProblemException, problems } from '../../common/problem';
 import { parse } from '../../common/zod';
 import { APP_CONFIG, AppConfig } from '../../config/config';
-import { DbService } from '../../db/db.service';
+import { DbDoorService } from '../../platform/db-door';
 import { applyContext, jobContext } from '../../common/context';
 import { checkWebhookUrl } from '../outbound.service';
 import { makeVault, Vault } from './secret-vault';
@@ -58,7 +57,7 @@ const callbackBody = z.object({
 @Injectable()
 export class IntegrationFrameworkService {
   constructor(
-    private readonly db: DbService,
+    private readonly doorSvc: DbDoorService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
@@ -67,43 +66,26 @@ export class IntegrationFrameworkService {
   }
 
   private async door(sql: Prisma.Sql): Promise<Json> {
-    try {
-      const rows = await this.db.tx.$queryRaw<{ r: Json }[]>(sql);
-      return rows[0]?.r ?? {};
-    } catch (e) {
-      if (e instanceof ProblemException) throw e;
-      const p = mapDbError(e);
-      if (!p) throw e;
-      throw p;
-    }
+    return (await this.doorSvc.callJSavepoint('intfw_call', sql) as Json | null) ?? {};
   }
 
   /** Public OAuth callback: no person, so the signed ext_verify job is the proof (4296 pattern). */
   private async doorJob(sql: Prisma.Sql): Promise<Json> {
-    if (this.db.inRequestTx) {
+    if (this.doorSvc.underlyingDb().inRequestTx) {
       throw new ProblemException(500, 'internal_error', { detail: 'A public integration door was called inside a request transaction.' });
     }
-    try {
-      return await this.db.client.$transaction(async (tx) => {
-        await applyContext(tx, jobContext('ext_verify'));
-        const rows = await tx.$queryRaw<{ r: Json }[]>(sql);
-        return rows[0]?.r ?? {};
-      });
-    } catch (e) {
-      if (e instanceof ProblemException) throw e;
-      const p = mapDbError(e);
-      if (!p) throw e;
-      throw p;
-    }
+    return (await this.doorSvc.doorJInOwnTransaction<Json>(
+      (tx) => applyContext(tx, jobContext('ext_verify')), sql,
+    )) ?? {};
   }
 
   list() {
-    return this.door(Prisma.sql`SELECT intfw_connections_json() AS r`);
+    return this.door(Prisma.sql`SELECT intfw_connections_json() AS j`);
   }
 
   events(rawKey: string) {
     const key = parse(keySchema, rawKey);
-    return this.door(Prisma.sql`SELECT intfw_events_json(${key}::text) AS r`);
+    return this.door(Prisma.sql`SELECT intfw_events_json(${key}::text) AS j`);
   }
 
   async save(raw: unknown): Promise<Json> {
@@ -115,11 +97,11 @@ export class IntegrationFrameworkService {
     const enc = b.secret ? vault.encrypt(b.key, b.secret) : null;
     const { secret: _secret, clear_secret: _clear, reason: _reason, ...pub } = b;
     return this.door(Prisma.sql`SELECT intfw_connection_save(${JSON.stringify(pub)}::jsonb, ${enc}::text,
-      ${enc ? vault.activeKeyId : null}::text, ${b.clear_secret}::boolean, ${b.reason}::text) AS r`);
+      ${enc ? vault.activeKeyId : null}::text, ${b.clear_secret}::boolean, ${b.reason}::text) AS j`);
   }
 
   private async connectionFor(key: string, job = false): Promise<Json> {
-    const sql = Prisma.sql`SELECT intfw_connection_for(${key}::text) AS r`;
+    const sql = Prisma.sql`SELECT intfw_connection_for(${key}::text) AS j`;
     const c = job ? await this.doorJob(sql) : await this.door(sql);
     if (c.found !== true) throw problems.notFound();
     return c;
@@ -130,7 +112,7 @@ export class IntegrationFrameworkService {
 
   private async extSetting(key: string): Promise<Json | null> {
     if (!IntegrationFrameworkService.EXT_KINDS.includes(key)) return null;
-    return this.door(Prisma.sql`SELECT ext_setting_for(${key}::text) AS r`);
+    return this.door(Prisma.sql`SELECT ext_setting_for(${key}::text) AS j`);
   }
 
   /** Mirror an ext kind into intfw_connections (same stored envelope) so test/rotation/events share one record. */
@@ -141,7 +123,7 @@ export class IntegrationFrameworkService {
     await this.door(Prisma.sql`SELECT intfw_connection_save(
       ${JSON.stringify({ key, provider: key, display_name: key, enabled: ext.enabled === true, auth_type: 'api_key',
         config: { ...(typeof cfg.base_url === 'string' ? { base_url: cfg.base_url } : {}), test_path: '/' } })}::jsonb,
-      ${enc}::text, ${enc ? keyId : null}::text, ${false}::boolean, ${reasonText}::text) AS r`);
+      ${enc}::text, ${enc ? keyId : null}::text, ${false}::boolean, ${reasonText}::text) AS j`);
   }
 
   /** Rewrap the stored secret + OAuth tokens under the active vault key (rotation without re-entry). */
@@ -153,10 +135,10 @@ export class IntegrationFrameworkService {
       // Rotate the connector's own stored secret in place through the vault.
       const rotated = this.vault().rotate(key, ext.secret_enc);
       await this.door(Prisma.sql`SELECT ext_setting_save(${key}::text, ${ext.enabled === true}::boolean,
-        ${JSON.stringify(ext.config ?? {})}::jsonb, ${rotated}::text, ${false}::boolean, ${b.reason}::text) AS r`);
+        ${JSON.stringify(ext.config ?? {})}::jsonb, ${rotated}::text, ${false}::boolean, ${b.reason}::text) AS j`);
       await this.mirrorExt(key, { ...ext, secret_enc: rotated }, b.reason);
       return this.door(Prisma.sql`SELECT intfw_secret_rotated(${key}::text, ${rotated}::text, ${null}::text,
-        ${null}::text, ${this.vault().activeKeyId}::text, ${b.reason}::text) AS r`);
+        ${null}::text, ${this.vault().activeKeyId}::text, ${b.reason}::text) AS j`);
     }
     const c = await this.connectionFor(key);
     const vault = this.vault();
@@ -170,7 +152,7 @@ export class IntegrationFrameworkService {
     };
     return this.door(Prisma.sql`SELECT intfw_secret_rotated(${key}::text, ${rewrap(c.secret_enc)}::text,
       ${rewrap(c.oauth_access_enc)}::text, ${rewrap(c.oauth_refresh_enc)}::text,
-      ${vault.activeKeyId}::text, ${b.reason}::text) AS r`);
+      ${vault.activeKeyId}::text, ${b.reason}::text) AS j`);
   }
 
   private oauthConfig(c: Json): OAuthProviderConfig {
@@ -207,14 +189,14 @@ export class IntegrationFrameworkService {
     const { verifier, challenge } = newPkce();
     const { state, stateHash } = newState();
     await this.door(Prisma.sql`SELECT intfw_oauth_state_save(${key}::text, ${stateHash}::text,
-      ${this.vault().encrypt(key, verifier)}::text, ${cfg.redirectUri}::text, ${b.reason}::text) AS r`);
+      ${this.vault().encrypt(key, verifier)}::text, ${cfg.redirectUri}::text, ${b.reason}::text) AS j`);
     return { key, authorize_url: authorizeUrl(cfg, state, challenge), expires_in_seconds: 600 };
   }
 
   /** OAuth callback (public): consumes the state once, exchanges the code, vault-stores the tokens. */
   async oauthCallback(raw: unknown): Promise<Json> {
     const b = parse(callbackBody, raw);
-    const s = await this.doorJob(Prisma.sql`SELECT intfw_oauth_state_consume(${hashState(b.state)}::text) AS r`);
+    const s = await this.doorJob(Prisma.sql`SELECT intfw_oauth_state_consume(${hashState(b.state)}::text) AS j`);
     const key = String(s.key);
     const c = await this.connectionFor(key, true);
     const cfg = this.oauthConfig(c);
@@ -234,7 +216,7 @@ export class IntegrationFrameworkService {
     return this.doorJob(Prisma.sql`SELECT intfw_oauth_tokens_save(${key}::text,
       ${vault.encrypt(key, tokens.accessToken)}::text,
       ${tokens.refreshToken ? vault.encrypt(key, tokens.refreshToken) : null}::text,
-      ${tokens.expiresAt}::timestamptz, ${tokens.scope}::text, ${'oauth connect'}::text) AS r`);
+      ${tokens.expiresAt}::timestamptz, ${tokens.scope}::text, ${'oauth connect'}::text) AS j`);
   }
 
   /** Refresh an expired/expiring OAuth access token before use; wrong/expired refresh token is a clean failure. */
@@ -259,7 +241,7 @@ export class IntegrationFrameworkService {
     return this.door(Prisma.sql`SELECT intfw_oauth_tokens_save(${key}::text,
       ${vault.encrypt(key, tokens.accessToken)}::text,
       ${tokens.refreshToken ? vault.encrypt(key, tokens.refreshToken) : null}::text,
-      ${tokens.expiresAt}::timestamptz, ${tokens.scope}::text, ${b.reason}::text) AS r`);
+      ${tokens.expiresAt}::timestamptz, ${tokens.scope}::text, ${b.reason}::text) AS j`);
   }
 
   /** Generic connection test: probes the configured endpoint with the stored credential and records the outcome. */
@@ -295,7 +277,7 @@ export class IntegrationFrameworkService {
       credentialExpiresAt: authType === 'oauth2' && tokenExpired(expiresAt, new Date(), 0) ? expiresAt : null,
     }, { urlCheck: checkWebhookUrl });
     const saved = await this.door(Prisma.sql`SELECT intfw_test_record(${key}::text, ${result.status}::text,
-      ${result.detail}::text, ${b.reason}::text) AS r`);
+      ${result.detail}::text, ${b.reason}::text) AS j`);
     return { ...result, connection: saved };
   }
 }
