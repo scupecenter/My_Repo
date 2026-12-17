@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { parseEncKey } from '../common/totp';
-import { MasterKeys, parseMasterKeys } from './file-crypto';
+import { parseEncKey } from '../common/enc-key';
+import { MasterKeys, parseMasterKeys } from '../common/master-keys';
 import { parseContextKey } from '../common/session-context';
 import { readEnvWithFallback } from '../common/env-fallback';
 
