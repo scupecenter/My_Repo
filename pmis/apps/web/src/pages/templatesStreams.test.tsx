@@ -195,6 +195,7 @@ describe('TPL-MASTER upload', () => {
       await waitFor(() => expect(screen.getByTestId('template-upload-error')).toHaveAttribute('data-reason', reason));
     }
     expect(screen.getByTestId('template-upload-detail')).toHaveTextContent('header row of the file was changed');
+    expect(screen.getByTestId('template-upload-download-current')).toBeInTheDocument();                  // G3: one click to the current template after a changed header too
     expect(screen.queryByTestId('page-register-batch')).not.toBeInTheDocument();
   });
 });

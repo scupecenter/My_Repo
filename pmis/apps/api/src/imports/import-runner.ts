@@ -10,6 +10,7 @@ import { verifyTemplateIdentity } from './excel-identity';
 import { excelAuditContext, excelSecuritySettings } from './excel-security';
 import { ExcelWorkerError, extractWorkbookInWorker, type ExtractedWorkbook, type WorkbookExtractOptions } from './excel-worker';
 import { gateExcelUploadOrReject, type ExcelGateVerdict } from './excel-upload-gate';
+import { changedColumnsDetail } from '../templates/header-diff';
 
 /**
  * U-08: one runner for the importers that take one of the approved templates. Each importer is an ImportProfile (what is different about it); the runner
@@ -188,7 +189,7 @@ export async function runTemplateImport<Row, Out, Ctx = undefined>(deps: ImportR
   const columns = cur[0].columns;
   const head = data.getRow(1);
   if (columns.some((c, i) => text(head.getCell(i + 1)) !== c.header)) {
-    return reject('checksum_mismatch', 'The header row of the file was changed. Use the template as it was issued, without adding, moving or renaming columns.');
+    return reject('checksum_mismatch', `The header row of the file was changed.${changedColumnsDetail(columns.map((c) => c.header), columns.map((_, i) => text(head.getCell(i + 1))))} Use the template as it was issued, without adding, moving or renaming columns; download it again with the button below.`);
   }
   const width = profile.width ? profile.width(columns) : columns.length;
   const max = importMaxRows();

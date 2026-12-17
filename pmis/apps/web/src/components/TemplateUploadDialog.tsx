@@ -125,7 +125,7 @@ export function TemplateUploadDialog({ open, onClose, templateId, templateName, 
                   {error.uploadId
                     ? <Link className="mt-1 inline-block font-semibold underline" data-testid="template-upload-open-running" to={`/templates/batches/${error.uploadId}`} onClick={close}>{t('tpl.open_running')}</Link>
                     : <p className="mt-1 text-xs">{t('tpl.rejection_logged')}</p>}
-                  {error.reason === 'outdated_version' && (
+                  {(error.reason === 'outdated_version' || error.reason === 'checksum_mismatch') && (
                     <button type="button" className="btn mt-2 px-2 py-1 text-xs" data-testid="template-upload-download-current" onClick={() => void downloadTemplate(templateId)}>{t('tpl.download_current')}</button>
                   )}
                 </div>
