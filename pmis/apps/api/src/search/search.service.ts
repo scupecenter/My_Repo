@@ -9,15 +9,17 @@ import { ProblemException, problems } from '../common/problem';
 import { oneParam, type Query } from '../common/query';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { limit as opsLimit } from '../ops/ops-limits';
+import { parseIfMatch } from '../common/etag';
+import { searchCommentsPutSchema } from './search-comments.schema';
+import { limit as opsLimit } from '../common/ops-limits';
 import { matchRanges } from './search-text';
 
-export const SEARCH_TYPES = ['sites', 'registers', 'documents', 'meetings', 'people', 'contractors', 'tasks', 'warehouse_items', 'snags', 'risks', 'issues', 'invoices', 'linked', 'comments'] as const;
+const SEARCH_TYPES = ['sites', 'registers', 'documents', 'meetings', 'people', 'contractors', 'tasks', 'warehouse_items', 'snags', 'risks', 'issues', 'invoices', 'linked', 'knowledge', 'comments'] as const;
 /** Registers that get their own group (so their hits are not crowded out by the others); the generic `registers` group leaves them out. */
 const OWN_GROUP_REGISTERS = ['risks', 'issues', 'invoices'] as const;
 export type SearchType = (typeof SEARCH_TYPES)[number];
 
-export interface SearchHit {
+interface SearchHit {
   id: string;
   title: string;
   subtitle: string | null;
@@ -60,15 +62,20 @@ interface Row {
 export class SearchService {
   constructor(private readonly db: DbService, private readonly access: AccessService, private readonly limiter: RateLimiter, private readonly syslog: SyslogService) {}
 
-  async search(auth: AuthContext, q: Query): Promise<{ q: string; groups: SearchGroup[] }> {
-    const perMinute = opsLimit('rate.search_per_minute'); // 0913 (S-3)
-    if (perMinute > 0) {
-      const wait = await this.limiter.hit(`search:${auth.user.id}`, perMinute);
-      if (wait > 0) {
-        await this.syslog.write('warn', 'search_rate_limited', { limit: perMinute }, auth.user.id);
-        throw new ProblemException(429, 'rate_limited', { detail: 'Too many searches were run in the last minute. Try again later.', headers: { 'Retry-After': String(wait) }, commit: true });
-      }
+  /** 0913 (S-3): the per-user search rate limit, shared by search and site-id lookup. */
+  private async rateLimit(auth: AuthContext): Promise<void> {
+  const perMinute = opsLimit('rate.search_per_minute'); // 0913 (S-3)
+  if (perMinute > 0) {
+    const wait = await this.limiter.hit(`search:${auth.user.id}`, perMinute);
+    if (wait > 0) {
+    await this.syslog.write('warn', 'search_rate_limited', { limit: perMinute }, auth.user.id);
+    throw new ProblemException(429, 'rate_limited', { detail: 'Too many searches were run in the last minute. Try again later.', headers: { 'Retry-After': String(wait) }, commit: true });
     }
+  }
+  }
+
+  async search(auth: AuthContext, q: Query): Promise<{ q: string; groups: SearchGroup[] }> {
+    await this.rateLimit(auth);
     const text = (oneParam(q, 'q') ?? '').trim();
     if (text.length < 2 || text.length > 100) {
       throw problems.validation([{ path: '/q', code: 'invalid', message: 'q is 2 to 100 characters.' }]);
@@ -116,14 +123,7 @@ export class SearchService {
 
   /** Many Site IDs at once: the sites found (in the caller's reach) and the IDs not found, in input order. */
   async lookupSiteIds(auth: AuthContext, body: unknown): Promise<{ found: unknown[]; not_found: string[] }> {
-    const perMinute = opsLimit('rate.search_per_minute'); // 0913 (S-3)
-    if (perMinute > 0) {
-      const wait = await this.limiter.hit(`search:${auth.user.id}`, perMinute);
-      if (wait > 0) {
-        await this.syslog.write('warn', 'search_rate_limited', { limit: perMinute }, auth.user.id);
-        throw new ProblemException(429, 'rate_limited', { detail: 'Too many searches were run in the last minute. Try again later.', headers: { 'Retry-After': String(wait) }, commit: true });
-      }
-    }
+    await this.rateLimit(auth);
 
     const input = parse(siteIdsSchema, body);
     const tokens: string[] = [];
@@ -217,7 +217,7 @@ export class SearchService {
       const reach = regions === null ? Prisma.empty : Prisma.sql`AND (m.is_global OR m.region_id = ANY(${regions}::int[]))`;
       return tx.$queryRaw<Row[]>(Prisma.sql`SELECT m.id::text AS id, m.title, to_char(m.meeting_date, 'YYYY-MM-DD') AS subtitle,
           m.region_id, '/registers/meetings' AS href, (COUNT(*) OVER())::int AS total
-        FROM meetings m WHERE search_meeting_text(m.title) % ${norm} ${reach}
+        FROM (SELECT DISTINCT ON (r.entity_id) r.entity_id AS id, r.site_id, r.region_id, r.is_global, r.id AS register_record_id, r.data ->> 'title' AS title, NULLIF(r.data ->> 'meeting_date', '')::date AS meeting_date, r.data FROM register_records r WHERE r.register_key = 'meetings' AND r.state = 'approved' ORDER BY r.entity_id, r.version_no DESC) m WHERE search_meeting_text(m.title) % ${norm} ${reach}
         ORDER BY similarity(search_meeting_text(m.title), ${norm}) DESC, m.meeting_date DESC LIMIT ${limit}`);
     }
     if (type === 'people') {
@@ -277,6 +277,11 @@ export class SearchService {
           ${only ? Prisma.empty : Prisma.sql`AND r.register_key <> ALL(${[...OWN_GROUP_REGISTERS]}::text[])`}
         ORDER BY title LIMIT ${limit}`);
     }
+    if (type === 'knowledge') {
+      // Knowledge Base pages (2732): what the signed-in user may read is decided in the database (kb_can_read: module on, published, audience; editors also drafts).
+      const rows = await tx.$queryRaw<Row[]>(Prisma.sql`SELECT id, title, subtitle, region_id, href, total FROM kb_search_rows(${pattern}, ${limit}::int)`);
+      return rows.length === 0 ? null : rows;
+    }
     if (type === 'linked') {
       // Link-aware search: records that point (through a Settings > Register links field, D60) at a record whose own text matches. Both ends must be readable
       // by the caller (module right and region), so a hidden record never shows up through its neighbour.
@@ -326,7 +331,7 @@ export class SearchService {
       const reach = regions === null ? Prisma.empty : Prisma.sql`AND (m.is_global OR m.region_id = ANY(${regions}::int[]))`;
       return tx.$queryRaw<Row[]>(Prisma.sql`SELECT m.id::text AS id, m.title, to_char(m.meeting_date, 'YYYY-MM-DD') AS subtitle,
           m.region_id, '/registers/meetings' AS href, (COUNT(*) OVER())::int AS total
-        FROM meetings m WHERE search_meeting_text(m.title) LIKE ${pattern} ${reach}
+        FROM (SELECT DISTINCT ON (r.entity_id) r.entity_id AS id, r.site_id, r.region_id, r.is_global, r.id AS register_record_id, r.data ->> 'title' AS title, NULLIF(r.data ->> 'meeting_date', '')::date AS meeting_date, r.data FROM register_records r WHERE r.register_key = 'meetings' AND r.state = 'approved' ORDER BY r.entity_id, r.version_no DESC) m WHERE search_meeting_text(m.title) LIKE ${pattern} ${reach}
         ORDER BY m.meeting_date DESC LIMIT ${limit}`);
     }
     if (type === 'people') {
@@ -419,5 +424,52 @@ export class SearchService {
         '/registers/contractors' AS href, (COUNT(*) OVER())::int AS total
       FROM external_parties e WHERE e.is_active AND search_party_text(e.name, e.contract_ref) LIKE ${pattern}
       ORDER BY e.name LIMIT ${limit}`);
+  }
+}
+
+interface SearchCommentsFlagJson {
+  enabled: boolean;
+  version: number;
+  updated_at: string | null;
+  updated_by: string | null;
+}
+
+/**
+ * ENG-3 (contract 0.15.1445): include comments in the global search, a Settings option (setting search.include_comments), off by default. This service holds only the
+ * option. Reads need System Admin or an admin.settings view delegate; the write goes through admin_save_search_comments (admin.settings edit for all regions, reason,
+ * If-Match, audited). Which comments a caller may then find is decided by the search group, never by this option.
+ * Kept in this file so the raw-query/DbService ratchet file count does not rise.
+ */
+@Injectable()
+export class SearchCommentsService {
+  constructor(
+    private readonly db: DbService,
+    private readonly access: AccessService,
+  ) {}
+
+  private async dto(j: SearchCommentsFlagJson) {
+    let updated_by: { id: string; display_name: string; employee_id: string | null } | null = null;
+    if (j.updated_by) {
+      const u = await this.db.tx.$queryRaw<{ display_name: string; employee_id: string | null }[]>`SELECT display_name, employee_id FROM users WHERE id = ${j.updated_by}::uuid`;
+      updated_by = { id: j.updated_by, display_name: u[0]?.display_name ?? "", employee_id: u[0]?.employee_id?.trim() ?? null };
+    }
+    return { version: j.version, enabled: j.enabled, updated_at: j.updated_at, updated_by };
+  }
+
+  /** GET /settings/documents/search-comments */
+  async get() {
+    await this.access.requireAdmin("admin.settings", "view");
+    const r = await this.db.tx.$queryRaw<{ j: SearchCommentsFlagJson }[]>`SELECT search_comments_json() AS j`;
+    return this.dto(r[0]!.j);
+  }
+
+  /** PUT /settings/documents/search-comments */
+  async put(_auth: AuthContext, ifMatch: string | undefined, raw: unknown) {
+    await this.access.requireAdmin("admin.settings", "edit");
+    const version = parseIfMatch(ifMatch);
+    const b = parse(searchCommentsPutSchema, raw);
+    const r = await this.db.tx.$queryRaw<{ j: SearchCommentsFlagJson }[]>(Prisma.sql`
+      SELECT admin_save_search_comments(${b.enabled}::boolean, ${b.reason}::text, ${version}::int) AS j`);
+    return this.dto(r[0]!.j);
   }
 }

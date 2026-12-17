@@ -1,5 +1,5 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import ExcelJS from 'exceljs';
+import * as Xlsx from './workbook';
 import type { Client as PgClient } from 'pg';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -35,7 +35,7 @@ interface Sheet { name: string; headers: string[]; rows: Cell[][] }
 /** A synthetic legacy Master: the Master sheet (three header rows, data from row 5) and the given register sheets (header row 1, data from row 3). */
 async function masterFile(masterRows: Record<string, Cell>[], sheets: Sheet[]): Promise<Buffer> {
   const cols = await q<{ letter: string; group_top: string | null; group_mid: string | null; name: string | null }>(db, 'SELECT letter, group_top, group_mid, name FROM master_columns WHERE is_active ORDER BY ord');
-  const wb = new ExcelJS.Workbook();
+  const wb = new Xlsx.Workbook();
   wb.addWorksheet('Guide').getCell('A1').value = 'Guide';
   const ws = wb.addWorksheet('Master');
   for (const c of cols) {
@@ -46,7 +46,7 @@ async function masterFile(masterRows: Record<string, Cell>[], sheets: Sheet[]): 
   masterRows.forEach((r, i) => {
     for (const [L, v] of Object.entries(r)) {
       const cell = ws.getCell(`${L}${5 + i}`);
-      cell.value = v as ExcelJS.CellValue;
+      cell.value = v as Xlsx.CellValue;
       if (v instanceof Date) cell.numFmt = 'yyyy-mm-dd';
     }
   });
@@ -59,7 +59,7 @@ async function masterFile(masterRows: Record<string, Cell>[], sheets: Sheet[]): 
     s.rows.forEach((r, k) => r.forEach((v, i) => {
       if (v === null) return;
       const cell = sh.getCell(3 + k, i + 1);
-      cell.value = v as ExcelJS.CellValue;
+      cell.value = v as Xlsx.CellValue;
       if (v instanceof Date) cell.numFmt = 'yyyy-mm-dd';
     }));
   }
@@ -68,7 +68,7 @@ async function masterFile(masterRows: Record<string, Cell>[], sheets: Sheet[]): 
 const uploadMaster = (api: Api, buf: Buffer): request.Test => {
   const r = api.raw('post', '/master-import/runs');
   if (api.csrf) r.set('X-CSRF-Token', api.csrf);
-  return r.attach('file', buf, { filename: 'GSDN_Site_Master.xlsx', contentType: 'application/octet-stream' });
+  return r.attach('file', buf, { filename: 'PMIS_Site_Master.xlsx', contentType: 'application/octet-stream' });
 };
 const openWaiver = async (a: Actor) => {
   const r = await a.api.call('put', '/settings/historical-waiver', { open: true, cutoff_date: '2026-06-30', reason: 'Open for the historical load' });
@@ -245,7 +245,7 @@ describe('0123: the register records of the historical load close their tasks', 
       ] as [string, Record<string, string>][]) {
         const b = await q<{ id: string }>(db, `INSERT INTO import_batches (template_version_id, source, file_name, file_sha256, status, uploaded_by, register_key, mode,
             historical_load, historical_cutoff, historical_reason, historical_marked_by, historical_marked_at, historical_direct_approve, closed_at)
-          VALUES ($1, 'master_import', 'GSDN_Site_Master.xlsx', repeat('c', 64), 'approved', $2, $3, 'submit', true, '2026-06-30', $4, $2, now(), true, now()) RETURNING id::text AS id`,
+          VALUES ($1, 'master_import', 'PMIS_Site_Master.xlsx', repeat('c', 64), 'approved', $2, $3, 'submit', true, '2026-06-30', $4, $2, now(), true, now()) RETURNING id::text AS id`,
           [tv, admin.user.id, key, REASON]);
         const r = await q<{ id: string }>(db, `INSERT INTO register_records (entity_id, version_no, register_key, site_id, region_id, state, is_current, data, approved_at, approved_by,
             current_level, levels_required, historical_direct_approved, historical_direct_batch_id, historical_direct_approved_at)
