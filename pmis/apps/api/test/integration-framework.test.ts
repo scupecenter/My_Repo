@@ -192,4 +192,23 @@ describe('integration framework doors (12410, database)', () => {
     const expired = await api.call('post', '/integrations/oauth/callback', { code: 'x', state });
     expect([403, 422]).toContain(expired.status);
   });
+
+  it('adoption: a main connector (scim) stores its secret in the vault and tests/rotates through the framework, no duplicate entry', async () => {
+    const { api } = await adminApi(app, db);
+    const saved = await api.call('put', '/settings/integrations/external/scim', {
+      enabled: true, config: { issuer: 'framework-adoption' }, secret: 'adoption-secret-0123456789', reason,
+    });
+    expect(saved.status).toBe(200);
+    const row = await db.query("SELECT secret_enc FROM ext_integration_settings WHERE kind = 'scim'");
+    expect(row.rows[0].secret_enc).toMatch(/^v2:/);
+    const tested = await api.call('post', '/settings/integrations/connections/scim/test', { reason });
+    expect(tested.status).toBe(200);
+    expect(['ok', 'auth_failed', 'expired', 'unreachable', 'provider_error', 'not_configured']).toContain(tested.body.status);
+    const rotated = await api.call('post', '/settings/integrations/connections/scim/rotate-secret', { reason });
+    expect(rotated.status).toBe(200);
+    const after = await db.query("SELECT secret_enc FROM ext_integration_settings WHERE kind = 'scim'");
+    expect(after.rows[0].secret_enc).toMatch(/^v2:/);
+    expect(after.rows[0].secret_enc).not.toBe(row.rows[0].secret_enc);
+    expect(JSON.stringify(rotated.body)).not.toContain('adoption-secret');
+  });
 });

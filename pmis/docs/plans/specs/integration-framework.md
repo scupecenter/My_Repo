@@ -43,3 +43,21 @@ any later connector), so each program is data + activation only:
   secret never returned, viewer 403, test event, rotation audit, OAuth
   start + wrong/expired state refused). Operational acceptance with a real
   provider account remains the customer's activation step.
+
+## Adoption (no parallel engines)
+
+Existing main connectors run on this framework, not beside it:
+`external-integrations.service.ts` stores every kind secret (scim, esign,
+erp, jira, release, teams) as a vault envelope and decrypts through the
+vault (legacy v1 still readable, so rotation adopts in place). The framework
+test/rotate endpoints accept those kinds directly and operate on the
+connector's own stored secret — the admin enters each secret once, in the
+connector's own card. New connectors (Slack, Zoom, SharePoint/OneDrive,
+calendar, SSO) consume `secret-vault.ts`, `oauth.ts` and
+`connection-test.ts` instead of building their own secret/OAuth/test code;
+their provider-specific code is only the API calls. Merge order with sibling
+batches: framework first, then connectors restack on it (shared files:
+`app.module.ts`, `ExternalIntegrations.tsx`, `external-integrations.service.ts`
+— own-line edits only). The settings card text is complete in English and
+Arabic inside the component (27 keys each, parity checked), so no i18n file
+is touched by this batch.

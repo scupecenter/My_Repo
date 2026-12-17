@@ -125,10 +125,39 @@ export class IntegrationFrameworkService {
     return c;
   }
 
+  /** Existing main connectors (4296/9619 kinds) run on this same framework: one vault, one test, no duplicate secret entry. */
+  private static readonly EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'teams'];
+
+  private async extSetting(key: string): Promise<Json | null> {
+    if (!IntegrationFrameworkService.EXT_KINDS.includes(key)) return null;
+    return this.door(Prisma.sql`SELECT ext_setting_for(${key}::text) AS r`);
+  }
+
+  /** Mirror an ext kind into intfw_connections (same stored envelope) so test/rotation/events share one record. */
+  private async mirrorExt(key: string, ext: Json, reasonText: string): Promise<void> {
+    const cfg = (ext.config as Json) ?? {};
+    const enc = typeof ext.secret_enc === 'string' && ext.secret_enc ? ext.secret_enc : null;
+    const keyId = enc?.startsWith('v2:') ? enc.split(':')[1] : 'legacy';
+    await this.door(Prisma.sql`SELECT intfw_connection_save(
+      ${JSON.stringify({ key, provider: key, display_name: key, enabled: ext.enabled === true, auth_type: 'api_key',
+        config: { ...(typeof cfg.base_url === 'string' ? { base_url: cfg.base_url } : {}), test_path: '/' } })}::jsonb,
+      ${enc}::text, ${enc ? keyId : null}::text, ${false}::boolean, ${reasonText}::text) AS r`);
+  }
+
   /** Rewrap the stored secret + OAuth tokens under the active vault key (rotation without re-entry). */
   async rotate(rawKey: string, raw: unknown): Promise<Json> {
     const key = parse(keySchema, rawKey);
     const b = parse(reasonBody, raw);
+    const ext = await this.extSetting(key);
+    if (ext && typeof ext.secret_enc === 'string' && ext.secret_enc) {
+      // Rotate the connector's own stored secret in place through the vault.
+      const rotated = this.vault().rotate(key, ext.secret_enc);
+      await this.door(Prisma.sql`SELECT ext_setting_save(${key}::text, ${ext.enabled === true}::boolean,
+        ${JSON.stringify(ext.config ?? {})}::jsonb, ${rotated}::text, ${false}::boolean, ${b.reason}::text) AS r`);
+      await this.mirrorExt(key, { ...ext, secret_enc: rotated }, b.reason);
+      return this.door(Prisma.sql`SELECT intfw_secret_rotated(${key}::text, ${rotated}::text, ${null}::text,
+        ${null}::text, ${this.vault().activeKeyId}::text, ${b.reason}::text) AS r`);
+    }
     const c = await this.connectionFor(key);
     const vault = this.vault();
     const rewrap = (enc: unknown): string | null => {
@@ -237,7 +266,22 @@ export class IntegrationFrameworkService {
   async test(rawKey: string, raw: unknown): Promise<Json> {
     const key = parse(keySchema, rawKey);
     const b = parse(reasonBody, raw);
-    const c = await this.connectionFor(key);
+    let c: Json;
+    const ext = await this.extSetting(key);
+    if (ext) {
+      await this.mirrorExt(key, ext, b.reason);
+      c = await this.connectionFor(key);
+      // Teams stores the webhook URL inside the secret envelope; probe it without presenting a credential.
+      const secret = this.decrypt(key, ext.secret_enc);
+      let webhookUrl = '';
+      try { webhookUrl = String((JSON.parse(secret ?? '{}') as Json).webhook_url ?? ''); } catch { webhookUrl = ''; }
+      if (webhookUrl) {
+        const u = new URL(webhookUrl);
+        c = { ...c, auth_type: 'none', config: { base_url: u.origin, test_path: u.pathname } };
+      }
+    } else {
+      c = await this.connectionFor(key);
+    }
     const cfg = (c.config as Json) ?? {};
     const authType = (typeof c.auth_type === 'string' ? c.auth_type : 'api_key') as 'api_key' | 'oauth2' | 'webhook' | 'none';
     const expiresAt = typeof c.oauth_expires_at === 'string' ? new Date(c.oauth_expires_at) : null;
