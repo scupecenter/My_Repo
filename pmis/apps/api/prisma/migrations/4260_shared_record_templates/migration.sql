@@ -35,7 +35,7 @@ CREATE OR REPLACE FUNCTION record_tpl_list(p_register text) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE a uuid := public.sv_actor();
 BEGIN
-  RETURN coalesce((SELECT jsonb_agg(public.record_tpl_json(t) ORDER BY t.is_default DESC, t.shared DESC, lower(t.name)) FROM public.user_record_templates t WHERE t.is_active AND t.register_key = p_register AND (t.user_id = a OR t.shared)), '[]'::jsonb);
+  RETURN coalesce((SELECT jsonb_agg(public.record_tpl_json(t) ORDER BY t.is_default DESC, t.shared DESC, lower(t.name)) FROM public.user_record_templates t WHERE t.is_active AND t.register_key = p_register AND (t.user_id = a OR (t.shared AND (public.wf_actor_regions(public.reg_module(t.register_key), 'view') IS NULL OR cardinality(public.wf_actor_regions(public.reg_module(t.register_key), 'view')) > 0)))), '[]'::jsonb);
 END $$;
 
 CREATE OR REPLACE FUNCTION record_tpl_save(p_register text, p_name text, p_type text, p_data jsonb, p_shared boolean) RETURNS jsonb

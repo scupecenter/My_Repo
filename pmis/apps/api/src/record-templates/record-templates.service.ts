@@ -1,11 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
-import { mapDbError } from '../common/db-errors';
 import { problems } from '../common/problem';
 import { oneParam } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
+import { DoorService } from '../platform/db-door';
+import type { TemplateDef } from '../template-engine/template-engine';
 
 const KEY = z.string().regex(/^[a-z][a-z0-9_-]{0,80}$/);
 const saveSchema = z.object({
@@ -18,7 +19,16 @@ const saveSchema = z.object({
 }).strict();
 const shareSchema = z.object({ shared: z.boolean() }).strict();
 
-export interface RecordTemplateDto { id: string; register_key: string; name: string; record_type: string | null; data: Record<string, unknown>; created_at: string; shared: boolean; is_default: boolean; owner_id: string; owner_name: string | null }
+export interface RecordTemplateDto { id: string; register_key: string; name: string; record_type: string | null; data: Record<string, unknown>; created_at: string; shared: boolean; is_default: boolean; owner_id: string; owner_name: string | null; template_def?: TemplateDef }
+
+/** One template/form engine (10900): a personal record template in the shared model; its values stay plain form fill. */
+const withTemplateDef = (t: RecordTemplateDto): RecordTemplateDto => ({
+  ...t,
+  template_def: {
+    kind: 'record_template', code: t.id, name_en: t.name, name_ar: '', enabled: true,
+    fields: Object.keys(t.data ?? {}).map((key) => ({ key, label_en: key, label_ar: '', type: 'text' as const, required: false, options: [] })),
+  },
+});
 
 /**
  * Record templates (improvement list item 8, migration 0741; sharing and the per-register default FT-19, migration 4260). The database returns the
@@ -26,39 +36,31 @@ export interface RecordTemplateDto { id: string; register_key: string; name: str
  * using one widens nothing. Hidden, never deleted. Sharing is the owner's choice; naming the default of a register is a System Admin only.
  */
 @Injectable()
-export class RecordTemplatesService {
-  constructor(private readonly db: DbService) {}
-
-  private async run<T>(sql: Prisma.Sql): Promise<T> {
-    try {
-      const rows = await this.db.tx.$queryRaw<{ r: T }[]>(sql);
-      return rows[0]?.r as T;
-    } catch (e) {
-      const p = mapDbError(e);
-      if (p) throw p;
-      throw e;
-    }
+export class RecordTemplatesService extends DoorService {
+  constructor(db: DbService) {
+    super(db);
   }
+
 
   async list(q: Record<string, unknown>): Promise<{ items: RecordTemplateDto[] }> {
     const key = parse(KEY, oneParam(q, 'register_key'));
-    return { items: await this.run<RecordTemplateDto[]>(Prisma.sql`SELECT record_tpl_list(${key}::text) AS r`) };
+    return { items: (await this.run<RecordTemplateDto[]>(Prisma.sql`SELECT record_tpl_list(${key}::text) AS r`)).map(withTemplateDef) };
   }
 
-  save(body: unknown): Promise<RecordTemplateDto> {
+  async save(body: unknown): Promise<RecordTemplateDto> {
     const b = parse(saveSchema, body);
-    return this.run(Prisma.sql`SELECT record_tpl_save(${b.register_key}::text, ${b.name}::text, ${b.record_type ?? null}::text, ${JSON.stringify(b.data)}::jsonb, ${b.shared ?? false}::boolean) AS r`);
+    return withTemplateDef(await this.run(Prisma.sql`SELECT record_tpl_save(${b.register_key}::text, ${b.name}::text, ${b.record_type ?? null}::text, ${JSON.stringify(b.data)}::jsonb, ${b.shared ?? false}::boolean) AS r`));
   }
 
-  share(id: string, body: unknown): Promise<RecordTemplateDto> {
+  async share(id: string, body: unknown): Promise<RecordTemplateDto> {
     if (!uuidSchema.safeParse(id).success) throw problems.notFound();
     const b = parse(shareSchema, body);
-    return this.run(Prisma.sql`SELECT record_tpl_share(${id}::uuid, ${b.shared}::boolean) AS r`);
+    return withTemplateDef(await this.run(Prisma.sql`SELECT record_tpl_share(${id}::uuid, ${b.shared}::boolean) AS r`));
   }
 
-  setDefault(id: string): Promise<RecordTemplateDto> {
+  async setDefault(id: string): Promise<RecordTemplateDto> {
     if (!uuidSchema.safeParse(id).success) throw problems.notFound();
-    return this.run(Prisma.sql`SELECT record_tpl_set_default(${id}::uuid) AS r`);
+    return withTemplateDef(await this.run(Prisma.sql`SELECT record_tpl_set_default(${id}::uuid) AS r`));
   }
 
   archive(id: string): Promise<RecordTemplateDto> {

@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
+import type { EvidenceDotData } from '@/lib/evidenceDot';
 
-/** The evidence of a date (owner decision 2026-11-26): `red` a document still has to be uploaded, `yellow` all uploaded but waiting for review or approval, `green` all approved. No dot when nothing is required. */
-export interface EvidenceDotData { state: 'green' | 'yellow' | 'red'; need: number; approved: number; pending: number; missing: number; rejected: number; expired: number }
+export type { EvidenceDotData };
 
 const TONE = { red: 'bg-late', yellow: 'bg-wait', green: 'bg-done' } as const;
 
