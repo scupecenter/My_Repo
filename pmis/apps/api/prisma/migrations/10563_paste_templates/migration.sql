@@ -29,6 +29,11 @@ CREATE TABLE IF NOT EXISTS paste_templates (
 
 CREATE INDEX IF NOT EXISTS paste_templates_user_idx ON paste_templates (user_id, updated_at DESC);
 
+ALTER TABLE paste_templates ENABLE ROW LEVEL SECURITY;
+ALTER TABLE paste_templates FORCE ROW LEVEL SECURITY;
+CREATE POLICY rls_select ON paste_templates FOR SELECT USING (app_is_seeding() OR user_id = app_actor());
+CREATE POLICY rls_seed_write ON paste_templates FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
+
 -- The caller's templates, newest first.
 CREATE OR REPLACE FUNCTION paste_templates_list() RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$

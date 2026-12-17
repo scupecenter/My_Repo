@@ -1,11 +1,15 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useSearchParams } from 'react-router-dom';
 import { ApiError } from '@/api/client';
 import { DraftRegion } from '@/components/DraftRegion';
 import { useDecideIntake, useIntakeQueue, useStageIntake, type IntakeRow } from '@/api/masterImport';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { registerErrorMessage } from '@/lib/registerErrors';
+import { splitPastedColumns } from '@/lib/pasteColumns';
+import { parsePastedNames } from '@/lib/pasteNames';
+import { PasteTemplates } from '@/components/PasteTemplates';
 
 const KINDS = ['site', 'contractor', 'user'] as const;
 const STATUSES = ['pending', 'accepted', 'rejected', 'conflict'] as const;
@@ -18,12 +22,23 @@ const errorLines = (e: unknown): string[] => (e instanceof ApiError && Array.isA
 export function IntakeReview() {
   const { t } = useTranslation();
   const toast = useToast();
-  const [status, setStatus] = useState<(typeof STATUSES)[number]>('pending');
-  const q = useIntakeQueue(status);
+  // DI-8 (10210): the Data quality report links here per kind (?kind=&status=). The params only set the initial
+  // state; the pickers stay free afterwards. Unknown values fall back to the defaults (an unknown kind is never
+  // sent to the queue: the stakeholder and risk kinds only exist once those registers land).
+  const [sp] = useSearchParams();
+  const urlKind = (KINDS as readonly string[]).includes(sp.get('kind') ?? '') ? (sp.get('kind') as (typeof KINDS)[number]) : undefined;
+  const [status, setStatus] = useState<(typeof STATUSES)[number]>(() => {
+    const s = sp.get('status');
+    return (STATUSES as readonly string[]).includes(s ?? '') ? (s as (typeof STATUSES)[number]) : 'pending';
+  });
+  const q = useIntakeQueue(status, urlKind);
   const stage = useStageIntake();
   const decide = useDecideIntake();
-  const [kind, setKind] = useState<(typeof KINDS)[number]>('site');
+  const [kind, setKind] = useState<(typeof KINDS)[number]>(urlKind ?? 'site');
   const [names, setNames] = useState('');
+  const [column, setColumn] = useState(0);
+  const columns = useMemo(() => splitPastedColumns(names, column), [names, column]);
+  const shown = useMemo(() => parsePastedNames(columns.text, kind), [columns, kind]);
   const [reason, setReason] = useState('');
   const [sel, setSel] = useState<Record<string, boolean>>({});
   const [errs, setErrs] = useState<string[]>([]);
@@ -40,7 +55,7 @@ export function IntakeReview() {
     onError,
   });
   const send = () => {
-    const values = names.split('\n').map((x) => x.trim()).filter(Boolean);
+    const values = shown;
     if (!values.length) return;
     stage.mutate({ kind, values }, {
       onSuccess: (r) => { toast(t('tmap.review_staged', { staged: r.staged, known: r.already_known, waiting: r.already_waiting })); setNames(''); setErrs([]); },
@@ -58,10 +73,21 @@ export function IntakeReview() {
           </select>
         </label>
         <label className="text-sm">{t('tmap.review_names')}
-          <textarea className="input mt-1 w-full" rows={3} data-testid="intake-names" value={names} onChange={(e) => setNames(e.target.value)} />
+          <textarea className="input mt-1 w-full" rows={3} data-testid="intake-names" value={names} onChange={(e) => { setNames(e.target.value); setColumn(0); }} />
         </label>
-        <button className="btn btn-primary self-end px-3 py-1 text-sm" data-testid="intake-stage" disabled={stage.isPending || !names.trim()}>{t('tmap.review_stage')}</button>
+        <button type="submit" className="btn btn-primary self-end px-3 py-1 text-sm" data-testid="intake-stage" disabled={stage.isPending || !names.trim()}>{t('tmap.review_stage')}</button>
       </form>
+      {columns.multi && (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <p data-testid="intake-paste-first-column">{t('tmap.paste_first_column', { columns: columns.columns })}</p>
+          <label>{t('tmap.paste_column')}
+            <select className="input ml-2" data-testid="intake-paste-column" value={column} onChange={(e) => setColumn(Number(e.target.value))}>
+              {Array.from({ length: columns.columns }, (_, i) => <option key={i} value={i}>{i + 1}</option>)}
+            </select>
+          </label>
+        </div>
+      )}
+      <PasteTemplates names={shown} kind={kind} onLoad={(ns) => { setNames(ns.join('\n')); setColumn(0); }} />
       <div role="tablist" className="flex flex-wrap items-center gap-1">
         {STATUSES.map((s) => (
           <button key={s} role="tab" aria-selected={status === s} data-testid={`intake-status-${s}`} className={`btn px-2 py-1 text-xs ${status === s ? 'btn-primary' : ''}`}
