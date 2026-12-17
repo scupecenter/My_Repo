@@ -141,7 +141,8 @@ CREATE TABLE email_inbox_log (
 CREATE UNIQUE INDEX email_inbox_log_message_id ON email_inbox_log (message_id) WHERE message_id IS NOT NULL;
 CREATE INDEX email_inbox_log_received ON email_inbox_log (received_at DESC);
 COMMENT ON TABLE email_inbox_log IS 'C5-7: every mail the email inbox received (sender + file + result). Written only by email_inbox_log_write.';
-ALTER TABLE email_inbox_log ENABLE ROW LEVEL SECURITY;  -- no policy: reads and writes go through the definer doors (email_inbox_log_write, email_inbox_log_json, email_inbox_preview_one); closed to every non-owner role
+ALTER TABLE email_inbox_log ENABLE ROW LEVEL SECURITY;
+ALTER TABLE email_inbox_log FORCE ROW LEVEL SECURITY;  -- 9979: forced like every table (no policy: definer doors only)  -- no policy: reads and writes go through the definer doors (email_inbox_log_write, email_inbox_log_json, email_inbox_preview_one); closed to every non-owner role
 
 CREATE OR REPLACE FUNCTION email_inbox_log_guard() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog AS $$
@@ -384,6 +385,9 @@ BEGIN
     REVOKE ALL ON FUNCTION imports_email_inbox_normalize(jsonb, boolean) FROM pmis_app;
     REVOKE ALL ON FUNCTION imports_email_inbox_cfg() FROM pmis_app;
     REVOKE ALL ON TABLE email_inbox_log FROM pmis_app;
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+      EXECUTE 'REVOKE ALL ON TABLE email_inbox_log FROM sham_app';
+    END IF;
   END IF;
 END $$;
 

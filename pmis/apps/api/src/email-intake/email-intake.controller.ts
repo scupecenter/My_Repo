@@ -7,7 +7,7 @@ import { etagHeader } from '../common/etag';
 import { problems } from '../common/problem';
 import type { UploadedFile } from '../templates/upload.interceptor';
 import { UploadInterceptor } from '../templates/upload.interceptor';
-import { EmailIntakeService, EmailInboxSettingsDto } from './email-intake.service';
+import { EmailIntakeService, EmailInboxSettingsDto } from '../intake/intake.service';
 
 const PER_MINUTE = 30;
 

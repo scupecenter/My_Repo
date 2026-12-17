@@ -3,7 +3,7 @@ import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
-import { AttachmentIntakeSettingsService } from './attachment-intake-settings.service';
+import { AttachmentIntakeSettingsService } from '../settings/imports-settings.service';
 
 /** The attachment intake setting (file protection item 10): one policy per external attachment source. */
 @Controller()
