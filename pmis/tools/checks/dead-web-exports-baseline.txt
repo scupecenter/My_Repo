@@ -118,7 +118,6 @@ apps/web/src/components/DocSlots.tsx:GenerateContext
 apps/web/src/components/DocumentReview.tsx:ReviewableFile
 apps/web/src/components/EntityPicker.tsx:EntityHit
 apps/web/src/components/HubWidget.tsx:HubIds
-apps/web/src/components/InfoBanner.tsx:BannerTone
 apps/web/src/components/InlineCell.tsx:InlineCellProps
 apps/web/src/components/PageHeader.tsx:MoreItem
 apps/web/src/components/RecordTools.tsx:DocumentsTarget
@@ -155,10 +154,8 @@ apps/web/src/lib/columnFormula.ts:ExprNode
 apps/web/src/lib/columnFormula.ts:ParseResult
 apps/web/src/lib/commentRich.ts:LinkPart
 apps/web/src/lib/commentRich.ts:SlashCommand
-apps/web/src/lib/companyScoreGroups.ts:Scored
 apps/web/src/lib/condFormat.ts:RagResolver
 apps/web/src/lib/configDiff.ts:DiffLine
-apps/web/src/lib/confirmPrefs.ts:COUNTDOWN_MAX
 apps/web/src/lib/contractorWatch.ts:WatchRow
 apps/web/src/lib/contractorWatch.ts:WatchSettings
 apps/web/src/lib/cpm.ts:CpmCycle
@@ -190,7 +187,6 @@ apps/web/src/lib/mobile.ts:LocationResult
 apps/web/src/lib/mobile.ts:MobilePlatform
 apps/web/src/lib/mobile.ts:PhotoResult
 apps/web/src/lib/mobile.ts:PushResult
-apps/web/src/lib/mobile.ts:deviceId
 apps/web/src/lib/monthGrid.ts:MonthCell
 apps/web/src/lib/notifyBundle.ts:BundleSettings
 apps/web/src/lib/openRecordPref.ts:OpenRecordMode

@@ -33,7 +33,7 @@ workspace "Telecom PMO over PMIS" "Enterprise Project Management (EPM) platform 
                 engines = component "Engines" "engines (10) + engines-hub (4) + excel (3: one internal Excel engine/gateway/surfaces) + imports (7) + template-engine; intended: 1 unified engine per concern" "NestJS"
                 settings = component "Settings Engine" "settings (81 files) + scattered settings controllers in pmo-foundation/connect-mobile/messages/dashboard" "NestJS"
                 notifications = component "Central Notifications" "notifications (15): notification-center.service is the 1 writer; channel-registry; escalation; dedupe" "NestJS"
-                reports = component "Report Center" "reports (24) + pmo-reports (24) + bi (12) + dashboard (81) + exports (12) + insights" "NestJS"
+                reports = component "Report Center" "reports (24) + pmo-reports (6) + bi (12) + dashboard (81) + exports (12) + insights" "NestJS"
                 aiAsk = component "AI / Ask" "ai (29) + ask (9) + connect-ask (3) + ai-design48 (41) + ai-governance52 + ai-qal22" "NestJS"
                 documents = component "Documents & Media" "documents (27), library, media, file-limits" "NestJS"
                 integrations = component "Integrations" "integrations (15): ERP, GitHub, inbound/outbound, channels" "NestJS"
