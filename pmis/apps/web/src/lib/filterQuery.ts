@@ -197,7 +197,7 @@ const val = (v: FilterValue | undefined): string => {
   return String(v);
 };
 const SYM: Partial<Record<FilterOperator, string>> = { is: '=', eq: '=', is_not: '!=', ne: '!=', lt: '<', lte: '<=', gt: '>', gte: '>=', contains: 'contains', not_contains: 'not contains', before: 'before', after: 'after', empty: 'empty', not_empty: 'not empty' };
-export function formatCondition(c: FilterCondition): string {
+function formatCondition(c: FilterCondition): string {
   const f = q(c.field), o = c.operator;
   if (o === 'empty' || o === 'not_empty') return `${f} ${SYM[o]}`;
   if (o === 'in' || o === 'not_in') return `${f} ${o === 'in' ? 'in' : 'not in'} (${(Array.isArray(c.value) ? c.value : []).map((x) => val(x as FilterValue)).join(', ')})`;
