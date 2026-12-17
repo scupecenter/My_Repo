@@ -77,20 +77,6 @@ jobs:
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.api == 'true') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
-    services:
-      postgres:
-        image: pgvector/pgvector:pg16 # PostgreSQL 16 + pgvector (migration 9735 semantic index)
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: ${{ env.CI_PG_SUPERUSER_PASSWORD }}
-          POSTGRES_DB: postgres
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4, pinned by commit (S-5)
         with:
@@ -101,6 +87,38 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
           cache-dependency-path: pmis/apps/api/package-lock.json
+
+      # PostgreSQL 16 + pgvector (migration 9735 semantic index), started here
+      # instead of as a service container so the anonymous Docker Hub pull is
+      # retried with backoff: on 2026-12-16 the service-container pull was
+      # answered toomanyrequests and the job failed before any test ran.
+      # Same image, port, credentials and readiness check as the service had.
+      - name: Start PostgreSQL (pgvector) for the API tests
+        run: |
+          image='pgvector/pgvector:pg16'
+          for attempt in 1 2 3 4 5 6; do
+            if docker pull "$image"; then break; fi
+            if [ "$attempt" = 6 ]; then
+              echo "docker pull failed after 6 attempts: $image" >&2
+              exit 1
+            fi
+            sleep $((attempt * 60))
+          done
+          docker run --detach --name ci-postgres \
+            --env POSTGRES_USER=postgres \
+            --env POSTGRES_PASSWORD="$CI_PG_SUPERUSER_PASSWORD" \
+            --env POSTGRES_DB=postgres \
+            --publish 5432:5432 \
+            "$image"
+          for attempt in $(seq 1 60); do
+            if docker exec ci-postgres pg_isready -h 127.0.0.1 -U postgres; then break; fi
+            if [ "$attempt" = 60 ]; then
+              echo "postgres did not become ready" >&2
+              docker logs ci-postgres >&2
+              exit 1
+            fi
+            sleep 2
+          done
 
       - name: Create the sham_app role (CI test password) and the pmis_app NOLOGIN role
         env:

@@ -1,4 +1,4 @@
-workspace "Telecom PMO over PMIS" "C4 model extracted statically from main 275133388a55c54944156fc66691a3a390e511a3 merged into the quality-tools carrier (2026-12-16); approved for continuous checking. Known problems C4-20261215-01..22 are tracked in the Master; this model describes the actual structure, not the target. Inventory re-measured 2026-12-16 on main 4f2216509dd7: 8063 files; all container/component counts below unchanged. Merged with main fb6947cf8a97 (#4047 automation six-channel proof): 8040 files; all container/component counts below unchanged. Unioned 2026-12-16 with main d607851e9413 (#3811 merged): 8148 files; container/component counts below are the union of #4015 and main. Restacked 2026-12-16 on main 18e9171eeb2c (#805 saved-view pills, #3777 visit checklists and KCP/Smart QC merged): 8176 files; ai48 settings rollback guard renumbered 12233 -> 12236 (12233 keeper is site_sign_logistics in #2506, 12234 on main, 12235 in #4026); container/component counts below are the union. Unioned 2026-12-16 with main 288dd13a279d (#3122 HSE indicators 4190 and keep/plan carriers): inventory is 8187 files, 946 migrations and 945 numbered db/sql mirrors; container/component counts below are the union counts." {
+workspace "Telecom PMO over PMIS" "C4 model extracted statically from main 275133388a55c54944156fc66691a3a390e511a3 merged into the quality-tools carrier (2026-12-16); approved for continuous checking. Known problems C4-20261215-01..22 are tracked in the Master; this model describes the actual structure, not the target. Inventory re-measured 2026-12-16 on main 4f2216509dd7: 8063 files; all container/component counts below unchanged. Merged with main fb6947cf8a97 (#4047 automation six-channel proof): 8040 files; all container/component counts below unchanged. Unioned 2026-12-16 with main d607851e9413 (#3811 merged): 8148 files; container/component counts below are the union of #4015 and main. Restacked 2026-12-16 on main 18e9171eeb2c (#805 saved-view pills, #3777 visit checklists and KCP/Smart QC merged): 8176 files; ai48 settings rollback guard renumbered 12233 -> 12236 (12233 keeper is site_sign_logistics in #2506, 12234 on main, 12235 in #4026); container/component counts below are the union. Unioned 2026-12-16 with main 288dd13a279d (#3122 HSE indicators 4190 and keep/plan carriers): inventory is 8187 files, 946 migrations and 945 numbered db/sql mirrors; container/component counts below are the union counts. Main recording merged in: Inventory re-measured 2026-12-16 on the saved-view pills carrier: 8022 files; merged with main fb6947cf8a97 (#4047 automation six-channel proof): 8040 files; unioned 2026-12-16 with main d607851e9413 (#3811 AI semantic index and visual inspection): 8072 files; restacked 2026-12-16 on main 4b10d240e740 (#805 saved-view pills merged) with the Google Maps settings option and GIS layer: 8099 files; container/component counts below are the union. Restacked 2026-12-16 on main 18e9171eeb2c (#3777 visit checklists + KCP/Smart QC merged, migrations 1507/1510) with the Google Maps settings option and GIS layer: 8121 files; container/component counts below are the union counts. Re-measured 2026-12-16 from the C4 drift check on the merge with main 6d5a2ec9560b (#3674), which measured 8128 files against the recorded 8121, and unioned with main 97edd02e6a93 (#3515), which adds one docs file: 8129 files; container/component counts below are the union counts. Unioned 2026-12-17 with main 4d2c38ca8b61 (#3900 Google Maps settings and GIS network layer merged): inventory is 8225 files, 948 migrations and 948 numbered db/sql mirrors; container/component counts below are the union counts." {
 
     model {
         admin = person "System Administrator" "Configures settings, permissions, PMO type; activates features"
@@ -16,9 +16,9 @@ workspace "Telecom PMO over PMIS" "C4 model extracted statically from main 27513
         weather = softwareSystem "Weather Service" "apps/api/src/weather" "External"
 
         product = softwareSystem "Telecom PMO over PMIS" "One product: PMO governance over PMIS project/site execution; settings-driven; no mandatory programme layer" {
-            web = container "Web App" "864 page files, 194 API client files, EN/AR RTL; Capacitor shell for Android/iOS" "React, TypeScript, Vite, Capacitor" {
+            web = container "Web App" "864 page files, 196 API client files, EN/AR RTL; Capacitor shell for Android/iOS" "React, TypeScript, Vite, Capacitor" {
                 webPages = component "Pages" "src/pages (864 files)" "React"
-                webApi = component "API Clients" "src/api (194 files) + generated schema.d.ts from OpenAPI" "TypeScript"
+                webApi = component "API Clients" "src/api (196 files) + generated schema.d.ts from OpenAPI" "TypeScript"
                 webMocks = component "Mocks" "src/mocks (85 files) - dev/test only, must not ship as behaviour" "MSW"
             }
             connectMobile = container "Connect Mobile Library" "28 files: offline, sync, push, attendance, marketplace, ai-mobile; no PMO" "TypeScript" {
@@ -26,10 +26,10 @@ workspace "Telecom PMO over PMIS" "C4 model extracted statically from main 27513
                 cmPush = component "Push" "src/push.ts" "TypeScript"
                 cmMarket = component "Marketplace Client" "src/marketplace.ts - app file from own App Marketplace" "TypeScript"
             }
-            api = container "API" "260 controllers, 318 services, 123 module folders, 1 app.module.ts (496 imports)" "NestJS, TypeScript" {
+            api = container "API" "262 controllers, 320 services, 125 module folders, 1 app.module.ts (495 imports)" "NestJS, TypeScript" {
                 identity = component "Identity & Access" "auth, users, roles, permissions, matrix, security, delegations (auth 27, security 22 files)" "NestJS"
                 pmo = component "PMO Layer" "pmo, pmo-foundation, pmo-baseline, pmo-allocation, pmo-benefits, pmo-demand, pmo-wbs, pmo-wbs21, pmo14, pmo-reports, pmo-exports, pmo-features, pmo-governance, pmo-integration, pmo-path, pmo-risk, pmo-predictive, rollout-plan, sales-readiness, portfolios, portfolio-insight, board-pack" "NestJS"
-                pmisExec = component "PMIS Execution" "sites, site-master, workflow (17), registers (32), contractors, warehouse, qc, sla, schedules, templates, master-import (15)" "NestJS"
+                pmisExec = component "PMIS Execution" "sites, site-master, workflow (17), registers (32), contractors, warehouse, gis, maps, qc, sla, schedules, templates, master-import (15)" "NestJS"
                 engines = component "Engines" "engines (10) + engines-hub (4) + template-engine; intended: 1 unified engine per concern" "NestJS"
                 settings = component "Settings Engine" "settings (76 files) + scattered settings controllers in pmo-foundation/connect-mobile/messages/dashboard" "NestJS"
                 notifications = component "Central Notifications" "notifications (15): notification-center.service is the 1 writer; channel-registry; escalation; dedupe" "NestJS"
@@ -42,9 +42,9 @@ workspace "Telecom PMO over PMIS" "C4 model extracted statically from main 27513
                 connectApi = component "Connect Mobile API" "connect-mobile (6), push, connect-advanced, connect-ask" "NestJS"
             }
             worker = container "Worker" "Same API binary, PROCESS_ROLE=worker, no HTTP port (src/main.ts)" "NestJS"
-            db = container "Database" "PostgreSQL 16, RLS, definer functions, audit; 231 Prisma models, 35 enums; 946 migrations + 945 numbered db/sql mirrors" "PostgreSQL 16" "Database"
+            db = container "Database" "PostgreSQL 16, RLS, definer functions, audit; 236 Prisma models, 35 enums; 948 migrations + 947 numbered db/sql mirrors" "PostgreSQL 16" "Database"
             objectStore = container "Object Storage" "Documents/photos; MinIO template in infra, @aws-sdk/client-s3 in api deps" "S3 / MinIO" "Database"
-            contract = container "OpenAPI Contract" "pmis/contracts/openapi.yaml: 1883 paths, 2368 operations, 5.06 MB" "OpenAPI 3.1"
+            contract = container "OpenAPI Contract" "pmis/contracts/openapi.yaml: 1899 paths, 2386 operations, 5.08 MB" "OpenAPI 3.1"
             contractsPkg = container "Shared Contracts Package" "pmis/packages/contracts: 15 files, src/index.ts 11 KB" "TypeScript"
         }
 
