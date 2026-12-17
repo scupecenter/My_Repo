@@ -23,13 +23,20 @@ export function SteeringCommittee() {
   const toast = useToast();
   const q = useSteeringCommittee();
   const ops = useSteeringOps();
-  const [selId, setSelId] = useState<string | null>(null);
+  const [selId, setSelId] = useState<string | null>(
+    () => new URLSearchParams(window.location.search).get('submission'));
   const [reason, setReason] = useState('');
   const [rationale, setRationale] = useState('');
   const [minutes, setMinutes] = useState('');
   const [condition, setCondition] = useState('');
   const [conditionOwner, setConditionOwner] = useState('');
   const [coi, setCoi] = useState(false);
+  const [meetingStarts, setMeetingStarts] = useState('');
+  const [meetingProvider, setMeetingProvider] = useState('none');
+  const [meetingJoinUrl, setMeetingJoinUrl] = useState('');
+  const [meetingLocation, setMeetingLocation] = useState('');
+  const [alertChannels, setAlertChannels] = useState<string[] | null>(null);
+  const [alertEvents, setAlertEvents] = useState<string[] | null>(null);
   const d = q.data;
   const sel: SteeringSubmission | undefined = useMemo(
     () => d?.submissions.find((s) => s.id === selId) ?? d?.submissions[0], [d, selId]);
@@ -153,6 +160,125 @@ export function SteeringCommittee() {
             <ul className="text-sm">{sel.votes.map((v) => (
               <li key={v.seat_user_id}>{v.choice} · {v.via}{v.coi_declared ? ` · ${L('conflict declared', 'أفصح عن التعارض')}` : ''}{v.note ? ` · ${v.note}` : ''}</li>))}
             </ul>
+          </div>
+
+          <div className="space-y-2 border-t border-line pt-2" data-testid="steering-connect-bridge">
+            <h3 className="font-semibold">{L('Connect bridge — optional formal meeting', 'جسر Connect — اجتماع رسمي اختياري')}</h3>
+            <p className="text-xs text-mute">
+              {L('Voting and deciding never require a meeting. Minutes are evidence only, never approval. The decision event exits to the external framework channels as alert and link only; activate a destination/channel in outbound settings and it flows automatically, once per destination.',
+                 'التصويت والقرار لا يتطلبان اجتماعًا أبدًا. المحضر دليل فقط، لا اعتماد. حدث القرار يخرج لقنوات الإطار الخارجية تنبيهًا ورابطًا فقط؛ فعّل وجهة/قناة في إعدادات الصادر فيسري تلقائيًا مرة واحدة لكل وجهة.')}
+            </p>
+            {sel.connect_bridge?.meeting ? (
+              <p className="text-sm" data-testid="steering-connect-meeting">
+                <a className="underline" href={sel.connect_bridge.meeting.link}>
+                  {sel.connect_bridge.meeting.title}</a>
+                {' · '}{sel.connect_bridge.meeting.starts_at.slice(0, 16)}
+                {' · '}{sel.connect_bridge.meeting.provider}
+                {' · '}{sel.connect_bridge.meeting.status}
+                {' · '}{L('round', 'جولة')} {sel.connect_bridge.meeting.round}
+                {' · '}{L('participants', 'مشاركون')} {sel.connect_bridge.meeting.participants}
+                {sel.connect_bridge.meeting.join_url && (
+                  <> {' · '}<a className="underline" href={sel.connect_bridge.meeting.join_url}>{L('Join', 'انضمام')}</a></>)}
+                <span className="block text-xs text-mute">
+                  {sel.connect_bridge.meeting.pack_still_current
+                    ? L('Linked on the current evidence pack.', 'مرتبط بحزمة الأدلة الحالية.')
+                    : L('Evidence pack changed since the meeting was linked.', 'تغيرت حزمة الأدلة منذ ربط الاجتماع.')}
+                  {sel.connect_bridge.meeting.minutes_sha256
+                    ? ` ${L('Minutes evidence fingerprint', 'بصمة محضر الدليل')}: ${sel.connect_bridge.meeting.minutes_sha256.slice(0, 16)}…`
+                    : ` ${L('No minutes captured yet (evidence only when written).', 'لا محضر ملتقط بعد (دليل فقط عند كتابته).')}`}
+                </span>
+              </p>
+            ) : (
+              <p className="text-sm" data-testid="steering-connect-no-meeting">
+                {L('No formal meeting linked to this quorum round — voting proceeds without one.',
+                   'لا اجتماع رسمي مرتبط بجولة النصاب هذه — التصويت يسري بدونه.')}
+              </p>
+            )}
+            {sel.stage === 'committee' && (
+              <div className="flex flex-wrap items-end gap-2" data-testid="steering-connect-schedule">
+                <label className="text-sm">{L('Meeting start', 'بدء الاجتماع')}
+                  <input type="datetime-local" className="input mt-1" value={meetingStarts}
+                    onChange={(e) => setMeetingStarts(e.target.value)} data-testid="steering-meeting-starts" />
+                </label>
+                <label className="text-sm">{L('Provider', 'المزود')}
+                  <select className="input mt-1" value={meetingProvider}
+                    onChange={(e) => setMeetingProvider(e.target.value)} data-testid="steering-meeting-provider">
+                    {['none', 'zoom', 'google_meet', 'teams', 'other'].map((v) => <option key={v} value={v}>{v}</option>)}
+                  </select>
+                </label>
+                <input className="input" placeholder={L('Join link (https)', 'رابط الانضمام (https)')} value={meetingJoinUrl}
+                  onChange={(e) => setMeetingJoinUrl(e.target.value)} data-testid="steering-meeting-join-url" />
+                <input className="input" placeholder={L('Location', 'المكان')} value={meetingLocation}
+                  onChange={(e) => setMeetingLocation(e.target.value)} data-testid="steering-meeting-location" />
+                <button type="button" className="btn" data-testid="steering-meeting-schedule"
+                  onClick={() => needReason() && meetingStarts && void run(ops.scheduleMeeting.mutateAsync({
+                    id: sel.id, body: { reason, starts_at: new Date(meetingStarts).toISOString(),
+                      provider: meetingProvider, join_url: meetingJoinUrl.trim() || null,
+                      location: meetingLocation.trim() || null,
+                      replace: Boolean(sel.connect_bridge?.meeting) },
+                  }), L('Formal Connect meeting linked to this quorum round.', 'رُبط اجتماع Connect الرسمي بجولة النصاب هذه.'))}>
+                  {sel.connect_bridge?.meeting
+                    ? L('Replace formal meeting', 'استبدال الاجتماع الرسمي')
+                    : L('Schedule formal meeting', 'جدولة اجتماع رسمي')}
+                </button>
+                {sel.connect_bridge?.meeting && (
+                  <button type="button" className="btn" data-testid="steering-minutes-capture"
+                    onClick={() => needReason() && void run(ops.captureMinutes.mutateAsync(
+                      { id: sel.id, body: { reason } }),
+                      L('Minutes captured as evidence only.', 'التُقط المحضر دليلًا فقط.'))}>
+                    {L('Capture minutes as evidence', 'التقاط المحضر كدليل')}
+                  </button>)}
+              </div>)}
+            {committee && (() => {
+              const bridgeCfg = ((cfg.connect_bridge ?? {}) as Record<string, unknown>);
+              const channels = alertChannels ?? (Array.isArray(bridgeCfg.alert_channels)
+                ? bridgeCfg.alert_channels as string[]
+                : ['webhook', 'email', 'chat', 'whatsapp', 'sms', 'telegram', 'custom']);
+              const events = alertEvents ?? (Array.isArray(bridgeCfg.alert_events)
+                ? bridgeCfg.alert_events as string[]
+                : ['steering_decision', 'steering_decision_suspended']);
+              const toggle = (list: string[], set: (v: string[]) => void, v: string) =>
+                set(list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
+              return (
+                <div className="space-y-1" data-testid="steering-bridge-settings">
+                  <p className="text-xs font-semibold">
+                    {L('Admin: decision alert channels and events (activation in outbound settings)',
+                       'المشرف: قنوات وأحداث تنبيه القرار (التفعيل في إعدادات الصادر)')}
+                  </p>
+                  <div className="flex flex-wrap gap-2 text-xs">
+                    {['webhook', 'email', 'chat', 'whatsapp', 'sms', 'telegram', 'custom'].map((c) => (
+                      <label key={c} className="flex items-center gap-1">
+                        <input type="checkbox" checked={channels.includes(c)}
+                          onChange={() => toggle(channels, setAlertChannels, c)}
+                          data-testid={`steering-alert-channel-${c}`} />{c}
+                      </label>))}
+                  </div>
+                  <div className="flex flex-wrap gap-2 text-xs">
+                    {['steering_decision', 'steering_decision_suspended'].map((e) => (
+                      <label key={e} className="flex items-center gap-1">
+                        <input type="checkbox" checked={events.includes(e)}
+                          onChange={() => toggle(events, setAlertEvents, e)}
+                          data-testid={`steering-alert-event-${e}`} />{e}
+                      </label>))}
+                    <button type="button" className="btn" data-testid="steering-bridge-settings-save"
+                      onClick={() => needReason() && void run(ops.saveSettings.mutateAsync({
+                        committee_id: committee.id, reason,
+                        config: { connect_bridge: { alert_channels: channels, alert_events: events } },
+                      }), L('Bridge alert settings saved.', 'حُفظت إعدادات تنبيه الجسر.'))}>
+                      {L('Save alert settings', 'حفظ إعدادات التنبيه')}
+                    </button>
+                  </div>
+                </div>);
+            })()}
+            {(sel.connect_bridge?.decision_alerts ?? []).length > 0 && (
+              <ul className="text-xs text-mute" data-testid="steering-decision-alerts">
+                {sel.connect_bridge.decision_alerts.map((al) => (
+                  <li key={`${al.decision_id}-${al.event_kind}`}>
+                    {L('Decision alert', 'تنبيه القرار')}: {al.outcome} · {al.status}
+                    {' · '}{L('framework deliveries', 'تسليمات الإطار')} {al.deliveries}
+                    {al.last_error ? ` · ${al.last_error}` : ''}
+                  </li>))}
+              </ul>)}
           </div>
 
           <label className="block text-sm">{L('Reason (required for every act)', 'السبب (إلزامي لكل إجراء)')}

@@ -20,5 +20,7 @@ export class SteeringCommitteeController {
   @Post("submissions/:id/acknowledge") @HttpCode(200) ack(@Auth() a: AuthContext, @Param("id") id: string, @Body() b: unknown) { return this.svc.acknowledge(a, id, b); }
   @Post("submissions/:id/escalate") @HttpCode(201) escalate(@Auth() a: AuthContext, @Param("id") id: string, @Body() b: unknown) { return this.svc.escalate(a, id, b); }
   @Post("submissions/:id/respond") @HttpCode(201) respond(@Auth() a: AuthContext, @Param("id") id: string, @Body() b: unknown) { return this.svc.respond(a, id, b); }
+  @Post("submissions/:id/connect-meeting") @HttpCode(201) scheduleMeeting(@Auth() a: AuthContext, @Param("id") id: string, @Body() b: unknown) { return this.svc.scheduleMeeting(a, id, b); }
+  @Post("submissions/:id/connect-meeting/minutes-capture") @HttpCode(200) captureMinutes(@Auth() a: AuthContext, @Param("id") id: string, @Body() b: unknown) { return this.svc.captureMinutes(a, id, b); }
   @Post("tick") @HttpCode(200) tick(@Auth() a: AuthContext) { return this.svc.tick(a); }
 }

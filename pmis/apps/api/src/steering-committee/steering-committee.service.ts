@@ -56,6 +56,32 @@ const configShape = z.object({
     auto_close_decision: z.boolean().optional(), auto_escalate_exception: z.boolean().optional(),
   }).strict().optional(),
   notify_members: z.boolean().optional(), show_on_mobile: z.boolean().optional(),
+  // Connect bridge: complete settings, activation only. meeting_required and
+  // alert_payload are locked by the contract (vote without meeting; the
+  // external alert is alert + link only), so any other value is refused.
+  connect_bridge: z.object({
+    enabled: z.boolean().optional(), allow_formal_meeting: z.boolean().optional(),
+    meeting_required: z.literal(false).optional(),
+    default_provider: z.enum(["none", "zoom", "google_meet", "teams", "other"]).optional(),
+    meeting_duration_minutes: z.number().int().min(5).max(1440).optional(),
+    invite_presenter: z.boolean().optional(), invite_sponsor: z.boolean().optional(),
+    invite_observers: z.boolean().optional(), invite_alternates_delegates: z.boolean().optional(),
+    minutes_as_evidence: z.boolean().optional(),
+    decision_alert_enabled: z.boolean().optional(), external_alert_enabled: z.boolean().optional(),
+    alert_payload: z.literal("alert_link_only").optional(),
+    alert_retry_days: z.number().int().min(0).max(90).optional(),
+    alert_channels: z.array(z.enum(["webhook", "email", "chat", "whatsapp", "sms", "telegram", "custom"])).max(7).optional(),
+    alert_events: z.array(z.enum(["steering_decision", "steering_decision_suspended"])).max(2).optional(),
+  }).strict().optional(),
+}).strict();
+const meetingBody = z.object({
+  reason, starts_at: z.string().datetime(),
+  ends_at: z.string().datetime().nullable().optional(),
+  provider: z.enum(["none", "zoom", "google_meet", "teams", "other"]).optional(),
+  join_url: z.string().trim().max(500).regex(/^https:\/\//).nullable().optional(),
+  location: z.string().trim().max(200).nullable().optional(),
+  replace: z.boolean().default(false),
+  idempotency_key: z.string().trim().min(8).max(200).optional(),
 }).strict();
 const settingsBody = z.object({
   reason, committee_id: uuid,
@@ -217,6 +243,18 @@ export class SteeringCommitteeService {
     const pid = parse(uuid, id);
     const { reason: r, ...body } = parse(respondBody, raw);
     return this.door(Prisma.sql`SELECT steering_respond(${pid}::uuid, ${JSON.stringify(body)}::jsonb, ${r}) AS j`);
+  }
+  async scheduleMeeting(auth: AuthContext, id: string, raw: unknown) {
+    await this.access.requireAnyModuleView(auth, ["dashboard", "reports"]);
+    const pid = parse(uuid, id);
+    const { reason: r, ...body } = parse(meetingBody, raw);
+    return this.door(Prisma.sql`SELECT steering_meeting_schedule(${pid}::uuid, ${JSON.stringify(body)}::jsonb, ${r}) AS j`);
+  }
+  async captureMinutes(auth: AuthContext, id: string, raw: unknown) {
+    await this.access.requireAnyModuleView(auth, ["dashboard", "reports"]);
+    const pid = parse(uuid, id);
+    const { reason: r } = parse(z.object({ reason }).strict(), raw);
+    return this.door(Prisma.sql`SELECT steering_meeting_minutes_capture(${pid}::uuid, ${r}) AS j`);
   }
   async tick(auth: AuthContext) {
     await this.access.requireAnyModuleView(auth, ["dashboard", "reports"]);

@@ -33,6 +33,23 @@ export interface SteeringDecision {
   minutes_signed_at: string | null; status: string; created_at: string;
   pack_still_valid: boolean; actions: SteeringAction[];
 }
+export interface SteeringConnectBridge {
+  vote_without_meeting: boolean; meeting_required: boolean;
+  minutes_is_evidence_only: boolean; alert_payload: string;
+  meeting: {
+    link_id: string; meeting_id: string; round: number; link_status: string;
+    pack_sha256_at_link: string; pack_still_current: boolean;
+    title: string; starts_at: string; ends_at: string; provider: string;
+    location: string | null; status: string; join_url: string | null;
+    participants: number; minutes_sha256: string | null;
+    minutes_captured_at: string | null; link: string;
+  } | null;
+  decision_alerts: Array<{
+    decision_id: string; event_kind: string; dedupe_key: string; outcome: string; status: string;
+    attempts: number; last_error: string | null; link: string;
+    emitted_at: string | null; deliveries: number;
+  }>;
+}
 export interface SteeringSubmission {
   id: string; committee_id: string; project_code: string | null; party_key: string | null;
   kind: string; title: string; summary: string; presenter_id: string;
@@ -54,6 +71,7 @@ export interface SteeringSubmission {
   evidence: SteeringEvidence[];
   reviews: Array<{ level: string; reviewer_id: string; outcome: string; note: string; created_at: string }>;
   votes: SteeringVote[]; decisions: SteeringDecision[];
+  connect_bridge: SteeringConnectBridge;
   events: Array<{ event: string; actor_id: string | null; detail: Record<string, unknown>; created_at: string }>;
 }
 export interface SteeringScreen {
@@ -91,6 +109,10 @@ export function useSteeringOps() {
       mutationFn: ({ id, body }) => api.post(`/steering-committee/submissions/${id}/escalate`, { body }), ...opts }),
     respond: useMutation<SteeringScreen, ApiError, { id: string; body: Record<string, unknown> }>({
       mutationFn: ({ id, body }) => api.post(`/steering-committee/submissions/${id}/respond`, { body }), ...opts }),
+    scheduleMeeting: useMutation<SteeringScreen, ApiError, { id: string; body: Record<string, unknown> }>({
+      mutationFn: ({ id, body }) => api.post(`/steering-committee/submissions/${id}/connect-meeting`, { body }), ...opts }),
+    captureMinutes: useMutation<SteeringScreen, ApiError, { id: string; body: Record<string, unknown> }>({
+      mutationFn: ({ id, body }) => api.post(`/steering-committee/submissions/${id}/connect-meeting/minutes-capture`, { body }), ...opts }),
     tick: useMutation<Record<string, number>, ApiError, void>({
       mutationFn: () => api.post('/steering-committee/tick', { body: {} }), ...opts }),
   };

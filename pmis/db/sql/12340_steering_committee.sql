@@ -16,6 +16,11 @@
 -- decision kind over the global steering.committee defaults (best-practice
 -- defaults: quorum 50% min 2 incl. chair, PMO review on, COI declaration on,
 -- delegation and alternate on, signed decision and minutes on).
+-- Connect bridge (batch E, end of file): optional formal Connect meeting per
+-- quorum round, minutes as evidence only, vote without meeting, and the
+-- decision event exits alert + link to the external framework channels
+-- exactly once per destination, with no duplicate decision/task and no
+-- widening of who can read the file.
 -- RLS mirrors 10602: on and forced; pmis_app has no direct table right, the
 -- doors below are the only way in. Additive, SAFE TO REPEAT.
 
@@ -227,7 +232,7 @@ CREATE TRIGGER steering_events_no_update BEFORE UPDATE OR DELETE ON steering_eve
 
 INSERT INTO public.settings (key, value, description, updated_at)
 VALUES ('steering.committee',
-  '{"enabled":true,"quorum_pct":50,"quorum_min":2,"require_chair_for_quorum":true,"sponsor_votes":false,"secretary_votes":false,"require_pmo_review":true,"require_sponsor_review":false,"require_coi_declaration":true,"allow_delegation":true,"allow_alternate":true,"decision_due_days":14,"condition_due_days":30,"reminder_days_before":3,"escalate_after_days":3,"membership_warn_days":30,"sign_decision":true,"sign_minutes":true,"notify_members":true,"show_on_mobile":true,"meeting_mode":"async","assurance_level":1,"automation":{"auto_triage":true,"auto_notify":true,"auto_close_round":true,"auto_escalate":true,"auto_generate_tasks":true,"auto_follow_up":true,"auto_close_decision":true,"auto_escalate_exception":true},"version":0}'::jsonb,
+  '{"enabled":true,"quorum_pct":50,"quorum_min":2,"require_chair_for_quorum":true,"sponsor_votes":false,"secretary_votes":false,"require_pmo_review":true,"require_sponsor_review":false,"require_coi_declaration":true,"allow_delegation":true,"allow_alternate":true,"decision_due_days":14,"condition_due_days":30,"reminder_days_before":3,"escalate_after_days":3,"membership_warn_days":30,"sign_decision":true,"sign_minutes":true,"notify_members":true,"show_on_mobile":true,"meeting_mode":"async","assurance_level":1,"automation":{"auto_triage":true,"auto_notify":true,"auto_close_round":true,"auto_escalate":true,"auto_generate_tasks":true,"auto_follow_up":true,"auto_close_decision":true,"auto_escalate_exception":true},"connect_bridge":{"enabled":true,"allow_formal_meeting":true,"meeting_required":false,"default_provider":"none","meeting_duration_minutes":60,"invite_presenter":true,"invite_sponsor":true,"invite_observers":true,"invite_alternates_delegates":true,"minutes_as_evidence":true,"decision_alert_enabled":true,"external_alert_enabled":true,"alert_payload":"alert_link_only","alert_retry_days":7,"alert_channels":["webhook","email","chat","whatsapp","sms","telegram","custom"],"alert_events":["steering_decision","steering_decision_suspended"]},"version":0}'::jsonb,
   'Steering committee (migration 12340, item 11): global defaults; scoped overrides live in steering_committee_settings per committee/project/party/decision kind.',
   now())
 ON CONFLICT (key) DO NOTHING;
@@ -360,6 +365,33 @@ BEGIN
             'pack_still_valid', (d.evidence_pack_sha256 = public.steering_pack_sha(s.id))) END
           FROM public.steering_decisions d WHERE d.submission_id = s.id
           ORDER BY d.created_at DESC LIMIT 1),
+        'connect_bridge', jsonb_build_object(
+          'vote_without_meeting', true, 'meeting_required', false,
+          'minutes_is_evidence_only', true, 'alert_payload', 'alert_link_only',
+          'meeting', (SELECT jsonb_build_object(
+              'link_id', l.id, 'meeting_id', l.meeting_id, 'round', l.voting_round,
+              'link_status', l.status, 'pack_sha256_at_link', l.pack_sha256,
+              'pack_still_current', (l.pack_sha256 = public.steering_pack_sha(s.id)),
+              'title', cm.title, 'starts_at', cm.starts_at, 'ends_at', cm.ends_at,
+              'provider', cm.provider, 'location', cm.location, 'status', cm.status,
+              'join_url', CASE WHEN public.steering_bridge_entitled(s.id, public.app_actor())
+                                OR cm.created_by = public.app_actor() THEN cm.join_url END,
+              'participants', (SELECT count(*) FROM public.connect_meeting_participants mp
+                                WHERE mp.meeting_id = cm.id),
+              'minutes_sha256', l.minutes_sha256, 'minutes_captured_at', l.minutes_captured_at,
+              'link', '/connect/meetings/' || cm.id::text)
+            FROM public.steering_meeting_links l
+            JOIN public.connect_meetings cm ON cm.id = l.meeting_id
+            WHERE l.submission_id = s.id AND l.status IN ('linked','completed')
+            ORDER BY l.voting_round DESC, l.created_at DESC LIMIT 1),
+          'decision_alerts', coalesce((SELECT jsonb_agg(jsonb_build_object(
+              'decision_id', al.decision_id, 'event_kind', al.event_kind, 'dedupe_key', al.dedupe_key, 'outcome', al.outcome,
+              'status', al.status, 'attempts', al.attempts, 'last_error', al.last_error,
+              'link', al.link, 'emitted_at', al.emitted_at,
+              'deliveries', (SELECT count(*) FROM public.steering_connect_alert_deliveries ad
+                              WHERE ad.alert_id = al.id))
+              ORDER BY al.created_at)
+            FROM public.steering_connect_alerts al WHERE al.submission_id = s.id), '[]'::jsonb)),
         'events', coalesce((SELECT jsonb_agg(jsonb_build_object('event', ev.event, 'actor_id', ev.actor_id,
             'detail', ev.detail, 'created_at', ev.created_at) ORDER BY ev.created_at)
           FROM public.steering_events ev WHERE ev.submission_id = s.id), '[]'::jsonb))
@@ -705,7 +737,8 @@ BEGIN
   PERFORM public.steering_notify(
     ARRAY[s.presenter_id] || public.steering_member_users(s.committee_id, ARRAY['chair','member','sponsor','pmo_secretary','observer']),
     'Steering committee decision: ' || s.title,
-    'Outcome: ' || outcome || '. ' || (p_body->>'rationale'), '/pmo/steering-committee');
+    'Outcome: ' || outcome || '. ' || (p_body->>'rationale'),
+    '/pmo/steering-committee?submission=' || p_submission::text || '&decision=' || did::text);
   RETURN public.steering_committee_json();
 END $$;
 
@@ -737,9 +770,14 @@ BEGIN
   IF had_decision THEN
     UPDATE public.steering_decisions SET status = 'suspended'
       WHERE submission_id = p_submission AND status IN ('active','closed');
-    UPDATE public.steering_submissions SET stage = 'committee', version = version + 1, updated_at = now()
+    UPDATE public.steering_submissions SET stage = 'committee', version = version + 1,
+      voting_round = voting_round + 1, updated_at = now()
       WHERE id = p_submission;
     DELETE FROM public.steering_votes WHERE submission_id = p_submission;
+    -- The re-presented file is a new quorum round: the old formal meeting
+    -- link is superseded, never silently carried onto the changed pack.
+    UPDATE public.steering_meeting_links SET status = 'superseded', updated_at = now()
+      WHERE submission_id = p_submission AND status = 'linked';
   END IF;
   INSERT INTO public.steering_events (submission_id, committee_id, actor_id, event, detail)
   VALUES (p_submission, s.committee_id, a, 'evidence_' || (p_body->>'action'),
@@ -947,7 +985,8 @@ BEGIN
       '/pmo/steering-committee');
     warned := warned + 1;
   END LOOP;
-  RETURN jsonb_build_object('reminded', reminded, 'escalated', escalated, 'membership_warned', warned);
+  RETURN jsonb_build_object('reminded', reminded, 'escalated', escalated, 'membership_warned', warned,
+    'connect_alerts_emitted', public.steering_connect_alerts_retry());
 END $$;
 
 -- Verify a decision against the current evidence pack (tamper check).
@@ -1074,3 +1113,633 @@ INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('steering_committee_applied', 'setting', 'steering.committee',
         jsonb_build_object('migration', 12340, 'quorum_pct', 50, 'quorum_min', 2),
         'Migration 12340: steering committee entity, two-way chain, quorum/delegation/alternate/COI, signed decision and minutes bound to the evidence-pack fingerprint, conditions/tasks with escalation (item 11).');
+
+-- ---------------------------------------------------------------------------
+-- Connect bridge (batch E): the decision file and its quorum round may link
+-- to ONE optional formal Connect meeting, and the signed decision event
+-- exits to the external framework channels as alert + link only.
+--   * The meeting is optional: voting and deciding never require it, in any
+--     meeting_mode, whether it is absent, cancelled or finished.
+--   * Participants are exactly the entitled committee circle (active members
+--     in term, the presenter, alternates/delegates of voting seats, and the
+--     meeting organizer). Nobody else can be added to a linked meeting, so
+--     the bridge never widens who can read the file.
+--   * Meeting minutes are evidence only: captured by fingerprint into the
+--     link and the append-only event register. They never count in quorum,
+--     never approve, and never create a decision or a task. A linked meeting
+--     also refuses Connect meeting-decisions, so the signed steering
+--     decision stays the sole decision record (no duplicate decision/task).
+--   * The decision event writes one alert ledger row per decision and one
+--     framework delivery per destination that listens to steering_decision
+--     (webhook, email, chat Slack/Teams, WhatsApp/SMS/Telegram, custom).
+--     Payload is alert + link only: no rationale, minutes, evidence or
+--     amount leaves the system. The framework switches stay the admin's:
+--     outbound master switch, destination, channel key and activation are
+--     entered in settings; while they are off the alert stays pending and
+--     the follow-up tick emits it once they are on (bounded retry window),
+--     exactly once per destination. A decision suspended before emission
+--     never alerts externally; one suspended after emission sends one
+--     correction alert on the same event.
+-- Additive, SAFE TO REPEAT. Activation only: admin enters the meeting data
+-- (time, provider, join link) and the framework destination/channel data,
+-- switches them on, and everything above runs with no further step.
+-- ---------------------------------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS steering_meeting_links (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  submission_id uuid NOT NULL REFERENCES steering_submissions (id) ON DELETE CASCADE,
+  committee_id uuid NOT NULL REFERENCES steering_committees (id) ON DELETE CASCADE,
+  voting_round integer NOT NULL CHECK (voting_round >= 1),
+  meeting_id uuid NOT NULL UNIQUE REFERENCES public.connect_meetings (id) ON DELETE CASCADE,
+  pack_sha256 text NOT NULL CHECK (pack_sha256 ~ '^[0-9a-f]{64}$'),
+  status text NOT NULL DEFAULT 'linked' CHECK (status IN ('linked','cancelled','superseded','completed')),
+  minutes_sha256 text CHECK (minutes_sha256 IS NULL OR minutes_sha256 ~ '^[0-9a-f]{64}$'),
+  minutes_captured_at timestamptz,
+  minutes_captured_by uuid REFERENCES users (id) ON UPDATE CASCADE,
+  idempotency_key text UNIQUE,
+  created_by uuid REFERENCES users (id) ON UPDATE CASCADE,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS steering_meeting_links_one_active
+  ON steering_meeting_links (submission_id, voting_round) WHERE status = 'linked';
+CREATE INDEX IF NOT EXISTS steering_meeting_links_submission
+  ON steering_meeting_links (submission_id, voting_round);
+
+CREATE TABLE IF NOT EXISTS steering_connect_alerts (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  decision_id uuid NOT NULL REFERENCES steering_decisions (id) ON DELETE CASCADE,
+  submission_id uuid NOT NULL REFERENCES steering_submissions (id) ON DELETE CASCADE,
+  event_kind text NOT NULL CHECK (event_kind IN ('steering_decision','steering_decision_suspended')),
+  -- The one dedup identity of the decision event across every program
+  -- (Teams/Slack/Zoom/SharePoint/calendar): consumers key on this and never
+  -- re-emit a decision they already delivered under it.
+  dedupe_key text NOT NULL UNIQUE CHECK (char_length(dedupe_key) BETWEEN 1 AND 200),
+  outcome text NOT NULL,
+  title text NOT NULL CHECK (char_length(title) BETWEEN 1 AND 300),
+  link text NOT NULL CHECK (char_length(link) BETWEEN 1 AND 500),
+  status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','emitted','closed')),
+  attempts integer NOT NULL DEFAULT 0,
+  last_error text CHECK (last_error IS NULL OR char_length(last_error) <= 300),
+  emitted_at timestamptz,
+  closed_reason text CHECK (closed_reason IS NULL OR char_length(closed_reason) <= 200),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (decision_id, event_kind)
+);
+CREATE INDEX IF NOT EXISTS steering_connect_alerts_due
+  ON steering_connect_alerts (status, created_at) WHERE status IN ('pending','emitted');
+
+CREATE TABLE IF NOT EXISTS steering_connect_alert_deliveries (
+  alert_id uuid NOT NULL REFERENCES steering_connect_alerts (id) ON DELETE CASCADE,
+  destination_id uuid NOT NULL REFERENCES public.outbound_destinations (id) ON DELETE CASCADE,
+  delivery_id uuid REFERENCES public.outbound_deliveries (id) ON DELETE SET NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (alert_id, destination_id)
+);
+
+DO $$ DECLARE t text; BEGIN
+  FOREACH t IN ARRAY ARRAY['steering_meeting_links','steering_connect_alerts','steering_connect_alert_deliveries'] LOOP
+    EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
+    EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);
+    EXECUTE format('DROP POLICY IF EXISTS %I ON %I', t || '_read', t);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
+      EXECUTE format('CREATE POLICY %I ON %I FOR SELECT TO pmis_definer, pmis_reset_owner USING (true)', t || '_read', t);
+    ELSE
+      EXECUTE format('CREATE POLICY %I ON %I FOR SELECT TO pmis_definer USING (true)', t || '_read', t);
+    END IF;
+    EXECUTE format('DROP POLICY IF EXISTS rls_seed_write ON %I', t);
+    EXECUTE format('CREATE POLICY rls_seed_write ON %I FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding())', t);
+    EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON %I TO pmis_definer', t);
+    EXECUTE format('REVOKE ALL ON %I FROM PUBLIC', t);
+  END LOOP;
+END $$;
+
+-- Bridge settings with complete defaults: a stored scope may override any
+-- leaf; missing leaves keep the defaults, so activation needs data only.
+CREATE OR REPLACE FUNCTION steering_connect_cfg(p_cfg jsonb) RETURNS jsonb
+  LANGUAGE sql IMMUTABLE SET search_path TO 'pg_catalog','public','pg_temp' AS $$
+  SELECT jsonb_build_object(
+      'enabled', true, 'allow_formal_meeting', true, 'meeting_required', false,
+      'default_provider', 'none', 'meeting_duration_minutes', 60,
+      'invite_presenter', true, 'invite_sponsor', true, 'invite_observers', true,
+      'invite_alternates_delegates', true, 'minutes_as_evidence', true,
+      'decision_alert_enabled', true, 'external_alert_enabled', true,
+      'alert_payload', 'alert_link_only', 'alert_retry_days', 7,
+      'alert_channels', jsonb_build_array('webhook','email','chat','whatsapp','sms','telegram','custom'),
+      'alert_events', jsonb_build_array('steering_decision','steering_decision_suspended'))
+    || coalesce(p_cfg -> 'connect_bridge', '{}'::jsonb)
+    || jsonb_build_object('meeting_required', false, 'alert_payload', 'alert_link_only')
+$$;
+
+-- The entitled circle of a decision file: presenter plus active members in
+-- term plus alternates/delegates of voting seats. Nobody else reads through
+-- the bridge.
+CREATE OR REPLACE FUNCTION steering_bridge_entitled(p_submission uuid, p_user uuid) RETURNS boolean
+  LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'pg_catalog','public','pg_temp' AS $$
+  SELECT p_user IS NOT NULL AND EXISTS (
+    SELECT 1 FROM public.steering_submissions s
+    WHERE s.id = p_submission AND (
+      s.presenter_id = p_user
+      OR EXISTS (SELECT 1 FROM public.steering_committee_members m
+        WHERE m.committee_id = s.committee_id AND m.status = 'active'
+          AND m.term_start <= current_date AND (m.term_end IS NULL OR m.term_end >= current_date)
+          AND (m.user_id = p_user
+            OR (m.role IN ('chair','member') AND (m.alternate_user_id = p_user
+              OR (m.delegate_user_id = p_user AND m.delegate_from <= current_date AND m.delegate_to >= current_date)))))))
+$$;
+
+-- Schedule (or return the existing) optional formal Connect meeting for the
+-- current quorum round. Repeated calls and repeated idempotency keys create
+-- one meeting; replace=true cancels the old link and schedules a new one.
+CREATE OR REPLACE FUNCTION steering_meeting_schedule(p_submission uuid, p_body jsonb, p_reason text) RETURNS jsonb
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path TO 'pg_catalog','public','pg_temp' AS $$
+DECLARE a uuid := public.app_actor(); s public.steering_submissions%ROWTYPE;
+        cfg jsonb; bcfg jsonb; existing public.steering_meeting_links%ROWTYPE;
+        parts jsonb; n_parts int; starts timestamptz; ends timestamptz; mid uuid; lid uuid;
+BEGIN
+  IF a IS NULL THEN RAISE EXCEPTION 'not allowed' USING ERRCODE = 'insufficient_privilege'; END IF;
+  PERFORM public.calc_require_reason(p_reason);
+  SELECT * INTO s FROM public.steering_submissions WHERE id = p_submission FOR UPDATE;
+  IF NOT FOUND THEN PERFORM public.wf_err('not_found', jsonb_build_object('detail','no such submission')); END IF;
+  cfg := public.steering_settings_resolve(s.committee_id, s.project_code, s.party_key, s.kind);
+  bcfg := public.steering_connect_cfg(cfg);
+  IF NOT coalesce((bcfg->>'enabled')::boolean, true)
+     OR NOT coalesce((bcfg->>'allow_formal_meeting')::boolean, true) THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('detail','connect_bridge_meeting_off')); END IF;
+  IF s.stage <> 'committee' THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('detail','formal_meeting_only_for_the_quorum_round','stage',s.stage)); END IF;
+  IF NOT public.app_can('settings','edit') AND NOT EXISTS (
+      SELECT 1 FROM public.steering_committee_members m
+      WHERE m.committee_id = s.committee_id AND m.user_id = a AND m.status = 'active'
+        AND m.role IN ('chair','pmo_secretary')
+        AND m.term_start <= current_date AND (m.term_end IS NULL OR m.term_end >= current_date)) THEN
+    RAISE EXCEPTION 'only the chair, the PMO secretary or an admin schedules the formal committee meeting'
+      USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF p_body->>'idempotency_key' IS NOT NULL THEN
+    SELECT * INTO existing FROM public.steering_meeting_links
+      WHERE idempotency_key = p_body->>'idempotency_key';
+    IF FOUND THEN
+      IF existing.submission_id <> p_submission THEN
+        PERFORM public.wf_err('validation_failed', jsonb_build_object('detail','idempotency_key_belongs_to_another_submission')); END IF;
+      RETURN public.steering_committee_json();
+    END IF;
+  END IF;
+  SELECT * INTO existing FROM public.steering_meeting_links
+    WHERE submission_id = p_submission AND voting_round = s.voting_round AND status = 'linked';
+  IF FOUND AND NOT coalesce((p_body->>'replace')::boolean, false) THEN
+    RETURN public.steering_committee_json();  -- one formal meeting per round, never a duplicate
+  END IF;
+  starts := (p_body->>'starts_at')::timestamptz;
+  IF starts IS NULL THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('detail','starts_at_required')); END IF;
+  ends := coalesce((p_body->>'ends_at')::timestamptz,
+    starts + make_interval(mins => least(greatest(coalesce((bcfg->>'meeting_duration_minutes')::int,60),5),1440)));
+  IF ends <= starts THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('detail','ends_at_must_be_after_starts_at')); END IF;
+  -- Participants are built here from the entitled circle; the caller cannot
+  -- name anyone, so scheduling can never widen read access.
+  SELECT coalesce(jsonb_agg(jsonb_build_object('user_id', u.id, 'role', u.prole) ORDER BY u.prole, u.id::text), '[]'::jsonb),
+         count(*)
+    INTO parts, n_parts
+  FROM (
+    SELECT DISTINCT ON (x.id) x.id, x.prole FROM (
+      SELECT m.user_id AS id,
+             CASE WHEN m.role = 'observer' THEN 'optional' ELSE 'required' END AS prole
+        FROM public.steering_committee_members m
+        WHERE m.committee_id = s.committee_id AND m.status = 'active'
+          AND m.term_start <= current_date AND (m.term_end IS NULL OR m.term_end >= current_date)
+          AND (m.role IN ('chair','member','pmo_secretary')
+            OR (m.role = 'sponsor' AND coalesce((bcfg->>'invite_sponsor')::boolean,true))
+            OR (m.role = 'observer' AND coalesce((bcfg->>'invite_observers')::boolean,true))
+            OR (m.role = 'presenter' AND coalesce((bcfg->>'invite_presenter')::boolean,true)))
+      UNION ALL
+      SELECT s.presenter_id, 'required'
+        WHERE coalesce((bcfg->>'invite_presenter')::boolean,true)
+      UNION ALL
+      SELECT coalesce(m.alternate_user_id, m.delegate_user_id), 'optional'
+        FROM public.steering_committee_members m
+        WHERE coalesce((bcfg->>'invite_alternates_delegates')::boolean,true)
+          AND m.committee_id = s.committee_id AND m.status = 'active' AND m.role IN ('chair','member')
+          AND m.term_start <= current_date AND (m.term_end IS NULL OR m.term_end >= current_date)
+          AND (m.alternate_user_id IS NOT NULL
+            OR (m.delegate_user_id IS NOT NULL AND m.delegate_from <= current_date AND m.delegate_to >= current_date))
+    ) x
+    JOIN public.users usr ON usr.id = x.id AND usr.status = 'active' AND usr.deleted_at IS NULL
+    WHERE x.id <> a
+    ORDER BY x.id, CASE x.prole WHEN 'required' THEN 0 ELSE 1 END
+  ) u;
+  IF n_parts < 1 THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('detail','committee_meeting_needs_entitled_participants')); END IF;
+  IF existing.id IS NOT NULL THEN
+    UPDATE public.steering_meeting_links SET status = 'cancelled', updated_at = now() WHERE id = existing.id;
+    UPDATE public.connect_meetings SET status = 'cancelled', cancelled_at = now(), updated_at = now()
+      WHERE id = existing.meeting_id AND status = 'scheduled';
+    INSERT INTO public.steering_events (submission_id, committee_id, actor_id, event, detail)
+    VALUES (p_submission, s.committee_id, a, 'connect_meeting_replaced',
+      jsonb_build_object('meeting_id', existing.meeting_id, 'round', s.voting_round));
+  END IF;
+  mid := public.meeting_create(
+    left('Steering committee: ' || s.title, 200),
+    'Formal steering committee meeting for quorum round ' || s.voting_round
+      || '. Decision file and voting: /pmo/steering-committee?submission=' || p_submission::text
+      || ' . Voting does not require this meeting. Minutes are evidence only; '
+      || 'the committee screen is the sole decision place.',
+    NULL, starts, ends,
+    coalesce(nullif(p_body->>'provider',''), bcfg->>'default_provider', 'none'),
+    nullif(btrim(coalesce(p_body->>'join_url','')), ''),
+    nullif(btrim(coalesce(p_body->>'location','')), ''),
+    parts);
+  INSERT INTO public.steering_meeting_links
+    (submission_id, committee_id, voting_round, meeting_id, pack_sha256, idempotency_key, created_by)
+  VALUES (p_submission, s.committee_id, s.voting_round, mid,
+          public.steering_pack_sha(p_submission), p_body->>'idempotency_key', a)
+  RETURNING id INTO lid;
+  INSERT INTO public.steering_events (submission_id, committee_id, actor_id, event, detail)
+  VALUES (p_submission, s.committee_id, a, 'connect_meeting_linked',
+    jsonb_build_object('meeting_id', mid, 'link_id', lid, 'round', s.voting_round,
+      'pack', public.steering_pack_sha(p_submission), 'participants', n_parts,
+      'meeting_required_for_vote', false));
+  PERFORM public.log_audit_write('steering_meeting_schedule','steering_submission',p_submission::text,
+    '{}'::jsonb, jsonb_build_object('meeting_id', mid, 'round', s.voting_round, 'participants', n_parts),
+    btrim(p_reason));
+  RETURN public.steering_committee_json();
+END $$;
+
+-- Capture the linked meeting minutes as evidence (fingerprint only in the
+-- register). Idempotent; never a vote, approval, decision or task.
+CREATE OR REPLACE FUNCTION steering_meeting_minutes_capture(p_submission uuid, p_reason text) RETURNS jsonb
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path TO 'pg_catalog','public','pg_temp' AS $$
+DECLARE a uuid := public.app_actor(); s public.steering_submissions%ROWTYPE;
+        lnk public.steering_meeting_links%ROWTYPE; mins text; msha text;
+BEGIN
+  IF a IS NULL THEN RAISE EXCEPTION 'not allowed' USING ERRCODE = 'insufficient_privilege'; END IF;
+  PERFORM public.calc_require_reason(p_reason);
+  SELECT * INTO s FROM public.steering_submissions WHERE id = p_submission;
+  IF NOT FOUND THEN PERFORM public.wf_err('not_found', jsonb_build_object('detail','no such submission')); END IF;
+  SELECT l.* INTO lnk FROM public.steering_meeting_links l
+    WHERE l.submission_id = p_submission AND l.status IN ('linked','completed')
+    ORDER BY l.voting_round DESC, l.created_at DESC LIMIT 1;
+  IF lnk.id IS NULL THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('detail','no_linked_connect_meeting')); END IF;
+  IF NOT public.app_can('settings','edit') AND NOT public.steering_bridge_entitled(p_submission, a) THEN
+    RAISE EXCEPTION 'not allowed' USING ERRCODE = 'insufficient_privilege'; END IF;
+  SELECT minutes INTO mins FROM public.connect_meetings WHERE id = lnk.meeting_id;
+  IF mins IS NULL OR btrim(mins) = '' THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('detail','meeting_minutes_not_written_yet')); END IF;
+  msha := encode(sha256(convert_to(mins, 'UTF8')), 'hex');
+  IF lnk.minutes_sha256 IS DISTINCT FROM msha THEN
+    UPDATE public.steering_meeting_links
+      SET minutes_sha256 = msha, minutes_captured_at = now(), minutes_captured_by = a, updated_at = now()
+      WHERE id = lnk.id;
+    INSERT INTO public.steering_events (submission_id, committee_id, actor_id, event, detail)
+    VALUES (p_submission, s.committee_id, a, 'meeting_minutes_evidence',
+      jsonb_build_object('meeting_id', lnk.meeting_id, 'round', lnk.voting_round,
+        'minutes_sha256', msha, 'previous_minutes_sha256', lnk.minutes_sha256,
+        'evidence_only', true, 'counts_in_quorum', false, 'approval', false));
+    PERFORM public.log_audit_write('steering_meeting_minutes_capture','steering_submission',p_submission::text,
+      jsonb_build_object('minutes_sha256', lnk.minutes_sha256),
+      jsonb_build_object('minutes_sha256', msha, 'evidence_only', true), btrim(p_reason));
+  END IF;
+  RETURN public.steering_committee_json();
+END $$;
+
+-- Emit one alert to every active framework destination listening to
+-- steering_decision, exactly once per destination. Returns deliveries made.
+CREATE OR REPLACE FUNCTION steering_connect_alert_emit(p_alert uuid) RETURNS integer
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path TO 'pg_catalog','public','pg_temp' AS $$
+DECLARE al public.steering_connect_alerts%ROWTYPE; d public.steering_decisions%ROWTYPE;
+        s public.steering_submissions%ROWTYPE; bcfg jsonb; dest record;
+        pl jsonb; did uuid; made int := 0; any_delivery boolean;
+BEGIN
+  SELECT * INTO al FROM public.steering_connect_alerts WHERE id = p_alert FOR UPDATE;
+  IF NOT FOUND OR al.status = 'closed' THEN RETURN 0; END IF;
+  SELECT * INTO d FROM public.steering_decisions WHERE id = al.decision_id;
+  SELECT * INTO s FROM public.steering_submissions WHERE id = al.submission_id;
+  bcfg := public.steering_connect_cfg(
+    public.steering_settings_resolve(s.committee_id, s.project_code, s.party_key, s.kind));
+  UPDATE public.steering_connect_alerts SET attempts = attempts + 1, updated_at = now() WHERE id = p_alert;
+  IF al.event_kind = 'steering_decision' AND d.status IN ('suspended','superseded') THEN
+    UPDATE public.steering_connect_alerts
+      SET status = 'closed', closed_reason = 'decision_not_active', updated_at = now() WHERE id = p_alert;
+    RETURN 0;
+  END IF;
+  IF NOT coalesce((bcfg->>'enabled')::boolean,true)
+     OR NOT coalesce((bcfg->>'decision_alert_enabled')::boolean,true)
+     OR NOT coalesce((bcfg->>'external_alert_enabled')::boolean,true) THEN
+    UPDATE public.steering_connect_alerts SET last_error = 'connect_bridge_external_off', updated_at = now()
+      WHERE id = p_alert;
+    RETURN 0;
+  END IF;
+  IF NOT (bcfg->'alert_events' @> to_jsonb(al.event_kind)) THEN
+    UPDATE public.steering_connect_alerts SET last_error = 'alert_event_not_selected', updated_at = now()
+      WHERE id = p_alert;
+    RETURN 0;
+  END IF;
+  IF NOT public.outbound_enabled_now() THEN
+    UPDATE public.steering_connect_alerts SET last_error = 'outbound_framework_off', updated_at = now()
+      WHERE id = p_alert;
+    RETURN 0;
+  END IF;
+  -- Alert + link only. No rationale, minutes, evidence, amount or recipient.
+  pl := jsonb_build_object('event', 'steering_decision', 'title', al.title,
+    'outcome', al.outcome, 'decision_id', al.decision_id, 'submission_id', al.submission_id,
+    'committee_id', s.committee_id, 'link', al.link, 'at', d.created_at, 'alert_only', true,
+    'event_id', al.id, 'dedupe_key', al.dedupe_key);
+  FOR dest IN SELECT * FROM public.outbound_destinations
+      WHERE active AND archived_at IS NULL AND 'steering_decision' = ANY (events)
+        AND (bcfg->'alert_channels' @> to_jsonb(kind)
+          OR (kind LIKE 'custom\_%' AND bcfg->'alert_channels' @> '"custom"'::jsonb)) LOOP
+   BEGIN
+    IF EXISTS (SELECT 1 FROM public.steering_connect_alert_deliveries
+        WHERE alert_id = p_alert AND destination_id = dest.id) THEN CONTINUE; END IF;
+    did := NULL;
+    -- notification_id is the alert ledger id: the decision alert and its
+    -- suspension correction are distinct framework events, each delivered
+    -- exactly once per destination.
+    INSERT INTO public.outbound_deliveries (destination_id, event, notification_id, payload, recipient_id)
+    VALUES (dest.id, 'steering_decision', al.id, pl, d.signed_by)
+    ON CONFLICT (destination_id, notification_id) DO NOTHING
+    RETURNING id INTO did;
+    IF did IS NULL THEN
+      -- Adopt a delivery queued by an earlier partial emit; a channel that
+      -- is still off writes nothing (framework gate) and stays pending.
+      SELECT id INTO did FROM public.outbound_deliveries
+        WHERE destination_id = dest.id AND notification_id = al.id;
+      IF did IS NULL THEN CONTINUE; END IF;
+    ELSE
+      made := made + 1;
+      IF dest.kind = 'email' THEN
+        BEGIN
+          PERFORM public.mail_enqueue_internal('outbound.event', dest.target, NULL,
+            left(al.title, 200), al.title || E'\n' || al.link,
+            'outbound:' || did::text, false, jsonb_build_object('outbound_delivery', did));
+          UPDATE public.outbound_deliveries SET status = 'sent', attempts = 1, sent_at = now() WHERE id = did;
+        EXCEPTION WHEN OTHERS THEN
+          UPDATE public.outbound_deliveries SET status = 'dead', attempts = 1,
+            last_error = left(SQLERRM, 300) WHERE id = did;
+        END;
+      END IF;
+    END IF;
+    INSERT INTO public.steering_connect_alert_deliveries (alert_id, destination_id, delivery_id)
+    VALUES (p_alert, dest.id, did) ON CONFLICT (alert_id, destination_id) DO NOTHING;
+   EXCEPTION WHEN OTHERS THEN
+    -- One failing channel never blocks the others; it stays pending for the
+    -- bounded retry and its failure is recorded on the ledger.
+    UPDATE public.steering_connect_alerts SET last_error = left(SQLERRM, 300), updated_at = now()
+      WHERE id = p_alert;
+   END;
+  END LOOP;
+  SELECT EXISTS (SELECT 1 FROM public.steering_connect_alert_deliveries WHERE alert_id = p_alert)
+    INTO any_delivery;
+  UPDATE public.steering_connect_alerts
+    SET status = CASE WHEN any_delivery THEN 'emitted' ELSE 'pending' END,
+        emitted_at = CASE WHEN any_delivery THEN coalesce(emitted_at, now()) ELSE emitted_at END,
+        last_error = CASE WHEN any_delivery THEN NULL ELSE 'no_active_destination_or_channel_off' END,
+        updated_at = now()
+    WHERE id = p_alert;
+  RETURN made;
+END $$;
+
+-- Bounded retry from the follow-up tick: alerts whose framework destination
+-- or channel is activated after the decision still exit, once per
+-- destination; after the retry window the ledger closes without sending.
+CREATE OR REPLACE FUNCTION steering_connect_alerts_retry() RETURNS integer
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path TO 'pg_catalog','public','pg_temp' AS $$
+DECLARE al record; bcfg jsonb; made int := 0;
+BEGIN
+  FOR al IN SELECT a.*, s.committee_id, s.project_code, s.party_key, s.kind
+      FROM public.steering_connect_alerts a
+      JOIN public.steering_submissions s ON s.id = a.submission_id
+      WHERE a.status IN ('pending','emitted') ORDER BY a.created_at LOOP
+    bcfg := public.steering_connect_cfg(
+      public.steering_settings_resolve(al.committee_id, al.project_code, al.party_key, al.kind));
+    IF al.created_at < now() - make_interval(days =>
+        least(greatest(coalesce((bcfg->>'alert_retry_days')::int,7),0),90)) THEN
+      UPDATE public.steering_connect_alerts
+        SET status = 'closed', closed_reason = 'alert_retry_window_elapsed', updated_at = now()
+        WHERE id = al.id;
+    ELSE
+      BEGIN
+        made := made + public.steering_connect_alert_emit(al.id);
+      EXCEPTION WHEN OTHERS THEN
+        UPDATE public.steering_connect_alerts
+          SET last_error = left(SQLERRM, 300), updated_at = now() WHERE id = al.id;
+      END;
+    END IF;
+  END LOOP;
+  RETURN made;
+END $$;
+
+-- Decision event -> one alert ledger row -> framework emission. A delivery
+-- failure never blocks or rolls back the signed decision.
+CREATE OR REPLACE FUNCTION steering_decision_alert_trigger() RETURNS trigger
+  LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'pg_catalog','public','pg_temp' AS $$
+DECLARE s public.steering_submissions%ROWTYPE; aid uuid;
+BEGIN
+  SELECT * INTO s FROM public.steering_submissions WHERE id = NEW.submission_id;
+  INSERT INTO public.steering_connect_alerts (decision_id, submission_id, event_kind, dedupe_key, outcome, title, link)
+  VALUES (NEW.id, NEW.submission_id, 'steering_decision', 'steering_decision:' || NEW.id::text, NEW.outcome,
+    left('Steering committee decision: ' || s.title || ' (' || NEW.outcome || ')', 300),
+    '/pmo/steering-committee?submission=' || NEW.submission_id::text || '&decision=' || NEW.id::text)
+  ON CONFLICT (decision_id, event_kind) DO NOTHING
+  RETURNING id INTO aid;
+  IF aid IS NOT NULL THEN
+    BEGIN
+      PERFORM public.steering_connect_alert_emit(aid);
+    EXCEPTION WHEN OTHERS THEN
+      UPDATE public.steering_connect_alerts SET last_error = left(SQLERRM, 300), updated_at = now()
+        WHERE id = aid;
+    END;
+  END IF;
+  RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS steering_decisions_connect_alert ON steering_decisions;
+CREATE TRIGGER steering_decisions_connect_alert AFTER INSERT ON steering_decisions
+  FOR EACH ROW EXECUTE FUNCTION steering_decision_alert_trigger();
+
+-- Suspension after emission sends one correction alert on the same event;
+-- suspension before emission closes the pending alert unsent.
+CREATE OR REPLACE FUNCTION steering_decision_suspend_alert_trigger() RETURNS trigger
+  LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'pg_catalog','public','pg_temp' AS $$
+DECLARE s public.steering_submissions%ROWTYPE; aid uuid; was_emitted boolean;
+BEGIN
+  SELECT EXISTS (SELECT 1 FROM public.steering_connect_alerts a
+      JOIN public.steering_connect_alert_deliveries ad ON ad.alert_id = a.id
+      WHERE a.decision_id = NEW.id AND a.event_kind = 'steering_decision') INTO was_emitted;
+  IF NOT was_emitted THEN
+    UPDATE public.steering_connect_alerts
+      SET status = 'closed', closed_reason = 'decision_suspended_before_alert', updated_at = now()
+      WHERE decision_id = NEW.id AND event_kind = 'steering_decision' AND status IN ('pending','emitted');
+    RETURN NEW;
+  END IF;
+  SELECT * INTO s FROM public.steering_submissions WHERE id = NEW.submission_id;
+  INSERT INTO public.steering_connect_alerts (decision_id, submission_id, event_kind, dedupe_key, outcome, title, link)
+  VALUES (NEW.id, NEW.submission_id, 'steering_decision_suspended', 'steering_decision_suspended:' || NEW.id::text, 'suspended',
+    left('Steering committee decision suspended: ' || s.title, 300),
+    '/pmo/steering-committee?submission=' || NEW.submission_id::text || '&decision=' || NEW.id::text)
+  ON CONFLICT (decision_id, event_kind) DO NOTHING
+  RETURNING id INTO aid;
+  IF aid IS NOT NULL THEN
+    BEGIN
+      PERFORM public.steering_connect_alert_emit(aid);
+    EXCEPTION WHEN OTHERS THEN
+      UPDATE public.steering_connect_alerts SET last_error = left(SQLERRM, 300), updated_at = now()
+        WHERE id = aid;
+    END;
+  END IF;
+  RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS steering_decisions_suspend_alert ON steering_decisions;
+CREATE TRIGGER steering_decisions_suspend_alert AFTER UPDATE OF status ON steering_decisions
+  FOR EACH ROW WHEN (OLD.status IN ('active','closed') AND NEW.status = 'suspended')
+  EXECUTE FUNCTION steering_decision_suspend_alert_trigger();
+
+-- Minutes written in Connect are captured automatically as evidence.
+CREATE OR REPLACE FUNCTION steering_meeting_minutes_trigger() RETURNS trigger
+  LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'pg_catalog','public','pg_temp' AS $$
+DECLARE lnk public.steering_meeting_links%ROWTYPE; msha text;
+BEGIN
+  SELECT * INTO lnk FROM public.steering_meeting_links
+    WHERE meeting_id = NEW.id AND status IN ('linked','completed','superseded');
+  IF lnk.id IS NULL OR NEW.minutes IS NULL OR btrim(NEW.minutes) = '' THEN RETURN NEW; END IF;
+  msha := encode(sha256(convert_to(NEW.minutes, 'UTF8')), 'hex');
+  IF lnk.minutes_sha256 IS DISTINCT FROM msha THEN
+    UPDATE public.steering_meeting_links
+      SET minutes_sha256 = msha, minutes_captured_at = now(),
+          minutes_captured_by = NEW.minutes_by, updated_at = now()
+      WHERE id = lnk.id;
+    INSERT INTO public.steering_events (submission_id, committee_id, actor_id, event, detail)
+    VALUES (lnk.submission_id, lnk.committee_id, NEW.minutes_by, 'meeting_minutes_evidence',
+      jsonb_build_object('meeting_id', NEW.id, 'round', lnk.voting_round,
+        'minutes_sha256', msha, 'previous_minutes_sha256', lnk.minutes_sha256,
+        'evidence_only', true, 'counts_in_quorum', false, 'approval', false));
+  END IF;
+  RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS steering_meeting_minutes_capture ON public.connect_meetings;
+CREATE TRIGGER steering_meeting_minutes_capture AFTER UPDATE OF minutes ON public.connect_meetings
+  FOR EACH ROW EXECUTE FUNCTION steering_meeting_minutes_trigger();
+
+-- Cancelling the meeting in Connect unlinks the round; voting continues
+-- without a meeting, unchanged.
+CREATE OR REPLACE FUNCTION steering_meeting_cancel_trigger() RETURNS trigger
+  LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'pg_catalog','public','pg_temp' AS $$
+DECLARE lnk public.steering_meeting_links%ROWTYPE;
+BEGIN
+  SELECT * INTO lnk FROM public.steering_meeting_links
+    WHERE meeting_id = NEW.id AND status = 'linked';
+  IF lnk.id IS NULL THEN RETURN NEW; END IF;
+  UPDATE public.steering_meeting_links SET status = 'cancelled', updated_at = now() WHERE id = lnk.id;
+  INSERT INTO public.steering_events (submission_id, committee_id, event, detail)
+  VALUES (lnk.submission_id, lnk.committee_id, 'connect_meeting_cancelled',
+    jsonb_build_object('meeting_id', NEW.id, 'round', lnk.voting_round, 'vote_without_meeting', true));
+  RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS steering_meeting_cancel_sync ON public.connect_meetings;
+CREATE TRIGGER steering_meeting_cancel_sync AFTER UPDATE OF status ON public.connect_meetings
+  FOR EACH ROW WHEN (OLD.status = 'scheduled' AND NEW.status = 'cancelled')
+  EXECUTE FUNCTION steering_meeting_cancel_trigger();
+
+-- No read expansion: only the entitled circle (and the organizer) may ever
+-- sit in a linked formal meeting, even through the Connect screens.
+CREATE OR REPLACE FUNCTION steering_meeting_participant_guard() RETURNS trigger
+  LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'pg_catalog','public','pg_temp' AS $$
+DECLARE lnk public.steering_meeting_links%ROWTYPE; organizer uuid;
+BEGIN
+  SELECT * INTO lnk FROM public.steering_meeting_links
+    WHERE meeting_id = NEW.meeting_id AND true;
+  IF lnk.id IS NULL THEN RETURN NEW; END IF;
+  SELECT created_by INTO organizer FROM public.connect_meetings WHERE id = NEW.meeting_id;
+  IF NEW.user_id = organizer OR public.steering_bridge_entitled(lnk.submission_id, NEW.user_id) THEN
+    RETURN NEW;
+  END IF;
+  RAISE EXCEPTION 'steering_meeting_participants_are_committee_only'
+    USING ERRCODE = 'insufficient_privilege';
+END $$;
+DROP TRIGGER IF EXISTS steering_meeting_participant_guard ON public.connect_meeting_participants;
+CREATE TRIGGER steering_meeting_participant_guard BEFORE INSERT ON public.connect_meeting_participants
+  FOR EACH ROW EXECUTE FUNCTION steering_meeting_participant_guard();
+
+-- No duplicate decision/task: a linked formal meeting refuses Connect
+-- meeting-decisions; the signed steering decision is the sole record and
+-- its conditions/tasks are generated once, there.
+CREATE OR REPLACE FUNCTION steering_meeting_decision_guard() RETURNS trigger
+  LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'pg_catalog','public','pg_temp' AS $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM public.steering_meeting_links WHERE meeting_id = NEW.meeting_id) THEN
+    RAISE EXCEPTION 'steering_decision_is_the_sole_record_use_committee_screen'
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS steering_meeting_decision_guard ON public.connect_meeting_decisions;
+CREATE TRIGGER steering_meeting_decision_guard BEFORE INSERT ON public.connect_meeting_decisions
+  FOR EACH ROW EXECUTE FUNCTION steering_meeting_decision_guard();
+
+-- The framework event catalogue learns steering_decision, and a chat
+-- destination (Slack/Teams incoming webhook) may listen to it: the payload
+-- is alert + link only, which is exactly what chat carries.
+DO $$ DECLARE def text; BEGIN
+  IF to_regprocedure('public.outbound_event_kinds()') IS NOT NULL THEN
+    def := pg_get_functiondef('public.outbound_event_kinds()'::regprocedure);
+    IF position('''steering_decision''' IN def) = 0 THEN
+      IF position(']::text[]' IN def) = 0 THEN
+        RAISE EXCEPTION 'outbound_event_kinds(): the end of the list was not found'; END IF;
+      EXECUTE replace(def, ']::text[]', ', ''steering_decision'']::text[]');
+    END IF;
+  END IF;
+END $$;
+DO $$ BEGIN
+  IF to_regclass('public.outbound_destinations') IS NOT NULL THEN
+    ALTER TABLE public.outbound_destinations DROP CONSTRAINT IF EXISTS outbound_destinations_chat_events_chk;
+    ALTER TABLE public.outbound_destinations ADD CONSTRAINT outbound_destinations_chat_events_chk
+      CHECK (kind <> 'chat' OR events <@ ARRAY['approval_due','sla_escalation','steering_decision']::text[]);
+  END IF;
+END $$;
+DO $$ DECLARE def text; anchor text; BEGIN
+  IF to_regprocedure('public.admin_save_outbound_destination(uuid,text,text,text,text,text[],boolean,text,text[])') IS NOT NULL THEN
+    def := pg_get_functiondef('public.admin_save_outbound_destination(uuid,text,text,text,text,text[],boolean,text,text[])'::regprocedure);
+    anchor := 'ELSIF p_kind = ''chat'' AND EXISTS (SELECT 1 FROM unnest(ev) e WHERE e NOT IN (''approval_due'', ''sla_escalation'')) THEN';
+    IF position('steering_decision' IN def) = 0 AND position(anchor IN def) > 0 THEN
+      def := replace(def, anchor,
+        'ELSIF p_kind = ''chat'' AND EXISTS (SELECT 1 FROM unnest(ev) e WHERE e NOT IN (''approval_due'', ''sla_escalation'', ''steering_decision'')) THEN');
+      def := replace(def, 'A chat destination takes approval_due and sla_escalation only.',
+        'A chat destination takes approval_due, sla_escalation and steering_decision only.');
+      EXECUTE def;
+    END IF;
+  END IF;
+END $$;
+
+DO $$ DECLARE f text; BEGIN
+  FOREACH f IN ARRAY ARRAY[
+    'steering_connect_cfg(jsonb)','steering_bridge_entitled(uuid,uuid)',
+    'steering_meeting_schedule(uuid,jsonb,text)','steering_meeting_minutes_capture(uuid,text)',
+    'steering_connect_alert_emit(uuid)','steering_connect_alerts_retry()',
+    'steering_decision_alert_trigger()','steering_decision_suspend_alert_trigger()',
+    'steering_meeting_minutes_trigger()','steering_meeting_cancel_trigger()',
+    'steering_meeting_participant_guard()','steering_meeting_decision_guard()'] LOOP
+    EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
+    EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
+  END LOOP;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    GRANT EXECUTE ON FUNCTION steering_meeting_schedule(uuid,jsonb,text) TO pmis_app;
+    GRANT EXECUTE ON FUNCTION steering_meeting_minutes_capture(uuid,text) TO pmis_app;
+  END IF;
+END $$;
+
+DO $$ DECLARE def text; t text; BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  FOREACH t IN ARRAY ARRAY['steering_meeting_links','steering_connect_alerts','steering_connect_alert_deliveries'] LOOP
+    IF position('''' || t || '''' IN def) = 0 AND position('''steering_responses''' IN def) > 0 THEN
+      def := replace(def, '''steering_responses''', '''steering_responses'', ''' || t || '''');
+    END IF;
+  END LOOP;
+  EXECUTE def;
+END $$;
+
+INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
+VALUES ('steering_connect_bridge_applied', 'setting', 'steering.committee',
+        jsonb_build_object('migration', 12340, 'bridge', 'connect_meeting_and_external_decision_alert'),
+        'Migration 12340 Connect bridge: optional formal Connect meeting per quorum round, minutes as evidence only, vote without meeting, decision event exits alert+link to framework channels exactly once per destination, no duplicate decision/task, no read expansion.');

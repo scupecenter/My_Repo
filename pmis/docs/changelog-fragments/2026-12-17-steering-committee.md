@@ -4,3 +4,4 @@
 - Signed decision and minutes bound to the evidence-pack fingerprint; changed evidence suspends the decision and re-presents the submission.
 - Conditions, tasks and directions with owners, due dates, central notifications, reminders, escalation and closure with evidence.
 - Flexible settings per committee/project/party/decision kind over global defaults.
+- Connect bridge: one optional formal Connect meeting per quorum round (entitled participants only, no read expansion), minutes captured as evidence only, voting never requires a meeting, and the signed decision event exits alert + link only to the external framework channels (webhook/email/chat/WhatsApp/SMS/Telegram/custom) exactly once per destination, pending until the admin activates the destination/channel.

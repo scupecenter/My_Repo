@@ -213,3 +213,109 @@ consume. Revoke/replace of evidence suspends the decision (item 5 semantics);
 `GET .../verify` returns the trust block and validity. Acceptance visible
 below: approved by the steering committee on the same document version,
 verifiable by fingerprint.
+
+## Connect bridge (batch E): formal meeting + external decision alert
+
+The decision file and its quorum round link to **one optional formal Connect
+meeting** (`steering_meeting_links`, one active link per submission + voting
+round, bound to the evidence-pack fingerprint at link time):
+
+- Schedule: `POST /steering-committee/submissions/{id}/connect-meeting`
+  (chair, PMO secretary or admin; reason required; committee stage only).
+  The admin/chair enters the data — start, optional end (else the settings
+  duration), provider (`none|zoom|google_meet|teams|other`), https join
+  link, location — and the meeting is created through the one Connect door
+  (`meeting_create`), so Connect notifications, audit and settings govern it.
+  Repeated calls and repeated idempotency keys return the existing meeting;
+  `replace: true` cancels the old link/meeting and schedules a new one.
+- Participants are built by the door from exactly the entitled circle:
+  active members in term, the presenter, and alternates/delegates of voting
+  seats (observers optional; sponsor/presenter/observers/alternates are
+  settings). The caller cannot name participants, and a database guard
+  refuses adding anyone outside the entitled circle (or the organizer) to a
+  linked meeting later — the bridge never widens who can read the file. The
+  meeting body carries alert + link only, never the brief or evidence.
+- **Vote without meeting**: voting and deciding never require the meeting,
+  in any `meeting_mode`, whether it is absent, cancelled (cancellation in
+  Connect unlinks the round automatically) or finished. `meeting_required`
+  is locked `false` in settings validation and in the resolved config.
+- **Minutes are evidence, not approval**: minutes written in Connect are
+  captured automatically by fingerprint into the link and the append-only
+  event register (`meeting_minutes_evidence`, `evidence_only: true`,
+  `counts_in_quorum: false`, `approval: false`), or on demand through
+  `POST .../connect-meeting/minutes-capture` (idempotent). Capture never
+  changes the stage, a vote, a decision or a task, and never rewrites the
+  signed decision minutes. A linked meeting also refuses Connect
+  meeting-decisions in the database, so the signed steering decision stays
+  the sole decision record and its conditions/tasks are generated once —
+  no duplicate decision, no duplicate task.
+- Evidence change after a decision starts a new voting round and supersedes
+  the old meeting link; a changed pack never inherits the meeting or the
+  decision. The screen payload (`connect_bridge`) shows the meeting, round,
+  pack currency, minutes fingerprint and alert state; the join link is shown
+  only to the entitled circle or the organizer, and minutes text is never
+  included.
+
+The **decision event exits to the external framework channels** as alert +
+link only:
+
+- On the signed decision, one alert ledger row per decision
+  (`steering_connect_alerts`) emits one framework delivery per active
+  destination listening to the new `steering_decision` event — webhook,
+  email, chat (Slack/Teams incoming webhook; the chat allowlist now includes
+  `steering_decision`), WhatsApp/SMS/Telegram and custom channels, through
+  the one outbound engine. Payload: event, title with outcome, ids, link,
+  time, `alert_only: true`. No rationale, minutes, evidence, amount or
+  recipient leaves the system. In-app alerts keep the central notification
+  path with a link carrying submission + decision ids.
+- Activation only: the admin enters the destination/channel data (URL or
+  address, secret/key, templates) in outbound settings, selects
+  `steering_decision`, and switches the destination, channel and outbound
+  master switch on. While any of them is off, the alert stays pending and
+  the follow-up tick (`steering_connect_alerts_retry`, bounded by
+  `alert_retry_days`, default 7) emits it once they are on — exactly once
+  per destination, including destinations activated after the decision.
+  A delivery failure never blocks or rolls back the signed decision.
+- A decision suspended before emission never alerts externally; one
+  suspended after emission sends exactly one correction alert
+  (`outcome: suspended`) on the same event to the same destinations.
+
+Settings (`steering.committee.connect_bridge`, scoped per committee /
+project / party / decision kind over global defaults, leaf-merged):
+`enabled`, `allow_formal_meeting`, `meeting_required` (locked false),
+`default_provider`, `meeting_duration_minutes`, `invite_presenter`,
+`invite_sponsor`, `invite_observers`, `invite_alternates_delegates`,
+`minutes_as_evidence`, `decision_alert_enabled`, `external_alert_enabled`,
+`alert_payload` (locked `alert_link_only`), `alert_retry_days`. Defaults
+are complete and on; the framework switches remain the admin's activation.
+
+Acceptance: schedule a formal meeting for a quorum round (one meeting on
+repeat, entitled participants only, outsider addition refused, Connect
+meeting-decision refused); vote and decide with no meeting at all; write
+minutes in Connect and see the evidence fingerprint captured with no stage,
+vote, decision or task change; sign a decision with a chat/webhook/email
+destination listening to `steering_decision` and receive exactly one
+alert + link per destination (repeat decision event: still one decision,
+one task set, one delivery per destination); activate the destination
+after the decision and receive the pending alert from the tick; suspend the
+decision and receive one correction alert.
+
+Admin channel/event selection and the one dedup identity (acceptance audit
+E/X3): `connect_bridge.alert_channels` (webhook, email, chat, whatsapp,
+sms, telegram, custom; default all) and `connect_bridge.alert_events`
+(`steering_decision`, `steering_decision_suspended`; default both) are
+admin settings on the committee screen, saved through the settings door
+(admin + step-up + reason). Emission respects both selections on top of the
+destination's own event list and the framework switches. Every alert
+carries `dedupe_key` (`steering_decision:{decision_id}`, correction
+`steering_decision_suspended:{decision_id}`) and `event_id` in the payload:
+that key is the single dedup identity across Teams, Slack, Zoom,
+SharePoint/OneDrive and calendar consumers — a program that already
+delivered under it never emits the decision again, and no program builds
+its own decision trigger for a steering decision. In particular, a
+steering-linked formal meeting refuses Connect meeting-decisions in the
+database, so meeting-decision triggers in other batches can never fire for
+a steering decision; the signed steering decision exits once, here, through
+the framework. One failing destination never blocks the others: its
+failure is recorded on the ledger and retried within the bounded window
+while the remaining channels deliver.

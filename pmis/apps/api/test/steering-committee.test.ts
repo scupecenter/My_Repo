@@ -1,8 +1,10 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   actionEscalation, decisionErrors, decisionFingerprint, evidencePackFingerprint,
   initialStage, minutesFingerprint, nextStage, resolveSteeringSettings,
   completenessDeficiencies, outcomeBinding, supportedOutcome, tallyVotes, verifyEvidencePack, voteEligibility,
+  bridgeMeetingParticipants, connectBridgeErrors, decisionAlertPayload, minutesEvidenceEffect, voteWithoutMeeting,
   type CastVote, type EvidenceItem, type Member,
 } from "../src/steering-committee/steering-committee.rules";
 import { SteeringCommitteeService } from "../src/steering-committee/steering-committee.service";
@@ -137,5 +139,104 @@ describe("steering committee (item 11, migration 12340)", () => {
     expect(calls[0]).toBe("step-up");
     expect(calls.join(" ")).toContain("steering_decide");
     await expect(svc.vote(auth, "not-a-uuid", { reason: "vote", choice: "approve", coi_declared: true })).rejects.toBeTruthy();
+  });
+
+  it("connect bridge: optional formal meeting, entitled participants only, vote without meeting", () => {
+    const cfg = resolveSteeringSettings([]);
+    expect(cfg.connect_bridge).toMatchObject({
+      enabled: true, allow_formal_meeting: true, meeting_required: false,
+      alert_payload: "alert_link_only", external_alert_enabled: true,
+    });
+    expect(voteWithoutMeeting(cfg)).toBe(true);
+    expect(voteWithoutMeeting(resolveSteeringSettings([{ meeting_mode: "virtual" }]))).toBe(true);
+    // Chair organizes: exactly the entitled circle is invited, nobody else.
+    const parts = bridgeMeetingParticipants(members, "pm", cfg, today, "chair");
+    expect(parts.map((x) => x.user_id).sort()).toEqual(
+      ["alt1", "del2", "m1", "m2", "m3", "pm", "secretary", "sponsor", "watcher"]);
+    expect(parts.find((x) => x.user_id === "watcher")!.role).toBe("optional");
+    expect(parts.find((x) => x.user_id === "alt1")!.role).toBe("optional");
+    // Expired members and stale delegates are not invited; observers can be
+    // switched off in settings without touching the vote.
+    const expired = members.map((m) => m.user_id === "m3" ? { ...m, term_end: "2026-12-16" } : m);
+    expect(bridgeMeetingParticipants(expired, "pm", cfg, today, "chair").map((x) => x.user_id)).not.toContain("m3");
+    expect(bridgeMeetingParticipants(members, "pm", cfg, "2027-01-05", "chair").map((x) => x.user_id)).not.toContain("del2");
+    const noObservers = resolveSteeringSettings([{ connect_bridge: { ...cfg.connect_bridge, invite_observers: false } }]);
+    expect(bridgeMeetingParticipants(members, "pm", noObservers, today, "chair").map((x) => x.user_id)).not.toContain("watcher");
+    // Scoped bridge settings merge leaf by leaf over the defaults.
+    const scoped = resolveSteeringSettings([{ connect_bridge: { ...cfg.connect_bridge, default_provider: "teams", alert_retry_days: 3 } }]);
+    expect(scoped.connect_bridge).toMatchObject({ default_provider: "teams", alert_retry_days: 3, meeting_required: false });
+  });
+
+  it("connect bridge negatives: required meeting and wider payload are refused, minutes never approve", () => {
+    expect(connectBridgeErrors({ meeting_required: true })).toContain("meeting_must_stay_optional");
+    expect(connectBridgeErrors({ alert_payload: "full" })).toContain("alert_payload_must_be_alert_link_only");
+    expect(connectBridgeErrors({ default_provider: "carrier_pigeon" })).toContain("unknown_meeting_provider");
+    expect(connectBridgeErrors({ meeting_duration_minutes: 2 })).toContain("meeting_duration_out_of_range");
+    expect(connectBridgeErrors({ alert_retry_days: 365 })).toContain("alert_retry_days_out_of_range");
+    expect(connectBridgeErrors({ alert_channels: ["carrier_pigeon"] })).toContain("unknown_alert_channel");
+    expect(connectBridgeErrors({ alert_events: ["everything"] })).toContain("unknown_alert_event");
+    expect(connectBridgeErrors({})).toEqual([]);
+    expect(resolveSteeringSettings([]).connect_bridge.alert_channels)
+      .toEqual(["webhook", "email", "chat", "whatsapp", "sms", "telegram", "custom"]);
+    expect(resolveSteeringSettings([]).connect_bridge.alert_events)
+      .toEqual(["steering_decision", "steering_decision_suspended"]);
+    expect(minutesEvidenceEffect()).toEqual({
+      evidence_only: true, counts_in_quorum: false, approval: false,
+      creates_decision: false, creates_task: false,
+    });
+  });
+
+  it("connect bridge: decision alert payload is alert + link only, wired through the doors", async () => {
+    const payload = decisionAlertPayload({
+      decision_id: "dec-1", submission_id: "sub-1", committee_id: "com-1",
+      outcome: "approved_with_conditions", title: "Site go-live date change", at: "2026-12-17T10:00:00Z",
+    });
+    expect(Object.keys(payload).sort()).toEqual(
+      ["alert_only", "at", "committee_id", "decision_id", "dedupe_key", "event", "link", "outcome", "submission_id", "title"]);
+    expect(payload.dedupe_key).toBe("steering_decision:dec-1");
+    expect(payload.link).toBe("/pmo/steering-committee?submission=sub-1&decision=dec-1");
+    expect(JSON.stringify(payload)).not.toMatch(/rationale|minutes|evidence|amount/);
+    const calls: string[] = [];
+    const svc = new SteeringCommitteeService(
+      { tx: { $queryRaw: async (sql: { strings?: string[] }) => { calls.push((sql.strings ?? []).join("?")); return [{ j: { ok: true } }]; } } } as never,
+      { requireAnyModuleView: async () => undefined, requireAdmin: async () => undefined } as never,
+      { require: async () => undefined } as never);
+    const auth = { user: { id: "00000000-0000-4000-8000-000000000001" } } as never;
+    await svc.scheduleMeeting(auth, "00000000-0000-4000-8000-0000000000aa", {
+      reason: "formal committee meeting", starts_at: "2026-12-18T10:00:00Z",
+      provider: "teams", join_url: "https://teams.example.test/join", idempotency_key: "bridge-meeting-1",
+    });
+    await svc.captureMinutes(auth, "00000000-0000-4000-8000-0000000000aa", { reason: "capture minutes evidence" });
+    expect(calls.join(" ")).toContain("steering_meeting_schedule");
+    expect(calls.join(" ")).toContain("steering_meeting_minutes_capture");
+    // A non-https join link and a required-meeting setting are refused at the door.
+    await expect(svc.scheduleMeeting(auth, "00000000-0000-4000-8000-0000000000aa", {
+      reason: "formal committee meeting", starts_at: "2026-12-18T10:00:00Z", join_url: "http://insecure.test/join",
+    })).rejects.toBeTruthy();
+    await expect(svc.saveSettings(auth, {
+      reason: "bridge settings", committee_id: "00000000-0000-4000-8000-0000000000aa",
+      config: { connect_bridge: { meeting_required: true } },
+    })).rejects.toBeTruthy();
+  });
+
+  it("connect bridge tables are closed: forced RLS, no public grant, guards and one dedup identity", () => {
+    const sql = readFileSync(new URL(
+      "../prisma/migrations/12340_steering_committee/migration.sql", import.meta.url), "utf8");
+    for (const t of ["steering_meeting_links", "steering_connect_alerts", "steering_connect_alert_deliveries"]) {
+      expect(sql).toContain(`CREATE TABLE IF NOT EXISTS ${t}`);
+    }
+    expect(sql).toContain("'steering_meeting_links','steering_connect_alerts','steering_connect_alert_deliveries'");
+    expect(sql).toContain("ENABLE ROW LEVEL SECURITY");
+    expect(sql).toContain("FORCE ROW LEVEL SECURITY");
+    expect(sql).toContain("REVOKE ALL ON %I FROM PUBLIC");
+    expect(sql).toContain("steering_meeting_participants_are_committee_only");
+    expect(sql).toContain("steering_decision_is_the_sole_record_use_committee_screen");
+    expect(sql).toContain("dedupe_key text NOT NULL UNIQUE");
+    expect(sql).toContain("'steering_decision:' || NEW.id::text");
+    expect(sql).toContain("alert_channels");
+    expect(sql).toContain("alert_events");
+    // The mirror copy stays byte-identical.
+    const mirror = readFileSync(new URL("../../../db/sql/12340_steering_committee.sql", import.meta.url), "utf8");
+    expect(mirror).toBe(sql);
   });
 });
