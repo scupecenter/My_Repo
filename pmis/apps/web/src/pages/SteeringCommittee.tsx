@@ -1,0 +1,247 @@
+import { useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useSteeringCommittee, useSteeringOps, type SteeringSubmission } from '@/api/steeringCommittee';
+import { errText } from '@/components/FormDialog';
+import { PageHeader } from '@/components/PageHeader';
+import { EmptyState, QueryFallback } from '@/components/States';
+import { useToast } from '@/components/Toast';
+
+const VOTING = ['chair', 'member'];
+/**
+ * Steering committee (item 11): the unified screen. Inbox of submissions from
+ * Business Case onward (Charter, plans, reports, risks, changes, PMBOK/PRINCE2
+ * gates, documents) pinned by version + fingerprint; members with roles, term,
+ * alternate, delegation and conflict-of-interest declaration; live quorum and
+ * voting; approve / reject / advice / defer / approve-with-conditions; signed
+ * decision and minutes bound to the evidence-pack fingerprint; conditions and
+ * tasks with owners, due dates and follow-up until closure.
+ */
+export function SteeringCommittee() {
+  const { t, i18n } = useTranslation();
+  const ar = i18n.language.startsWith('ar');
+  const L = (en: string, arText: string) => (ar ? arText : en);
+  const toast = useToast();
+  const q = useSteeringCommittee();
+  const ops = useSteeringOps();
+  const [selId, setSelId] = useState<string | null>(null);
+  const [reason, setReason] = useState('');
+  const [rationale, setRationale] = useState('');
+  const [minutes, setMinutes] = useState('');
+  const [condition, setCondition] = useState('');
+  const [conditionOwner, setConditionOwner] = useState('');
+  const [coi, setCoi] = useState(false);
+  const d = q.data;
+  const sel: SteeringSubmission | undefined = useMemo(
+    () => d?.submissions.find((s) => s.id === selId) ?? d?.submissions[0], [d, selId]);
+  if (!d) return (
+    <div data-testid="page-steering-committee">
+      <PageHeader title={L('Steering Committee', 'اللجنة العليا')} subtitle={L('Highest approval authority, two-way', 'أعلى صلاحية اعتماد، باتجاهين')} />
+      <QueryFallback queries={[q]} testid="steering-committee-loading" />
+    </div>);
+  const committee = d.committees.find((c) => c.id === sel?.committee_id) ?? d.committees[0];
+  const cfg = (committee?.settings ?? d.settings) as Record<string, unknown>;
+  const seats = (committee?.members ?? []).filter((m) => VOTING.includes(m.role) && m.status === 'active' && !m.expired);
+  const represented = (sel?.votes ?? []).filter((v) => v.choice !== 'recuse').length;
+  const needed = Math.max(Number(cfg.quorum_min ?? 2), Math.ceil(seats.length * Number(cfg.quorum_pct ?? 50) / 100));
+  const run = async (p: Promise<unknown>, ok: string) => {
+    try { await p; toast(ok); } catch (e) { toast(errText(e, t)); }
+  };
+  const needReason = () => {
+    if (reason.trim().length < 3) { toast(L('A reason of at least 3 characters is required.', 'يلزم سبب من 3 أحرف على الأقل.')); return false; }
+    return true;
+  };
+  return (
+    <div data-testid="page-steering-committee" className="space-y-4">
+      <PageHeader title={L('Steering Committee', 'اللجنة العليا')}
+        subtitle={L('Inbox, evidence versions and fingerprints, live quorum, signed decision and minutes, conditions and follow-up.',
+          'صندوق وارد، نسخ الأدلة وبصماتها، نصاب حي، قرار ومحضر موقعان، شروط ومتابعة.')} />
+      <div className="flex flex-wrap gap-2" data-testid="steering-summary">
+        <span className="chip">{L('Committees', 'اللجان')}: {d.committees.length}</span>
+        <span className="chip">{L('Inbox', 'الوارد')}: {d.submissions.filter((s) => s.stage !== 'decided').length}</span>
+        <span className="chip">{L('Quorum', 'النصاب')}: {represented}/{needed} ({L('seats', 'مقاعد')} {seats.length})</span>
+        <span className="chip">{represented >= needed ? L('Quorum met', 'النصاب مكتمل') : L('Quorum not met', 'النصاب غير مكتمل')}</span>
+        <button type="button" className="btn" data-testid="steering-tick"
+          onClick={() => void run(ops.tick.mutateAsync(), L('Follow-up tick done.', 'تمت متابعة الاستحقاقات.'))}>
+          {L('Run reminders / escalation', 'تشغيل التذكير والتصعيد')}
+        </button>
+      </div>
+
+      <section className="card p-4" data-testid="steering-members">
+        <h2 className="font-semibold">{committee ? (ar && committee.name_ar ? committee.name_ar : committee.name_en) : L('No committee yet', 'لا لجنة بعد')}</h2>
+        {!committee && <EmptyState title={L('Create the committee through the API settings door (chair, members, sponsor, PMO secretary, presenter, observers).',
+          'أنشئ اللجنة من باب الإعدادات (رئيس، أعضاء، راعٍ، أمانة PMO، مقدم، مراقبون).')} />}
+        <ul className="mt-2 space-y-1 text-sm">
+          {(committee?.members ?? []).map((m) => (
+            <li key={m.user_id} data-testid={`steering-member-${m.user_id}`}>
+              <span className="font-semibold">{m.display_name}</span> — {m.role}
+              {' · '}{L('term', 'المدة')} {m.term_start}{m.term_end ? ` → ${m.term_end}` : ''}
+              {m.expired && <span className="chip">{L('membership expired — cannot vote', 'انتهت العضوية — لا تصويت')}</span>}
+              {m.alternate_user_id && <span> · {L('alternate set', 'بديل معيّن')}</span>}
+              {m.delegate_user_id && <span> · {L('delegated', 'مفوَّض')} {m.delegate_from} → {m.delegate_to}</span>}
+              <span> · {m.coi_declared_at ? L('conflict of interest declared', 'تعارض المصالح مُفصح') : L('no conflict declaration yet', 'لا إفصاح تعارض بعد')}</span>
+            </li>))}
+        </ul>
+        <p className="mt-2 text-xs text-mute">
+          {L('Settings (per committee/project/party/decision kind): quorum', 'الإعدادات (لكل لجنة/مشروع/جهة/نوع قرار): نصاب')} {String(cfg.quorum_pct ?? 50)}%
+          {' · '}{L('min', 'حد أدنى')} {String(cfg.quorum_min ?? 2)}
+          {' · '}PMO {cfg.require_pmo_review ? L('review required', 'مراجعة إلزامية') : L('review optional', 'مراجعة اختيارية')}
+          {' · '}{L('sponsor review', 'مراجعة الراعي')} {cfg.require_sponsor_review ? L('required', 'إلزامية') : L('optional', 'اختيارية')}
+          {' · '}{L('delegation', 'التفويض')} {cfg.allow_delegation ? L('on', 'مفعّل') : L('off', 'معطّل')}
+          {' · '}{L('alternate', 'البديل')} {cfg.allow_alternate ? L('on', 'مفعّل') : L('off', 'معطّل')}
+        </p>
+      </section>
+
+      <section className="card p-4" data-testid="steering-inbox">
+        <h2 className="font-semibold">{L('Inbox', 'صندوق الوارد')}</h2>
+        {!d.submissions.length && <EmptyState title={L('No submissions yet. Business cases, charters, plans, reports, risks, changes and gates arrive here with pinned evidence.',
+          'لا وارد بعد. تصل هنا دراسات الجدوى والمواثيق والخطط والتقارير والمخاطر والتغييرات والبوابات بأدلة مثبتة النسخة والبصمة.')} />}
+        <ul className="mt-2 space-y-1 text-sm">
+          {d.submissions.map((s) => (
+            <li key={s.id}>
+              <button type="button" className="btn" data-testid={`steering-submission-${s.id}`} onClick={() => setSelId(s.id)}>
+                {s.title}
+              </button>
+              <span> {s.kind} · {s.stage}{s.project_code ? ` · ${s.project_code}` : ''}{s.due_at ? ` · ${L('due', 'الاستحقاق')} ${s.due_at.slice(0, 10)}` : ''}</span>
+            </li>))}
+        </ul>
+      </section>
+
+      {sel && (
+        <section className="card space-y-3 p-4" data-testid="steering-detail">
+          <h2 className="font-semibold">{sel.title}</h2>
+          <p className="text-sm">{sel.summary}</p>
+          {sel.approval_stamp && (
+            <p className="chip" data-testid="steering-approval-stamp">
+              {sel.approval_stamp.outcome.startsWith('approved')
+                ? L('Approved by the Steering Committee', 'معتمد من اللجنة العليا')
+                : `${L('Steering Committee decision', 'قرار اللجنة العليا')}: ${sel.approval_stamp.outcome}`}
+              {sel.approval_stamp.signed_at ? ` · ${sel.approval_stamp.signed_at.slice(0, 10)}` : ''}
+              {' · '}{sel.approval_stamp.pack_still_valid
+                ? L('on the exact document version shown', 'على نسخة الوثيقة المعروضة نفسها')
+                : L('document changed since approval', 'تغيرت الوثيقة بعد الاعتماد')}
+            </p>)}
+          <div className="flex flex-wrap gap-2 text-xs" data-testid="steering-levels">
+            {sel.levels.map((lv) => <span key={lv.level} className="chip">{lv.level}: {lv.state}</span>)}
+          </div>
+          <dl className="grid gap-2 text-sm md:grid-cols-2" data-testid="steering-brief">
+            <div><dt className="font-semibold">{L('Deviation summary', 'ملخص الانحراف')}</dt><dd>{sel.deviation_summary || '—'}</dd></div>
+            <div><dt className="font-semibold">{L('Risks', 'المخاطر')}</dt><dd>{sel.risks_summary || '—'}</dd></div>
+            <div><dt className="font-semibold">{L('Options', 'الخيارات')}</dt><dd>{sel.options_summary || '—'}</dd></div>
+            <div><dt className="font-semibold">{L('Recommendation', 'التوصية')}</dt><dd>{sel.recommendation || '—'}</dd></div>
+          </dl>
+          {sel.exceeds_pmo_delegation && <p className="text-xs text-mute">
+            {L('Raised because it exceeds PMO delegation', 'رُفع لتجاوزه تفويض PMO')}: {sel.delegation_basis}</p>}
+          {sel.deficiencies.length > 0 && <p className="text-sm" data-testid="steering-deficiencies">
+            {L('Deficiencies returned before voting', 'نواقص أُعيدت قبل التصويت')}: {sel.deficiencies.join(', ')}</p>}
+          <p className="text-xs text-mute">{L('Evidence pack fingerprint', 'بصمة حزمة الأدلة')}: {sel.evidence_pack_sha256}</p>
+          <table className="w-full text-sm" data-testid="steering-evidence">
+            <thead><tr className="border-b border-line text-start">
+              <th className="p-2 text-start">{L('Evidence', 'الدليل')}</th><th className="p-2 text-start">{L('Version', 'النسخة')}</th>
+              <th className="p-2 text-start">{L('Fingerprint', 'البصمة')}</th><th className="p-2 text-start">{L('Status', 'الحالة')}</th>
+            </tr></thead>
+            <tbody>{sel.evidence.map((e) => (
+              <tr key={e.id} className="border-b border-line">
+                <td className="p-2">{e.kind} · {e.title || e.ref}<p className="text-xs text-mute">{e.ref}</p></td>
+                <td className="p-2">{e.version_label}</td>
+                <td className="p-2 text-xs">{e.sha256.slice(0, 16)}…</td>
+                <td className="p-2">{e.status}</td>
+              </tr>))}</tbody>
+          </table>
+
+          <div data-testid="steering-votes">
+            <h3 className="font-semibold">{L('Votes and quorum', 'التصويت والنصاب')} — {represented}/{needed}</h3>
+            <ul className="text-sm">{sel.votes.map((v) => (
+              <li key={v.seat_user_id}>{v.choice} · {v.via}{v.coi_declared ? ` · ${L('conflict declared', 'أفصح عن التعارض')}` : ''}{v.note ? ` · ${v.note}` : ''}</li>))}
+            </ul>
+          </div>
+
+          <label className="block text-sm">{L('Reason (required for every act)', 'السبب (إلزامي لكل إجراء)')}
+            <input className="input mt-1 w-full" value={reason} onChange={(e) => setReason(e.target.value)} data-testid="steering-reason" />
+          </label>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={coi} onChange={(e) => setCoi(e.target.checked)} data-testid="steering-coi" />
+            {L('I declare my conflict-of-interest position for this submission.', 'أفصح عن موقفي من تعارض المصالح في هذا الوارد.')}
+          </label>
+
+          {(sel.stage === 'pmo_review' || sel.stage === 'sponsor_review') && (
+            <div className="flex flex-wrap gap-2" data-testid="steering-review">
+              {(['pass', 'return', 'advice'] as const).map((o) => (
+                <button key={o} type="button" className="btn" data-testid={`steering-review-${o}`}
+                  onClick={() => needReason() && void run(ops.review.mutateAsync({ id: sel.id, body: { reason, outcome: o, note: rationale } }), L('Review recorded.', 'سُجلت المراجعة.'))}>
+                  {o === 'pass' ? L('Pass to next level', 'تمرير للمستوى التالي') : o === 'return' ? L('Return to presenter', 'إعادة للمقدم') : L('Advice', 'نصح')}
+                </button>))}
+            </div>)}
+
+          {sel.stage === 'committee' && (
+            <>
+              <div className="flex flex-wrap gap-2" data-testid="steering-vote">
+                {(['approve', 'reject', 'advice', 'abstain', 'recuse'] as const).map((c) => (
+                  <button key={c} type="button" className="btn" data-testid={`steering-vote-${c}`}
+                    onClick={() => needReason() && void run(ops.vote.mutateAsync({ id: sel.id, body: { reason, choice: c, coi_declared: coi, note: '' } }), L('Vote cast.', 'سُجل التصويت.'))}>
+                    {c}
+                  </button>))}
+              </div>
+              <label className="block text-sm">{L('Decision rationale', 'حيثيات القرار')}
+                <textarea className="input mt-1 w-full" value={rationale} onChange={(e) => setRationale(e.target.value)} data-testid="steering-rationale" />
+              </label>
+              <label className="block text-sm">{L('Minutes (signed with the decision)', 'المحضر (يُوقع مع القرار)')}
+                <textarea className="input mt-1 w-full" value={minutes} onChange={(e) => setMinutes(e.target.value)} data-testid="steering-minutes" />
+              </label>
+              <div className="flex flex-wrap gap-2">
+                <input className="input" placeholder={L('Condition / task title', 'عنوان الشرط / المهمة')} value={condition}
+                  onChange={(e) => setCondition(e.target.value)} data-testid="steering-condition" />
+                <input className="input" placeholder={L('Condition owner user id', 'معرف مالك الشرط')} value={conditionOwner}
+                  onChange={(e) => setConditionOwner(e.target.value)} data-testid="steering-condition-owner" />
+              </div>
+              <div className="flex flex-wrap gap-2" data-testid="steering-decide">
+                {(['approved', 'approved_with_conditions', 'rejected', 'returned', 'advice', 'deferred'] as const).map((o) => (
+                  <button key={o} type="button" className="btn" data-testid={`steering-decide-${o}`}
+                    onClick={() => needReason() && void run(ops.decide.mutateAsync({ id: sel.id, body: {
+                      reason, outcome: o, rationale, minutes_text: minutes,
+                      actions: condition.trim() && conditionOwner.trim()
+                        ? [{ kind: 'condition', title: condition, owner_id: conditionOwner }] : [],
+                    } }), L('Decision signed and recorded.', 'وُقع القرار وسُجل.'))}>
+                    {o}
+                  </button>))}
+              </div>
+            </>)}
+
+          <div data-testid="steering-decisions">
+            <h3 className="font-semibold">{L('Decisions, conditions and follow-up', 'القرارات والشروط والمتابعة')}</h3>
+            {sel.decisions.map((dec) => (
+              <div key={dec.id} className="mt-2 border-t border-line pt-2 text-sm">
+                <p><span className="chip">{dec.outcome}</span> <span className="chip">{dec.status}</span>
+                  {' '}{dec.rationale}</p>
+                <p className="text-xs text-mute">
+                  {L('Decision fingerprint', 'بصمة القرار')}: {dec.decision_sha256.slice(0, 16)}…
+                  {' · '}{L('evidence pack', 'حزمة الأدلة')}: {dec.evidence_pack_sha256.slice(0, 16)}…
+                  {' · '}{dec.pack_still_valid ? L('pack still valid', 'الحزمة ما تزال صالحة') : L('pack changed — decision does not inherit', 'تغيرت الحزمة — القرار لا يرثها')}
+                  {dec.signed_at ? ` · ${L('signed', 'موقع')} ${dec.signed_at.slice(0, 10)}` : ''}
+                  {dec.minutes_signed_at ? ` · ${L('minutes signed', 'المحضر موقع')} ${dec.minutes_signed_at.slice(0, 10)}` : ''}
+                </p>
+                <ul className="mt-1 space-y-1">
+                  {dec.actions.map((a) => (
+                    <li key={a.id} data-testid={`steering-action-${a.id}`}>
+                      {a.kind}: {a.title} · {a.status} · {L('due', 'الاستحقاق')} {a.due_at.slice(0, 10)}
+                      {a.escalation_level > 0 && <span className="chip">{L('escalated', 'مصعّد')} {a.escalation_level}</span>}
+                      {a.status !== 'closed' && a.status !== 'done' && (
+                        <button type="button" className="btn ms-2" data-testid={`steering-close-${a.id}`}
+                          onClick={() => needReason() && void run(ops.closeAction.mutateAsync({ id: a.id, body: { reason, evidence_note: rationale || reason } }), L('Action closed.', 'أُغلق الإجراء.'))}>
+                          {L('Close with evidence', 'إغلاق بدليل')}
+                        </button>)}
+                    </li>))}
+                </ul>
+              </div>))}
+          </div>
+
+          <div data-testid="steering-history">
+            <h3 className="font-semibold">{L('History', 'التاريخ')}</h3>
+            <ul className="text-xs text-mute">
+              {sel.reviews.map((r, i) => <li key={`r${i}`}>{r.level}: {r.outcome} — {r.note}</li>)}
+              {sel.events.map((e, i) => <li key={`e${i}`}>{e.created_at.slice(0, 16)} · {e.event}</li>)}
+            </ul>
+          </div>
+        </section>)}
+    </div>
+  );
+}

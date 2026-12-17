@@ -77,6 +77,7 @@ const ProjectPicker = lazy(() => import('@/pages/ProjectPicker').then((m) => ({ 
 const PmoBenefits = lazy(() => import('@/pages/PmoBenefits').then((m) => ({ default: m.PmoBenefits })));
 const PmoBenefitsComplete = lazy(() => import('@/pages/PmoBenefitsComplete').then((m) => ({ default: m.PmoBenefitsComplete })));
 const PmoGates = lazy(() => import('@/pages/PmoGates').then((m) => ({ default: m.PmoGates })));
+const SteeringCommittee = lazy(() => import('@/pages/SteeringCommittee').then((m) => ({ default: m.SteeringCommittee })));
 const SharedDashboard = lazy(() => import('@/pages/SharedDashboard').then((m) => ({ default: m.SharedDashboard })));
 const ManualItems = lazy(() => import('@/pages/ManualItems').then((m) => ({ default: m.ManualItems })));
 const PublicIntake = lazy(() => import('@/pages/PublicIntake').then((m) => ({ default: m.PublicIntake })));
@@ -279,6 +280,7 @@ function staffRoutes() {
         <Route path="pmo/benefits" element={<PmoBenefits />} />
         <Route path="pmo/benefits/complete" element={<PmoBenefitsComplete />} />
         <Route path="pmo/gates" element={<PmoGates />} />
+        <Route path="pmo/steering-committee" element={<SteeringCommittee />} />
         <Route path="pmo/plc-surfaces" element={<PlcSurfaces15 />} />
         <Route path="pmo/plc-automation" element={<PmoPlcAutomation />} />
         <Route path="pmo/plc-creation" element={<PlcCreation22 />} />

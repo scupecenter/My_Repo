@@ -1,0 +1,86 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { api, ApiError } from './client';
+
+/** Steering committee (item 11, migration 12340): one unified screen payload. */
+export interface SteeringMember {
+  user_id: string; display_name: string; role: string; status: string;
+  term_start: string; term_end: string | null; expired: boolean;
+  alternate_user_id: string | null; delegate_user_id: string | null;
+  delegate_from: string | null; delegate_to: string | null; coi_declared_at: string | null;
+}
+export interface SteeringCommitteeRow {
+  id: string; code: string; name_en: string; name_ar: string | null;
+  scope_kind: string; project_code: string | null; party_key: string | null;
+  enabled: boolean; members: SteeringMember[]; settings: Record<string, unknown>;
+}
+export interface SteeringEvidence {
+  id: string; kind: string; ref: string; version_label: string;
+  sha256: string; title: string; status: string;
+}
+export interface SteeringVote {
+  seat_user_id: string; voter_id: string; via: string; choice: string;
+  coi_declared: boolean; note: string;
+}
+export interface SteeringAction {
+  id: string; kind: string; title: string; owner_id: string; due_at: string;
+  status: string; escalation_level: number; evidence_note: string | null;
+  closed_by: string | null; closed_at: string | null;
+}
+export interface SteeringDecision {
+  id: string; outcome: string; binding: boolean; returned_to_id: string | null; rationale: string; evidence_pack_sha256: string;
+  decision_sha256: string; signed_by: string | null; signed_at: string | null;
+  minutes_sha256: string | null; minutes_signed_by: string | null;
+  minutes_signed_at: string | null; status: string; created_at: string;
+  pack_still_valid: boolean; actions: SteeringAction[];
+}
+export interface SteeringSubmission {
+  id: string; committee_id: string; project_code: string | null; party_key: string | null;
+  kind: string; title: string; summary: string; presenter_id: string;
+  sponsor_id: string | null; stage: string; due_at: string | null; version: number;
+  raised_by_level: string; deviation_summary: string; risks_summary: string;
+  options_summary: string; recommendation: string; exceeds_pmo_delegation: boolean;
+  delegation_basis: string; amount: number | null; currency: string | null;
+  quorum_policy_id: string | null; deficiencies: string[];
+  levels: Array<{ level: string; actor_id?: string; state: string }>;
+  approval_stamp: { approved_by: string; outcome: string; binding: boolean;
+    decision_sha256: string; evidence_pack_sha256: string; signed_by: string | null;
+    signed_at: string | null; status: string; pack_still_valid: boolean } | null;
+  created_at: string; evidence_pack_sha256: string;
+  evidence: SteeringEvidence[];
+  reviews: Array<{ level: string; reviewer_id: string; outcome: string; note: string; created_at: string }>;
+  votes: SteeringVote[]; decisions: SteeringDecision[];
+  events: Array<{ event: string; actor_id: string | null; detail: Record<string, unknown>; created_at: string }>;
+}
+export interface SteeringScreen {
+  generated_at: string; settings: Record<string, unknown>;
+  committees: SteeringCommitteeRow[]; submissions: SteeringSubmission[];
+}
+const KEY = ['steering-committee'] as const;
+export const useSteeringCommittee = () => useQuery({
+  queryKey: KEY, retry: false,
+  queryFn: () => api.get<SteeringScreen>('/steering-committee'),
+});
+export function useSteeringOps() {
+  const qc = useQueryClient();
+  const opts = { onSettled: () => void qc.invalidateQueries({ queryKey: KEY }) };
+  return {
+    saveCommittee: useMutation<SteeringScreen, ApiError, Record<string, unknown>>({
+      mutationFn: (body) => api.put('/steering-committee', { body }), ...opts }),
+    saveSettings: useMutation<SteeringScreen, ApiError, Record<string, unknown>>({
+      mutationFn: (body) => api.put('/steering-committee/settings', { body }), ...opts }),
+    submit: useMutation<SteeringScreen, ApiError, Record<string, unknown>>({
+      mutationFn: (body) => api.post('/steering-committee/submissions', { body }), ...opts }),
+    review: useMutation<SteeringScreen, ApiError, { id: string; body: Record<string, unknown> }>({
+      mutationFn: ({ id, body }) => api.post(`/steering-committee/submissions/${id}/review`, { body }), ...opts }),
+    vote: useMutation<SteeringScreen, ApiError, { id: string; body: Record<string, unknown> }>({
+      mutationFn: ({ id, body }) => api.post(`/steering-committee/submissions/${id}/vote`, { body }), ...opts }),
+    decide: useMutation<SteeringScreen, ApiError, { id: string; body: Record<string, unknown> }>({
+      mutationFn: ({ id, body }) => api.post(`/steering-committee/submissions/${id}/decide`, { body }), ...opts }),
+    evidence: useMutation<SteeringScreen, ApiError, { id: string; body: Record<string, unknown> }>({
+      mutationFn: ({ id, body }) => api.post(`/steering-committee/submissions/${id}/evidence`, { body }), ...opts }),
+    closeAction: useMutation<SteeringScreen, ApiError, { id: string; body: Record<string, unknown> }>({
+      mutationFn: ({ id, body }) => api.post(`/steering-committee/actions/${id}/close`, { body }), ...opts }),
+    tick: useMutation<Record<string, number>, ApiError, void>({
+      mutationFn: () => api.post('/steering-committee/tick', { body: {} }), ...opts }),
+  };
+}
