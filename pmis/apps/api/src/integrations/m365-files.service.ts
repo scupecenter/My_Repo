@@ -1,0 +1,548 @@
+import { Injectable } from '@nestjs/common';
+import { Prisma } from '../generated/prisma/client';
+import { z } from 'zod';
+import { ProblemException, problems } from '../common/problem';
+import { parse } from '../common/zod';
+import { ExternalIntegrationsService } from './external-integrations.service';
+import {
+  M365_KINDS, M365Config, M365Kind, m365Config, m365CreateLinkBody, m365DecisionDocument,
+  m365DecisionFileName, m365DrivePath, m365Endpoints, m365InviteBody, m365ItemPathRef,
+  m365JoinPath, m365MissingConfig, m365TokenRequest, m365ValidFileName, mapM365Item,
+  parseM365Secret,
+} from './m365-files.graph';
+
+type Json = Record<string, unknown>;
+const reason = z.string().trim().min(3).max(1000);
+const itemId = z.string().trim().min(1).max(512);
+const folderPath = z.string().trim().max(500).optional();
+const fileName = z.string().trim().min(1).max(255).refine(m365ValidFileName, 'A file name without \\ / : * ? " < > | # %.');
+
+const testBody = z.object({ reason }).strict();
+const createFolderBody = z.object({
+  name: fileName,
+  parent_path: folderPath,
+  parent_item_id: itemId.optional(),
+  reason,
+}).strict();
+const uploadBody = z.object({
+  name: fileName,
+  folder_path: folderPath,
+  parent_item_id: itemId.optional(),
+  content_base64: z.string().min(1).max(140_000_000),
+  content_type: z.string().trim().max(200).optional(),
+  conflict_behavior: z.enum(['replace', 'rename', 'fail']).default('replace'),
+  entity_type: z.enum(['decision', 'document', 'task', 'record', 'site', 'contractor', 'invoice']).optional(),
+  local_id: z.string().trim().min(1).max(200).optional(),
+  reason,
+}).strict();
+const copyBody = z.object({
+  target_folder_path: folderPath,
+  target_parent_item_id: itemId.optional(),
+  new_name: fileName.optional(),
+  reason,
+}).strict();
+const patchItemBody = z.object({
+  name: fileName.optional(),
+  parent_item_id: itemId.optional(),
+  reason,
+}).strict().refine((b) => b.name !== undefined || b.parent_item_id !== undefined, 'A new name or a target folder is required.');
+const deleteBody = z.object({ reason }).strict();
+const inviteBody = z.object({
+  recipients: z.array(z.string().trim().email().max(320)).min(1).max(50),
+  roles: z.array(z.enum(['read', 'write'])).min(1).max(2).default(['read']),
+  require_sign_in: z.boolean().default(true),
+  send_invitation: z.boolean().default(true),
+  message: z.string().trim().max(1000).optional(),
+  reason,
+}).strict();
+const shareLinkBody = z.object({
+  type: z.enum(['view', 'edit', 'embed']).optional(),
+  scope: z.enum(['anonymous', 'organization', 'users']).optional(),
+  password: z.string().min(1).max(200).optional(),
+  expiration: z.string().datetime().optional(),
+  reason,
+}).strict();
+const linkBody = z.object({
+  entity_type: z.enum(['decision', 'document', 'task', 'record', 'site', 'contractor', 'invoice']),
+  local_id: z.string().trim().min(1).max(200),
+  item_id: itemId,
+  relation: z.string().trim().min(1).max(60).default('document'),
+  reason,
+}).strict();
+const decisionLinkBody = z.object({ file_name: fileName.optional(), reason }).strict();
+const queueBody = z.object({ reason }).strict();
+
+const GRAPH_TIMEOUT_MS = 30_000;
+const SMALL_UPLOAD_BYTES = 4 * 1024 * 1024;
+const CHUNK_BYTES = 5 * 1024 * 1024; // multiple of 320 KiB, as Graph upload sessions require
+
+interface TokenCache { token: string; expiresAt: number; fingerprint: string }
+
+/**
+ * SharePoint / OneDrive (migration 12317) on the external-integrations framework (4296):
+ * off by default, a System Admin enters tenant/client/site-or-drive/root-folder/sharing
+ * settings plus the encrypted secret envelope and flips the toggle — activation only.
+ * OAuth is Microsoft Graph (client-credentials app-only, or delegated refresh token);
+ * files, folders, copy/move/rename/delete, permissions, sharing links and the
+ * decision-document link all run through Graph and are recorded in m365_file_events /
+ * m365_file_links through the audited database doors (RLS-closed tables).
+ */
+@Injectable()
+export class M365FilesService {
+  private readonly tokens = new Map<M365Kind, TokenCache>();
+
+  constructor(private readonly ext: ExternalIntegrationsService) {}
+
+  private kind(raw: string): M365Kind {
+    if (!(M365_KINDS as readonly string[]).includes(raw)) throw problems.notFound();
+    return raw as M365Kind;
+  }
+
+  private async context(rawKind: string): Promise<{ kind: M365Kind; cfg: M365Config; secret: ReturnType<typeof parseM365Secret> }> {
+    const kind = this.kind(rawKind);
+    const s = await this.ext.integrationSetting(kind);
+    if (!s.enabled) {
+      throw new ProblemException(403, 'action_forbidden', {
+        detail: `${kind === 'sharepoint' ? 'SharePoint' : 'OneDrive'} is off. A System Admin enables it in Settings first.`,
+      });
+    }
+    const cfg = m365Config(s.config);
+    const secret = parseM365Secret(s.secret);
+    const missing = m365MissingConfig(kind, cfg, secret);
+    if (missing.length > 0) {
+      throw problems.validation(missing.map((m) => ({
+        path: `/config/${m}`, code: 'invalid',
+        message: `Enter ${m} in Settings before using this integration.`,
+      })));
+    }
+    return { kind, cfg, secret };
+  }
+
+  private async accessToken(kind: M365Kind, cfg: M365Config, secret: ReturnType<typeof parseM365Secret>): Promise<string> {
+    const fingerprint = [cfg.tenant_id, cfg.client_id, cfg.auth_mode, cfg.cloud,
+      secret.client_secret ? 's' : '', secret.refresh_token ? 'r' : ''].join('|');
+    const cached = this.tokens.get(kind);
+    if (cached && cached.fingerprint === fingerprint && cached.expiresAt > Date.now() + 60_000) return cached.token;
+    const { url, body } = m365TokenRequest(cfg, secret);
+    let res: Response;
+    try {
+      res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body, redirect: 'error', signal: AbortSignal.timeout(GRAPH_TIMEOUT_MS),
+      });
+    } catch {
+      throw new ProblemException(502, 'service_unavailable', { detail: 'Microsoft sign-in could not be reached.' });
+    }
+    const data = (await res.json().catch(() => ({}))) as Json;
+    if (!res.ok || typeof data.access_token !== 'string') {
+      const code = typeof data.error === 'string' ? data.error : `http_${res.status}`;
+      throw new ProblemException(502, 'service_unavailable', {
+        detail: `Microsoft sign-in refused the configured credentials (${code}). Check tenant, client and secret in Settings.`,
+      });
+    }
+    const ttl = typeof data.expires_in === 'number' ? data.expires_in : 3600;
+    this.tokens.set(kind, { token: data.access_token, expiresAt: Date.now() + ttl * 1000, fingerprint });
+    return data.access_token;
+  }
+
+  /** One Graph call; a non-2xx becomes a 502 problem carrying Graph's error code, never the secret. */
+  private async graph(
+    ctx: { kind: M365Kind; cfg: M365Config; secret: ReturnType<typeof parseM365Secret> },
+    method: string,
+    path: string,
+    init: { json?: unknown; raw?: Buffer; contentType?: string } = {},
+  ): Promise<{ status: number; data: Json; location: string | null }> {
+    const token = await this.accessToken(ctx.kind, ctx.cfg, ctx.secret);
+    const url = path.startsWith('https://') ? path : `${m365Endpoints(ctx.cfg.cloud).graphBase}${path}`;
+    let res: Response;
+    try {
+      res = await fetch(url, {
+        method,
+        headers: {
+          Authorization: `Bearer ${token}`,
+          ...(init.json !== undefined ? { 'Content-Type': 'application/json' } : {}),
+          ...(init.contentType ? { 'Content-Type': init.contentType } : {}),
+        },
+        body: init.json !== undefined ? JSON.stringify(init.json) : init.raw,
+        redirect: 'error',
+        signal: AbortSignal.timeout(GRAPH_TIMEOUT_MS),
+      });
+    } catch {
+      throw new ProblemException(502, 'service_unavailable', { detail: 'Microsoft Graph could not be reached.' });
+    }
+    const text = await res.text().catch(() => '');
+    const data = (text ? (JSON.parse(text) as Json) : {}) as Json;
+    if (!res.ok) {
+      const err = (data.error as Json | undefined) ?? {};
+      const code = typeof err.code === 'string' ? err.code : `http_${res.status}`;
+      throw new ProblemException(502, 'service_unavailable', {
+        detail: `Microsoft Graph refused the request (${code}).`,
+      });
+    }
+    return { status: res.status, data, location: res.headers.get('location') };
+  }
+
+  private async record(kind: M365Kind, operation: string, status: 'ok' | 'failed',
+    itemIdValue: string | null, driveId: string | null, detail: Json, error: string | null): Promise<void> {
+    // Recording never masks the operation result; the door itself enforces the write right.
+    await this.ext.integrationDoor(Prisma.sql`SELECT m365_file_event_record(${JSON.stringify({
+      kind, operation, status, item_id: itemIdValue, drive_id: driveId, detail, error,
+    })}::jsonb) AS r`).catch(() => undefined);
+  }
+
+  private drive(ctx: { kind: M365Kind; cfg: M365Config }): string {
+    return m365DrivePath(ctx.kind, ctx.cfg);
+  }
+
+  private rootPath(cfg: M365Config, sub?: string): string {
+    return m365JoinPath(cfg.root_folder, sub ?? '').replace(/\/$/, '');
+  }
+
+  // ---- Connection test (admin): proves tenant/client/secret/site-or-drive in one call ----
+  async testConnection(rawKind: string, raw: unknown): Promise<Json> {
+    const b = parse(testBody, raw);
+    const kind = this.kind(rawKind);
+    try {
+      const ctx = await this.context(rawKind);
+      const { data } = await this.graph(ctx, 'GET', `${this.drive(ctx)}?$select=id,driveType,owner,quota`);
+      const detail = {
+        drive_id: typeof data.id === 'string' ? data.id : null,
+        drive_type: typeof data.driveType === 'string' ? data.driveType : null,
+        auth_mode: ctx.cfg.auth_mode,
+        cloud: ctx.cfg.cloud,
+      };
+      return this.ext.integrationDoor(Prisma.sql`SELECT m365_connection_test_record(
+        ${kind}::text, true, ${JSON.stringify(detail)}::jsonb, ${b.reason}::text) AS r`);
+    } catch (e) {
+      const detail = e instanceof ProblemException ? e.opts.detail ?? e.message : 'connection test failed';
+      await this.ext.integrationDoor(Prisma.sql`SELECT m365_connection_test_record(
+        ${kind}::text, false, ${JSON.stringify({ error: detail })}::jsonb, ${b.reason}::text) AS r`)
+        .catch(() => undefined);
+      throw e;
+    }
+  }
+
+  async connectionStatus(rawKind: string): Promise<Json> {
+    const kind = this.kind(rawKind);
+    return this.ext.integrationDoor(Prisma.sql`SELECT m365_connection_status_json(${kind}::text) AS r`);
+  }
+
+  // ---- Files and folders ----
+  async listItems(rawKind: string, path: string | undefined, parentItemId: string | undefined): Promise<Json> {
+    const ctx = await this.context(rawKind);
+    const base = parentItemId
+      ? `${this.drive(ctx)}/items/${encodeURIComponent(parentItemId)}`
+      : `${this.drive(ctx)}${m365ItemPathRef(path ?? this.rootPath(ctx.cfg))}`;
+    const { data } = await this.graph(ctx, 'GET',
+      `${base}/children?$top=200&$select=id,name,size,webUrl,file,folder,createdDateTime,lastModifiedDateTime,parentReference`);
+    const items = (Array.isArray(data.value) ? (data.value as Json[}::text) AS r`) : []).map(mapM365Item);
+    return { kind: ctx.kind, path: path ?? this.rootPath(ctx.cfg), items };
+  }
+
+  async getItem(rawKind: string, rawItemId: string): Promise<Json> {
+    const ctx = await this.context(rawKind);
+    const id = parse(itemId, rawItemId);
+    const { data } = await this.graph(ctx, 'GET', `${this.drive(ctx)}/items/${encodeURIComponent(id)}`);
+    return { kind: ctx.kind, item: mapM365Item(data) };
+  }
+
+  async createFolder(rawKind: string, raw: unknown): Promise<Json> {
+    const b = parse(createFolderBody, raw);
+    const ctx = await this.context(rawKind);
+    const base = b.parent_item_id
+      ? `${this.drive(ctx)}/items/${encodeURIComponent(b.parent_item_id)}`
+      : `${this.drive(ctx)}${m365ItemPathRef(b.parent_path ?? this.rootPath(ctx.cfg))}`;
+    const { data } = await this.graph(ctx, 'POST', `${base}/children`, {
+      json: { name: b.name, folder: {}, '@microsoft.graph.conflictBehavior': 'rename' },
+    });
+    const item = mapM365Item(data);
+    await this.record(ctx.kind, 'folder_create', 'ok', item.id, item.drive_id, { name: item.name }, null);
+    return { kind: ctx.kind, item };
+  }
+
+  private async uploadBytes(
+    ctx: { kind: M365Kind; cfg: M365Config; secret: ReturnType<typeof parseM365Secret> },
+    folderPathValue: string | undefined,
+    parentItemId: string | undefined,
+    name: string,
+    bytes: Buffer,
+    contentType: string,
+    conflict: string,
+  ): Promise<ReturnType<typeof mapM365Item>> {
+    const target = parentItemId
+      ? `${this.drive(ctx)}/items/${encodeURIComponent(parentItemId)}:/${encodeURIComponent(name)}:`
+      : `${this.drive(ctx)}${m365ItemPathRef(m365JoinPath(folderPathValue ?? this.rootPath(ctx.cfg), name))}`;
+    if (bytes.length <= SMALL_UPLOAD_BYTES) {
+      const { data } = await this.graph(ctx, 'PUT',
+        `${target}/content?@microsoft.graph.conflictBehavior=${conflict}`,
+        { raw: bytes, contentType });
+      return mapM365Item(data);
+    }
+    const session = await this.graph(ctx, 'POST', `${target}/createUploadSession`, {
+      json: { item: { '@microsoft.graph.conflictBehavior': conflict, name } },
+    });
+    const uploadUrl = typeof session.data.uploadUrl === 'string' ? session.data.uploadUrl : '';
+    if (!uploadUrl.startsWith('https://')) {
+      throw new ProblemException(502, 'service_unavailable', { detail: 'Microsoft Graph returned no upload session.' });
+    }
+    let last: Json = {};
+    for (let offset = 0; offset < bytes.length; offset += CHUNK_BYTES) {
+      const chunk = bytes.subarray(offset, Math.min(offset + CHUNK_BYTES, bytes.length));
+      let res: Response;
+      try {
+        res = await fetch(uploadUrl, {
+          method: 'PUT',
+          headers: {
+            'Content-Length': String(chunk.length),
+            'Content-Range': `bytes ${offset}-${offset + chunk.length - 1}/${bytes.length}`,
+          },
+          body: chunk, redirect: 'error', signal: AbortSignal.timeout(GRAPH_TIMEOUT_MS),
+        });
+      } catch {
+        throw new ProblemException(502, 'service_unavailable', { detail: 'The upload to Microsoft Graph failed.' });
+      }
+      const text = await res.text().catch(() => '');
+      last = text ? (JSON.parse(text) as Json) : {};
+      if (!res.ok && res.status !== 202) {
+        throw new ProblemException(502, 'service_unavailable', { detail: `Microsoft Graph refused an upload chunk (http_${res.status}).` });
+      }
+    }
+    return mapM365Item(last);
+  }
+
+  async upload(rawKind: string, raw: unknown): Promise<Json> {
+    const b = parse(uploadBody, raw);
+    const ctx = await this.context(rawKind);
+    const bytes = Buffer.from(b.content_base64, 'base64');
+    const maxBytes = (ctx.cfg.max_upload_mb ?? 25) * 1024 * 1024;
+    if (bytes.length === 0 || bytes.length > maxBytes) {
+      throw problems.validation([{ path: '/content_base64', code: 'invalid',
+        message: `The file must be between 1 byte and ${ctx.cfg.max_upload_mb ?? 25} MB (Settings limit).` }]);
+    }
+    const item = await this.uploadBytes(ctx, b.folder_path, b.parent_item_id, b.name, bytes,
+      b.content_type ?? 'application/octet-stream', b.conflict_behavior);
+    await this.record(ctx.kind, 'upload', 'ok', item.id, item.drive_id,
+      { name: item.name, size: bytes.length }, null);
+    let link: Json | null = null;
+    if (b.entity_type && b.local_id) {
+      link = await this.saveLinkRow(ctx.kind, b.entity_type, b.local_id, item, 'document', b.reason);
+    }
+    return { kind: ctx.kind, item, link };
+  }
+
+  async download(rawKind: string, rawItemId: string): Promise<Json> {
+    const ctx = await this.context(rawKind);
+    const id = parse(itemId, rawItemId);
+    const { data } = await this.graph(ctx, 'GET',
+      `${this.drive(ctx)}/items/${encodeURIComponent(id)}?$select=id,name,size,webUrl,file,parentReference`);
+    const item = mapM365Item(data);
+    if (item.is_folder || !item.download_url) {
+      throw problems.validation([{ path: '/item_id', code: 'invalid', message: 'Only a file can be downloaded.' }]);
+    }
+    await this.record(ctx.kind, 'download', 'ok', item.id, item.drive_id, { name: item.name }, null);
+    return { kind: ctx.kind, item, download_url: item.download_url };
+  }
+
+  async copyItem(rawKind: string, rawItemId: string, raw: unknown): Promise<Json> {
+    const b = parse(copyBody, raw);
+    const ctx = await this.context(rawKind);
+    const id = parse(itemId, rawItemId);
+    let targetParentId = b.target_parent_item_id;
+    if (!targetParentId) {
+      const folder = await this.graph(ctx, 'GET',
+        `${this.drive(ctx)}${m365ItemPathRef(b.target_folder_path ?? this.rootPath(ctx.cfg))}?$select=id`);
+      targetParentId = typeof folder.data.id === 'string' ? folder.data.id : undefined;
+    }
+    if (!targetParentId) {
+      throw problems.validation([{ path: '/target_folder_path', code: 'invalid', message: 'The target folder was not found.' }]);
+    }
+    const { location } = await this.graph(ctx, 'POST',
+      `${this.drive(ctx)}/items/${encodeURIComponent(id)}/copy`,
+      { json: { parentReference: { id: targetParentId }, ...(b.new_name ? { name: b.new_name } : {}) } });
+    // Graph copy is asynchronous: poll the monitor URL until it completes or times out.
+    let copied: ReturnType<typeof mapM365Item> | null = null;
+    let status = 'in_progress';
+    if (location) {
+      for (let attempt = 0; attempt < 20 && status === 'in_progress'; attempt += 1) {
+        await new Promise((r) => setTimeout(r, 1000));
+        const mon = await this.graph(ctx, 'GET', location).catch(() => null);
+        if (!mon) break;
+        status = typeof mon.data.status === 'string' ? mon.data.status : status;
+        if (status === 'completed' && typeof mon.data.resourceId === 'string') {
+          const got = await this.graph(ctx, 'GET', `${this.drive(ctx)}/items/${encodeURIComponent(mon.data.resourceId)}`);
+          copied = mapM365Item(got.data);
+        }
+        if (status === 'failed') {
+          throw new ProblemException(502, 'service_unavailable', { detail: 'Microsoft Graph reported the copy failed.' });
+        }
+      }
+    }
+    await this.record(ctx.kind, 'copy', 'ok', copied?.id ?? id, copied?.drive_id ?? null,
+      { source_item_id: id, status }, null);
+    return { kind: ctx.kind, status, item: copied, monitor_url: location };
+  }
+
+  async patchItem(rawKind: string, rawItemId: string, raw: unknown): Promise<Json> {
+    const b = parse(patchItemBody, raw);
+    const ctx = await this.context(rawKind);
+    const id = parse(itemId, rawItemId);
+    const { data } = await this.graph(ctx, 'PATCH', `${this.drive(ctx)}/items/${encodeURIComponent(id)}`, {
+      json: {
+        ...(b.name ? { name: b.name } : {}),
+        ...(b.parent_item_id ? { parentReference: { id: b.parent_item_id } } : {}),
+      },
+    });
+    const item = mapM365Item(data);
+    await this.record(ctx.kind, b.parent_item_id ? 'move' : 'rename', 'ok', item.id, item.drive_id,
+      { name: item.name }, null);
+    return { kind: ctx.kind, item };
+  }
+
+  async deleteItem(rawKind: string, rawItemId: string, raw: unknown): Promise<Json> {
+    parse(deleteBody, raw ?? {});
+    const ctx = await this.context(rawKind);
+    const id = parse(itemId, rawItemId);
+    await this.graph(ctx, 'DELETE', `${this.drive(ctx)}/items/${encodeURIComponent(id)}`);
+    await this.record(ctx.kind, 'delete', 'ok', id, null, {}, null);
+    return { kind: ctx.kind, deleted: true, item_id: id };
+  }
+
+  // ---- Permissions and sharing ----
+  async listPermissions(rawKind: string, rawItemId: string): Promise<Json> {
+    const ctx = await this.context(rawKind);
+    const id = parse(itemId, rawItemId);
+    const { data } = await this.graph(ctx, 'GET', `${this.drive(ctx)}/items/${encodeURIComponent(id)}/permissions`);
+    return { kind: ctx.kind, items: Array.isArray(data.value) ? data.value : [] };
+  }
+
+  async invite(rawKind: string, rawItemId: string, raw: unknown): Promise<Json> {
+    const b = parse(inviteBody, raw);
+    const ctx = await this.context(rawKind);
+    const id = parse(itemId, rawItemId);
+    const { data } = await this.graph(ctx, 'POST', `${this.drive(ctx)}/items/${encodeURIComponent(id)}/invite`,
+      { json: m365InviteBody(b) });
+    await this.record(ctx.kind, 'invite', 'ok', id, null,
+      { recipients: b.recipients.length, roles: b.roles }, null);
+    return { kind: ctx.kind, items: Array.isArray(data.value) ? data.value : [] };
+  }
+
+  async shareLink(rawKind: string, rawItemId: string, raw: unknown): Promise<Json> {
+    const b = parse(shareLinkBody, raw);
+    const ctx = await this.context(rawKind);
+    const id = parse(itemId, rawItemId);
+    const { data } = await this.graph(ctx, 'POST', `${this.drive(ctx)}/items/${encodeURIComponent(id)}/createLink`, {
+      json: m365CreateLinkBody({
+        type: b.type ?? ctx.cfg.sharing_type ?? 'view',
+        scope: b.scope ?? ctx.cfg.sharing_scope ?? 'organization',
+        password: b.password, expiration: b.expiration,
+      }),
+    });
+    const link = (data.link as Json | undefined) ?? {};
+    await this.record(ctx.kind, 'share_link', 'ok', id, null,
+      { type: link.type ?? null, scope: link.scope ?? null }, null);
+    return { kind: ctx.kind, permission_id: data.id ?? null, link };
+  }
+
+  async deletePermission(rawKind: string, rawItemId: string, rawPermissionId: string, raw: unknown): Promise<Json> {
+    parse(deleteBody, raw ?? {});
+    const ctx = await this.context(rawKind);
+    const id = parse(itemId, rawItemId);
+    const permissionId = parse(itemId, rawPermissionId);
+    await this.graph(ctx, 'DELETE',
+      `${this.drive(ctx)}/items/${encodeURIComponent(id)}/permissions/${encodeURIComponent(permissionId)}`);
+    await this.record(ctx.kind, 'permission_delete', 'ok', id, null, { permission_id: permissionId }, null);
+    return { kind: ctx.kind, deleted: true, permission_id: permissionId };
+  }
+
+  // ---- Links to system records, including the decision document ----
+  private async saveLinkRow(kind: M365Kind, entityType: string, localId: string,
+    item: ReturnType<typeof mapM365Item>, relation: string, reasonText: string): Promise<Json> {
+    return this.ext.integrationDoor(Prisma.sql`SELECT m365_file_link_save(${JSON.stringify({
+      kind, entity_type: entityType, local_id: localId, item_id: item.id,
+      drive_id: item.drive_id, name: item.name, web_url: item.web_url, relation,
+    })}::jsonb, ${reasonText}::text) AS r`);
+  }
+
+  async listLinks(rawKind: string): Promise<Json> {
+    const kind = this.kind(rawKind);
+    return this.ext.integrationDoor(Prisma.sql`SELECT m365_file_links_json(${kind}::text) AS r`);
+  }
+
+  async linkItem(rawKind: string, raw: unknown): Promise<Json> {
+    const b = parse(linkBody, raw);
+    const ctx = await this.context(rawKind);
+    const { data } = await this.graph(ctx, 'GET', `${this.drive(ctx)}/items/${encodeURIComponent(b.item_id)}`);
+    const item = mapM365Item(data);
+    const link = await this.saveLinkRow(ctx.kind, b.entity_type, b.local_id, item, b.relation, b.reason);
+    await this.record(ctx.kind, 'link', 'ok', item.id, item.drive_id,
+      { entity_type: b.entity_type, local_id: b.local_id }, null);
+    return { kind: ctx.kind, item, link };
+  }
+
+  async unlink(rawKind: string, rawLinkId: string, raw: unknown): Promise<Json> {
+    const b = parse(deleteBody, raw ?? {});
+    const kind = this.kind(rawKind);
+    parse(z.string().uuid(), rawLinkId);
+    return this.ext.integrationDoor(Prisma.sql`SELECT m365_file_link_delete(
+      ${kind}::text, ${rawLinkId}::uuid, ${b.reason}::text) AS r`);
+  }
+
+  /** Uploads the decision as a document into the configured decision folder and links it to the decision. */
+  async linkDecisionDocument(rawKind: string, rawDecisionId: string, raw: unknown): Promise<Json> {
+    const b = parse(decisionLinkBody, raw);
+    const ctx = await this.context(rawKind);
+    parse(z.string().uuid(), rawDecisionId);
+    const decision = await this.ext.integrationDoor(
+      Prisma.sql`SELECT m365_decision_get(${rawDecisionId}::uuid) AS r`);
+    const name = m365DecisionFileName(rawDecisionId, b.file_name);
+    const bytes = Buffer.from(m365DecisionDocument({
+      decision_id: rawDecisionId,
+      meeting_id: String(decision.meeting_id ?? ''),
+      body: String(decision.body ?? ''),
+      created_at: typeof decision.created_at === 'string' ? decision.created_at : null,
+    }), 'utf8');
+    const folder = m365JoinPath(ctx.cfg.root_folder, ctx.cfg.decision_folder ?? 'decisions');
+    const item = await this.uploadBytes(ctx, folder, undefined, name, bytes, 'text/plain; charset=utf-8', 'replace');
+    const link = await this.saveLinkRow(ctx.kind, 'decision', rawDecisionId, item, 'decision_document', b.reason);
+    await this.record(ctx.kind, 'decision_link', 'ok', item.id, item.drive_id,
+      { decision_id: rawDecisionId, name }, null);
+    return { kind: ctx.kind, item, link };
+  }
+
+  /**
+   * Processes the decision queue filled by the database trigger on connect_meeting_decisions
+   * (only for kinds the admin enabled with auto_link_decisions). Each queued decision becomes
+   * a document in the decision folder, linked back to the decision; failures stay visible.
+   */
+  async processDecisionQueue(rawKind: string, raw: unknown): Promise<Json> {
+    const b = parse(queueBody, raw);
+    const ctx = await this.context(rawKind);
+    const queued = await this.ext.integrationDoor(
+      Prisma.sql`SELECT m365_decision_queue_json(${ctx.kind}::text) AS r`);
+    const items = (Array.isArray(queued.items) ? queued.items : []) as Json[];
+    let done = 0;
+    let failed = 0;
+    for (const q of items) {
+      try {
+        const result = await this.linkDecisionDocument(ctx.kind, String(q.decision_id), { reason: b.reason });
+        const link = (result.link as Json | undefined) ?? {};
+        await this.ext.integrationDoor(Prisma.sql`SELECT m365_decision_queue_mark(
+          ${String(q.id)}::uuid, 'done', ${'Decision document uploaded and linked.'}::text,
+          ${typeof link.id === 'string' ? link.id : null}::uuid) AS r`);
+        done += 1;
+      } catch (e) {
+        failed += 1;
+        const note = e instanceof Error ? e.message.slice(0, 500) : 'failed';
+        await this.ext.integrationDoor(Prisma.sql`SELECT m365_decision_queue_mark(
+          ${String(q.id)}::uuid, 'failed', ${note}::text, NULL) AS r`).catch(() => undefined);
+      }
+    }
+    return { kind: ctx.kind, queued: items.length, done, failed };
+  }
+
+  async listEvents(rawKind: string): Promise<Json> {
+    const kind = this.kind(rawKind);
+    return this.ext.integrationDoor(Prisma.sql`SELECT m365_file_events_json(${kind}::text) AS r`);
+  }
+}
