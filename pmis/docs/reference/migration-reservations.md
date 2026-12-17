@@ -1,0 +1,360 @@
+# Migration reservation registry
+
+One number, one migration, one owner. This file is the claim ledger for
+migration numbers from 9600 up; `pmis/tools/checks/check-migration-reservations.mjs`
+enforces it in CI (duplicate numbers in the tree, unreserved migrations, and
+registry/tree mismatches all fail).
+
+## How to reserve
+
+1. Before writing a migration, pick a number that is not in the table below,
+   not contested, and not present on `main`.
+2. Add your row to this table **in the same pull request** as the migration.
+   The row is the reservation; the first merged row wins the number.
+3. If your number is contested (table at the end), renumber before merge:
+   the pull request that keeps the number is the one named as keeper, every
+   other claimant moves to a free number and updates its mirror, spec,
+   changelog fragment and contract version together.
+4. The prisma migration and its `pmis/db/sql` mirror stay byte-identical
+   (enforced by `check-mirrors.sh`), and the contract version in
+   `openapi.yaml` matches the migration number.
+
+
+## Migration order: lexicographic, officially (2026-12-14)
+
+One decision, recorded here and in `pmis/docs/ops/deploy-and-migrations.md`:
+**migrations apply in lexicographic (byte, `LC_ALL=C`) name order** — the
+order the installer glob, the CI fresh-database gate (`LC_ALL=C sort`), the
+API test global-setup (`.sort()`) and the check tools already use. The number
+is a reservation, not a dependency order: a five-digit migration (for example
+12083) runs before four-digit ones (7226, 9124, 9643, 9795). Therefore every
+migration must guard any reference to an object a later-sorting migration
+creates: `to_regclass` checks, `record` instead of a later table's row type,
+dynamic SQL for later tables, and foreign keys late-bound in a later-sorting
+migration (the 12083 keys are bound in 9796). Flipping any one sort to numeric
+is forbidden: guards across the tree assume the lexicographic order, and the
+final definition of redefined functions depends on it. The CI gate
+"Migrations apply on an empty database (lexicographic order, fresh gate)"
+applies every migration plus `app_grants.sql` to an empty database on every
+run; a migration that only works on an already-built database fails there.
+Applied migrations are never renumbered or renamed; collisions among applied
+migrations are documented exceptions below, not renames.
+
+## Binding merge orders recorded here
+
+- **#3913 (9643-9646) before #3874 (9649)** — the dictionary tables are the
+  single metrics source; 9649 writes tables-first and regenerates its
+  setting mirror. Merging 9649 first loses admin edits (architecture
+  priority 2, 2026-12-12).
+- The canonical `pmo_settings_json()` / `admin_save_pmo_settings()` text
+  lives in **9677 (#3916)** and is carried identically in 9612, 9795 and
+  9643 so each carrier applies standalone; the check script fails if the
+  copies diverge (architecture priority 1, 2026-12-12).
+
+## Reservations
+
+| Number | Migration | Owner |
+| --- | --- | --- |
+| 9610 | ai_stack_force_rls | main |
+| 9611 | no_site_caps | main |
+| 9612 | pmo_demand_intake_scoring | #3863 |
+| 9613 | pmo07_finance | #3872 |
+| 9614 | pmo_integration_wiring | #3875 |
+| 9619 | external_integrations_teams | main |
+| 9620 | task_due_reminder | #3885 (keeper) |
+| 9623 | notification_matrix_all_channels | #3889 |
+| 9624 | prefill_from_last_seed | main |
+| 9626 | outbound_test_whatsapp_template | #2819 |
+| 9627 | custom_channel_dispatch | #2819 |
+| 9628 | benefits_realization | #3864 (keeper) |
+| 9629 | pmo_type_settings | #3865 |
+| 9630 | pmo_export_settings | #3866 (keeper) |
+| 9635 | google_maps_settings | #3900 |
+| 9636 | pmo_contract_lifecycle | #3867 |
+| 9639 | settings_registry | #3907 |
+| 9640 | settings_engine | #3907 |
+| 9641 | confirm_prefs | #3907 |
+| 9642 | settings_registry_screens | #3907 |
+| 9643 | pmo_projects_portfolio | #3913 (keeper) |
+| 9644 | pmo_strategy | #3913 (keeper) |
+| 9645 | pmo_metrics | #3913 |
+| 9646 | pmo_benefits_contractor_alerts | #3913 |
+| 9647 | pmo_telecom_metrics | #3913 (merged; #3868 allocation renumbers) |
+| 9648 | pmo_wbs_scheduling | #3873 |
+| 9649 | pmo_reports | #3874 (after #3913) |
+| 9650 | sms_channel_providers | #3888 |
+| 9651 | personal_channel_choices | #2819 |
+| 9652 | notification_quiet_digest_escalation | #2819 |
+| 9653 | settings_registry_keys | #3907 |
+| 9654 | settings_registry_remaining_keys | #3907 |
+| 9655 | main_constants_registry | main |
+| 9656 | code_integrity | main |
+| 9657 | settings_registry_main_keys | main |
+| 9658 | settings_registry_automation_keys | main |
+| 9659 | settings_registry_connect_keys | main |
+| 9660 | pmo_settings_registry_keys | #3870 |
+| 9661 | ai_write_governance | main (installer_upgrade_rollback #3912 renumbers: first merged claim keeps the number) |
+| 9662 | license_activation | #3912 |
+| 9663 | setup_wizard | #3912 |
+| 9664 | backup_restore | #3912 |
+| 9665 | audit_export | #3912 |
+| 9666 | support_sla | #3912 |
+| 9667 | ui_brand_primer | #3457 |
+| 9668 | notification_channel_kinds_after_chat | #2819 |
+| 9669 | pmo_allocation | main |
+| 9670 | pmo_demand_path | #3916 |
+| 9671 | pmo_gate_delivery | #3916 |
+| 9672 | pmo_automation_registry | #3916 |
+| 9673 | pmo_scheduled_ticks | #3916 |
+| 9674 | pmo_governance_routing | #3916 |
+| 9675 | pmo_demand_threshold | #3916 |
+| 9676 | pmo_approval_areas | #3916 |
+| 9677 | pmo_path_settings | #3916 (canonical PMO settings doors) |
+| 9678 | pmo_benefit_reviews_due | #3916 |
+| 9679 | portfolio_registry_keys_primer_brand | #3870 |
+| 9680 | baseline_writer_cutoff | #3914 |
+| 9681 | baseline_cost_match_evm | #3914 |
+| 9682 | financial_periods | #3914 |
+| 9683 | evm_availability | #3914 |
+| 9684 | timesheet_actuals | #3914 |
+| 9685 | scenario_identity | #3914 |
+| 9686 | baseline_settings_counters | #3914 |
+| 9687 | pmo_settings_registry_keys | #3825 |
+| 9688 | notification_alert_dedupe | main |
+| 9690 | pmo_programmes | #3915 |
+| 9691 | pmo_project_dependencies | #3915 |
+| 9692 | pmo_change_control | #3915 |
+| 9693 | pmo_monte_carlo | #3915 |
+| 9694 | pmo_portfolio_optimization | #3915 |
+| 9695 | pmo_capacity_heatmaps | #3915 |
+| 9696 | pmo_ai_planning | #3915 |
+| 9697 | pmo_stakeholders | #3915 |
+| 9698 | pmo_audit_packages | #3915 |
+| 9699 | pmo_roadmap_lessons_benefits_portal | #3915 |
+| 9732 | connect_mobile | main |
+| 9780 | integration_field_ownership | #3862 |
+| 9787 | deliverables_acceptance_document | main |
+| 9788 | integration_health_lag | main |
+| 9792 | integration_value_maps_definer_delete | main |
+| 9793 | integration_silence_enforcement | #3862 |
+| 9794 | pmo_cross_project_risk | #3869 |
+| 9795 | pmo_stage_gates | #3871 |
+| 9796 | pmo_path_late_binding | #3916 |
+| 9880 | register_feed_dispatch | main |
+| 9885 | due_date_alerts | main (notif ord 70) |
+| 9886 | due_date_escalation | main (notif ord 71/72) |
+| 9920 | engine_f_state_time_locks | #4026 |
+| 9921 | pmo_wbs_structures | #3873 |
+| 9922 | pmo_governance | #3915 |
+| 9923 | pmo_evm_control_accounts | #3914 |
+| 9924 | pmo_risk_appetite_reserve | #3869 |
+| 9925 | negative_benefits | #3864 |
+| 9926 | hybrid_delivery | #3326 |
+| 9927 | construction_pack | #3867 |
+| 9928 | pmo_content_library | #4011 |
+| 9929 | benefit_owner_after_closure | #3864 |
+| 9930 | search_engine | #4029 |
+| 9931 | scoring_engine | #4029 |
+| 9932 | contract_engine | #4029 |
+| 9933 | label_engine | #4029 |
+| 9934 | attachment_engine | #4029 |
+| 9935 | license_entitlements_support | #3912 (renumbered from 9927, construction_pack #3867 keeper) |
+| 9936 | construction_registers | #3335 (renumbered from 9928, pmo_content_library #4011 keeper) |
+| 9937 | ai_ask_settings | #3799 (renumbered from 9929, benefit_owner_after_closure #3864 keeper) |
+| 9938 | engine_settings_registry | #4029 |
+| 9939 | ask_complete | main |
+| 9887 | pmo_demand_registry_isolation | #3863 |
+| 9888 | pmo_type_registry_guard | #3865 |
+| 9889 | pmo_finance_registry_guard | #3872 |
+| 9890 | portfolios_unify_registry_guard | #3488 |
+| 9891 | pmo_reports_registry_guard | #3874 |
+| 9892 | pmo_benefits_registry_guard | #3864 |
+| 9893 | task_due_registry_guard | #3885 |
+| 9894 | schedule_sync_registry_guard | #3886 |
+| 9895 | calendar_sync_registry_guard | #3884 |
+| 9896 | channel_chat_registry_guard | #3883 |
+| 9897 | team_chat_registry_guard | #3882 |
+| 9898 | notification_matrix_registry_guard | #3889 |
+| 9899 | pmo_allocation_registry_guard | #3868 |
+| 9900 | pmo_stage_gates_registry_guard | #3871 |
+| 9940 | data_quality_registry_guard | main |
+| 9941 | ai_config_union | main |
+| 9942 | data_quality_trends_registry | main |
+| 9943 | report_calendar_registry_guard | main |
+| 9945 | ai_write_config_keep | main |
+| 9946 | ai_qc_governed_write | main |
+| 9947 | ai_ops_automation_draft | main |
+| 9948 | milestone_weight_suggestion_registry_guard | #4018 (declares workflow.milestone_weight_suggestion from 10570) |
+| 9949 | offline_conflict_inbox | main |
+| 10030 | milestone_weight | #3931 (before #4018, migration 10570) |
+| 10210 | data_quality_dq8 | main |
+| 10260 | report_folders_tags | main |
+| 10261 | report_templates | main |
+| 10281 | report_instant_alerts | #3942 (after #3989, the one report_alert_hits definition) |
+| 10320 | report_alert_conditions | #3927 (after #3989) |
+| 10321 | report_source_governance | main |
+| 10521 | data_quality_trends | main |
+| 10522 | data_quality_anomaly | main |
+| 10570 | milestone_weight_suggestion | #4018 (after #3931, migration 10030) |
+| 10800 | password_reset_min_timing | main |
+| 10860 | client_setup | #4024 (before #4025) |
+| 10870 | client_setup_onboarding | #4025 (after #4024, same Client Setup tab) |
+| 10930 | governance_automations | #3471 |
+| 10947 | portfolio_insight_pack | main |
+| 10948 | site_esg_asset_pack | main |
+| 10970 | label_drafts_score_schema | main |
+| 11614 | dashboard_portfolio_exceptions | main |
+| 11620 | pmo_gate_assurance | main |
+| 11621 | pmo_workforce_planning | main |
+| 11711 | report_governance | main |
+| 11712 | report_calendar_subscriptions | main |
+| 11720 | pmo_governance_wiring | #3916 |
+| 11986 | ask_additions | main |
+| 11987 | api_perf_measurement | main |
+| 12041 | ai48_foundation_persisted | main |
+| 12075 | plc_surfaces15_persisted | #3916 |
+| 12076 | ai48_plc_external9_persisted | main |
+| 12080 | plc_foundation28_persisted | #3916 |
+| 12081 | plc32_persisted | #3916 |
+| 12082 | plc_creation22_persisted | #3916 |
+| 12083 | plc_initiation_steering | #3916 |
+| 12085 | plc_activation_relations_rollup | #3916 |
+| 12222 | initiation_resource_persisted | main |
+
+## Resolved collisions (2026-12-12)
+
+- Migration **9620**: claimed by #3885 (task due reminder, created first,
+  keeper) and #3888 (SMS channel). #3888 renumbered first to 9628, then to
+  **9650** when 9628 was found reserved for benefits (#3864, keeper).
+- Migration **9630**: claimed by #3866 (PMO export, keeper) and #2819
+  (personal channel choices). #2819 renumbered to **9651**.
+- Migration **9643/9644**: claimed by #3913 (PMO foundation, keeper) and
+  #3907 (settings registry keys). #3907 renumbered to **9653/9654**.
+- Migration **9647**: claimed by #3868 (PMO allocation, keeper) and #2819
+  (quiet/digest/escalation). #2819 renumbered to **9652**.
+- `report_alert_hits` has exactly one definition, in 0900 (#3989);
+  #3942 (10281) and #3927 (10320) only insert into it and merge after #3989.
+- Client Setup is one tab: #4024 (10860, branding + trial) merges before
+  #4025 (10870, import + checklist); the merged tab carries all four
+  sections and every key stays under `client.*`.
+- Notification catalogue **ord 71/72**: already taken on main by
+  `due_date_overdue` / `due_date_escalation` (9885). #3885's `task_due` /
+  `task_overdue` join at **ord 73/74** instead.
+
+## Contested numbers in open pull requests
+
+A contested number has more than one claimant among open pull requests;
+only the keeper may merge with it, the rest renumber first (rule 3 above).
+Every number claimed by the architecture/settings/engine partition and the
+PMO carriers was inventoried live on 2026-12-12 and is reserved in the
+table above with no collision left inside that set. Numbers claimed only
+by pull requests outside that set are not recorded here yet rather than
+recording a partial inventory as complete; the CI check still prevents
+any such collision from merging, because a migration whose number is
+reserved above for a different name, or that has no reservation row, fails.
+
+| 12084 | perf57_measure_persisted | main |
+
+## Registered 2026-12-14 (isolated-test repair 4)
+
+Every migration numbered 9600 or higher found in the union of main and the
+open carriers on 2026-12-14 that had no row above is registered here, with
+the renumbering of unapplied claimants to free numbers done in their own
+carriers the same day (mirror included). Applied-on-main collisions are
+not renumbered: 8040 (chain_rules_seed + worker_registry_complete, below
+the reserved range), 9669 and 9943 (duplicate numbers already applied on
+main; applied migration names are never edited or renamed, so the
+duplicates stay as shipped). The check script carries those as named
+historical exceptions so the gate can run on any tree.
+
+| Number | Migration | Owner |
+| --- | --- | --- |
+| 9701 | report_ai_registry | #3962 |
+| 9702 | report_custom_registry | #3962/#4015 (renumbered from 9689, settings_registry_ai_reader keeper) |
+| 9734 | ai_ask_memory | #3810/#3811 |
+| 9735 | ai_semantic_index | #3811 |
+| 9736 | voice_config_registry | #1926 |
+| 9950 | ai_eval_reset_grants | #3799/#3800 |
+| 9951 | settings_registry_ai_reader | #3799/#3800 |
+| 9952 | pmo_baseline_registry_guard | #3914 |
+| 9953 | engines_registry_guard | #2145 (renumbered from 9944, report_governance_registry_guard keeper) |
+| 9954 | pmi_communications_registry_guard | #3889 (renumbered from 9944) |
+| 9955 | pmo_predictive_registry | #3869 (renumbered from 9944) |
+| 9956 | quality_capa_ui_features_guard | #3719 (renumbered from 9951, settings_registry_ai_reader keeper) |
+| 9957 | attendance_field_link | #3030 |
+| 9958 | pmo_value_control_registry_guard | #3915 (renumbered from 9948 on 2026-12-15) |
+| 9959 | settings_registry_pmo_exports | #3866 (renumbered from 9957, attendance_field_link keeper) |
+| 9960 | installer_upgrade_rollback | #3912 |
+| 9961 | license_activation | #3912 |
+| 9962 | setup_wizard | #3912 |
+| 9963 | backup_restore | #3912 |
+| 9964 | audit_export | #3912 |
+| 9965 | support_sla | #3912 |
+| 9966 | license_entitlements_support | #3912 |
+| 9967 | signed_update_trust | #3912 |
+| 9968 | signed_license_protection | #3912 |
+| 9969 | client_setup_registry_guard | #4024 (renumbered from 9960, installer_upgrade_rollback keeper) |
+| 9976 | client_setup_excel_registry_guard | #4025 (renumbered from 9970, ai_visual_late_binding keeper in #3811; registry declarations for the 10870/10910 keys, client_setup_overdue job seed and data-reset classification; 10870/10910 replay before 9639/1097 in lexical order) |
+| 10810 | report_designs | #3962/#4015 |
+| 10900 | engine_unification_g | #2145 |
+| 10910 | excel_security_settings | #4025 |
+| 10920 | excel_download_rate_limit | #4025 |
+| 10946 | launch_scenario_pack | #3873 |
+| 10960 | import_column_mapping_learning | #2145 |
+| 10961 | import_column_mappings_data_reset | #2145 |
+| 10962 | settings_registry_engines_keys | #2145 |
+| 10980 | report_from_saved_view | #3962/#4015 |
+| 11010 | report_catalogue_admin | #3962/#4015 |
+| 11615 | pmo_value_control | #3915 |
+| 11619 | report_board_pack | #3962/#4015 |
+| 11624 | pmo_business_case_pir | #3864 |
+| 11710 | report_advanced | #3962/#4015 |
+| 11721 | pmo_predictive_control_tower | #3869 |
+| 11722 | telecom_compute_board_pack | #2145 |
+| 11723 | report_custom | #3962/#4015 (renumbered from 11720 in #4015, pmo_governance_wiring keeper) |
+| 11724 | report_conversation | #3962 |
+| 11730 | notification_intelligence | #3889 |
+| 11990 | quality_ncr_capa | #3719 |
+| 12042 | ai48_automation_persisted | #4026 |
+| 12043 | ai48_domain_persisted | removed from #3915: duplicate ai48 core, sole owner is 12081 in #3916 (also seeds ai48.domain) |
+| 12044 | ai48_report_qal_persisted | #3800 (renamed from ai48_report-qal_persisted: registry names are [a-z0-9_]) |
+| 12045 | ai48_connect_persisted | #3889 |
+| 12047 | ai48_ask29_persisted | #2014 |
+| 12048 | ai48_report22_persisted | #4015 |
+| 12060 | ai_governance52_persisted | #3799/#3800 |
+| 12071 | ai_qal22_persisted | #3800 |
+| 12072 | ai48_search14_persisted | #3799/#3800 |
+| 12073 | wbs21_persisted | #3873 |
+| 12074 | ai48_plcask11_persisted | #3799/#3800 (keeper) |
+| 12077 | pmo14_persisted | #3915 |
+| 12078 | plc_governance_tolerance_persisted | #3914 |
+| 12079 | pmo14_persisted | #3864 |
+| 12086 | notification_intelligence_conflict | #3889 |
+| 12087 | ai_draft_sessions | #3873 (renumbered from 12074, ai48_plcask11_persisted keeper) |
+| 12089 | engines_hub_persisted | #1941 (renumbered from 12085, plc_activation_relations_rollup keeper) |
+| 12111 | pmi_reporting | #4015 |
+| 12112 | pmi_communications | #3889 |
+| 12113 | pmi_uncertainty | #3914 |
+| 12114 | ask_initiation_assistant | #3799/#3800 |
+| 12221 | initiation_risk_persisted | #3869 |
+| 12223 | initiation_quality_persisted | #3719 |
+| 12224 | initiation_communications_persisted | #3889 |
+| 12225 | notification_transport_settings | #3889 |
+| 12226 | pmo_competing_decision_rights | #3916 |
+| 12230 | system_footer | #4024 |
+| 9971 | automation_flow_fire_alias | #4047 (repair record-kind fire: register_definitions alias shadowed the record variable d) |
+| 9972 | pmo_termination_release | #4026 |
+| 9977 | pmo_regprocedure_forward_fix | #805 (renumbered 2026-12-16 from 12233, site_sign_logistics keeper in #2506 with 12234 in #3811 and 12235 in #4026 after it; 9977 also sorts after 9670/9671/9674/9676 in lexicographic order so the forward fix is final on a fresh database) |
+| 9978 | rollout_contract_regprocedure_forward_fix | #805 (forward fix for the remaining to_regproc signature probes in historical 9799 and 9636; sorts after both in lexicographic order) |
+| 12231 | ai48_mobile_persisted | #2610 (renumbered from 12046 above main 12226; 12227 contract of 9799 and 12230 in #4024 skipped) |
+| 12232 | perf_ui_persisted | #2610 (renumbered from 12088) |
+| 12234 | ai_visual_inspection | #3811 (renumbered from 12232 on restack onto main a63efae46754; 12232 keeper is perf_ui_persisted in #2610 on main, 12231 keeper is ai48_mobile_persisted; originally renumbered from 12226) |
+| 9970 | ai_visual_late_binding | #3811 (late binding for 12234: ai_calls FK, feature check, registry rows, union shared functions) |
+| 9973 | pmo_no_self_approval_late_binding | #3811 (repair 12226 section 03: lexicographic order let 9674 overwrite the no-self-approval route, 9643 drop the viewer level, and the backstop triggers were never created) |
+| 12235 | ai48_tick_lock_wait | #4026 (renumbered 2026-12-16 from 12233, site_sign_logistics keeper in #2506; earlier renumbered from 12231 after #2610 took 12231/12232 on main; earlier renumbered from 12226, pmo_competing_decision_rights keeper) |
+| 12308 | gis_network_layer | #3900 |
+| 9799 | rollout_one_plan | #3916 |
+| 12309 | system_identifier_footer | #4025 |
+| 9730 | product_name_default | #4025 (lexical order after 8623: ui.product_name display-name default, custom admin values kept) |
+| 9731 | ui_brand_sapphire | #4025 (lexical order after 8857/9667/9679: visible UI design list with sapphire, stored values moved) |
+| 9979 | force_row_level_security | #3380 (renumbered from 9101: the blanket FORCE loop must sort after every current migration in lexicographic order, otherwise tables created or enabled by later migrations stay unforced) |

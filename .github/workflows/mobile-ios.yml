@@ -1,0 +1,109 @@
+# Connect Mobile iOS build (unsigned).
+# Builds the Capacitor iOS app from pmis/apps/web on a macOS runner and
+# uploads the unsigned .app packaged as an unsigned IPA artifact, listed
+# for the in-system App Marketplace card (mobile:connect-mobile-ios).
+# The iOS file is the unsigned build file, distributed only as a
+# downloadable file from the system's own App Marketplace. The unsigned
+# IPA proves the iOS build only and does not install on a stock iPhone.
+name: Connect Mobile iOS
+
+on:
+  workflow_dispatch:
+    inputs:
+      server_url:
+        description: 'Production server origin, e.g. https://pmis.example.com (blank = CONNECT_SERVER_URL variable)'
+        required: false
+        type: string
+  push:
+    branches: [main, build/siteconnect-foundation]
+    paths:
+      - '.github/workflows/mobile-ios.yml'
+      - 'pmis/apps/web/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ios:
+    name: Connect Mobile iOS unsigned build
+    runs-on: xcode-27 # Capacitor 9 requires Xcode 27; macos-15/26 images stop at Xcode 16/26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0, pinned by commit (S-5)
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: pmis/apps/web/package-lock.json
+
+      - name: Install web dependencies
+        working-directory: pmis/apps/web
+        run: npm ci
+
+      - name: Resolve production server address (admin setting, never coded)
+        env:
+          INPUT_SERVER_URL: ${{ inputs.server_url }}
+          VAR_SERVER_URL: ${{ vars.CONNECT_SERVER_URL }}
+        run: |
+          SERVER_URL="${INPUT_SERVER_URL:-$VAR_SERVER_URL}"
+          if [ -n "$SERVER_URL" ]; then
+            case "$SERVER_URL" in https://*) ;; *) echo "server_url must be https"; exit 1;; esac
+            echo "VITE_API_BASE_URL=${SERVER_URL%/}/api/v1" >> "$GITHUB_ENV"
+            echo "production server: ${SERVER_URL%/}"
+          else
+            echo "production server: unset, app uses on-device runtime override / same-origin"
+          fi
+
+      # macOS arm64 runners give Node a ~2 GB heap by default and tsc (in
+      # `npm run build`) runs out of memory there; the Ubuntu Web/Android jobs
+      # pass with a larger default heap. Raise it for this step only.
+      - name: Build web assets and sync Capacitor iOS
+        working-directory: pmis/apps/web
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
+        run: |
+          npm run build
+          npx cap sync ios
+
+      - name: Install CocoaPods dependencies
+        working-directory: pmis/apps/web/ios/App
+        run: pod install
+
+      - name: Build iOS app unsigned
+        working-directory: pmis/apps/web/ios/App
+        run: |
+          xcodebuild \
+            -workspace App.xcworkspace \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package unsigned IPA
+        run: |
+          APP_PATH="$(find "$RUNNER_TEMP/DerivedData/Build/Products" -maxdepth 2 -name '*.app' -type d | head -n 1)"
+          echo "app: $APP_PATH"
+          test -n "$APP_PATH"
+          mkdir -p "$RUNNER_TEMP/Payload"
+          cp -R "$APP_PATH" "$RUNNER_TEMP/Payload/"
+          cd "$RUNNER_TEMP"
+          zip -qry connect-mobile-ios-unsigned.ipa Payload
+          ls -l connect-mobile-ios-unsigned.ipa
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2, pinned by commit (S-5)
+        with:
+          name: connect-mobile-ios
+          path: ${{ runner.temp }}/connect-mobile-ios-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 30
