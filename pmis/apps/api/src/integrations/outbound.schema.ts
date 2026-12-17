@@ -112,3 +112,19 @@ export const outboundCustomChannelSchema = z.object({
   secret: z.string().min(1).max(500).optional(),
 }).strict();
 export const outboundReasonSchema = z.object({ reason }).strict();
+
+/**
+ * N-094: the one line a Slack or Teams chat destination posts:
+ * "<product name>: <notice kind> - <title>". The kind is the event key with
+ * its underscores read as spaces ("notice" when there is none); the title is
+ * flattened to one line and capped at 300 characters. No body, amount,
+ * recipient or link is ever included.
+ */
+export function chatText(payload: { event?: unknown; title?: unknown }, productName = "PMIS"): string {
+  const oneLine = (value: unknown): string =>
+    typeof value === "string" ? value.replace(/\s+/g, " ").trim() : "";
+  const product = oneLine(productName) || "PMIS";
+  const kind = oneLine(typeof payload?.event === "string" ? payload.event.replace(/[_-]+/g, " ") : "") || "notice";
+  const title = oneLine(payload?.title).slice(0, 300).trimEnd();
+  return title ? `${product}: ${kind} - ${title}` : `${product}: ${kind}`;
+}
