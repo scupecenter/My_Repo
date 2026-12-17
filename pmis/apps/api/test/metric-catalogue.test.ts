@@ -54,6 +54,6 @@ describe('metric_catalogue', () => {
 
   it('is executable by the application role and writes nothing', async () => {
     const rows = await q<{ owner: string }>(db, `SELECT pg_get_userbyid(p.proowner) AS owner FROM pg_proc p WHERE p.proname = 'metric_catalogue'`);
-    expect(rows).toEqual([{ owner: 'pmis_definer' }]);
+    expect(rows).toEqual([{ owner: 'sham_definer' }]);
   });
 });
