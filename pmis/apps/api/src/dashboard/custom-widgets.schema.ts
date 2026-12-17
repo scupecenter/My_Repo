@@ -2,7 +2,7 @@ import { z } from "zod";
 
 const code = z.string().regex(/^custom_[0-9]{1,6}$/);
 
-export const customWidgetSchema = z
+const customWidgetSchema = z
   .object({
     code,
     name_en: z.string().trim().min(1).max(80),
@@ -12,7 +12,7 @@ export const customWidgetSchema = z
     measure: z.enum(["count", "share", "avg_days"]),
     date_from: z.string().max(80).nullish(),
     date_to: z.string().max(80).nullish(),
-    chart: z.enum(["none", "bar", "donut"]).default("none"),
+    chart: z.enum(["none", "bar", "donut", "list"]).default("none"),
   })
   .strict();
 
