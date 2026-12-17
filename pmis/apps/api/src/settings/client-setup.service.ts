@@ -88,7 +88,7 @@ export interface ClientBrandingPublicDto {
   version: number;
 }
 
-const SYSTEM_FOOTER_LINK_KEYS = ['terms', 'privacy', 'security', 'support', 'documentation', 'status', 'cookies', 'do_not_share'] as const;
+export const SYSTEM_FOOTER_LINK_KEYS = ['terms', 'privacy', 'security', 'support', 'documentation', 'status', 'cookies', 'do_not_share'] as const;
 export type SystemFooterLinkKey = (typeof SYSTEM_FOOTER_LINK_KEYS)[number];
 
 export interface SystemFooterLinkDto {
