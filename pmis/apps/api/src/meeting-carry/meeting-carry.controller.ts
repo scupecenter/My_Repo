@@ -33,4 +33,9 @@ export class MeetingCarryController {
   carry(@Auth() auth: AuthContext, @Param('id') id: string) {
     return this.svc.carry(auth, id);
   }
+
+  @Get('registers/meetings/records/:id/carried-to')
+  carriedTo(@Auth() auth: AuthContext, @Param('id') id: string) {
+    return this.svc.carriedTo(auth, id);
+  }
 }

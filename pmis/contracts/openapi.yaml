@@ -4,6 +4,7 @@ info:
   version: 0.15.12308
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.9877 (2026-12-10): item 29 follow-up, the carried-to read of a meeting (migration 8076, mirror `db/sql/8076_recurrence_carry_over.sql`). Additive. `GET /registers/meetings/records/{record_id}/carried-to` (`admin.settings` view): the later meetings the open actions of this meeting were carried to, derived from the `carried_from` child column (`<entity id>#<row number>`) written by the 0.15.6021 carry; read only, one item per carried action (`row`, `record_id`, `title`, `meeting_date`). New database function `meeting_carried_to(uuid)`. Also reclaimed: the `recurrence_of` list filter of `GET /registers/{register_key}/records` (spec #1571, `admin.settings` view). No grant, role or permission change.
     - 0.15.12308 (2026-12-15, ISDP-08): the GIS network layer (migration 12308, mirror `db/sql/12308_gis_network_layer.sql`; spec `docs/spec/gis-network-layer.md`). Additive. Project, then network, then site over the merged site map and geofence; `UiMap` gains the optional `gis_*` keys (provider `osm` base, `google` only as the 9635 settings option) and the `tile_source`/`google_*`/`geocoding_provider` keys of 0.15.9635. New paths: `GET /gis/overview`, `POST /gis/networks`, `PUT /gis/networks/{id}`, `POST /gis/networks/{id}/sites`, `DELETE /gis/networks/{id}/sites/{siteId}`, `PUT /gis/layers`, `GET /gis/route`, `POST`/`GET /gis/field-collections`, `POST /gis/field-collections/{id}/review`, `GET /gis/report`, `POST /gis/ai-drafts`, `POST /gis/ai-drafts/{id}/decide`, plus the 9635 doors `GET /maps/google/status`, `GET /maps/google/geocode`, `GET /maps/google/tiles/{layer}/{z}/{x}/{y}`, `GET`/`PUT /settings/map-google-key` (write-only key, never returned). Doors are checked against the `sites` grid and the caller's regions; field collection is idempotent by `client_id`; AI drafts apply nothing by themselves.
     - 0.15.12234 (2026-12-15, migration 12234, ISDP-09): AI visual inspection as a human reviewer's assistant only. Feature `visual_inspection` (default off) drafts findings over quality photos with evidence, confidence, checklist diff and sources; a person approves or rejects the draft. No automatic acceptance, sending or deletion (`auto_accepted` always false). `PUT /settings/ai/visual` (scope/model/limits/confidence/retention/cost/external lock/emergency stop/auto-request/maker-checker/escalation; reason, If-Match, step-up, audit), `POST/GET /ai/visual-inspection`, `GET /ai/visual-inspection/stats`, `GET /ai/visual-inspection/{id}`, `POST /ai/visual-inspection/{id}/run`, `POST /ai/visual-inspection/{id}/decision`; region-membership scoped, quality photo/slot/site/task/KCP relations, central notifications, daily expiry/escalation/retention job, forced-RLS door table.
     - 0.15.9735 (2026-12-16, migration 9735): semantic index (embeddings ranking behind the reader gates; the index never answers, it only ranks, every hit re-read as the caller). Feature `semantic_index` default off; `PUT /settings/ai/semantic` per-source doors and chunking knobs, reason/If-Match/step-up/audit; ask gains `semantic: true`. Deploy prerequisite: pgvector on PostgreSQL 16.
@@ -26930,6 +26931,25 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /registers/meetings/records/{record_id}/carried-to:
+    parameters:
+    - {$ref: '#/components/parameters/RegisterRecordId'}
+    get:
+      tags: [registers]
+      operationId: getMeetingCarriedTo
+      summary: The later meetings the open actions of this meeting were carried to (0.15.9877)
+      description: |
+        0.15.9877. Read only and derived from the `carried_from` tags (`<entity id>#<row number>`) written by the 0.15.6021 carry: one item per carried action. Needs the `admin.settings` view. An empty list when nothing was carried.
+      x-db-path: meeting_carried_to
+      responses:
+        '200':
+          description: The carried-to rows.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MeetingCarriedTo'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /settings/file-limits:
     get:
       tags: [settings]
@@ -35938,6 +35958,10 @@ paths:
       - name: entity_id
         in: query
         description: All versions of one logical record.
+        schema: {type: string, format: uuid}
+      - name: recurrence_of
+        in: query
+        description: '0.15.9877 (spec #1571): only the records that recur from the given previous record; the value is the previous record''s id or its entity id. Needs the `admin.settings` view.'
         schema: {type: string, format: uuid}
       - name: all_versions
         in: query
@@ -61827,6 +61851,20 @@ components:
               withdrawn_by: { type: [string, 'null'], format: uuid }
               withdrawn_by_name: { type: [string, 'null'] }
               restorable_until: { type: string, format: date-time }
+    MeetingCarriedTo:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [row, record_id, title, meeting_date]
+            properties:
+              row: {type: integer, minimum: 1, description: '0.15.9877. The row number of the action in this meeting (its side of the carried_from tag).'}
+              record_id: {type: string, format: uuid}
+              title: {type: [string, 'null']}
+              meeting_date: {type: [string, 'null']}
     RecycleBin:
       type: object
       required: [retention_days, version, items]
