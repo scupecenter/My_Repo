@@ -68,3 +68,6 @@ updates:
       default-days: 3
     open-pull-requests-limit: 5
     labels: [dependencies]
+    groups:
+      all-updates:
+        patterns: ['*']
