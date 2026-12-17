@@ -1,4 +1,4 @@
-workspace "Telecom PMO over PMIS" "C4 model extracted statically from main 275133388a55c54944156fc66691a3a390e511a3 merged into the quality-tools carrier (2026-12-16); approved for continuous checking. Known problems C4-20261215-01..22 are tracked in the Master; this model describes the actual structure, not the target. Inventory re-measured 2026-12-16 on the saved-view pills carrier: 8022 files; merged with main fb6947cf8a97 (#4047 automation six-channel proof): 8040 files; unioned 2026-12-16 with main d607851e9413 (#3811 AI semantic index and visual inspection): 8072 files; unioned 2026-12-16 with carrier #2506 (site sign, PO receipt check, warehouse registry reset) on main 4b10d240e740 (#805): 8104 files; audit fix on #2506 adds the site-sign-door direct database test: 8105 files; unioned 2026-12-16 with main 18e9171eeb2c (#3777 visit checklists + KCP/Smart QC, migrations 1507/1510): 8123 files; container/component counts below are the union. Recounted 2026-12-16 against main 97edd02e6a93: 8135 files, 1853 docs files, 938 migrations; the earlier recorded counts undercounted by 6 docs files already present on main, and main has since added 2 changelog fragments." {
+workspace "Telecom PMO over PMIS" "C4 model extracted statically from main 275133388a55c54944156fc66691a3a390e511a3 merged into the quality-tools carrier (2026-12-16); approved for continuous checking. Known problems C4-20261215-01..22 are tracked in the Master; this model describes the actual structure, not the target. Inventory re-measured 2026-12-16 on the saved-view pills carrier: 8022 files; merged with main fb6947cf8a97 (#4047 automation six-channel proof): 8040 files; unioned 2026-12-16 with main d607851e9413 (#3811 AI semantic index and visual inspection): 8072 files; unioned 2026-12-16 with carrier #2506 (site sign, PO receipt check, warehouse registry reset) on main 4b10d240e740 (#805): 8104 files; audit fix on #2506 adds the site-sign-door direct database test: 8105 files; unioned 2026-12-16 with main 18e9171eeb2c (#3777 visit checklists + KCP/Smart QC, migrations 1507/1510): 8123 files; container/component counts below are the union. Recounted 2026-12-16 against main 97edd02e6a93: 8135 files, 1853 docs files, 938 migrations; the earlier recorded counts undercounted by 6 docs files already present on main, and main has since added 2 changelog fragments. Unioned 2026-12-17 with main 4d2c38ca8b61 (#3900 Google Maps settings option and GIS network layer merged): 8163 files, 1857 docs files, 940 migrations; container/component counts below are the union counts." {
 
     model {
         admin = person "System Administrator" "Configures settings, permissions, PMO type; activates features"
@@ -16,9 +16,9 @@ workspace "Telecom PMO over PMIS" "C4 model extracted statically from main 27513
         weather = softwareSystem "Weather Service" "apps/api/src/weather" "External"
 
         product = softwareSystem "Telecom PMO over PMIS" "One product: PMO governance over PMIS project/site execution; settings-driven; no mandatory programme layer" {
-            web = container "Web App" "864 page files, 194 API client files, EN/AR RTL; Capacitor shell for Android/iOS" "React, TypeScript, Vite, Capacitor" {
+            web = container "Web App" "864 page files, 196 API client files, EN/AR RTL; Capacitor shell for Android/iOS" "React, TypeScript, Vite, Capacitor" {
                 webPages = component "Pages" "src/pages (864 files)" "React"
-                webApi = component "API Clients" "src/api (194 files) + generated schema.d.ts from OpenAPI" "TypeScript"
+                webApi = component "API Clients" "src/api (196 files) + generated schema.d.ts from OpenAPI" "TypeScript"
                 webMocks = component "Mocks" "src/mocks (85 files) - dev/test only, must not ship as behaviour" "MSW"
             }
             connectMobile = container "Connect Mobile Library" "28 files: offline, sync, push, attendance, marketplace, ai-mobile; no PMO" "TypeScript" {
@@ -26,10 +26,10 @@ workspace "Telecom PMO over PMIS" "C4 model extracted statically from main 27513
                 cmPush = component "Push" "src/push.ts" "TypeScript"
                 cmMarket = component "Marketplace Client" "src/marketplace.ts - app file from own App Marketplace" "TypeScript"
             }
-            api = container "API" "260 controllers, 315 services, 125 module folders, 1 app.module.ts (500 imports)" "NestJS, TypeScript" {
+            api = container "API" "262 controllers, 317 services, 127 module folders, 1 app.module.ts (499 imports)" "NestJS, TypeScript" {
                 identity = component "Identity & Access" "auth, users, roles, permissions, matrix, security, delegations (auth 27, security 22 files)" "NestJS"
                 pmo = component "PMO Layer" "pmo, pmo-foundation, pmo-baseline, pmo-allocation, pmo-benefits, pmo-demand, pmo-wbs, pmo-wbs21, pmo14, pmo-reports, pmo-exports, pmo-features, pmo-governance, pmo-integration, pmo-path, pmo-risk, pmo-predictive, rollout-plan, sales-readiness, portfolios, portfolio-insight, board-pack" "NestJS"
-                pmisExec = component "PMIS Execution" "sites, site-master, workflow (17), registers (32), contractors, warehouse, poreceipt, sitesign, qc, sla, schedules, templates, master-import (15)" "NestJS"
+                pmisExec = component "PMIS Execution" "sites, site-master, workflow (17), registers (32), contractors, warehouse, poreceipt, sitesign, gis, maps, qc, sla, schedules, templates, master-import (15)" "NestJS"
                 engines = component "Engines" "engines (10) + engines-hub (4) + template-engine; intended: 1 unified engine per concern" "NestJS"
                 settings = component "Settings Engine" "settings (76 files) + scattered settings controllers in pmo-foundation/connect-mobile/messages/dashboard" "NestJS"
                 notifications = component "Central Notifications" "notifications (15): notification-center.service is the 1 writer; channel-registry; escalation; dedupe" "NestJS"
@@ -42,9 +42,9 @@ workspace "Telecom PMO over PMIS" "C4 model extracted statically from main 27513
                 connectApi = component "Connect Mobile API" "connect-mobile (6), push, connect-advanced, connect-ask" "NestJS"
             }
             worker = container "Worker" "Same API binary, PROCESS_ROLE=worker, no HTTP port (src/main.ts)" "NestJS"
-            db = container "Database" "PostgreSQL 16, RLS, definer functions, audit; 231 Prisma models, 35 enums; 938 migrations + 937 numbered db/sql mirrors" "PostgreSQL 16" "Database"
+            db = container "Database" "PostgreSQL 16, RLS, definer functions, audit; 236 Prisma models, 35 enums; 940 migrations + 939 numbered db/sql mirrors" "PostgreSQL 16" "Database"
             objectStore = container "Object Storage" "Documents/photos; MinIO template in infra, @aws-sdk/client-s3 in api deps" "S3 / MinIO" "Database"
-            contract = container "OpenAPI Contract" "pmis/contracts/openapi.yaml: 1858 paths, 2339 operations, 5.03 MB" "OpenAPI 3.1"
+            contract = container "OpenAPI Contract" "pmis/contracts/openapi.yaml: 1874 paths, 2357 operations, 5.04 MB" "OpenAPI 3.1"
             contractsPkg = container "Shared Contracts Package" "pmis/packages/contracts: 15 files, src/index.ts 11 KB" "TypeScript"
         }
 

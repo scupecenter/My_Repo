@@ -157,7 +157,7 @@ jobs:
     name: Structurizr/C4 model and drift check
     if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4, pinned by commit (S-5)
         with:
@@ -181,17 +181,23 @@ jobs:
           # Google's Docker Hub mirror instead; the digest pin is unchanged
           # and still verifies the exact image content. Bounded retries
           # remain for a transient mirror refusal.
-          image="mirror.gcr.io/structurizr/structurizr:2026.09.19-noble@sha256:a8f29550c60d1d03691f0dc474deabf31c1c1d72182c0bb02659b0b1d16dfd84"
-          pulled=0
-          for attempt in 1 2 3 4 5; do
-            if docker pull "$image"; then
-              pulled=1
-              break
+          image="structurizr/structurizr:2026.09.19-noble@sha256:a8f29550c60d1d03691f0dc474deabf31c1c1d72182c0bb02659b0b1d16dfd84"
+          mirror="mirror.gcr.io/structurizr/structurizr:2026.09.19-noble@sha256:a8f29550c60d1d03691f0dc474deabf31c1c1d72182c0bb02659b0b1d16dfd84"
+          pulled=""
+          for attempt in 1 2 3; do
+            for candidate in "$mirror" "$image"; do
+              if docker pull "$candidate"; then
+                pulled="$candidate"
+                break 2
+              fi
+              echo "docker pull $candidate failed (round $attempt)"
+            done
+            if [ "$attempt" -lt 3 ]; then
+              sleep $((attempt * 30))
             fi
-            echo "docker pull attempt $attempt failed; retrying after backoff"
-            sleep $((attempt * 30))
           done
-          test "$pulled" = 1
+          test -n "$pulled"
+          image="$pulled"
           docker run --rm -v "$GITHUB_WORKSPACE:/usr/local/structurizr" \
             "$image" \
             validate -workspace /usr/local/structurizr/pmis/docs/architecture/c4/workspace.dsl
