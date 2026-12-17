@@ -398,6 +398,6 @@ Open points: Q175 to Q187 in `open-questions.md`.
 ## 13. Short result cache (D62, performance)
 
 `GET /dashboard` reads `dash_overview` through a 30 second in-process cache keyed by the caller's regions, the filters, the view, the override flag and the site set; the
-figures can be up to 30 seconds old and `meta.as_of` says when they were read. Settings, goals, weights and the other configuration writes clear it at once. See `docs/ops/load-test.md`.
+figures can be up to 30 seconds old and `meta.as_of` says when they were read. An execution write (a task transition or a site write, PMO item 8), settings, goals, weights and the other configuration writes clear it at once, so the next read returns the live figure. See `docs/ops/load-test.md`.
 
 Open points: Q340 to Q393 in `open-questions.md`.
