@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Sham PMIS: point-in-time restore of Sham PMIS database into a SCRATCH cluster (owner answer Q196; RTO 4 hours, owner-answers-2026-11-04.md).
+# PMO/PMIS: point-in-time restore of PMO/PMIS database into a SCRATCH cluster (owner answer Q196; RTO 4 hours, owner-answers-2026-11-04.md).
 # It never touches the live cluster: the data directory must be new or empty and outside DB_LIVE_PGDATA, and the port must be neither
 # 5432 nor the live PMIS port. The restored server runs on the given port, is verified, then stopped (unless --keep-running).
 #
@@ -11,7 +11,7 @@
 #   --verify-sql   a SQL file run on the restored database; its output is printed
 #   --keep-running leave the scratch server running for inspection (default: stop it after the checks)
 #
-# Example drill: sudo -u postgres /usr/local/lib/sham/db-restore.sh --pgdata /var/restore/pmis-pgdata --port 55433 \
+# Example drill: sudo -u postgres $SYSTEM_LIB_DIR/db-restore.sh --pgdata /var/restore/pmis-pgdata --port 55433 \
 #                  --target-time '2026-11-04 10:15:00+02' --verify-sql /root/verify.sql
 set -euo pipefail
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
