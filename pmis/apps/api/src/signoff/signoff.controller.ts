@@ -47,6 +47,43 @@ export class SignoffController {
     return this.svc.revoke(auth, body);
   }
 
+  @Post('documents/signoffs/lifecycle')
+  @HttpCode(201)
+  lifecycle(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.lifecycle(auth, body);
+  }
+
+  @Get('documents/signoffs/:id/verify')
+  verify(@Param('id') id: string, @Query('presented_sha256') presented: string | undefined, @Query('esign_valid') esignValid: string | undefined, @Query('floor') floor: string | undefined) {
+    return this.svc.verify(id, presented, esignValid === 'true', Math.min(3, Math.max(0, Number(floor ?? 1) || 1)));
+  }
+
+  @Get('settings/trust-policy')
+  trustPolicy(@Query() q: Record<string, string | undefined>) {
+    return this.svc.trustPolicy(q);
+  }
+
+  @Put('settings/trust-policy')
+  putTrustPolicy(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.putTrustPolicy(auth, body);
+  }
+
+  @Post('settings/trust-policy/exceptions')
+  @HttpCode(201)
+  postTrustException(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.postTrustException(auth, body);
+  }
+
+  @Get('documents/trust/key-purposes')
+  keyPurposes() {
+    return this.svc.keyPurposes();
+  }
+
+  @Get('documents/trust/evidence')
+  evidence(@Query('kind') kind: string | undefined, @Query('ref') ref: string | undefined) {
+    return this.svc.evidence(kind, ref);
+  }
+
   @ExportAction()
   @Get('documents/signoffs/:id/copy')
   async copy(@Param('id') id: string, @Res({ passthrough: true }) res: Response) {

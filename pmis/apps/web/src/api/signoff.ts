@@ -10,7 +10,8 @@ export interface SignoffSetting extends SignoffPublic {
   corner: SignoffCorner; page: SignoffPage; version: number; updated_at: string | null; updated_by: { id: string; display_name: string } | null;
 }
 export interface Signoff {
-  id: string; event: 'sign' | 'revoke'; level: 1 | 2; revokes_id: string | null;
+  id: string; event: 'sign' | 'revoke' | 'void' | 'supersede' | 'expire'; level: 1 | 2; revokes_id: string | null;
+  assurance?: number; frozen_sha256?: string | null; target_id?: string | null; policy_source?: string | null; state?: string;
   signer_name: string; signer_employee_id: string | null; reason: string | null;
   copy_kind: 'stamped' | 'certificate' | null; created_at: string;
 }
@@ -51,3 +52,19 @@ export const useSetSignoffSetting = () => {
     onSettled: () => { void qc.invalidateQueries({ queryKey: ['signoff-setting'] }); void qc.invalidateQueries({ queryKey: ['signoff-settings'] }); },
   });
 };
+
+/** Trust core (12453): lifecycle without erasure, independent verification, scoped policy, evidence, key purposes. */
+export const useLifecycleSignoff = (kind: SignoffDocKind, ref: string) => {
+  const qc = useQueryClient();
+  return useMutation<Signoff, ApiError, { signoff_id: string; event: 'void' | 'supersede' | 'expire'; reason: string }>({
+    mutationFn: (body) => api.post('/documents/signoffs/lifecycle', { body }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['signoffs', kind, ref] }); },
+  });
+};
+export interface SignoffVerification { valid: boolean; digitally_signed: boolean; state: string; assurance: number; frozen_sha256: string | null; reason: string }
+export const verifySignoff = (id: string, floor = 1) => api.get<SignoffVerification>(`/documents/signoffs/${id}/verify`, { query: { floor } });
+export const useTrustPolicy = (q: Record<string, string> = {}) =>
+  useQuery({ queryKey: ['trust-policy', q], retry: false, queryFn: () => api.get('/settings/trust-policy', { query: q }) });
+export const useTrustEvidence = (kind: SignoffDocKind, ref: string | undefined, on: boolean) =>
+  useQuery({ queryKey: ['trust-evidence', kind, ref], enabled: on && !!ref, retry: false, queryFn: () => api.get('/documents/trust/evidence', { query: { kind, ref } }) });
+export const useKeyPurposes = () => useQuery({ queryKey: ['trust-key-purposes'], retry: false, queryFn: () => api.get('/documents/trust/key-purposes') });

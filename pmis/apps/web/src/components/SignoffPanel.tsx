@@ -65,6 +65,8 @@ function SignoffPanelInner({ kind, docRef, testid }: { kind: SignoffDocKind; doc
                 <span className={`chip ${r.revoked ? 'line-through opacity-60' : ''}`}>{t('signoff.level', { level: r.level })}</span>
                 <span className={r.revoked ? 'line-through opacity-60' : ''}>{r.signer_name}{r.signer_employee_id ? ` (${r.signer_employee_id})` : ''}</span>
                 <span className="text-mute">{when(r.created_at)}</span>
+                {typeof r.assurance === 'number' && <span className="chip" data-testid={`${testid}-assurance-${r.id}`}>A{r.assurance}</span>}
+                {r.state && r.state !== 'active' && <span className="chip">{r.state}</span>}
                 {r.revoked && <span className="chip">{t('signoff.revoked_badge')}</span>}
                 <Tip text={t('signoff.view_copy')}>
                   <button className="btn px-1" aria-label={t('signoff.view_copy')} data-testid={`${testid}-copy-${r.id}`}
@@ -78,7 +80,7 @@ function SignoffPanelInner({ kind, docRef, testid }: { kind: SignoffDocKind; doc
               </>
             ) : (
               <>
-                <span className="chip">{t('signoff.revoke_event', { level: r.level })}</span>
+                <span className="chip">{r.event === 'revoke' ? t('signoff.revoke_event', { level: r.level }) : r.event}</span>
                 <span>{r.signer_name}</span>
                 <span className="text-mute">{when(r.created_at)}{r.reason ? ` (${r.reason})` : ''}</span>
               </>

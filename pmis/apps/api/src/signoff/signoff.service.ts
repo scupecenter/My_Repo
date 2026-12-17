@@ -14,6 +14,7 @@ import { sha256Hex } from '../documents/file-crypto';
 import { attachmentHeader } from '../documents/naming';
 import { StorageService } from '../documents/storage.service';
 import { certificatePdf, isPdf, stampPdf, type StampInfo } from './stamp';
+import { KEY_PURPOSES, TRUST_EVENT_CATALOG, verifyFrozenCopy } from './trust-core';
 
 const putSettings = z
   .object({
@@ -25,9 +26,27 @@ const putSettings = z
   })
   .strict();
 const signBody = z
-  .object({ doc_kind: z.enum(['file', 'generated']), doc_ref: z.string().uuid(), level: z.union([z.literal(1), z.literal(2)]) })
+  .object({
+    doc_kind: z.enum(['file', 'generated']), doc_ref: z.string().uuid(), level: z.union([z.literal(1), z.literal(2)]),
+    assurance: z.union([z.literal(1), z.literal(2), z.literal(3)]).optional(),
+    exception_id: z.string().uuid().optional(), expires_at: z.string().datetime({ offset: true }).optional(),
+  })
   .strict();
 const revokeBody = z.object({ signoff_id: z.string().uuid(), reason: z.string().trim().min(3).max(1000) }).strict();
+const lifecycleBody = z.object({ signoff_id: z.string().uuid(), event: z.enum(['void', 'supersede', 'expire']), reason: z.string().trim().min(3).max(1000) }).strict();
+const policyBody = z.object({
+  scope_kind: z.enum(['global', 'organization', 'project', 'role', 'document_type']), scope_key: z.string().trim().min(1).max(200),
+  assurance: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]),
+  requirement: z.enum(['mandatory', 'optional', 'conditional', 'off']),
+  enabled: z.boolean(), channels: z.array(z.string().max(40)).max(8), settings: z.record(z.string(), z.unknown()),
+  reason: z.string().trim().min(3).max(1000),
+}).strict();
+const exceptionBody = z.object({
+  scope_kind: z.enum(['global', 'organization', 'project', 'role', 'document_type']), scope_key: z.string().trim().min(1).max(200),
+  waived_to_assurance: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+  second_approver: z.string().uuid(), expires_at: z.string().datetime({ offset: true }),
+  reason: z.string().trim().min(3).max(1000),
+}).strict();
 
 interface SettingJson {
   enabled: boolean;
@@ -52,7 +71,12 @@ interface DocInfo {
 
 interface SignoffRow {
   id: string;
-  event: 'sign' | 'revoke';
+  event: 'sign' | 'revoke' | 'void' | 'supersede' | 'expire';
+  assurance: number;
+  frozen_sha256: string | null;
+  target_id: string | null;
+  policy_source: string | null;
+  state: string;
   level: number;
   revokes_id: string | null;
   signer_id: string;
@@ -66,7 +90,9 @@ interface SignoffRow {
 
 const ROWS = Prisma.sql`
   SELECT s.id::text AS id, s.event::text AS event, s.level, s.revokes_id::text AS revokes_id, s.signer_id::text AS signer_id,
-    s.signer_name, s.signer_employee_id, s.reason, s.copy_kind, s.copy_key::text AS copy_key, s.created_at
+    s.signer_name, s.signer_employee_id, s.reason, s.copy_kind, s.copy_key::text AS copy_key, s.created_at,
+    s.assurance, s.frozen_sha256, s.target_id::text AS target_id, s.policy_source,
+    CASE WHEN s.event = 'sign' THEN trust_signoff_state(s.id) ELSE s.event END AS state
   FROM document_signoffs s`;
 
 const readAll = async (stream: AsyncIterable<unknown>): Promise<Buffer> => {
@@ -205,8 +231,8 @@ export class SignoffService {
     }
     const steps = d ? await this.stepsNeeded(s, d.task_id) : s.steps;
     const rows = await this.rowsOf(kind, ref);
-    const revoked = new Set(rows.filter((r) => r.event === 'revoke').map((r) => r.revokes_id as string));
-    const active = rows.filter((r) => r.event === 'sign' && !revoked.has(r.id));
+    const revoked = new Set(rows.filter((r) => r.event !== 'sign').map((r) => (r.target_id ?? r.revokes_id) as string));
+    const active = rows.filter((r) => r.event === 'sign' && r.state === 'active');
     const activeL1 = active.find((r) => r.level === 1);
     const activeL2 = active.find((r) => r.level === 2);
     const me = auth.user.id;
@@ -230,7 +256,8 @@ export class SignoffService {
         copy_kind: r.copy_kind,
         created_at: r.created_at,
         revoked: revoked.has(r.id),
-        may_revoke: r.event === 'sign' && !revoked.has(r.id) && (r.signer_id === me || isAdmin) && !(r.level === 1 && activeL2),
+        assurance: r.assurance, frozen_sha256: r.frozen_sha256, target_id: r.target_id, policy_source: r.policy_source, state: r.state,
+        may_revoke: r.event === 'sign' && r.state === 'active' && (r.signer_id === me || isAdmin) && !(r.level === 1 && activeL2),
       })),
     };
   }
@@ -259,6 +286,10 @@ export class SignoffService {
     if (base && base.length > HARD_MAX_BYTES) {
       throw new ProblemException(413, 'file_too_large', { detail: 'The file is too large to stamp.', extra: { max_size_mb: Math.floor(HARD_MAX_BYTES / 1024 / 1024) } });
     }
+    // Freeze before signing (item 3): the bytes about to be stamped must be the recorded source, hash for hash.
+    if (b.level === 1 && base && sha256Hex(base) !== d.sha256) {
+      throw new ProblemException(409, 'invalid_transition', { detail: 'The source file changed since it was recorded; refresh and sign the current frozen copy.' });
+    }
     const info: StampInfo = { level: b.level, name: auth.user.displayName, employeeId: auth.user.employeeId, at: new Date(), sourceSha256: d.sha256 };
     let copy: Buffer;
     let copyKind: 'stamped' | 'certificate';
@@ -278,8 +309,9 @@ export class SignoffService {
     await this.storage.store.put(key, copy);
     try {
       const rows = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`
-        INSERT INTO document_signoffs (event, doc_kind, doc_ref, level, copy_key, copy_sha256, copy_kind, copy_size)
-        VALUES ('sign', ${b.doc_kind}, ${b.doc_ref}::uuid, ${b.level}, ${key}, ${sha256Hex(copy)}, ${copyKind}, ${copy.length})
+        INSERT INTO document_signoffs (event, doc_kind, doc_ref, level, copy_key, copy_sha256, copy_kind, copy_size, assurance, frozen_sha256, exception_id, expires_at)
+        VALUES ('sign', ${b.doc_kind}, ${b.doc_ref}::uuid, ${b.level}, ${key}, ${sha256Hex(copy)}, ${copyKind}, ${copy.length},
+          ${b.assurance ?? 1}, ${sha256Hex(copy)}, ${b.exception_id ?? null}::uuid, ${b.expires_at ?? null}::timestamptz)
         RETURNING id::text AS id`);
       return await this.one(rows[0]!.id);
     } catch (e) {
@@ -291,8 +323,8 @@ export class SignoffService {
   /** A one-page certificate: the active sign-offs, then the new one. */
   private async certificate(kind: string, ref: string, d: DocInfo, info: StampInfo): Promise<Buffer> {
     const rows = await this.rowsOf(kind, ref);
-    const revoked = new Set(rows.filter((r) => r.event === 'revoke').map((r) => r.revokes_id as string));
-    const active = rows.filter((r) => r.event === 'sign' && !revoked.has(r.id));
+    const revoked = new Set(rows.filter((r) => r.event !== 'sign').map((r) => (r.target_id ?? r.revokes_id) as string));
+    const active = rows.filter((r) => r.event === 'sign' && r.state === 'active');
     return certificatePdf({
       title: d.title,
       kind,
@@ -349,6 +381,94 @@ export class SignoffService {
       reason: r.reason,
       copy_kind: r.copy_kind,
       created_at: r.created_at,
+      assurance: r.assurance, frozen_sha256: r.frozen_sha256, target_id: r.target_id, policy_source: r.policy_source, state: r.state,
     };
+  }
+
+  // ---------------------------------------------------------------- trust core (12453)
+
+  /** POST /documents/signoffs/lifecycle: void, supersede or expire — a new row, never erasure (item 5). */
+  async lifecycle(auth: AuthContext, raw: unknown) {
+    const b = parse(lifecycleBody, raw);
+    const s = await this.setting();
+    if (!s.enabled) throw new ProblemException(409, 'feature_off', { detail: 'Document sign-off is switched off in Settings.' });
+    await this.stepUp.require(auth);
+    const t = await this.db.tx.$queryRaw<{ doc_kind: string; doc_ref: string }[]>(Prisma.sql`
+      SELECT doc_kind, doc_ref::text AS doc_ref FROM document_signoffs WHERE id = ${b.signoff_id}::uuid AND event = 'sign'`);
+    if (!t[0]) throw problems.notFound('The sign-off does not exist.');
+    const rows = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`
+      INSERT INTO document_signoffs (event, doc_kind, doc_ref, level, target_id, reason)
+      VALUES (${b.event}, ${t[0].doc_kind}, ${t[0].doc_ref}::uuid, 1, ${b.signoff_id}::uuid, ${b.reason})
+      RETURNING id::text AS id`);
+    return this.one(rows[0]!.id);
+  }
+
+  /** GET /documents/signoffs/{id}/verify: independent verification — re-hash the stored frozen copy and compare (item 3, steering 10). */
+  async verify(id: string, presented: string | undefined, esignValid: boolean, floor: number) {
+    if (!uuidSchema.safeParse(id).success) throw problems.notFound();
+    const rows = await this.db.tx.$queryRaw<{ copy_key: string | null; frozen_sha256: string | null; copy_sha256: string | null }[]>(Prisma.sql`
+      SELECT copy_key, frozen_sha256, copy_sha256 FROM document_signoffs WHERE id = ${id}::uuid AND event = 'sign'`);
+    const r = rows[0];
+    if (!r) throw problems.notFound('The sign-off does not exist or is not visible to you.');
+    let presentedHash = presented ?? null;
+    let independent: { valid: boolean; presentedSha256: string; reason: string } | null = null;
+    if (!presentedHash && r.copy_key) {
+      const bytes = await readAll(await this.storage.store.get(r.copy_key));
+      independent = verifyFrozenCopy(r.frozen_sha256 ?? r.copy_sha256 ?? '', bytes);
+      presentedHash = independent.presentedSha256;
+    }
+    const db = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`
+      SELECT trust_verify_signoff(${id}::uuid, ${presentedHash}::text, ${esignValid}::boolean, ${floor}::int) AS j`);
+    return { ...db[0]!.j, presented_sha256: presentedHash, independent_rehash_valid: independent ? independent.valid : null };
+  }
+
+  /** GET /settings/trust-policy: the effective scoped policy with its visible source, plus the event catalogue. */
+  async trustPolicy(q: Record<string, string | undefined>) {
+    const rows = await this.db.tx.$queryRaw<{ assurance: number; requirement: string; enabled: boolean; channels: string[]; settings: Record<string, unknown>; source: string }[]>(Prisma.sql`
+      SELECT * FROM trust_resolve_policy(${q.document_type ?? null}::text, ${q.project ?? null}::text, ${q.role ?? null}::text, ${q.organization ?? null}::text)`);
+    return { policy: rows[0], events: TRUST_EVENT_CATALOG, key_purposes: KEY_PURPOSES };
+  }
+
+  /** PUT /settings/trust-policy: append a scoped policy row (System Admin, step-up, reason; old rows are never rewritten). */
+  async putTrustPolicy(auth: AuthContext, raw: unknown) {
+    await this.requireSystemAdmin();
+    await this.stepUp.require(auth);
+    const b = parse(policyBody, raw);
+    const rows = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`
+      INSERT INTO trust_assurance_policies (scope_kind, scope_key, assurance, requirement, enabled, channels, settings, reason, created_by)
+      VALUES (${b.scope_kind}, ${b.scope_key}, ${b.assurance}, ${b.requirement}, ${b.enabled}, ${JSON.stringify(b.channels)}::jsonb, ${JSON.stringify(b.settings)}::jsonb, ${b.reason}, ${auth.user.id}::uuid)
+      RETURNING id::text AS id`);
+    return { id: rows[0]!.id, source: `${b.scope_kind}:${b.scope_key}` };
+  }
+
+  /** POST /settings/trust-policy/exceptions: a visible, second-approved, expiring exception (item 2). */
+  async postTrustException(auth: AuthContext, raw: unknown) {
+    await this.requireSystemAdmin();
+    await this.stepUp.require(auth);
+    const b = parse(exceptionBody, raw);
+    const rows = await this.db.tx.$queryRaw<{ id: string; expires_at: Date }[]>(Prisma.sql`
+      INSERT INTO trust_exceptions (scope_kind, scope_key, waived_to_assurance, reason, granted_by, second_approver, expires_at)
+      VALUES (${b.scope_kind}, ${b.scope_key}, ${b.waived_to_assurance}, ${b.reason}, ${auth.user.id}::uuid, ${b.second_approver}::uuid, ${b.expires_at}::timestamptz)
+      RETURNING id::text AS id, expires_at`);
+    return { id: rows[0]!.id, expires_at: rows[0]!.expires_at, visible: true };
+  }
+
+  /** GET /documents/trust/key-purposes: the separated purpose register (item 1; no key material). */
+  async keyPurposes() {
+    const rows = await this.db.tx.$queryRaw<{ purpose: string; owner: string; description: string; status: string; rotated_at: Date | null }[]>(Prisma.sql`
+      SELECT purpose, owner, description, status, rotated_at FROM trust_key_purposes ORDER BY purpose`);
+    return { key_purposes: rows };
+  }
+
+  /** GET /documents/trust/evidence?kind=&ref=: the hash-chained evidence of one document plus whole-chain verification (item 18). */
+  async evidence(kind: string | undefined, ref: string | undefined) {
+    if (kind !== 'file' && kind !== 'generated') throw problems.validation([{ path: '/kind', code: 'invalid', message: 'file or generated.' }]);
+    if (!ref || !uuidSchema.safeParse(ref).success) throw problems.validation([{ path: '/ref', code: 'invalid', message: 'ref is a uuid.' }]);
+    const rows = await this.db.tx.$queryRaw<Record<string, unknown>[]>(Prisma.sql`
+      SELECT seq::text AS seq, event_kind, signoff_id::text AS signoff_id, actor_id::text AS actor_id, assurance,
+        source_sha256, copy_sha256, prev_hash, entry_hash, payload, created_at
+      FROM trust_evidence_log WHERE doc_kind = ${kind} AND doc_ref = ${ref}::uuid ORDER BY seq`);
+    const chain = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`SELECT trust_evidence_verify() AS j`);
+    return { entries: rows, chain: chain[0]!.j };
   }
 }
