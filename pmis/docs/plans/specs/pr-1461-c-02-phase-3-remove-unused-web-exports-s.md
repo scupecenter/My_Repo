@@ -8,8 +8,8 @@ No separate spec document covers this slice; this note is its spec.
 ## Summary
 - Title: C-02 phase 3: remove unused web exports (scan + tsc + lint)
 - Base branch: `main`
-- Size: 26 files changed, 105 insertions(+), 172 deletions(-)
-- Class: Behavior-changing: touches apps/web
+- Size: 5 files changed (docs only, restacked 2026-12-16: 24 of the 26 removals are already on main, AdvanceSelect/WarehouseOrderSelect are kept on main with fill-on-pick wiring, so no code is deleted here)
+- Class: Docs only (record of removals already on main)
 - Migration: none
 - Contract (`contracts/openapi.yaml`): unchanged
 - Strings: unchanged
@@ -35,29 +35,7 @@ No separate spec document covers this slice; this note is its spec.
 
 ## Files
 Code:
-- `HANDOVER.md`
-- `apps/web/src/api/dashboard.ts`
-- `apps/web/src/api/documents.ts`
-- `apps/web/src/api/library.ts`
-- `apps/web/src/api/media.ts`
-- `apps/web/src/api/msg.ts`
-- `apps/web/src/api/registers.ts`
-- `apps/web/src/api/scenario.ts`
-- `apps/web/src/api/settings.ts`
-- `apps/web/src/api/siteMaster.ts`
-- `apps/web/src/api/sites.ts`
-- `apps/web/src/api/types.ts`
-- `apps/web/src/api/workflowEditor.ts`
-- `apps/web/src/components/P4cPanels.tsx`
-- `apps/web/src/components/RegisterViews.tsx`
-- `apps/web/src/lib/taskErrors.ts`
-- `apps/web/src/mocks/adminData.ts`
-- `apps/web/src/mocks/orgData.ts`
-- `apps/web/src/mocks/settingsData.ts`
-- `apps/web/src/pages/MyWork.tsx`
-- `apps/web/src/pages/dashboardCharts.tsx`
-- `apps/web/src/pages/settings/wf/Conditions.tsx`
-- `apps/web/src/pages/settings/wf/model.ts`
+- `HANDOVER.md` (one appended line)
 Tests:
 - none
 Docs:

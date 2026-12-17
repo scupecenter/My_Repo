@@ -8,7 +8,7 @@ type Dash = components["schemas"]["Dashboard"];
 const STATUSES = ["completed", "in_progress", "on_hold", "not_started"] as const;
 
 /** A tile too small for its text shows no label (the tooltip still names it): below this share of all sites. Text that is wider than its tile is cut with an ellipsis. */
-export const TREEMAP_MIN_LABEL_SHARE = 0.04;
+const TREEMAP_MIN_LABEL_SHARE = 0.04;
 export const treemapLabelText = (name: string, value: number, total: number): string => (total > 0 && value / total >= TREEMAP_MIN_LABEL_SHARE ? name : "");
 
 /** The treemap without its card, so it can sit inside Region health as one of its styles (DB-M). */

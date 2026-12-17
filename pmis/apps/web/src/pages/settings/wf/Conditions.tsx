@@ -36,7 +36,7 @@ function DateRefInput({ value, onChange, tasks, prefix }: { value: string | unde
 }
 
 /** A fresh condition of a type, with the first valid reference. */
-export function newCondition(type: string, tasks: P[], milestones: M[]): GateCondition {
+function newCondition(type: string, tasks: P[], milestones: M[]): GateCondition {
   const base: GateCondition = { type };
   if (type === 'task') base.ref = tasks[0]?.task_code ?? '';
   if (type === 'milestone') base.ref = milestones[0]?.code ?? '';
@@ -102,3 +102,4 @@ export function ConditionsEditor({ value, onChange, prefix, tasks, milestones, p
     </div>
   );
 }
+

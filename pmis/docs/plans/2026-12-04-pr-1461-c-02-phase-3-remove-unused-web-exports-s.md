@@ -3,8 +3,8 @@
 Extracted from the diff against `main`. It adds no scope. Spec note: `specs/pr-1461-c-02-phase-3-remove-unused-web-exports-s.md`.
 
 ## Steps
-1. Review the changed code listed in the spec note (21 runtime file(s), 0 test file(s)).
-2. Run the typecheck and the tests named in the spec note in CI.
+1. Review the record listed in the spec note (docs only on current main: 24 of the 26 removals are already on main, 2 components are kept on main with fill-on-pick wiring).
+2. No code change remains, so no typecheck or test is owed by this carrier; CI still runs on the exact head.
 3. Check connections: docs updated in the same PR.
 4. Land through the final review only, in stacked order where the base is another branch (`main`).
 

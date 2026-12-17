@@ -20,7 +20,7 @@ import {
   displayOrder,
   menuColumns,
   type SiteMasterColumnRow,
-} from '../src/site-master/site-master-sections';
+} from '../src/views/site-master-sections';
 
 /** Workflow Studio S2 (contract 0.15.43, migration 0133): the pure parts, with no database. */
 const REASON = 'Studio test change';
@@ -305,7 +305,7 @@ describe('migration 0133 and its mirror', () => {
     ).toBe(mig);
   });
 
-  it('defines every door as a SECURITY DEFINER function granted to pmis_app and uses no em dash', () => {
+  it('defines every door as a SECURITY DEFINER function granted to sham_app and uses no em dash', () => {
     for (const f of [
       'site360_columns_list',
       'site360_column_get',

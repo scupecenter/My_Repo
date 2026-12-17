@@ -1,16 +1,16 @@
-# C-02 phase 3: dead web code removal (as-built)
+# C-02 phase 3: dead web code removal (record, restacked 2026-12-16)
 
-As-built record of #1461 (branch chore/c02-phase3-web-dead), written from the diff at its head. 21 files under apps/web/src lose 26 unused exports (3 insertions are import-line adjustments). No whole file is removed; the change deletes unused exports.
+Record of #1461 (branch chore/c02-phase3-web-dead). At its head it removed 26 unused exports across 21 files under apps/web/src. Restacked on current main, 24 of those names are already absent from their files on main (verified name by name in the 21 carrier files, and the three-way merge of every code file except `components/P4cPanels.tsx` equals main), so this carrier deletes no code; it only lands this record.
 
-## Removed exports and the proof they were dead
-
-Each name below was greped word-exact across the whole web app (src/**/*.ts, src/**/*.tsx) at the branch head after removal: zero references for every one.
+## Already removed on main (24)
 
 Hooks and api helpers: useVoidDocument, useUpload, useSetPipelineVariant, useTaskSla, useTaskSave, useSlaMasterColumns, useScenarioRules, useRecordVersions, REJECT_REASONS, POLL_MS, SITE_MASTER_MENU_KEYS.
-Components: TaskCard, SitesTreemapCard, PipelineFunnelCard, AdvanceSelect, WarehouseOrderSelect.
+Components: TaskCard, SitesTreemapCard, PipelineFunnelCard.
 Types: Sel, OrgDb, NavSubHeadingT, NavHeadingT, MediaGeo, CfgDb, AdminDb.
 Other: conditionLabel, REGISTER_LAYOUTS, TASK_ERROR_CODES.
 
-Kept at rebuild on current main, both now have callers: useIssueStoppedRows (components/IssueStoppedPanel.tsx) and useBulkTaskPatch (pages/settings/studio/StudioLists.tsx).
+## Kept on main, not deleted here (2)
 
-They were dead in the ordinary way: exports written for a caller that was later rewritten or removed, with no import site left.
+`AdvanceSelect` and `WarehouseOrderSelect` in `components/P4cPanels.tsx`: current main carries them with fill-on-pick (`onPicked`) behaviour and a note that the RegisterDrawer wiring lands after the related carriers, so deleting them now would contradict main. They stay until that wiring lands or a fresh scan proves them dead again.
+
+Kept earlier at rebuild, both with callers: useIssueStoppedRows and useBulkTaskPatch.

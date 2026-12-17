@@ -2,7 +2,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import { api, ApiError, downloadFile, fetchText } from './client';
 import type { components } from './schema';
 import type { Job } from './types';
-import { trackRealJob } from '@/lib/hybrid';
+import { pollZipJob } from './jobDownload';
 
 /**
  * W5 of plan 2026-11-23-next-ui-cleanup (contract 0.15.70): the Library menu. Forms lists the approved forms; a user with the right previews,
@@ -14,7 +14,6 @@ export type LibraryForm = S['LibraryForm'];
 export type LibraryFormTemplate = S['LibraryFormTemplate'];
 export type LibraryGeneratedDocument = S['LibraryGeneratedDocument'];
 export type LibraryArchive = S['LibraryArchive'];
-export type LibraryArchiveCard = S['LibraryArchiveCard'];
 export type LibraryArchiveRow = S['LibraryArchiveRow'];
 export type LibraryDocStatus = S['LibraryDocStatus'];
 export type LibraryArchiveSetting = S['LibraryArchiveSetting'];
@@ -82,14 +81,7 @@ export async function archiveZip(q: ArchiveQuery, wait = 500): Promise<string> {
   const b = rowsQuery(q);
   const body = Object.fromEntries(Object.entries({ ...b, include_superseded: q.include_superseded || undefined }).filter(([, v]) => v !== undefined));
   const job = await api.post<Job>('/library/archive/zip', { body, idempotencyKey: crypto.randomUUID() });
-  trackRealJob(job.id);
-  for (let i = 0; i < 600; i++) {
-    const j = await api.get<Job>(`/jobs/${job.id}`);
-    if (j.status === 'failed') throw new ApiError(500, j.error ?? ({ type: 'about:blank', title: 'Export failed', status: 500, code: 'unknown' } as never));
-    if (j.status === 'done') return downloadFile(`/exports/zip/${job.id}/download`);
-    await new Promise((r) => setTimeout(r, wait));
-  }
-  throw new Error('export timeout');
+  return pollZipJob(job, undefined, wait);
 }
 
 /** Every row of the current view (Export current view): the pages of the server's filtered set, up to 10000 rows. */
