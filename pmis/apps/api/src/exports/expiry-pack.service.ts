@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import ExcelJS from 'exceljs';
+import { writeExcelWorkbook } from '../excel/excel-engine';
 import { AccessService } from '../access/access.service';
-import { DbService } from '../db/db.service';
+import { DbDoorService } from "../platform/db-door";
 
 export interface ExpiryPackResult { buffer: Buffer; rows: number; sheets: string[] }
 interface Entry { register_key: string; field: string; lead: number }
@@ -15,10 +15,10 @@ interface Entry { register_key: string; field: string; lead: number }
  */
 @Injectable()
 export class ExpiryPackService {
-  constructor(private readonly db: DbService, private readonly access: AccessService) {}
+  constructor(private readonly door: DbDoorService, private readonly access: AccessService) {}
 
   private async entries(): Promise<Entry[]> {
-    const cfg = (await this.db.tx.$queryRaw<{ v: unknown }[]>(Prisma.sql`SELECT value AS v FROM settings WHERE key = 'expiry.radar'`))[0]?.v as
+    const cfg = (await this.door.queryRows<{ v: unknown }[]>(Prisma.sql`SELECT value AS v FROM settings WHERE key = 'expiry.radar'`))[0]?.v as
       { enabled?: boolean; registers?: Record<string, { field?: unknown; lead_days?: unknown; enabled?: unknown }> } | undefined;
     const out: Entry[] = [];
     if (!cfg || cfg.enabled === false || !cfg.registers || typeof cfg.registers !== 'object') return out;
@@ -38,7 +38,7 @@ export class ExpiryPackService {
       const regs = await this.access.regions(e.register_key, 'view');
       if (regs !== null && regs.length === 0) { left.push(e.register_key); continue; }
       const vis = regs === null ? Prisma.sql`true` : Prisma.sql`r.region_id = ANY(${regs}::int[])`;
-      const rows = await this.db.tx.$queryRaw<{ name_en: string | null; label: string | null; site_code: string | null; region_id: number | null; d: string; days: number }[]>(Prisma.sql`
+      const rows = await this.door.queryRows<{ name_en: string | null; label: string | null; site_code: string | null; region_id: number | null; d: string; days: number }[]>(Prisma.sql`
         SELECT (SELECT df.name_en FROM public.register_definitions df WHERE df.register_key = ${e.register_key}) AS name_en,
                coalesce(r.data ->> 'name', r.data ->> 'title', r.data ->> 'item_name') AS label,
                (SELECT s.site_code FROM public.sites s WHERE s.id = r.site_id) AS site_code, r.region_id,
@@ -50,17 +50,20 @@ export class ExpiryPackService {
       for (const r of rows) list.push([r.name_en ?? e.register_key, r.label ?? '', r.site_code ?? '', e.field, r.d, r.days, r.days < 0 ? 'overdue' : 'due soon', r.region_id ?? '']);
     }
     list.sort((a, b) => Number(a[5]) - Number(b[5]));
-    const today = (await this.db.tx.$queryRaw<{ d: string }[]>(Prisma.sql`SELECT cal_today()::text AS d`))[0]?.d ?? '';
-    const wb = new ExcelJS.Workbook();
-    const ws = wb.addWorksheet('Expiry');
+    const today = (await this.door.queryRows<{ d: string }[]>(Prisma.sql`SELECT cal_today()::text AS d`))[0]?.d ?? '';
     const head = ['register', 'record', 'site', 'date field', 'date', 'days (negative = overdue)', 'status', 'region id'];
-    ws.addRow(head).font = { bold: true };
-    for (const r of list) ws.addRow(r);
-    ws.columns = head.map((h) => ({ width: Math.max(14, h.length + 2) }));
-    const info = wb.addWorksheet('Info');
-    info.addRow([`As of ${today}. Overdue records and records inside the longest lead time of each enabled source of Settings > Alerts > Expiry.`]);
-    info.addRow(['Read with your own rights: only the registers and regions you may view are listed.']);
-    if (left.length) info.addRow([`Left out (no view right): ${left.join(', ')}.`]);
-    return { buffer: Buffer.from(await wb.xlsx.writeBuffer()), rows: list.length, sheets: ['Expiry', 'Info'] };
+    const infoRows: string[][] = [
+      [`As of ${today}. Overdue records and records inside the longest lead time of each enabled source of Settings > Alerts > Expiry.`],
+      ['Read with your own rights: only the registers and regions you may view are listed.'],
+    ];
+    if (left.length) infoRows.push([`Left out (no view right): ${left.join(', ')}.`]);
+    const buffer = writeExcelWorkbook({
+      sheets: [
+        { name: 'Expiry', columns: head.map((h) => ({ width: Math.max(14, h.length + 2) })),
+          rows: [{ cells: head, style: { font: { bold: true } } }, ...list] },
+        { name: 'Info', rows: infoRows },
+      ],
+    });
+    return { buffer, rows: list.length, sheets: ['Expiry', 'Info'] };
   }
 }

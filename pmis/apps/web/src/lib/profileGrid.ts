@@ -35,7 +35,7 @@ export function rowFull(on: Set<string>, row: GridRow): boolean {
 
 /** What a save would change: boxes ticked now that were not, and boxes that were ticked and are not. */
 export function grantDiff(before: Set<string>, after: Set<string>): { added: string[]; removed: string[] } {
-  return { added: [...after].filter((k) => !before.has(k)).sort(), removed: [...before].filter((k) => !after.has(k)).sort() };
+  return { added: [...after].filter((k) => !before.has(k)).sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)), removed: [...before].filter((k) => !after.has(k)).sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)) };
 }
 
 /** The ticked set of another profile, as the starting point of this one (only boxes this catalogue allows). */
