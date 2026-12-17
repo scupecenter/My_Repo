@@ -1,5 +1,5 @@
 import { createHash, createHmac, hkdfSync, timingSafeEqual } from 'node:crypto';
-import { readEnvWithFallback } from '../common/env-fallback';
+const readEnvWithFallback = (a: string, b: string): string | undefined => process.env[a] ?? process.env[b];
 
 /**
  * Issued-report seal (trust item 15): the snapshot, its numbers and the issue time are frozen under

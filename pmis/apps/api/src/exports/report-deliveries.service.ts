@@ -1,4 +1,4 @@
-import { Injectable, Optional } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import type { AuthContext } from '../auth/auth.types';
 import { decodeTypedCursor, encodeCursor, parseLimit } from '../common/cursor';
@@ -6,7 +6,6 @@ import { problems } from '../common/problem';
 import { TS_TEXT, oneParam } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { NotificationCenterService } from '../notifications/notification-center.service';
 import {
   normalizeReportSealSettings, sealPolicyFor, sealReport, sealVerifyPath, verifySealedReport,
 } from './report-seal';
@@ -57,7 +56,7 @@ const COLS = Prisma.sql`d.id::text AS id, d.report_key, d.schedule_id::text AS s
 
 @Injectable()
 export class ReportDeliveriesService {
-  constructor(private readonly db: DbService, @Optional() private readonly center?: NotificationCenterService) {}
+  constructor(private readonly db: DbService) {}
 
   /** GET /exports/deliveries: the caller's own deliveries, newest first. */
   async list(auth: AuthContext, q: Record<string, unknown>) {
@@ -174,9 +173,8 @@ export class ReportDeliveriesService {
       WHERE id = ${u}::uuid AND status = 'active' AND issued_by = ${auth.user.id}::uuid
       RETURNING id::text AS id, report_key, status`);
     if (!rows[0]) throw problems.notFound('No active report seal of yours with that id.');
-    await this.center?.emit({ event: 'report_seal_revoked', entity: 'report_seal', entity_id: u,
-      recipients: [auth.user.id], title: 'Issued report seal revoked',
-      body: `${rows[0].report_key}: ${reason.trim()}`, link: null }).catch(() => 0);
+    await this.db.tx.$queryRaw(Prisma.sql`SELECT notify('report_seal_revoked', 'report_seal', ${u}::uuid,
+      ARRAY[${auth.user.id}::uuid], 'Issued report seal revoked', ${`${rows[0].report_key}: ${reason.trim()}`}, NULL) AS n`).catch(() => []);
     return rows[0];
   }
 
