@@ -30,7 +30,7 @@ export function WarehouseStores() {
   };
   return (
     <div data-testid="wh-stores">
-      <p className="mb-3 text-sm text-mute">{t('wh.st_note')}</p>
+      <p className="mb-3 text-sm text-mute">{t('wh.st_stores_note')}</p>
       <div className="mb-3 flex flex-wrap items-center gap-3">
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="wh-st-inactive" checked={all} onChange={(e) => setAll(e.target.checked)} />{t('wh.st_show_off')}</label>
         {admin && <button className="btn btn-accent ms-auto" data-testid="wh-st-new" onClick={() => open()}>{t('wh.st_new')}</button>}

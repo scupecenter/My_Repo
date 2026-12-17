@@ -1,9 +1,10 @@
+import { cursorPage } from '../sites/list-page';
 import { Injectable } from "@nestjs/common";
 import { Prisma } from "../generated/prisma/client";
 import { z } from "zod";
 import { AccessService } from "../access/access.service";
 import type { AuthContext } from "../auth/auth.types";
-import { decodeCursor, encodeCursor, parseLimit } from "../common/cursor";
+import { encodeCursor } from "../common/cursor";
 import { mapDbError } from "../common/db-errors";
 import { parseIfMatch } from "../common/etag";
 import { ProblemException, problems } from "../common/problem";
@@ -378,8 +379,7 @@ export class WarehouseConfigService {
     page: { limit: number; next_cursor: string | null };
   }> {
     const regs = await this.access.requireRegions("warehouse", "view");
-    const limit = parseLimit(oneParam(q, "limit"));
-    const cursor = decodeCursor(oneParam(q, "cursor"), 1);
+    const { limit, cursor } = cursorPage(q);
     const status = oneParam(q, "need_status");
     if (status !== undefined && !NEED_STATUSES.includes(status))
       throw problems.validation([

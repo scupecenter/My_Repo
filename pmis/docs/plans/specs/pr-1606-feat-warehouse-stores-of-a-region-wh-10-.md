@@ -30,8 +30,8 @@ No separate spec document covers this slice; this note is its spec.
 - none
 
 ## Strings added (key names)
-- en (14): tab_stores, st_note, st_new, st_edit, st_name, st_region, st_region_hint, st_show_off, st_empty, st_saved, st_off_hint, st_off_reason, st_on_reason, st_reactivate
-- ar (14): tab_stores, st_note, st_new, st_edit, st_name, st_region, st_region_hint, st_show_off, st_empty, st_saved, st_off_hint, st_off_reason, st_on_reason, st_reactivate
+- en (14): tab_stores, st_stores_note, st_new, st_edit, st_name, st_region, st_region_hint, st_show_off, st_empty, st_saved, st_off_hint, st_off_reason, st_on_reason, st_reactivate
+- ar (14): tab_stores, st_stores_note, st_new, st_edit, st_name, st_region, st_region_hint, st_show_off, st_empty, st_saved, st_off_hint, st_off_reason, st_on_reason, st_reactivate
 
 ## Tests added
 - Stores (1540) (`apps/api/test/warehouse-logistics.test.ts`)
