@@ -135,6 +135,7 @@ CREATE TABLE IF NOT EXISTS public.m365_decision_queue (
   decision_id  uuid NOT NULL REFERENCES public.connect_meeting_decisions(id) ON UPDATE CASCADE ON DELETE CASCADE,
   meeting_id   uuid NOT NULL,
   status       text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'done', 'failed')),
+  attempts     integer NOT NULL DEFAULT 0 CHECK (attempts >= 0),
   note         text,
   link_id      uuid REFERENCES public.m365_file_links(id) ON DELETE SET NULL,
   created_at   timestamptz NOT NULL DEFAULT now(),
@@ -144,17 +145,30 @@ CREATE TABLE IF NOT EXISTS public.m365_decision_queue (
 CREATE INDEX IF NOT EXISTS m365_decision_queue_pending_idx
   ON public.m365_decision_queue (kind, status, created_at);
 
+-- Interactive OAuth state: single-use, hashed, expiring. The admin starts the flow in
+-- Settings, Microsoft redirects back with code+state, the API consumes the state once
+-- and stores the refresh token in the encrypted secret envelope.
+CREATE TABLE IF NOT EXISTS public.m365_oauth_states (
+  id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  kind       text NOT NULL CHECK (kind IN ('sharepoint', 'onedrive')),
+  state_hash text NOT NULL UNIQUE CHECK (char_length(state_hash) = 64),
+  created_by uuid,
+  expires_at timestamptz NOT NULL,
+  used_at    timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
 -- Guarded writes (4296 pattern) for the link/event/test tables. The decision queue is written
 -- by its trigger below, so it is closed by RLS/grants only, never by the admin-path guard.
 DO $$
 DECLARE t text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['m365_file_links', 'm365_file_events', 'm365_connection_tests'] LOOP
+  FOREACH t IN ARRAY ARRAY['m365_file_links', 'm365_file_events', 'm365_connection_tests', 'm365_oauth_states'] LOOP
     EXECUTE format('DROP TRIGGER IF EXISTS b_%s_guarded ON public.%I', t, t);
     EXECUTE format('CREATE TRIGGER b_%s_guarded BEFORE INSERT OR UPDATE OR DELETE ON public.%I '
       'FOR EACH ROW EXECUTE FUNCTION public.ext_guarded()', t, t);
   END LOOP;
-  FOREACH t IN ARRAY ARRAY['m365_file_links', 'm365_file_events', 'm365_connection_tests', 'm365_decision_queue'] LOOP
+  FOREACH t IN ARRAY ARRAY['m365_file_links', 'm365_file_events', 'm365_connection_tests', 'm365_decision_queue', 'm365_oauth_states'] LOOP
     EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC', t);
     EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.%I TO pmis_definer', t);
     EXECUTE format('GRANT SELECT, UPDATE ON public.%I TO pmis_reset_owner', t);
@@ -165,7 +179,7 @@ END $$;
 DO $$
 DECLARE t text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['m365_file_links', 'm365_file_events', 'm365_connection_tests', 'm365_decision_queue'] LOOP
+  FOREACH t IN ARRAY ARRAY['m365_file_links', 'm365_file_events', 'm365_connection_tests', 'm365_decision_queue', 'm365_oauth_states'] LOOP
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', t);
     EXECUTE format('DROP POLICY IF EXISTS rls_definer ON public.%I', t);
@@ -209,6 +223,65 @@ BEGIN
   IF p_kind NOT IN ('sharepoint', 'onedrive') THEN PERFORM public.wf_err('not_found'); END IF;
 END $$;
 
+-- The scheduled m365_files job (no person) may run the queue doors; everyone else needs
+-- the integration write right. Dedup identity for a decision document is (kind, decision_id)
+-- in the queue and (kind, item_id, entity_type, local_id) in links: one document per decision
+-- per kind, reprocessing replaces the same file, never duplicates it.
+CREATE OR REPLACE FUNCTION public.m365_require_write_or_job() RETURNS void
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_ctx_get('job_name') = 'm365_files' THEN RETURN; END IF;
+  PERFORM public.ext_require_write();
+END $$;
+
+-- Server-only door for the signed m365_files job: the API reads config + encrypted secret
+-- to process the decision queue automatically after activation (no manual process button).
+CREATE OR REPLACE FUNCTION public.m365_job_setting(p_kind text) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'm365_files' THEN
+    RAISE EXCEPTION 'permission denied: this door runs only as the signed m365_files job'
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  PERFORM public.m365_require_kind(p_kind);
+  RETURN (SELECT jsonb_build_object('kind', p_kind, 'enabled', public.ext_enabled(p_kind),
+    'config', COALESCE(s.config, '{}'::jsonb), 'secret_enc', s.secret_enc)
+  FROM (SELECT 1) one LEFT JOIN public.ext_integration_settings s ON s.kind = p_kind);
+END $$;
+
+CREATE OR REPLACE FUNCTION public.m365_oauth_state_create(p_kind text, p_state_hash text, p_reason text)
+RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE row public.m365_oauth_states%ROWTYPE;
+BEGIN
+  PERFORM public.m365_require_kind(p_kind);
+  PERFORM public.ext_require_write();
+  PERFORM public.calc_require_reason(p_reason);
+  DELETE FROM public.m365_oauth_states WHERE expires_at < now() OR used_at IS NOT NULL;
+  INSERT INTO public.m365_oauth_states (kind, state_hash, created_by, expires_at)
+  VALUES (p_kind, p_state_hash, public.app_actor(), now() + interval '10 minutes')
+  RETURNING * INTO row;
+  PERFORM public.ext_audit('m365_oauth_start', 'ext_integration_setting', p_kind, NULL,
+    jsonb_build_object('expires_at', row.expires_at), btrim(p_reason));
+  RETURN jsonb_build_object('kind', p_kind, 'expires_at', row.expires_at);
+END $$;
+
+CREATE OR REPLACE FUNCTION public.m365_oauth_state_consume(p_kind text, p_state_hash text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE row public.m365_oauth_states%ROWTYPE;
+BEGIN
+  PERFORM public.m365_require_kind(p_kind);
+  PERFORM public.ext_require_write();
+  UPDATE public.m365_oauth_states SET used_at = now()
+   WHERE kind = p_kind AND state_hash = p_state_hash AND used_at IS NULL AND expires_at > now()
+   RETURNING * INTO row;
+  IF NOT FOUND THEN
+    PERFORM public.wf_err('validation_failed',
+      jsonb_build_object('detail', 'The OAuth state is unknown, expired or already used. Start the connection again.'));
+  END IF;
+  RETURN jsonb_build_object('kind', p_kind, 'consumed', true);
+END $$;
+
 -- Server-only link save: the API fetched the item from Graph first; re-linking updates, never duplicates.
 CREATE OR REPLACE FUNCTION public.m365_file_link_save(p_json jsonb, p_reason text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
@@ -216,7 +289,7 @@ DECLARE row public.m365_file_links%ROWTYPE;
 BEGIN
   PERFORM public.m365_require_kind(p_json->>'kind');
   PERFORM public.ext_require_enabled(p_json->>'kind');
-  PERFORM public.ext_require_write();
+  PERFORM public.m365_require_write_or_job();
   PERFORM public.calc_require_reason(p_reason);
   INSERT INTO public.m365_file_links (kind, drive_id, item_id, name, web_url, entity_type, local_id, relation, created_by)
   VALUES (p_json->>'kind', NULLIF(p_json->>'drive_id', ''), btrim(p_json->>'item_id'),
@@ -264,7 +337,7 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public,
 DECLARE row public.m365_file_events%ROWTYPE;
 BEGIN
   PERFORM public.m365_require_kind(p_json->>'kind');
-  PERFORM public.ext_require_write();
+  PERFORM public.m365_require_write_or_job();
   INSERT INTO public.m365_file_events (kind, operation, status, item_id, drive_id, detail, error, actor_id)
   VALUES (p_json->>'kind', btrim(p_json->>'operation'),
           CASE WHEN p_json->>'status' = 'failed' THEN 'failed' ELSE 'ok' END,
@@ -321,7 +394,7 @@ CREATE OR REPLACE FUNCTION public.m365_decision_get(p_id uuid) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE row public.connect_meeting_decisions%ROWTYPE;
 BEGIN
-  PERFORM public.ext_require_write();
+  PERFORM public.m365_require_write_or_job();
   SELECT * INTO row FROM public.connect_meeting_decisions WHERE id = p_id;
   IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
   RETURN jsonb_build_object('id', row.id, 'meeting_id', row.meeting_id, 'position', row.position,
@@ -333,12 +406,12 @@ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, p
 BEGIN
   PERFORM public.m365_require_kind(p_kind);
   PERFORM public.ext_require_enabled(p_kind);
-  PERFORM public.ext_require_write();
+  PERFORM public.m365_require_write_or_job();
   RETURN jsonb_build_object('items', COALESCE((
     SELECT jsonb_agg(jsonb_build_object('id', q.id, 'decision_id', q.decision_id,
       'meeting_id', q.meeting_id, 'status', q.status, 'created_at', q.created_at) ORDER BY q.created_at)
     FROM (SELECT * FROM public.m365_decision_queue
-           WHERE kind = p_kind AND status IN ('pending', 'failed') ORDER BY created_at LIMIT 100) q),
+           WHERE kind = p_kind AND status IN ('pending', 'failed') AND attempts < 5 ORDER BY created_at LIMIT 100) q),
     '[]'::jsonb));
 END $$;
 
@@ -347,10 +420,11 @@ RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE row public.m365_decision_queue%ROWTYPE;
 BEGIN
-  PERFORM public.ext_require_write();
+  PERFORM public.m365_require_write_or_job();
   IF p_status NOT IN ('done', 'failed') THEN PERFORM public.wf_err('validation_failed'); END IF;
   UPDATE public.m365_decision_queue
-     SET status = p_status, note = left(p_note, 1000), link_id = p_link_id, processed_at = now()
+     SET status = p_status, note = left(p_note, 1000), link_id = p_link_id, processed_at = now(),
+         attempts = attempts + 1
    WHERE id = p_id RETURNING * INTO row;
   IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
   PERFORM public.ext_audit('m365_decision_queue_mark', 'm365_decision_queue', row.id::text, NULL,
@@ -379,7 +453,9 @@ BEGIN
       'm365_file_link_delete(text,uuid,text)', 'm365_file_event_record(jsonb)', 'm365_file_events_json(text)',
       'm365_connection_test_record(text,boolean,jsonb,text)', 'm365_connection_status_json(text)',
       'm365_decision_get(uuid)', 'm365_decision_queue_json(text)',
-      'm365_decision_queue_mark(uuid,text,text,uuid)'] LOOP
+      'm365_decision_queue_mark(uuid,text,text,uuid)', 'm365_require_write_or_job()',
+      'm365_job_setting(text)', 'm365_oauth_state_create(text,text,text)',
+      'm365_oauth_state_consume(text,text)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
@@ -394,10 +470,18 @@ BEGIN
       m365_file_link_delete(text, uuid, text), m365_file_event_record(jsonb), m365_file_events_json(text),
       m365_connection_test_record(text, boolean, jsonb, text), m365_connection_status_json(text),
       m365_decision_get(uuid), m365_decision_queue_json(text),
-      m365_decision_queue_mark(uuid, text, text, uuid)
+      m365_decision_queue_mark(uuid, text, text, uuid),
+      m365_job_setting(text), m365_oauth_state_create(text, text, text),
+      m365_oauth_state_consume(text, text)
       TO pmis_app;
   END IF;
 END $$;
+
+-- Scheduled decision-queue pass: seeded ON (the kind toggle + auto_link_decisions are the
+-- activation decision; an admin can still switch this loop off in Logs > Job runs).
+INSERT INTO public.job_registry (code, label_en, label_ar, cadence) VALUES
+  ('m365_files', 'SharePoint/OneDrive decision documents', 'وثائق قرارات SharePoint/OneDrive', 'hourly')
+ON CONFLICT (code) DO NOTHING;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('m365_files_sharepoint_onedrive_applied', 'workflow', NULL,
