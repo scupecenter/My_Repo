@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
@@ -13,8 +13,9 @@ import { APP_CONFIG, AppConfig } from '../config/config';
 import { AccessService } from '../access/access.service';
 import { DbService } from '../db/db.service';
 import {
-  authenticationOptions, finishAuthentication, finishRegistration, publicKeyFromText, publicKeyToText, registrationOptions, type RpConfig,
+  authenticationOptions, finishAuthentication, finishRegistration, publicKeyFromText, publicKeyToText, registrationOptions, userHandleOf, type RpConfig,
 } from './webauthn';
+import { NotificationCenterService } from '../notifications/notification-center.service';
 
 const SETTING_PER_MINUTE = 10;
 const ENROL_PER_MINUTE = 10;
@@ -51,6 +52,7 @@ export class PasskeyService {
     private readonly limiter: RateLimiter,
     private readonly twoFactor: TwoFactorService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    @Optional() private readonly center?: NotificationCenterService,
   ) {}
 
   /** The relying party comes from the public address of the workspace (APP_BASE_URL). Not set, or not https (other than localhost): the feature cannot be used. */
@@ -97,6 +99,9 @@ export class PasskeyService {
     if (wait) throw problems.rateLimited(wait);
     await this.stepUp.require(auth);
     const rows = await this.db.tx.$queryRaw<{ n: number }[]>(Prisma.sql`SELECT admin_passkey_revoke(${userId}::uuid, ${b.reason}::text) AS n`);
+    if (rows[0]!.n > 0 && (await this.policy()).notify_on_revoke) {
+      await this.notify(userId, 'passkey_revoked', 'Passkey revoked', `An administrator revoked ${rows[0]!.n} passkey(s): ${b.reason}`);
+    }
     return { revoked: rows[0]!.n };
   }
 
@@ -111,6 +116,23 @@ export class PasskeyService {
   private async needEnabled(): Promise<void> {
     const st = await this.db.tx.$queryRaw<{ r: { enabled: boolean } }[]>(Prisma.sql`SELECT passkey_state() AS r`);
     if (st[0]!.r.enabled !== true) throw new ProblemException(409, 'invalid_transition', { detail: 'Passkeys are not turned on.' });
+  }
+
+  /** Trust item 22 policy (security.passkey_policy): discoverable on, UV mandatory, fresh step-up window. */
+  async policy(): Promise<{ discoverable_enabled: boolean; stepup_signing_seconds: number; notify_on_revoke: boolean; notify_on_clone: boolean }> {
+    const rows = await this.db.tx.$queryRaw<{ v: Record<string, unknown> }[]>(Prisma.sql`SELECT value AS v FROM settings WHERE key = 'security.passkey_policy'`).catch(() => []);
+    const v = rows[0]?.v ?? {};
+    const secs = typeof v.stepup_signing_seconds === 'number' ? Math.min(900, Math.max(30, Math.floor(v.stepup_signing_seconds))) : 120;
+    return {
+      discoverable_enabled: v.discoverable_enabled !== false,
+      stepup_signing_seconds: secs,
+      notify_on_revoke: v.notify_on_revoke !== false,
+      notify_on_clone: v.notify_on_clone !== false,
+    };
+  }
+
+  private async notify(userId: string, event: string, title: string, body: string): Promise<void> {
+    await this.center?.emit({ event, entity: 'user', entity_id: userId, recipients: [userId], title, body, link: '/settings/passkeys' }).catch(() => 0);
   }
 
   private async needTwoFactor(userId: string): Promise<void> {
@@ -157,6 +179,7 @@ export class PasskeyService {
     await this.stepUp.require(auth);
     const rows = await this.db.tx.$queryRaw<{ r: boolean }[]>(Prisma.sql`SELECT passkey_revoke(${id}::uuid) AS r`);
     if (!rows[0]!.r) throw problems.notFound();
+    if ((await this.policy()).notify_on_revoke) await this.notify(auth.user.id, 'passkey_revoked', 'Passkey revoked', 'A passkey on your account was revoked.');
   }
 
   // ------------------------------------------------------------------ sign-in (inside a transaction whose signed context names the user)
@@ -166,16 +189,24 @@ export class PasskeyService {
     if (!rp) return null;
     const creds = await this.db.tx.$queryRaw<{ credential_id: string }[]>(Prisma.sql`SELECT credential_id FROM auth_passkey_creds(${userId}::uuid)`);
     if (creds.length === 0) return null;
-    const o = await authenticationOptions(rp, creds.map((c) => c.credential_id));
+    const discoverable = (await this.policy()).discoverable_enabled;
+    const o = await authenticationOptions(rp, discoverable ? [] : creds.map((c) => c.credential_id));
     await this.db.tx.$queryRaw(Prisma.sql`SELECT auth_passkey_challenge_create(${userId}::uuid, ${sha(o.challenge)}::text, 'authenticate') AS until`);
     return o as unknown as Record<string, unknown>;
   }
 
   /** ok, or a reason: bad (does not verify or unknown key or expired challenge) | clone (the counter did not move forward). */
-  async signInVerify(userId: string, response: Record<string, unknown>): Promise<'ok' | 'bad' | 'clone'> {
+  async signInVerify(userId: string, response: Record<string, unknown>): Promise<'ok' | 'bad' | 'clone' | 'revoked'> {
     const rp = this.rp();
     const ch = challengeOf(response);
     if (!rp || !ch) return 'bad';
+    const handle = userHandleOf(response);
+    if (handle && handle !== userId) return 'bad';
+    const st = await this.db.tx.$queryRaw<{ r: string }[]>(Prisma.sql`SELECT auth_passkey_status(${userId}::uuid, ${String(response.id ?? '')}::text) AS r`).catch(() => []);
+    if (st[0]?.r === 'revoked') {
+      if ((await this.policy()).notify_on_revoke) await this.notify(userId, 'passkey_revoked', 'Revoked passkey refused', 'A revoked passkey was presented and refused.');
+      return 'revoked';
+    }
     const taken = await this.db.tx.$queryRaw<{ ok: boolean }[]>(Prisma.sql`SELECT auth_passkey_challenge_take(${userId}::uuid, ${sha(ch)}::text, 'authenticate') AS ok`);
     if (taken[0]?.ok !== true) return 'bad';
     const creds = await this.db.tx.$queryRaw<{ credential_id: string; public_key: string; sign_count: bigint; transports: string[] }[]>(
@@ -185,6 +216,70 @@ export class PasskeyService {
     const v = await finishAuthentication(rp, response, ch, { credentialId: c.credential_id, publicKey: publicKeyFromText(c.public_key), signCount: Number(c.sign_count), transports: c.transports });
     if (!v) return 'bad';
     const used = await this.db.tx.$queryRaw<{ r: string }[]>(Prisma.sql`SELECT auth_passkey_used(${userId}::uuid, ${c.credential_id}::text, ${v.newCounter}::bigint) AS r`);
+    if (used[0]!.r === 'clone' && (await this.policy()).notify_on_clone) {
+      await this.notify(userId, 'passkey_clone_refused', 'Passkey clone refused', 'A passkey whose counter did not move forward was refused. Revoke it if this was not you.');
+    }
     return used[0]!.r === 'ok' ? 'ok' : used[0]!.r === 'clone' ? 'clone' : 'bad';
+  }
+
+  // ---------------------------------------------------------- fresh step-up for high-assurance signing (trust 22)
+  async stepUpOptions(auth: AuthContext, raw: unknown): Promise<Record<string, unknown>> {
+    const rp = this.need();
+    const b = parse(z.object({ purpose: z.string().trim().min(1).max(80), context_hash: z.string().regex(/^[0-9a-f]{64}$/) }).strict(), raw);
+    const wait = await this.limiter.hit(`passkey-stepup:${auth.user.id}`, ENROL_PER_MINUTE);
+    if (wait) throw problems.rateLimited(wait);
+    await this.needEnabled();
+    const creds = await this.db.tx.$queryRaw<{ credential_id: string }[]>(Prisma.sql`SELECT credential_id FROM auth_passkey_creds(${auth.user.id}::uuid)`);
+    if (creds.length === 0) throw new ProblemException(409, 'invalid_transition', { detail: 'No active passkey on this account.' });
+    const o = await authenticationOptions(rp, (await this.policy()).discoverable_enabled ? [] : creds.map((c) => c.credential_id));
+    await this.db.tx.$queryRaw(Prisma.sql`SELECT auth_passkey_challenge_create(${auth.user.id}::uuid, ${sha(o.challenge)}::text, 'stepup_signing') AS until`);
+    return { ...o, purpose: b.purpose, context_hash: b.context_hash } as unknown as Record<string, unknown>;
+  }
+
+  async stepUpVerify(auth: AuthContext, raw: unknown): Promise<{ grant_id: string; purpose: string; expires_at: Date }> {
+    const rp = this.need();
+    const b = parse(z.object({
+      purpose: z.string().trim().min(1).max(80), context_hash: z.string().regex(/^[0-9a-f]{64}$/), response: assertion,
+    }).strict(), raw);
+    const wait = await this.limiter.hit(`passkey-stepup:${auth.user.id}`, ENROL_PER_MINUTE);
+    if (wait) throw problems.rateLimited(wait);
+    await this.needEnabled();
+    const handle = userHandleOf(b.response);
+    if (handle && handle !== auth.user.id) throw problems.forbidden('action_forbidden', 'That passkey belongs to another account.');
+    const st = await this.db.tx.$queryRaw<{ r: string }[]>(Prisma.sql`SELECT auth_passkey_status(${auth.user.id}::uuid, ${String(b.response.id ?? '')}::text) AS r`).catch(() => []);
+    if (st[0]?.r === 'revoked') {
+      if ((await this.policy()).notify_on_revoke) await this.notify(auth.user.id, 'passkey_revoked', 'Revoked passkey refused', 'A revoked passkey was presented for signing step-up and refused.');
+      throw problems.forbidden('action_forbidden', 'That passkey is revoked.');
+    }
+    const ch = challengeOf(b.response);
+    const taken = ch ? await this.db.tx.$queryRaw<{ ok: boolean }[]>(Prisma.sql`SELECT auth_passkey_challenge_take(${auth.user.id}::uuid, ${sha(ch)}::text, 'stepup_signing') AS ok`) : [];
+    if (!ch || taken[0]?.ok !== true) throw new ProblemException(400, 'validation_failed', { detail: 'This step-up request expired. Start again.' });
+    const creds = await this.db.tx.$queryRaw<{ credential_id: string; public_key: string; sign_count: bigint; transports: string[] }[]>(
+      Prisma.sql`SELECT credential_id, public_key, sign_count, transports FROM auth_passkey_creds(${auth.user.id}::uuid)`);
+    const c = creds.find((x) => x.credential_id === b.response.id);
+    if (!c) throw problems.forbidden('action_forbidden', 'That passkey is not active on this account.');
+    const v = await finishAuthentication(rp, b.response, ch, { credentialId: c.credential_id, publicKey: publicKeyFromText(c.public_key), signCount: Number(c.sign_count), transports: c.transports });
+    if (!v) throw new ProblemException(400, 'validation_failed', { detail: 'The passkey could not be verified with user verification.' });
+    if (Number(c.sign_count) > 0 && v.newCounter <= Number(c.sign_count)) {
+      if ((await this.policy()).notify_on_clone) await this.notify(auth.user.id, 'passkey_clone_refused', 'Passkey clone refused', 'A passkey whose counter did not move forward was refused at signing step-up.');
+      throw problems.forbidden('action_forbidden', 'That passkey looks cloned and was refused.');
+    }
+    await this.db.tx.$executeRaw(Prisma.sql`UPDATE auth_passkey SET sign_count = ${v.newCounter}::bigint, last_used_at = now() WHERE user_id = ${auth.user.id}::uuid AND credential_id = ${c.credential_id} AND revoked_at IS NULL`);
+    const secs = (await this.policy()).stepup_signing_seconds;
+    const rows = await this.db.tx.$queryRaw<{ id: string; expires_at: Date }[]>(Prisma.sql`
+      INSERT INTO passkey_stepup_grants (user_id, purpose, context_hash, credential_id, expires_at)
+      VALUES (${auth.user.id}::uuid, ${b.purpose}, ${b.context_hash}, ${c.credential_id}, now() + (${secs}::int * interval '1 second'))
+      RETURNING id::text AS id, expires_at`);
+    return { grant_id: rows[0]!.id, purpose: b.purpose, expires_at: rows[0]!.expires_at };
+  }
+
+  /** The signing door: consumes one fresh grant bound to this purpose and context, exactly once. */
+  async requireFreshSigningGrant(auth: AuthContext, grantId: string, purpose: string, contextHash: string): Promise<void> {
+    const rows = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`
+      UPDATE passkey_stepup_grants SET used_at = now()
+      WHERE id = ${grantId}::uuid AND user_id = ${auth.user.id}::uuid AND purpose = ${purpose}
+        AND context_hash = ${contextHash} AND used_at IS NULL AND expires_at > now()
+      RETURNING id::text AS id`);
+    if (!rows[0]) throw new ProblemException(401, 'step_up_required', { detail: 'A fresh passkey step-up for this signing is required.', step_up_method: 'passkey' });
   }
 }

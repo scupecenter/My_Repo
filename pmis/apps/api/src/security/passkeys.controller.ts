@@ -52,6 +52,18 @@ export class PasskeyController {
     await this.svc.removeMine(auth, id);
   }
 
+  @Post('me/passkeys/step-up/options')
+  @HttpCode(200)
+  stepUpOptions(@Auth() auth: AuthContext, @Body() body: unknown): Promise<Record<string, unknown>> {
+    return this.svc.stepUpOptions(auth, body);
+  }
+
+  @Post('me/passkeys/step-up/verify')
+  @HttpCode(200)
+  stepUpVerify(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.stepUpVerify(auth, body);
+  }
+
   @Post('users/:id/passkeys/revoke')
   @HttpCode(200)
   adminRevoke(@Auth() auth: AuthContext, @Param('id', new ParseUUIDPipe()) id: string, @Body() body: unknown): Promise<{ revoked: number }> {
