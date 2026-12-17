@@ -1,5 +1,5 @@
 import { createHash, createSign, generateKeyPairSync, randomBytes } from 'node:crypto';
-import type { RpConfig } from '../src/security/webauthn';
+import type { RpConfig } from '../src/auth/webauthn';
 
 /** A software authenticator for tests (ES256, attestation none, user verified). */
 const sha = (b: Buffer | string) => createHash('sha256').update(b).digest();

@@ -18,8 +18,8 @@ Over the limit the API answers 429 `rate_limited` with `Retry-After` and writes 
 
 The installer writes `/etc/nginx/conf.d/sham-limits.conf` with three zones and references them from the site:
 
-- `gsdn_api` (30 requests/second per address, burst 60) and `gsdn_conn` (50 connections per address) on `location /api/`.
-- `gsdn_auth` (10 requests/minute per address, burst 20) on `location /api/v1/auth/`, `location /api/v1/email-in` and `location /api/v1/public/`. The API's own progressive sign-in limiter still applies inside; nginx is the outer layer.
+- `sham_api` (30 requests/second per address, burst 60) and `sham_conn` (50 connections per address) on `location /api/`.
+- `sham_auth` (10 requests/minute per address, burst 20) on `location /api/v1/auth/`, `location /api/v1/email-in` and `location /api/v1/public/`. The API's own progressive sign-in limiter still applies inside; nginx is the outer layer.
 
 To relax a limit, edit the zone line in `sham-limits.conf` and `nginx -t && systemctl reload nginx`. The installer rewrites the file on each run.
 
