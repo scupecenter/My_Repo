@@ -9,8 +9,8 @@ import { z } from "zod";
  * kill-switch: an installation without an activated license keeps working.
  */
 
-export const reasonSchema = z.string().trim().min(3).max(500);
-export const licenseKeySchema = z
+const reasonSchema = z.string().trim().min(3).max(500);
+const licenseKeySchema = z
   .string()
   .trim()
   .transform((s) => s.toUpperCase())

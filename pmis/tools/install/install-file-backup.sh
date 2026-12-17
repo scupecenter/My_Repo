@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Sham PMIS: optional nightly backup of the stored files with restic (owner answer Q134). Called by install-ubuntu.sh when the owner chooses it,
+# PMO/PMIS: optional nightly backup of the stored files with restic (owner answer Q134). Called by install-ubuntu.sh when the owner chooses it,
 # and runnable on its own:   sudo bash pmis/tools/install/install-file-backup.sh
 #
 # Why restic: it encrypts the repository, deduplicates, keeps snapshots with a retention policy in one command (14 daily, 8 weekly, 12 monthly)
@@ -8,19 +8,20 @@
 # Asks (or reads FILES_BACKUP_REPO from the environment for a non-interactive run):
 #   FILES_BACKUP_REPO   restic repository: an absolute path on another disk or share (/mnt/backup/gsdn-files),
 #                       or sftp:user@host:/path for another building. The repository must not be on this server's data disk.
-# Writes /etc/sham/backup.env and /etc/sham/restic.password (root and the service user only). The password is kept offline too:
+# Writes $SYSTEM_CONF_DIR/backup.env and $SYSTEM_CONF_DIR/restic.password (root and the service user only). The password is kept offline too:
 # without it the backups cannot be read.
-# Installs sham-files-backup.service and .timer (every night at 02:30, server time).
+# Installs $SYSTEM_FILES_BACKUP_UNIT.service and .timer (every night at 02:30, server time).
 set -euo pipefail
+_install_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; . "$_install_dir/lib-system-identifier.sh"  # installation names derived from the one identifier registry
 
 [[ $EUID -eq 0 ]] || { echo "Run as root: sudo bash $0" >&2; exit 1; }
-CONF=/etc/sham/sham.env
-BACKUP_ENV=/etc/sham/backup.env
-PASS_FILE=/etc/sham/restic.password
-SERVICE_USER=sham
-SHAM_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-SCRIPT="$SHAM_DIR/infra/backup/files-backup.sh"
-STAGING=/var/tmp/sham-files-staging
+CONF=$SYSTEM_ENV_FILE
+BACKUP_ENV=$SYSTEM_CONF_DIR/backup.env
+PASS_FILE=$SYSTEM_CONF_DIR/restic.password
+SERVICE_USER=$SYSTEM_USER
+SYSTEM_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+SCRIPT="$SYSTEM_DIR/infra/backup/files-backup.sh"
+STAGING=$SYSTEM_STAGING_DIR
 
 [[ -r $CONF ]] || { echo "No installation found ($CONF missing). Run install-ubuntu.sh first." >&2; exit 1; }
 [[ -r $SCRIPT ]] || { echo "Missing $SCRIPT" >&2; exit 1; }
@@ -28,7 +29,7 @@ STAGING=/var/tmp/sham-files-staging
 REPO=${FILES_BACKUP_REPO:-}
 if [[ -z $REPO ]]; then
   if [[ -r $BACKUP_ENV ]]; then REPO=$(sed -n 's/^RESTIC_REPOSITORY=//p' "$BACKUP_ENV"); fi
-  REPO=${REPO:-/var/backups/sham/restic}
+  REPO=${REPO:-$SYSTEM_BACKUP_DIR/restic}
   read -rp "Backup repository (absolute path on another disk, or sftp:user@host:/path) [$REPO]: " ans || true
   [[ -n ${ans:-} ]] && REPO=$ans
 fi
@@ -41,7 +42,7 @@ apt-get install -y -qq restic >/dev/null
 id -u "$SERVICE_USER" >/dev/null 2>&1 || { echo "The service user $SERVICE_USER does not exist: run install-ubuntu.sh first." >&2; exit 1; }
 
 echo "==> Password file (created once; never printed)"
-install -d -m 750 -o root -g "$SERVICE_USER" /etc/sham
+install -d -m 750 -o root -g "$SERVICE_USER" $SYSTEM_CONF_DIR
 if [[ ! -s $PASS_FILE ]]; then
   umask 077
   openssl rand -base64 36 >"$PASS_FILE"
@@ -65,13 +66,13 @@ chown root:"$SERVICE_USER" "$BACKUP_ENV"
 chmod 640 "$BACKUP_ENV"
 
 echo "==> Timer: every night at 02:30"
-install -d -m 755 /usr/local/lib/sham
-install -m 755 "$SCRIPT" /usr/local/lib/sham/files-backup.sh   # a copy, so the timer does not depend on the checkout
-. "$SHAM_DIR/tools/install/lib-render.sh"
-render_template "$SHAM_DIR/infra/templates/sham-files-backup.service.tpl" /etc/systemd/system/sham-files-backup.service \
-  SERVICE_USER="$SERVICE_USER" CONF="$CONF" BACKUP_ENV="$BACKUP_ENV"
-render_template "$SHAM_DIR/infra/templates/sham-files-backup.timer.tpl" /etc/systemd/system/sham-files-backup.timer
+install -d -m 755 $SYSTEM_LIB_DIR
+install -m 755 "$SCRIPT" $SYSTEM_LIB_DIR/files-backup.sh   # a copy, so the timer does not depend on the checkout
+. "$SYSTEM_DIR/tools/install/lib-render.sh"
+render_template "$SYSTEM_DIR/infra/templates/files-backup.service.tpl" /etc/systemd/system/$SYSTEM_FILES_BACKUP_UNIT.service \
+  SERVICE_USER="$SERVICE_USER" CONF="$CONF" BACKUP_ENV="$BACKUP_ENV" SYSTEM_DESCRIPTION="$SYSTEM_DESCRIPTION" SYSTEM_API_UNIT="$SYSTEM_API_UNIT" SYSTEM_LIB_DIR="$SYSTEM_LIB_DIR"
+render_template "$SYSTEM_DIR/infra/templates/files-backup.timer.tpl" /etc/systemd/system/$SYSTEM_FILES_BACKUP_UNIT.timer SYSTEM_DESCRIPTION="$SYSTEM_DESCRIPTION"
 systemctl daemon-reload
-systemctl enable -q --now sham-files-backup.timer
-echo "Backup timer is on. Run once by hand: sudo systemctl start sham-files-backup.service; logs: journalctl -u sham-files-backup"
+systemctl enable -q --now $SYSTEM_FILES_BACKUP_UNIT.timer
+echo "Backup timer is on. Run once by hand: sudo systemctl start $SYSTEM_FILES_BACKUP_UNIT.service; logs: journalctl -u $SYSTEM_FILES_BACKUP_UNIT"
 echo "Retention: 14 daily, 8 weekly, 12 monthly. Restore: infra/RUNBOOK.md (Restore drill)."
