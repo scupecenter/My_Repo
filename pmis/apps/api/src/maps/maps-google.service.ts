@@ -272,8 +272,8 @@ export class MapsGoogleService {
       if (!item || typeof item !== "object") continue;
       const rec = item as Record<string, unknown>;
       const loc = (rec.geometry as Record<string, unknown> | undefined)?.location as Record<string, unknown> | undefined;
-      const lat = typeof loc?.lat === "number" ? loc.lat : NaN;
-      const lon = typeof loc?.lng === "number" ? loc.lng : NaN;
+      const lat = typeof loc?.lat === "number" ? loc.lat : Number.NaN;
+      const lon = typeof loc?.lng === "number" ? loc.lng : Number.NaN;
       if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < -85 || lat > 85 || lon < -180 || lon > 180) continue;
       out.push({
         lat,
