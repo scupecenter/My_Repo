@@ -63,7 +63,11 @@ BEGIN
     EXECUTE format('CREATE POLICY rls_select ON %I FOR SELECT USING (true)', t);
     EXECUTE format('DROP POLICY IF EXISTS rls_seed_write ON %I', t);
     EXECUTE format('CREATE POLICY rls_seed_write ON %I FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding())', t);
+    EXECUTE format('REVOKE ALL ON %I FROM PUBLIC', t);
     EXECUTE format('GRANT SELECT, INSERT, UPDATE ON %I TO pmis_definer', t);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+      EXECUTE format('GRANT SELECT, INSERT, UPDATE ON %I TO sham_app', t);
+    END IF;
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
       EXECUTE format('GRANT SELECT, INSERT, UPDATE ON %I TO pmis_app', t);
     END IF;

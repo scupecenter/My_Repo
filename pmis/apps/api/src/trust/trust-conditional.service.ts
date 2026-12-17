@@ -4,7 +4,7 @@ import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
 import { problems } from '../common/problem';
 import { parse } from '../common/zod';
-import { DbService } from '../db/db.service';
+import { DbDoorService } from '../platform/db-door';
 import { keyAlerts, normalizeRotationSettings, type KeyRecord } from './key-rotation';
 import { normalizeKeyProviderSettings } from './key-provider';
 import { normalizeVcSettings } from './verifiable-credential';
@@ -17,15 +17,15 @@ import { authorizeClient, hashSecret, newClientSecret, normalizeOAuthSettings } 
  */
 @Injectable()
 export class TrustConditionalService {
-  constructor(private readonly db: DbService) {}
+  constructor(private readonly db: DbDoorService) {}
 
   private async setting(key: string): Promise<unknown> {
-    const rows = await this.db.tx.$queryRaw<{ v: unknown }[]>(Prisma.sql`SELECT value AS v FROM settings WHERE key = ${key}`).catch(() => []);
+    const rows = await this.db.queryRows<{ v: unknown }[]>(Prisma.sql`SELECT value AS v FROM settings WHERE key = ${key}`).catch(() => []);
     return rows[0]?.v;
   }
 
   async status() {
-    const keys = await this.db.tx.$queryRaw<KeyRecord[]>(Prisma.sql`
+    const keys = await this.db.queryRows<KeyRecord[]>(Prisma.sql`
       SELECT purpose, kid, status, created_at, expires_at, verify_until FROM trust_keys ORDER BY purpose, created_at`).catch(() => [] as KeyRecord[]);
     const rotation = normalizeRotationSettings(await this.setting('trust.key_rotation'));
     return {
@@ -44,7 +44,7 @@ export class TrustConditionalService {
       provider: z.enum(['local', 'hsm', 'kms', 'pkcs11']).default('local'),
       expires_at: z.string().datetime().nullable().optional(),
     }).strict(), raw);
-    const rows = await this.db.tx.$queryRaw<Record<string, unknown>[]>(Prisma.sql`
+    const rows = await this.db.queryRows<Record<string, unknown>[]>(Prisma.sql`
       INSERT INTO trust_keys (purpose, kid, provider, expires_at)
       VALUES (${b.purpose}, ${b.kid}, ${b.provider}, ${b.expires_at ?? null})
       ON CONFLICT (purpose, kid) DO UPDATE SET provider = EXCLUDED.provider, expires_at = EXCLUDED.expires_at
@@ -58,14 +58,14 @@ export class TrustConditionalService {
       reason: z.string().trim().min(3).max(500), compromised: z.boolean().default(false),
       verify_days: z.number().int().min(0).max(3650).default(0),
     }).strict(), raw);
-    const rows = await this.db.tx.$queryRaw<Record<string, unknown>[]>(Prisma.sql`
+    const rows = await this.db.queryRows<Record<string, unknown>[]>(Prisma.sql`
       UPDATE trust_keys SET status = ${b.compromised ? 'compromised' : 'revoked'}, revoked_at = now(),
         revoke_reason = ${b.reason},
         verify_until = ${b.compromised || b.verify_days === 0 ? null : new Date(Date.now() + b.verify_days * 86400000)}
       WHERE purpose = ${b.purpose} AND kid = ${b.kid} AND status IN ('active', 'verify_only')
       RETURNING purpose, kid, status, verify_until`);
     if (!rows[0]) throw problems.notFound('No active key with that purpose and id.');
-    await this.db.tx.$queryRaw(Prisma.sql`SELECT notify('passkey_revoked', 'user', ${auth.user.id}::uuid,
+    await this.db.queryRows(Prisma.sql`SELECT notify('passkey_revoked', 'user', ${auth.user.id}::uuid,
       ARRAY[${auth.user.id}::uuid], 'Trust key revoked', ${`${b.purpose}/${b.kid}: ${b.reason}`}, NULL) AS n`).catch(() => []);
     return rows[0];
   }
@@ -79,7 +79,7 @@ export class TrustConditionalService {
       quota_per_minute: z.number().int().min(1).max(100000).optional(),
     }).strict(), raw);
     const { secret, hash } = newClientSecret();
-    const rows = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`
+    const rows = await this.db.queryRows<{ id: string }[]>(Prisma.sql`
       INSERT INTO oauth_service_clients (name, secret_hash, scopes, quota_per_minute, created_by)
       VALUES (${b.name}, ${hash}, ${b.scopes}::text[], ${b.quota_per_minute ?? cfg.default_quota_per_minute}, ${auth.user.id}::uuid)
       RETURNING id::text AS id`);
@@ -93,7 +93,7 @@ export class TrustConditionalService {
       grant_type: z.literal('client_credentials'), client_id: z.string().uuid(),
       client_secret: z.string().min(1).max(500), scope: z.string().trim().min(1).max(80),
     }).strict(), raw);
-    const rows = await this.db.tx.$queryRaw<{ id: string; secret_hash: string; scopes: string[]; quota_per_minute: number; revoked_at: Date | null }[]>(Prisma.sql`
+    const rows = await this.db.queryRows<{ id: string; secret_hash: string; scopes: string[]; quota_per_minute: number; revoked_at: Date | null }[]>(Prisma.sql`
       SELECT id::text AS id, secret_hash, scopes, quota_per_minute, revoked_at FROM oauth_service_clients WHERE id = ${b.client_id}::uuid`).catch(() => []);
     const c = rows[0];
     const verdict = authorizeClient(cfg,
@@ -108,7 +108,7 @@ export class TrustConditionalService {
       device_id: z.string().trim().min(1).max(128), user_id: z.string().uuid().optional(),
       reason: z.string().trim().min(3).max(500),
     }).strict(), raw);
-    await this.db.tx.$executeRaw(Prisma.sql`
+    await this.db.execute(Prisma.sql`
       INSERT INTO mobile_device_revocations (device_id, user_id, reason)
       VALUES (${b.device_id}, ${b.user_id ?? auth.user.id}::uuid, ${b.reason})
       ON CONFLICT (device_id) DO UPDATE SET reason = EXCLUDED.reason, revoked_at = now()`);
@@ -120,7 +120,7 @@ export class TrustConditionalService {
       device_id: z.string().trim().min(1).max(128),
       wiped_entries: z.number().int().min(0), wiped_actions: z.number().int().min(0),
     }).strict(), raw);
-    const rows = await this.db.tx.$queryRaw<{ device_id: string }[]>(Prisma.sql`
+    const rows = await this.db.queryRows<{ device_id: string }[]>(Prisma.sql`
       UPDATE mobile_device_revocations SET wipe_reported_at = now(),
         wiped_entries = ${b.wiped_entries}, wiped_actions = ${b.wiped_actions}
       WHERE device_id = ${b.device_id} RETURNING device_id`);
