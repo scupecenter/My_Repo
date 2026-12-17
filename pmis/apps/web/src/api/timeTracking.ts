@@ -15,7 +15,6 @@ export interface UiTimeTracking {
   edit_days: number;
 }
 export const TIME_TRACKING_SEED: UiTimeTracking = { enabled: false, allow_timer: false, billable_flag: false, require_note: false, max_hours_per_day: 12, week_start: 'sat', lock_days: 7, edit_days: 14 };
-export const TIME_TRACKING_KEYS = Object.keys(TIME_TRACKING_SEED) as (keyof UiTimeTracking)[];
 
 /** The setting, complete (the seed fills what the server did not send). */
 export function useTimeTrackingSettings(): UiTimeTracking {
