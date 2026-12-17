@@ -210,6 +210,31 @@ export class TemplatesService {
     return { items };
   }
 
+  // ------------------------------------------------------------------ holder-notice settings (item 12, migration 9554)
+  /** GET /templates/holder-notify-settings: enabled / mandatory / channels / grouping / per-template overrides. */
+  async holderNotifySetting(): Promise<Record<string, unknown> & { version: number }> {
+    const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> & { version: number } }[]>(Prisma.sql`SELECT template_holder_notify_json() AS j`);
+    return r[0]!.j;
+  }
+
+  /** PUT /templates/holder-notify-settings: admin.settings delegate, reason, If-Match (the database door checks all three). */
+  async setHolderNotifySetting(ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown> & { version: number }> {
+    const version = ifMatch === undefined ? null : Number(ifMatch.replace(/"/g, ''));
+    if (version !== null && !Number.isInteger(version)) throw problems.validation([{ path: '/if-match', code: 'invalid', message: 'If-Match is the setting version.' }]);
+    if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) throw problems.validation([{ path: '/', code: 'invalid', message: 'The body is a JSON object.' }]);
+    const { reason, ...rest } = raw as Record<string, unknown>;
+    if (reason !== undefined && typeof reason !== 'string') throw problems.validation([{ path: '/reason', code: 'invalid', message: 'The reason is text.' }]);
+    const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> & { version: number } }[]>(
+      Prisma.sql`SELECT admin_set_template_holder_notify(${JSON.stringify(rest)}::jsonb, ${(reason as string | undefined) ?? null}::text, ${version}::int) AS j`);
+    return r[0]!.j;
+  }
+
+  /** POST /templates/holder-notify-flush: dispatch due digest rows now (grouped per holder, once). */
+  async flushHolderNotify(): Promise<{ notified: number }> {
+    const r = await this.db.tx.$queryRaw<{ n: number }[]>(Prisma.sql`SELECT template_holder_notify_flush(now()) AS n`);
+    return { notified: r[0]!.n };
+  }
+
   // ------------------------------------------------------------------ GET /templates/{id}/changes (P3)
   /** What changed between two versions: columns added, removed or renamed (by column code). Read only. */
   async changes(auth: AuthContext, templateId: string, fromQ: number | null, toQ: number | null): Promise<unknown> {
@@ -321,6 +346,7 @@ export class TemplatesService {
     const buffer = await this.build(t, t.columns, rows, { prefill: opts.prefill, employeeId: opts.employeeId, issuedAt });
     await this.db.tx.$queryRaw(Prisma.sql`SELECT log_audit_write('template_download', 'template', ${t.template_id}::text, NULL,
         ${JSON.stringify(audit)}::jsonb, NULL)`);
+    await this.db.tx.$queryRaw(Prisma.sql`SELECT template_download_mark(${t.template_id}::text)`);
     return { buffer, fileName: fileName(issuedAt) };
   }
 
