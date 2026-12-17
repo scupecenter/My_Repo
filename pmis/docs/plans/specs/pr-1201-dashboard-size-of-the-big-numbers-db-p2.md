@@ -8,7 +8,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Summary
 - Title: dashboard: size of the big numbers (DB-P2)
 - Base branch: `main`
-- Size: 11 files changed, 76 insertions(+), 5 deletions(-)
+- Size: 11 files changed (prepared on main 0b9d15be653d in wave11 prep; insertions/deletions in the prepared diff)
 - Class: Behavior-changing: touches apps/web
 - Migration: none
 - Contract (`contracts/openapi.yaml`): unchanged
@@ -36,7 +36,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Files
 Code:
 - `HANDOVER.md`
-- `apps/web/src/components/DashViewMenu.tsx`
+- `apps/web/src/pages/Dashboard.tsx` (the View menu lives in the one LayoutPanel on main; the number-size select is wired into its extra slot)
 - `apps/web/src/i18n/ar.json`
 - `apps/web/src/i18n/en.json`
 - `apps/web/src/lib/dashPrefs.ts`
