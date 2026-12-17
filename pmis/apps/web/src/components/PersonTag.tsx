@@ -1,8 +1,9 @@
+import { LoadingSkeleton } from './States';
 import * as HoverCard from '@radix-ui/react-hover-card';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useAway } from '@/lib/availability';
 import { Link } from 'react-router-dom';
-import { useAway } from '@/api/availability';
 import { useStaffCard } from '@/api/hooks';
 import type { UserAccountStatus } from '@/api/types';
 import { Avatar } from './Avatar';
@@ -28,7 +29,7 @@ export function AccountBadge({ status, employeeId }: { status?: UserAccountStatu
 }
 
 /** Item 19: a small "On leave" chip beside the ID of a person who is away today. It reads only the absences the viewer may already read, and a Settings switch hides it. */
-export function AvailabilityBadge({ employeeId }: { employeeId: string }) {
+function AvailabilityBadge({ employeeId }: { employeeId: string }) {
   const { t } = useTranslation();
   const kind = useAway(employeeId);
   if (!kind) return null;
@@ -60,7 +61,7 @@ function Row({ k, v, id }: { k: string; v: string; id: string }) {
 function CardBody({ employeeId, open }: { employeeId: string; open: boolean }) {
   const { t, i18n } = useTranslation();
   const q = useStaffCard(employeeId, open);
-  if (q.isLoading) return <p>{t('card.loading')}</p>;
+  if (q.isLoading) return <LoadingSkeleton rows={2} testid="person-card-loading" />;
   if (!q.data) return <p>{t('card.unavailable')}</p>;
   const c = q.data;
   const hidden = t('card.hidden');

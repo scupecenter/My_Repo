@@ -15,7 +15,7 @@ import { useToast } from './Toast';
  * its mandatory note), and only when the server lists that action in `allowed_actions` of the task; otherwise the drop is refused with a
  * message. The action then runs only when the person confirms it with the usual button, through the usual endpoint.
  */
-export const BOARD_COLUMNS: readonly TaskBoardColumn[] = ['entry', 'review', 'rejected', 'approved'];
+const BOARD_COLUMNS: readonly TaskBoardColumn[] = ['entry', 'review', 'rejected', 'approved'];
 
 /** The existing actions a drop on a column may open, in order of preference (a final review approves, so it may open on Approved). */
 export function intentFor(target: TaskBoardColumn, allowed: TaskDetail['allowed_actions']): DrawerIntent | null {
