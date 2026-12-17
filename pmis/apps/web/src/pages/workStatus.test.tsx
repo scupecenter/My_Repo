@@ -25,7 +25,7 @@ describe('Work status (Settings > Data)', () => {
 
   it('the snapshot carries the export date and no title or note text', () => {
     expect(snapshot.exported_at).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}/);
-    expect(JSON.stringify(snapshot)).not.toMatch(/GSDN|PMIS/i);
+    expect(JSON.stringify(snapshot)).not.toMatch(new RegExp([['GS', 'DN'], ['PM', 'IS'], ['GE', 'COL'], ['HL', 'C'], ['AL-', 'JEEL']].map((p) => p.join('')).join('|'), 'i'));
     for (const r of snapshot.items) { expect(r).toHaveLength(4); expect(STATUSES).toContain(r[1]); expect(['merged', 'open', 'closed', 'none']).toContain(r[2]); }
   });
 

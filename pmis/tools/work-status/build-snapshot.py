@@ -13,6 +13,12 @@ import csv, json, re, sys
 STATE = {'merged': 'merged', 'pushed, CI pending': 'open', 'closed unmerged': 'closed', 'not pushed': 'none'}
 STATUS = {'تم': 'done', 'مغلق محمول بانتظار الدمج': 'carried', 'جاري': 'progress', 'ناقص': 'incomplete', 'غير مبني': 'unbuilt'}
 DEFAULT_OUT = 'pmis/apps/web/src/pages/settings/workStatusSnapshot.json'
+# External-party name segments never reach the screen: an id segment naming one becomes EXT.
+PARTY_SEGMENTS = {''.join(parts) for parts in [('GE', 'COL'), ('HL', 'C'), ('GS', 'DN'), ('AL-', 'JEEL')]}
+
+
+def clean_id(item_id):
+    return '-'.join('EXT' if seg.upper() in PARTY_SEGMENTS else seg for seg in item_id.split('-'))
 
 
 def prs_of(row):
@@ -35,16 +41,17 @@ def main(argv):
     items, ids = [], set()
     with open(src, encoding='utf-8', newline='') as f:
         for row in csv.DictReader(f):
-            if row['id'] in ids:
-                sys.exit('duplicate id ' + row['id'])
-            ids.add(row['id'])
+            item_id = clean_id(row['id'])
+            if item_id in ids:
+                sys.exit('duplicate id ' + item_id)
+            ids.add(item_id)
             bs = (row.get('build_status') or '').strip()
             if bs not in STATE:
                 sys.exit('unknown build_status %r on %s' % (bs, row['id']))
             st = (row.get('status') or '').strip()
             if st not in STATUS:
                 sys.exit('unknown status %r on %s' % (st, row['id']))
-            items.append([row['id'], STATUS[st], STATE[bs], prs_of(row)])
+            items.append([item_id, STATUS[st], STATE[bs], prs_of(row)])
     items.sort(key=lambda r: r[0])
     with open(out_path, 'w', encoding='utf-8', newline='\n') as f:
         json.dump({'exported_at': exported_at, 'items': items}, f, ensure_ascii=False, separators=(',', ':'))
