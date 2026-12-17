@@ -1,6 +1,12 @@
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import { isBlockedAddress } from "../integrations/outbound.service";
+import {
+  aiProviderStyleOf, chatReplyText, chatRequest, discoveryModels, discoverySupported,
+  embeddingsVector, resolveChatRequest, resolveDiscoveryRequest, resolveEmbeddingsRequest,
+  streamPiece, type AiProviderStyle,
+} from "./ai-providers";
+export { AI_PROVIDER_PRESETS, AI_PROVIDER_STYLES, type AiProviderStyle } from "./ai-providers";
 
 /**
  * AI foundation (migration 1661, contract 0.15.1661): the one HTTPS client that talks to a configured provider
@@ -15,7 +21,14 @@ import { isBlockedAddress } from "../integrations/outbound.service";
 const MAX_RESPONSE_CHARS = 200_000;
 
 export type AiProviderKind = "local" | "external";
-export interface AiProviderCfg { endpoint_url: string; models: string[]; default_model: string; timeout_ms: number; embeddings_model?: string }
+export interface AiProviderCfg {
+  endpoint_url: string; models: string[]; default_model: string; timeout_ms: number; embeddings_model?: string;
+  /** 12310 provider adapters: explicit wire style (empty = detect from host), Bedrock region + access
+   * key id, Vertex project + location, and a separate embeddings endpoint (e.g. Voyage for Anthropic).
+   * Secrets never live here: they stay in the encrypted write-only key slot. */
+  style?: string; region?: string; access_key_id?: string;
+  vertex_project?: string; vertex_location?: string; embeddings_endpoint_url?: string;
+}
 export interface AiConfig {
   access: "off" | "read" | "read_write";
   provider: AiProviderKind;
@@ -74,48 +87,21 @@ export function redactText(text: string, redact: string[]): string {
 
 export interface AiReply { text: string; requestBytes: number; responseBytes: number }
 
-/** The wire style of an endpoint, from its host: Anthropic and Azure OpenAI speak their own shapes; every other
- * server (a local Ollama/vLLM/LM Studio box, OpenAI, Gemini's compatible endpoint, any paid compatible provider)
- * speaks the chat-completions shape. The admin only enters endpoint, model names and the sealed key. */
-export type AiProviderStyle = "openai_compatible" | "anthropic" | "azure_openai";
+/** The wire style of a provider (12310): the admin's explicit style wins, else the endpoint host
+ * decides — Anthropic, Azure OpenAI, OpenRouter, native Gemini, AWS Bedrock and Google Vertex each
+ * speak their own shape; every other server (a local Ollama/vLLM/LM Studio box, OpenAI, Groq, Mistral,
+ * DeepSeek, Together, Gemini's compatible endpoint, any paid compatible provider) speaks the
+ * chat-completions shape. The admin only enters endpoint, model names, the plain adapter settings
+ * (region/project) and the sealed key. */
 export function aiProviderStyle(endpointUrl: string): AiProviderStyle {
-  let host: string;
-  try { host = new URL(endpointUrl).hostname.toLowerCase(); } catch { return "openai_compatible"; }
-  if (host === "api.anthropic.com") return "anthropic";
-  if (host.endsWith(".openai.azure.com")) return "azure_openai";
-  return "openai_compatible";
+  return aiProviderStyleOf({ endpoint_url: endpointUrl });
 }
 
-/** The exact request for one call, per wire style. Pure, so the paid/local shapes are unit-tested without a network. */
+/** The exact request for one call, per wire style. Pure, so every provider shape is unit-tested
+ * without a network; a Vertex service-account key is exchanged first inside callModel. */
 export function aiRequestShape(p: AiProviderCfg, model: string, apiKey: string | null, prompt: string, images: AiImage[] = [], temperature?: number): { style: AiProviderStyle; url: string; headers: Record<string, string>; body: string } {
-  const style = aiProviderStyle(p.endpoint_url);
-  const base = p.endpoint_url.replace(/\/$/, "");
-  if (style === "anthropic") {
-    const content: unknown = images.length
-      ? [{ type: "text", text: prompt }, ...images.map((im) => ({ type: "image", source: { type: "base64", media_type: im.mime, data: im.data_base64 } }))]
-      : prompt;
-    return {
-      style, url: `${base}/messages`,
-      headers: { "content-type": "application/json", "anthropic-version": "2023-06-01", ...(apiKey ? { "x-api-key": apiKey } : {}) },
-      body: JSON.stringify({ model, max_tokens: 4096, messages: [{ role: "user", content }], stream: true, ...(temperature !== undefined ? { temperature } : {}) }),
-    };
-  }
-  const content: unknown = images.length
-    ? [{ type: "text", text: prompt }, ...images.map((im) => ({ type: "image_url", image_url: { url: `data:${im.mime};base64,${im.data_base64}` } }))]
-    : prompt;
-  const body = JSON.stringify({ model, messages: [{ role: "user", content }], stream: true, ...(temperature !== undefined ? { temperature } : {}) });
-  if (style === "azure_openai") {
-    return {
-      style, url: `${base}/chat/completions?api-version=2024-10-21`,
-      headers: { "content-type": "application/json", ...(apiKey ? { "api-key": apiKey } : {}) },
-      body,
-    };
-  }
-  return {
-    style, url: `${base}/chat/completions`,
-    headers: { "content-type": "application/json", ...(apiKey ? { authorization: `Bearer ${apiKey}` } : {}) },
-    body,
-  };
+  const r = chatRequest(p, model, apiKey, prompt, images, temperature);
+  return { style: r.style, url: r.url, headers: r.headers, body: r.body };
 }
 /** One image for a vision call, carried as a data URL part (the provider-compatible shape; the local model server and the vision servers read it). */
 export interface AiImage { mime: string; data_base64: string }
@@ -140,8 +126,7 @@ async function readStream(res: Response, onToken: ((token: string) => void) | un
       const data = line.slice(5).trim();
       if (data === "[DONE]") { buf = ""; break; }
       try {
-        const j = JSON.parse(data) as { choices?: { delta?: { content?: unknown }; message?: { content?: unknown } }[]; delta?: { type?: string; text?: unknown }; content_block?: { text?: unknown } };
-        const piece = String(j.choices?.[0]?.delta?.content ?? j.choices?.[0]?.message?.content ?? (j.delta?.type === "text_delta" ? j.delta.text : undefined) ?? j.content_block?.text ?? "");
+        const piece = streamPiece(JSON.parse(data));
         if (piece) {
           text = (text + piece).slice(0, MAX_RESPONSE_CHARS);
           onToken?.(piece);
@@ -160,27 +145,52 @@ async function readStream(res: Response, onToken: ((token: string) => void) | un
 export interface AiEmbedReply { vector: number[]; requestBytes: number; responseBytes: number }
 
 /**
- * One embeddings call against one provider (9735, provider-compatible /embeddings, the same de facto standard as chat). The
- * reply is one vector; no streaming. Throws Error with a short code on any failure.
+ * One embeddings call against one provider (9735; 12310 shapes per style: compatible/OpenRouter
+ * /embeddings, Azure api-key + deployment, native Gemini embedContent, Vertex predict, Bedrock invoke;
+ * Anthropic has no embeddings API and needs the separate embeddings endpoint). The reply is one
+ * vector; no streaming. Throws Error with a short code on any failure.
  */
 export async function callEmbeddings(kind: AiProviderKind, p: AiProviderCfg, model: string, apiKey: string | null, input: string): Promise<AiEmbedReply> {
   const bad = await checkAiEndpoint(kind, p.endpoint_url);
   if (bad) throw new Error(`endpoint: ${bad}`);
-  const body = JSON.stringify({ model, input });
+  if (p.embeddings_endpoint_url) {
+    const badEmb = await checkAiEndpoint(kind, p.embeddings_endpoint_url);
+    if (badEmb) throw new Error(`embeddings endpoint: ${badEmb}`);
+  }
+  const shape = await resolveEmbeddingsRequest(p, model, apiKey, input, p.timeout_ms);
   const ac = new AbortController();
   const t = setTimeout(() => ac.abort(), p.timeout_ms);
   try {
-    const res = await fetch(`${p.endpoint_url.replace(/\/$/, "")}/embeddings`, {
-      method: "POST",
-      headers: { "content-type": "application/json", ...(apiKey ? { authorization: `Bearer ${apiKey}` } : {}) },
-      body, signal: ac.signal,
-    });
+    const res = await fetch(shape.url, { method: shape.method, headers: shape.headers, body: shape.body, signal: ac.signal });
     if (!res.ok) throw new Error(`http ${res.status}`);
     const text = await res.text();
-    const parsed = JSON.parse(text) as { data?: { embedding?: number[] }[] };
-    const vector = parsed.data?.[0]?.embedding;
-    if (!Array.isArray(vector) || vector.length === 0 || !vector.every((x) => typeof x === "number")) throw new Error("empty reply");
-    return { vector, requestBytes: Buffer.byteLength(body), responseBytes: Buffer.byteLength(text) };
+    const vector = embeddingsVector(shape.style, model, JSON.parse(text));
+    if (!vector) throw new Error("empty reply");
+    return { vector, requestBytes: Buffer.byteLength(shape.body), responseBytes: Buffer.byteLength(text) };
+  } finally {
+    clearTimeout(t);
+  }
+}
+
+/**
+ * Model discovery (12310): asks the configured provider for its model list when it offers one
+ * (compatible/OpenRouter/Anthropic/Azure/Gemini/Bedrock/Vertex all do), under the same endpoint rule
+ * as a call. The service additionally holds the external lock, so nothing leaves the network while
+ * external_allowed is off. Returns the names only; saving them stays the admin's explicit config save.
+ */
+export async function discoverProviderModels(kind: AiProviderKind, p: AiProviderCfg, apiKey: string | null): Promise<{ style: AiProviderStyle; models: string[] }> {
+  if (!discoverySupported(p)) throw new Error("endpoint: not configured");
+  const bad = await checkAiEndpoint(kind, p.endpoint_url);
+  if (bad) throw new Error(`endpoint: ${bad}`);
+  const shape = await resolveDiscoveryRequest(p, apiKey, p.timeout_ms);
+  const ac = new AbortController();
+  const t = setTimeout(() => ac.abort(), p.timeout_ms);
+  try {
+    const res = await fetch(shape.url, { method: shape.method, headers: shape.headers, signal: ac.signal });
+    if (!res.ok) throw new Error(`http ${res.status}`);
+    const models = discoveryModels(shape.style, JSON.parse(await res.text()));
+    if (models.length === 0) throw new Error("empty reply");
+    return { style: shape.style, models };
   } finally {
     clearTimeout(t);
   }
@@ -195,7 +205,7 @@ export async function callEmbeddings(kind: AiProviderKind, p: AiProviderCfg, mod
 export async function callModel(kind: AiProviderKind, p: AiProviderCfg, model: string, apiKey: string | null, prompt: string, opts: AiCallOpts = {}): Promise<AiReply> {
   const bad = await checkAiEndpoint(kind, p.endpoint_url);
   if (bad) throw new Error(`endpoint: ${bad}`);
-  const shape = aiRequestShape(p, model, apiKey, prompt, opts.images ?? [], opts.temperature);
+  const shape = await resolveChatRequest(p, model, apiKey, prompt, opts.images ?? [], opts.temperature, p.timeout_ms);
   const body = shape.body;
   const ac = new AbortController();
   const t = setTimeout(() => ac.abort(), p.timeout_ms);
@@ -206,7 +216,9 @@ export async function callModel(kind: AiProviderKind, p: AiProviderCfg, model: s
       body, signal: ac.signal,
     });
     if (!res.ok) throw new Error(`http ${res.status}`);
-    const text = (await readStream(res, opts.onToken)).slice(0, MAX_RESPONSE_CHARS);
+    const text = (shape.stream
+      ? await readStream(res, opts.onToken)
+      : chatReplyText(shape.style, JSON.parse(await res.text()))).slice(0, MAX_RESPONSE_CHARS);
     if (!text) throw new Error("empty reply");
     return { text, requestBytes: Buffer.byteLength(body), responseBytes: Buffer.byteLength(text) };
   } finally {
