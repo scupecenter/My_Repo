@@ -12,7 +12,7 @@ const opt = (values: string[]) => values.map((value) => ({ value, label_en: valu
 const F = (code: string, label_en: string, label_ar: string, type: FT, section: string, o: { required?: boolean; in_list?: boolean; read_only?: boolean; options?: string[]; prefill_from_last?: boolean } = {}): RegisterField => ({
   code, label_en, label_ar, type, section, required: !!o.required, read_only: !!o.read_only, in_list: !!o.in_list, is_custom: false, ...(o.options ? { options: opt(o.options) } : {}), ...(o.prefill_from_last ? { prefill_from_last: true } : {}),
 });
-export const PERMIT_TYPES = ['City Council Permit', 'Civil Aviation Authority Permit', 'Security Clearance', 'Other Permit', 'Access - Survey', 'Access - CW', 'Access - TE', 'Access - Dismantle', 'Access - QC / Maintenance', 'PTW - CW', 'PTW - TE', 'PTW - Dismantle'];
+const PERMIT_TYPES = ['City Council Permit', 'Civil Aviation Authority Permit', 'Security Clearance', 'Other Permit', 'Access - Survey', 'Access - CW', 'Access - TE', 'Access - Dismantle', 'Access - QC / Maintenance', 'PTW - CW', 'PTW - TE', 'PTW - Dismantle'];
 
 const procurement: RegisterDefinition = {
   register_key: 'procurement', name_en: 'Procurement (PR / PO / WO)', name_ar: 'المشتريات (PR / PO / WO)', module_key: 'procurement', site_scoped: true, multiple_per_site: true, record_types: ['pr', 'po', 'wo'], approval_levels: 2,
@@ -112,6 +112,25 @@ const more = (register_key: string, name_en: string, name_ar: string, module_key
   fields: [F('title', 'Title', 'العنوان', 'text', 'Details', { required: true, in_list: true }), F('remark', 'Remark', 'ملاحظات', 'text', 'Details')],
 });
 // Contract 0.12.5 (Q12, Q111, migration 0057): Meetings with the structured fields; the old free-text fields are read-only until converted.
+// B14 (F12): the Quality fields the re-inspection copies and links (a subset of the real catalogue, none required here)
+const quality: RegisterDefinition = (() => {
+  const base = more('quality', 'Quality', 'الجودة', 'quality', true, ['qc', 'snag', 'itp', 'ncr']);
+  return {
+    ...base,
+    fields: [
+      ...base.fields,
+      F('record_code', 'Record ID', 'رقم السجل', 'text', 'Record'), F('stage', 'Stage', 'المرحلة', 'text', 'Record'), F('activity', 'Activity', 'النشاط', 'text', 'Record'),
+      F('point_type', 'Point Type', 'نوع النقطة', 'text', 'Record'), F('description', 'Description', 'الوصف', 'text', 'Description and severity'),
+      F('severity', 'Severity', 'الخطورة', 'text', 'Description and severity'), F('result', 'Result', 'النتيجة', 'text', 'Result and closure'),
+      F('linked_record', 'Linked Record ID', 'السجل المرتبط', 'text', 'Root cause'),
+      F('failure_event_key', 'Failure Event Key', 'مفتاح حدث الفشل', 'text', 'Root cause'), F('ncr_status', 'NCR Status', 'حالة عدم المطابقة', 'text', 'Root cause', { in_list: true }),
+      F('root_cause', 'Root Cause', 'السبب الجذري', 'text', 'Root cause'), F('corrective_action', 'Corrective Action', 'الإجراء التصحيحي', 'text', 'Corrective action'),
+      F('preventive_action', 'Preventive Action', 'الإجراء الوقائي', 'text', 'Corrective action'), F('action_owner', 'Action Owner', 'مسؤول الإجراء', 'user', 'Corrective action', { in_list: true }),
+      F('due_date', 'Due Date (SLA)', 'تاريخ الاستحقاق', 'date', 'Corrective action', { in_list: true }), F('evidence_refs', 'Closure Evidence', 'أدلة الإغلاق', 'text', 'Closure'),
+      F('effectiveness_check', 'Effectiveness Check', 'فحص الفعالية', 'text', 'Closure'), F('effectiveness_due_date', 'Effectiveness Due Date', 'تاريخ استحقاق فحص الفعالية', 'date', 'Closure', { in_list: true }),
+    ],
+  };
+})();
 const ACTION_STATUS = { code: 'ActionStatus', status: 'pending' as const, critical: false, allow_other: false };
 export const meetings: RegisterDefinition = {
   register_key: 'meetings', name_en: 'Meetings', name_ar: 'الاجتماعات', module_key: 'meetings', site_scoped: false, multiple_per_site: true, approval_levels: 2,
@@ -166,7 +185,7 @@ export const contractors: RegisterDefinition = {
     F('contractor', 'Contractor (of the team)', 'مقاول الفريق', 'text', 'Teams', { in_list: true }), F('specialization', 'Specialization', 'التخصص', 'text', 'Teams', { in_list: true }),
   ],
 };
-export const financialAdvances: RegisterDefinition = {
+const financialAdvances: RegisterDefinition = {
   register_key: 'financial_advances' as RegisterDefinition['register_key'], name_en: 'Financial Advances', name_ar: 'العهد المالية', module_key: 'financial_advances', site_scoped: true, multiple_per_site: true, record_types: ['advance', 'expense', 'settlement'], approval_levels: 2,
   fields: [
     F('advance_scope', 'Scope', 'نوع العهدة', 'list', 'Advance', { in_list: true, options: ['individual', 'group'] }),
@@ -180,7 +199,7 @@ export const financialAdvances: RegisterDefinition = {
   ],
 };
 // Owner approval 2026-11-26 (C3, migration 0184): Lessons Learned, one register for the lessons of the project.
-export const lessonsLearned: RegisterDefinition = {
+const lessonsLearned: RegisterDefinition = {
   register_key: 'lessons_learned', name_en: 'Lessons Learned', name_ar: 'الدروس المستفادة', module_key: 'lessons_learned', site_scoped: true, multiple_per_site: true, approval_levels: 2,
   fields: [
     F('lesson_date', 'Lesson Date', 'تاريخ الدرس', 'date', 'Lesson', { required: true, in_list: true }),
@@ -196,7 +215,7 @@ export const lessonsLearned: RegisterDefinition = {
   ],
 };
 // C4 (migration 0597): Tools & Equipment, with the custodian and the next calibration or inspection due date.
-export const toolsEquipment: RegisterDefinition = {
+const toolsEquipment: RegisterDefinition = {
   register_key: 'tools_equipment', name_en: 'Tools & Equipment', name_ar: 'الأدوات والمعدات', module_key: 'tools_equipment', site_scoped: true, multiple_per_site: true, approval_levels: 2,
   fields: [
     F('equipment_no', 'Equipment No.', 'رقم المعدة', 'text', 'Equipment', { required: true, in_list: true }),
@@ -222,8 +241,35 @@ export const toolsEquipment: RegisterDefinition = {
     F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
   ],
 };
+// N-094 (migration 3830): SMS gateway connectors.
+const smsConnectors: RegisterDefinition = {
+  register_key: 'sms_connectors', name_en: 'SMS Connectors', name_ar: 'موصلات الرسائل النصية', module_key: 'sms_connectors', site_scoped: false, multiple_per_site: true, approval_levels: 2,
+  fields: [
+    F('provider', 'Provider', 'المزود', 'list', 'Gateway', { required: true, in_list: true, options: ['twilio', 'infobip', 'generic_http'] }),
+    F('display_name', 'Display Name', 'الاسم الظاهر', 'text', 'Gateway', { required: true, in_list: true }),
+    F('endpoint_url', 'Endpoint URL', 'رابط الخدمة', 'text', 'Gateway', { required: true }),
+    F('sender_id', 'Sender ID', 'هوية المرسل', 'text', 'Gateway'),
+    F('auth_env', 'Token env var', 'متغير بيئة الرمز', 'text', 'Secret reference'),
+    F('enabled', 'Enabled', 'مفعّل', 'yes_no', 'Gateway', { in_list: true }),
+    F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
+  ],
+};
+// N-094 (migration 3830): Google/Outlook calendar connectors.
+const calendarConnectors: RegisterDefinition = {
+  register_key: 'calendar_connectors', name_en: 'Calendar Connectors', name_ar: 'موصلات التقويم', module_key: 'calendar_connectors', site_scoped: false, multiple_per_site: true, approval_levels: 2,
+  fields: [
+    F('provider', 'Provider', 'المزود', 'list', 'Calendar', { required: true, in_list: true, options: ['google', 'outlook'] }),
+    F('account_email', 'Account Email', 'بريد الحساب', 'text', 'Calendar', { required: true }),
+    F('calendar_id', 'Calendar ID', 'معرف التقويم', 'text', 'Calendar', { required: true, in_list: true }),
+    F('direction', 'Direction', 'الاتجاه', 'list', 'Calendar', { required: true, options: ['export', 'import', 'two_way'] }),
+    F('content', 'Content', 'المحتوى', 'list', 'Calendar', { options: ['planned_work', 'leave', 'milestones'] }),
+    F('auth_env', 'Token env var', 'متغير بيئة الرمز', 'text', 'Secret reference'),
+    F('enabled', 'Enabled', 'مفعّل', 'yes_no', 'Calendar', { in_list: true }),
+    F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
+  ],
+};
 // G-1 (migration 1130): Contract Quantities (BOQ).
-export const contractBoq: RegisterDefinition = {
+const contractBoq: RegisterDefinition = {
   register_key: 'contract_boq', name_en: 'Contract Quantities (BOQ)', name_ar: 'كميات العقد (BOQ)', module_key: 'contract_boq', site_scoped: false, multiple_per_site: true, approval_levels: 2,
   fields: [
     F('boq_no', 'BOQ Line No.', 'رقم بند الكميات', 'text', 'Line', { required: true, in_list: true }),
@@ -242,7 +288,7 @@ export const contractBoq: RegisterDefinition = {
 };
 
 // FT2-06 (migration 8260): Bids & Tenders.
-export const tenders: RegisterDefinition = {
+const tenders: RegisterDefinition = {
   register_key: 'tenders', name_en: 'Bids & Tenders', name_ar: 'العطاءات والمناقصات', module_key: 'tenders', site_scoped: false, multiple_per_site: true, approval_levels: 2,
   fields: [
     F('tender_no', 'Tender No.', 'رقم العطاء', 'text', 'Tender', { required: true, in_list: true }),
@@ -266,7 +312,7 @@ export const tenders: RegisterDefinition = {
 };
 
 // GR-4 (migration 1137): Warranty / DLP Tracker.
-export const warrantyDlp: RegisterDefinition = {
+const warrantyDlp: RegisterDefinition = {
   register_key: 'warranty_dlp', name_en: 'Warranty / DLP Tracker', name_ar: 'متابعة الضمان وفترة العيوب', module_key: 'warranty_dlp', site_scoped: true, multiple_per_site: true, approval_levels: 2,
   fields: [
     F('warranty_kind', 'Kind', 'النوع', 'list', 'Period', { required: true, in_list: true, options: ['SiteDlp', 'Equipment'] }),
@@ -286,8 +332,25 @@ export const warrantyDlp: RegisterDefinition = {
   ],
 };
 
+// AH-71c (migration 4190): HSE Indicators register.
+const hseIndicators: RegisterDefinition = {
+  register_key: 'hse_indicators', name_en: 'HSE Indicators', name_ar: 'مؤشرات الصحة والسلامة والبيئة', module_key: 'hse_indicators', site_scoped: true, multiple_per_site: true, approval_levels: 2,
+  fields: [
+    F('period_start', 'Period Start', 'بداية الفترة', 'date', 'Period', { required: true, in_list: true }),
+    F('period_end', 'Period End', 'نهاية الفترة', 'date', 'Period', { required: true, in_list: true }),
+    F('man_hours', 'Man-Hours', 'ساعات العمل', 'number', 'Indicators', { in_list: true }),
+    F('lti_count', 'Lost-Time Injuries', 'إصابات فقدان الوقت', 'number', 'Indicators', { in_list: true }),
+    F('tri_count', 'Recordable Injuries', 'الإصابات المسجلة', 'number', 'Indicators'),
+    F('near_miss_count', 'Near Misses', 'حوادث وشيكة', 'number', 'Indicators'),
+    F('observation_count', 'Observations', 'ملاحظات', 'number', 'Indicators'),
+    F('ptw_count', 'Permits to Work', 'تصاريح العمل', 'number', 'Indicators'),
+    F('ncr_record_id', 'NCR Record', 'سجل عدم المطابقة', 'text', 'Links'),
+    F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
+  ],
+};
+
 // G-2 (migration 1131): Acceptance Tests & Commissioning.
-export const acceptanceTests: RegisterDefinition = {
+const acceptanceTests: RegisterDefinition = {
   register_key: 'acceptance_tests', name_en: 'Acceptance Tests & Commissioning', name_ar: 'اختبارات القبول والتشغيل', module_key: 'acceptance_tests', site_scoped: true, multiple_per_site: true, approval_levels: 2,
   fields: [
     F('test_no', 'Test No.', 'رقم الاختبار', 'text', 'Test', { required: true, in_list: true }),
@@ -307,8 +370,27 @@ export const acceptanceTests: RegisterDefinition = {
     F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
   ],
 };
+// GR-1 (migration 1770): Site Daily Report.
+const siteDailyReports: RegisterDefinition = {
+  register_key: 'site_daily_reports', name_en: 'Site Daily Report', name_ar: 'التقرير اليومي للموقع', module_key: 'site_daily_reports', site_scoped: true, multiple_per_site: true, approval_levels: 2,
+  fields: [
+    F('report_date', 'Report Date', 'تاريخ التقرير', 'date', 'Report', { required: true, in_list: true }),
+    F('prepared_by', 'Prepared By', 'أعدّه', 'user', 'Report', { in_list: true }),
+    F('crew_count', 'Crew On Site', 'عدد الطاقم', 'number', 'Report', { in_list: true }),
+    F('work_done', 'Work Done', 'العمل المنجز', 'text', 'Work', { required: true }),
+    F('actual_progress', 'Actual Progress (%)', 'التقدم الفعلي (%)', 'number', 'Work', { in_list: true }),
+    F('task_code', 'Task Code', 'رمز المهمة', 'text', 'Work', { in_list: true }),
+    F('weather', 'Weather', 'الطقس', 'list', 'Conditions', { in_list: true, options: ['Clear', 'Windy', 'Rain', 'Dust', 'Hot'] }),
+    F('delay_reason', 'Delay Reason', 'سبب التأخير', 'list', 'Conditions', { in_list: true, options: ['None', 'Weather', 'Material', 'Access', 'Manpower', 'Permit', 'Power', 'Other'] }),
+    F('delay_note', 'Delay Note', 'ملاحظة التأخير', 'text', 'Conditions'),
+    F('materials_received', 'Materials Received', 'المواد المستلمة', 'text', 'Materials'),
+    F('issue_record_id', 'Issue', 'المشكلة', 'text', 'Links'),
+    F('contractor_record_id', 'Contractor', 'المقاول', 'text', 'Links', { in_list: true }),
+    F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
+  ],
+};
 // Owner approval 2026-11-26 (migration 0183): Incidents & Security, one register for safety incidents, near-misses and security events.
-export const incidents: RegisterDefinition = {
+const incidents: RegisterDefinition = {
   register_key: 'incidents', name_en: 'Incidents & Security', name_ar: 'الحوادث والأمن', module_key: 'incidents', site_scoped: true, multiple_per_site: true, approval_levels: 2,
   fields: [
     F('incident_date', 'Incident Date', 'تاريخ الحادث', 'date', 'Incident', { required: true, in_list: true }),
@@ -325,7 +407,7 @@ export const incidents: RegisterDefinition = {
   ],
 };
 // Migration 0326 (Q71): Deliverables, the manual log behind the Project Status items; linked to a task and a gate of the site.
-export const deliverables: RegisterDefinition = {
+const deliverables: RegisterDefinition = {
   register_key: 'deliverables', name_en: 'Deliverables', name_ar: 'المخرجات', module_key: 'deliverables', site_scoped: true, multiple_per_site: true, approval_levels: 2,
   fields: [
     F('deliverable_no', 'Deliverable No.', 'رقم المخرج', 'text', 'Deliverable', { required: true, in_list: true }),
@@ -342,7 +424,7 @@ export const deliverables: RegisterDefinition = {
   ],
 };
 // Owner approval 2026-11-27 (migration 0185): Invoices, the supplier and contractor invoices from receipt to payment.
-export const invoices: RegisterDefinition = {
+const invoices: RegisterDefinition = {
   register_key: 'invoices', name_en: 'Invoices', name_ar: 'الفواتير', module_key: 'invoices', site_scoped: true, multiple_per_site: true, approval_levels: 2,
   fields: [
     F('invoice_no', 'Invoice No.', 'رقم الفاتورة', 'text', 'Invoice', { required: true, in_list: true }),
@@ -359,13 +441,151 @@ export const invoices: RegisterDefinition = {
     F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
   ],
 };
+// ISDP-02/03 (migration 8102): Field Work Orders with subcontractor chain and ESAR acceptance.
+const correctiveWorkOrders: RegisterDefinition = {
+  register_key: 'corrective_work_orders', name_en: 'Field Work Orders', name_ar: 'أوامر العمل الميدانية', module_key: 'corrective_work_orders', site_scoped: true, multiple_per_site: true, approval_levels: 2,
+  fields: [
+    F('wo_no', 'Work Order No.', 'رقم أمر العمل', 'text', 'Report', { required: true, in_list: true }),
+    F('title', 'Title', 'العنوان', 'text', 'Report', { required: true, in_list: true }),
+    F('description', 'Description', 'الوصف', 'text', 'Report'),
+    F('work_type', 'Work Type', 'نوع العمل', 'list', 'Report', { in_list: true, options: ['Corrective', 'Preventive', 'Installation', 'Inspection', 'Emergency'] }),
+    F('source', 'Source', 'المصدر', 'list', 'Report', { required: true, in_list: true, options: ['Breakdown', 'Inspection', 'Defect', 'Alarm', 'Planned', 'Other'] }),
+    F('priority', 'Priority', 'الأولوية', 'list', 'Triage', { required: true, in_list: true, options: ['Critical', 'High', 'Medium', 'Low'] }),
+    F('status', 'Status', 'الحالة', 'list', 'Triage', { required: true, in_list: true, options: ['Reported', 'Triaged', 'Assigned', 'InProgress', 'WaitingParts', 'Resolved', 'Verified', 'Closed', 'Reopened', 'Cancelled'] }),
+    F('reported_date', 'Reported Date', 'تاريخ البلاغ', 'date', 'Report', { required: true, in_list: true }),
+    F('triage_date', 'Triage Date', 'تاريخ الفرز', 'date', 'Triage'),
+    F('sla_due_date', 'SLA Due Date', 'تاريخ استحقاق SLA', 'date', 'Triage', { in_list: true }),
+    F('planned_start', 'Planned Start', 'البدء المخطط', 'date', 'Schedule'),
+    F('planned_end', 'Planned End', 'الانتهاء المخطط', 'date', 'Schedule', { in_list: true }),
+    F('actual_start', 'Actual Start', 'البدء الفعلي', 'date', 'Schedule'),
+    F('actual_end', 'Actual End', 'الانتهاء الفعلي', 'date', 'Schedule', { in_list: true }),
+    F('assignee_ref', 'Assignee Ref.', 'مرجع المُسند إليه', 'text', 'Assignment', { in_list: true }),
+    F('executor_type', 'Executor Type', 'نوع المنفذ', 'list', 'Assignment', { in_list: true, options: ['Internal', 'MainContractor', 'Subcontractor'] }),
+    F('executor_ref', 'Executor Ref.', 'مرجع المنفذ', 'text', 'Assignment', { in_list: true }),
+    F('verifier_ref', 'Independent Verifier Ref.', 'مرجع المحقق المستقل', 'text', 'Verification', { in_list: true }),
+    F('verification_result', 'Verification Result', 'نتيجة التحقق', 'list', 'Verification', { in_list: true, options: ['Pending', 'Passed', 'Failed'] }),
+    F('verification_date', 'Verification Date', 'تاريخ التحقق', 'date', 'Verification'),
+    F('task_code', 'Task Code', 'رمز المهمة', 'text', 'Links', { in_list: true }),
+    F('asset_ref', 'Asset Ref.', 'مرجع الأصل', 'text', 'Links', { in_list: true }),
+    F('defect_record_id', 'Defect / Quality Record', 'سجل العيب / الجودة', 'text', 'Links', { in_list: true }),
+    F('contractor_record_id', 'Main Contractor', 'المقاول الرئيسي', 'text', 'Subcontract', { in_list: true }),
+    F('subcontractor_record_id', 'Subcontractor', 'مقاول الباطن', 'text', 'Subcontract', { in_list: true }),
+    F('subcontract_tier', 'Subcontract Tier', 'مستوى التعاقد من الباطن', 'number', 'Subcontract', { in_list: true }),
+    F('subcontract_approval_ref', 'Subcontract Approval Ref.', 'مرجع اعتماد مقاول الباطن', 'text', 'Subcontract'),
+    F('flow_down_terms', 'Flow-Down Terms', 'شروط الإحالة للمقاول الباطن', 'text', 'Subcontract'),
+    F('subcontractor_qualification_ref', 'Subcontractor Qualification Ref.', 'مرجع تأهيل مقاول الباطن', 'text', 'Subcontract', { in_list: true }),
+    F('subcontractor_qualification_expiry', 'Qualification Expiry', 'انتهاء التأهيل', 'date', 'Subcontract', { in_list: true }),
+    F('subcontractor_insurance_ref', 'Subcontractor Insurance Ref.', 'مرجع تأمين مقاول الباطن', 'text', 'Subcontract', { in_list: true }),
+    F('subcontractor_insurance_expiry', 'Insurance Expiry', 'انتهاء التأمين', 'date', 'Subcontract', { in_list: true }),
+    F('subcontractor_performance_score', 'Performance Score (0-100)', 'درجة الأداء (0-100)', 'number', 'Subcontractor Performance', { in_list: true }),
+    F('subcontractor_performance_rating', 'Performance Rating', 'تقييم الأداء', 'list', 'Subcontractor Performance', { in_list: true, options: ['Excellent', 'Good', 'Fair', 'Poor'] }),
+    F('subcontractor_performance_evaluator_ref', 'Performance Evaluator Ref.', 'مرجع مقيّم الأداء', 'text', 'Subcontractor Performance', { in_list: true }),
+    F('subcontractor_performance_date', 'Performance Evaluation Date', 'تاريخ تقييم الأداء', 'date', 'Subcontractor Performance', { in_list: true }),
+    F('subcontractor_performance_notes', 'Performance Evaluation Notes', 'ملاحظات تقييم الأداء', 'text', 'Subcontractor Performance'),
+    F('subcontractor_performance_evidence_ref', 'Performance Evidence Ref.', 'مرجع دليل تقييم الأداء', 'text', 'Subcontractor Performance'),
+    F('contract_boq_record_id', 'Contract / BOQ Line', 'العقد / بند الكميات', 'text', 'Contract', { in_list: true }),
+    F('contract_ref', 'Contract Ref.', 'مرجع العقد', 'text', 'Contract', { in_list: true }),
+    F('procurement_record_id', 'PR / PO (Procurement)', 'طلب / أمر شراء', 'text', 'Contract', { in_list: true }),
+    F('pr_no', 'PR No.', 'رقم طلب الشراء', 'text', 'Contract', { in_list: true }),
+    F('po_no', 'PO No.', 'رقم أمر الشراء', 'text', 'Contract', { in_list: true }),
+    F('warehouse_record_id', 'Materials / Warehouse Record', 'سجل المواد / المستودع', 'text', 'Materials'),
+    F('spare_parts', 'Spare Parts', 'قطع الغيار', 'text', 'Materials'),
+    F('budget_amount', 'Budget Amount', 'مبلغ الميزانية', 'number', 'Cost', { in_list: true }),
+    F('parts_cost', 'Parts Cost', 'تكلفة القطع', 'number', 'Cost'),
+    F('labour_cost', 'Labour Cost', 'تكلفة العمالة', 'number', 'Cost'),
+    F('total_cost', 'Total Cost', 'التكلفة الإجمالية', 'number', 'Cost', { in_list: true }),
+    F('claimed_amount', 'Claimed Amount', 'المبلغ المطالب به', 'number', 'Payment', { in_list: true }),
+    F('paid_amount', 'Paid Amount', 'المبلغ المدفوع', 'number', 'Payment', { in_list: true }),
+    F('payment_state', 'Payment State', 'حالة الدفع', 'list', 'Payment', { in_list: true, options: ['NotClaimed', 'Claimed', 'Approved', 'Paid', 'Withheld'] }),
+    F('invoice_record_id', 'Invoice / Payment Record', 'سجل الفاتورة / الدفع', 'text', 'Payment'),
+    F('esar_no', 'ESAR No.', 'رقم ESAR', 'text', 'ESAR', { in_list: true }),
+    F('esar_result', 'ESAR Result', 'نتيجة ESAR', 'list', 'ESAR', { in_list: true, options: ['Pending', 'Accepted', 'ConditionallyAccepted', 'Rejected'] }),
+    F('esar_date', 'ESAR Date', 'تاريخ ESAR', 'date', 'ESAR', { in_list: true }),
+    F('esar_acceptor_ref', 'ESAR Acceptor Ref.', 'مرجع قابل ESAR', 'text', 'ESAR', { in_list: true }),
+    F('acceptance_record_id', 'Acceptance Test Record', 'سجل اختبار القبول', 'text', 'ESAR'),
+    F('before_evidence', 'Before Evidence', 'دليل قبل التنفيذ', 'text', 'Evidence'),
+    F('closure_evidence', 'Closure Evidence', 'دليل الإغلاق', 'text', 'Evidence'),
+    F('gps_lat', 'GPS Latitude', 'خط العرض', 'number', 'Evidence'),
+    F('gps_lng', 'GPS Longitude', 'خط الطول', 'number', 'Evidence'),
+    F('offline_captured_at', 'Offline Captured At', 'وقت الالتقاط دون اتصال', 'text', 'Evidence'),
+    F('closed_date', 'Closed Date', 'تاريخ الإغلاق', 'date', 'Closure'),
+    F('recurrence_of', 'Recurrence Of (work order no.)', 'تكرار لأمر العمل', 'text', 'Closure'),
+    F('recurrence_count', 'Recurrence Count', 'عدد التكرار', 'number', 'Closure'),
+    F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
+  ],
+};
+
+// 4136: Permit to Work, EHS certificates and PPE issues (fields as seeded in register_fields).
+const permitToWork: RegisterDefinition = {
+  register_key: 'permit_to_work', name_en: 'Permit to Work', name_ar: 'تصريح العمل', module_key: 'permit_to_work', site_scoped: true, multiple_per_site: true, approval_levels: 2,
+  fields: [
+    F('ptw_no', 'PTW No.', 'رقم التصريح', 'text', 'Permit', { required: true, in_list: true }),
+    F('work_type', 'Work Type', 'نوع العمل', 'list', 'Permit', { required: true, in_list: true, options: ['TowerClimb', 'Electrical', 'WorkAtHeight', 'Lifting', 'ConfinedSpace', 'HotWork', 'Excavation', 'RoofWork', 'Other'] }),
+    F('hazard_level', 'Hazard Level', 'مستوى الخطورة', 'list', 'Permit', { required: true, in_list: true, options: ['Low', 'Medium', 'High'] }),
+    F('status', 'Status', 'الحالة', 'list', 'Permit', { required: true, in_list: true, options: ['Requested', 'Approved', 'Active', 'Suspended', 'Closed', 'Rejected', 'Expired'] }),
+    F('work_description', 'Work Description', 'وصف العمل', 'text', 'Permit', { required: true }),
+    F('permit_ref', 'Site Permit (Permits & HSE)', 'تصريح الموقع', 'text', 'Relations'), F('task_ref', 'Task', 'المهمة', 'text', 'Relations'),
+    F('work_order_ref', 'Work Order', 'أمر العمل', 'text', 'Relations'), F('team_ref', 'Team', 'الفريق', 'text', 'Relations', { in_list: true }),
+    F('certificate_ref', 'Certificate', 'الشهادة', 'text', 'Relations'), F('ppe_ref', 'PPE Issue', 'تسليم الوقاية', 'text', 'Relations'),
+    F('requested_by', 'Requested By', 'طالب التصريح', 'user', 'People', { required: true, in_list: true }),
+    F('approver', 'Approver', 'المعتمد', 'user', 'People', { required: true, in_list: true }),
+    F('supervisor', 'Work Supervisor', 'مشرف العمل', 'user', 'People'), F('executor', 'Executor', 'المنفذ', 'user', 'People', { in_list: true }),
+    F('crew_size', 'Crew Size', 'عدد الفريق', 'number', 'People'), F('crew_members', 'Crew Members', 'أعضاء الفريق', 'text', 'People'),
+    F('valid_from', 'Valid From', 'ساري من', 'date', 'Validity', { required: true, in_list: true }),
+    F('valid_to', 'Valid To', 'ساري حتى', 'date', 'Validity', { required: true, in_list: true }),
+    F('started_date', 'Started Date', 'تاريخ البدء', 'date', 'Validity'), F('extension_reason', 'Extension Reason', 'سبب التمديد', 'text', 'Validity'),
+    F('extension_approved_by', 'Extension Approved By', 'معتمد التمديد', 'user', 'Validity'),
+    F('extension_count', 'Extension Count', 'عدد مرات التمديد', 'number', 'Validity', { in_list: true, read_only: true }),
+    F('jsa_tra', 'JSA / TRA', 'JSA / TRA', 'list', 'Checks'), F('toolbox_talk', 'Toolbox Talk', 'Toolbox Talk', 'list', 'Checks'),
+    F('toolbox_topic', 'Toolbox Topic', 'موضوع التوجيه', 'text', 'Checks'), F('toolbox_date', 'Toolbox Date', 'تاريخ التوجيه', 'date', 'Checks'),
+    F('toolbox_presenter', 'Toolbox Presenter', 'مقدم التوجيه', 'user', 'Checks'), F('toolbox_attendees', 'Toolbox Attendees', 'عدد الحضور', 'number', 'Checks'),
+    F('ppe_verified', 'PPE Verified', 'فحص مهمات الوقاية', 'list', 'Checks'), F('certificates_verified', 'Certificates Verified', 'فحص الشهادات', 'list', 'Checks'),
+    F('rescue_plan', 'Rescue Plan', 'خطة الإنقاذ', 'list', 'Checks'), F('loto', 'LOTO / Isolation', 'عزل الطاقة LOTO', 'list', 'Checks'),
+    F('weather_check', 'Weather Check', 'فحص الطقس', 'list', 'Checks'), F('hazards', 'Hazards', 'المخاطر', 'text', 'Checks'),
+    F('controls', 'Controls', 'الضوابط', 'text', 'Checks'),
+    F('stop_work', 'Stop Work', 'إيقاف العمل', 'yes_no', 'Close-out', { in_list: true }), F('work_completed', 'Work Completed', 'اكتمل العمل', 'yes_no', 'Close-out'),
+    F('area_restored', 'Area Restored', 'أعيد الموقع كما كان', 'yes_no', 'Close-out'), F('incident_during_work', 'Incident During Work', 'حادث أثناء العمل', 'yes_no', 'Close-out'),
+    F('closed_by', 'Closed By', 'أغلقه', 'user', 'Close-out'), F('closed_date', 'Closed Date', 'تاريخ الإغلاق', 'date', 'Close-out'),
+    F('suspend_reason', 'Suspend Reason', 'سبب الإيقاف', 'text', 'Close-out'),
+    F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
+  ],
+};
+const ehsCertificates: RegisterDefinition = {
+  register_key: 'ehs_certificates', name_en: 'EHS Certificates', name_ar: 'شهادات السلامة', module_key: 'ehs_certificates', site_scoped: true, multiple_per_site: true, approval_levels: 2,
+  fields: [
+    F('holder_name', 'Holder Name', 'اسم الحامل', 'text', 'Certificate', { required: true, in_list: true }),
+    F('holder_user', 'Holder (user)', 'الحامل', 'user', 'Certificate'),
+    F('certificate_type', 'Certificate Type', 'نوع الشهادة', 'list', 'Certificate', { required: true, in_list: true, options: ['TowerClimb', 'Electrical', 'WorkAtHeight', 'FirstAid', 'FireFighting', 'Rigging', 'HSEInduction', 'MedicalFitness', 'Other'] }),
+    F('certificate_no', 'Certificate No.', 'رقم الشهادة', 'text', 'Certificate', { required: true, in_list: true }),
+    F('issuer', 'Issuer', 'الجهة المصدرة', 'text', 'Certificate'), F('certificate_file', 'Certificate Document', 'مستند الشهادة', 'file', 'Certificate'),
+    F('issue_date', 'Issue Date', 'تاريخ الإصدار', 'date', 'Validity'),
+    F('expiry_date', 'Expiry Date', 'تاريخ الانتهاء', 'date', 'Validity', { required: true, in_list: true }),
+    F('team_ref', 'Team', 'الفريق', 'text', 'Relations', { in_list: true }),
+    F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
+  ],
+};
+const ppeIssues: RegisterDefinition = {
+  register_key: 'ppe_issues', name_en: 'PPE Issues', name_ar: 'تسليم مهمات الوقاية', module_key: 'ppe_issues', site_scoped: true, multiple_per_site: true, approval_levels: 2,
+  fields: [
+    F('ppe_type', 'PPE Type', 'نوع المهمات', 'list', 'PPE', { required: true, in_list: true, options: ['Helmet', 'Harness', 'Lanyard', 'FallArrest', 'ElectricalGloves', 'Gloves', 'SafetyShoes', 'EyeProtection', 'EarProtection', 'Respirator', 'HiVisVest', 'Other'] }),
+    F('serial_no', 'Serial No.', 'الرقم التسلسلي', 'text', 'PPE', { in_list: true }),
+    F('issued_to', 'Issued To', 'سلّمت إلى', 'user', 'Issue', { required: true, in_list: true }),
+    F('issued_date', 'Issued Date', 'تاريخ التسليم', 'date', 'Issue', { required: true, in_list: true }),
+    F('inspection_due', 'Inspection Due', 'استحقاق الفحص', 'date', 'Issue', { in_list: true }),
+    F('condition', 'Condition', 'الحالة', 'list', 'Issue', { in_list: true, options: ['Good', 'Worn', 'Damaged', 'Returned', 'Lost'] }),
+    F('returned_date', 'Returned Date', 'تاريخ الإرجاع', 'date', 'Issue'),
+    F('team_ref', 'Team', 'الفريق', 'text', 'Relations', { in_list: true }),
+    F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
+  ],
+};
+
 export const REGISTER_DEFS: RegisterDefinition[] = [
   procurement, contractors, gecol, hlc, permits,
   more('warehouse', 'Warehouse', 'المخزن', 'warehouse', false, ['te_dn', 'cw_dn', 'te_rn', 'cw_rn', 'pl', 'open', 'adj']),
-  more('quality', 'Quality', 'الجودة', 'quality', true, ['qc', 'snag', 'itp', 'ncr']), more('issues', 'Issue Log', 'سجل المشاكل', 'issues', true), more('risks', 'Risk Register', 'سجل المخاطر', 'risks', false),
+  quality, more('issues', 'Issue Log', 'سجل المشاكل', 'issues', true), more('risks', 'Risk Register', 'سجل المخاطر', 'risks', false),
   more('change_control', 'Change Control', 'ضبط التغيير', 'change_control', true), more('readiness_handover', 'Readiness & Handover', 'الجاهزية والتسليم', 'readiness', true),
   more('as_built', 'As-Built', 'كما نُفّذ', 'as_built', true, ['cw_part', 'te_part']), meetings,
-  more('rf_design', 'RF Design', 'تصميم RF', 'rf_design', true), more('acquisition', 'Acquisition', 'الاستحواذ', 'acquisition', true), dismantle, carDispatcher, financialAdvances, incidents, lessonsLearned, acceptanceTests, contractBoq, warrantyDlp, tenders, invoices, deliverables, toolsEquipment,
+  more('rf_design', 'RF Design', 'تصميم RF', 'rf_design', true), more('acquisition', 'Acquisition', 'الاستحواذ', 'acquisition', true), dismantle, carDispatcher, financialAdvances, incidents, lessonsLearned, acceptanceTests, contractBoq, warrantyDlp, hseIndicators, tenders, correctiveWorkOrders, invoices, deliverables, toolsEquipment, permitToWork, ehsCertificates, ppeIssues, smsConnectors, calendarConnectors, siteDailyReports,
 ];
 /** The template of each register (contract 0.7.0: one `TPL-*` per register, issued by the database). Only these four have a sample upload in the mock. */
 // 0.15.240: intake triage on the Issue Log and the Change Control Log (RegisterDefinition.triage_enabled)
@@ -386,9 +606,17 @@ export const TEMPLATE_OF_REGISTER: Record<string, string> = {
   deliverables: 'TPL-DELIVERABLES',
   incidents: 'TPL-INCIDENTS',
   tools_equipment: 'TPL-TOOLS-EQUIPMENT',
+  permit_to_work: 'TPL-PERMIT-TO-WORK',
+  ehs_certificates: 'TPL-EHS-CERTIFICATES',
+  ppe_issues: 'TPL-PPE-ISSUES',
+  sms_connectors: 'TPL-SMS-CONNECTORS',
+  calendar_connectors: 'TPL-CAL-CONNECTORS',
   contract_boq: 'TPL-CONTRACT-BOQ',
   warranty_dlp: 'TPL-WARRANTY-DLP',
+  hse_indicators: 'TPL-HSE-INDICATORS',
+  site_daily_reports: 'TPL-SITE-DAILY-REPORTS',
   tenders: 'TPL-TENDERS',
+  corrective_work_orders: 'TPL-CORRECTIVE-WORK-ORDERS',
   acceptance_tests: 'TPL-ACCEPTANCE-TESTS',
 };
 
@@ -452,7 +680,7 @@ let n = 0;
 const rec = (key: RegisterKey, type: string | null, site: number, state: MockRecord['state'], data: Record<string, unknown>, extra: Partial<MockRecord> = {}): MockRecord => {
   const id = recId(++n);
   return {
-    id, entity_id: id, version_no: 1, register_key: key, record_type: type, site_index: site, state, current_level: state === 'entry' ? 1 : state === 'in_review' ? 2 : state === 'in_approval' ? 3 : 3, data, version: 1, return_count: 0, last_return_note: null,
+    id, entity_id: id, version_no: 1, register_key: key, record_type: type, site_index: site, state, current_level: state === 'entry' ? 1 : state === 'in_review' ? 2 : 3, data, version: 1, return_count: 0, last_return_note: null,
     created_by: '1509', created_at: '2026-10-12T08:00:00Z', updated_at: '2026-10-20T08:00:00Z', steps: [], ...extra,
   };
 };

@@ -1,8 +1,8 @@
--- 8612_grid_sync (FT2-12): grid sync (مزامنة الشبكة), the state of a site's synchronisation with the public power grid, kept in the existing GECOL power register.
+-- 8612_grid_sync (FT2-12): grid sync (مزامنة الشبكة), the state of a site's synchronisation with the public power grid, kept in the existing power register.
 -- Mirror: apps/api/prisma/migrations/8612_grid_sync/migration.sql (kept identical).
 --
 --   1. List GridSyncStatus (Settings > Dropdown lists): not connected, waiting for the grid operator, synchronised, intermittent, off grid.
---   2. Six optional fields in a new GECOL section Grid sync: status, first sync date, last check date, supply type (list GridSupplyKind), contracted load (kVA)
+--   2. Six optional fields in a new section Grid sync: status, first sync date, last check date, supply type (list GridSupplyKind), contracted load (kVA)
 --      and an outage count for the month. They sit beside the meter and power-on dates the register already holds (power_on_date), so one record shows the whole path.
 --   3. Values live in the register record like every register field: Matrix, approval levels, template, data reset and the expiry radar of the register are unchanged.
 -- No new table, grant, permission key or endpoint.

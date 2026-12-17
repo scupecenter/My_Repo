@@ -3,7 +3,7 @@ import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { loggedIn, makeAdmin, startApp, superDb } from './helpers';
 
-/** FT2-12 (migration 8612): grid sync fields on the GECOL power register. */
+/** FT2-12 (migration 8612): grid sync fields on the power register. */
 let app: NestExpressApplication;
 let db: PgClient;
 
@@ -15,7 +15,7 @@ afterAll(async () => {
   await db.end();
 });
 
-describe('grid sync on the GECOL register', () => {
+describe('grid sync on the power register', () => {
   it('lists the grid sync fields', async () => {
     const api = await loggedIn(app, await makeAdmin(db));
     const res = await api.call('get', '/registers');
