@@ -1,6 +1,7 @@
 # Training mode banner (N-095, part 1)
 
-Status: built, draft PR. Migration 0829 (db/sql 829), contract 0.15.829.
+Status (checked against main 2026-12-09): 5 of 5 points executed, 0 open.
+
 **Reading to confirm with the owner.** The request only said "training mode". This is the small, safe reading: a banner. If a real training sandbox is wanted, that is a separate, larger decision.
 
 ## What it does
@@ -15,7 +16,13 @@ No separate data set, no change to mail or notifications, no change to any permi
 - No new table, so no reset or RLS change; the setting lives in the existing settings table.
 
 ## Tests
-Web (TrainingMode.test.tsx), API (training-mode.test.ts), Playwright training-mode.spec.ts (EN, AR, 390px phone).
+Web (TrainingMode.test.tsx), API (training-mode.test.ts), browser e2e training-mode.spec.ts (EN, AR, 390px phone).
 
 ## Follow-up (no migration)
 The owner confirmed banner only, no separate database. The banner is now a bold full-width strip that says this is the live system and what is saved is real. A Training pill stays in the sticky top bar. A System Admin sees a link to the existing switch (Settings > Data > Training mode), which is the show/hide toggle. Default text is replaced; custom EN/AR text still wins. Tests: TrainingMode.test.tsx, training-mode.spec.ts.
+
+## Done (verified 2026-12-09)
+
+- 0829_training_mode + mirror db/sql/829
+- training_mode_state, training_mode_public, admin_set_training_mode in the migration
+- ops/training-mode.service.ts and training-mode.controller.ts
