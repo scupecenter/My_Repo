@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -46,7 +47,7 @@ describe('metric_catalogue', () => {
   });
 
   it('only names endpoints that exist in the contract', async () => {
-    const yaml = readFileSync(new URL('../../../contracts/openapi.yaml', import.meta.url), 'utf8');
+    const yaml = readFileSync(join(__dirname, '../../../contracts/openapi.yaml'), 'utf8');
     const rows = await asJob(() => q<{ c: Metric[] }>(db, 'SELECT metric_catalogue() AS c'));
     for (const m of rows[0]!.c) for (const p of m.consumers) expect(yaml.includes(`\n  ${p}:\n`), `${m.code} ${p}`).toBe(true);
   });
