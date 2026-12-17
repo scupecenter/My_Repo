@@ -1,7 +1,6 @@
 import { voiceHandlers } from './handlers.voice';
 import { setupServer } from 'msw/node';
-import { handlers } from './handlers';
-import { aiHandlers } from './handlers.ai';
+import { handlers, reportsHandlers } from './handlers';
 import { advancedOpsHandlers } from './handlers.advancedOps';
 import { documentHandlers } from './handlers.documents';
 import { docsGridHandlers } from './handlers.docsGrid';
@@ -54,6 +53,7 @@ import { timeTrackingHandlers } from './handlers.timeTracking';
 import { libraryHandlers } from './handlers.library';
 import { pmoHandlers } from './handlers.pmo';
 import { wikiHandlers } from './handlers.wiki';
+import { aiHandlers } from './handlers.ai';
 import { constructionPackHandlers } from './handlers.constructionPack';
 import { siteEsgAssetHandlers } from './handlers.siteEsgAsset';
-export const server = setupServer(...gisHandlers, ...aiHandlers, ...siteEsgAssetHandlers, ...constructionPackHandlers, ...advancedOpsHandlers, ...siteMasterWideHandlers, ...attendanceHandlers, ...dailyPlanHandlers, ...knowledgeBaseHandlers, ...mailboxHandlers, ...timeTrackingHandlers, ...intakeHandlers, ...libraryHandlers, ...wikiHandlers, ...invitationHandlers, ...dataResetHandlers, ...structureHandlers, ...enginesHandlers, ...registerLinksHandlers, ...companiesHandlers, ...masterImportHandlers, ...workflowLocksHandlers, ...workflowEditorHandlers, ...siteColumnHandlers, ...presenceHandlers, ...viewsHandlers, ...labelsHandlers, ...recordTemplateHandlers, ...boardHandlers, ...logsWebHandlers, ...p9Handlers, ...logsHandlers, ...xHandlers, ...p4cHandlers, ...listHandlers, ...customRegisterHandlers, ...registerColumnHandlers, ...registerStateHandlers, ...registerHandlers, ...warehouseHandlers, ...fleetHandlers, ...authHandlers, ...passwordResetHandlers, ...profileHandlers, ...qcHandlers, ...documentHandlers, ...docsGridHandlers, ...searchHandlers, ...clientSetupHandlers, ...settingsHandlers, ...pmoHandlers, ...handlers, ...scenarioHandlers, ...siteCreationHandlers, ...siteHandlers, ...adminHandlers, ...orgHandlers, ...dashboardHandlers, ...siteMasterHandlers, ...registerRulesHandlers, ...voiceHandlers);
+export const server = setupServer(...gisHandlers, ...aiHandlers, ...siteEsgAssetHandlers, ...constructionPackHandlers, ...advancedOpsHandlers, ...siteMasterWideHandlers, ...attendanceHandlers, ...dailyPlanHandlers, ...knowledgeBaseHandlers, ...mailboxHandlers, ...timeTrackingHandlers, ...intakeHandlers, ...libraryHandlers, ...wikiHandlers, ...invitationHandlers, ...dataResetHandlers, ...structureHandlers, ...enginesHandlers, ...registerLinksHandlers, ...companiesHandlers, ...masterImportHandlers, ...workflowLocksHandlers, ...workflowEditorHandlers, ...siteColumnHandlers, ...presenceHandlers, ...viewsHandlers, ...labelsHandlers, ...recordTemplateHandlers, ...boardHandlers, ...logsWebHandlers, ...p9Handlers, ...logsHandlers, ...xHandlers, ...p4cHandlers, ...listHandlers, ...customRegisterHandlers, ...registerColumnHandlers, ...registerStateHandlers, ...registerHandlers, ...warehouseHandlers, ...fleetHandlers, ...authHandlers, ...passwordResetHandlers, ...profileHandlers, ...qcHandlers, ...documentHandlers, ...docsGridHandlers, ...searchHandlers, ...clientSetupHandlers, ...settingsHandlers, ...pmoHandlers, ...handlers, ...scenarioHandlers, ...siteCreationHandlers, ...siteHandlers, ...adminHandlers, ...orgHandlers, ...dashboardHandlers, ...siteMasterHandlers, ...registerRulesHandlers, ...voiceHandlers, ...reportsHandlers);
