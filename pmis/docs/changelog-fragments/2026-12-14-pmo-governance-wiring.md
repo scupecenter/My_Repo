@@ -1,0 +1,1 @@
+- PMO governance wiring (11720): value economics, readiness gate, gate assurance, decision register, workforce, goals alignment, reprioritization and business case API/UI/settings, off by default; portfolio rollup shows owner/team/go-live.

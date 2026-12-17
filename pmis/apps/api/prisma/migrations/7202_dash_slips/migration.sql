@@ -43,6 +43,9 @@ REVOKE ALL ON FUNCTION dash_slips(date,integer,text,text,text,boolean,text,integ
 
 DO $$
 BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    GRANT EXECUTE ON FUNCTION dash_slips(date,integer,text,text,text,boolean,text,integer) TO sham_app;
+  END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION dash_slips(date,integer,text,text,text,boolean,text,integer) TO pmis_app;
   END IF;
