@@ -15,7 +15,7 @@ import { uuidSchema } from '../common/zod';
  *   `registers.bulk_patch_max_cells` in the settings table can only lower it, and the door enforces the lower one.
  * - This endpoint edits existing records only. Creating rows from a paste block is C3-5, not this endpoint.
  */
-export const bulkPatchCellSchema = z
+const bulkPatchCellSchema = z
   .object({
     record_id: uuidSchema,
     field: z.string().min(1).max(80),
@@ -34,4 +34,3 @@ export const bulkPatchSchema = z
   .strict();
 
 export type BulkPatchInput = z.infer<typeof bulkPatchSchema>;
-export type BulkPatchCell = z.infer<typeof bulkPatchCellSchema>;

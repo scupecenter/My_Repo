@@ -83,8 +83,6 @@ DO $$ BEGIN
     REVOKE ALL ON register_bulk_operations FROM sham_app, pmis_app;
   ELSIF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
     REVOKE ALL ON register_bulk_operations FROM sham_app;
-  ELSIF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    REVOKE ALL ON register_bulk_operations FROM pmis_app;
   END IF;
 END $$;
 

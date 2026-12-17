@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
-import { bulkPatchSchema } from './bulk-patch.schema';
+import { bulkPatchSchema, type BulkPatchInput } from './bulk-patch.schema';
 import { AccessService, DbAction } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
 import { StepUpService } from '../auth/step-up.service';
@@ -1029,7 +1029,7 @@ export class RegistersService {
    * new optimistic-lock version of every record that was written, so the grid can keep editing without re-reading.
    */
   async bulkPatch(auth: AuthContext, key: string, rawBody: unknown): Promise<Record<string, unknown>> {
-    const body = parse(bulkPatchSchema, rawBody);
+    const body: BulkPatchInput = parse(bulkPatchSchema, rawBody);
     const def = await this.definition(key);
     const regs = await this.access.requireRegions(def.module_key, 'view');
     const ids = [...new Set(body.cells.map((c) => c.record_id))];
