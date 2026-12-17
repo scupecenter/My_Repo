@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { createHash } from 'node:crypto';
 import { appendFile, mkdir, readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
@@ -12,14 +12,13 @@ import { parse, uuidSchema } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService, Tx } from '../db/db.service';
 import { nextRunAt } from '../jobs/jobs.service';
-import { jobHour, onJobHoursChange } from '../schedules/job-hours';
-import { applyContext, jobContext } from './context';
+import { gated } from '../jobs/job-gate';
+import { jobHour, onJobHoursChange } from '../common/job-hours';
+import { applyContext, jobContext } from '../common/context';
 
 export type LogName = 'audit' | 'security';
 /** Positions checked per step (one transaction each), so a large chain never holds one long transaction. */
-export const STEP_ROWS = 20_000;
-/** The nightly check runs at 03:00 project time (after the daily job at 02:00). */
-export const INTEGRITY_HOUR = 3;
+const STEP_ROWS = 20_000;
 
 interface RunRow {
   id: string; job_run_id: string | null; log: LogName; trigger: 'nightly' | 'manual'; requested_by: string | null; started_text: string; finished_text: string | null;
@@ -87,7 +86,7 @@ export class IntegrityService implements OnApplicationBootstrap, OnModuleDestroy
     if (this.timer) clearTimeout(this.timer);
     const at = nextRunAt(new Date(), 'Africa/Tripoli', jobHour('integrity'));
     this.timer = setTimeout(() => {
-      void this.nightly().finally(() => this.schedule());
+      void gated(this.db, 'integrity_chain', () => this.nightly()).finally(() => this.schedule());
     }, Math.max(1_000, at.getTime() - Date.now()));
     this.timer.unref();
   }

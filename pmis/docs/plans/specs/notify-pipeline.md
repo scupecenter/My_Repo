@@ -1,5 +1,7 @@
 # FR-8: the notification pipeline (migration 1097, contract 0.15.1097)
 
+Status (checked against main 2026-12-04): appears built, 20 of 20 identifiers and paths it names exist in the code.
+
 ## Scope
 
 - One writer `notify(event, entity, entity_id, recipients, title, body, link)` for in-app notifications. It inserts the `in_app` rows; the policy gate (0530) and the personal layer (0583) — the triggers on `notifications` — still govern every insert and are unchanged. `notifications_scope` (0040) is unchanged.

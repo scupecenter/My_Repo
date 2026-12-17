@@ -1,9 +1,9 @@
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { likePattern } from './cursor';
 import { problems } from './problem';
 
 /** W8 item 5 (contract 0.15.68): at most this many codes in one pasted list. */
-export const MAX_PASTED_CODES = 1000;
+const MAX_PASTED_CODES = 1000;
 
 /**
  * The search text of a site list (`q`), read the same way on every site-data list (GET /sites, GET /site-master/{menu}/rows, the register records,
