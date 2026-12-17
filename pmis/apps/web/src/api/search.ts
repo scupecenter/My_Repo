@@ -2,7 +2,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from './client';
 
 /** Global search (contract 0.15.19, plan F4). Read only; the server applies visibility per group. */
-export type SearchType = 'sites' | 'registers' | 'documents' | 'meetings' | 'people' | 'contractors' | 'tasks' | 'warehouse_items' | 'snags' | 'risks' | 'issues' | 'invoices' | 'linked' | 'comments';
+export type SearchType = 'sites' | 'registers' | 'documents' | 'meetings' | 'people' | 'contractors' | 'tasks' | 'warehouse_items' | 'snags' | 'risks' | 'issues' | 'invoices' | 'linked' | 'knowledge' | 'comments';
 
 export interface SearchHit {
   id: string;
@@ -16,7 +16,7 @@ export interface SearchHit {
   snippet?: string | null;
 }
 
-export interface SearchGroup {
+interface SearchGroup {
   type: SearchType;
   total: number;
   truncated: boolean;
@@ -37,7 +37,7 @@ export interface SiteIdLookup {
   not_found: string[];
 }
 
-export const SEARCH_GROUP_ORDER: SearchType[] = ['sites', 'registers', 'documents', 'meetings', 'people', 'contractors', 'tasks', 'warehouse_items', 'snags', 'risks', 'issues', 'invoices', 'linked', 'comments'];
+export const SEARCH_GROUP_ORDER: SearchType[] = ['sites', 'registers', 'documents', 'meetings', 'people', 'contractors', 'tasks', 'warehouse_items', 'snags', 'risks', 'issues', 'invoices', 'linked', 'knowledge', 'comments'];
 
 /** The global search for one text (2 to 100 characters). */
 export const useGlobalSearch = (q: string, scope?: SearchScope | null) =>
@@ -45,8 +45,9 @@ export const useGlobalSearch = (q: string, scope?: SearchScope | null) =>
     queryKey: ['global-search', q, scope?.types?.join(',') ?? '', scope?.register ?? ''],
     enabled: q.length >= 2,
     placeholderData: keepPreviousData,
-    queryFn: () => api.get<SearchResponse>('/search', {
-      query: { q, limit: scope ? 10 : 5, ...(scope?.types ? { types: scope.types.join(',') } : {}), ...(scope?.register ? { register: scope.register } : {}) },
+    // The signal aborts the stale search on the network when a newer term supersedes it (only the last term's answer is used).
+    queryFn: ({ signal }) => api.get<SearchResponse>('/search', {
+      query: { q, limit: scope ? 10 : 5, ...(scope?.types ? { types: scope.types.join(',') } : {}), ...(scope?.register ? { register: scope.register } : {}) }, signal,
     }),
   });
 
@@ -73,5 +74,5 @@ export const useSiteIdLookup = (ids: string[]) =>
   useQuery({
     queryKey: ['site-id-lookup', ids.join(',')],
     enabled: ids.length > 0,
-    queryFn: () => api.post<SiteIdLookup>('/search/site-ids', { body: { ids } }),
+    queryFn: ({ signal }) => api.post<SiteIdLookup>('/search/site-ids', { body: { ids }, signal }),
   });

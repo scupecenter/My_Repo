@@ -1,7 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { startApp, superDb } from './helpers';
+import { releaseUiFeaturesLock, startApp, superDb, uiFeaturesLock } from './helpers';
 import { G } from './reg-helpers';
 import { actor, makeSite, makeTask, plainAdmin } from './wf-helpers';
 import { putUiFeatures } from './ui-features-write';
@@ -13,14 +13,19 @@ import { putUiFeatures } from './ui-features-write';
 const REGION = 6;
 let app: NestExpressApplication;
 let db: PgClient;
+let uiLock: PgClient;
 
 beforeAll(async () => {
+  // Serialise with the other suites that write the shared ui.features row (see helpers).
+  uiLock = await uiFeaturesLock();
   app = await startApp();
   db = await superDb();
-});
+}, 600_000);   // waiting for the ui.features lock can outlast the 120 s hook timeout
 afterAll(async () => {
+  await putUiFeatures(await plainAdmin(app, db), { sections: { time_tracking: { enabled: false, allow_timer: false, billable_flag: false, require_note: false, max_hours_per_day: 12, week_start: 'sat', lock_days: 7 } }, reason: 'Back to the default' });
   await db.end();
   await app.close();
+  await releaseUiFeaturesLock(uiLock);
 });
 
 const setting = async (a: Awaited<ReturnType<typeof actor>>, tt: Record<string, unknown>) =>
