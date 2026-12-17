@@ -6,6 +6,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
+import { IntegrationFramework } from './IntegrationFramework'; // 12410 (own line)
 
 type FieldDef = { key: string; label: string; type: 'text' | 'select' | 'multi'; options?: { value: string; label: string }[] };
 const NOTIFY_EVENTS = ['task_created', 'task_completed', 'task_overdue', 'record_submitted', 'record_approved', 'sla_breach', 'release_published'] as const;
@@ -187,6 +188,7 @@ export function ExternalIntegrations() {
       </div>
       {list.data.items.map((item) => <IntegrationCard key={item.kind} item={item} />)}
       {list.data.items.map((item) => <KindActivity key={`act-${item.kind}`} kind={item.kind} ar={ar} />)}
+      <IntegrationFramework />
     </section>
   );
 }

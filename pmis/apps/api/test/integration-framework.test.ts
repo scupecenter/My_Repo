@@ -1,0 +1,195 @@
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import type { Client as Pg } from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { adminApi, grantProfile, loggedIn, makeUser, startApp, superDb, type Api } from './helpers';
+import { makeVault } from '../src/integrations/framework/secret-vault';
+import { authorizeUrl, exchangeCode, hashState, newPkce, newState, OAuthError, refreshTokens, tokenExpired } from '../src/integrations/framework/oauth';
+import { runConnectionTest } from '../src/integrations/framework/connection-test';
+
+/** 12410 generic Connect framework: vault+rotation, OAuth2+PKCE, connection test, admin activation only. */
+const key = (hex: string) => Buffer.from(hex.repeat(32), 'hex');
+const ring = (activeId: string) => ({ activeId, keys: new Map([['k1', key('aa')], ['k2', key('bb')]]) });
+const reason = 'integration framework test';
+
+describe('secret vault with rotation (12410)', () => {
+  it('encrypts under the active key, decrypts with the ring, never leaks plaintext', () => {
+    const v = makeVault(ring('k2'));
+    const enc = v.encrypt('slack-main', 'super-secret-value');
+    expect(enc.startsWith('v2:k2:v1:')).toBe(true);
+    expect(enc).not.toContain('super-secret-value');
+    expect(v.decrypt('slack-main', enc)).toBe('super-secret-value');
+    expect(v.needsRotation(enc)).toBe(false);
+  });
+
+  it('rotates an old-key envelope to the active key without re-entry', () => {
+    const old = makeVault(ring('k1')).encrypt('teams-main', 'old-secret');
+    const v = makeVault(ring('k2'));
+    expect(v.needsRotation(old)).toBe(true);
+    const rotated = v.rotate('teams-main', old);
+    expect(rotated.startsWith('v2:k2:')).toBe(true);
+    expect(v.decrypt('teams-main', rotated)).toBe('old-secret');
+  });
+
+  it('negatives: wrong connection, unknown key id and tampering all fail', () => {
+    const v = makeVault(ring('k2'));
+    const enc = v.encrypt('slack-main', 'x-secret');
+    expect(() => v.decrypt('teams-main', enc)).toThrow();
+    expect(() => v.decrypt('slack-main', enc.replace('v2:k2:', 'v2:k9:'))).toThrow();
+    expect(() => v.decrypt('slack-main', `${enc.slice(0, -2)}AA`)).toThrow();
+    expect(() => v.decrypt('slack-main', 'plain-text')).toThrow();
+  });
+});
+
+describe('generic OAuth2 + PKCE (12410)', () => {
+  const cfg = {
+    authorizeUrl: 'https://provider.example/oauth/authorize', tokenUrl: 'https://provider.example/oauth/token',
+    clientId: 'client-1', scopes: ['chat:write', 'channels:read'], redirectUri: 'https://app.example/integrations/oauth/callback',
+  };
+  const fetchReturning = (status: number, body: unknown) => async () => ({ status, text: async () => JSON.stringify(body) });
+
+  it('builds an authorize URL with state and S256 challenge; state hash is stable', () => {
+    const { verifier, challenge } = newPkce();
+    const { state, stateHash } = newState();
+    expect(verifier.length).toBeGreaterThan(40);
+    expect(hashState(state)).toBe(stateHash);
+    const u = new URL(authorizeUrl(cfg, state, challenge));
+    expect(u.searchParams.get('response_type')).toBe('code');
+    expect(u.searchParams.get('code_challenge_method')).toBe('S256');
+    expect(u.searchParams.get('state')).toBe(state);
+    expect(u.searchParams.get('scope')).toBe('chat:write channels:read');
+  });
+
+  it('exchanges a code and refreshes; expiry is detected inside the skew window', async () => {
+    const ok = fetchReturning(200, { access_token: 'at-1', refresh_token: 'rt-1', expires_in: 3600, scope: 'chat:write' });
+    const tokens = await exchangeCode(cfg, 'client-secret', 'code-1', 'verifier', ok as never);
+    expect(tokens.accessToken).toBe('at-1');
+    expect(tokens.expiresAt!.getTime()).toBeGreaterThan(Date.now());
+    expect(tokenExpired(tokens.expiresAt)).toBe(false);
+    expect(tokenExpired(new Date(Date.now() - 1000))).toBe(true);
+    const refreshed = await refreshTokens(cfg, 'client-secret', 'rt-1', ok as never);
+    expect(refreshed.accessToken).toBe('at-1');
+  });
+
+  it('negatives: invalid_grant, invalid_client and unreachable are classified, secrets never echoed', async () => {
+    await expect(exchangeCode(cfg, 'client-secret', 'bad', 'v', fetchReturning(400, { error: 'invalid_grant' }) as never))
+      .rejects.toMatchObject({ failure: 'invalid_grant' });
+    await expect(refreshTokens(cfg, 'wrong-secret', 'rt', fetchReturning(401, { error: 'invalid_client' }) as never))
+      .rejects.toMatchObject({ failure: 'invalid_client' });
+    const down = async () => { throw new Error('ECONNREFUSED client-secret'); };
+    const err = await exchangeCode(cfg, 'client-secret', 'c', 'v', down as never).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(OAuthError);
+    expect((err as Error).message).not.toContain('client-secret');
+  });
+});
+
+describe('generic connection test (12410)', () => {
+  const base = { baseUrl: 'https://provider.example', testPath: '/me', authType: 'api_key' as const, credential: 'secret-1' };
+  const fetchStatus = (status: number) => async () => ({ status });
+
+  it('ok when the provider accepts the credential; result carries no secret', async () => {
+    const r = await runConnectionTest(base, { fetchFn: fetchStatus(200) as never });
+    expect(r.status).toBe('ok');
+    expect(JSON.stringify(r)).not.toContain('secret-1');
+  });
+
+  it('negatives: wrong secret, expired token, unreachable, not configured, non-https', async () => {
+    expect((await runConnectionTest(base, { fetchFn: fetchStatus(401) as never })).status).toBe('auth_failed');
+    expect((await runConnectionTest({ ...base, authType: 'oauth2' }, { fetchFn: fetchStatus(401) as never })).status).toBe('expired');
+    expect((await runConnectionTest({ ...base, authType: 'oauth2', credentialExpiresAt: new Date(Date.now() - 1000) },
+      { fetchFn: fetchStatus(200) as never })).status).toBe('expired');
+    const down = async () => { throw new Error('timeout'); };
+    expect((await runConnectionTest(base, { fetchFn: down as never })).status).toBe('unreachable');
+    expect((await runConnectionTest({ ...base, credential: null })).status).toBe('not_configured');
+    expect((await runConnectionTest({ ...base, baseUrl: 'http://provider.example' })).status).toBe('not_configured');
+    expect((await runConnectionTest(base, { fetchFn: fetchStatus(500) as never })).status).toBe('provider_error');
+  });
+});
+
+describe('integration framework doors (12410, database)', () => {
+  let app: NestExpressApplication;
+  let db: Pg;
+  beforeAll(async () => { app = await startApp(); db = await superDb(); });
+  afterAll(async () => { await app.close(); await db.end(); });
+  const KEY = `fw-${Date.now()}`;
+
+  async function viewer(): Promise<Api> {
+    const u = await makeUser(db, { assigned: false });
+    await grantProfile(db, u.id, [['sites', 'view']]);
+    await db.query("UPDATE users SET status = 'active' WHERE id = $1", [u.id]);
+    return loggedIn(app, u);
+  }
+
+  it('admin data + activation only: off by default, secret required to enable, secret never returned, viewer refused', async () => {
+    const { api } = await adminApi(app, db);
+    const noSecret = await api.call('put', '/settings/integrations/connections', {
+      key: KEY, provider: 'generic', display_name: 'Framework test', enabled: true, auth_type: 'api_key',
+      config: { base_url: 'https://provider.example', test_path: '/me' }, reason,
+    });
+    expect(noSecret.status).toBe(422);
+    const saved = await api.call('put', '/settings/integrations/connections', {
+      key: KEY, provider: 'generic', display_name: 'Framework test', enabled: true, auth_type: 'api_key',
+      config: { base_url: 'https://provider.example', test_path: '/me' }, secret: 'framework-secret-0123456789', reason,
+    });
+    expect(saved.status).toBe(200);
+    expect(saved.body.enabled).toBe(true);
+    expect(saved.body.has_secret).toBe(true);
+    expect(saved.body.secret_key_id).toBeTruthy();
+    expect(JSON.stringify(saved.body)).not.toContain('framework-secret');
+    const row = await db.query('SELECT secret_enc FROM intfw_connections WHERE key = $1', [KEY]);
+    expect(row.rows[0].secret_enc).toMatch(/^v2:/);
+    expect(row.rows[0].secret_enc).not.toContain('framework-secret');
+    const v = await viewer();
+    expect((await v.call('get', '/settings/integrations/connections')).status).toBe(403);
+    expect((await v.call('post', `/settings/integrations/connections/${KEY}/test`, { reason })).status).toBe(403);
+  });
+
+  it('connection test records the outcome and the trigger writes an event', async () => {
+    const { api } = await adminApi(app, db);
+    const tested = await api.call('post', `/settings/integrations/connections/${KEY}/test`, { reason });
+    expect(tested.status).toBe(200);
+    expect(['ok', 'auth_failed', 'expired', 'unreachable', 'provider_error']).toContain(tested.body.status);
+    expect(JSON.stringify(tested.body)).not.toContain('framework-secret');
+    const events = await api.call('get', `/settings/integrations/connections/${KEY}/events`);
+    expect(events.status).toBe(200);
+    expect((events.body.items as { event_type: string }[]).map((e) => e.event_type)).toContain('connection_tested');
+  });
+
+  it('rotation rewraps under the active key and audits without secret material', async () => {
+    const { api } = await adminApi(app, db);
+    const before = await db.query('SELECT secret_enc, secret_rotated_at FROM intfw_connections WHERE key = $1', [KEY]);
+    const rotated = await api.call('post', `/settings/integrations/connections/${KEY}/rotate-secret`, { reason });
+    expect(rotated.status).toBe(200);
+    expect(rotated.body.secret_rotated_at).toBeTruthy();
+    const after = await db.query('SELECT secret_enc FROM intfw_connections WHERE key = $1', [KEY]);
+    expect(after.rows[0].secret_enc).toMatch(/^v2:/);
+    expect(after.rows[0].secret_enc).not.toBe(before.rows[0].secret_enc);
+    const audit = await db.query(
+      "SELECT after::text AS a FROM audit_log WHERE action = 'intfw_secret_rotated' AND entity_id = $1", [KEY]);
+    expect(audit.rows.length).toBeGreaterThan(0);
+    expect(audit.rows[0].a).not.toContain('framework-secret');
+  });
+
+  it('OAuth start returns an authorize URL; callback with wrong/expired state is refused', async () => {
+    const { api } = await adminApi(app, db);
+    const okey = `${KEY}-oauth`;
+    const saved = await api.call('put', '/settings/integrations/connections', {
+      key: okey, provider: 'generic', display_name: 'Framework OAuth', enabled: true, auth_type: 'oauth2',
+      config: {
+        base_url: 'https://provider.example', test_path: '/me', client_id: 'client-1',
+        authorize_url: 'https://provider.example/oauth/authorize', token_url: 'https://provider.example/oauth/token',
+        redirect_uri: 'https://app.example/integrations/oauth/callback', scopes: ['read'],
+      },
+      secret: 'oauth-client-secret-0123456789', reason,
+    });
+    expect(saved.status).toBe(200);
+    const started = await api.call('post', `/settings/integrations/connections/${okey}/oauth/start`, { reason });
+    expect(started.status).toBe(200);
+    expect(started.body.authorize_url).toContain('code_challenge_method=S256');
+    const wrong = await api.call('post', '/integrations/oauth/callback', { code: 'x', state: 'not-a-real-state' });
+    expect([403, 422]).toContain(wrong.status);
+    await db.query("UPDATE intfw_oauth_states SET expires_at = now() - interval '1 minute' WHERE consumed_at IS NULL");
+    const state = new URL(started.body.authorize_url as string).searchParams.get('state')!;
+    const expired = await api.call('post', '/integrations/oauth/callback', { code: 'x', state });
+    expect([403, 422]).toContain(expired.status);
+  });
+});
