@@ -456,6 +456,8 @@ import { CompanyRecordsController } from './contractors/company-records.controll
 import { CompanyRecordsService } from './contractors/company-records.service';
 import { ContractorPerformanceService } from './contractors/contractor-performance.service';
 import { ExportsController } from './exports/exports.controller';
+import { QrLabelsController } from './trust/qr-labels.controller';
+import { QrLabelsService } from './trust/qr-labels.service';
 import { MasterExportService } from './exports/master-export.service';
 import { WeeklyPackService } from './exports/weekly-pack.service';
 import { PdfService } from './pdf/pdf.service';
@@ -498,6 +500,7 @@ import { CustomWidgetsService } from './dashboard/custom-widgets.service';
 export function appModuleFor(config: AppConfig) {
   @Module({
     controllers: [
+      QrLabelsController, // trust 19 signed QR labels
       ...WAREHOUSE_AREA_CONTROLLERS, // 1484 + 12233 ISDP-04 + 3822 lots (warehouse-area.providers)
       ...DESIGN48_AUTOMATION_CONTROLLERS, // ai-design48 automation wiring
       ...PERF_UI_CONTROLLERS, // perf ui + ai-design48 mobile wiring (perf-ui.providers)
@@ -630,6 +633,7 @@ GuestAccessController,
       PmoFinanceController, // 0.15.9613 (9613): PMO finance (funding, currencies, CapEx/OpEx, ledger reconciliation)
     ],
     providers: [
+      QrLabelsService, // trust 19 signed QR labels
       ...DESIGN48_AUTOMATION_PROVIDERS, // ai-design48 automation wiring
       ...PERF_UI_PROVIDERS, // perf ui + ai-design48 mobile wiring (perf-ui.providers)
       Design48ConnectService, // ai-design48 connect wiring

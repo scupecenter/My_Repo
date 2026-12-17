@@ -4,11 +4,12 @@ import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
 import { SiteSignService } from './site-sign.service';
+import { QrLabelsService } from '../trust/qr-labels.service';
 
 /** ISDP-04 (0.15.12233): Site Sign - signed site receipt (POD) of a DN, barcode/QR lines, photos, geofence, packaging. */
 @Controller()
 export class SiteSignController {
-  constructor(private readonly svc: SiteSignService) {}
+  constructor(private readonly svc: SiteSignService, private readonly qr: QrLabelsService) {}
 
   @Get('warehouse/site-sign/settings')
   view(@Auth() auth: AuthContext) { return this.svc.publicView(auth); }
@@ -47,6 +48,17 @@ export class SiteSignController {
 
   @Post('warehouse/site-sign/claims/:claimId/status')
   claimStatus(@Auth() auth: AuthContext, @Param('claimId') claimId: string, @Body() body: unknown) { return this.svc.claimStatus(auth, claimId, body); }
+
+  /** Trust 19: field scan of a signed QR label — integrity, live status (revoked/superseded), last update. */
+  @Post('warehouse/site-sign/scan-qr')
+  scanQr(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.qr.scan(auth, { family: 'site_sign', ...((body ?? {}) as Record<string, unknown>) });
+  }
+
+  @Post('warehouse/site-sign/issue-qr')
+  issueQr(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.qr.issue(auth, { family: 'site_sign', ...((body ?? {}) as Record<string, unknown>) });
+  }
 
   @Post('warehouse/site-sign/ask-draft')
   ask(@Body() body: unknown) { return this.svc.ask(body); }
