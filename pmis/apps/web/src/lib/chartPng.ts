@@ -24,7 +24,7 @@ export async function chartToPng(host: HTMLElement, bg: string, scale = 2): Prom
 }
 
 export const chartFileName = (label: string, now = new Date()): string =>
-  `${label.normalize('NFKC').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'chart'}-${now.toISOString().slice(0, 10)}.png`;
+  `${label.normalize('NFKC').replace(/[^\p{L}\p{N}]+/gu, '-').split('-').filter(Boolean).join('-').slice(0, 60) || 'chart'}-${now.toISOString().slice(0, 10)}.png`;
 
 export function saveBlob(blob: Blob, name: string): void {
   const url = URL.createObjectURL(blob);

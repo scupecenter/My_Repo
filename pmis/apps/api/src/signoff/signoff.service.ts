@@ -8,7 +8,7 @@ import { StepUpService } from '../auth/step-up.service';
 import { parseIfMatch } from '../common/etag';
 import { ProblemException, problems } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
-import { DbService } from '../db/db.service';
+import { DbDoorService } from "../platform/db-door";
 import { HARD_MAX_BYTES } from '../documents/documents.service';
 import { sha256Hex } from '../documents/file-crypto';
 import { attachmentHeader } from '../documents/naming';
@@ -111,21 +111,21 @@ const readAll = async (stream: AsyncIterable<unknown>): Promise<Buffer> => {
 @Injectable()
 export class SignoffService {
   constructor(
-    private readonly db: DbService,
+    private readonly door: DbDoorService,
     private readonly access: AccessService,
     private readonly stepUp: StepUpService,
     private readonly storage: StorageService,
   ) {}
 
   private async setting(): Promise<SettingJson> {
-    const r = await this.db.tx.$queryRaw<{ j: SettingJson }[]>(Prisma.sql`SELECT signoff_settings_json() AS j`);
+    const r = await this.door.queryRows<{ j: SettingJson }[]>(Prisma.sql`SELECT signoff_settings_json() AS j`);
     return r[0]!.j;
   }
 
   /** The document to sign, exactly as signoff_doc (1453) resolves it: a current, not withdrawn file or a generated document of the archive, in a region the caller sees. */
   private async doc(kind: string, ref: string): Promise<DocInfo> {
     if (kind === 'file') {
-      const rows = await this.db.tx.$queryRaw<
+      const rows = await this.door.queryRows<
         { storage_key: string; mime_type: string; sha256: string; original_name: string; site_id: string; region_id: number; task_id: string | null; register_key: string | null }[]
       >(Prisma.sql`
         SELECT f.storage_key, f.mime_type, f.sha256, f.original_name, s.site_id::text AS site_id, s.region_id, s.task_id::text AS task_id, s.register_key
@@ -135,12 +135,12 @@ export class SignoffService {
       if (!r) throw problems.notFound('The document does not exist or cannot be signed.');
       let module = 'sites.documents';
       if (r.register_key) {
-        const m = await this.db.tx.$queryRaw<{ module_key: string }[]>(Prisma.sql`SELECT module_key FROM register_definitions WHERE register_key = ${r.register_key}`);
+        const m = await this.door.queryRows<{ module_key: string }[]>(Prisma.sql`SELECT module_key FROM register_definitions WHERE register_key = ${r.register_key}`);
         module = m[0]?.module_key ?? 'registers';
       }
       return { site_id: r.site_id, region_id: r.region_id, task_id: r.task_id, module, mime: r.mime_type, sha256: r.sha256, title: r.original_name, storage_key: r.storage_key };
     }
-    const rows = await this.db.tx.$queryRaw<{ site_id: string; region_id: number; task_id: string; number: string; sha256: string }[]>(Prisma.sql`
+    const rows = await this.door.queryRows<{ site_id: string; region_id: number; task_id: string; number: string; sha256: string }[]>(Prisma.sql`
       SELECT g.site_id::text AS site_id, g.region_id, g.task_id::text AS task_id, g.number,
         coalesce(g.sha256, encode(sha256(convert_to(coalesce(g.html, g.data::text), 'UTF8')), 'hex')) AS sha256
       FROM library_generated_docs g WHERE g.id = ${ref}::uuid AND g.status = 'generated' AND app_region_check(g.region_id)`);
@@ -158,17 +158,17 @@ export class SignoffService {
   /** The sign-off levels the document needs: the setting, capped by the approval levels of its task (1453, "the task approval levels"). */
   private async stepsNeeded(s: SettingJson, taskId: string | null): Promise<number> {
     if (!taskId) return s.steps;
-    const r = await this.db.tx.$queryRaw<{ n: number | null }[]>(Prisma.sql`SELECT wf_task_levels(${taskId}::uuid) AS n`);
+    const r = await this.door.queryRows<{ n: number | null }[]>(Prisma.sql`SELECT wf_task_levels(${taskId}::uuid) AS n`);
     return r[0]?.n == null ? s.steps : Math.min(s.steps, Math.max(r[0].n, 1));
   }
 
   private async rowsOf(kind: string, ref: string): Promise<SignoffRow[]> {
-    return this.db.tx.$queryRaw<SignoffRow[]>(Prisma.sql`${ROWS} WHERE s.doc_kind = ${kind} AND s.doc_ref = ${ref}::uuid ORDER BY s.created_at, s.id`);
+    return this.door.queryRows<SignoffRow[]>(Prisma.sql`${ROWS} WHERE s.doc_kind = ${kind} AND s.doc_ref = ${ref}::uuid ORDER BY s.created_at, s.id`);
   }
 
   /** The active sign-off of one level (not revoked), latest first. */
   private async activeSignoff(kind: string, ref: string, level: number): Promise<SignoffRow | undefined> {
-    const rows = await this.db.tx.$queryRaw<SignoffRow[]>(Prisma.sql`
+    const rows = await this.door.queryRows<SignoffRow[]>(Prisma.sql`
       ${ROWS} WHERE s.doc_kind = ${kind} AND s.doc_ref = ${ref}::uuid AND s.event = 'sign' AND s.level = ${level}
         AND NOT EXISTS (SELECT 1 FROM document_signoffs r WHERE r.revokes_id = s.id)
       ORDER BY s.created_at DESC, s.id DESC LIMIT 1`);
@@ -186,7 +186,7 @@ export class SignoffService {
   private async dto(j: SettingJson) {
     let updated_by: { id: string; display_name: string } | null = null;
     if (j.updated_by) {
-      const u = await this.db.tx.$queryRaw<{ display_name: string }[]>(Prisma.sql`SELECT display_name FROM users WHERE id = ${j.updated_by}::uuid`);
+      const u = await this.door.queryRows<{ display_name: string }[]>(Prisma.sql`SELECT display_name FROM users WHERE id = ${j.updated_by}::uuid`);
       updated_by = { id: j.updated_by, display_name: u[0]?.display_name ?? '' };
     }
     return { enabled: j.enabled, steps: j.steps, corner: j.corner, page: j.page, version: j.version, updated_at: j.updated_at, updated_by };
@@ -206,7 +206,7 @@ export class SignoffService {
     await this.stepUp.require(auth);
     const version = parseIfMatch(ifMatch);
     const b = parse(putSettings, raw);
-    const r = await this.db.tx.$queryRaw<{ j: SettingJson }[]>(Prisma.sql`
+    const r = await this.door.queryRows<{ j: SettingJson }[]>(Prisma.sql`
       SELECT admin_save_signoff_settings(${JSON.stringify({ enabled: b.enabled, steps: b.steps, corner: b.corner, page: b.page })}::jsonb, ${b.reason}::text, ${version}::int) AS j`);
     return this.dto(r[0]!.j);
   }
@@ -226,7 +226,7 @@ export class SignoffService {
       d = await this.doc(kind, ref);
     } catch (e) {
       if (!(e instanceof ProblemException) || e.getStatus() !== 404) throw e;
-      const v = await this.db.tx.$queryRaw<{ v: boolean }[]>(Prisma.sql`SELECT signoff_doc_visible(${kind}::text, ${ref}::uuid) AS v`);
+      const v = await this.door.queryRows<{ v: boolean }[]>(Prisma.sql`SELECT signoff_doc_visible(${kind}::text, ${ref}::uuid) AS v`);
       if (!v[0]?.v) throw e;
     }
     const steps = d ? await this.stepsNeeded(s, d.task_id) : s.steps;
@@ -308,7 +308,7 @@ export class SignoffService {
     const key = `signoff/${randomUUID()}`;
     await this.storage.store.put(key, copy);
     try {
-      const rows = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`
+      const rows = await this.door.queryRows<{ id: string }[]>(Prisma.sql`
         INSERT INTO document_signoffs (event, doc_kind, doc_ref, level, copy_key, copy_sha256, copy_kind, copy_size, assurance, frozen_sha256, expires_at)
         VALUES ('sign', ${b.doc_kind}, ${b.doc_ref}::uuid, ${b.level}, ${key}, ${sha256Hex(copy)}, ${copyKind}, ${copy.length},
           1, ${d.sha256}, ${b.expires_at ?? null}::timestamptz)
@@ -343,10 +343,10 @@ export class SignoffService {
     const s = await this.setting();
     if (!s.enabled) throw new ProblemException(409, 'feature_off', { detail: 'Document sign-off is switched off in Settings.' });
     await this.stepUp.require(auth);
-    const t = await this.db.tx.$queryRaw<{ id: string; doc_kind: string; doc_ref: string }[]>(Prisma.sql`
+    const t = await this.door.queryRows<{ id: string; doc_kind: string; doc_ref: string }[]>(Prisma.sql`
       SELECT id::text AS id, doc_kind, doc_ref::text AS doc_ref FROM document_signoffs WHERE id = ${b.signoff_id}::uuid AND event = 'sign'`);
     if (!t[0]) throw problems.notFound('The sign-off does not exist.');
-    const rows = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`
+    const rows = await this.door.queryRows<{ id: string }[]>(Prisma.sql`
       INSERT INTO document_signoffs (event, doc_kind, doc_ref, level, revokes_id, reason)
       VALUES ('revoke', ${t[0].doc_kind}, ${t[0].doc_ref}::uuid, 1, ${b.signoff_id}::uuid, ${b.reason})
       RETURNING id::text AS id`);
@@ -356,7 +356,7 @@ export class SignoffService {
   /** GET /documents/signoffs/{id}/copy: the stamped copy or the certificate (a PDF). The row's region rule decides who reads it. */
   async copy(id: string): Promise<{ file: StreamableFile; headers: Record<string, string> }> {
     if (!uuidSchema.safeParse(id).success) throw problems.notFound();
-    const rows = await this.db.tx.$queryRaw<{ id: string; copy_key: string | null; copy_size: string | null }[]>(Prisma.sql`
+    const rows = await this.door.queryRows<{ id: string; copy_key: string | null; copy_size: string | null }[]>(Prisma.sql`
       SELECT id::text AS id, copy_key, copy_size::text AS copy_size FROM document_signoffs WHERE id = ${id}::uuid`);
     const r = rows[0];
     if (!r?.copy_key) throw problems.notFound('The signed copy does not exist or is not visible to you.');
@@ -368,7 +368,7 @@ export class SignoffService {
   }
 
   private async one(id: string) {
-    const rows = await this.db.tx.$queryRaw<SignoffRow[]>(Prisma.sql`${ROWS} WHERE s.id = ${id}::uuid`);
+    const rows = await this.door.queryRows<SignoffRow[]>(Prisma.sql`${ROWS} WHERE s.id = ${id}::uuid`);
     const r = rows[0];
     if (!r) throw problems.notFound();
     return {
@@ -393,10 +393,10 @@ export class SignoffService {
     const s = await this.setting();
     if (!s.enabled) throw new ProblemException(409, 'feature_off', { detail: 'Document sign-off is switched off in Settings.' });
     await this.stepUp.require(auth);
-    const t = await this.db.tx.$queryRaw<{ doc_kind: string; doc_ref: string }[]>(Prisma.sql`
+    const t = await this.door.queryRows<{ doc_kind: string; doc_ref: string }[]>(Prisma.sql`
       SELECT doc_kind, doc_ref::text AS doc_ref FROM document_signoffs WHERE id = ${b.signoff_id}::uuid AND event = 'sign'`);
     if (!t[0]) throw problems.notFound('The sign-off does not exist.');
-    const rows = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`
+    const rows = await this.door.queryRows<{ id: string }[]>(Prisma.sql`
       INSERT INTO document_signoffs (event, doc_kind, doc_ref, level, target_id, replacement_id, reason)
       VALUES (${b.event}, ${t[0].doc_kind}, ${t[0].doc_ref}::uuid, 1, ${b.signoff_id}::uuid, ${b.replacement_id ?? null}::uuid, ${b.reason})
       RETURNING id::text AS id`);
@@ -406,7 +406,7 @@ export class SignoffService {
   /** GET /documents/signoffs/{id}/verify: independent verification — re-hash the stored copy, compare with the frozen hash, judge state/assurance through trust_gate (items 3, steering 10). */
   async verify(id: string, presented: string | undefined, esignValid: boolean, floor: number) {
     if (!uuidSchema.safeParse(id).success) throw problems.notFound();
-    const rows = await this.db.tx.$queryRaw<{ doc_kind: string; doc_ref: string; copy_key: string | null; frozen_sha256: string | null; copy_sha256: string | null; assurance: number; state: string }[]>(Prisma.sql`
+    const rows = await this.door.queryRows<{ doc_kind: string; doc_ref: string; copy_key: string | null; frozen_sha256: string | null; copy_sha256: string | null; assurance: number; state: string }[]>(Prisma.sql`
       SELECT doc_kind, doc_ref::text AS doc_ref, copy_key, frozen_sha256, copy_sha256, assurance, trust_signoff_state(id) AS state
       FROM document_signoffs WHERE id = ${id}::uuid AND event = 'sign'`);
     const r = rows[0];
@@ -419,9 +419,9 @@ export class SignoffService {
       rehashOk = v.ok; presentedHash = v.sha256;
     }
     const copyOk = presentedHash !== null && presentedHash.toLowerCase() === (r.copy_sha256 ?? '').toLowerCase();
-    const rec = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`
+    const rec = await this.door.queryRows<{ j: Record<string, unknown> }[]>(Prisma.sql`
       SELECT trust_record_verification(${id}::uuid, ${copyOk}::boolean, ${presentedHash}::text) AS j`);
-    const gate = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`
+    const gate = await this.door.queryRows<{ j: Record<string, unknown> }[]>(Prisma.sql`
       SELECT trust_gate(${r.doc_kind}::text, ${r.doc_ref}::uuid, '{}'::jsonb, true) AS j`);
     const valid = copyOk && r.state === 'active';
     return {
@@ -435,7 +435,7 @@ export class SignoffService {
   /** GET /settings/trust-policy: the effective scoped policy with its visible source, plus the event catalogue. */
   async trustPolicy(q: Record<string, string | undefined>) {
     const scope = { entity_key: q.organization ?? null, project_key: q.project ?? null, doc_type_code: q.document_type ?? null, role_code: q.role ?? null };
-    const rows = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`SELECT trust_resolve_policy(${JSON.stringify(scope)}::jsonb) AS j`);
+    const rows = await this.door.queryRows<{ j: Record<string, unknown> }[]>(Prisma.sql`SELECT trust_resolve_policy(${JSON.stringify(scope)}::jsonb) AS j`);
     return { policy: rows[0]!.j, events: TRUST_EVENTS, key_purposes: KEY_PURPOSES };
   }
 
@@ -445,7 +445,7 @@ export class SignoffService {
     await this.stepUp.require(auth);
     const b = parse(policyBody, raw);
     const { reason, ...policy } = b;
-    const rows = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`
+    const rows = await this.door.queryRows<{ j: Record<string, unknown> }[]>(Prisma.sql`
       SELECT admin_save_trust_policy(${JSON.stringify(policy)}::jsonb, ${reason}::text) AS j`);
     return rows[0]!.j;
   }
@@ -454,14 +454,14 @@ export class SignoffService {
   async postTrustException(auth: AuthContext, raw: unknown) {
     await this.stepUp.require(auth);
     const b = parse(exceptionBody, raw);
-    const rows = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`
+    const rows = await this.door.queryRows<{ j: Record<string, unknown> }[]>(Prisma.sql`
       SELECT trust_grant_exception(${JSON.stringify(b)}::jsonb) AS j`);
     return rows[0]!.j;
   }
 
   /** GET /documents/trust/key-purposes: the separated purpose register (item 1; no key material). */
   async keyPurposes() {
-    const rows = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT trust_key_purposes_list() AS j`);
+    const rows = await this.door.queryRows<{ j: unknown }[]>(Prisma.sql`SELECT trust_key_purposes_list() AS j`);
     return { key_purposes: rows[0]!.j };
   }
 
@@ -469,11 +469,11 @@ export class SignoffService {
   async evidence(kind: string | undefined, ref: string | undefined) {
     if (kind !== 'file' && kind !== 'generated') throw problems.validation([{ path: '/kind', code: 'invalid', message: 'file or generated.' }]);
     if (!ref || !uuidSchema.safeParse(ref).success) throw problems.validation([{ path: '/ref', code: 'invalid', message: 'ref is a uuid.' }]);
-    const rows = await this.db.tx.$queryRaw<Record<string, unknown>[]>(Prisma.sql`
+    const rows = await this.door.queryRows<Record<string, unknown>[]>(Prisma.sql`
       SELECT seq::text AS seq, event_type, signoff_id::text AS signoff_id, actor_id::text AS actor_id,
         source_sha256, copy_sha256, prev_hash, entry_hash, payload, created_at
       FROM trust_evidence_log WHERE doc_kind = ${kind} AND doc_ref = ${ref}::uuid ORDER BY seq`);
-    const chain = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`SELECT trust_verify_chain() AS j`);
+    const chain = await this.door.queryRows<{ j: Record<string, unknown> }[]>(Prisma.sql`SELECT trust_verify_chain() AS j`);
     return { entries: rows, chain: chain[0]!.j };
   }
 }
