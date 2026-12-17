@@ -27,15 +27,15 @@ graph LR
         style 24 fill:#ffffff,stroke:#444444,color:#444444
         25["<div style='font-weight: bold'>PMIS Execution</div><div style='font-size: 70%; margin-top: 0px'>[Component: NestJS]</div><div style='font-size: 80%; margin-top:10px'>sites, site-master, workflow<br />(17), registers (32),<br />contractors, warehouse, gis,<br />maps, qc, sla, schedules,<br />templates, master-import (15)</div>"]
         style 25 fill:#ffffff,stroke:#444444,color:#444444
-        26["<div style='font-weight: bold'>Engines</div><div style='font-size: 70%; margin-top: 0px'>[Component: NestJS]</div><div style='font-size: 80%; margin-top:10px'>engines (10) + engines-hub<br />(4) + template-engine;<br />intended: 1 unified engine<br />per concern</div>"]
+        26["<div style='font-weight: bold'>Engines</div><div style='font-size: 70%; margin-top: 0px'>[Component: NestJS]</div><div style='font-size: 80%; margin-top:10px'>engines (10) + engines-hub<br />(4) + excel (3: one internal<br />Excel<br />engine/gateway/surfaces) +<br />imports (7) +<br />template-engine; intended: 1<br />unified engine per concern</div>"]
         style 26 fill:#ffffff,stroke:#444444,color:#444444
-        27["<div style='font-weight: bold'>Settings Engine</div><div style='font-size: 70%; margin-top: 0px'>[Component: NestJS]</div><div style='font-size: 80%; margin-top:10px'>settings (76 files) +<br />scattered settings<br />controllers in<br />pmo-foundation/connect-mobile/messages/dashboard</div>"]
+        27["<div style='font-weight: bold'>Settings Engine</div><div style='font-size: 70%; margin-top: 0px'>[Component: NestJS]</div><div style='font-size: 80%; margin-top:10px'>settings (81 files) +<br />scattered settings<br />controllers in<br />pmo-foundation/connect-mobile/messages/dashboard</div>"]
         style 27 fill:#ffffff,stroke:#444444,color:#444444
         28["<div style='font-weight: bold'>Central Notifications</div><div style='font-size: 70%; margin-top: 0px'>[Component: NestJS]</div><div style='font-size: 80%; margin-top:10px'>notifications (15):<br />notification-center.service<br />is the 1 writer;<br />channel-registry; escalation;<br />dedupe</div>"]
         style 28 fill:#ffffff,stroke:#444444,color:#444444
         29["<div style='font-weight: bold'>Report Center</div><div style='font-size: 70%; margin-top: 0px'>[Component: NestJS]</div><div style='font-size: 80%; margin-top:10px'>reports (12) + pmo-reports<br />(6) + bi (12) + dashboard<br />(81) + exports (12) +<br />insights</div>"]
         style 29 fill:#ffffff,stroke:#444444,color:#444444
-        30["<div style='font-weight: bold'>AI / Ask</div><div style='font-size: 70%; margin-top: 0px'>[Component: NestJS]</div><div style='font-size: 80%; margin-top:10px'>ai (29) + ask (9) +<br />connect-ask (3) + ai-design48<br />(34) + ai-governance52 +<br />ai-qal22</div>"]
+        30["<div style='font-weight: bold'>AI / Ask</div><div style='font-size: 70%; margin-top: 0px'>[Component: NestJS]</div><div style='font-size: 80%; margin-top:10px'>ai (29) + ask (9) +<br />connect-ask (3) + ai-design48<br />(38) + ai-governance52 +<br />ai-qal22</div>"]
         style 30 fill:#ffffff,stroke:#444444,color:#444444
         31["<div style='font-weight: bold'>Documents & Media</div><div style='font-size: 70%; margin-top: 0px'>[Component: NestJS]</div><div style='font-size: 80%; margin-top:10px'>documents (27), library,<br />media, file-limits</div>"]
         style 31 fill:#ffffff,stroke:#444444,color:#444444
@@ -43,7 +43,7 @@ graph LR
         style 32 fill:#ffffff,stroke:#444444,color:#444444
         33["<div style='font-weight: bold'>Jobs & Automation</div><div style='font-size: 70%; margin-top: 0px'>[Component: NestJS]</div><div style='font-size: 80%; margin-top:10px'>jobs (10): in-process timers,<br />hourly policy tick; no<br />Redis/BullMQ on main</div>"]
         style 33 fill:#ffffff,stroke:#444444,color:#444444
-        34["<div style='font-weight: bold'>DB Access</div><div style='font-size: 70%; margin-top: 0px'>[Component: Prisma, pg]</div><div style='font-size: 80%; margin-top:10px'>db (9): DbService ratchet<br />baseline 332 files<br />(sales-readiness, pmo-risk,<br />pmo-predictive, rollout-plan,<br />pmo-governance, client-setup<br />and the trial gate go through<br />the platform DbDoorService),<br />$queryRaw ratchet baseline<br />316 files, DbCallService<br />gateway in 5 files</div>"]
+        34["<div style='font-weight: bold'>DB Access</div><div style='font-size: 70%; margin-top: 0px'>[Component: Prisma, pg]</div><div style='font-size: 80%; margin-top:10px'>db (9): DbService ratchet<br />baseline 331 files<br />(sales-readiness, pmo-risk,<br />pmo-predictive, rollout-plan,<br />pmo-governance, client-setup<br />and the trial gate go through<br />the platform DbDoorService),<br />$queryRaw ratchet baseline<br />271 files, DbCallService<br />gateway in 5 files</div>"]
         style 34 fill:#ffffff,stroke:#444444,color:#444444
         35["<div style='font-weight: bold'>Connect Mobile API</div><div style='font-size: 70%; margin-top: 0px'>[Component: NestJS]</div><div style='font-size: 80%; margin-top:10px'>connect-mobile (6), push,<br />connect-advanced, connect-ask</div>"]
         style 35 fill:#ffffff,stroke:#444444,color:#444444

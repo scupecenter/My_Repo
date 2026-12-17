@@ -1,6 +1,6 @@
 {
   "configuration" : { },
-  "description" : "C4 model extracted statically from main 275133388a55c54944156fc66691a3a390e511a3 merged into the quality-tools carrier (2026-12-16); approved for continuous checking. Known problems C4-20261215-01..22 are tracked in the Master; this model describes the actual structure, not the target. Inventory re-measured 2026-12-16 on the saved-view pills carrier: 8022 files; merged with main fb6947cf8a97 (#4047 automation six-channel proof): 8040 files; unioned 2026-12-16 with main d607851e9413 (#3811 AI semantic index and visual inspection): 8072 files; restacked 2026-12-16 on main 4b10d240e740 (#805 saved-view pills merged) with the Google Maps settings option and GIS layer: 8099 files; container/component counts below are the union. Restacked 2026-12-16 on main 18e9171eeb2c (#3777 visit checklists + KCP/Smart QC merged, migrations 1507/1510) with the Google Maps settings option and GIS layer: 8121 files; container/component counts below are the union counts. Re-measured 2026-12-16 from the C4 drift check on the merge with main 6d5a2ec9560b (#3674), which measured 8128 files against the recorded 8121, and unioned with main 97edd02e6a93 (#3515), which adds one docs file: 8129 files; container/component counts below are the union counts. Unioned 2026-12-17 with main 4d2c38ca8b61 (#3900 Google Maps settings option merged) into #4048: the carrier adds 14 files, 6 of them generated C4 diagram exports excluded from totalFiles, so totalFiles is 8138 and docsFiles stays 1850; container/component counts below are the union counts. Unioned 2026-12-17 with main 49dabb8a52d1 (#3892 SMTP env example merged): main adds 1 docs file (SMTP env example changelog fragment), so totalFiles is 8139 and docsFiles is 1851; container/component counts below are the union counts. Unioned 2026-12-17 with main 0b9d15be653d (#2124 docs merged): main adds 16 docs files over 49dabb8a52d1, so totalFiles is 8155 and docsFiles is 1867; container/component counts below are the union counts.",
+  "description" : "Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. C4 model extracted statically from main 275133388a55c54944156fc66691a3a390e511a3 merged into the quality-tools carrier (2026-12-16); approved for continuous checking. Known problems C4-20261215-01..22 are tracked in the Master; this model describes the actual structure, not the target. Inventory re-measured 2026-12-16 on #4025 (Excel engine module, Client Setup migration/import and checklist, footer identifier single source with migration 12309, identity defaults, and installation names derived from the SYSTEM_IDENTIFIER registry) unioned with main d607851e9413 (#3811 AI semantic index and visual inspection, includes #3030 at 42d3f5063e76): 8118 files; unioned 2026-12-16 with main 4b10d240e740 (#805 saved-view pills and regprocedure forward fixes 9977/9978): 8128 files; unioned 2026-12-16 with main 18e9171eeb2c (#3777 visit checklists with a photo per item and KCP/Smart QC control points, migrations 1507/1510): 8146 files; container/component counts below are the union counts. Corrected 2026-12-16 on #4025 to the drift-gate measurement (8157 files and 1852 docs files at head 64ddf17eed39; the gate excludes its own C4 and structurizr files) unioned with main 97edd02e6a93 (+2 docs changelog fragments): 8159 files, 1854 docs files, 942 migrations. Unioned 2026-12-17 with main 4d2c38ca8b61 (#3900 Google Maps settings option and GIS network layer merged): 8186 files, 1857 docs files, 944 migrations; container/component counts below are the union counts. Unioned 2026-12-17 with main 49dabb8a52d1 (#3892 SMTP env example merged): main adds 1 docs file (SMTP env example changelog fragment), so totalFiles is 8187 and docsFiles is 1858; container/component counts below are the union counts. Unioned 2026-12-17 with main 78dc04836d38 (#4025 merged) on carrier #4048: totalFiles is 8211 and docsFiles is 1874; container/component counts below are the union counts.",
   "documentation" : { },
   "id" : 0,
   "model" : {
@@ -164,7 +164,7 @@
     }, {
       "containers" : [ {
         "components" : [ {
-          "description" : "src/pages (859 files)",
+          "description" : "src/pages (862 files)",
           "documentation" : { },
           "id" : "15",
           "name" : "Pages",
@@ -174,7 +174,7 @@
           "tags" : "Element,Component",
           "technology" : "React"
         }, {
-          "description" : "src/api (194 files) + generated schema.d.ts from OpenAPI",
+          "description" : "src/api (195 files) + generated schema.d.ts from OpenAPI",
           "documentation" : { },
           "id" : "16",
           "name" : "API Clients",
@@ -194,7 +194,7 @@
           "tags" : "Element,Component",
           "technology" : "MSW"
         } ],
-        "description" : "859 page files, 194 API client files, EN/AR RTL; Capacitor shell for Android/iOS",
+        "description" : "862 page files, 195 API client files, EN/AR RTL; Capacitor shell for Android/iOS",
         "documentation" : { },
         "id" : "14",
         "name" : "Web App",
@@ -316,7 +316,7 @@
           "tags" : "Element,Component",
           "technology" : "NestJS"
         }, {
-          "description" : "engines (10) + engines-hub (4) + template-engine; intended: 1 unified engine per concern",
+          "description" : "engines (10) + engines-hub (4) + excel (3: one internal Excel engine/gateway/surfaces) + imports (7) + template-engine; intended: 1 unified engine per concern",
           "documentation" : { },
           "id" : "26",
           "name" : "Engines",
@@ -326,7 +326,7 @@
           "tags" : "Element,Component",
           "technology" : "NestJS"
         }, {
-          "description" : "settings (76 files) + scattered settings controllers in pmo-foundation/connect-mobile/messages/dashboard",
+          "description" : "settings (81 files) + scattered settings controllers in pmo-foundation/connect-mobile/messages/dashboard",
           "documentation" : { },
           "id" : "27",
           "name" : "Settings Engine",
@@ -389,7 +389,7 @@
           "tags" : "Element,Component",
           "technology" : "NestJS"
         }, {
-          "description" : "ai (29) + ask (9) + connect-ask (3) + ai-design48 (34) + ai-governance52 + ai-qal22",
+          "description" : "ai (29) + ask (9) + connect-ask (3) + ai-design48 (38) + ai-governance52 + ai-qal22",
           "documentation" : { },
           "id" : "30",
           "name" : "AI / Ask",
@@ -449,7 +449,7 @@
           "tags" : "Element,Component",
           "technology" : "NestJS"
         }, {
-          "description" : "db (9): DbService ratchet baseline 332 files (sales-readiness, pmo-risk, pmo-predictive, rollout-plan, pmo-governance, client-setup and the trial gate go through the platform DbDoorService), $queryRaw ratchet baseline 316 files, DbCallService gateway in 5 files",
+          "description" : "db (9): DbService ratchet baseline 331 files (sales-readiness, pmo-risk, pmo-predictive, rollout-plan, pmo-governance, client-setup and the trial gate go through the platform DbDoorService), $queryRaw ratchet baseline 271 files, DbCallService gateway in 5 files",
           "documentation" : { },
           "id" : "34",
           "name" : "DB Access",
@@ -469,7 +469,7 @@
           "tags" : "Element,Component",
           "technology" : "NestJS"
         } ],
-        "description" : "260 controllers, 315 services, 125 module folders, 1 app.module.ts (500 imports)",
+        "description" : "261 controllers, 316 services, 126 module folders, 1 app.module.ts (500 imports)",
         "documentation" : { },
         "id" : "22",
         "name" : "API",
@@ -569,7 +569,7 @@
         "tags" : "Element,Container",
         "technology" : "NestJS"
       }, {
-        "description" : "PostgreSQL 16, RLS, definer functions, audit; 236 Prisma models, 35 enums; 937 migrations + 936 numbered db/sql mirrors",
+        "description" : "PostgreSQL 16, RLS, definer functions, audit; 236 Prisma models, 35 enums; 944 migrations + 943 numbered db/sql mirrors",
         "documentation" : { },
         "id" : "37",
         "name" : "Database",
@@ -589,7 +589,7 @@
         "tags" : "Element,Container,Database",
         "technology" : "S3 / MinIO"
       }, {
-        "description" : "pmis/contracts/openapi.yaml: 1863 paths, 2341 operations, 5.02 MB",
+        "description" : "pmis/contracts/openapi.yaml: 1875 paths, 2358 operations, 5.06 MB",
         "documentation" : { },
         "id" : "39",
         "name" : "OpenAPI Contract",
@@ -599,7 +599,7 @@
         "tags" : "Element,Container",
         "technology" : "OpenAPI 3.1"
       }, {
-        "description" : "pmis/packages/contracts: 15 files, src/index.ts 11 KB",
+        "description" : "pmis/packages/contracts: 16 files, src/index.ts 11 KB",
         "documentation" : { },
         "id" : "40",
         "name" : "Shared Contracts Package",
@@ -609,7 +609,7 @@
         "tags" : "Element,Container",
         "technology" : "TypeScript"
       } ],
-      "description" : "One product: PMO governance over PMIS project/site execution; settings-driven; no mandatory programme layer",
+      "description" : "One Enterprise Project Management (EPM) product: PMO governance over PMIS project/site execution; settings-driven; no mandatory programme layer",
       "documentation" : { },
       "id" : "13",
       "name" : "Telecom PMO over PMIS",

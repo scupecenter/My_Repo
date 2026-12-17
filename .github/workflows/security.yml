@@ -75,9 +75,39 @@ jobs:
         run: python3 .github/scripts/tool-image.py ensure semgrep && rm -rf .tool-images
       - name: Scan (fails on ERROR severity)
         run: |
-          docker run --rm -v "$GITHUB_WORKSPACE:/src" -w /src \
-            semgrep/semgrep:1.95.0@sha256:30e6afa99ebd8e7b4115d4904898108eb4bf77025819e9263f09cf14e6f6e549 \
-            semgrep scan --config .github/semgrep/p-default.yml --disable-version-check --metrics off \
+          # Anonymous Docker Hub pulls from shared runners fail with
+          # "unauthorized: incorrect username or password" and then
+          # "toomanyrequests: too many failed login attempts" for this
+          # public digest-pinned image; five retries over several
+          # minutes did not clear the shared-runner refusal, so the
+          # scan never ran. As a job container the pull happens before
+          # any step and cannot retry, so pull explicitly: the
+          # identical digest from the public registry mirror first
+          # (mirror.gcr.io is a pull-through cache of Docker Hub, so
+          # the digest pin still selects exactly the same image
+          # manifest), falling back to Docker Hub itself, with bounded
+          # retries and backoff. The scan command below is unchanged.
+          image="semgrep/semgrep:1.95.0@sha256:30e6afa99ebd8e7b4115d4904898108eb4bf77025819e9263f09cf14e6f6e549"
+          mirror="mirror.gcr.io/semgrep/semgrep:1.95.0@sha256:30e6afa99ebd8e7b4115d4904898108eb4bf77025819e9263f09cf14e6f6e549"
+          pulled=""
+          for attempt in 1 2 3; do
+            for candidate in "$mirror" "$image"; do
+              if docker pull "$candidate"; then
+                pulled="$candidate"
+                break 2
+              fi
+              echo "docker pull $candidate failed (round $attempt)"
+            done
+            if [ "$attempt" -lt 3 ]; then
+              sleep $((attempt * 30))
+            fi
+          done
+          test -n "$pulled"
+          image="$pulled"
+          docker run --rm --entrypoint semgrep \
+            -e HOME=/tmp \
+            -v "$GITHUB_WORKSPACE:/src" -w /src \
+            "$image" scan --config .github/semgrep/p-default.yml --disable-version-check --metrics off \
             --severity ERROR --error \
             --exclude node_modules --exclude dist \
             pmis/apps
@@ -168,12 +198,11 @@ jobs:
 
   # OWASP Dependency-Check (wired 2026-12-16; previously not in CI at all):
   # weekly, manual dispatch, and on pull requests labeled security-owasp.
-  # Gate: any dependency vulnerability at CVSS >= 7 fails, except the 10
-  # known exceljs 4.4.0 CVEs at CVSS >= 7 (12 known in total, no fixed
-  # release; expanded guard in carrier #4025); see
-  # pmis/tools/quality/ratchet-baseline.json.
+  # Gate: any dependency vulnerability at CVSS >= 7 fails, with no
+  # exceptions: exceljs left the tree when #4025 merged, so the exceljs
+  # allowance in pmis/tools/quality/ratchet-baseline.json is 0.
   #
-  # The first wiring passed empty (dependencies=1, exceljs 0 of its 10 CVSS >= 7 CVEs): it
+  # The first wiring passed empty (dependencies=1, none of the then-present exceljs CVEs): it
   # scanned the two lockfiles without node_modules, so the Node Package
   # Analyzer enumerated nothing ("node_modules directory does not exist.
   # Please run npm install"), and the NVD API update died on 429 without an
@@ -244,13 +273,13 @@ jobs:
             --failOnCVSS 11 \
             --prettyPrint
           test -s owasp-reports/dependency-check-report.json
-      # --failOnCVSS 11 above only stops the tool itself failing on the known
-      # exceljs CVEs; the real gate is the ratchet check below (CVSS >= 7,
-      # exceljs allowance shrink-only, zero analysis exceptions, NVD data
+      # --failOnCVSS 11 above only stops the tool itself failing before the
+      # report is written; the real gate is the ratchet check below (CVSS
+      # >= 7, exceljs allowance 0, zero analysis exceptions, NVD data
       # source present, real dependency enumeration). It runs even when the
       # scan step failed, so the report's own diagnosis is in the log; the
       # job still fails on the scan step either way.
-      - name: OWASP ratchet gate (CVSS >= 7, exceljs allowance only, fail-closed)
+      - name: OWASP ratchet gate (CVSS >= 7, exceljs allowance 0, fail-closed)
         if: always()
         run: node pmis/tools/quality/check-ratchet.mjs --owasp owasp-reports/dependency-check-report.json
       - name: Save the NVD data directory cache

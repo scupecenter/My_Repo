@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Sham PMIS: verify a vendor-signed update package before it is applied.
+# PMO/PMIS: verify a vendor-signed update package before it is applied.
 #
 # Trust model (fail-closed, no opt-out)
 #   * The vendor signs update packages OFFLINE with an Ed25519 private key.
