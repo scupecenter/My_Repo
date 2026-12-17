@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
@@ -13,7 +13,9 @@ import { DbService } from '../db/db.service';
 import { DocumentsService, SITE_DOCS } from '../documents/documents.service';
 import { FilterCatalogService } from '../views/filter-catalog.service';
 import { TaskViewService, type UserRefDto } from '../documents/task-view.service';
-import { formData, renderForm } from './render';
+import { formData, qrTextFor, renderForm } from './render';
+import { issueQrToken, qrVerifyPath } from '../trust/signed-qr';
+import { APP_CONFIG, AppConfig } from '../config/config';
 import { checkTemplate, sanitizeHtml } from './sanitize';
 
 const ARCHIVE_SCREEN = 'library-archive';
@@ -141,6 +143,7 @@ const dateOnly = (v: string | Date | null): string | null => (v === null ? null 
 export class LibraryMenuService {
   constructor(
     private readonly db: DbService,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
     private readonly access: AccessService,
     private readonly docs: DocumentsService,
     private readonly filters: FilterCatalogService,
@@ -215,7 +218,18 @@ export class LibraryMenuService {
     const b = parse(generateBody, raw);
     const g = await this.one<{ id: string; data: Record<string, unknown>; html: string; bindings: Record<string, string> }>(
       Prisma.sql`SELECT lib_generate(${id}::uuid, ${b.site_id}::uuid, ${b.remarks ?? null}::text) AS j`);
-    const out = renderForm(g.html, formData(g.data, g.bindings));
+    const refNo = (g.data.doc as Record<string, unknown> | undefined)?.ref_no;
+    // trust 19: the form QR is a signed minimal label; issuing supersedes the previous label of this form
+    let qrText = qrTextFor(refNo, this.config.appBaseUrl);
+    try {
+      const issued = issueQrToken({ family: 'library_form', ref: g.id, code: String(refNo ?? g.id).slice(0, 120) });
+      await this.db.tx.$executeRaw(Prisma.sql`
+        INSERT INTO qr_signed_labels (jti, family, ref_id, code, kid, issued_at, expires_at)
+        VALUES (${issued.payload.jti}::uuid, 'library_form', ${g.id}, ${issued.payload.code}, ${issued.payload.kid},
+          to_timestamp(${issued.payload.iat}), ${issued.payload.exp ? new Date(issued.payload.exp * 1000) : null})`);
+      qrText = this.config.appBaseUrl ? `${this.config.appBaseUrl.replace(/\/+$/, '')}${qrVerifyPath(issued.token)}` : issued.token;
+    } catch { /* unsigned archive link stays only if the signed register is unavailable */ }
+    const out = renderForm(g.html, formData(g.data, g.bindings, qrText));
     const doc = await this.one<Record<string, unknown>>(Prisma.sql`SELECT lib_generated_attach(${g.id}::uuid, ${sanitizeHtml(out.html).html}::text) AS j`);
     const asb = await this.one<string[]>(Prisma.sql`SELECT lib_cw_pac_asb_warnings(${id}::uuid, ${b.site_id}::uuid) AS j`);
     return { ...doc, warnings: [...out.missing, ...asb] };
@@ -233,7 +247,11 @@ export class LibraryMenuService {
     if (!uuidSchema.safeParse(docId).success) throw problems.notFound();
     const b = parse(reasonBody, raw);
     await this.stepUp.require(auth);
-    return this.one(Prisma.sql`SELECT lib_generated_void(${docId}::uuid, ${b.reason}::text) AS j`);
+    const voided = await this.one(Prisma.sql`SELECT lib_generated_void(${docId}::uuid, ${b.reason}::text) AS j`);
+    await this.db.tx.$executeRaw(Prisma.sql`
+      UPDATE qr_signed_labels SET status = 'revoked', revoked_at = now(), revoked_by = ${auth.user.id}::uuid, revoke_reason = ${b.reason}
+      WHERE family = 'library_form' AND ref_id = ${docId} AND status = 'active'`).catch(() => 0);
+    return voided;
   }
 
   // ----------------------------------------------------------------------------------------------------------------- Form templates (Settings)
