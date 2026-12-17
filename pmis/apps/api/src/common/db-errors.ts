@@ -87,7 +87,8 @@ export function mapWfError(message: string): ProblemException | null {
       return new ProblemException(409, 'invalid_transition', {
         detail: detail ?? 'This is not possible in the current state.',
         // 0122: the Master file was already applied by another run; a System Admin may re-apply it with direct approval
-        extra: extra.already_applied === true && typeof extra.applied_run_id === 'string' ? { already_applied: true, applied_run_id: extra.applied_run_id } : undefined,
+        extra: extra.already_applied === true && typeof extra.applied_run_id === 'string' ? { already_applied: true, applied_run_id: extra.applied_run_id }
+          : extra.reason === 'approval_limit_exceeded' ? { reason: 'approval_limit_exceeded', limit: extra.limit, next_level: extra.next_level ?? null } : undefined,
       });
     case 'legal_hold':
       // 1370: a file or a site under a legal hold cannot be withdrawn, moved or voided until the hold is released
@@ -241,6 +242,11 @@ export function mapWfError(message: string): ProblemException | null {
         extra: Object.keys(rest).length > 0 ? rest : undefined,
       });
     }
+    case 'last_admin':
+      // 9103: deactivating the registry row of the last active System Admin
+      return new ProblemException(409, 'last_admin', { detail: detail ?? 'At least one active System Admin must remain.' });
+    case 'self_beneficiary':
+      return new ProblemException(403, 'self_beneficiary', { detail: detail ?? 'You cannot do this to your own account or rights.' });
     case 'validation_failed':
       return new ProblemException(422, 'validation_failed', {
         detail: detail ?? 'The request is not valid.',
@@ -293,7 +299,7 @@ export function mapDbError(e: unknown): ProblemException | null {
         return new ProblemException(401, 'step_up_required', { detail: 'Confirm your password to continue.', step_up_method: 'password' });
       }
       // Delegation rules: only a System Admin delegates (a delegate may pass on only what the admin allowed, never wider).
-      if (/can create a delegation|re-delegation needs|cannot delegate (wider|more|%)|cannot delegate \S+\.\S+ ?:|cannot outlive the parent|only a System Admin or the delegator/i.test(msg)) {
+      if (/can create a delegation|re-delegation needs|cannot delegate (wider|more|%)|cannot outlive the parent|only a System Admin or the delegator/i.test(msg) || /cannot delegate [^\s.:]+(?:\.[^\s.:]+)+ ?:/i.test(msg)) {
         return new ProblemException(403, 'delegate_forbidden', { detail: 'A delegate cannot delegate or revoke beyond what the System Admin allowed.' });
       }
       // Nobody changes their own rights: assigning to oneself, a profile that gives the actor rights, field rules that apply to the actor.
@@ -301,6 +307,9 @@ export function mapDbError(e: unknown): ProblemException | null {
         return new ProblemException(403, 'self_beneficiary', { detail: 'You cannot do this to your own account or rights.' });
       }
       // "System Admin only", "no signed-in actor", "delegation covering ... required", "global scope" and so on.
+      if (/you do not have View on this data/.test(msg)) {
+        return new ProblemException(403, 'action_forbidden', { detail: 'You do not have View on this data.' });
+      }
       return new ProblemException(403, 'action_forbidden', { detail: 'You are not allowed to do this.' });
     }
     case '23505': {
@@ -343,6 +352,88 @@ export function mapDbError(e: unknown): ProblemException | null {
       return null;
     case '23503':
       return new ProblemException(409, 'invalid_transition', { detail: 'The change conflicts with related data.' });
+    case '22023': {
+      // Messaging doors (2110 channels, 8067 reactions) raise their state refusals as invalid_parameter_value.
+      if (/the channel is archived/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'The channel is archived.' });
+      }
+      if (/the thread is muted/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'The thread is muted.' });
+      }
+      if (/the draft is longer than the character limit/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'The draft is longer than the character limit.' });
+      }
+      if (/the daily question limit is reached/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'The daily question limit is reached.' });
+      }
+      if (/the question is empty/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'The question is empty.' });
+      }
+      if (/the answer is empty/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'The answer is empty.' });
+      }
+      if (/an answer needs its sources/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'An answer needs its sources.' });
+      }
+      if (/a citation is a labelled link into the system/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'A citation is a labelled link into the system.' });
+      }
+      if (/the channel is at its guest limit/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'The channel is at its guest limit.' });
+      }
+      if (/this person is already in the channel/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'This person is already in the channel.' });
+      }
+      if (/a guest leaves through the external channel doors/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'A guest leaves through the external channel doors.' });
+      }
+      if (/an external channel stays external|a guest mark never changes|guests belong to external channels only|a guest carries the invited email|only a guest carries an invited email|the guest email is not an email address/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: msg.trim().charAt(0).toUpperCase() + msg.trim().slice(1).replace(/^[.!?]+$/, '').replace(/([^.!?])[.!?]+$/, '$1') + '.' });
+      }
+      if (/a removed message cannot be pinned/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'A removed message cannot be pinned.' });
+      }
+      if (/a removed message cannot be reacted to/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'A removed message cannot be reacted to.' });
+      }
+      if (/a removed message cannot start a thread/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'A removed message cannot start a thread.' });
+      }
+      if (/a system message cannot start a thread/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'A system message cannot start a thread.' });
+      }
+      if (/a status note is 140 characters at most/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'A status note is 140 characters at most.' });
+      }
+      if (/the clear-after time is in the past/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'The clear-after time is in the past.' });
+      }
+      if (/presence reads at most 200 users/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'Presence reads at most 200 users.' });
+      }
+      if (/link previews read at most 50 messages/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'Link previews read at most 50 messages.' });
+      }
+      if (/the link does not belong to the message/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'The link does not belong to the message.' });
+      }
+      if (/the url hash does not match the url/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'The link hash does not match the address.' });
+      }
+      if (/a preview is ok, failed or refused/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'A preview is ok, failed or refused.' });
+      }
+      if (/unknown filter/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'The filter is not valid.' });
+      }
+      if (/bad cursor/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'The cursor is not valid.' });
+      }
+      if (/unknown message|not a channel/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'The message does not exist.' });
+      }
+      return null;
+    }
     case 'P0001': {
       const wf = mapWfError(msg);
       if (wf) return wf;
@@ -415,7 +506,7 @@ export function mapDbError(e: unknown): ProblemException | null {
       if (/phone: already used by another account/i.test(msg)) {
         return new ProblemException(409, 'duplicate', { detail: 'This phone is already used by another account.', errors: [{ path: '/phone', code: 'duplicate', message: 'Already used by another account.' }] });
       }
-      if (/^email: |\bemail: /i.test(msg)) {
+      if (/(^email: )|(\bemail: )/i.test(msg)) {
         return new ProblemException(422, 'validation_failed', {
           detail: /already your email/i.test(msg) ? 'This is already your email.' : 'The email is not valid.',
           errors: [{ path: '/new_email', code: /already your email/i.test(msg) ? 'same_as_current' : 'invalid', message: /already your email/i.test(msg) ? 'This is already your email.' : 'Not a valid email address.' }],
@@ -434,14 +525,18 @@ export function mapDbError(e: unknown): ProblemException | null {
         });
       }
       if (/this invitation is not pending/i.test(msg)) return new ProblemException(409, 'invalid_transition', { detail: 'This invitation is not pending any more.' });
-      if (/^(assignments|groups): |the manager must be an active user/i.test(msg.trim())) return problems.validation([{ path: '/' + (msg.trim().split(':')[0] ?? ''), code: 'invalid', message: msg.trim().replace(/^[a-z_]+: /, '').split('\n')[0] }]);
+      if (/(^(assignments|groups): )|(the manager must be an active user)/i.test(msg.trim())) return problems.validation([{ path: '/' + (msg.trim().split(':')[0] ?? ''), code: 'invalid', message: msg.trim().replace(/^[a-z_]+: /, '').split('\n')[0] }]);
       if (/not found/i.test(msg)) return new ProblemException(404, 'not_found', { detail: 'The resource does not exist.' });
       if (/at least one active System Admin/i.test(msg)) return new ProblemException(409, 'last_admin', { detail: 'At least one active System Admin must remain.' });
       return new ProblemException(422, 'validation_failed', { detail: 'The request is not valid.' });
     }
     case '22P02': // invalid text representation (for example a bad uuid)
     case '22001': // value too long
+    case '22007': // invalid datetime format (for example 2026-02-31)
+    case '22008': // datetime field overflow
       return new ProblemException(422, 'validation_failed', { detail: 'A value has the wrong format.' });
+    case '23502': // not-null violation: a required field never arrived
+      return new ProblemException(422, 'validation_failed', { detail: 'A required value is missing.' });
     default:
       return null;
   }

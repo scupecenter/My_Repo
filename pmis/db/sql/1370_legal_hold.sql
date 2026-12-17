@@ -40,8 +40,9 @@ CREATE POLICY rls_select ON legal_holds FOR SELECT USING (region_id IS NULL OR a
 GRANT SELECT, INSERT, UPDATE ON legal_holds TO pmis_definer;
 GRANT SELECT ON document_files, document_slots, sites, users, library_generated_docs TO pmis_definer;
 DO $$ BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    REVOKE ALL ON legal_holds FROM pmis_app;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app')
+     AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    REVOKE ALL ON legal_holds FROM sham_app, pmis_app;
   END IF;
 END $$;
 
@@ -213,7 +214,7 @@ BEGIN
   def := pg_get_functiondef('public.data_reset_core(boolean,text,jsonb,uuid,uuid,text[],uuid[])'::regprocedure);
   IF position('legal_holds' IN def) = 0 THEN
     IF position(anchor IN def) = 0 THEN RAISE EXCEPTION 'data_reset_core: the anchor was not found'; END IF;
-    def := replace(def, anchor, 'IF EXISTS (SELECT 1 FROM public.legal_holds h WHERE h.released_at IS NULL) THEN
+    def := replace(def, anchor, 'IF p_execute AND EXISTS (SELECT 1 FROM public.legal_holds h WHERE h.released_at IS NULL) THEN
       RAISE EXCEPTION ''reset-project-data: a legal hold is active; release every legal hold in Settings > Documents > Legal holds first''
         USING ERRCODE = ''object_in_use'';
     END IF;
