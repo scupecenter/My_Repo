@@ -18,6 +18,7 @@ const seed4297 = readFileSync(join(root, 'db', 'sql', '4297_automation_flows.sql
 const seed9673 = readFileSync(join(root, 'db', 'sql', '9673_pmo_scheduled_ticks.sql'), 'utf8');
 const seed9734 = readFileSync(join(root, 'db', 'sql', '9734_ai_ask_memory.sql'), 'utf8');
 const seed9968 = readFileSync(join(root, 'db', 'sql', '9968_signed_license_protection.sql'), 'utf8');
+const seed9976 = readFileSync(join(root, 'db', 'sql', '9976_client_setup_excel_registry_guard.sql'), 'utf8');
 const seed12234 = readFileSync(join(root, 'db', 'sql', '12234_ai_visual_inspection.sql'), 'utf8');
 const seed9735 = readFileSync(join(root, 'db', 'sql', '9735_ai_semantic_index.sql'), 'utf8');
 

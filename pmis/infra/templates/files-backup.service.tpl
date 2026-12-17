@@ -1,6 +1,6 @@
 [Unit]
-Description=Sham PMIS nightly backup of the stored files (restic)
-After=network-online.target sham-api.service
+Description=@@SYSTEM_DESCRIPTION@@ nightly backup of the stored files (restic)
+After=network-online.target @@SYSTEM_API_UNIT@@.service
 Wants=network-online.target
 
 [Service]
@@ -9,7 +9,7 @@ User=@@SERVICE_USER@@
 Group=@@SERVICE_USER@@
 EnvironmentFile=@@CONF@@
 EnvironmentFile=@@BACKUP_ENV@@
-ExecStart=/bin/bash /usr/local/lib/sham/files-backup.sh
+ExecStart=/bin/bash @@SYSTEM_LIB_DIR@@/files-backup.sh
 PrivateTmp=true
 Nice=10
 IOSchedulingClass=idle

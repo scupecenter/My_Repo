@@ -1,5 +1,5 @@
 [Unit]
-Description=Nightly backup of the Sham PMIS stored files
+Description=Nightly backup of the @@SYSTEM_DESCRIPTION@@ stored files
 
 [Timer]
 OnCalendar=*-*-* 02:30:00

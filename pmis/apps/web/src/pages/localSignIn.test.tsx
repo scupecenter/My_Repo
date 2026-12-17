@@ -931,6 +931,12 @@ describe('hybrid mode list', () => {
       'POST /pmo/stage-gates/assurance/assess', 'GET /settings/rollout-plan', 'PUT /settings/rollout-plan', 'POST /settings/rollout-plan/overrides',
       'GET /pmo/rollout-plans', 'POST /pmo/rollout-plans/import', 'POST /pmo/rollout-plans/ai-draft', 'GET /pmo/rollout-plans/metrics',
       'GET /pmo/rollout-plans/:id', 'POST /pmo/rollout-plans/:id/preview', 'POST /pmo/rollout-plans/:id/decide', 'POST /pmo/rollout-plans/:id/apply',
+      'GET /settings/client-setup/migration-import', 'PUT /settings/client-setup/migration-import', 'GET /settings/client-setup/migration-import/entities',
+      'POST /settings/client-setup/migration-import/runs', 'GET /settings/client-setup/migration-import/runs', 'GET /settings/client-setup/migration-import/runs/:id',
+      'POST /settings/client-setup/migration-import/runs/:id/apply', 'POST /settings/client-setup/migration-import/runs/:id/undo', 'GET /settings/client-setup/migration-import/runs/:id/report.csv',
+      'GET /settings/client-setup/commercial-checklist', 'PUT /settings/client-setup/commercial-checklist', 'GET /settings/client-setup/commercial-checklist/items',
+      'POST /settings/client-setup/commercial-checklist/items', 'PATCH /settings/client-setup/commercial-checklist/items/:id', 'POST /settings/client-setup/commercial-checklist/reset',
+      'GET /settings/imports/excel-security', 'PUT /settings/imports/excel-security',
     ]);
     expect(realApiHandlers(false)).toHaveLength(0);
     expect(realApiHandlers(true)).toHaveLength(REAL_API_AUTH_USERS.length);

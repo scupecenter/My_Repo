@@ -172,19 +172,6 @@ jobs:
       # documentation only; this never runs the system.
       - name: Validate and export the C4 model
         run: |
-          # Pull first with backoff: a transient Docker Hub "unauthorized" or
-          # toomanyrequests answer to the anonymous pull (seen 2026-12-16,
-          # before the model
-          # was read) must not fail the gate. Same digest pin (S-5).
-          image='structurizr/structurizr:2026.09.19-noble@sha256:a8f29550c60d1d03691f0dc474deabf31c1c1d72182c0bb02659b0b1d16dfd84'
-          for attempt in 1 2 3 4 5 6; do
-            if docker pull "$image"; then break; fi
-            if [ "$attempt" = 6 ]; then
-              echo "docker pull failed after 6 attempts: $image" >&2
-              exit 1
-            fi
-            sleep $((attempt * 60))
-          done
           mkdir -p structurizr-c4-reports
           # Anonymous Docker Hub pulls from shared runners fail with
           # "unauthorized: incorrect username or password" and then

@@ -1,5 +1,5 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import ExcelJS from 'exceljs';
+import * as Xlsx from './workbook';
 import { randomBytes } from 'node:crypto';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -115,8 +115,8 @@ describe('POST /pmo/exports/site-package', () => {
     const f = await fetchFile(a.api, started.body.id as string);
     expect(f.status).toBe(200);
     expect(f.headers['content-type']).toContain('spreadsheetml.sheet');
-    const book = new ExcelJS.Workbook();
-    await book.xlsx.load(f.buf as unknown as ExcelJS.Buffer);
+    const book = new Xlsx.Workbook();
+    await book.xlsx.load(f.buf as unknown as Xlsx.Buffer);
     expect(book.getWorksheet('Cover')).toBeDefined();
     // Every sheet name is one Excel accepts (register labels carry slashes, e.g. "Procurement (PR / PO / WO)"), and names are unique.
     const sheetNames = book.worksheets.map((w) => w.name);
