@@ -41,12 +41,24 @@ describe('alias-fed grants', () => {
     const kinds = Object.fromEntries(pmis.rows.map((r) => [r.privilege_type, r.n]));
     // The blanket re-grants everything to pmis_app; the narrowing REVOKEs below it then close the write kinds on
     // most tables by design, so an absolute write-count threshold drifts every time main narrows another table
-    // (CI red at 25 writes while SELECT stays wide). Assert the shape instead: SELECT wide, the three write kinds
-    // narrowed symmetrically (dual lines revoke them together), and the open/closed spot checks.
+    // (CI red at 25 writes while SELECT stays wide). Assert the shape instead: SELECT wide, INSERT wider than
+    // UPDATE (the append-only tables audit_log, pmo_wiring_checks and pmo_contract_events keep INSERT only, so
+    // the write kinds are NOT symmetric: measured 118 INSERT against 116 UPDATE on 2026-12-17), DELETE no wider
+    // than UPDATE, and the open/closed spot checks below.
     expect(kinds.SELECT).toBeGreaterThan(100);
     expect(kinds.INSERT).toBeGreaterThan(0);
-    expect(kinds.INSERT).toBe(kinds.UPDATE);
-    expect(kinds.UPDATE).toBe(kinds.DELETE);
+    expect(kinds.INSERT).toBeGreaterThan(kinds.UPDATE);
+    expect(kinds.DELETE).toBeLessThanOrEqual(kinds.UPDATE);
+    const appendOnly = await db.query(
+      `SELECT table_name, privilege_type FROM information_schema.role_table_grants
+        WHERE grantee = 'pmis_app' AND table_name IN ('audit_log', 'pmo_wiring_checks', 'pmo_contract_events')
+          AND privilege_type IN ('INSERT', 'UPDATE', 'DELETE') ORDER BY 1, 2`,
+    );
+    expect(appendOnly.rows).toEqual([
+      { table_name: 'audit_log', privilege_type: 'INSERT' },
+      { table_name: 'pmo_contract_events', privilege_type: 'INSERT' },
+      { table_name: 'pmo_wiring_checks', privilege_type: 'INSERT' },
+    ]);
     const open = await db.query(
       `SELECT count(*)::int AS n FROM information_schema.role_table_grants WHERE grantee = 'pmis_app' AND table_name = 'settings' AND privilege_type IN ('INSERT', 'UPDATE', 'DELETE')`,
     );
