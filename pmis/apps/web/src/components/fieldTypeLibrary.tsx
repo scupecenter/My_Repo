@@ -18,7 +18,7 @@ function UserField({ id, value, onChange, disabled }: { id: string; value: Perso
     <span className="flex items-center gap-2" data-testid={`${id}-chosen`}><span className="chip bg-openBg text-openInk">{value.display_name}{value.employee_id && <span className="mono ms-1 text-xs">{value.employee_id}</span>}</span>
       {!disabled && <button type="button" className="btn px-2 py-0.5 text-xs" onClick={() => onChange(null)}>{t('common.clear')}</button>}</span>
   );
-  return <EntitySearch id={id} useSearch={usePeopleSearch} disabled={disabled} onPick={(h) => onChange({ id: h.id, display_name: h.label, employee_id: h.hint })} />;
+  return <EntitySearch id={id} useSearch={usePeopleSearch} ariaLabel={t('picker.search')} disabled={disabled} onPick={(h) => onChange({ id: h.id, display_name: h.label, employee_id: h.hint })} />;
 }
 
 
@@ -93,7 +93,7 @@ const FIELD_INPUTS: Record<string, (p: InputProps) => ReactElement> = {
   warehouse_item: (p: InputProps) => {
     const { value, onChange, ctx, common, t } = p;
     // the item code; the server keeps the item's id (RegisterRecord.refs gives the name back)
-    return <input className="input mono" placeholder={t('fieldTypes.item_code')} value={typeof value === 'string' ? (ctx?.refs?.warehouse_items?.[value]?.item_code ?? value) : ''} onChange={(e) => onChange(e.target.value)} {...common} />;
+    return <input className="input mono" placeholder={t('fieldTypes.item_code')} aria-label={t('fieldTypes.item_code')} value={typeof value === 'string' ? (ctx?.refs?.warehouse_items?.[value]?.item_code ?? value) : ''} onChange={(e) => onChange(e.target.value)} {...common} />;
   },
 };
 // fall-through types share the input of the first one
