@@ -98,7 +98,7 @@ function warningsOf(r: MockRecord): { path: string; code: string }[] {
 function ball(r: MockRecord): BallInCourt {
   const L = r.levels_required ?? levelsOf(r.register_key), level = r.state === 'entry' ? 1 : r.current_level;
   const holders = holdersOf(db().matrix, rk(r), level, L).map((h) => (h.employee_id ? { ...h, account_status: accountStatus(h.employee_id) } : h));
-  return { level, level_kind: level === 1 ? 'entry' : level >= L ? 'approve' : 'review', holders, rule: 'any_one', ...(r.claimed_by ? { claimed_by: r.claimed_by } : {}) };
+  return { level, level_kind: level === 1 ? 'entry' : level >= L ? 'approve' : 'review', holders, rule: 'any_one', since: '2026-12-01T08:00:00.000Z', held_wd: 3, ...(r.claimed_by ? { claimed_by: r.claimed_by } : {}) };
 }
 
 /** 0103 (0.15.22): lock or unlock one record. The `pm` account stands in for the administer grant and the System Admin. */
