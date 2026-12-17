@@ -34,3 +34,19 @@ describe("PUT /settings/meeting-carry-over body", () => {
     expect(meetingCarryPutSchema.safeParse({ enabled: true, reason: "Weekly carry", x: 1 }).success).toBe(false);
   });
 });
+
+const sql12310 = readFileSync(resolve(__dirname, "../../../db/sql/12310_meeting_carry_global_idempotency.sql"), "utf8");
+const mirror12310 = readFileSync(resolve(__dirname, "../prisma/migrations/12310_meeting_carry_global_idempotency/migration.sql"), "utf8");
+
+describe("carry once, anywhere (migration 12310)", () => {
+  it("the Prisma copy is the same file as the db/sql mirror", () => {
+    expect(mirror12310).toBe(sql12310);
+  });
+  it("patches meeting_carry_actions in place, once, with the global skip, and adds no grant", () => {
+    expect(sql12310).toMatch(/pg_get_functiondef\('public\.meeting_carry_actions\(uuid\)'/);
+    expect(sql12310).toMatch(/position\(wide IN def\) > 0 THEN RETURN/);
+    expect(sql12310).toMatch(/the carry-once anchor was not found/);
+    expect(sql12310).toMatch(/FROM public\.register_records x, jsonb_array_elements/);
+    expect(sql12310).not.toMatch(/GRANT/i);
+  });
+});

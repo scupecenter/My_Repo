@@ -4,6 +4,7 @@ info:
   version: 0.15.12308
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.9654 (2026-12-09): item 29 follow-up (migration 12310, mirror `db/sql/12310_meeting_carry_global_idempotency.sql`; spec #1571; port of #1607's three unique items onto migration 6021). Additive. (1) List filter `GET /registers/{register_key}/records?recurrence_of=<uuid>`: only the records that recur from the given previous occurrence; the value is the previous record's id or its entity id (422 `invalid` on a non-uuid). (2) An action is carried once, anywhere: the carry skip of `meeting_carry_actions` now scans every register record's `action_items_list` for the source tag, not only the target meeting's. In-place patch of the function; no grant change (the EXECUTE door of 0.15.6021 stands). (3) `RegisterRecord.recurrence_of` gains `register_key` (the register of the previous occurrence).
     - 0.15.12308 (2026-12-15, ISDP-08): the GIS network layer (migration 12308, mirror `db/sql/12308_gis_network_layer.sql`; spec `docs/spec/gis-network-layer.md`). Additive. Project, then network, then site over the merged site map and geofence; `UiMap` gains the optional `gis_*` keys (provider `osm` base, `google` only as the 9635 settings option) and the `tile_source`/`google_*`/`geocoding_provider` keys of 0.15.9635. New paths: `GET /gis/overview`, `POST /gis/networks`, `PUT /gis/networks/{id}`, `POST /gis/networks/{id}/sites`, `DELETE /gis/networks/{id}/sites/{siteId}`, `PUT /gis/layers`, `GET /gis/route`, `POST`/`GET /gis/field-collections`, `POST /gis/field-collections/{id}/review`, `GET /gis/report`, `POST /gis/ai-drafts`, `POST /gis/ai-drafts/{id}/decide`, plus the 9635 doors `GET /maps/google/status`, `GET /maps/google/geocode`, `GET /maps/google/tiles/{layer}/{z}/{x}/{y}`, `GET`/`PUT /settings/map-google-key` (write-only key, never returned). Doors are checked against the `sites` grid and the caller's regions; field collection is idempotent by `client_id`; AI drafts apply nothing by themselves.
     - 0.15.12234 (2026-12-15, migration 12234, ISDP-09): AI visual inspection as a human reviewer's assistant only. Feature `visual_inspection` (default off) drafts findings over quality photos with evidence, confidence, checklist diff and sources; a person approves or rejects the draft. No automatic acceptance, sending or deletion (`auto_accepted` always false). `PUT /settings/ai/visual` (scope/model/limits/confidence/retention/cost/external lock/emergency stop/auto-request/maker-checker/escalation; reason, If-Match, step-up, audit), `POST/GET /ai/visual-inspection`, `GET /ai/visual-inspection/stats`, `GET /ai/visual-inspection/{id}`, `POST /ai/visual-inspection/{id}/run`, `POST /ai/visual-inspection/{id}/decision`; region-membership scoped, quality photo/slot/site/task/KCP relations, central notifications, daily expiry/escalation/retention job, forced-RLS door table.
     - 0.15.9735 (2026-12-16, migration 9735): semantic index (embeddings ranking behind the reader gates; the index never answers, it only ranks, every hit re-read as the caller). Feature `semantic_index` default off; `PUT /settings/ai/semantic` per-source doors and chunking knobs, reason/If-Match/step-up/audit; ask gains `semantic: true`. Deploy prerequisite: pgvector on PostgreSQL 16.
@@ -36792,6 +36793,10 @@ paths:
         in: query
         description: All versions of one logical record.
         schema: {type: string, format: uuid}
+      - name: recurrence_of
+        in: query
+        description: '0.15.9654 (spec #1571): only the records that recur from this previous occurrence; the value is the previous record''s id or its entity id.'
+        schema: {type: string, format: uuid}
       - name: all_versions
         in: query
         description: Default false = the latest version of each logical record.
@@ -73299,11 +73304,12 @@ components:
         historical_direct_approved: { type: boolean, description: '0.15.11: approved directly by the historical Master import (a register sheet of the file, `historical_load.approve_directly`), an admin override with no L2 step. Shown as the "Admin override" badge; cleared if the record leaves the approved state.' }
         recurrence_of:
           type: object
-          description: '0.15.6021. The previous occurrence of a recurring record (the record the schedule job opened this one after). Absent when empty or not visible to the caller.'
-          required: [id, state]
+          description: '0.15.6021. The previous occurrence of a recurring record (the record the schedule job opened this one after). Absent when empty or not visible to the caller. 0.15.9654: `register_key` added.'
+          required: [id, state, register_key]
           properties:
             id: { type: string, format: uuid }
             state: { type: string }
+            register_key: { type: string }
         task:
           type: object
           description: 'Q43: the task this record is the source of (set at the first submission). Review and approval then follow the task''s Matrix row, and the final approval fills the task''s date and approves it.'
