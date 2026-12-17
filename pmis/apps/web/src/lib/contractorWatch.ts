@@ -7,7 +7,7 @@ export interface WatchSettings { enabled: boolean; include_expiring: boolean; in
 export const WATCH_DEFAULTS: WatchSettings = { enabled: true, include_expiring: true, include_missing: true, min_score: 60, min_late_tasks: 3, show_ok: false };
 export interface WatchCompliance { party_id: string; status: 'expired' | 'missing' | 'expiring' | 'ok'; expired: number; expiring: number; missing: number; valid: number }
 export interface WatchScore { party_id: string; name: string; total: number | null; flow?: { late_tasks?: number; late_days?: number } }
-export type WatchFlag = 'expired' | 'expiring' | 'missing' | 'low_score' | 'late_tasks';
+type WatchFlag = 'expired' | 'expiring' | 'missing' | 'low_score' | 'late_tasks';
 export interface WatchRow { party_id: string; name: string; score: number | null; lateTasks: number; expired: number; expiring: number; missing: number; flags: WatchFlag[]; severity: number }
 
 const WEIGHT: Record<WatchFlag, number> = { expired: 100, low_score: 40, late_tasks: 30, missing: 20, expiring: 10 };

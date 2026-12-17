@@ -8,6 +8,7 @@ import { parseIfMatch } from "../common/etag";
 import { ProblemException, problems } from "../common/problem";
 import { parse } from "../common/zod";
 import { DbService } from "../db/db.service";
+import { columnToFieldDef } from "../template-engine/template-engine";
 
 /** The contract names (CustomFieldEntity) and the database enum (FieldEntityType). Types with no contract name (warehouse_serial) are not listed. */
 const TO_CONTRACT: Record<string, string> = {
@@ -130,6 +131,11 @@ export class CustomFieldsService {
       ...(r.list_values ? { list_values: r.list_values } : {}),
       ...(r.visible_to ? { visible_to_role_ids: r.visible_to } : {}),
       ...(r.editable_by ? { editable_by_role_ids: r.editable_by } : {}),
+      // One template/form engine (10900): the same definition in the shared field-def model.
+      field_def: columnToFieldDef({
+        code: r.code, label_en: r.label_en, label_ar: r.label_ar ?? "", data_type: r.data_type === "bool" ? "yesno" : r.data_type,
+        required: r.required, options: (r.list_values ?? []).map((v: { value: string }) => v.value),
+      }),
       in_templates: r.in_templates,
       in_exports: r.in_exports,
       in_list_filters: r.in_list_filters,
