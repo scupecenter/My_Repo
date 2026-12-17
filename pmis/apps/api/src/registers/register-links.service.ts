@@ -21,6 +21,8 @@ const linkBody = z.object({
   direction: z.enum(['in', 'out', 'both']).optional(),
   integrity_mode: z.enum(['report', 'refuse']).optional(),
   resolve_external: z.boolean().optional(),
+  // 4332: the record type (null = any) and the label fields of the picker are edited on the same screen; the database validates them against the target register.
+  target_record_type: key.nullable().optional(), label_fields: z.array(z.string().trim().min(1).max(80)).min(1).max(6).optional(),
 }).strip();
 // N-030: PUT accepts what GET returns. `version` and `can_edit` of the GET answer may stay in the body: `can_edit` is ignored, `version` is the
 // precondition when no If-Match header is sent (the header wins). Any other unknown key is still refused.

@@ -8979,7 +8979,13 @@
     "final_unlinked": "Registers without any link: {{n}}",
     "final_script": "Full report, including text fields that look like links and the visibility guard:",
     "health_failed": "The link health could not be loaded.",
-    "health_rows": "{{with}} of {{rows}} records have a link"
+    "health_rows": "{{with}} of {{rows}} records have a link",
+    "labels": "Label fields",
+    "record_type": "Record type",
+    "any_type": "Any record type",
+    "edit_labels": "Labels",
+    "labels_title": "Labels and record type",
+    "labels_hint": "One to six fields of the target register, separated by commas. \"a|b\" uses the first that is not empty, \"field>key\" reads a key of the record that field points to, \"@party\" is the company."
   },
   "regstate": {
     "empty": "No register states",

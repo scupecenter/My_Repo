@@ -44,6 +44,7 @@ const EXCLUDED: Record<string, string> = {
   'pages/settings/ScopedSettings.tsx': 'the edit state holds the row typed into a FormDialog, which guards its own typed input; nothing else is drafted on the page (the scope tab and owner field are view state)',
   'components/PmoExportDialog.tsx': 'the options draft lives inside a FormDialog, which guards its own typed input; the site-package format is a radio selection and the started job is server state; nothing typed is lost when the dialog closes',
   'components/ReportAskPanel.tsx': 'the draft state only holds the server-held Ask draft reference, version and returned definition; rounds are explicit sends and nothing typed is edited locally',
+  'pages/settings/RegisterLinksPanel.tsx': 'the add and edit state seeds a FormDialog, which guards its own typed input',
 };
 const DRAFT = /const \[(draft|form|dirty|edit|editing)[A-Za-z]*, set/;
 const GUARDED = /unsavedGuard|useReportDirty/;
