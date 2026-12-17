@@ -5,7 +5,7 @@ import { nextRunAt } from '../src/jobs/jobs.service';
 describe('nextRunAt', () => {
   const at = (iso: string): string => nextRunAt(new Date(iso)).toISOString();
 
-  it('is 02:00 Tripoli time of the same day when it is earlier than that', () => {
+  it('is 02:00 project time of the same day when it is earlier than that', () => {
     expect(at('2026-10-29T23:00:00Z')).toBe('2026-10-30T00:00:00.000Z');       // 01:00 on the 30th in Tripoli
   });
 

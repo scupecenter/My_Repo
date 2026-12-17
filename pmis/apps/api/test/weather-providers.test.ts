@@ -23,7 +23,7 @@ describe("weather providers", () => {
     expect(parseOpenMeteo({ daily: { time: ["bad"] } })).toEqual([]);
     expect(parseOpenMeteo(null)).toEqual([]);
   });
-  it("folds MET Norway steps into days (Tripoli time, m/s to km/h, rain counted once)", () => {
+  it("folds MET Norway steps into days (project time, m/s to km/h, rain counted once)", () => {
     const step = (time: string, t: number, w: number, r1?: number, r6?: number, sym?: string) => ({
       time,
       data: { instant: { details: { air_temperature: t, wind_speed: w } }, ...(r1 !== undefined ? { next_1_hours: { details: { precipitation_amount: r1 }, summary: { symbol_code: sym } } } : {}),
