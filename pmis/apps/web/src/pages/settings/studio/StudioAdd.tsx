@@ -86,8 +86,11 @@ function AddTask({ c, milestone, onClose, onAdded }: { c: Ctx; milestone?: strin
   const preds = after ? [after] : [], succs = before ? [before] : [];
   const preview = usePreviewInsert(c.v.version);
   const { mutate } = preview;
-  useEffect(() => { if (preds.length || succs.length) mutate({ stage_code: stage, predecessors: after ? [after] : [], successors: before ? [before] : [], remove_direct_links: rewire, counts_toward_milestone: counts }); }, [mutate, stage, after, before, rewire, counts, preds.length, succs.length]);
+  // The preview also carries the open-sites count, so it runs even with no predecessors/successors (read-only; the chain display still
+  // waits for a chain, see pv below).
+  useEffect(() => { mutate({ stage_code: stage, predecessors: after ? [after] : [], successors: before ? [before] : [], remove_direct_links: rewire, counts_toward_milestone: counts }); }, [mutate, stage, after, before, rewire, counts, preds.length, succs.length]);
   const pv = preds.length || succs.length ? preview.data ?? null : null;
+  const openSites = preview.data?.open_sites ?? 0;
   const cycle = pv?.errors?.find((e) => e.code === 'cycle');
   const phrase = pv?.master_confirmation_needed ? pv.confirmation_phrase ?? null : null;
   const slaBad = slaChoice === 'set' && (mn === '' || mx === '' || Number(mn) > Number(mx));
@@ -139,7 +142,7 @@ function AddTask({ c, milestone, onClose, onAdded }: { c: Ctx; milestone?: strin
         <NameFields code={code} setCode={setCode} en={en} setEn={setEn} ar={ar} setAr={setAr} prefix="studio-add" />
         <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="h-5 w-5" data-testid="studio-add-counts" checked={counts} onChange={(e) => setCounts(e.target.checked)} />{t('studio.counts_toward')}</label>
         <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="h-5 w-5" data-testid="studio-add-closing" disabled={!c.can.struct} title={!c.can.struct ? c.can.why ?? undefined : undefined} checked={closes && c.can.struct} onChange={(e) => setCloses(e.target.checked)} />{t('studio.closes_milestone')}</label>
-        {!c.isDraft && <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="h-5 w-5" data-testid="studio-add-open-sites" checked={addToOpen} onChange={(e) => setAddToOpen(e.target.checked)} />{t('studio.add_to_open_sites')}</label>}
+        {!c.isDraft && openSites > 0 && <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="h-5 w-5" data-testid="studio-add-open-sites" checked={addToOpen} onChange={(e) => setAddToOpen(e.target.checked)} />{t('wfe.add_open_sites', { count: openSites })}</label>}
         <fieldset className="space-y-2" data-testid="studio-add-sla-choice">
           <legend className="text-sm font-semibold">{t('studio.sla_choice')}</legend>
           <label className="flex min-h-11 items-center gap-2 text-sm"><input type="radio" name="sla-choice" className="h-5 w-5" data-testid="studio-add-sla-set" checked={slaChoice === 'set'} onChange={() => setSlaChoice('set')} />{t('studio.sla_choice_set')}</label>
@@ -170,7 +173,7 @@ function AddTask({ c, milestone, onClose, onAdded }: { c: Ctx; milestone?: strin
           <label className={lbl}>{t('wfe.sla_section.weight_group')}<input className={field} dir="ltr" data-testid="studio-add-weight-group" value={wGroup} onChange={(e) => setWGroup(e.target.value.toUpperCase())} /></label>
         </div>}
       </Step>
-      <Footer onClose={onClose} onAdd={submit} disabled={!valid || !c.can.edit} why={c.can.why} />
+      <Footer onClose={onClose} onAdd={submit} disabled={!valid || !c.can.insertTask} why={c.can.why} />
     </div>
   );
 }
