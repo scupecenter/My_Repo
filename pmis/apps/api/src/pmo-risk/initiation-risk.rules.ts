@@ -13,6 +13,11 @@
  */
 import { appetiteCheck, type AppetiteLevel } from './pmo-risk.rules';
 import { plcRiskBand } from './plc-risk';
+import {
+  INITIATION_ROLE_MATRIX, assessInitiationRoleHolders, effectiveInitiationSettings,
+  initiationAuthority, validateInitiationSettings,
+  type InitiationAction, type InitiationRole,
+} from '../common/initiation';
 
 export const INITIATION_RISK_PERMISSIONS = {
   view: 'pmo.risk.initiation.view',
@@ -44,28 +49,16 @@ export const INITIATION_RISK_SETTINGS_DEFAULTS: InitiationRiskSettings = {
 };
 /** Unknown or wrongly-typed keys refuse; empty list = valid patch. */
 export function validateInitiationRiskSettings(patch: unknown): string[] {
-  if (!patch || typeof patch !== 'object' || Array.isArray(patch)) return ['settings_object_required'];
-  const bad: string[] = [];
-  for (const [k, v] of Object.entries(patch as Record<string, unknown>)) {
-    if (!(k in INITIATION_RISK_SETTINGS_DEFAULTS)) bad.push(k);
-    else if (typeof v !== typeof INITIATION_RISK_SETTINGS_DEFAULTS[k as keyof InitiationRiskSettings]) bad.push(k);
-  }
-  return bad;
+  return validateInitiationSettings(INITIATION_RISK_SETTINGS_DEFAULTS, patch);
 }
 export function effectiveInitiationRiskSettings(stored: unknown): InitiationRiskSettings {
-  const out = { ...INITIATION_RISK_SETTINGS_DEFAULTS };
-  if (stored && typeof stored === 'object' && !Array.isArray(stored)) {
-    for (const k of Object.keys(out) as (keyof InitiationRiskSettings)[]) {
-      const v = (stored as Record<string, unknown>)[k];
-      if (typeof v === typeof out[k]) (out as Record<string, unknown>)[k] = v;
-    }
-  }
-  out.min_top_risks = Math.min(50, Math.max(0, Math.trunc(out.min_top_risks)));
-  out.review_cadence_days = Math.min(365, Math.max(1, Math.trunc(out.review_cadence_days)));
-  return out;
+  return effectiveInitiationSettings(INITIATION_RISK_SETTINGS_DEFAULTS, stored, (out) => {
+    out.min_top_risks = Math.min(50, Math.max(0, Math.trunc(out.min_top_risks)));
+    out.review_cadence_days = Math.min(365, Math.max(1, Math.trunc(out.review_cadence_days)));
+  });
 }
 
-export interface InitiationTopRisk {
+interface InitiationTopRisk {
   ref: string;
   title: string;
   probability: number; // 1..5, scored by plcRiskBand (one calculator)
@@ -248,7 +241,7 @@ export function assessInitiationRiskPlan(
 }
 
 /* --- Governed AI draft: plan or risk/issue record -------------------- */
-export type InitiationRiskDraftStatus = 'draft' | 'in_review' | 'approved' | 'rejected' | 'undone';
+type InitiationRiskDraftStatus = 'draft' | 'in_review' | 'approved' | 'rejected' | 'undone';
 export interface InitiationRiskAiDraft {
   status: InitiationRiskDraftStatus;
   official: false; // a draft is never the official record
@@ -435,71 +428,22 @@ export function assertInitiationRiskDraftApproved(draft: InitiationRiskAiDraft):
  * acceptance; Senior Supplier owns feasibility, resources and supplier
  * quality; Assurance is independent of delivery. Settings name the
  * holders per project; this verdict is the one authority calculator. */
-export type InitiationRiskRole =
-  | 'users_admin' | 'steering_board' | 'executive_sponsor' | 'pmo_controlling'
-  | 'project_manager' | 'senior_user' | 'senior_supplier' | 'assurance'
-  | 'engineer' | 'quality' | 'finance' | 'acceptance' | 'operations'
-  | 'contractor' | 'team_member';
-export type InitiationRiskAction =
-  | 'manage_users' | 'approve_initiation' | 'set_tolerance' | 'exceed_tolerance'
-  | 'accept_benefits' | 'accept_deliverable' | 'assure' | 'assign_work_package'
-  | 'commit_resource' | 'approve_quality' | 'close_ncr' | 'release_finance'
-  | 'accept_operations' | 'deliver_work' | 'override_decision'
-  | 'review_draft' | 'approve_draft' | 'waive_qualification';
-export const INITIATION_RISK_ROLE_MATRIX: Record<InitiationRiskRole,
-  { governance_rank: number; responsibilities: string[]; may: InitiationRiskAction[]; may_not: string[] }> = {
-  users_admin: { governance_rank: 1, responsibilities: ['user accounts, membership and role assignment'], may: ['manage_users'], may_not: ['approve_initiation', 'accept_deliverable', 'assure'] },
-  steering_board: { governance_rank: 100, responsibilities: ['project direction, gate and exception decisions'], may: ['approve_initiation', 'set_tolerance', 'exceed_tolerance', 'override_decision', 'approve_draft', 'waive_qualification'], may_not: ['assure_own_decision'] },
-  executive_sponsor: { governance_rank: 95, responsibilities: ['business case, benefits ownership with Senior User, tolerance escalation'], may: ['approve_initiation', 'set_tolerance', 'exceed_tolerance', 'accept_benefits', 'approve_draft', 'waive_qualification'], may_not: ['assure_own_decision'] },
-  pmo_controlling: { governance_rank: 80, responsibilities: ['controlling governance above the PM: standards, stage control, exception routing'], may: ['review_draft', 'approve_draft', 'assign_work_package', 'commit_resource'], may_not: ['override_sponsor_or_board', 'override_assurance', 'override_independent_acceptance', 'waive_qualification'] },
-  project_manager: { governance_rank: 60, responsibilities: ['delivery inside stage tolerances, team and Work Packages'], may: ['assign_work_package', 'deliver_work', 'review_draft'], may_not: ['exceed_tolerance_without_escalation', 'accept_own_deliverable', 'assure_own_project'] },
-  senior_user: { governance_rank: 85, responsibilities: ['benefits, user needs and user acceptance'], may: ['accept_benefits', 'accept_deliverable', 'review_draft', 'approve_draft'], may_not: ['commit_supplier_resources'] },
-  senior_supplier: { governance_rank: 85, responsibilities: ['feasibility, resources and supplier quality'], may: ['commit_resource', 'approve_quality', 'review_draft', 'approve_draft'], may_not: ['accept_benefits', 'assure_own_supply'] },
-  assurance: { governance_rank: 90, responsibilities: ['independent assurance of viability, quality and control'], may: ['assure', 'review_draft'], may_not: ['deliver_work', 'approve_own_assurance'] },
-  engineer: { governance_rank: 40, responsibilities: ['technical delivery of assigned Work Packages'], may: ['deliver_work'], may_not: ['accept_own_work'] },
-  quality: { governance_rank: 55, responsibilities: ['quality plan, inspection, NCR/CAPA effectiveness'], may: ['approve_quality', 'close_ncr', 'review_draft'], may_not: ['close_own_capa_without_independent_reviewer'] },
-  finance: { governance_rank: 55, responsibilities: ['budget, reserve and financial release'], may: ['release_finance', 'review_draft'], may_not: ['accept_deliverable'] },
-  acceptance: { governance_rank: 70, responsibilities: ['independent acceptance against criteria and evidence'], may: ['accept_deliverable', 'review_draft', 'approve_draft'], may_not: ['accept_own_work'] },
-  operations: { governance_rank: 55, responsibilities: ['operational readiness and handover acceptance'], may: ['accept_operations', 'review_draft'], may_not: ['approve_initiation'] },
-  contractor: { governance_rank: 30, responsibilities: ['contracted delivery and evidence'], may: ['deliver_work'], may_not: ['accept_own_work', 'close_own_ncr', 'approve_draft'] },
-  team_member: { governance_rank: 35, responsibilities: ['assigned Work Package tasks'], may: ['deliver_work'], may_not: ['accept_own_work'] },
-};
+export type InitiationRiskRole = InitiationRole;
+export type InitiationRiskAction = InitiationAction;
+/** The one initiation role-authority model (decisions 318-320) lives in
+ * common/initiation; the risk slice names it, never copies it. */
+export const INITIATION_RISK_ROLE_MATRIX = INITIATION_ROLE_MATRIX;
 export function initiationRiskAuthority(input: {
   role: InitiationRiskRole; action: InitiationRiskAction;
   within_stage_tolerance?: boolean; actor_id?: string | null;
   owner_id?: string | null; proposer_id?: string | null;
 }): { allowed: boolean; escalate_to: InitiationRiskRole | null; reason: string } {
   if (!isRecord(input)) badInput('authority');
-  const no = (escalate_to: InitiationRiskRole | null, reason: string) => ({ allowed: false, escalate_to, reason });
-  const yes = (reason: string) => ({ allowed: true, escalate_to: null, reason });
-  if (input.action === 'override_decision' && input.role === 'pmo_controlling') {
-    return no('executive_sponsor', 'PMO Controlling governs above the PM but never overrides Sponsor/Board, Assurance or independent Acceptance');
-  }
-  if ((input.action === 'accept_deliverable' || input.action === 'accept_benefits' || input.action === 'assure')
-      && input.actor_id && input.owner_id && input.actor_id === input.owner_id) {
-    return no('assurance', 'independent acceptance/assurance: the owner cannot accept or assure own work');
-  }
-  if (input.action === 'approve_draft' && input.actor_id && input.proposer_id && input.actor_id === input.proposer_id) {
-    return no(null, 'draft approver must differ from the proposer; AI never approves');
-  }
-  if (input.role === 'project_manager' && input.within_stage_tolerance === false
-      && ['assign_work_package', 'commit_resource', 'exceed_tolerance'].includes(input.action)) {
-    return no('pmo_controlling', 'PM decides inside stage tolerances; beyond tolerance escalates to PMO Controlling, then Sponsor/Board');
-  }
-  const cell = INITIATION_RISK_ROLE_MATRIX[input.role];
-  if (!cell) return no(null, `unknown role:${String(input.role)}`);
   const knownActions = new Set(Object.values(INITIATION_RISK_ROLE_MATRIX).flatMap((c) => c.may));
-  if (!knownActions.has(input.action)) return no(null, `unknown action:${String(input.action)}`);
-  if (cell.may.includes(input.action)) return yes(`${input.role} may ${input.action}`);
-  const owner: Partial<Record<InitiationRiskAction, InitiationRiskRole>> = {
-    manage_users: 'users_admin', approve_initiation: 'steering_board', set_tolerance: 'executive_sponsor',
-    exceed_tolerance: 'steering_board', accept_benefits: 'senior_user', accept_deliverable: 'acceptance',
-    assure: 'assurance', assign_work_package: 'project_manager', commit_resource: 'senior_supplier',
-    approve_quality: 'quality', close_ncr: 'quality', release_finance: 'finance',
-    accept_operations: 'operations', deliver_work: 'engineer', override_decision: 'steering_board',
-    review_draft: 'pmo_controlling', approve_draft: 'executive_sponsor', waive_qualification: 'steering_board',
-  };
-  return no(owner[input.action] ?? null, `${input.role} may not ${input.action}; escalate to ${owner[input.action] ?? 'the accountable role'}`);
+  if (!knownActions.has(input.action)) {
+    return { allowed: false, escalate_to: null, reason: `unknown action:${String(input.action)}` };
+  }
+  return initiationAuthority(input);
 }
 /** Role holders named per project in settings; missing accountable
  * roles block initiation approval, deputies only warn. */
@@ -511,16 +455,7 @@ export function assessInitiationRiskRoleHolders(
     if (!(k in INITIATION_RISK_ROLE_MATRIX)) badInput(`role_holders.${k}`);
     checkOptString(v, `role_holders.${k}`);
   }
-  const required: InitiationRiskRole[] = ['executive_sponsor', 'pmo_controlling', 'project_manager',
-    'senior_user', 'senior_supplier', 'assurance', 'quality', 'finance', 'acceptance', 'operations'];
-  const problems = required.filter((r) => !holders[r]?.trim()).map((r) => `role_holder_required:${r}`);
-  const ids = required.map((r) => holders[r]).filter(Boolean) as string[];
-  if (holders.assurance && (holders.assurance === holders.project_manager || holders.assurance === holders.pmo_controlling)) {
-    problems.push('assurance_must_be_independent_of_delivery_and_pmo');
-  }
-  if (holders.acceptance && holders.acceptance === holders.project_manager) problems.push('acceptance_must_be_independent_of_pm');
-  const warnings = ids.length !== new Set(ids).size ? ['one_person_holds_multiple_accountable_roles'] : [];
-  return { ready: problems.length === 0, problems, warnings };
+  return assessInitiationRoleHolders(holders);
 }
 
 /* --- RAID: assumptions, constraints, external dependencies (INIT-04) - */

@@ -9,10 +9,10 @@ import { Ai48Store, rejectForgedScope } from './persisted';
 import { AI_AUTOMATION_OPS_DEFAULTS, BACKGROUND_SERVICES } from '../automation-ops/ai-automation-ops.rules';
 import { AUTOMATION_OPS, runAutomation } from './automation.dispatch';
 
-export const AUTOMATION_ITEMS = ["AI-05.01", "AI-05.02", "AI-05.05", "AI-05.09", "AI-05.11", "SYS-09", "INT-05", "SURF-01", "SURF-02", "AI-05.03", "AI-05.04", "AI-05.06", "AI-05.07", "AI-05.08", "AI-05.10", "PLATREV-28", "APPROVED-05", "APPROVED-06"] as const;
-export const AUTOMATION_SETTINGS_KEY = 'ai48.automation';
-export const AUTOMATION_DEFAULTS: Record<string, unknown> = { enabled: true, defaultMode: 'simulate', maxActionsPerRun: 20, requireApprovalAbove: 5, dlqAfterAttempts: 5, tickMinutes: 5, maxRunsPerHour: 60, maxRunsPerDay: 500, runTimeoutSeconds: 300, opsMode: 'consult-only', highImpactGate: true, exceptionMaxScope: 'single-action-kind', stuckSlaMinutes: 120, schedulerRegistry: 'job_registry', settingsChangedIntoAutomation: true };
-export const AUTOMATION_OUT_OF_SCOPE = ["does not run unregistered tools", "automatic mode stays inside approved bounds", "a stopped plan reports what still needs rollback", "never signs, pays, sends externally or deletes (AI-05.10)", "data edits only via the AI-03.16 governed write", "high-impact actions gate in every mode (AI-05.04)", "duplicate pmo_ticks registry is refused (APPROVED-05)"] as const;
+const AUTOMATION_ITEMS = ["AI-05.01", "AI-05.02", "AI-05.05", "AI-05.09", "AI-05.11", "SYS-09", "INT-05", "SURF-01", "SURF-02", "AI-05.03", "AI-05.04", "AI-05.06", "AI-05.07", "AI-05.08", "AI-05.10", "PLATREV-28", "APPROVED-05", "APPROVED-06"] as const;
+const AUTOMATION_SETTINGS_KEY = 'ai48.automation';
+const AUTOMATION_DEFAULTS: Record<string, unknown> = { enabled: true, defaultMode: 'simulate', maxActionsPerRun: 20, requireApprovalAbove: 5, dlqAfterAttempts: 5, tickMinutes: 5, maxRunsPerHour: 60, maxRunsPerDay: 500, runTimeoutSeconds: 300, opsMode: 'consult-only', highImpactGate: true, exceptionMaxScope: 'single-action-kind', stuckSlaMinutes: 120, schedulerRegistry: 'job_registry', settingsChangedIntoAutomation: true };
+const AUTOMATION_OUT_OF_SCOPE = ["does not run unregistered tools", "automatic mode stays inside approved bounds", "a stopped plan reports what still needs rollback", "never signs, pays, sends externally or deletes (AI-05.10)", "data edits only via the AI-03.16 governed write", "high-impact actions gate in every mode (AI-05.04)", "duplicate pmo_ticks registry is refused (APPROVED-05)"] as const;
 
 const runBody = z.object({ op: z.string().trim().min(1).max(64), body: z.record(z.string(), z.unknown()).default({}) }).strict();
 const settingsSave = z.object({ scope: z.enum(['global','tenant','project','role','user']), scopeId: z.string().max(128).default(''),

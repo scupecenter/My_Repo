@@ -104,7 +104,7 @@ export function initiationPlanVerdict<T extends InitiationTrigger = InitiationTr
   };
 }
 
-export type InitiationDraftStatus = 'draft' | 'in_review' | 'approved' | 'rejected' | 'undone';
+type InitiationDraftStatus = 'draft' | 'in_review' | 'approved' | 'rejected' | 'undone';
 export interface InitiationAiDraft {
   status: InitiationDraftStatus;
   official: false; // a draft is never the official record or a commitment

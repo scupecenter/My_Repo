@@ -24,6 +24,20 @@ never runs the system.
   a run pass; fix the finding in its owning carrier or record it as a
   numbered problem with an owner.
 
+## Generated diagrams in docs
+
+`diagrams/` holds the generated exports of this model, committed in the
+repository (ARCHPLAN-20261214-08): the five Mermaid views
+(`structurizr-Context.mmd`, `structurizr-Containers.mmd`,
+`structurizr-ApiComponents.mmd`, `structurizr-WebComponents.mmd`,
+`structurizr-ConnectMobileComponents.mmd`) and the JSON export
+(`workspace.json`). They are generated, never hand-edited: when
+`workspace.dsl` changes, regenerate them in the same pull request with the
+digest-pinned Structurizr image (the exact `export` commands are in the
+`structurizr-c4` CI job) into `pmis/docs/architecture/c4/diagrams/`. CI
+re-exports the model on every run and fails if the committed files differ
+from the fresh export, so the diagrams in docs can never go stale silently.
+
 ## Checking
 
 CI job `structurizr-c4` in `.github/workflows/quality-tools.yml` runs on
@@ -31,7 +45,9 @@ every pull request and push to `main` that touches the API, web, contract,
 architecture docs, or quality tools:
 
 1. `validate` and `export` (Mermaid and JSON) with the digest-pinned
-   Structurizr image; exports are uploaded as the `structurizr-c4` artifact.
+   Structurizr image; the fresh export must match the committed
+   `diagrams/` files byte for byte, and is also uploaded as the
+   `structurizr-c4` artifact.
 2. `node pmis/tools/quality/structurizr/check-drift.mjs`, which fails when
    the tree drifts from `inventory.json` (new or removed API module,
    changed structural counts, a new settings controller outside

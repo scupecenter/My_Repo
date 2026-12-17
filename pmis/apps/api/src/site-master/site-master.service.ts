@@ -12,7 +12,7 @@ import { FilterCatalogService } from '../views/filter-catalog.service';
 import { BUCKETS, siteLocksGapsConds, siteStageIds } from '../sites/sites.service';
 import { evidenceDot, type EvidenceDot } from './evidence-dot';
 
-export { evidenceDot, type EvidenceDot };
+export { evidenceDot };
 import { COLUMNS_SQL } from '../views/site-master-columns-sql';
 import { buildMenu, buildSiteMaster, SITE_MASTER_MOVABLE, type SiteMasterColumnRow, type SiteMasterMenu, type SiteMasterMenuItem, type SiteMasterSourceKind } from '../views/site-master-sections';
 

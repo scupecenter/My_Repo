@@ -4,7 +4,7 @@
  * SURF-01, SURF-02. Pure deterministic engine; execution goes only through
  * registered tools, every run is logged, idempotency is enforced by key.
  */
-export type Trigger =
+type Trigger =
   | { kind: 'event'; event: string }
   | { kind: 'schedule'; cron: string }
   | { kind: 'threshold'; metric: string; operator: '>' | '<' | '>=' | '<='; value: number }
@@ -18,7 +18,6 @@ export interface AutomationDefinition {
   ownerId: string; version: number; mode: RunMode; enabled: boolean;
   bounds: { maxActionsPerRun: number; maxRunsPerDay: number };
 }
-export const AUTOMATION_PERMISSIONS = ['ai.automation.read', 'ai.automation.manage', 'ai.automation.approve', 'ai.ops.manage'] as const;
 export function validateAutomation(def: AutomationDefinition, registeredTools: string[]): string[] {
   const errors: string[] = [];
   if (!def.ownerId) errors.push('owner required');
@@ -93,14 +92,3 @@ export function dispatchAction(origin: ActionOrigin, action: AutomationAction, o
   if (opts.writeTool && !opts.approved) return { allowed: false, reason: `${origin}: write action requires approval` };
   return { allowed: true, reason: `${origin}: dispatched via single action path to ${action.tool}` };
 }
-// SURF-01 / SURF-02 complete surfaces described as data so every client renders the same contract.
-export const AUTOMATION_SURFACE = {
-  list: ['search', 'filter-by-owner', 'filter-by-mode', 'filter-by-state'],
-  detail: ['trigger', 'conditions', 'actions', 'scope', 'owner', 'version', 'mode', 'bounds'],
-  operations: ['create', 'edit', 'simulate', 'approve', 'enable', 'disable', 'stop', 'run-log'],
-} as const;
-export const OPS_SURFACE = {
-  list: ['goals', 'plans', 'tasks', 'progress-vs-plan'],
-  detail: ['goal', 'plan', 'task-owners', 'due-dates', 'late', 'blocked', 'escalations'],
-  operations: ['create-goal', 'review-plan', 'approve-plan', 'track', 'replan', 'stop-with-report'],
-} as const;
