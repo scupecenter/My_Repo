@@ -16,6 +16,7 @@ export const SCREEN_SETTINGS = {
   register: { tab: 'registers', section: 'columns' },
   register_gecol: { tab: 'registers', section: 'gecol' },
   register_issues: { tab: 'registers', section: 'issue-map' },
+  register_permits_hse: { tab: 'registers', section: 'lists' },
   register_contractors: { tab: 'registers', section: 'contractors' },
   contractor_reports: { tab: 'registers', section: 'contractors' },
   templates: { tab: 'data', section: 'imports' },
