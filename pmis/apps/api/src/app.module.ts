@@ -35,6 +35,8 @@ import { SearchController } from './search/search.controller';
 import { SearchService } from './search/search.service';
 import { EnginesController } from './engines/engines.controller';
 import { EnginesService } from './engines/engines.service';
+import { SearchCommentsController } from './search/search-comments.controller';
+import { SearchCommentsService } from './search/search-comments.service';
 import { AsBuiltItemsService } from './warehouse/as-built-items.service';
 import { AsBuiltItemsController, NumberSequencesController, WarehouseController } from './warehouse/warehouse.controller';
 import { WarehouseService } from './warehouse/warehouse.service';
@@ -612,6 +614,7 @@ GuestAccessController,
       WikiSettingsController, // 0.15.8066 (FT-08 wiki settings)
       SearchController, SiteMergeController, // 0.15.17 (F4)
       EnginesController, // engine package H (own line)
+      SearchCommentsController, // 0.15.1445 (own line)
       ExportsController, // 0.15.34: Master-format export
       ...PMO_EXPORTS_CONTROLLERS, // PMO-10: site PDF package + bulk export
       ExportDoorController, TemplateEnginesController, // 0.15.10900 engine unification G
@@ -731,6 +734,7 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       RecordTemplatesService, // 0.15.621
       WikiService, // 0.15.4250
       SearchService, // 0.15.17 (F4)
+      SearchCommentsService, // 0.15.1445 (own line)
       MasterExportService, ExportSchedulesService, WeeklyPackService, PdfService, ExportDoorService, BoardPackService, ExportKindRegistry, ImportProfileRegistry, // 0.15.10900 // dashboard item 7 (0.15.861) // 0.15.34
       EnginesService, // dashboard item 7 (0.15.861) // 0.15.34
       ...PMO_EXPORTS_PROVIDERS, // PMO-10 export kinds (10900)

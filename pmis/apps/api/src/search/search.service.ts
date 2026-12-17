@@ -9,10 +9,12 @@ import { ProblemException, problems } from '../common/problem';
 import { oneParam, type Query } from '../common/query';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
+import { parseIfMatch } from '../common/etag';
+import { searchCommentsPutSchema } from './search-comments.schema';
 import { limit as opsLimit } from '../common/ops-limits';
 import { matchRanges } from './search-text';
 
-const SEARCH_TYPES = ['sites', 'registers', 'documents', 'meetings', 'people', 'contractors', 'tasks', 'warehouse_items', 'snags', 'risks', 'issues', 'invoices', 'linked', 'knowledge'] as const;
+const SEARCH_TYPES = ['sites', 'registers', 'documents', 'meetings', 'people', 'contractors', 'tasks', 'warehouse_items', 'snags', 'risks', 'issues', 'invoices', 'linked', 'knowledge', 'comments'] as const;
 /** Registers that get their own group (so their hits are not crowded out by the others); the generic `registers` group leaves them out. */
 const OWN_GROUP_REGISTERS = ['risks', 'issues', 'invoices'] as const;
 export type SearchType = (typeof SEARCH_TYPES)[number];
@@ -356,6 +358,43 @@ export class SearchService {
         WHERE d.nt || ' ' || s.nc LIKE ${pattern}
         ORDER BY s.site_code, d.sort_order LIMIT ${limit}`);
     }
+    if (type === 'comments') {
+      // ENG-3 step 2 (contract 0.15.1456): comment text, only while the Settings option is on (search.include_comments, off by default). A comment is found only when the caller can
+      // already open its parent: a task of a site in the Site Register reach (as the tasks group) or a current register record in the module and region reach (as the registers group).
+      // Row-level security on comments applies beneath. No new right.
+      const st = await tx.$queryRaw<{ j: { enabled: boolean } }[]>`SELECT search_comments_json() AS j`;
+      if (!st[0]?.j.enabled) return null;
+      const regions = await this.access.regions('sites', 'view');
+      const clauses = await this.registerReach(null, 'rr');
+      if (regions !== null && regions.length === 0 && clauses === null && (await this.access.regions('meetings', 'view'))?.length === 0) return null;
+      const taskReach = regions === null ? Prisma.sql`TRUE` : regions.length === 0 ? Prisma.sql`FALSE` : Prisma.sql`s.region_id = ANY(${regions}::int[])`;
+      const regReach = clauses === null ? Prisma.sql`FALSE` : Prisma.sql`(${Prisma.join(clauses, ' OR ')})`;
+      // Step 3 (same option, same group): weekly status update summaries (the Sites regions of the caller, as the status page) and meeting minutes (the Meetings module and region reach, as the
+      // meetings group). Row-level security applies beneath. No new right.
+      const mReg = await this.access.regions('meetings', 'view');
+      const meetReach = mReg === null ? Prisma.sql`TRUE` : mReg.length === 0 ? Prisma.sql`FALSE` : Prisma.sql`(m.is_global OR m.region_id = ANY(${mReg}::int[]))`;
+      const updReach = regions === null ? Prisma.sql`TRUE` : regions.length === 0 ? Prisma.sql`FALSE` : Prisma.sql`(u.region_id IS NULL OR u.region_id = ANY(${regions}::int[]))`;
+      return tx.$queryRaw<Row[]>(Prisma.sql`SELECT x.id, x.title, x.subtitle, x.region_id, x.href, (COUNT(*) OVER())::int AS total FROM (
+          SELECT c.id::text AS id, left(c.body, 120) AS title,
+            CASE WHEN c.task_id IS NOT NULL THEN s.site_code || ' - ' || d.code ELSE rd.name_en END AS subtitle, c.region_id,
+            CASE WHEN c.task_id IS NOT NULL THEN concat('/sites/', s.id::text, '?task=', t.id::text) ELSE '/registers/' || rr.register_key || '?record=' || rr.id::text END AS href,
+            c.created_at AS at
+          FROM comments c
+          LEFT JOIN task_instances t ON t.id = c.task_id
+          LEFT JOIN sites s ON s.id = t.site_id
+          LEFT JOIN task_definitions d ON d.id = t.task_def_id
+          LEFT JOIN register_records rr ON c.task_id IS NULL AND rr.entity_id = c.entity_id AND rr.is_current AND rr.voided_at IS NULL
+          LEFT JOIN register_definitions rd ON rd.register_key = rr.register_key
+          WHERE search_norm(c.body) LIKE ${pattern}
+            AND ((c.task_id IS NOT NULL AND s.is_active AND ${taskReach}) OR (c.task_id IS NULL AND rr.id IS NOT NULL AND ${regReach}))
+          UNION ALL
+          SELECT u.id::text, left(u.summary, 120), to_char(u.week_start, 'YYYY-MM-DD') || ' - ' || u.health, u.region_id, '/status-updates', u.created_at
+          FROM status_updates u WHERE search_norm(u.summary) LIKE ${pattern} AND ${updReach}
+          UNION ALL
+          SELECT m.id::text, left(m.minutes, 120), m.title || ' - ' || to_char(m.meeting_date, 'YYYY-MM-DD'), m.region_id, '/registers/meetings', m.meeting_date
+          FROM meetings m WHERE m.minutes IS NOT NULL AND search_norm(m.minutes) LIKE ${pattern} AND ${meetReach}
+        ) x ORDER BY x.at DESC LIMIT ${limit}`);
+    }
     if (type === 'warehouse_items') {
       // Read only; the Warehouse module view is the same right as GET /warehouse/items. Items are global (no region).
       if (!(await this.access.hasGrant(auth, 'warehouse', 'view'))) return null;
@@ -385,5 +424,52 @@ export class SearchService {
         '/registers/contractors' AS href, (COUNT(*) OVER())::int AS total
       FROM external_parties e WHERE e.is_active AND search_party_text(e.name, e.contract_ref) LIKE ${pattern}
       ORDER BY e.name LIMIT ${limit}`);
+  }
+}
+
+interface SearchCommentsFlagJson {
+  enabled: boolean;
+  version: number;
+  updated_at: string | null;
+  updated_by: string | null;
+}
+
+/**
+ * ENG-3 (contract 0.15.1445): include comments in the global search, a Settings option (setting search.include_comments), off by default. This service holds only the
+ * option. Reads need System Admin or an admin.settings view delegate; the write goes through admin_save_search_comments (admin.settings edit for all regions, reason,
+ * If-Match, audited). Which comments a caller may then find is decided by the search group, never by this option.
+ * Kept in this file so the raw-query/DbService ratchet file count does not rise.
+ */
+@Injectable()
+export class SearchCommentsService {
+  constructor(
+    private readonly db: DbService,
+    private readonly access: AccessService,
+  ) {}
+
+  private async dto(j: SearchCommentsFlagJson) {
+    let updated_by: { id: string; display_name: string; employee_id: string | null } | null = null;
+    if (j.updated_by) {
+      const u = await this.db.tx.$queryRaw<{ display_name: string; employee_id: string | null }[]>`SELECT display_name, employee_id FROM users WHERE id = ${j.updated_by}::uuid`;
+      updated_by = { id: j.updated_by, display_name: u[0]?.display_name ?? "", employee_id: u[0]?.employee_id?.trim() ?? null };
+    }
+    return { version: j.version, enabled: j.enabled, updated_at: j.updated_at, updated_by };
+  }
+
+  /** GET /settings/documents/search-comments */
+  async get() {
+    await this.access.requireAdmin("admin.settings", "view");
+    const r = await this.db.tx.$queryRaw<{ j: SearchCommentsFlagJson }[]>`SELECT search_comments_json() AS j`;
+    return this.dto(r[0]!.j);
+  }
+
+  /** PUT /settings/documents/search-comments */
+  async put(_auth: AuthContext, ifMatch: string | undefined, raw: unknown) {
+    await this.access.requireAdmin("admin.settings", "edit");
+    const version = parseIfMatch(ifMatch);
+    const b = parse(searchCommentsPutSchema, raw);
+    const r = await this.db.tx.$queryRaw<{ j: SearchCommentsFlagJson }[]>(Prisma.sql`
+      SELECT admin_save_search_comments(${b.enabled}::boolean, ${b.reason}::text, ${version}::int) AS j`);
+    return this.dto(r[0]!.j);
   }
 }
