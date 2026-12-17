@@ -492,7 +492,7 @@ Template IDs follow the existing `TPL-*` codes (`rules.md` §10). New codes are 
 - **Form sections:** Request (E:G) · Status and team (H:I) · Installation and test (J:K) · Remark.
 - **Validation:**
   - A row for a site with AD = N/A is refused (DQ07).
-  - Fiber Status = No Fiber or Through MW Link with AD = Yes raises a scope-conflict alert (D52, DQ07).
+  - Fiber Status = No Fiber or Through MW Link with AD = Yes raises a scope-conflict alert (D52, DQ07). Built as the ready-made alert rule `hlc-fiber-conflict` (result_failed over `hlc.fiber_status`), see HANDOVER 2026-12-04.
   - TX Link Tested may not be earlier than the Installation Date (ASSUMPTION, chronology).
 
 ### 3.7 Permits & HSE (`permits_hse`) — sheet Permits & HSE, `tblPermits` (22 columns, D49)

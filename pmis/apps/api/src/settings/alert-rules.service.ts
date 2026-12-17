@@ -91,6 +91,11 @@ const TEMPLATES = [
   { id: 'pmo-benefits-due', kind: 'pmo_benefits_review_due', params: { value: 1, window_days: 7, op: 'gte', pending_minutes: 0, cooldown_hours: 24, channels: 'in_app' }, audience: { type: 'system_admin' }, link: '/reports/library',
     title_en: '{{value}} benefit review(s) due within {{days}} days', title_ar: '{{value}} مراجعة منافع مستحقة خلال {{days}} أيام',
     body_en: '{{value}} benefit review(s) are due within {{days}} days.', body_ar: '{{value}} مراجعة منافع مستحقة خلال {{days}} أيام.' },
+  // D52 (fiber register): Fiber Status = No Fiber or Through MW Link on a site whose scope says fiber = Yes is a scope conflict. The register refuses a row for a
+  // site with fiber = N/A (DQ07), so every saved row is on an AD = Yes site and the status alone decides. One notice per row, once.
+  { id: 'hlc-fiber-conflict', kind: 'result_failed', params: { register_key: 'hlc', field_code: 'fiber_status', fail_values: ['No Fiber', 'Through MW Link'] }, audience: { type: 'system_admin' }, link: '/registers/hlc',
+    title_en: 'Fiber scope conflict: {{record}}', title_ar: 'تعارض نطاق الفايبر: {{record}}',
+    body_en: '{{record}} is marked {{result}} but the site scope still asks for fiber (D52). Fix the status or change the site scope.', body_ar: '{{record}} حالته {{result}} بينما نطاق الموقع يطلب أليافًا (D52). صحّح الحالة أو غيّر نطاق الموقع.' },
 ] as const;
 
 @Injectable()
