@@ -118,3 +118,116 @@ describe('SharePoint / OneDrive wiring (migration 12317)', () => {
     expect(settingsUi).toContain('M365Activity');
   });
 });
+
+import { afterEach, vi } from 'vitest';
+import { M365FilesService } from '../src/integrations/m365-files.service';
+
+describe('SharePoint / OneDrive journey with a mock Graph provider (migration 12317)', () => {
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  function harness(enabled = true) {
+    const doors: string[] = [];
+    const ext = {
+      integrationSetting: vi.fn(async () => ({
+        enabled,
+        config: {
+          tenant_id: 'tenant-1', client_id: 'client-1', site_hostname: 'contoso.sharepoint.com',
+          site_path: '/sites/pmo', root_folder: 'PMIS', decision_folder: 'decisions',
+          oauth_redirect_uri: 'https://pmis.example/settings/integrations',
+        },
+        secret: '{"client_secret":"top-secret-value"}',
+      })),
+      integrationSettingForJob: vi.fn(async () => ({
+        enabled: true,
+        config: { tenant_id: 'tenant-1', client_id: 'client-1', site_hostname: 'contoso.sharepoint.com', site_path: '/sites/pmo' },
+        secret: '{"client_secret":"top-secret-value"}',
+      })),
+      integrationDoor: vi.fn(async (sql: { strings: string[] }) => {
+        const text = sql.strings.join('?');
+        doors.push(text);
+        if (text.includes('m365_decision_get')) return { meeting_id: 'm-1', body: 'Approved the rollout', created_at: '2026-12-17T00:00:00Z' };
+        if (text.includes('m365_decision_queue_json')) return { items: [{ id: 'q-1', decision_id: '11111111-1111-4111-8111-111111111111' }] };
+        if (text.includes('m365_file_link_save')) return { id: 'link-1' };
+        return { ok: true };
+      }),
+      integrationDoorJob: vi.fn(async (sql: { strings: string[] }) => {
+        const text = sql.strings.join('?');
+        doors.push(`job:${text}`);
+        if (text.includes('m365_decision_queue_json')) return { items: [{ id: 'q-1', decision_id: '11111111-1111-4111-8111-111111111111' }] };
+        if (text.includes('m365_decision_get')) return { meeting_id: 'm-1', body: 'Approved', created_at: null };
+        if (text.includes('m365_file_link_save')) return { id: 'link-1' };
+        return { ok: true };
+      }),
+      saveSetting: vi.fn(async () => ({ kind: 'sharepoint' })),
+    };
+    const calls: { url: string; method: string }[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init: { method?: string } = {}) => {
+      calls.push({ url: String(url), method: init.method ?? 'GET' });
+      const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+      const u = String(url);
+      if (u.includes('/oauth2/v2.0/token')) return json({ access_token: 'graph-token', expires_in: 3600, refresh_token: 'refresh-1' });
+      if (u.includes('/drive?$select')) return json({ id: 'drive-1', driveType: 'documentLibrary' });
+      if (u.includes('/content')) return json({ id: 'item-1', name: 'decision.txt', webUrl: 'https://contoso.sharepoint.com/item-1', parentReference: { driveId: 'drive-1' } });
+      if (u.includes('/createLink')) return json({ id: 'perm-1', link: { webUrl: 'https://contoso.sharepoint.com/share', type: 'view', scope: 'organization' } });
+      if (u.includes('/invite')) return json({ value: [{ id: 'perm-2' }] });
+      if (u.includes('/permissions')) return json({ value: [{ id: 'perm-1' }] });
+      if (u.includes('/items/item-1')) return json({ id: 'item-1', name: 'a.pdf', webUrl: 'https://x/a.pdf', file: { mimeType: 'application/pdf' }, '@microsoft.graph.downloadUrl': 'https://x/dl' });
+      return json({ value: [] });
+    }));
+    const svc = new M365FilesService(ext as never, {} as never, { jobsEnabled: false } as never);
+    return { svc, ext, doors, calls };
+  }
+
+  it('off kind refuses every operation before any provider call', async () => {
+    const { svc, calls } = harness(false);
+    await expect(svc.listItems('sharepoint', undefined, undefined)).rejects.toMatchObject({ code: 'action_forbidden' });
+    expect(calls).toEqual([]);
+  });
+
+  it('test connection, upload, download, share, invite and decision link journey; secret never returned', async () => {
+    const { svc } = harness();
+    const test = await svc.testConnection('sharepoint', { reason: 'activation check' });
+    expect(JSON.stringify(test)).not.toContain('top-secret-value');
+    const up = await svc.upload('sharepoint', {
+      name: 'a.pdf', content_base64: Buffer.from('hello').toString('base64'), reason: 'upload proof',
+    });
+    expect(up.item).toMatchObject({ id: 'item-1' });
+    const dl = await svc.download('sharepoint', 'item-1');
+    expect(dl.download_url).toBe('https://x/dl');
+    const share = await svc.shareLink('sharepoint', 'item-1', { reason: 'share proof' });
+    expect((share.link as { webUrl: string }).webUrl).toContain('/share');
+    const invite = await svc.invite('sharepoint', 'item-1', { recipients: ['a@b.com'], reason: 'invite proof' });
+    expect(invite.items).toHaveLength(1);
+    const decision = await svc.linkDecisionDocument(
+      'sharepoint', '11111111-1111-4111-8111-111111111111', { reason: 'decision document' });
+    expect(decision.link).toMatchObject({ id: 'link-1' });
+    expect(JSON.stringify([test, up, dl, share, decision])).not.toContain('top-secret-value');
+    expect(JSON.stringify([test, up, dl, share, decision])).not.toContain('graph-token');
+  });
+
+  it('scheduled pass processes the queue as the signed job with no manual step', async () => {
+    const { svc, doors } = harness();
+    await svc.scheduledQueuePass();
+    expect(doors.some((d) => d.startsWith('job:') && d.includes('m365_decision_queue_mark'))).toBe(true);
+  });
+
+  it('OAuth start returns an authorize URL and callback stores the refresh token encrypted via settings', async () => {
+    const { svc, ext } = harness();
+    const start = await svc.oauthStart('sharepoint', { reason: 'connect delegated' });
+    expect(String(start.authorize_url)).toContain('/oauth2/v2.0/authorize');
+    expect(String(start.authorize_url)).not.toContain('top-secret-value');
+    const done = await svc.oauthCallback('sharepoint', { code: 'code-1', state: 'state-value-123456', reason: 'finish connect' });
+    expect(done.connected).toBe(true);
+    expect(ext.saveSetting).toHaveBeenCalledWith('sharepoint', expect.objectContaining({
+      secret: expect.stringContaining('refresh-1'),
+    }));
+  });
+
+  it('provider refusal surfaces as a problem, not a silent success', async () => {
+    const { svc } = harness();
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(
+      JSON.stringify({ error: { code: 'invalidClient' } }), { status: 401 })));
+    await expect(svc.testConnection('sharepoint', { reason: 'bad credentials' }))
+      .rejects.toMatchObject({ code: 'service_unavailable' });
+  });
+});
