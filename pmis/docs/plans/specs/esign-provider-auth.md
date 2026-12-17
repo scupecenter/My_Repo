@@ -1,6 +1,6 @@
 # E-signature provider auth + test-send (FT-39 audit gap #3)
 
-Migration 9627, contract 0.15.9627. Off by default; a System Admin enables
+Migration 12311, contract 0.15.12311. Off by default; a System Admin enables
 e-sign in Settings > Security > Integrations. No credentials, tokens or URLs are
 hardcoded anywhere: every value is admin-entered, the secret is stored encrypted
 in `ext_integration_settings.secret_enc` and never returned (the read shows

@@ -92,7 +92,7 @@ export class ScimController {
   }
 }
 
-/** E-signature envelopes (FT-39), provider test-send (9627), envelope lifecycle (12310) and the signed provider callback. */
+/** E-signature envelopes (FT-39), provider test-send (12311), envelope lifecycle (12311) and the signed provider callback. */
 @Controller('integrations/esign')
 export class EsignController {
   constructor(private readonly svc: ExternalIntegrationsService) {}
@@ -204,6 +204,37 @@ export class SyncWebhookController {
     @Headers('x-delivery-id') delivery: string | undefined) {
     return this.svc.syncWebhook(kind, req.rawBody, signature, delivery,
       (req.body ?? {}) as Record<string, unknown>, req.ip ?? null);
+  }
+}
+
+/** Team chat (migration 9619): channel messages out, channel events in (public, HMAC-signed). */
+@Controller('integrations/teams')
+export class TeamsWebhookController {
+  constructor(private readonly svc: ExternalIntegrationsService) {}
+
+  @Public()
+  @Post('webhook')
+  @HttpCode(200)
+  webhook(@Req() req: RawRequest, @Headers('authorization') auth: string | undefined) {
+    return this.svc.teamsWebhook(auth, req.rawBody, (req.body ?? {}) as Record<string, unknown>, req.ip ?? null);
+  }
+}
+
+/** Team chat settings (System Admin): post a notification now, read the message log. */
+@Controller('settings/integrations/external/teams')
+export class TeamsSettingsController {
+  constructor(private readonly svc: ExternalIntegrationsService) {}
+
+  @Post('notify')
+  @HttpCode(200)
+  notify(@Body() body: unknown) {
+    return this.svc.teamsNotify(body);
+  }
+
+  @Get('messages')
+  @Header('Cache-Control', 'no-store')
+  messages() {
+    return this.svc.teamsMessages();
   }
 }
 

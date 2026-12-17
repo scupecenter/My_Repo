@@ -6,7 +6,7 @@ import request from 'supertest';
 import { adminApi, API, makeUser, startApp, superDb } from './helpers';
 
 /**
- * E-sign envelope lifecycle (migration 12310, items 8/10/5): sequential/parallel routing,
+ * E-sign envelope lifecycle (migration 12311, items 8/10/5): sequential/parallel routing,
  * quorum, deadline/reminders, signed idempotent webhook (forged/stale/duplicate/late rejected
  * or returned unchanged), landing once, per-scope provider adapter (disabling it blocks new
  * work, never invalidates old evidence), void/supersede, and the approval-level journey:
@@ -74,7 +74,7 @@ function callback(payload: Record<string, unknown>, opts: {
   return req.send(raw);
 }
 
-describe('e-sign envelope lifecycle (12310)', () => {
+describe('e-sign envelope lifecycle (12311)', () => {
   it('sequential journey: forged/stale/out-of-order rejected, duplicate returned, quorum completes, void needs a second approver, late rejected', async () => {
     const { api } = await adminApi(app, db);
     await enableEsign(api);
