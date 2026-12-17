@@ -1,13 +1,13 @@
 import { PlugZap } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useExternalIntegrations, useSaveExternalIntegration, useTeamsMessages, useTeamsNotify, type ExtIntegrationSetting } from '@/api/settings';
+import { useExternalIntegrations, useSaveExternalIntegration, useTeamsMessages, useTeamsNotify, useZoomCreateMeeting, useZoomMeetingAction, useZoomMeetings, useZoomOauthStart, useZoomProcessQueue, useZoomTest, type ExtIntegrationSetting } from '@/api/settings';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 
-type FieldDef = { key: string; label: string; type: 'text' | 'select' | 'multi'; options?: { value: string; label: string }[] };
+type FieldDef = { key: string; label: string; type: 'text' | 'select' | 'multi' | 'boolean'; options?: { value: string; label: string }[] };
 const NOTIFY_EVENTS = ['task_created', 'task_completed', 'task_overdue', 'record_submitted', 'record_approved', 'sla_breach', 'release_published'] as const;
 const ENTITY_TYPES = ['task', 'record', 'site', 'contractor', 'invoice', 'document'] as const;
 
@@ -17,6 +17,23 @@ const KIND_FIELDS: Record<string, FieldDef[]> = {
     { key: 'team_name', label: 'extint.team_name', type: 'text' },
     { key: 'notify_on', label: 'extint.notify_on', type: 'multi', options: NOTIFY_EVENTS.map((e) => ({ value: e, label: `extint.ev_${e}` })) },
     { key: 'message_format', label: 'extint.message_format', type: 'select', options: [{ value: 'card', label: 'extint.format_card' }, { value: 'text', label: 'extint.format_text' }] },
+  ],
+  zoom: [
+    { key: 'auth_mode', label: 'extint.zoom_auth_mode', type: 'select', options: [{ value: 'server_to_server', label: 'extint.zoom_s2s' }, { value: 'oauth', label: 'extint.zoom_oauth' }] },
+    { key: 'account_id', label: 'extint.zoom_account_id', type: 'text' },
+    { key: 'client_id', label: 'extint.zoom_client_id', type: 'text' },
+    { key: 'host_email', label: 'extint.zoom_host_email', type: 'text' },
+    { key: 'timezone', label: 'extint.zoom_timezone', type: 'text' },
+    { key: 'api_base_url', label: 'extint.zoom_api_base', type: 'text' },
+    { key: 'oauth_base_url', label: 'extint.zoom_oauth_base', type: 'text' },
+    { key: 'auto_create_on_meeting', label: 'extint.zoom_auto_create', type: 'boolean' },
+    { key: 'decision_notify', label: 'extint.zoom_decision_notify', type: 'boolean' },
+    { key: 'recording_enabled', label: 'extint.zoom_recording', type: 'boolean' },
+    { key: 'transcript_enabled', label: 'extint.zoom_transcript', type: 'boolean' },
+    { key: 'waiting_room', label: 'extint.zoom_waiting_room', type: 'boolean' },
+    { key: 'join_before_host', label: 'extint.zoom_join_before_host', type: 'boolean' },
+    { key: 'mute_upon_entry', label: 'extint.zoom_mute_upon_entry', type: 'boolean' },
+    { key: 'registration_required', label: 'extint.zoom_registration', type: 'boolean' },
   ],
   // __MORE_KIND_FIELDS__
 };
@@ -47,7 +64,7 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
         </label>
       </div>
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
-        {fields.map((f) => (
+        {fields.filter((f) => f.type !== 'boolean').map((f) => (
           <label key={f.key} className="block text-sm">
             <span className="mb-1 block font-medium">{t(f.label)}</span>
             {f.type === 'text' && (
@@ -72,6 +89,12 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
                 })}
               </div>
             )}
+          </label>
+        ))}
+        {fields.filter((f) => f.type === 'boolean').map((f) => (
+          <label key={f.key} className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={config[f.key] === true} onChange={(e) => setField(f.key, e.target.checked)} />
+            <span>{t(f.label)}</span>
           </label>
         ))}
         <label className="block text-sm">
@@ -167,8 +190,93 @@ function TeamsActivity({ ar }: { ar: boolean }) {
   );
 }
 
+
+function ZoomActivity({ ar }: { ar: boolean }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const list = useZoomMeetings();
+  const test = useZoomTest();
+  const oauth = useZoomOauthStart();
+  const create = useZoomCreateMeeting();
+  const action = useZoomMeetingAction();
+  const queue = useZoomProcessQueue();
+  const [topic, setTopic] = useState('');
+  const [startsAt, setStartsAt] = useState('');
+  const [duration, setDuration] = useState(60);
+  const [inviteEmail, setInviteEmail] = useState('');
+  const [reasonOpen, setReasonOpen] = useState<null | 'test' | 'oauth' | 'create' | 'queue'>(null);
+  if (!list.data) return <QueryFallback queries={[list]} testid="zoom-meetings-loading" />;
+  return (
+    <div className="rounded border border-border p-3" data-testid="extint-activity-zoom">
+      <h3 className="font-semibold">{t('extint.kind_zoom')}</h3>
+      <div className="mt-2 flex flex-wrap gap-2">
+        <button className="btn" onClick={() => setReasonOpen('test')} disabled={test.isPending}>{t('extint.zoom_test')}</button>
+        <button className="btn" onClick={() => setReasonOpen('oauth')} disabled={oauth.isPending}>{t('extint.zoom_connect_oauth')}</button>
+        <button className="btn" onClick={() => setReasonOpen('queue')} disabled={queue.isPending}>{t('extint.zoom_process_queue')}</button>
+      </div>
+      {test.data && <p className="mt-2 text-sm">{t('extint.zoom_test_ok')}: {test.data.email ?? test.data.account_id ?? ''}</p>}
+      <form className="mt-3 grid gap-2 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); setReasonOpen('create'); }}>
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium">{t('extint.zoom_topic')}</span>
+          <input className="input w-full" value={topic} onChange={(e) => setTopic(e.target.value)} required />
+        </label>
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium">{t('extint.zoom_starts_at')}</span>
+          <input className="input w-full" type="datetime-local" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} required />
+        </label>
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium">{t('extint.zoom_duration')}</span>
+          <input className="input w-full" type="number" min={1} max={1440} value={duration} onChange={(e) => setDuration(Number(e.target.value))} />
+        </label>
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium">{t('extint.zoom_invite_email')}</span>
+          <input className="input w-full" type="email" value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)} />
+        </label>
+        <div className="sm:col-span-2 flex justify-end">
+          <button className="btn btn-primary" type="submit" disabled={!topic || !startsAt || create.isPending}>{t('extint.zoom_create_meeting')}</button>
+        </div>
+      </form>
+      <FormDialog open={reasonOpen !== null} onClose={() => setReasonOpen(null)} title={t('extint.kind_zoom')} testid="extint-zoom-action" onSubmit={async (reason) => {
+        if (reasonOpen === 'test') await test.mutateAsync({ reason });
+        else if (reasonOpen === 'oauth') {
+          const r = await oauth.mutateAsync({ redirect_uri: `${window.location.origin}/api/integrations/zoom/oauth/callback`, reason });
+          window.open(r.authorize_url, '_blank', 'noopener');
+        } else if (reasonOpen === 'queue') await queue.mutateAsync({ reason });
+        else await create.mutateAsync({
+          topic, starts_at: new Date(startsAt).toISOString(), duration_minutes: duration,
+          invites: inviteEmail ? [{ email: inviteEmail, name: '', role: 'required' }] : [], reason,
+        });
+        toast(t('settings.audited'));
+        setReasonOpen(null);
+      }} />
+      <h4 className="mt-4 font-semibold">{t('extint.zoom_meetings')}</h4>
+      {list.data.items.length === 0 ? (
+        <p className="text-sm text-mute">{t('extint.zoom_empty_meetings')}</p>
+      ) : (
+        <ul className="mt-2 divide-y divide-border">
+          {list.data.items.map((m) => (
+            <li key={m.id} className="py-2 text-sm">
+              <span className="font-medium">{m.topic}</span>
+              <span className="text-mute"> · {m.status} · {fmtDateTime(m.created_at, ar ? 'ar' : 'en')}</span>
+              {m.join_url && <> · <a className="underline" href={m.join_url} target="_blank" rel="noreferrer">{t('extint.zoom_join')}</a></>}
+              <span className="ms-2 inline-flex gap-2">
+                <button className="btn btn-sm" onClick={() => void action.mutateAsync({ id: m.id, action: 'sync-artifacts', reason: 'Sync Zoom recordings and transcript.' })}>{t('extint.zoom_sync_artifacts')}</button>
+                <button className="btn btn-sm" onClick={() => void action.mutateAsync({ id: m.id, action: 'cancel', reason: 'Cancel the Zoom meeting.' })}>{t('extint.zoom_cancel')}</button>
+              </span>
+              {m.artifacts.filter((a) => a.has_transcript).map((a) => (
+                <pre key={a.id} className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap rounded bg-surface p-2 text-xs">{a.transcript_text}</pre>
+              ))}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 function KindActivity({ kind, ar }: { kind: string; ar: boolean }) {
   if (kind === 'teams') return <TeamsActivity ar={ar} />;
+  if (kind === 'zoom') return <ZoomActivity ar={ar} />;
   // __MORE_ACTIVITIES__
   return null;
 }
