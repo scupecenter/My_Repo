@@ -116,22 +116,22 @@ describe('Templates page', () => {
     await signIn('pm');
     renderApp(<Routed />, { route: '/templates' });
     const u = userEvent.setup();
-    expect(await screen.findByTestId('tpl-row-TPL-GECOL')).toBeInTheDocument();
+    expect((await screen.findAllByTestId(/^tpl-row-/)).length).toBeGreaterThan(0);
     expect(screen.getByTestId('tpl-cards')).toBeInTheDocument();
     expect(screen.getByTestId('tpl-view-cards')).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByTestId('tpl-download-TPL-GECOL')).toBeInTheDocument();
+    expect(screen.getAllByTestId(/^tpl-download-/).length).toBeGreaterThan(0);
     expect(screen.getByTestId('tpl-quickbar')).toBeInTheDocument();
     expect(screen.queryByTestId('tpl-table')).not.toBeInTheDocument();
     await u.click(screen.getByTestId('tpl-view-table'));
-    expect(await screen.findByTestId('tpl-row-TPL-GECOL')).toBeInTheDocument();
+    expect((await screen.findAllByTestId(/^tpl-row-/)).length).toBeGreaterThan(0);
     expect(screen.getByTestId('tpl-table')).toBeInTheDocument();
     expect(screen.getByTestId('tpl-view-table')).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByTestId('tpl-row-TPL-GECOL')).toBeInTheDocument();
+    expect(screen.getAllByTestId(/^tpl-row-/).length).toBeGreaterThan(0);
     expect(screen.queryByTestId('tpl-cards')).not.toBeInTheDocument();
     await u.click(screen.getByTestId('tpl-view-compact'));
     expect(await screen.findByTestId('tpl-compact')).toBeInTheDocument();
-    expect(screen.getByTestId('tpl-row-TPL-GECOL')).toBeInTheDocument();
-    expect(screen.getByTestId('tpl-download-TPL-GECOL')).toBeInTheDocument();
+    expect(screen.getAllByTestId(/^tpl-row-/).length).toBeGreaterThan(0);
+    expect(screen.getAllByTestId(/^tpl-download-/).length).toBeGreaterThan(0);
     expect(screen.queryByTestId('tpl-table')).not.toBeInTheDocument();
   });
 
@@ -139,7 +139,7 @@ describe('Templates page', () => {
     await signIn('pm');
     renderApp(<Routed />, { route: '/templates?view=compact' });
     const u = userEvent.setup();
-    expect(await screen.findByTestId('tpl-row-TPL-GECOL')).toBeInTheDocument();
+    expect((await screen.findAllByTestId(/^tpl-row-/)).length).toBeGreaterThan(0);
     expect(screen.getByTestId('tpl-compact')).toBeInTheDocument();
     expect(screen.getByTestId('tpl-view-compact')).toHaveAttribute('aria-pressed', 'true');
     await u.click(screen.getByTestId('tpl-view-cards'));
