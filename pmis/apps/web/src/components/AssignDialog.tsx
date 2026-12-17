@@ -18,7 +18,7 @@ export const TEAMS = ['cw', 'te', 'both', 'none'] as const;
 
 /** Item 30.2: the team choices are still the TeamKind values the server validates, but cw/te read their labels from the
  * StatusUpdateTeam catalogue (Settings > Registers > Lists, B7), so a renamed team shows its new name here too. */
-export function useAssignTeams(): { code: (typeof TEAMS)[number]; label: string }[] {
+function useAssignTeams(): { code: (typeof TEAMS)[number]; label: string }[] {
   const { t, i18n } = useTranslation();
   const q = useListCatalogue('StatusUpdateTeam');
   const labels = new Map((q.data?.values ?? []).filter((v) => v.is_active).map((v) => [v.code, (i18n.language === 'ar' && v.label_ar) || v.label_en || v.code]));
