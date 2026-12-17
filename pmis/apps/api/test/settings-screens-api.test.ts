@@ -1,5 +1,5 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import ExcelJS from 'exceljs';
+import * as Xlsx from './workbook';
 import { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { dbDate, q } from './calc-helpers';
@@ -307,7 +307,7 @@ describe('notification policy', () => {
     expect((await new Api(app).raw('get', '/settings/notification-policy')).status).toBe(401);
     const cat = await delegateReg.api.call('get', '/settings/notification-policy/catalogue');
     expect(cat.status).toBe(200);                                                               // reading: a delegate of any region
-    expect(cat.body.items).toHaveLength(49); // main 31 (incl. wbs_assignment 9921) + four catalogue types (12225) + pmo_rollout_plan (9799) + eight sales types (9966-9968) + two GIS types (12308) + three ai_visual types (12234)
+    expect(cat.body.items).toHaveLength(51); // main 31 (incl. wbs_assignment 9921) + four catalogue types (12225) + pmo_rollout_plan (9799) + eight sales types (9966-9968) + two client_setup types (10870) + two GIS types (12308) + three ai_visual types (12234)
     expect(cat.body.items.find((t: any) => t.code === 'wbs_assignment')).toMatchObject({ category: 'tasks', mandatory: false });
     const sec = cat.body.items.filter((t: any) => t.category === 'security');
     expect(sec.every((t: any) => t.mandatory && t.system_admins_only && t.default_channels.email && t.immediate)).toBe(true);
@@ -319,7 +319,7 @@ describe('notification policy', () => {
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({ enabled: true, timezone: 'Africa/Tripoli', digest_hour: 8, work_days_follow_calendar: true, work_days: [0, 1, 2, 3, 4],
       thresholds: { approval_remind_hours: 48, approval_escalate_days: 5, sla_warning_days_before_max: 2, rate_cap_per_hour: 50, retention_days: 180 } });
-    expect(res.body.matrix).toHaveLength(49); // main 31 + four catalogue types (12225) + pmo_rollout_plan (9799) + eight sales types (9966-9968) + two GIS types (12308) + three ai_visual types (12234)
+    expect(res.body.matrix).toHaveLength(51); // main 31 + four catalogue types (12225) + pmo_rollout_plan (9799) + eight sales types (9966-9968) + two client_setup types (10870) + two GIS types (12308) + three ai_visual types (12234)
     expect(res.body.columns.map((c: any) => c.id)).toContain(await sa());
     expect(row(res.body, 'audit_integrity_failure').cells).toEqual([{ kind: 'group', id: await sa(), on: true }]);   // System Admins only
     expect(etag(res)).toBe(`"${res.body.version}"`);
@@ -478,9 +478,9 @@ describe('holidays import from the approved template', () => {
     expect(res.status).toBe(200);
     return res.body as Buffer;
   };
-  const fill = async (tpl: Buffer, rows: string[][], tamper?: (wb: ExcelJS.Workbook) => void): Promise<Buffer> => {
-    const wb = new ExcelJS.Workbook();
-    await wb.xlsx.load(tpl as unknown as ExcelJS.Buffer);
+  const fill = async (tpl: Buffer, rows: string[][], tamper?: (wb: Xlsx.Workbook) => void): Promise<Buffer> => {
+    const wb = new Xlsx.Workbook();
+    await wb.xlsx.load(tpl as unknown as Xlsx.Buffer);
     const data = wb.getWorksheet('Data')!;
     rows.forEach((r, i) => r.forEach((v, j) => { data.getRow(i + 2).getCell(j + 1).value = v; }));
     tamper?.(wb);
@@ -525,15 +525,19 @@ describe('holidays import from the approved template', () => {
     const c = await upload(admin, csv, 'A CSV file', 'holidays.csv');
     expect(c.status).toBe(422);
     expect(c.body).toMatchObject({ code: 'template_rejected', reason: 'not_xlsx' });
+    // Item 4: the signed identity is verified before the template id or version in the hidden
+    // sheet is trusted, so editing either claim breaks the signature and is refused as such —
+    // never read as a genuine other template or a genuine older version.
     const other = await fill(tpl, [[D1, 'Revolution Day', '', 'national', 'no', '']], (wb) => { wb.getWorksheet('_tpl')!.eachRow((r) => { if (r.getCell(1).text === 'template_id') r.getCell(2).value = 'TPL-LISTVALUES'; }); });
-    expect((await upload(admin, other)).body).toMatchObject({ code: 'template_rejected', reason: 'wrong_template' });
+    expect((await upload(admin, other)).body).toMatchObject({ code: 'template_rejected', reason: 'identity_signature_invalid' });
     const old = await fill(tpl, [[D1, 'Revolution Day', '', 'national', 'no', '']], (wb) => { wb.getWorksheet('_tpl')!.eachRow((r) => { if (r.getCell(1).text === 'version') r.getCell(2).value = '99'; }); });
-    expect((await upload(admin, old)).body).toMatchObject({ code: 'template_rejected', reason: 'outdated_version' });
+    expect((await upload(admin, old)).body).toMatchObject({ code: 'template_rejected', reason: 'identity_signature_invalid' });
     const head = await fill(tpl, [[D1, 'Revolution Day', '', 'national', 'no', '']], (wb) => { wb.getWorksheet('Data')!.getRow(1).getCell(2).value = 'Holiday'; });
     expect((await upload(admin, head)).body).toMatchObject({ code: 'template_rejected', reason: 'checksum_mismatch' });
     const logged = await q<{ message: string }>(db, `SELECT message FROM system_log WHERE source = 'holidays-import' AND message LIKE 'holidays import rejected:%'`);
-    expect(logged.map((l) => l.message)).toEqual(expect.arrayContaining(['holidays import rejected: not_xlsx', 'holidays import rejected: wrong_template',
-      'holidays import rejected: outdated_version', 'holidays import rejected: checksum_mismatch']));
+    expect(logged.map((l) => l.message)).toEqual(expect.arrayContaining(['holidays import rejected: not_xlsx', 'holidays import rejected: identity_signature_invalid',
+      'holidays import rejected: checksum_mismatch']));
+    expect(logged.filter((l) => l.message === 'holidays import rejected: identity_signature_invalid')).toHaveLength(2);
     expect(await holidays([D1])).toHaveLength(0);
   });
 

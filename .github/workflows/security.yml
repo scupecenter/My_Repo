@@ -70,21 +70,42 @@ jobs:
       # backoff instead of failing the gate. The scan itself is unchanged.
       - name: Scan (fails on ERROR severity)
         run: |
-          image='semgrep/semgrep:1.95.0@sha256:30e6afa99ebd8e7b4115d4904898108eb4bf77025819e9263f09cf14e6f6e549'
-          for attempt in 1 2 3 4 5 6; do
-            if docker pull "$image"; then break; fi
-            if [ "$attempt" = 6 ]; then
-              echo "docker pull failed after 6 attempts: $image" >&2
-              exit 1
+          # Anonymous Docker Hub pulls from shared runners fail with
+          # "unauthorized: incorrect username or password" and then
+          # "toomanyrequests: too many failed login attempts" for this
+          # public digest-pinned image; five retries over several
+          # minutes did not clear the shared-runner refusal, so the
+          # scan never ran. As a job container the pull happens before
+          # any step and cannot retry, so pull explicitly: the
+          # identical digest from the public registry mirror first
+          # (mirror.gcr.io is a pull-through cache of Docker Hub, so
+          # the digest pin still selects exactly the same image
+          # manifest), falling back to Docker Hub itself, with bounded
+          # retries and backoff. The scan command below is unchanged.
+          image="semgrep/semgrep:1.95.0@sha256:30e6afa99ebd8e7b4115d4904898108eb4bf77025819e9263f09cf14e6f6e549"
+          mirror="mirror.gcr.io/semgrep/semgrep:1.95.0@sha256:30e6afa99ebd8e7b4115d4904898108eb4bf77025819e9263f09cf14e6f6e549"
+          pulled=""
+          for attempt in 1 2 3; do
+            for candidate in "$mirror" "$image"; do
+              if docker pull "$candidate"; then
+                pulled="$candidate"
+                break 2
+              fi
+              echo "docker pull $candidate failed (round $attempt)"
+            done
+            if [ "$attempt" -lt 3 ]; then
+              sleep $((attempt * 30))
             fi
-            sleep $((attempt * 60))
           done
-          docker run --rm -v "$GITHUB_WORKSPACE:/src" -w /src \
-            --entrypoint semgrep "$image" \
-            scan --config p/default --disable-version-check --metrics off \
-              --severity ERROR --error \
-              --exclude node_modules --exclude dist \
-              pmis/apps
+          test -n "$pulled"
+          image="$pulled"
+          docker run --rm --entrypoint semgrep \
+            -e HOME=/tmp \
+            -v "$GITHUB_WORKSPACE:/src" -w /src \
+            "$image" scan --config p/default --disable-version-check --metrics off \
+            --severity ERROR --error \
+            --exclude node_modules --exclude dist \
+            pmis/apps
 
   dependencies:
     name: Dependencies (grype)

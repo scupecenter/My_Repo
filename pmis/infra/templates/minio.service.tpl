@@ -1,10 +1,10 @@
 [Unit]
-Description=Sham PMIS MinIO object storage
+Description=@@SYSTEM_DESCRIPTION@@ MinIO object storage
 After=network.target
 
 [Service]
-User=sham-minio
-Group=sham-minio
+User=@@SYSTEM_MINIO_USER@@
+Group=@@SYSTEM_MINIO_USER@@
 EnvironmentFile=@@CONF_DIR@@/minio.env
 ExecStart=@@MINIO_BIN@@ server $MINIO_OPTS $MINIO_VOLUMES
 Restart=on-failure

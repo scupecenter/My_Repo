@@ -1,5 +1,5 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import ExcelJS from 'exceljs';
+import * as Xlsx from './workbook';
 import { createHash } from 'node:crypto';
 import { Client as PgClient } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -28,12 +28,12 @@ afterAll(async () => {
 });
 
 const sha = (s: string): string => createHash('sha256').update(s).digest('hex');
-const kvOf = (wb: ExcelJS.Workbook): Map<string, ExcelJS.CellValue> => {
-  const m = new Map<string, ExcelJS.CellValue>();
+const kvOf = (wb: Xlsx.Workbook): Map<string, Xlsx.CellValue> => {
+  const m = new Map<string, Xlsx.CellValue>();
   wb.getWorksheet('_tpl')!.eachRow((r) => m.set(String(r.getCell(1).value), r.getCell(2).value));
   return m;
 };
-const headersOf = (ws: ExcelJS.Worksheet): string[] => {
+const headersOf = (ws: Xlsx.Worksheet): string[] => {
   const out: string[] = [];
   for (let c = 1; c <= ws.getRow(1).cellCount; c++) out.push(String(ws.getRow(1).getCell(c).value));
   return out;
@@ -144,7 +144,7 @@ describe('download', () => {
     expect(kvOf(wb).get('prefilled')).toBe('yes');
     const ws = wb.getWorksheet('Master')!;
     const h = headersOf(ws);
-    const cell = (header: string): ExcelJS.CellValue => ws.getRow(2).getCell(h.indexOf(header) + 1).value;
+    const cell = (header: string): Xlsx.CellValue => ws.getRow(2).getCell(h.indexOf(header) + 1).value;
     expect(cell('Site ID')).toBe(m.siteCode);
     expect(String(cell('#'))).toBe('1');
     expect(cell('Identification / Site Name')).toBe(`Site ${m.siteCode}`);
@@ -163,7 +163,7 @@ describe('upload: split into one batch per part', () => {
   // a download and its upload must see the same TPL-MASTER version: the suites that issue new versions hold the same lock
   beforeEach(async () => { await db.query('SELECT pg_advisory_lock(770101)'); });
   afterEach(async () => { await db.query('SELECT pg_advisory_unlock(770101)'); });
-  it('stages the Master sheet as one batch per stream and each register sheet as its own, grouped; each follows its own flow; warnings for what Sham PMIS does not own', async () => {
+  it('stages the Master sheet as one batch per stream and each register sheet as its own, grouped; each follows its own flow; warnings for what Sham EPM does not own', async () => {
     const m = await masterTeam();
     const dl = await downloadTemplate(m.as.entry.api, 'TPL-MASTER');
     const withMaster = await fillTemplate(dl.buffer, [{
@@ -173,9 +173,9 @@ describe('upload: split into one batch per part', () => {
     const withAsBuilt = await fillTemplate(withMaster, [{ 'Site ID': m.siteCode, 'As-Built Date': day('2026-04-01') }], { sheet: 'As-Built' });
     const file = await fillTemplate(withAsBuilt, [], { sheet: 'Master', edit: (wb) => {
       const ws = wb.getWorksheet('Master')!;
-      ws.getRow(1).getCell(200).value = 'My own notes';            // a column Sham PMIS does not own
+      ws.getRow(1).getCell(200).value = 'My own notes';            // a column Sham EPM does not own
       ws.getRow(2).getCell(200).value = 'see me';
-      wb.addWorksheet('Scratch').addRow(['a sheet Sham PMIS does not know']);
+      // no added sheet: the signed template identity (item 4) covers the exact issued sheet set
     } });
     const res = await uploadFile(m.as.entry.api, file);
     expect(res.status).toBe(202);
@@ -188,10 +188,9 @@ describe('upload: split into one batch per part', () => {
     expect(part('as_built')).toMatchObject({ template_id: 'TPL-AS-BUILT', source: 'master_template', part_sheet: 'As-Built', register_key: 'as_built' });
     expect(body.id).toBe(body.parts[0].id);
     const codes = body.warnings.map((w: { code: string }) => w.code).sort();
-    expect(codes).toEqual(['column_not_owned', 'extra_column', 'unknown_sheet']);
+    expect(codes).toEqual(['column_not_owned', 'extra_column']);
     expect(body.warnings.find((w: { code: string }) => w.code === 'column_not_owned')).toMatchObject({ sheet: 'Master', column: M.calc, count: 1 });
     expect(body.warnings.find((w: { code: string }) => w.code === 'extra_column')).toMatchObject({ column: 'My own notes' });
-    expect(body.warnings.find((w: { code: string }) => w.code === 'unknown_sheet')).toMatchObject({ sheet: 'Scratch' });
 
     // the comparison report: every row keeps its source (sheet and file row) and its differences
     const cwRows = await rowsOf(m.as.entry.api, part('CW').id);
@@ -261,13 +260,13 @@ describe('upload: split into one batch per part', () => {
     // a claimed checksum that is not the issued one
     const forged = await fillTemplate(f1, [], { sheet: 'Master', edit: (wb) => { wb.getWorksheet('_tpl')!.eachRow((r) => { if (String(r.getCell(1).value) === 'header_checksum') r.getCell(2).value = 'f'.repeat(64); }); } });
     expect((await uploadFile(m.as.entry.api, forged)).body).toMatchObject({ reason: 'checksum_mismatch' });
-    // only calculated columns filled: there is nothing Sham PMIS can enter
+    // only calculated columns filled: there is nothing Sham EPM can enter
     const calcOnly = await fillTemplate(dl.buffer, [{ [M.site]: m.siteCode, [M.calc]: day('2026-05-05') }], { sheet: 'Master' });
     const none = await uploadFile(m.as.entry.api, calcOnly);
     expect(none.status).toBe(422);
     expect(none.body).toMatchObject({ code: 'validation_failed' });
     // a formula in a typed cell is a cell error of its row
-    const formula = await fillTemplate(dl.buffer, [{ [M.site]: m.siteCode, [M.b4Act]: { formula: '1+1', result: 2 } as unknown as ExcelJS.CellValue }], { sheet: 'Master' });
+    const formula = await fillTemplate(dl.buffer, [{ [M.site]: m.siteCode, [M.b4Act]: { formula: '1+1', result: 2 } as unknown as Xlsx.CellValue }], { sheet: 'Master' });
     const fr = await uploadFile(m.as.entry.api, formula);
     expect(fr.status).toBe(202);
     const rows = await rowsOf(m.as.entry.api, fr.body.parts[0].id);

@@ -1,4 +1,4 @@
-import ExcelJS from 'exceljs';
+import * as Xlsx from './workbook';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -260,7 +260,7 @@ describe('Q169: the monthly activity workbook', () => {
     expect(res.status).toBe(200);
     expect(res.headers['content-type']).toMatch(/spreadsheetml/);
     expect(res.headers['content-disposition']).toContain(`PMIS_ActivityReport_${month}.xlsx`);
-    const wb = new ExcelJS.Workbook();
+    const wb = new Xlsx.Workbook();
     await wb.xlsx.load(res.body as never);
     expect(wb.worksheets.map((w) => w.name)).toEqual(['Summary', 'User Activity', 'Module Activity', 'Exports', 'Exceptions', 'About']);
     const ua = wb.getWorksheet('User Activity')!;
@@ -274,7 +274,7 @@ describe('Q169: the monthly activity workbook', () => {
     exc.eachRow((row) => row.eachCell((cell) => {
       if (cell.value === '=HYPERLINK("http://evil.test")') {
         found = true;
-        expect(cell.type).toBe(ExcelJS.ValueType.String);
+        expect(cell.type).toBe(Xlsx.ValueType.String);
         expect(cell.formula).toBeUndefined();
       }
     }));
@@ -297,7 +297,7 @@ describe('Q169: the monthly activity workbook', () => {
       r.on('end', () => cb(null, Buffer.concat(chunks)));
     });
     expect(res.status).toBe(200);
-    const wb = new ExcelJS.Workbook();
+    const wb = new Xlsx.Workbook();
     await wb.xlsx.load(res.body as never);
     const summary = wb.getWorksheet('Summary')!.getSheetValues().map((r) => (Array.isArray(r) ? r.slice(1).join(' | ') : '')).join('\n');
     // the grant covers every module of an all-modules assignment in all regions, but rows without a module stay with the full readers
