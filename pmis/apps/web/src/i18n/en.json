@@ -20160,5 +20160,12 @@
     "sod_registers_note": "Register keys, workflow_tasks and site_creation. Empty means every scope.",
     "sod_apply_admins": "Apply to System Admins too",
     "sod_break_glass": "Allow break-glass self-approval (reason + re-authentication, noted in history)"
+  },
+  "sitesWide": {
+    "coords_edit": "Edit the coordinates (a proposal for L2)",
+    "coords_invalid": "Enter both the latitude and the longitude as numbers.",
+    "coords_lat": "Latitude",
+    "coords_lon": "Longitude",
+    "coords_outside": "These coordinates fall outside the country bounds (the same rule as the site map)."
   }
 }
