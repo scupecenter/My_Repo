@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { QueryError } from "@/components/States";
 import { EChart, type Palette } from "@/components/EChart";
 import { useActivityCalendar } from "@/api/dashboard";
 import { Card, num } from "./dashboardBits";
@@ -28,7 +29,9 @@ export function ActivityCalendarCard() {
   });
   return (
     <Card title={t("dash.activity.title")} testid="dash-activity" aside={<span className="text-xs text-mute" title={t("dash.activity.hint")}>ⓘ</span>}>
-      {!data || shown.length === 0 ? (
+      {q.isError ? (
+        <QueryError error={q.error} onRetry={() => void q.refetch()} />
+      ) : !data || shown.length === 0 ? (
         <p className="text-sm text-mute" data-testid="dash-activity-empty">{t("dash.activity.empty")}</p>
       ) : (
         <>
