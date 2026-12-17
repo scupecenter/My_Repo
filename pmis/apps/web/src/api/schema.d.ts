@@ -42205,9 +42205,15 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Matrix coverage gate settings and current coverage (admin) */
+        /**
+         * Matrix coverage gate settings and current coverage (admin)
+         * @description Returns the matrix.coverage_gate setting (enabled, min_percent, block_publish, passing), the current coverage summary (cells, ok, empty, no_active_holder, coverage_percent) and whether the caller may change the gate. Matrix admin only; changes nothing.
+         */
         get: operations["getMatrixCoverageGate"];
-        /** Set the matrix coverage gate (settings admin, reason, step-up, audited) */
+        /**
+         * Set the matrix coverage gate (settings admin, reason, step-up, audited)
+         * @description Saves the matrix.coverage_gate setting (enabled, min_percent, block_publish) with a mandatory reason. Settings admin only, step-up required, audited; while enabled with block_publish, publishing a workflow version is refused with 409 when coverage is below min_percent or any cell is empty.
+         */
         put: operations["putMatrixCoverageGate"];
         post?: never;
         delete?: never;
