@@ -1,10 +1,10 @@
-import { Body, Controller, Delete, Get, Injectable, Param, Post } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
 import { StepUpService } from '../auth/step-up.service';
 import { parse } from '../common/zod';
-import { DbService } from '../db/db.service';
+import { DbDoorService } from '../platform/db-door';
 import { Prisma } from '../generated/prisma/client';
 
 const code = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/);
@@ -22,7 +22,7 @@ const removeBody = z.object({ reason: z.string().min(1).max(500) });
 @Injectable()
 export class ProjectLinksService {
   constructor(
-    private readonly db: DbService,
+    private readonly door: DbDoorService,
     private readonly access: AccessService,
     private readonly stepUp: StepUpService,
   ) {}
@@ -30,17 +30,14 @@ export class ProjectLinksService {
   /** GET /projects/{code}/register-links: the links of one project (only registers the caller may view). */
   async forProject(auth: AuthContext, projectCode: string) {
     await this.access.requireAnyModuleView(auth, ['registers']);
-    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(
-      Prisma.sql`SELECT project_register_links_json(${parse(code, projectCode)}) AS j`,
-    );
-    return r[0]!.j;
+    return this.door.doorJ(Prisma.sql`SELECT project_register_links_json(${parse(code, projectCode)}) AS j`);
   }
 
   /** POST /projects/{code}/register-links: link one current record to the project. */
   async add(auth: AuthContext, projectCode: string, raw: unknown) {
     await this.stepUp.require(auth);
     const body = parse(addBody, raw);
-    await this.db.tx.$executeRaw(
+    await this.door.execute(
       Prisma.sql`SELECT project_register_link_add(${parse(code, projectCode)}, ${body.register_key}, ${body.record_id}::uuid, ${body.note ?? null}, ${body.reason})`,
     );
     return this.forProject(auth, projectCode);
@@ -50,18 +47,12 @@ export class ProjectLinksService {
   async remove(auth: AuthContext, projectCode: string, id: string, raw: unknown) {
     await this.stepUp.require(auth);
     const body = parse(removeBody, raw);
-    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(
-      Prisma.sql`SELECT project_register_link_remove(${parse(z.string().uuid(), id)}::uuid, ${body.reason}) AS j`,
-    );
-    return r[0]!.j;
+    return this.door.doorJ(Prisma.sql`SELECT project_register_link_remove(${parse(z.string().uuid(), id)}::uuid, ${body.reason}) AS j`);
   }
 
   /** GET /registers/{key}/records/{id}/projects: the projects one record is linked to (the record page shows it). */
   async forRecord(auth: AuthContext, registerKey: string, recordId: string) {
     await this.access.requireAnyModuleView(auth, ['registers']);
-    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(
-      Prisma.sql`SELECT record_projects_json(${parse(z.string().regex(/^[a-z][a-z0-9_]{0,63}$/), registerKey)}, ${parse(z.string().uuid(), recordId)}::uuid) AS j`,
-    );
-    return r[0]!.j;
+    return this.door.doorJ(Prisma.sql`SELECT record_projects_json(${parse(z.string().regex(/^[a-z][a-z0-9_]{0,63}$/), registerKey)}, ${parse(z.string().uuid(), recordId)}::uuid) AS j`);
   }
 }

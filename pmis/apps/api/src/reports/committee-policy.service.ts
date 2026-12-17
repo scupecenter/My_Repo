@@ -5,7 +5,7 @@ import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
 import { StepUpService } from '../auth/step-up.service';
 import { parse } from '../common/zod';
-import { DbService } from '../db/db.service';
+import { DbDoorService } from '../platform/db-door';
 
 const setLinkBody = z.object({ review_status: z.enum(['current', 'needs_review', 'superseded']), note: z.string().min(1).max(500), version: z.number().int(), reason: z.string().min(1).max(500) });
 
@@ -20,7 +20,7 @@ const setLinkBody = z.object({ review_status: z.enum(['current', 'needs_review',
 @Injectable()
 export class CommitteePolicyService {
   constructor(
-    private readonly db: DbService,
+    private readonly door: DbDoorService,
     private readonly access: AccessService,
     private readonly stepUp: StepUpService,
   ) {}
@@ -28,17 +28,15 @@ export class CommitteePolicyService {
   /** GET /reports/committee-policy: the mapping, the summary and the report settings. */
   async report(auth: AuthContext) {
     await this.access.requireAnyModuleView(auth, ['reports']);
-    const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(
-      Prisma.sql`SELECT committee_policy_links_json() AS j`,
-    );
+    const j = await this.door.doorJ<Record<string, unknown>>(Prisma.sql`SELECT committee_policy_links_json() AS j`);
     // Referral only (item 11): this report stays the policy mapping; the
     // steering committee entity, its quorum/vote and its sole decision file
     // live at /pmo/steering-committee (migration 12340, #4050). No second
     // committee, quorum or vote is created here. The admin setting
     // show_steering_link (default on) gates the referral route.
-    const showLink = r[0]!.j.show_steering_link !== false;
+    const showLink = j.show_steering_link !== false;
     return {
-      ...r[0]!.j,
+      ...j,
       steering_committee: {
         route: showLink ? '/pmo/steering-committee' : null,
         decision_place: 'steering_committee_screen',
@@ -52,7 +50,7 @@ export class CommitteePolicyService {
     await this.access.requireAdmin('settings', 'edit');
     await this.stepUp.require(auth);
     const body = parse(setLinkBody, raw);
-    await this.db.tx.$executeRaw(
+    await this.door.execute(
       Prisma.sql`SELECT committee_policy_link_set(${key}, ${body.review_status}, ${body.note}, ${body.version}, ${body.reason})`,
     );
     return this.report(auth);
