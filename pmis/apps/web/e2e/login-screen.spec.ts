@@ -1,11 +1,11 @@
 import { expect, test } from '@playwright/test';
-import { login, stepUp } from './helpers';
+import { login, saveSettingsBar, stepUp } from './helpers';
 
 // N-104 to N-107: the sign-in screen layout, panel, frozen notice and the settings preview. EN, AR and a 390px phone.
 for (const c of [{ locale: 'en', w: 1280 }, { locale: 'ar', w: 1280 }, { locale: 'en', w: 390 }] as const) {
   test(`login screen follows its settings, with a preview (${c.locale}, ${c.w}px)`, async ({ page }) => {
     await page.setViewportSize({ width: c.w, height: 800 });
-    await page.addInitScript((l) => { if (!localStorage.getItem('pmis.locale')) localStorage.setItem('pmis.locale', l); }, c.locale);
+    await page.addInitScript((l) => { if (!localStorage.getItem('sham.locale')) localStorage.setItem('sham.locale', l); }, c.locale);
     await login(page, 'pm');
     await page.goto('/admin/settings/screens/login');
     await page.getByTestId('lp-panel-title-en').fill('Site delivery');
@@ -16,9 +16,7 @@ for (const c of [{ locale: 'en', w: 1280 }, { locale: 'ar', w: 1280 }, { locale:
     await page.getByTestId('lp-prev-theme-dark').click();
     await expect(page.getByTestId('lp-prev-frame')).toHaveAttribute('data-theme', 'dark');
     await page.getByTestId('lp-preview-submit').click();
-    await page.getByTestId('lp-save').click();
-    await page.getByTestId('lp-dialog-reason').fill('Login screen');
-    await page.getByTestId('lp-dialog-submit').click();
+    await saveSettingsBar(page, 'Login screen');
     await stepUp(page);
     await expect(page.getByTestId('toast').first()).toBeVisible();
     await page.evaluate(() => { history.pushState({}, '', '/login'); dispatchEvent(new PopStateEvent('popstate')); });
