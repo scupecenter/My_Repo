@@ -12,6 +12,7 @@ import { DbService } from '../db/db.service';
 import { applyContext, jobContext } from '../logs/context';
 import { checkWebhookUrl } from './outbound.service';
 import { StorageService } from '../documents/storage.service';
+import { verifyPadesSignature } from '../engines/document-esign';
 
 type Json = Record<string, unknown>;
 export const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release'] as const;
@@ -94,6 +95,13 @@ const envelopeBody = z.object({
   approval_level: z.string().trim().min(1).max(80).optional(),
   document_sha256: z.string().trim().regex(/^[0-9a-f]{64}$/i).optional(),
   source_file_id: z.string().uuid().optional(),
+  // Steering-committee binding (#4050): one frozen decision version + fingerprints.
+  // The database enforces all-or-none, document_sha256 = decision fingerprint, a
+  // slot:/record:steering_decisions: reference and one live envelope per decision.
+  steering_decision_id: z.string().uuid().optional(),
+  steering_submission_id: z.string().uuid().optional(),
+  steering_decision_sha256: z.string().trim().regex(/^[0-9a-f]{64}$/i).optional(),
+  steering_evidence_pack_sha256: z.string().trim().regex(/^[0-9a-f]{64}$/i).optional(),
   reason,
 }).strict();
 const voidBody = z.object({
@@ -425,7 +433,7 @@ export class ExternalIntegrationsService {
     const env = await this.door(Prisma.sql`SELECT esign_create(${JSON.stringify(payload)}::jsonb, ${b.reason}::text) AS r`);
     // Full automation: policy auto_send raises and sends in one step; no manual send click.
     const snapshot = (env.policy_snapshot as Json) ?? {};
-    if (snapshot.auto_send === true && typeof env.id === 'string') {
+    if (snapshot.auto_send === true && typeof env.id === 'string' && env.status === 'draft') {
       return this.sendEnvelope(env.id);
     }
     return env;
@@ -605,6 +613,11 @@ export class ExternalIntegrationsService {
   async sendEnvelope(id: string): Promise<Json> {
     parse(z.string().uuid(), id);
     const env = await this.getEnvelope(id);
+    if (env.status !== 'draft' || (typeof env.external_id === 'string' && env.external_id)) {
+      throw new ProblemException(409, 'conflict', {
+        detail: 'This envelope was already sent to the provider; a second send is refused.',
+      });
+    }
     const s = await this.setting('esign');
     const adapter = await this.esignAdapterConfig(id);
     if (!s.enabled || adapter.adapterEnabled === false || !adapter.secret
@@ -624,6 +637,7 @@ export class ExternalIntegrationsService {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', Authorization: auth.header, 'Idempotency-Key': id },
             body: JSON.stringify({
+              envelope_id: id, idempotency_key: id,
               provider: env.provider ?? (adapter.config.provider as string) ?? 'generic',
               account_id: (adapter.config.esign_account_id as string) ?? null,
               subject: env.subject, document_ref: env.document_ref, signers: env.signers,
@@ -631,6 +645,10 @@ export class ExternalIntegrationsService {
               requirement: env.requirement, assurance_level: env.assurance_level,
               approval_level: env.approval_level, document_sha256: env.document_sha256,
               record_register: env.record_register, record_id: env.record_id,
+              steering_decision_id: env.steering_decision_id ?? null,
+              steering_submission_id: env.steering_submission_id ?? null,
+              steering_decision_sha256: env.steering_decision_sha256 ?? null,
+              steering_evidence_pack_sha256: env.steering_evidence_pack_sha256 ?? null,
             }),
             signal: AbortSignal.timeout(10_000),
             redirect: 'error',
@@ -807,12 +825,17 @@ export class ExternalIntegrationsService {
       return { landing_status: 'pending', landing_error: got.error };
     }
     const sha256 = createHash('sha256').update(got.bytes).digest('hex');
-    const key = `esign/${envelopeId}/${randomUUID()}.pdf`;
+    // Assurance 3 may be claimed only after cryptographic PAdES verification of the
+    // downloaded bytes; the result is frozen on the envelope by esign_land.
+    const pades = verifyPadesSignature(got.bytes);
+    // Deterministic key: a retried landing overwrites the same object, never orphans.
+    const key = `esign/${envelopeId}/signed.pdf`;
     await this.storage.store.put(key, got.bytes);
     return this.doorJob(Prisma.sql`SELECT esign_land(${envelopeId}::uuid,
       ${JSON.stringify({
         storage_key: key, original_name: 'signed.pdf', mime_type: got.contentType ?? 'application/pdf',
         size_bytes: got.bytes.length, sha256, ext: 'pdf',
+        pdf_crypto_verified: pades.verified, pdf_crypto_detail: pades.detail,
       })}::jsonb) AS r`, 'esign_callback');
   }
 
@@ -895,9 +918,11 @@ export class ExternalIntegrationsService {
     const env = await this.doorJob(
       Prisma.sql`SELECT esign_get(${id}::uuid) AS r`, 'esign_sweep').catch(() => null);
     const adapter = await this.esignAdapterConfig(id, 'esign_sweep');
-    if (!env || adapter.adapterEnabled === false || !adapter.secret
+    if (!env || env.status !== 'draft'
+        || (typeof env.external_id === 'string' && env.external_id)
+        || adapter.adapterEnabled === false || !adapter.secret
         || typeof adapter.config.base_url !== 'string') {
-      return { status: 'draft' };
+      return { status: typeof env?.status === 'string' ? env.status : 'draft' };
     }
     const url = `${adapter.config.base_url.replace(/\/$/, '')}${(adapter.config.push_path as string) ?? '/envelopes'}`;
     const bad = await checkWebhookUrl(url);
@@ -912,10 +937,15 @@ export class ExternalIntegrationsService {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', Authorization: auth.header, 'Idempotency-Key': id },
             body: JSON.stringify({
+              envelope_id: id, idempotency_key: id,
               provider: env.provider, account_id: (adapter.config.esign_account_id as string) ?? null,
               subject: env.subject, document_ref: env.document_ref, signers: env.signers,
               routing_mode: env.routing_mode, quorum: env.quorum,
               approval_level: env.approval_level, document_sha256: env.document_sha256,
+              steering_decision_id: env.steering_decision_id ?? null,
+              steering_submission_id: env.steering_submission_id ?? null,
+              steering_decision_sha256: env.steering_decision_sha256 ?? null,
+              steering_evidence_pack_sha256: env.steering_evidence_pack_sha256 ?? null,
             }),
             signal: AbortSignal.timeout(10_000),
             redirect: 'error',

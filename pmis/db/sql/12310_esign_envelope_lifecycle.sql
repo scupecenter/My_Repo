@@ -32,6 +32,15 @@
 --     version and moves the slot to uploaded (approval itself stays with the approval engine);
 --     void/supersede block later reliance (esign_verify reports valid=false with the reason);
 --     esign_sweep() expires overdue envelopes and fires due reminders.
+--   * Steering-committee binding (#4050 consumer): an envelope may be bound to one frozen
+--     steering decision version (steering_decision_id + submission + decision/evidence-pack
+--     fingerprints, document_sha256 = decision_sha256). Completion writes trust_event for the
+--     steering register to consume; approval itself stays with that register, never with the
+--     envelope. digitally_signed is reported only on a valid verification over the same
+--     fingerprint (completed + quorum + landed/not_applicable + assurance >= 2; assurance 3
+--     additionally needs cryptographic PAdES verification of the landed PDF). One live
+--     envelope per steering decision: a repeat create returns it, a different fingerprint
+--     for the same decision is refused as a tampered/new version needing supersede.
 --   * Approval-level journey (PRINCE2/PMBOK best practice, continuous levels with flowing
 --     inputs/outputs/channels): raise (create+send) -> appears to the active signer level ->
 --     action (sign/decline) -> return (decline/void/expiry/supersede returns the envelope to
@@ -172,7 +181,31 @@ ALTER TABLE public.esign_envelopes
   ADD COLUMN IF NOT EXISTS returned_at timestamptz,
   ADD COLUMN IF NOT EXISTS return_reason text,
   ADD COLUMN IF NOT EXISTS escalated_at timestamptz,
-  ADD COLUMN IF NOT EXISTS resend_count integer NOT NULL DEFAULT 0 CHECK (resend_count >= 0);
+  ADD COLUMN IF NOT EXISTS resend_count integer NOT NULL DEFAULT 0 CHECK (resend_count >= 0),
+  ADD COLUMN IF NOT EXISTS steering_decision_id uuid,
+  ADD COLUMN IF NOT EXISTS steering_submission_id uuid,
+  ADD COLUMN IF NOT EXISTS steering_decision_sha256 text
+    CHECK (steering_decision_sha256 IS NULL OR steering_decision_sha256 ~ '^[0-9a-f]{64}$'),
+  ADD COLUMN IF NOT EXISTS steering_evidence_pack_sha256 text
+    CHECK (steering_evidence_pack_sha256 IS NULL
+           OR steering_evidence_pack_sha256 ~ '^[0-9a-f]{64}$'),
+  ADD COLUMN IF NOT EXISTS trust_event jsonb NOT NULL DEFAULT '{}'::jsonb,
+  ADD COLUMN IF NOT EXISTS pdf_crypto_verified boolean NOT NULL DEFAULT false,
+  ADD COLUMN IF NOT EXISTS pdf_crypto_detail text
+    CHECK (pdf_crypto_detail IS NULL OR char_length(pdf_crypto_detail) <= 500);
+-- Steering binding is all-or-none and the signed fingerprint is the decision version's.
+ALTER TABLE public.esign_envelopes DROP CONSTRAINT IF EXISTS esign_steering_binding_check;
+ALTER TABLE public.esign_envelopes ADD CONSTRAINT esign_steering_binding_check CHECK (
+  (steering_decision_id IS NULL AND steering_submission_id IS NULL
+   AND steering_decision_sha256 IS NULL AND steering_evidence_pack_sha256 IS NULL)
+  OR (steering_decision_id IS NOT NULL AND steering_submission_id IS NOT NULL
+      AND steering_decision_sha256 IS NOT NULL
+      AND steering_evidence_pack_sha256 IS NOT NULL
+      AND document_sha256 = steering_decision_sha256));
+CREATE UNIQUE INDEX IF NOT EXISTS esign_steering_live_uidx
+  ON public.esign_envelopes (steering_decision_id)
+  WHERE steering_decision_id IS NOT NULL
+    AND status NOT IN ('voided', 'superseded', 'declined', 'expired');
 -- Widen the status vocabulary: partially_signed (quorum pending) and superseded (replaced).
 ALTER TABLE public.esign_envelopes DROP CONSTRAINT IF EXISTS esign_envelopes_status_check;
 ALTER TABLE public.esign_envelopes ADD CONSTRAINT esign_envelopes_status_check
@@ -342,6 +375,24 @@ BEGIN
     'approval_level', p.approval_level, 'returned_at', p.returned_at,
     'return_reason', p.return_reason, 'escalated_at', p.escalated_at,
     'resend_count', p.resend_count,
+    'steering_decision_id', p.steering_decision_id,
+    'steering_submission_id', p.steering_submission_id,
+    'steering_decision_sha256', p.steering_decision_sha256,
+    'steering_evidence_pack_sha256', p.steering_evidence_pack_sha256,
+    'trust_event', p.trust_event,
+    'pdf_crypto_verified', p.pdf_crypto_verified,
+    'pdf_crypto_detail', p.pdf_crypto_detail,
+    'fingerprint_match', (p.document_sha256 IS NOT NULL
+      AND (p.steering_decision_id IS NULL
+           OR p.document_sha256 = p.steering_decision_sha256)),
+    'digitally_signed', (p.status = 'completed' AND v_signed >= p.quorum
+      AND p.assurance_level >= 2 AND p.document_sha256 IS NOT NULL
+      AND (p.steering_decision_id IS NULL
+           OR p.document_sha256 = p.steering_decision_sha256)
+      AND p.landing_status IN ('landed', 'not_applicable')
+      AND (p.assurance_level < 3 OR p.pdf_crypto_verified)),
+    'approval_owner', CASE WHEN p.steering_decision_id IS NOT NULL
+      THEN 'steering_committee_register' ELSE 'approval_engine' END,
     'last_error', p.last_error, 'created_by', p.created_by,
     'created_at', p.created_at, 'updated_at', p.updated_at, 'version', p.version);
 END $$;
@@ -363,6 +414,14 @@ DECLARE
   v_count integer; v_quorum integer; v_assurance integer; v_requirement text;
   v_routing text; v_expiry_days integer; v_item jsonb; v_seq integer := 0;
   v_ref text := btrim(COALESCE(p_json->>'document_ref', ''));
+  v_steering_decision uuid := NULLIF(p_json->>'steering_decision_id', '')::uuid;
+  v_steering_submission uuid := NULLIF(p_json->>'steering_submission_id', '')::uuid;
+  v_steering_dsha text := NULLIF(lower(btrim(COALESCE(
+    p_json->>'steering_decision_sha256', ''))), '');
+  v_steering_pack text := NULLIF(lower(btrim(COALESCE(
+    p_json->>'steering_evidence_pack_sha256', ''))), '');
+  v_doc_sha text := NULLIF(lower(btrim(COALESCE(p_json->>'document_sha256', ''))), '');
+  v_existing public.esign_envelopes%ROWTYPE;
 BEGIN
   PERFORM public.ext_require_enabled('esign');
   PERFORM public.ext_require_write();
@@ -375,6 +434,35 @@ BEGIN
   IF (SELECT count(DISTINCT lower(btrim(s->>'email'))) FROM jsonb_array_elements(v_signers) s) <> v_count THEN
     PERFORM public.wf_err('validation_failed',
       jsonb_build_object('detail', 'Signer emails must be unique inside one envelope.'));
+  END IF;
+  IF v_steering_decision IS NOT NULL OR v_steering_submission IS NOT NULL
+     OR v_steering_dsha IS NOT NULL OR v_steering_pack IS NOT NULL THEN
+    IF v_steering_decision IS NULL OR v_steering_submission IS NULL
+       OR v_steering_dsha IS NULL OR v_steering_pack IS NULL
+       OR v_doc_sha IS DISTINCT FROM v_steering_dsha
+       OR NOT (v_ref ~ '^slot:[0-9a-f-]{36}$'
+               OR v_ref = 'record:steering_decisions:' || v_steering_decision::text) THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object(
+        'detail', 'A steering envelope binds one decision version: decision, submission, '
+          || 'decision and evidence-pack fingerprints, document_sha256 equal to the '
+          || 'decision fingerprint, and a slot: or record:steering_decisions: reference.'));
+    END IF;
+    -- Repeat create for the same frozen decision version returns the live envelope
+    -- (idempotent raise); the same decision under a different fingerprint is a
+    -- tampered/new version and must supersede, never silently rebind.
+    SELECT * INTO v_existing FROM public.esign_envelopes
+    WHERE steering_decision_id = v_steering_decision
+      AND status NOT IN ('voided', 'superseded', 'declined', 'expired')
+      AND (p_supersedes IS NULL OR id <> p_supersedes)
+    FOR UPDATE;
+    IF FOUND THEN
+      IF v_existing.steering_decision_sha256 = v_steering_dsha THEN
+        RETURN v_existing;
+      END IF;
+      PERFORM public.wf_err('conflict', jsonb_build_object(
+        'detail', 'A live envelope already binds this steering decision under a '
+          || 'different fingerprint; supersede it for a new decision version.'));
+    END IF;
   END IF;
   v_policy := public.esign_resolve_policy(v_party, v_project, v_doc_type, v_role);
   IF COALESCE((v_policy->>'enabled')::boolean, true) = false THEN
@@ -420,7 +508,9 @@ BEGIN
       signers, created_by, adapter_id, scope_kind, scope_id, party_ref, project_ref,
       document_type_code, policy_role, requirement, assurance_level, routing_mode, quorum,
       document_sha256, source_file_id, policy_snapshot, expires_at, reminder_interval_hours,
-      max_reminders, supersedes_id, approval_level)
+      max_reminders, supersedes_id, approval_level, steering_decision_id,
+      steering_submission_id, steering_decision_sha256,
+      steering_evidence_pack_sha256, trust_event)
   VALUES (COALESCE(v_adapter.provider, NULLIF(btrim(p_json->>'provider'), ''), 'generic'),
       btrim(p_json->>'subject'), v_ref,
       NULLIF(btrim(COALESCE(p_json->>'record_register', '')), ''),
@@ -442,7 +532,16 @@ BEGIN
       COALESCE(NULLIF(p_json->>'max_reminders', '')::integer,
                (v_policy->>'max_reminders')::integer, 3),
       p_supersedes,
-      COALESCE(NULLIF(btrim(p_json->>'approval_level'), ''), v_policy->>'approval_level'))
+      COALESCE(NULLIF(btrim(p_json->>'approval_level'), ''), v_policy->>'approval_level'),
+      v_steering_decision, v_steering_submission, v_steering_dsha, v_steering_pack,
+      CASE WHEN v_steering_decision IS NULL THEN '{}'::jsonb ELSE jsonb_build_object(
+        'event_type', 'steering.decision.esign_raised',
+        'steering_decision_id', v_steering_decision,
+        'steering_submission_id', v_steering_submission,
+        'decision_sha256', v_steering_dsha, 'evidence_pack_sha256', v_steering_pack,
+        'document_sha256', v_doc_sha,
+        'approval_owner', 'steering_committee_register', 'approval_effect', 'none')
+      END)
   RETURNING * INTO row;
   -- Deadline length travels in the snapshot until send; keep the chosen days on the row via snapshot.
   FOR v_item IN SELECT * FROM jsonb_array_elements(v_signers) LOOP
@@ -508,6 +607,11 @@ BEGIN
   IF row.status <> 'draft' THEN
     PERFORM public.wf_err('conflict', jsonb_build_object('detail', 'Only a draft envelope can be sent.'));
   END IF;
+  IF p_error IS NULL AND row.external_id IS NOT NULL
+     AND NULLIF(btrim(COALESCE(p_external_id, '')), '') IS DISTINCT FROM row.external_id THEN
+    PERFORM public.wf_err('conflict', jsonb_build_object(
+      'detail', 'This envelope already has a provider envelope; a second send is refused.'));
+  END IF;
   IF p_error IS NULL THEN
     PERFORM public.ext_require_enabled('esign');
     IF row.adapter_id IS NOT NULL AND NOT EXISTS (
@@ -551,7 +655,16 @@ DECLARE
 BEGIN
   IF row.landed_file_id IS NOT NULL THEN RETURN row; END IF;  -- landed once, never twice
   IF row.document_ref !~ '^slot:[0-9a-f-]{36}$' THEN
-    UPDATE public.esign_envelopes SET landing_status = 'not_applicable', updated_at = now()
+    UPDATE public.esign_envelopes SET landing_status = 'not_applicable',
+      pdf_crypto_verified = COALESCE((p_file->>'pdf_crypto_verified')::boolean,
+                                     pdf_crypto_verified),
+      pdf_crypto_detail = COALESCE(NULLIF(left(btrim(COALESCE(
+        p_file->>'pdf_crypto_detail', '')), 500), ''), pdf_crypto_detail),
+      trust_event = CASE WHEN steering_decision_id IS NULL THEN trust_event
+        ELSE trust_event || jsonb_build_object('landing_status', 'not_applicable',
+          'pdf_crypto_verified', COALESCE((p_file->>'pdf_crypto_verified')::boolean,
+                                          pdf_crypto_verified)) END,
+      updated_at = now()
     WHERE id = row.id RETURNING * INTO row;
     RETURN row;
   END IF;
@@ -607,7 +720,18 @@ BEGIN
   UPDATE public.document_slots SET status = 'uploaded'::public."DocStatus", updated_at = now()
   WHERE id = v_slot AND status::text NOT IN ('approved', 'in_review', 'not_required');
   UPDATE public.esign_envelopes SET landing_status = 'landed', landed_file_id = v_file,
-    landed_at = now(), landing_error = NULL, updated_at = now()
+    landed_at = now(), landing_error = NULL,
+    pdf_crypto_verified = COALESCE((p_file->>'pdf_crypto_verified')::boolean,
+                                   pdf_crypto_verified),
+    pdf_crypto_detail = COALESCE(NULLIF(left(btrim(COALESCE(
+      p_file->>'pdf_crypto_detail', '')), 500), ''), pdf_crypto_detail),
+    trust_event = CASE WHEN steering_decision_id IS NULL THEN trust_event
+      ELSE trust_event || jsonb_build_object('landing_status', 'landed',
+        'landed_file_id', v_file,
+        'signed_copy_sha256', lower(btrim(p_file->>'sha256')),
+        'pdf_crypto_verified', COALESCE((p_file->>'pdf_crypto_verified')::boolean,
+                                        pdf_crypto_verified)) END,
+    updated_at = now()
   WHERE id = row.id RETURNING * INTO row;
   PERFORM public.ext_audit('esign_signed_landed', 'esign_envelope', row.id::text, NULL,
     jsonb_build_object('slot_id', v_slot, 'file_id', v_file, 'file_group_id', v_group,
@@ -726,6 +850,17 @@ BEGIN
     PERFORM public.wf_err('conflict',
       jsonb_build_object('detail', 'A draft envelope has not been sent to the provider.'));
   END IF;
+  -- Tamper negative: a callback echoing a different document fingerprint than the
+  -- frozen one is refused and recorded; it never completes another version.
+  IF NULLIF(lower(btrim(COALESCE(p_json->>'document_sha256', ''))), '') IS NOT NULL
+     AND lower(btrim(p_json->>'document_sha256')) IS DISTINCT FROM row.document_sha256 THEN
+    INSERT INTO public.esign_webhook_events (provider, idempotency_key, payload_hash, envelope_id,
+        external_id, event_type, outcome, detail)
+    VALUES (v_provider, v_key, v_hash, row.id, row.external_id, v_status, 'rejected',
+            'document fingerprint mismatch');
+    PERFORM public.wf_err('conflict', jsonb_build_object(
+      'detail', 'Callback document fingerprint does not match the frozen envelope fingerprint.'));
+  END IF;
 
   -- Signer-level events.
   IF v_status IN ('signer_signed', 'signer_declined') THEN
@@ -828,6 +963,23 @@ BEGIN
     row := public.esign_land_internal(row,
       CASE WHEN jsonb_typeof(p_json->'signed_document') = 'object'
            THEN p_json->'signed_document' ELSE NULL END);
+    IF row.steering_decision_id IS NOT NULL THEN
+      UPDATE public.esign_envelopes SET trust_event = jsonb_build_object(
+          'event_type', 'steering.decision.esign_completed',
+          'envelope_id', row.id, 'steering_decision_id', row.steering_decision_id,
+          'steering_submission_id', row.steering_submission_id,
+          'decision_sha256', row.steering_decision_sha256,
+          'evidence_pack_sha256', row.steering_evidence_pack_sha256,
+          'document_sha256', row.document_sha256,
+          'assurance_level', row.assurance_level, 'signed_count', v_signed,
+          'quorum', row.quorum, 'landing_status', row.landing_status,
+          'landed_file_id', row.landed_file_id,
+          'certificate_ref', row.certificate_ref,
+          'pdf_crypto_verified', row.pdf_crypto_verified,
+          'approval_owner', 'steering_committee_register', 'approval_effect', 'none',
+          'completed_at', row.completed_at), updated_at = now()
+      WHERE id = row.id RETURNING * INTO row;
+    END IF;
     PERFORM public.esign_notify(row, 'esign_completed', 'E-signature completed',
       row.subject || ' reached quorum and completed.');
   ELSIF v_signed > 0 OR v_status = 'partially_signed' THEN
@@ -881,6 +1033,9 @@ BEGIN
   WHERE envelope_id = p_id AND status IN ('pending', 'active');
   UPDATE public.esign_envelopes SET status = 'voided', voided_at = now(),
     voided_by = public.app_actor(), void_reason = btrim(p_reason), next_reminder_at = NULL,
+    trust_event = CASE WHEN steering_decision_id IS NULL THEN trust_event
+      ELSE trust_event || jsonb_build_object(
+        'event_type', 'steering.decision.esign_voided') END,
     returned_at = now(), return_reason = btrim(p_reason),
     version = version + 1, updated_at = now() WHERE id = p_id RETURNING * INTO row;
   PERFORM public.ext_audit('esign_envelope_void', 'esign_envelope', row.id::text, NULL,
@@ -911,15 +1066,27 @@ BEGIN
       'document_type_code', old.document_type_code, 'policy_role', old.policy_role,
       'routing_mode', old.routing_mode, 'quorum', old.quorum,
       'document_sha256', old.document_sha256, 'source_file_id', old.source_file_id,
+      'steering_decision_id', old.steering_decision_id,
+      'steering_submission_id', old.steering_submission_id,
+      'steering_decision_sha256', old.steering_decision_sha256,
+      'steering_evidence_pack_sha256', old.steering_evidence_pack_sha256,
       'signers', COALESCE((SELECT jsonb_agg(jsonb_build_object('name', s.name, 'email', s.email,
           'role', s.role, 'user_id', s.user_id) ORDER BY s.seq)
         FROM public.esign_signers s WHERE s.envelope_id = old.id), old.signers))
     || COALESCE(p_json, '{}'::jsonb);
-  fresh := public.esign_create_internal(v_payload, p_reason, old.id);
+  -- Close the old round first (same transaction: a failed create rolls this back)
+  -- so the one-live-envelope-per-steering-decision index admits the replacement.
   UPDATE public.esign_signers SET status = 'voided', updated_at = now()
   WHERE envelope_id = old.id AND status IN ('pending', 'active');
-  UPDATE public.esign_envelopes SET status = 'superseded', superseded_by_id = fresh.id,
-    next_reminder_at = NULL, returned_at = now(), return_reason = btrim(p_reason), version = version + 1, updated_at = now()
+  UPDATE public.esign_envelopes SET status = 'superseded',
+    next_reminder_at = NULL, returned_at = now(), return_reason = btrim(p_reason),
+    trust_event = CASE WHEN steering_decision_id IS NULL THEN trust_event
+      ELSE trust_event || jsonb_build_object(
+        'event_type', 'steering.decision.esign_superseded') END,
+    version = version + 1, updated_at = now()
+  WHERE id = old.id RETURNING * INTO old;
+  fresh := public.esign_create_internal(v_payload, p_reason, old.id);
+  UPDATE public.esign_envelopes SET superseded_by_id = fresh.id, updated_at = now()
   WHERE id = old.id RETURNING * INTO old;
   PERFORM public.ext_audit('esign_envelope_supersede', 'esign_envelope', old.id::text, NULL,
     jsonb_build_object('superseded_by_id', fresh.id), btrim(p_reason));
@@ -967,14 +1134,21 @@ BEGIN
           record_id, signers, created_by, adapter_id, scope_kind, scope_id, party_ref,
           project_ref, document_type_code, policy_role, requirement, assurance_level,
           routing_mode, quorum, document_sha256, source_file_id, policy_snapshot,
-          reminder_interval_hours, max_reminders, supersedes_id, approval_level, resend_count)
+          reminder_interval_hours, max_reminders, supersedes_id, approval_level, resend_count,
+          steering_decision_id, steering_submission_id, steering_decision_sha256,
+          steering_evidence_pack_sha256, trust_event)
       VALUES (row.provider, row.subject, row.document_ref, row.record_register, row.record_id,
           row.signers, row.created_by, row.adapter_id, row.scope_kind, row.scope_id,
           row.party_ref, row.project_ref, row.document_type_code, row.policy_role,
           row.requirement, row.assurance_level, row.routing_mode, row.quorum,
           row.document_sha256, row.source_file_id, row.policy_snapshot,
           row.reminder_interval_hours, row.max_reminders, row.id, row.approval_level,
-          row.resend_count + 1)
+          row.resend_count + 1, row.steering_decision_id, row.steering_submission_id,
+          row.steering_decision_sha256, row.steering_evidence_pack_sha256,
+          CASE WHEN row.steering_decision_id IS NULL THEN '{}'::jsonb
+               ELSE row.trust_event || jsonb_build_object(
+                 'event_type', 'steering.decision.esign_raised',
+                 'supersedes_envelope_id', row.id) END)
       RETURNING * INTO v_fresh;
       INSERT INTO public.esign_signers (envelope_id, seq, name, email, role, user_id)
       SELECT v_fresh.id, seq, name, email, role, user_id FROM public.esign_signers
@@ -1056,9 +1230,19 @@ BEGIN
   IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
   SELECT count(*) FILTER (WHERE status = 'signed') INTO v_signed
   FROM public.esign_signers WHERE envelope_id = row.id;
-  v_valid := row.status = 'completed' AND v_signed >= row.quorum;
+  v_valid := row.status = 'completed' AND v_signed >= row.quorum
+    AND (row.steering_decision_id IS NULL
+         OR (row.document_sha256 = row.steering_decision_sha256
+             AND row.landing_status IN ('landed', 'not_applicable')))
+    AND (row.assurance_level < 3 OR row.pdf_crypto_verified);
   v_reason := CASE WHEN v_valid THEN 'completed with quorum'
-                   WHEN row.status = 'completed' THEN 'completed below quorum'
+                   WHEN row.status = 'completed' AND v_signed < row.quorum
+                     THEN 'completed below quorum'
+                   WHEN row.status = 'completed' AND row.assurance_level >= 3
+                     AND NOT row.pdf_crypto_verified
+                     THEN 'assurance 3 without cryptographic PAdES verification'
+                   WHEN row.status = 'completed'
+                     THEN 'steering fingerprint or landing not verified'
                    ELSE 'envelope is ' || row.status END;
   RETURN jsonb_build_object('id', row.id, 'valid', v_valid, 'reason', v_reason,
     'status', row.status, 'signed_count', v_signed, 'quorum', row.quorum,
@@ -1066,12 +1250,32 @@ BEGIN
     'document_ref', row.document_ref, 'document_sha256', row.document_sha256,
     'certificate_ref', row.certificate_ref, 'signed_document_ref', row.signed_document_ref,
     'landing_status', row.landing_status, 'landed_file_id', row.landed_file_id,
+    'steering_decision_id', row.steering_decision_id,
+    'steering_submission_id', row.steering_submission_id,
+    'steering_decision_sha256', row.steering_decision_sha256,
+    'steering_evidence_pack_sha256', row.steering_evidence_pack_sha256,
+    'trust_event', row.trust_event,
+    'pdf_crypto_verified', row.pdf_crypto_verified,
+    'pdf_crypto_detail', row.pdf_crypto_detail,
+    'fingerprint_match', (row.document_sha256 IS NOT NULL
+      AND (row.steering_decision_id IS NULL
+           OR row.document_sha256 = row.steering_decision_sha256)),
+    'digitally_signed', (v_valid AND row.assurance_level >= 2
+      AND row.document_sha256 IS NOT NULL
+      AND (row.steering_decision_id IS NULL
+           OR row.document_sha256 = row.steering_decision_sha256)
+      AND row.landing_status IN ('landed', 'not_applicable')),
+    'approval_owner', CASE WHEN row.steering_decision_id IS NOT NULL
+      THEN 'steering_committee_register' ELSE 'approval_engine' END,
     'completed_at', row.completed_at, 'voided_at', row.voided_at,
     'superseded_by_id', row.superseded_by_id,
     'adapter_enabled', COALESCE((SELECT a.enabled FROM public.esign_provider_adapters a
                                  WHERE a.id = row.adapter_id), public.ext_enabled('esign')),
     'approval', jsonb_build_object(
       'level', row.approval_level,
+      'owner', CASE WHEN row.steering_decision_id IS NOT NULL
+        THEN 'steering_committee_register' ELSE 'approval_engine' END,
+      'effect', 'none_envelope_only',
       'state', row.status,
       'approving_entity', jsonb_build_object('provider', row.provider, 'quorum', row.quorum,
         'signed_by', COALESCE((SELECT jsonb_agg(jsonb_build_object('name', s.name,

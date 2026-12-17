@@ -1,4 +1,4 @@
-import { createHmac } from 'node:crypto';
+import { createHmac, randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as Pg } from 'pg';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -247,5 +247,117 @@ describe('e-sign envelope lifecycle (12310)', () => {
     const after = await api.call('get', `/integrations/esign/envelopes/${freshId}`);
     expect(after.body.status).toBe('expired');
     expect(after.body.returned_at).toBeTruthy();
+  });
+
+  it('steering decision binding: same fingerprint completes digitally signed for the '
+    + 'steering register, tamper and duplicate negatives fail closed', async () => {
+    const { api } = await adminApi(app, db);
+    await enableEsign(api);
+    const decisionId = randomUUID();
+    const submissionId = randomUUID();
+    const decisionSha = 'a'.repeat(64);
+    const packSha = 'b'.repeat(64);
+    const body = {
+      subject: `Steering decision ${TAG}`,
+      document_ref: `record:steering_decisions:${decisionId}`,
+      document_sha256: decisionSha,
+      steering_decision_id: decisionId, steering_submission_id: submissionId,
+      steering_decision_sha256: decisionSha, steering_evidence_pack_sha256: packSha,
+      quorum: 2, assurance_level: 2,
+      signers: [
+        { name: 'Chair', email: `chair.${TAG}@example.test`, role: 'chair' },
+        { name: 'Member', email: `member.${TAG}@example.test`, role: 'member' },
+      ],
+      reason,
+    };
+    const created = await api.call('post', '/integrations/esign/envelopes', body);
+    expect(created.status).toBe(201);
+    expect(created.body.steering_decision_id).toBe(decisionId);
+    expect(created.body.digitally_signed).toBe(false);
+    expect(created.body.approval_owner).toBe('steering_committee_register');
+    expect(created.body.trust_event.event_type).toBe('steering.decision.esign_raised');
+    const id = created.body.id as string;
+
+    // Duplicate raise for the same frozen version returns the same live envelope.
+    const duplicateCreate = await api.call('post', '/integrations/esign/envelopes', body);
+    expect(duplicateCreate.status).toBe(201);
+    expect(duplicateCreate.body.id).toBe(id);
+    // Same decision under a different fingerprint: tampered/new version, refused.
+    const rebound = await api.call('post', '/integrations/esign/envelopes', {
+      ...body, document_sha256: 'c'.repeat(64), steering_decision_sha256: 'c'.repeat(64),
+    });
+    expect(rebound.status).toBe(409);
+    // Fingerprint mismatch inside one create is refused before any envelope exists.
+    const mismatched = await api.call('post', '/integrations/esign/envelopes', {
+      ...body, steering_decision_id: randomUUID(),
+      document_ref: `record:steering_decisions:${randomUUID()}`,
+      document_sha256: 'd'.repeat(64),
+    });
+    expect(mismatched.status).toBe(422);
+
+    const externalId = `ext-steering-${TAG}`;
+    await seedSent(id, externalId);
+    // Tamper negative: callback echoing another fingerprint never signs this version.
+    const tampered = await callback(
+      { external_id: externalId, status: 'signer_signed',
+        signer_email: `chair.${TAG}@example.test`, document_sha256: 'c'.repeat(64) },
+      { delivery: `s-${TAG}-tamper` });
+    expect(tampered.status).toBe(409);
+    expect((await api.call('get', `/integrations/esign/envelopes/${id}`)).body.signed_count)
+      .toBe(0);
+
+    expect((await callback(
+      { external_id: externalId, status: 'signer_signed',
+        signer_email: `chair.${TAG}@example.test`, document_sha256: decisionSha },
+      { delivery: `s-${TAG}-1` })).body.status).toBe('partially_signed');
+    const beforeQuorum = await api.call('get', `/integrations/esign/envelopes/${id}/verify`);
+    expect(beforeQuorum.body.valid).toBe(false);
+    expect(beforeQuorum.body.digitally_signed).toBe(false);
+    const done = await callback(
+      { external_id: externalId, status: 'signer_signed',
+        signer_email: `member.${TAG}@example.test`, document_sha256: decisionSha,
+        certificate_ref: `steering-cert-${TAG}` },
+      { delivery: `s-${TAG}-2` });
+    expect(done.body.status).toBe('completed');
+    // Duplicate completion delivery returns unchanged, no second effect.
+    const duplicateDone = await callback(
+      { external_id: externalId, status: 'signer_signed',
+        signer_email: `member.${TAG}@example.test`, document_sha256: decisionSha,
+        certificate_ref: `steering-cert-${TAG}` },
+      { delivery: `s-${TAG}-2` });
+    expect(duplicateDone.body.duplicate).toBe(true);
+
+    const verified = await api.call('get', `/integrations/esign/envelopes/${id}/verify`);
+    expect(verified.body.valid).toBe(true);
+    expect(verified.body.digitally_signed).toBe(true);
+    expect(verified.body.fingerprint_match).toBe(true);
+    expect(verified.body.steering_decision_sha256).toBe(decisionSha);
+    expect(verified.body.steering_evidence_pack_sha256).toBe(packSha);
+    // Approval stays with the steering register; the envelope has no approval effect.
+    expect(verified.body.approval.owner).toBe('steering_committee_register');
+    expect(verified.body.approval.effect).toBe('none_envelope_only');
+    expect(verified.body.trust_event.event_type).toBe('steering.decision.esign_completed');
+    expect(verified.body.trust_event.approval_effect).toBe('none');
+
+    // Assurance 3 without cryptographic PAdES verification: never digitally signed.
+    const decision3 = randomUUID();
+    const created3 = await api.call('post', '/integrations/esign/envelopes', {
+      ...body, subject: `Steering assurance3 ${TAG}`,
+      document_ref: `record:steering_decisions:${decision3}`,
+      steering_decision_id: decision3, assurance_level: 3, quorum: 1,
+      signers: [{ name: 'Chair', email: `chair3.${TAG}@example.test`, role: 'chair' }],
+    });
+    expect(created3.status).toBe(201);
+    const external3 = `ext-steering3-${TAG}`;
+    await seedSent(created3.body.id, external3);
+    await callback(
+      { external_id: external3, status: 'signer_signed',
+        signer_email: `chair3.${TAG}@example.test`, document_sha256: decisionSha },
+      { delivery: `s3-${TAG}-1` });
+    const verified3 = await api.call(
+      'get', `/integrations/esign/envelopes/${created3.body.id}/verify`);
+    expect(verified3.body.valid).toBe(false);
+    expect(verified3.body.digitally_signed).toBe(false);
+    expect(verified3.body.reason).toContain('PAdES');
   });
 });

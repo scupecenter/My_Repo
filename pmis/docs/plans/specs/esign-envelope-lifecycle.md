@@ -57,3 +57,24 @@ out-of-order rejected, duplicate returned, quorum completes, verify shows approv
 approving entity, void needs second approver, late rejected) and parallel quorum with
 per-party adapter/policy (disable blocks new, old stays valid), supersede, reminder sweep,
 expiry sweep with return marker. Slot landing once is covered at the database door.
+
+## Steering-committee binding (#4050 consumer)
+An envelope may bind one frozen steering decision version: `steering_decision_id`,
+`steering_submission_id`, `steering_decision_sha256`, `steering_evidence_pack_sha256`,
+with `document_sha256` equal to the decision fingerprint and a `slot:<uuid>` or
+`record:steering_decisions:<decision_id>` reference (all-or-none, database-enforced).
+One live envelope per decision: a repeat create for the same fingerprint returns it; the
+same decision under a different fingerprint is refused (supersede for a new version). A
+callback echoing a different `document_sha256` is rejected and recorded. Completion writes
+`trust_event` (`steering.decision.esign_completed`, decision/submission, both fingerprints,
+assurance, signed/quorum, landing, certificate) for the steering register to consume;
+approval itself stays with that register (`approval.owner=steering_committee_register`,
+`approval.effect=none_envelope_only`) — the envelope never approves. `digitally_signed`
+is true only on a valid verification over the same fingerprint: completed + quorum +
+landed/`not_applicable` + assurance >= 2; assurance 3 additionally requires cryptographic
+PAdES verification of the downloaded PDF (`verifyPadesSignature`: ByteRange digest equals
+CMS messageDigest, signer signature verifies against the embedded certificate, timestamp
+token present; chain trust follows provider/TSA policy) frozen as `pdf_crypto_verified`.
+Provider sends carry `Idempotency-Key` plus `envelope_id`/`idempotency_key` in the body,
+an already-sent envelope is never re-sent, and the landed copy uses a deterministic
+storage key so a retried landing cannot orphan a second object.
