@@ -40,6 +40,7 @@ export const NAV: { key: string; to: string; icon: Concept; group: 'home' | 'wor
   { key: 'warranty_dlp', to: '/registers/warranty_dlp', icon: 'handover', group: 'registers' },
   { key: 'hse_indicators', to: '/registers/hse_indicators', icon: 'permit', group: 'registers' },
   { key: 'tenders', to: '/registers/tenders', icon: 'handover', group: 'registers' },
+  { key: 'referrals', to: '/registers/referrals', icon: 'permit', group: 'registers' },
   { key: 'corrective_work_orders', to: '/registers/corrective_work_orders', icon: 'handover', group: 'registers' },
   // PMO-11 (9628): Benefits Realization Management (BRM).
   { key: 'benefits_realization', to: '/registers/benefits_realization', icon: 'handover', group: 'registers' },

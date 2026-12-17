@@ -24,7 +24,11 @@ afterAll(async () => {
 
 describe('start checklist (0.15.660)', () => {
   it('answers the items with counts and links, changes nothing, and is admin only', async () => {
-    const before = (await db.query('SELECT count(*)::int AS c FROM audit_log')).rows[0].c;
+    // The suites share one database across parallel files, so a global audit_log count can catch another file's row:
+    // assert that this file's own admin wrote nothing (every file has its own users).
+    const mine = async (): Promise<number> =>
+      (await db.query('SELECT count(*)::int AS c FROM audit_log WHERE actor_id = $1', [admin.user.id])).rows[0].c;
+    const before = await mine();
     const res = await admin.api.call('get', '/settings/start-checklist');
     expect(res.status).toBe(200);
     const b = res.body as { items: { key: string; done: boolean; count: number; link: string }[]; done: number; total: number };
@@ -32,7 +36,7 @@ describe('start checklist (0.15.660)', () => {
     expect(b.items.map((i) => i.key)).toContain('calendar');
     expect(b.items.every((i) => i.link.startsWith('/admin/settings/'))).toBe(true);
     expect(b.done).toBe(b.items.filter((i) => i.done).length);
-    expect((await db.query('SELECT count(*)::int AS c FROM audit_log')).rows[0].c).toBe(before);
+    expect(await mine()).toBe(before);
     expect((await plain.api.call('get', '/settings/start-checklist')).status).toBe(403);
   });
 });

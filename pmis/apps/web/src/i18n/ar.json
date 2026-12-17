@@ -1824,7 +1824,8 @@
     "acceptance_tests": "اختبارات القبول والتشغيل",
     "incidents": "الحوادث والأمن",
     "mail": "البريد",
-    "knowledge_base": "قاعدة المعرفة"
+    "knowledge_base": "قاعدة المعرفة",
+    "referrals": "الإحالات"
   },
   "sui": {
     "locked_reason": "حدّد المسؤول هذا الخيار للجميع",

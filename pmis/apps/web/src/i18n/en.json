@@ -1816,7 +1816,8 @@
     "acceptance_tests": "Acceptance Tests & Commissioning",
     "incidents": "Incidents & Security",
     "mail": "Mail",
-    "knowledge_base": "Knowledge Base"
+    "knowledge_base": "Knowledge Base",
+    "referrals": "Referrals"
   },
   "sui": {
     "locked_reason": "Your administrator set this for everyone",
