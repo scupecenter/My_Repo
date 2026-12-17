@@ -1,6 +1,6 @@
 # PR 2314: DAY1-6: rename the last Site 360 nav label to Site Master (en+ar), docs updated
 
-Status: built in this draft PR (branch `feat/day1-6-site-master-rename`). CI is the gate; the writer of this note ran nothing locally.
+Status: built in this open PR (branch `feat/day1-6-site-master-rename`). CI is the gate; the writer of this note ran nothing locally.
 Type: Behavior change (API and/or web code).
 
 ## What it does
