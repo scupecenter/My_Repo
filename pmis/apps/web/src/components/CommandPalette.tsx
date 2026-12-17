@@ -10,7 +10,7 @@ import { NAV } from '@/components/navItems';
 import { ICONS, ICON_PROPS, type Concept } from '@/lib/icons';
 import { quickCreateItems, recordClaimOps, siteContext } from '@/lib/quickCreate';
 import { useRecordMemory } from '@/lib/recordMemory';
-import { SEARCH_GROUP_ORDER, useGlobalSearch, useSiteIdLookup, type SearchHit, type SearchType } from '@/api/search';
+import { parseSearchScope, SEARCH_GROUP_ORDER, useGlobalSearch, useSiteIdLookup, type SearchHit, type SearchType } from '@/api/search';
 import { loadShortcutPrefs, saveShortcutPrefs, validShortcutKey, type ShortcutPrefs } from '@/lib/shortcuts';
 import { ASK_SURFACES, loadAskPresence, saveAskPresence, type AskPresencePrefs, type AskShowMode } from '@/lib/askPresence';
 import { perfSettings, useDebouncedValue } from '@/lib/perf';
@@ -102,10 +102,14 @@ export function CommandPalette({ open, onOpenChange, items }: { open: boolean; o
   const [presence, setPresence] = useState<AskPresencePrefs>(() => loadAskPresence());
   const savePresence = (p: AskPresencePrefs) => setPresence(saveAskPresence(p));
   const [active, setActive] = useState(0);
-  const term = q.trim();
+  const typed = q.trim();
+  // L-A3: "snags: leak" or "in:procurement cable" limits the search to one group or one register; the text after the prefix is what is searched.
+  const parsed = parseSearchScope(typed);
+  const scope = parsed.scope;
+  const term = parsed.text;
   const ids = siteIdTokens(term);
   const debounced = useDebouncedValue(term, perfSettings().searchDebounceMs);
-  const search = useGlobalSearch(!ids && term.length >= 2 ? debounced : '');
+  const search = useGlobalSearch(!ids && term.length >= 2 ? debounced : '', scope);
   const askGate = useAskGate();
   const askOn = askGate.visible && askGate.experience.command_palette;
   const lookup = useSiteIdLookup(ids ?? []);
@@ -152,12 +156,15 @@ export function CommandPalette({ open, onOpenChange, items }: { open: boolean; o
         }],
       });
     }
-    const navOptions = items
+    const navOptions = (scope ? [] : items)
       .filter((i) => i.key !== 'ask' || askGate.visible)
       .filter((i) => t(`nav.${i.key}`).toLowerCase().includes(term.toLowerCase()))
       .map((i): Option => ({ testid: `palette-${i.key}`, run: () => go(i.to), content: t(`nav.${i.key}`), icon: NAV.find((n) => n.key === i.key)?.icon ?? 'site', badge: t('palette.type_page') }));
     if (navOptions.length > 0) sections.push({ key: 'nav', heading: t('palette.nav'), options: navOptions });
-    const qc = quickCreateItems(me.data, new Set(me.data?.effective.nav ?? []), t, siteContext(loc.pathname, [...memory.pins, ...memory.recent])).filter((i) => i.label.toLowerCase().includes(term.toLowerCase()));
+    const direct = term.length >= 2 && !scope ? search.data?.direct : null;
+    if (direct) {
+      sections.push({ key: 'direct', heading: t('palette.direct'), options: [{ testid: 'palette-direct', run: () => go(direct.href), content: <span className="mono font-semibold">{direct.title}</span> }] });
+    }    const qc = quickCreateItems(me.data, new Set(me.data?.effective.nav ?? []), t, siteContext(loc.pathname, [...memory.pins, ...memory.recent])).filter((i) => i.label.toLowerCase().includes(term.toLowerCase()));
     if (qc.length > 0) sections.push({ key: 'create', heading: t('palette.create'), options: qc.map((i): Option => ({ testid: `palette-create-${i.key}`, run: () => go(i.to), content: i.label, icon: CREATE_ICON[i.key] ?? 'site', badge: t('palette.type_create') })) });
     // context commands: copy the address of the page (no right needed), and take or give back the claim of a record level (only when the record says the person may)
     const actions: Option[] = [];
@@ -238,6 +245,11 @@ export function CommandPalette({ open, onOpenChange, items }: { open: boolean; o
           <Dialog.Close className="btn shrink-0 px-2" data-testid="palette-close" aria-label={t('common.close')} title={t('common.close')}><X size={16} aria-hidden /></Dialog.Close>
           </div>
           {ids && ids.length >= MAX_IDS && <p className="mt-1 text-xs text-mute">{t('palette.too_many', { max: MAX_IDS })}</p>}
+          {scope && (
+            <p className="mt-1 text-xs text-mute" data-testid="palette-scope">
+              {t('palette.scope', { scope: scope.register ? scope.register : scope.types?.map((x) => t(`palette.group.${x}`)).join(', ') })}
+            </p>
+          )}
           <p role="status" aria-live="polite" className="mt-1 min-h-4 text-xs text-mute">
             {loading ? t('palette.searching') : search.isError && !ids ? t('palette.error') : ''}
           </p>
