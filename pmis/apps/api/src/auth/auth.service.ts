@@ -13,7 +13,7 @@ import { SessionService } from './session.service';
 import { StepUpService } from './step-up.service';
 import { SyslogService } from './syslog.service';
 import { UserStateService } from './user-state.service';
-import { limit, loginLimits } from '../common/ops-limits';
+import { limit, loginLimits, twoFactorLimits } from '../common/ops-limits';
 import { CodeInput, TwoFactorService, TWO_FACTOR_PARAMS } from './two-factor.service';
 import { SecurityLogService } from './security-log.service';
 import { applyContext, RequestContext, UA_MAX } from '../common/context';
@@ -377,7 +377,7 @@ export class AuthService {
   const ipWait = await this.limiter.hit(`2fa:ip:${ip ?? 'unknown'}`, loginLimits().perIp);
   if (ipWait) throw problems.rateLimited(ipWait);
   const { userId } = await this.pendingOf(pendingToken, 'two_factor');
-  const userWait = await this.limiter.hit(`2fa:user:${userId}`, loginLimits().perIp);
+  const userWait = await this.limiter.hit(`2fa:user:${userId}`, twoFactorLimits().perUser);
   if (userWait) throw problems.rateLimited(userWait);
     return userId;
   }
@@ -487,7 +487,7 @@ export class AuthService {
     const ipWait = await this.limiter.hit(`2fa:ip:${ip ?? 'unknown'}`, loginLimits().perIp);
     if (ipWait) throw problems.rateLimited(ipWait);
     const { userId } = await this.pendingOf(pendingToken, 'enrol');
-    const userWait = await this.limiter.hit(`2fa:user:${userId}`, loginLimits().perIp);
+    const userWait = await this.limiter.hit(`2fa:user:${userId}`, twoFactorLimits().perUser);
     if (userWait) throw problems.rateLimited(userWait);
     const out = await this.asUser(userId, async () => {
       const rows = await this.db.tx.$queryRaw<{ email: string }[]>`SELECT email FROM users WHERE id = ${userId}::uuid`;
@@ -510,7 +510,7 @@ export class AuthService {
     const ipWait = await this.limiter.hit(`2fa:ip:${ip ?? 'unknown'}`, loginLimits().perIp);
     if (ipWait) throw problems.rateLimited(ipWait);
     const { userId } = await this.pendingOf(pendingToken, 'enrol');
-    const userWait = await this.limiter.hit(`2fa:user:${userId}`, loginLimits().perIp);
+    const userWait = await this.limiter.hit(`2fa:user:${userId}`, twoFactorLimits().perUser);
     if (userWait) throw problems.rateLimited(userWait);
 
     const out = await this.asUser(userId, async () => {
