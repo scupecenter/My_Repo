@@ -4,8 +4,9 @@
 import { http, HttpResponse } from 'msw';
 import { API_BASE } from '@/api/client';
 import type { RecordTemplate } from '@/api/recordTemplates';
-import { db, uid, viewer, type Db } from './db';
+import { db, viewer, type Db } from './db';
 import { guard, problem } from './handlers';
+import { uid } from './ids';
 
 const B = API_BASE;
 type Row = RecordTemplate & { owner: string; owner_uid: string; owner_name: string | null; is_active: boolean };
