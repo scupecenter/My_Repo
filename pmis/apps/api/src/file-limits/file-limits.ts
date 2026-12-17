@@ -8,16 +8,18 @@ export const FILE_LIMIT_DEFAULTS = {
   media_export_max_items: 1000,
   presence_minutes: 5,
   finance_scan_max_rows: 200,
+  branding_image_max_kb: 256,
 } as const;
 
 export type FileLimitKey = keyof typeof FILE_LIMIT_DEFAULTS;
 
-/** The range of each limit (inclusive). The ceilings are hard: a file never exceeds 200 MB, the multipart parser of the upload routes stops there. */
+/** The range of each limit (inclusive). The ceilings are hard: a file never exceeds 200 MB, a branding image 2048 KiB; the multipart parser of the upload routes stops there. */
 export const FILE_LIMIT_RANGES: Record<FileLimitKey, readonly [number, number]> = {
   company_file_max_mb: [1, 200],
   media_export_max_items: [10, 5000],
   presence_minutes: [1, 60],
   finance_scan_max_rows: [50, 5000],
+  branding_image_max_kb: [16, 2048],
 };
 
 let current: Partial<Record<FileLimitKey, number>> = {};

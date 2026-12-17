@@ -10,6 +10,7 @@ import { problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { SigninSettingService } from './signin-setting.service';
+import { fileLimit } from '../file-limits/file-limits';
 
 /** The system version shown to signed-in users (the post-login splash and the settings screen). Keep in sync with contracts/openapi.yaml info.version. */
 export const SYSTEM_VERSION = '0.15.12230';
@@ -60,8 +61,9 @@ const putBody = z.object({
 type SupportLink = z.infer<typeof supportLink>;
 
 /** A background image slot (1 to 6) of the sign-in page, kept in the identity image store as login_bg_N. */
-interface LoginBgSlot { slot: number; version: number; mime: string; enabled: boolean }
-const BG_MAX_BYTES = 262144;
+export interface LoginBgSlot { slot: number; version: number; mime: string; enabled: boolean }
+/** The effective cap of a background image (contract 0.15.4875): the files.limits setting `branding_image_max_kb`, 256 KiB until an admin saves another value. */
+const bgMaxBytes = () => fileLimit('branding_image_max_kb') * 1024;
 
 /** Fields both the signed-in state and the public door render; one owner (jscpd TOOLS4-FIND-20261215-02). */
 interface LoginPageRenderFields {
@@ -156,7 +158,7 @@ export class LoginPageService extends SigninSettingService {
   async putBackground(auth: AuthContext, ifMatch: string | undefined, slot: number, file: { mimetype: string; buffer: Buffer } | undefined, reason: unknown): Promise<LoginPageDto> {
     this.checkSlot(slot);
     if (!file || !file.buffer?.length) throw problems.validation([{ path: '/file', code: 'required', message: 'Choose an image file.' }]);
-    if (file.buffer.length > BG_MAX_BYTES) throw problems.validation([{ path: '/file', code: 'invalid', message: 'The image must be 256 KiB at most.' }]);
+    if (file.buffer.length > bgMaxBytes()) throw problems.validation([{ path: '/file', code: 'invalid', message: `The image must be ${fileLimit('branding_image_max_kb')} KiB at most.` }]);
     const r = z.string().trim().min(3).max(1000).safeParse(reason);
     if (!r.success) throw problems.validation([{ path: '/reason', code: 'invalid', message: 'A reason of 3+ characters is required.' }]);
     await this.access.requireAdmin('settings', 'edit');

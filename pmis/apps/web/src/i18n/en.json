@@ -16409,7 +16409,7 @@
   },
   "fileLimits": {
     "title": "Files and exports limits",
-    "note": "Four numbers that used to sit in the code. Each starts at the value used before, so nothing changes until you save. Security limits stay in Settings > Security > Limits.",
+    "note": "Five numbers that used to sit in the code. Each starts at the value used before, so nothing changes until you save. Security limits stay in Settings > Security > Limits.",
     "company_file_max_mb": "Company file, largest size (MB)",
     "company_file_max_mb_hint": "{{min}} to {{max}} (default {{def}}). A company document or contact file larger than this is refused.",
     "media_export_max_items": "Media export, most items in one export",
@@ -16426,7 +16426,9 @@
     "env_import_rows": "Import, most rows (the Security > Limits value, or the environment value when none is saved)",
     "env_other": "Other",
     "src_env": "from the environment",
-    "src_default": "built-in default"
+    "src_default": "built-in default",
+    "branding_image_max_kb": "Branding image, largest size (KiB)",
+    "branding_image_max_kb_hint": "{{min}} to {{max}} (default {{def}}). The workspace logo and the login-page background images larger than this are refused."
   },
   "oplimits": {
     "title": "Operational limits",
