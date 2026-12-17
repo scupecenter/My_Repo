@@ -833,13 +833,16 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       connect_meeting_id: b.connect_meeting_id, entity_type: b.entity_type, local_id: b.local_id,
       topic: b.topic, agenda: b.agenda, starts_at: b.starts_at,
       duration_minutes: b.duration_minutes, timezone: b.timezone ?? cfg.timezone,
-      host_email: b.host_email ?? cfg.hostEmail, dedup_key: b.dedup_key ?? randomUUID(),
+      host_email: b.host_email ?? cfg.hostEmail,
+      // Deterministic dedup for a Connect meeting: the manual endpoint and the queue worker
+      // resolve to the same Zoom meeting row, never two meetings for one Connect meeting.
+      dedup_key: b.dedup_key ?? (b.connect_meeting_id ? `connect:${b.connect_meeting_id}` : randomUUID()),
       payload: {},
     })}::jsonb, ${b.reason}::text) AS r`, job);
-    // Dedup: the same dedup_key already produced a Zoom meeting; never call the provider twice
-    // for it (a queue row claimed by the worker and the manual endpoint, or a retried request).
-    if (typeof created.zoom_meeting_id === 'string' && created.zoom_meeting_id
-      && created.status !== 'failed') return created;
+    // Dedup: only the atomic claim holder may call the provider. A concurrent caller with the
+    // same dedup_key (worker x manual endpoint, or a retried request) gets the existing row:
+    // scheduled with its join link, or 'creating' while the claim holder is still calling Zoom.
+    if (created.claimed === false) return created;
     const id = created.id as string;
     let error: string | null = null;
     let zoomId = '';
@@ -1016,7 +1019,8 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
    * Processes the trigger queue through the framework (automatic zoom_sync worker, or the manual
    * admin endpoint as an override): create_meeting builds the Zoom meeting for
    * the queued Connect meeting; decision_link binds the decision to its Zoom meeting row. Nothing
-   * queued is dropped: every row ends processed or failed with a note.
+   * queued is dropped: a transient failure is retried with backoff (5 attempts), and every
+   * row ends processed or terminally failed with a note.
    */
   async zoomProcessQueue(raw: unknown, job = false): Promise<Json> {
     const b = parse(z.object({ reason }).strict(), raw);
@@ -1027,6 +1031,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     const queue = (claimed.items as Json[] | undefined) ?? [];
     let processed = 0;
     let failed = 0;
+    let retried = 0;
     for (const q of queue) {
       try {
         if (q.kind === 'create_meeting') {
@@ -1039,20 +1044,35 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
             connect_meeting_id: q.connect_meeting_id, entity_type: 'meeting',
             local_id: q.connect_meeting_id, topic: String(payload.topic ?? 'Meeting'),
             agenda: String(payload.agenda ?? ''), starts_at: starts, duration_minutes: duration,
-            invites: [], dedup_key: `queue:${String(q.id)}`, reason: b.reason,
+            invites: [],
+            dedup_key: typeof q.connect_meeting_id === 'string' && q.connect_meeting_id
+              ? `connect:${q.connect_meeting_id}` : `queue:${String(q.id)}`,
+            reason: b.reason,
           }, job);
-          if (made.status === 'failed') throw new Error('create failed');
+          if (made.status === 'failed' || made.status === 'creating') {
+            throw new Error(made.status === 'creating' ? 'create in progress elsewhere' : 'create failed');
+          }
+        } else if (q.kind === 'decision_link') {
+          // Write the link row (one per decision), bound to the Zoom meeting when it exists.
+          // Steering-committee decisions never reach this queue: bridge E (#4050) owns them
+          // through the outbound steering_decision event; the enqueue trigger skips them.
+          await this.doorZoom(Prisma.sql`SELECT zoom_decision_link(${JSON.stringify({
+            decision_id: q.decision_id, connect_meeting_id: q.connect_meeting_id,
+            dedup_key: typeof q.dedup_key === 'string' ? q.dedup_key : `decision:${String(q.decision_id ?? q.id)}`,
+            payload: q.payload ?? {},
+          })}::jsonb, ${b.reason}::text) AS r`, job);
         }
         await this.doorZoom(Prisma.sql`SELECT zoom_queue_mark(${String(q.id)}::uuid, ${'processed'}::text,
           ${q.kind === 'decision_link' ? 'decision linked to its Connect/Zoom meeting through the framework' : 'Zoom meeting created'}::text) AS r`, job);
         processed += 1;
       } catch {
-        await this.doorZoom(Prisma.sql`SELECT zoom_queue_mark(${String(q.id)}::uuid, ${'failed'}::text,
-          ${'processing failed; see the Zoom meeting row'}::text) AS r`, job);
-        failed += 1;
+        // Transient failure: the mark requeues with backoff (5 attempts), never drops the row.
+        const marked = await this.doorZoom(Prisma.sql`SELECT zoom_queue_mark(${String(q.id)}::uuid, ${'failed'}::text,
+          ${'processing failed; retry scheduled'}::text) AS r`, job);
+        if (marked.retry_scheduled === true) retried += 1; else failed += 1;
       }
     }
-    return { ok: true, processed, failed, total: queue.length };
+    return { ok: true, processed, failed, retried, total: queue.length };
   }
 
   /** Verifies Zoom's webhook signature and answers the endpoint.url_validation challenge. */

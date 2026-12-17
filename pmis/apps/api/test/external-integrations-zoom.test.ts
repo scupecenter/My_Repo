@@ -4,6 +4,7 @@ import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import { adminApi, API, grantProfile, loggedIn, makeUser, startApp, superDb, Api } from './helpers';
+import { ExternalIntegrationsService } from '../src/integrations/external-integrations.service';
 
 /**
  * Zoom (migration 12310): off by default, admin-activated, encrypted secret, OAuth token,
@@ -13,6 +14,7 @@ import { adminApi, API, grantProfile, loggedIn, makeUser, startApp, superDb, Api
 let app: NestExpressApplication;
 let db: Pg;
 let meetingsCreated = 0;
+let failNextMeetingCreate = false;
 const realFetch = globalThis.fetch;
 beforeAll(async () => {
   app = await startApp();
@@ -41,6 +43,10 @@ beforeAll(async () => {
       return new Response('WEBVTT\n\n00:00.000 --> 00:02.000\nDecision approved.', { status: 200 });
     }
     if (/\/v2\/users\/[^/]+\/meetings$/.test(url)) {
+      if (failNextMeetingCreate) {
+        failNextMeetingCreate = false;
+        return json({ code: 500, message: 'transient provider failure' }, 500);
+      }
       meetingsCreated += 1;
       return json({ id: 987654321, join_url: 'https://zoom.us/j/987654321?pwd=abc', start_url: 'https://zoom.us/s/987654321' });
     }
@@ -214,6 +220,10 @@ describe('zoom integration (12310)', () => {
     const after = await db.query(
       `SELECT status FROM zoom_sync_queue WHERE dedup_key = $1`, [`decision:test-${TAG}`]);
     expect(after.rows[0].status).toBe('processed');
+    // The decision link is written, one row, not just a queue mark.
+    const link = await db.query(
+      `SELECT status FROM zoom_decision_links WHERE dedup_key = $1`, [`decision:test-${TAG}`]);
+    expect(link.rows).toHaveLength(1);
   });
 
   it('the same dedup_key never creates a second Zoom meeting at the provider', async () => {
@@ -229,5 +239,101 @@ describe('zoom integration (12310)', () => {
     expect(second.status).toBe(200);
     expect(second.body.id).toBe(first.body.id);
     expect(meetingsCreated).toBe(before + 1);
+  });
+
+  it('concurrent creates with the same dedup_key call the provider once', async () => {
+    const { api } = await adminApi(app, db);
+    const before = meetingsCreated;
+    const body = {
+      topic: `Concurrent ${TAG}`, starts_at: new Date(Date.now() + 7200_000).toISOString(),
+      duration_minutes: 30, dedup_key: `concurrent:test-${TAG}`, reason,
+    };
+    const [a, b] = await Promise.all([
+      api.call('post', '/settings/integrations/external/zoom/meetings', body),
+      api.call('post', '/settings/integrations/external/zoom/meetings', body),
+    ]);
+    expect(a.status).toBe(200);
+    expect(b.status).toBe(200);
+    expect(b.body.id).toBe(a.body.id);
+    expect(meetingsCreated).toBe(before + 1);
+  });
+
+  it('a transient provider failure is retried with backoff, never dropped', async () => {
+    const { api } = await adminApi(app, db);
+    await db.query(
+      `INSERT INTO zoom_sync_queue (kind, payload, dedup_key)
+       VALUES ('create_meeting', $1::jsonb, $2) ON CONFLICT (dedup_key) DO NOTHING`,
+      [JSON.stringify({
+        topic: `Retry ${TAG}`, agenda: '',
+        starts_at: new Date(Date.now() + 7200_000).toISOString(),
+        ends_at: new Date(Date.now() + 9000_000).toISOString(),
+      }), `create:retry-${TAG}`]);
+    failNextMeetingCreate = true;
+    const first = await api.call('post', '/settings/integrations/external/zoom/queue/process', { reason });
+    expect(first.status).toBe(200);
+    expect(first.body.retried).toBeGreaterThanOrEqual(1);
+    expect(first.body.failed).toBe(0);
+    const queued = await db.query(
+      `SELECT status, attempts, next_attempt_at FROM zoom_sync_queue WHERE dedup_key = $1`,
+      [`create:retry-${TAG}`]);
+    expect(queued.rows[0].status).toBe('queued');
+    expect(queued.rows[0].attempts).toBe(1);
+    expect(queued.rows[0].next_attempt_at).not.toBeNull();
+    // Backoff elapsed: the next pass creates the meeting and closes the row.
+    await db.query(
+      `UPDATE zoom_sync_queue SET next_attempt_at = now() - interval '1 second' WHERE dedup_key = $1`,
+      [`create:retry-${TAG}`]);
+    const second = await api.call('post', '/settings/integrations/external/zoom/queue/process', { reason });
+    expect(second.status).toBe(200);
+    expect(second.body.processed).toBeGreaterThanOrEqual(1);
+    const done = await db.query(
+      `SELECT status, attempts FROM zoom_sync_queue WHERE dedup_key = $1`, [`create:retry-${TAG}`]);
+    expect(done.rows[0].status).toBe('processed');
+    expect(done.rows[0].attempts).toBe(1);
+  });
+
+  it('timer wiring is registered and the tick drains trigger-enqueued meeting + decision', async () => {
+    // Timer: bootstrap with jobs enabled arms the 60s zoom_sync interval; destroy clears it.
+    const fake = new ExternalIntegrationsService(
+      {} as never, {} as never, { jobsEnabled: true } as never);
+    fake.onApplicationBootstrap();
+    expect((fake as unknown as { zoomTimer?: unknown }).zoomTimer).toBeDefined();
+    await fake.onModuleDestroy();
+    expect((fake as unknown as { zoomTimer?: unknown }).zoomTimer).toBeUndefined();
+
+    // Real triggers: a Connect meeting with provider zoom and a decision on it enqueue
+    // themselves; the worker tick (no manual endpoint) creates the Zoom meeting, writes the
+    // decision link bound to it, and the join URL lands back on the Connect meeting.
+    const user = await db.query(`SELECT id FROM users ORDER BY created_at LIMIT 1`);
+    const meeting = await db.query(
+      `INSERT INTO connect_meetings (title, body, starts_at, ends_at, provider, created_by)
+       VALUES ($1, '', now() + interval '2 hours', now() + interval '3 hours', 'zoom', $2)
+       RETURNING id`, [`Tick meeting ${TAG}`, user.rows[0].id]);
+    const meetingId = meeting.rows[0].id as string;
+    const decision = await db.query(
+      `INSERT INTO connect_meeting_decisions (meeting_id, position, body, created_by)
+       VALUES ($1, 1, $2, $3) RETURNING id`,
+      [meetingId, `Tick decision ${TAG}`, user.rows[0].id]);
+    const enqueued = await db.query(
+      `SELECT kind, status FROM zoom_sync_queue WHERE connect_meeting_id = $1 ORDER BY kind`,
+      [meetingId]);
+    expect(enqueued.rows.map((r: { kind: string }) => r.kind)).toEqual(['create_meeting', 'decision_link']);
+    expect(enqueued.rows.every((r: { status: string }) => r.status === 'queued')).toBe(true);
+
+    const svc = app.get(ExternalIntegrationsService);
+    await (svc as unknown as { zoomQueueTick: () => Promise<void> }).zoomQueueTick();
+
+    const rows = await db.query(
+      `SELECT kind, status FROM zoom_sync_queue WHERE connect_meeting_id = $1`, [meetingId]);
+    expect(rows.rows.every((r: { status: string }) => r.status === 'processed')).toBe(true);
+    const joined = await db.query(
+      `SELECT join_url FROM connect_meetings WHERE id = $1`, [meetingId]);
+    expect(String(joined.rows[0].join_url)).toContain('zoom.us/j/');
+    const link = await db.query(
+      `SELECT status, zoom_meeting_id FROM zoom_decision_links WHERE decision_id = $1`,
+      [decision.rows[0].id]);
+    expect(link.rows).toHaveLength(1);
+    expect(link.rows[0].status).toBe('linked');
+    expect(link.rows[0].zoom_meeting_id).not.toBeNull();
   });
 });

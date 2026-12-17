@@ -106,7 +106,7 @@ CREATE TABLE IF NOT EXISTS public.zoom_meetings (
   join_url           text CHECK (join_url IS NULL OR join_url ~ '^https://'),
   start_url          text CHECK (start_url IS NULL OR start_url ~ '^https://'),
   status             text NOT NULL DEFAULT 'queued'
-                     CHECK (status IN ('queued', 'scheduled', 'started', 'ended', 'cancelled', 'failed')),
+                     CHECK (status IN ('queued', 'creating', 'scheduled', 'started', 'ended', 'cancelled', 'failed')),
   dedup_key          text NOT NULL UNIQUE CHECK (char_length(btrim(dedup_key)) BETWEEN 1 AND 512),
   payload            jsonb NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(payload) = 'object'),
   note               text,
@@ -175,8 +175,28 @@ CREATE TABLE IF NOT EXISTS public.zoom_sync_queue (
   note            text,
   created_at      timestamptz NOT NULL DEFAULT now(),
   claimed_at      timestamptz,
+  attempts        integer NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+  next_attempt_at timestamptz,
   processed_at    timestamptz
 );
+
+-- Written decision link: one row per Connect-meeting decision, bound to its Zoom meeting row
+-- when one exists (filled in later by zoom_meeting_mark when the meeting is created after the
+-- decision). Steering-committee decisions never land here: bridge E (#4050) owns them through
+-- the outbound framework event steering_decision with dedupe steering_decision:{decision_id},
+-- and zoom_enqueue_decision skips steering-linked meetings, so there is no parallel path.
+CREATE TABLE IF NOT EXISTS public.zoom_decision_links (
+  id                 uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  decision_id        uuid UNIQUE,
+  connect_meeting_id uuid REFERENCES public.connect_meetings(id) ON UPDATE CASCADE ON DELETE SET NULL,
+  zoom_meeting_id    uuid REFERENCES public.zoom_meetings(id) ON UPDATE CASCADE ON DELETE SET NULL,
+  dedup_key          text NOT NULL UNIQUE CHECK (char_length(btrim(dedup_key)) BETWEEN 1 AND 512),
+  status             text NOT NULL DEFAULT 'linked' CHECK (status IN ('linked', 'linked_no_meeting')),
+  payload            jsonb NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(payload) = 'object'),
+  created_at         timestamptz NOT NULL DEFAULT now(),
+  updated_at         timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS zoom_decision_links_meeting_idx ON public.zoom_decision_links (connect_meeting_id);
 
 CREATE TABLE IF NOT EXISTS public.zoom_oauth_tokens (
   id         integer PRIMARY KEY DEFAULT 1 CHECK (id = 1),
@@ -196,13 +216,13 @@ DO $$
 DECLARE t text;
 BEGIN
   FOREACH t IN ARRAY ARRAY['zoom_meetings', 'zoom_invites', 'zoom_artifacts', 'zoom_events',
-      'zoom_oauth_tokens', 'zoom_oauth_states'] LOOP
+      'zoom_decision_links', 'zoom_oauth_tokens', 'zoom_oauth_states'] LOOP
     EXECUTE format('DROP TRIGGER IF EXISTS b_%s_guarded ON public.%I', t, t);
     EXECUTE format('CREATE TRIGGER b_%s_guarded BEFORE INSERT OR UPDATE OR DELETE ON public.%I '
       'FOR EACH ROW EXECUTE FUNCTION public.ext_guarded()', t, t);
   END LOOP;
   FOREACH t IN ARRAY ARRAY['zoom_meetings', 'zoom_invites', 'zoom_artifacts', 'zoom_events',
-      'zoom_sync_queue', 'zoom_oauth_tokens', 'zoom_oauth_states'] LOOP
+      'zoom_sync_queue', 'zoom_decision_links', 'zoom_oauth_tokens', 'zoom_oauth_states'] LOOP
     EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC', t);
     EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.%I TO pmis_definer', t);
     EXECUTE format('GRANT SELECT, UPDATE ON public.%I TO pmis_reset_owner', t);
@@ -248,7 +268,7 @@ $$;
 -- Server-only create record (admin/automation): the API then calls Zoom and marks the result.
 CREATE OR REPLACE FUNCTION public.zoom_meeting_create(p_json jsonb, p_reason text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE row public.zoom_meetings%ROWTYPE;
+DECLARE row public.zoom_meetings%ROWTYPE; v_claimed boolean := false;
 BEGIN
   PERFORM public.ext_require_enabled('zoom');
   PERFORM public.zoom_require_write_or_job();
@@ -259,22 +279,35 @@ BEGIN
   IF NULLIF(btrim(COALESCE(p_json->>'dedup_key', '')), '') IS NULL THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'A dedup key is required.'));
   END IF;
+  -- Atomic create claim: exactly one caller (worker, manual endpoint, or a concurrent retry
+  -- with the same dedup_key) transitions the row to 'creating' and may call the provider.
+  -- Everyone else gets claimed=false with the existing row and must not call Zoom again.
+  -- A failed row, or a 'creating' claim abandoned for over 15 minutes, can be reclaimed.
   INSERT INTO public.zoom_meetings (connect_meeting_id, entity_type, local_id, topic, agenda,
-    starts_at, duration_minutes, timezone, host_email, dedup_key, payload, created_by)
+    starts_at, duration_minutes, timezone, host_email, status, dedup_key, payload, created_by)
   VALUES (NULLIF(p_json->>'connect_meeting_id', '')::uuid, NULLIF(p_json->>'entity_type', ''),
     NULLIF(btrim(COALESCE(p_json->>'local_id', '')), ''), left(btrim(p_json->>'topic'), 200),
     left(COALESCE(p_json->>'agenda', ''), 2000),
     NULLIF(p_json->>'starts_at', '')::timestamptz,
     NULLIF(p_json->>'duration_minutes', '')::integer,
     NULLIF(btrim(COALESCE(p_json->>'timezone', '')), ''),
-    NULLIF(btrim(COALESCE(p_json->>'host_email', '')), ''),
+    NULLIF(btrim(COALESCE(p_json->>'host_email', '')), ''), 'creating',
     btrim(p_json->>'dedup_key'), COALESCE(p_json->'payload', '{}'::jsonb), public.app_actor())
-  ON CONFLICT (dedup_key) DO UPDATE SET updated_at = now()
+  ON CONFLICT (dedup_key) DO UPDATE SET status = 'creating', updated_at = now(),
+    connect_meeting_id = COALESCE(EXCLUDED.connect_meeting_id, public.zoom_meetings.connect_meeting_id)
+  WHERE public.zoom_meetings.status IN ('queued', 'failed')
+     OR (public.zoom_meetings.status = 'creating'
+         AND public.zoom_meetings.updated_at < now() - interval '15 minutes')
   RETURNING * INTO row;
+  IF FOUND THEN
+    v_claimed := true;
+  ELSE
+    SELECT * INTO row FROM public.zoom_meetings WHERE dedup_key = btrim(p_json->>'dedup_key');
+  END IF;
   PERFORM public.ext_audit('zoom_meeting_create', 'zoom_meeting', row.id::text, NULL,
     jsonb_build_object('topic', row.topic, 'connect_meeting_id', row.connect_meeting_id,
-      'entity_type', row.entity_type, 'local_id', row.local_id), btrim(p_reason));
-  RETURN public.zoom_meeting_json(row);
+      'entity_type', row.entity_type, 'local_id', row.local_id, 'claimed', v_claimed), btrim(p_reason));
+  RETURN public.zoom_meeting_json(row) || jsonb_build_object('claimed', v_claimed);
 END $$;
 
 -- Server-only: records the Zoom API result and links the join URL back to the Connect meeting.
@@ -296,6 +329,11 @@ BEGIN
     UPDATE public.connect_meetings
        SET provider = 'zoom', join_url = row.join_url, updated_at = now()
      WHERE id = row.connect_meeting_id AND status = 'scheduled';
+  END IF;
+  IF row.connect_meeting_id IS NOT NULL AND row.zoom_meeting_id IS NOT NULL THEN
+    UPDATE public.zoom_decision_links
+       SET zoom_meeting_id = row.id, status = 'linked', updated_at = now()
+     WHERE connect_meeting_id = row.connect_meeting_id AND zoom_meeting_id IS NULL;
   END IF;
   PERFORM public.ext_audit('zoom_meeting_mark', 'zoom_meeting', row.id::text, NULL,
     jsonb_build_object('status', row.status, 'zoom_meeting_id', row.zoom_meeting_id), 'Zoom API result.');
@@ -384,7 +422,12 @@ BEGIN
     'events', COALESCE((SELECT jsonb_agg(jsonb_build_object('id', e.id, 'event_type', e.event_type,
         'zoom_meeting_ref', e.zoom_meeting_ref, 'status', e.status, 'note', e.note,
         'created_at', e.created_at) ORDER BY e.created_at DESC)
-      FROM (SELECT * FROM public.zoom_events ORDER BY created_at DESC LIMIT 100) e), '[]'::jsonb));
+      FROM (SELECT * FROM public.zoom_events ORDER BY created_at DESC LIMIT 100) e), '[]'::jsonb),
+    'decision_links', COALESCE((SELECT jsonb_agg(jsonb_build_object('id', l.id,
+        'decision_id', l.decision_id, 'connect_meeting_id', l.connect_meeting_id,
+        'zoom_meeting_id', l.zoom_meeting_id, 'status', l.status, 'created_at', l.created_at)
+        ORDER BY l.created_at DESC)
+      FROM (SELECT * FROM public.zoom_decision_links ORDER BY created_at DESC LIMIT 200) l), '[]'::jsonb));
 END $$;
 
 -- Atomic claim for the automatic worker and the manual override alike: SKIP LOCKED hands each
@@ -398,7 +441,7 @@ BEGIN
   RETURN jsonb_build_object('items', COALESCE((
     WITH picked AS (
       SELECT id FROM public.zoom_sync_queue
-       WHERE status = 'queued'
+       WHERE (status = 'queued' AND (next_attempt_at IS NULL OR next_attempt_at <= now()))
           OR (status = 'processing' AND claimed_at < now() - interval '15 minutes')
        ORDER BY created_at
        LIMIT greatest(1, least(coalesce(p_limit, 50), 200))
@@ -410,7 +453,8 @@ BEGIN
       RETURNING q.*)
     SELECT jsonb_agg(jsonb_build_object('id', c.id, 'kind', c.kind,
         'connect_meeting_id', c.connect_meeting_id, 'decision_id', c.decision_id,
-        'payload', c.payload, 'status', c.status, 'created_at', c.created_at)
+        'payload', c.payload, 'status', c.status, 'dedup_key', c.dedup_key,
+        'attempts', c.attempts, 'created_at', c.created_at)
         ORDER BY c.created_at)
       FROM claimed c), '[]'::jsonb));
 END $$;
@@ -421,7 +465,15 @@ DECLARE row public.zoom_sync_queue%ROWTYPE;
 BEGIN
   PERFORM public.zoom_require_write_or_job();
   IF p_status NOT IN ('processed', 'failed') THEN PERFORM public.wf_err('validation_failed'); END IF;
-  UPDATE public.zoom_sync_queue SET status = p_status, note = p_note, processed_at = now()
+  -- Transient failure is retried, never dropped: up to 5 attempts with backoff
+  -- (30s, 1m, 2m, 4m), then terminal 'failed' with the note kept for the admin.
+  UPDATE public.zoom_sync_queue SET
+    attempts = CASE WHEN p_status = 'failed' THEN attempts + 1 ELSE attempts END,
+    status = CASE WHEN p_status = 'failed' AND attempts + 1 < 5 THEN 'queued' ELSE p_status END,
+    next_attempt_at = CASE WHEN p_status = 'failed' AND attempts + 1 < 5
+      THEN now() + (interval '30 seconds' * power(2, attempts)) ELSE NULL END,
+    note = p_note,
+    processed_at = CASE WHEN p_status = 'processed' OR attempts + 1 >= 5 THEN now() ELSE NULL END
    WHERE id = p_id AND status IN ('queued', 'processing') RETURNING * INTO row;
   IF NOT FOUND THEN
     -- Already finished by the other path (worker vs manual override): a duplicate, never re-sent.
@@ -431,8 +483,48 @@ BEGIN
       'note', row.note, 'duplicate', true);
   END IF;
   PERFORM public.ext_audit('zoom_queue_mark', 'zoom_sync_queue', row.id::text, NULL,
-    jsonb_build_object('kind', row.kind, 'status', row.status), 'Zoom queue result.');
-  RETURN jsonb_build_object('id', row.id, 'kind', row.kind, 'status', row.status, 'note', row.note);
+    jsonb_build_object('kind', row.kind, 'status', row.status, 'attempts', row.attempts), 'Zoom queue result.');
+  RETURN jsonb_build_object('id', row.id, 'kind', row.kind, 'status', row.status, 'note', row.note,
+    'attempts', row.attempts, 'next_attempt_at', row.next_attempt_at,
+    'retry_scheduled', row.status = 'queued');
+END $$;
+
+-- Writes the decision link (one row per decision): binds the Connect-meeting decision to the
+-- Zoom meeting row for that Connect meeting when one exists, otherwise records the link as
+-- linked_no_meeting and zoom_meeting_mark fills it in when the meeting is created.
+CREATE OR REPLACE FUNCTION public.zoom_decision_link(p_json jsonb, p_reason text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE row public.zoom_decision_links%ROWTYPE; v_zoom uuid;
+BEGIN
+  PERFORM public.ext_require_enabled('zoom');
+  PERFORM public.zoom_require_write_or_job();
+  PERFORM public.calc_require_reason(p_reason);
+  IF NULLIF(btrim(COALESCE(p_json->>'dedup_key', '')), '') IS NULL THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'A dedup key is required.'));
+  END IF;
+  SELECT id INTO v_zoom FROM public.zoom_meetings
+   WHERE connect_meeting_id = NULLIF(p_json->>'connect_meeting_id', '')::uuid
+     AND zoom_meeting_id IS NOT NULL AND status IN ('scheduled', 'started', 'ended')
+   ORDER BY created_at DESC LIMIT 1;
+  INSERT INTO public.zoom_decision_links (decision_id, connect_meeting_id, zoom_meeting_id,
+    dedup_key, status, payload)
+  VALUES (NULLIF(p_json->>'decision_id', '')::uuid,
+    NULLIF(p_json->>'connect_meeting_id', '')::uuid, v_zoom,
+    btrim(p_json->>'dedup_key'),
+    CASE WHEN v_zoom IS NULL THEN 'linked_no_meeting' ELSE 'linked' END,
+    COALESCE(p_json->'payload', '{}'::jsonb))
+  ON CONFLICT (dedup_key) DO UPDATE SET
+    zoom_meeting_id = COALESCE(EXCLUDED.zoom_meeting_id, public.zoom_decision_links.zoom_meeting_id),
+    status = CASE WHEN COALESCE(EXCLUDED.zoom_meeting_id, public.zoom_decision_links.zoom_meeting_id)
+      IS NULL THEN 'linked_no_meeting' ELSE 'linked' END,
+    updated_at = now()
+  RETURNING * INTO row;
+  PERFORM public.ext_audit('zoom_decision_link', 'zoom_decision_link', row.id::text, NULL,
+    jsonb_build_object('decision_id', row.decision_id, 'connect_meeting_id', row.connect_meeting_id,
+      'zoom_meeting_id', row.zoom_meeting_id, 'status', row.status), btrim(p_reason));
+  RETURN jsonb_build_object('id', row.id, 'decision_id', row.decision_id,
+    'connect_meeting_id', row.connect_meeting_id, 'zoom_meeting_id', row.zoom_meeting_id,
+    'status', row.status);
 END $$;
 
 -- Server-only inbound door: the API verified Zoom's webhook signature first. A redelivery is a
@@ -542,7 +634,9 @@ BEGIN
         jsonb_build_object('topic', NEW.title, 'agenda', NEW.body,
           'starts_at', NEW.starts_at, 'ends_at', NEW.ends_at),
         'create:' || NEW.id::text)
-      ON CONFLICT (dedup_key) DO NOTHING;
+      ON CONFLICT (dedup_key) DO UPDATE SET status = 'queued', attempts = 0,
+        next_attempt_at = NULL, note = NULL
+      WHERE public.zoom_sync_queue.status = 'failed';
     END IF;
   END IF;
   RETURN NEW;
@@ -550,8 +644,18 @@ END $$;
 
 CREATE OR REPLACE FUNCTION public.zoom_enqueue_decision() RETURNS trigger
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE cfg jsonb;
+DECLARE cfg jsonb; v_steering boolean := false;
 BEGIN
+  -- Bridge E (#4050) owns steering-committee decisions: they exit once through the outbound
+  -- framework event steering_decision (dedupe steering_decision:{decision_id}). A decision on
+  -- a steering-linked meeting is never also queued here, whatever the merge order: the table
+  -- is probed dynamically so this migration works before and after E lands.
+  IF to_regclass('public.steering_meeting_links') IS NOT NULL THEN
+    EXECUTE 'SELECT EXISTS (SELECT 1 FROM public.steering_meeting_links '
+      || 'WHERE meeting_id = $1 AND status IN (''linked'', ''completed''))'
+      INTO v_steering USING NEW.meeting_id;
+    IF v_steering THEN RETURN NEW; END IF;
+  END IF;
   IF public.ext_enabled('zoom') THEN
     SELECT config INTO cfg FROM public.ext_integration_settings WHERE kind = 'zoom';
     IF COALESCE((cfg->>'decision_notify')::boolean, false) THEN
@@ -559,11 +663,38 @@ BEGIN
       VALUES ('decision_link', NEW.meeting_id, NEW.id,
         jsonb_build_object('decision', NEW.body, 'position', NEW.position),
         'decision:' || NEW.id::text)
-      ON CONFLICT (dedup_key) DO NOTHING;
+      ON CONFLICT (dedup_key) DO UPDATE SET status = 'queued', attempts = 0,
+        next_attempt_at = NULL, note = NULL
+      WHERE public.zoom_sync_queue.status = 'failed';
     END IF;
   END IF;
   RETURN NEW;
 END $$;
+
+-- Activation catches up: meetings scheduled as Zoom before auto-create was enabled are
+-- enqueued when the setting is saved enabled, so nothing waits for an unrelated edit.
+CREATE OR REPLACE FUNCTION public.zoom_enqueue_existing() RETURNS trigger
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF NEW.kind = 'zoom' AND NEW.enabled
+     AND COALESCE((NEW.config->>'auto_create_on_meeting')::boolean, false) THEN
+    INSERT INTO public.zoom_sync_queue (kind, connect_meeting_id, payload, dedup_key)
+    SELECT 'create_meeting', m.id,
+      jsonb_build_object('topic', m.title, 'agenda', m.body,
+        'starts_at', m.starts_at, 'ends_at', m.ends_at),
+      'create:' || m.id::text
+      FROM public.connect_meetings m
+     WHERE m.provider = 'zoom' AND m.status = 'scheduled' AND m.join_url IS NULL
+       AND m.starts_at > now() - interval '1 day'
+    ON CONFLICT (dedup_key) DO UPDATE SET status = 'queued', attempts = 0,
+      next_attempt_at = NULL, note = NULL
+    WHERE public.zoom_sync_queue.status = 'failed';
+  END IF;
+  RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS zoom_enqueue_existing_trg ON public.ext_integration_settings;
+CREATE TRIGGER zoom_enqueue_existing_trg AFTER INSERT OR UPDATE OF enabled, config
+  ON public.ext_integration_settings FOR EACH ROW EXECUTE FUNCTION public.zoom_enqueue_existing();
 
 DROP TRIGGER IF EXISTS zoom_enqueue_meeting_trg ON public.connect_meetings;
 CREATE TRIGGER zoom_enqueue_meeting_trg AFTER INSERT OR UPDATE OF provider, status, join_url
@@ -576,7 +707,8 @@ CREATE TRIGGER zoom_enqueue_decision_trg AFTER INSERT
 -- step; an admin can still switch the loop off in Settings > Logs > Scheduler (zoom_sync).
 INSERT INTO public.job_registry (code, label_en, label_ar, cadence, is_active)
 VALUES ('zoom_sync', 'Zoom meeting/decision queue', 'طابور اجتماعات وقرارات Zoom', 'minutes', true)
-ON CONFLICT (code) DO NOTHING;
+ON CONFLICT (code) DO UPDATE SET is_active = true, cadence = 'minutes',
+  label_en = EXCLUDED.label_en, label_ar = EXCLUDED.label_ar;
 
 -- Data reset: KEEP (integration configuration, meetings, recordings and audit history are records).
 DO $$
@@ -586,7 +718,7 @@ BEGIN
   IF position('zoom_meetings' IN def) = 0 THEN
     IF position(marker IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan() has no api_tokens row to patch'; END IF;
     EXECUTE replace(def, marker, marker ||
-      '''zoom_meetings'', ''zoom_invites'', ''zoom_artifacts'', ''zoom_events'', ''zoom_sync_queue'', ''zoom_oauth_tokens'', ''zoom_oauth_states'', ');
+      '''zoom_meetings'', ''zoom_invites'', ''zoom_artifacts'', ''zoom_events'', ''zoom_sync_queue'', ''zoom_decision_links'', ''zoom_oauth_tokens'', ''zoom_oauth_states'', ');
   END IF;
 END $$;
 
@@ -596,10 +728,10 @@ BEGIN
   FOREACH f IN ARRAY ARRAY['zoom_require_write_or_job()', 'zoom_meeting_json(zoom_meetings)', 'zoom_meeting_create(jsonb,text)',
       'zoom_meeting_mark(uuid,jsonb)', 'zoom_invite_record(jsonb,text)',
       'zoom_artifact_record(jsonb,text)', 'zoom_meetings_json()', 'zoom_queue_claim(integer)',
-      'zoom_queue_mark(uuid,text,text)',
+      'zoom_queue_mark(uuid,text,text)', 'zoom_decision_link(jsonb,text)',
       'zoom_event_inbound(jsonb)', 'zoom_oauth_state_create(text,text)',
       'zoom_oauth_state_consume(text)', 'zoom_token_save(text,text)', 'zoom_token_read()',
-      'zoom_enqueue_meeting()', 'zoom_enqueue_decision()'] LOOP
+      'zoom_enqueue_meeting()', 'zoom_enqueue_decision()', 'zoom_enqueue_existing()'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
@@ -612,7 +744,8 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION zoom_meeting_create(jsonb, text), zoom_meeting_mark(uuid, jsonb),
       zoom_invite_record(jsonb, text), zoom_artifact_record(jsonb, text), zoom_meetings_json(),
-      zoom_queue_claim(integer), zoom_queue_mark(uuid, text, text), zoom_event_inbound(jsonb),
+      zoom_queue_claim(integer), zoom_queue_mark(uuid, text, text),
+      zoom_decision_link(jsonb, text), zoom_event_inbound(jsonb),
       zoom_oauth_state_create(text, text), zoom_oauth_state_consume(text),
       zoom_token_save(text, text), zoom_token_read() TO pmis_app;
   END IF;
@@ -622,5 +755,5 @@ INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('external_integrations_zoom_applied', 'workflow', NULL,
         jsonb_build_object('setting', 'external_integrations_zoom',
           'tables', jsonb_build_array('zoom_meetings', 'zoom_invites', 'zoom_artifacts',
-            'zoom_events', 'zoom_sync_queue', 'zoom_oauth_tokens', 'zoom_oauth_states')),
+            'zoom_events', 'zoom_sync_queue', 'zoom_decision_links', 'zoom_oauth_tokens', 'zoom_oauth_states')),
         'External integration kind zoom (migration 12310).');
