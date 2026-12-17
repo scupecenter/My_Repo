@@ -234,6 +234,31 @@ export function SteeringCommittee() {
               </div>))}
           </div>
 
+          <div className="flex flex-wrap gap-2" data-testid="steering-ack-respond">
+            <button type="button" className="btn" data-testid="steering-acknowledge"
+              onClick={() => needReason() && void run(ops.acknowledge.mutateAsync({ id: sel.id, body: { reason } }), L('Receipt acknowledged.', 'أُكد الاطلاع.'))}>
+              {L('Acknowledge receipt', 'تأكيد الاطلاع')}
+            </button>
+            {(['opinion', 'recommendation', 'notification'] as const).map((k) => (
+              <button key={k} type="button" className="btn" data-testid={`steering-respond-${k}`}
+                onClick={() => needReason() && void run(ops.respond.mutateAsync({ id: sel.id, body: { reason, kind: k, note: rationale || reason } }), L('Response registered (not a vote).', 'سُجل الرد (ليس تصويتًا).'))}>
+                {k}
+              </button>))}
+            <button type="button" className="btn" data-testid="steering-escalate"
+              onClick={() => needReason() && void run(ops.escalate.mutateAsync({ id: sel.id, body: { reason } }), L('Escalated again through PMO.', 'صُعّد مجددًا عبر PMO.'))}>
+              {L('Escalate again (out of delegation)', 'تصعيد مجدد (خارج التفويض)')}
+            </button>
+          </div>
+          <p className="text-xs text-mute">
+            {sel.voting_deadline ? `${L('Voting deadline', 'مهلة التصويت')}: ${sel.voting_deadline.slice(0, 16)} · ` : ''}
+            {sel.gate_ref ? `${L('Gate', 'البوابة')}: ${sel.gate_ref} · ` : ''}
+            {sel.baseline_ref ? `${L('Baseline', 'خط الأساس')}: ${sel.baseline_ref} · ` : ''}
+            {sel.previous_baseline_ref ? `${L('Previous baseline preserved', 'خط الأساس السابق محفوظ')}: ${sel.previous_baseline_ref} · ` : ''}
+            {sel.acknowledgements.length ? `${L('Acknowledged by', 'أكد الاطلاع')}: ${sel.acknowledgements.map((a) => a.level).join(', ')}` : ''}
+          </p>
+          {sel.responses.length > 0 && <ul className="text-sm" data-testid="steering-responses">
+            {sel.responses.map((r, i) => <li key={i}>{r.kind}: {r.note}</li>)}
+          </ul>}
           <div data-testid="steering-history">
             <h3 className="font-semibold">{L('History', 'التاريخ')}</h3>
             <ul className="text-xs text-mute">

@@ -17,5 +17,8 @@ export class SteeringCommitteeController {
   @Post("submissions/:id/evidence") @HttpCode(200) evidence(@Auth() a: AuthContext, @Param("id") id: string, @Body() b: unknown) { return this.svc.evidenceChange(a, id, b); }
   @Get("submissions/:id/verify") verify(@Auth() a: AuthContext, @Param("id") id: string) { return this.svc.verify(a, id); }
   @Post("actions/:id/close") @HttpCode(200) close(@Auth() a: AuthContext, @Param("id") id: string, @Body() b: unknown) { return this.svc.closeAction(a, id, b); }
+  @Post("submissions/:id/acknowledge") @HttpCode(200) ack(@Auth() a: AuthContext, @Param("id") id: string, @Body() b: unknown) { return this.svc.acknowledge(a, id, b); }
+  @Post("submissions/:id/escalate") @HttpCode(201) escalate(@Auth() a: AuthContext, @Param("id") id: string, @Body() b: unknown) { return this.svc.escalate(a, id, b); }
+  @Post("submissions/:id/respond") @HttpCode(201) respond(@Auth() a: AuthContext, @Param("id") id: string, @Body() b: unknown) { return this.svc.respond(a, id, b); }
   @Post("tick") @HttpCode(200) tick(@Auth() a: AuthContext) { return this.svc.tick(a); }
 }

@@ -47,6 +47,13 @@ const configShape = z.object({
   escalate_after_days: z.number().int().min(0).max(90).optional(),
   membership_warn_days: z.number().int().min(0).max(365).optional(),
   sign_decision: z.boolean().optional(), sign_minutes: z.boolean().optional(),
+  meeting_mode: z.enum(["async", "virtual", "hybrid"]).optional(),
+  automation: z.object({
+    auto_triage: z.boolean().optional(), auto_notify: z.boolean().optional(),
+    auto_close_round: z.boolean().optional(), auto_escalate: z.boolean().optional(),
+    auto_generate_tasks: z.boolean().optional(), auto_follow_up: z.boolean().optional(),
+    auto_close_decision: z.boolean().optional(), auto_escalate_exception: z.boolean().optional(),
+  }).strict().optional(),
   notify_members: z.boolean().optional(), show_on_mobile: z.boolean().optional(),
 }).strict();
 const settingsBody = z.object({
@@ -72,6 +79,12 @@ const submitBody = z.object({
   amount: z.number().nonnegative().nullable().optional(),
   currency: z.string().trim().regex(/^[A-Z]{3}$/).nullable().optional(),
   quorum_policy_id: uuid.nullable().optional(),
+  baseline_ref: z.string().trim().max(500).nullable().optional(),
+  previous_baseline_ref: z.string().trim().max(500).nullable().optional(),
+  change_request_ref: z.string().trim().max(500).nullable().optional(),
+  parent_submission_id: uuid.nullable().optional(),
+  gate_ref: z.string().trim().max(500).nullable().optional(),
+  voting_deadline: z.string().datetime().nullable().optional(),
   evidence: z.array(evidence).min(1).max(100),
 }).strict();
 const reviewBody = z.object({
@@ -83,7 +96,8 @@ const voteBody = z.object({
   note: z.string().trim().max(2000).default(""),
 }).strict();
 const actionBody = z.object({
-  kind: z.enum(["condition", "task", "direction"]).default("condition"),
+  kind: z.enum(["condition", "task", "direction", "work_package"]).default("condition"),
+  pmis_task_ref: z.string().trim().max(500).nullable().optional(),
   title: z.string().trim().min(1).max(500), owner_id: uuid,
   due_at: z.string().datetime().nullable().optional(),
 }).strict();
@@ -97,6 +111,16 @@ const decideBody = z.object({
 const evidenceChangeBody = z.object({
   reason, action: z.enum(["replace", "revoke"]), evidence_id: uuid,
   new_evidence: evidence.optional(),
+}).strict();
+const respondBody = z.object({
+  reason, kind: z.enum(["opinion", "recommendation", "notification"]),
+  note: z.string().trim().min(3).max(4000),
+}).strict();
+const escalateBody = z.object({
+  reason, title: z.string().trim().max(300).optional(), summary: z.string().trim().max(8000).optional(),
+  deviation_summary: z.string().trim().max(8000).optional(), risks_summary: z.string().trim().max(8000).optional(),
+  options_summary: z.string().trim().max(8000).optional(), recommendation: z.string().trim().max(8000).optional(),
+  delegation_basis: z.string().trim().max(2000).optional(), amount: z.number().nonnegative().optional(),
 }).strict();
 const closeBody = z.object({
   reason, evidence_note: z.string().trim().min(3).max(4000),
@@ -175,9 +199,27 @@ export class SteeringCommitteeService {
     const { reason: r, ...body } = parse(closeBody, raw);
     return this.door(Prisma.sql`SELECT steering_action_close(${pid}::uuid, ${JSON.stringify(body)}::jsonb, ${r}) AS j`);
   }
+  async acknowledge(auth: AuthContext, id: string, raw: unknown) {
+    await this.access.requireAnyModuleView(auth, ["dashboard", "reports"]);
+    const pid = parse(uuid, id);
+    const { reason: r } = parse(z.object({ reason }).strict(), raw);
+    return this.door(Prisma.sql`SELECT steering_acknowledge(${pid}::uuid, ${r}) AS j`);
+  }
+  async escalate(auth: AuthContext, id: string, raw: unknown) {
+    await this.access.requireAnyModuleView(auth, ["dashboard", "reports"]);
+    const pid = parse(uuid, id);
+    const { reason: r, ...body } = parse(escalateBody, raw);
+    return this.door(Prisma.sql`SELECT steering_escalate(${pid}::uuid, ${JSON.stringify(body)}::jsonb, ${r}) AS j`);
+  }
+  async respond(auth: AuthContext, id: string, raw: unknown) {
+    await this.access.requireAnyModuleView(auth, ["dashboard", "reports"]);
+    const pid = parse(uuid, id);
+    const { reason: r, ...body } = parse(respondBody, raw);
+    return this.door(Prisma.sql`SELECT steering_respond(${pid}::uuid, ${JSON.stringify(body)}::jsonb, ${r}) AS j`);
+  }
   async tick(auth: AuthContext) {
     await this.access.requireAnyModuleView(auth, ["dashboard", "reports"]);
-    return this.door(Prisma.sql`SELECT steering_tick() AS j`);
+    return this.door(Prisma.sql`SELECT steering_automation_run() AS j`);
   }
   async verify(auth: AuthContext, id: string) {
     await this.access.requireAnyModuleView(auth, ["dashboard", "reports"]);

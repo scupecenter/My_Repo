@@ -140,3 +140,58 @@ below, automatic effect, notification channel with link:
 6. The condition owner closes with evidence; closure is visible in PMO and
    the decision closes; tampering with the evidence version invalidates the
    stamp and suspends the decision instead of inheriting it.
+
+## Worked acceptance example (site go-live date change)
+A site go-live date change exceeds the project manager's delegation. The PM
+raises the plan version with impact (deviation), alternatives (options) and a
+recommendation; PMO triages completeness and raises only the exception;
+the committee decides one decision file with quorum, authority and reason on
+the reviewed version. Below, the stamp reads approved by the steering
+committee for that same version, while a recommendation is shown as a
+recommendation, not an approval. PMO and PM acknowledge receipt
+(`steering_acknowledge`; acknowledgement opens the record, approves nothing).
+Conditions become work packages/tasks with owner, due date, the same-version
+pack fingerprint, an optional PMIS task reference (existing task owner, no
+parallel engine) and closing evidence returning to the same decision.
+Baseline change goes through the change request reference with the previous
+baseline preserved (`baseline_ref` / `previous_baseline_ref` /
+`change_request_ref`, linking the pmo-baseline interface on main). An alert
+opens the record; it never approves. If execution exceeds delegation again,
+`steering_escalate` re-enters a linked submission through PMO completeness.
+Acceptance: one decision; attribution to the committee on the same version;
+one task per condition on a repeated event; previous baseline preserved;
+closure returns to the same decision.
+
+## Async voting round, response register, decision effect
+No in-person meeting is required: `meeting_mode` is a setting (`async`
+default, `virtual`, `hybrid`). A voting round has a declared
+`voting_deadline` on the same file version; the follow-up tick closes a round
+that expires without quorum as `undecided` — no approval, no activation, and
+no response counts as neither approval nor abstention. Re-presentation is a
+new round/escalation on the gate path (#3871 gates, #3528 quorum).
+Approval/rejection responses (votes + decision) are separated in the
+committee register from opinion/recommendation/notification rows
+(`steering_responses`, linked to the gate): each kind returns to PMO and PM
+by its type, and opinion/recommendation/notification never enters quorum and
+never changes a document or baseline. Decision effect links the decision
+register to the existing PMIS task owner: one task per condition with owner,
+due date, same-version link and closing evidence in the register.
+
+## Full automation (no manual intermediate step)
+Settings (`steering.committee.automation`, all on by default) and triggers
+drive every intermediate step: auto-triage of PMO completeness (complete file
+raised to sponsor/committee, deficiencies auto-returned), automatic
+notification with link at each level, voting deadline and automatic round
+closure as `undecided` without quorum, escalation, task/work-package
+generation from the signed decision, follow-up reminders/overdue/escalation,
+automatic decision closure when the last condition closes, and exception
+re-escalation as a linked submission. `steering_automation_run()` (the tick
+endpoint, schedulable by the existing jobs system) runs triage + follow-up;
+a vote trigger notifies the chair the moment quorum is reached. Humans act
+only at decision points: casting a vote, the chair recording the signed
+decision, and the condition owner supplying closing evidence.
+Acceptance journey with no manual intermediate step: submit complete change
+-> automation raises it to committee and notifies -> members vote -> quorum
+trigger notifies chair -> chair signs conditional decision -> tasks generated
+automatically -> owner closes with evidence -> decision auto-closes and PMO
+sees it; an expired round auto-closes undecided with no approval.

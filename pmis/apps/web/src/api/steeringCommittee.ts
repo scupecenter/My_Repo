@@ -41,6 +41,11 @@ export interface SteeringSubmission {
   options_summary: string; recommendation: string; exceeds_pmo_delegation: boolean;
   delegation_basis: string; amount: number | null; currency: string | null;
   quorum_policy_id: string | null; deficiencies: string[];
+  baseline_ref: string | null; previous_baseline_ref: string | null;
+  change_request_ref: string | null; parent_submission_id: string | null;
+  gate_ref: string | null; voting_deadline: string | null; voting_round: number;
+  responses: Array<{ actor_id: string; kind: string; note: string; gate_ref: string | null; created_at: string }>;
+  acknowledgements: Array<{ user_id: string; level: string; decision_id: string | null; created_at: string }>;
   levels: Array<{ level: string; actor_id?: string; state: string }>;
   approval_stamp: { approved_by: string; outcome: string; binding: boolean;
     decision_sha256: string; evidence_pack_sha256: string; signed_by: string | null;
@@ -80,6 +85,12 @@ export function useSteeringOps() {
       mutationFn: ({ id, body }) => api.post(`/steering-committee/submissions/${id}/evidence`, { body }), ...opts }),
     closeAction: useMutation<SteeringScreen, ApiError, { id: string; body: Record<string, unknown> }>({
       mutationFn: ({ id, body }) => api.post(`/steering-committee/actions/${id}/close`, { body }), ...opts }),
+    acknowledge: useMutation<SteeringScreen, ApiError, { id: string; body: Record<string, unknown> }>({
+      mutationFn: ({ id, body }) => api.post(`/steering-committee/submissions/${id}/acknowledge`, { body }), ...opts }),
+    escalate: useMutation<SteeringScreen, ApiError, { id: string; body: Record<string, unknown> }>({
+      mutationFn: ({ id, body }) => api.post(`/steering-committee/submissions/${id}/escalate`, { body }), ...opts }),
+    respond: useMutation<SteeringScreen, ApiError, { id: string; body: Record<string, unknown> }>({
+      mutationFn: ({ id, body }) => api.post(`/steering-committee/submissions/${id}/respond`, { body }), ...opts }),
     tick: useMutation<Record<string, number>, ApiError, void>({
       mutationFn: () => api.post('/steering-committee/tick', { body: {} }), ...opts }),
   };

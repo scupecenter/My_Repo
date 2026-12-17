@@ -84,7 +84,14 @@ CREATE TABLE IF NOT EXISTS steering_submissions (
   currency text CHECK (currency IS NULL OR currency ~ '^[A-Z]{3}$'),
   quorum_policy_id uuid,
   deficiencies jsonb NOT NULL DEFAULT '[]'::jsonb,
-  stage text NOT NULL DEFAULT 'pmo_review' CHECK (stage IN ('pmo_review','sponsor_review','committee','returned','decided','withdrawn')),
+  baseline_ref text CHECK (baseline_ref IS NULL OR char_length(baseline_ref) <= 500),
+  previous_baseline_ref text CHECK (previous_baseline_ref IS NULL OR char_length(previous_baseline_ref) <= 500),
+  change_request_ref text CHECK (change_request_ref IS NULL OR char_length(change_request_ref) <= 500),
+  parent_submission_id uuid REFERENCES steering_submissions (id) ON DELETE SET NULL,
+  stage text NOT NULL DEFAULT 'pmo_review' CHECK (stage IN ('pmo_review','sponsor_review','committee','returned','decided','withdrawn','undecided')),
+  gate_ref text CHECK (gate_ref IS NULL OR char_length(gate_ref) <= 500),
+  voting_deadline timestamptz,
+  voting_round integer NOT NULL DEFAULT 1,
   due_at timestamptz,
   version integer NOT NULL DEFAULT 1,
   created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now()
@@ -146,12 +153,14 @@ CREATE INDEX IF NOT EXISTS steering_decisions_submission ON steering_decisions (
 CREATE TABLE IF NOT EXISTS steering_actions (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   decision_id uuid NOT NULL REFERENCES steering_decisions (id) ON DELETE CASCADE,
-  kind text NOT NULL DEFAULT 'condition' CHECK (kind IN ('condition','task','direction')),
+  kind text NOT NULL DEFAULT 'condition' CHECK (kind IN ('condition','task','direction','work_package')),
   title text NOT NULL CHECK (char_length(title) BETWEEN 1 AND 500),
   owner_id uuid NOT NULL REFERENCES users (id) ON UPDATE CASCADE,
   due_at timestamptz NOT NULL,
   status text NOT NULL DEFAULT 'open' CHECK (status IN ('open','done','closed','overdue','escalated')),
   escalation_level integer NOT NULL DEFAULT 0,
+  evidence_pack_sha256 text CHECK (evidence_pack_sha256 IS NULL OR evidence_pack_sha256 ~ '^[0-9a-f]{64}$'),
+  pmis_task_ref text CHECK (pmis_task_ref IS NULL OR char_length(pmis_task_ref) <= 500),
   evidence_note text CHECK (evidence_note IS NULL OR char_length(evidence_note) <= 4000),
   closed_by uuid REFERENCES users (id) ON UPDATE CASCADE, closed_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
@@ -168,9 +177,32 @@ CREATE TABLE IF NOT EXISTS steering_events (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS steering_events_submission ON steering_events (submission_id, created_at);
+-- PMO and presenter acknowledge receipt of the decision that returned to them;
+-- acknowledgement opens the record, it never approves anything.
+-- Approval/rejection live in votes+decisions; opinion, recommendation and
+-- notification are separate register rows: they never enter quorum and never
+-- change a document or a baseline.
+CREATE TABLE IF NOT EXISTS steering_responses (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  submission_id uuid NOT NULL REFERENCES steering_submissions (id) ON DELETE CASCADE,
+  actor_id uuid NOT NULL REFERENCES users (id) ON UPDATE CASCADE,
+  kind text NOT NULL CHECK (kind IN ('opinion','recommendation','notification')),
+  note text NOT NULL CHECK (char_length(note) BETWEEN 3 AND 4000),
+  gate_ref text,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS steering_acknowledgements (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  submission_id uuid NOT NULL REFERENCES steering_submissions (id) ON DELETE CASCADE,
+  decision_id uuid REFERENCES steering_decisions (id) ON DELETE CASCADE,
+  user_id uuid NOT NULL REFERENCES users (id) ON UPDATE CASCADE,
+  level text NOT NULL CHECK (level IN ('presenter','pmo','sponsor','observer')),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (submission_id, decision_id, user_id)
+);
 
 DO $$ DECLARE t text; BEGIN
-  FOREACH t IN ARRAY ARRAY['steering_committees','steering_committee_members','steering_committee_settings','steering_submissions','steering_evidence','steering_reviews','steering_votes','steering_decisions','steering_actions','steering_events'] LOOP
+  FOREACH t IN ARRAY ARRAY['steering_committees','steering_committee_members','steering_committee_settings','steering_submissions','steering_evidence','steering_reviews','steering_votes','steering_decisions','steering_actions','steering_events','steering_acknowledgements','steering_responses'] LOOP
     EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);
     EXECUTE format('DROP POLICY IF EXISTS %I ON %I', t || '_read', t);
@@ -193,7 +225,7 @@ CREATE TRIGGER steering_events_no_update BEFORE UPDATE OR DELETE ON steering_eve
 
 INSERT INTO public.settings (key, value, description, updated_at)
 VALUES ('steering.committee',
-  '{"enabled":true,"quorum_pct":50,"quorum_min":2,"require_chair_for_quorum":true,"sponsor_votes":false,"secretary_votes":false,"require_pmo_review":true,"require_sponsor_review":false,"require_coi_declaration":true,"allow_delegation":true,"allow_alternate":true,"decision_due_days":14,"condition_due_days":30,"reminder_days_before":3,"escalate_after_days":3,"membership_warn_days":30,"sign_decision":true,"sign_minutes":true,"notify_members":true,"show_on_mobile":true,"version":0}'::jsonb,
+  '{"enabled":true,"quorum_pct":50,"quorum_min":2,"require_chair_for_quorum":true,"sponsor_votes":false,"secretary_votes":false,"require_pmo_review":true,"require_sponsor_review":false,"require_coi_declaration":true,"allow_delegation":true,"allow_alternate":true,"decision_due_days":14,"condition_due_days":30,"reminder_days_before":3,"escalate_after_days":3,"membership_warn_days":30,"sign_decision":true,"sign_minutes":true,"notify_members":true,"show_on_mobile":true,"meeting_mode":"async","automation":{"auto_triage":true,"auto_notify":true,"auto_close_round":true,"auto_escalate":true,"auto_generate_tasks":true,"auto_follow_up":true,"auto_close_decision":true,"auto_escalate_exception":true},"version":0}'::jsonb,
   'Steering committee (migration 12340, item 11): global defaults; scoped overrides live in steering_committee_settings per committee/project/party/decision kind.',
   now())
 ON CONFLICT (key) DO NOTHING;
@@ -268,6 +300,15 @@ BEGIN
         'recommendation', s.recommendation, 'exceeds_pmo_delegation', s.exceeds_pmo_delegation,
         'delegation_basis', s.delegation_basis, 'amount', s.amount, 'currency', s.currency,
         'quorum_policy_id', s.quorum_policy_id, 'deficiencies', s.deficiencies,
+        'baseline_ref', s.baseline_ref, 'previous_baseline_ref', s.previous_baseline_ref,
+        'change_request_ref', s.change_request_ref, 'parent_submission_id', s.parent_submission_id,
+        'gate_ref', s.gate_ref, 'voting_deadline', s.voting_deadline, 'voting_round', s.voting_round,
+        'responses', coalesce((SELECT jsonb_agg(jsonb_build_object('actor_id', rp.actor_id, 'kind', rp.kind,
+            'note', rp.note, 'gate_ref', rp.gate_ref, 'created_at', rp.created_at) ORDER BY rp.created_at)
+          FROM public.steering_responses rp WHERE rp.submission_id = s.id), '[]'::jsonb),
+        'acknowledgements', coalesce((SELECT jsonb_agg(jsonb_build_object('user_id', ak.user_id, 'level', ak.level,
+            'decision_id', ak.decision_id, 'created_at', ak.created_at) ORDER BY ak.created_at)
+          FROM public.steering_acknowledgements ak WHERE ak.submission_id = s.id), '[]'::jsonb),
         'sponsor_id', s.sponsor_id, 'stage', s.stage, 'due_at', s.due_at, 'version', s.version,
         'created_at', s.created_at, 'evidence_pack_sha256', public.steering_pack_sha(s.id),
         'evidence', coalesce((SELECT jsonb_agg(jsonb_build_object('id', e.id, 'kind', e.kind, 'ref', e.ref,
@@ -288,6 +329,7 @@ BEGIN
             'actions', coalesce((SELECT jsonb_agg(jsonb_build_object('id', a.id, 'kind', a.kind, 'title', a.title,
                 'owner_id', a.owner_id, 'due_at', a.due_at, 'status', a.status,
                 'escalation_level', a.escalation_level, 'evidence_note', a.evidence_note,
+                'evidence_pack_sha256', a.evidence_pack_sha256, 'pmis_task_ref', a.pmis_task_ref,
                 'closed_by', a.closed_by, 'closed_at', a.closed_at) ORDER BY a.due_at)
               FROM public.steering_actions a WHERE a.decision_id = d.id), '[]'::jsonb))
             ORDER BY d.created_at DESC) FROM public.steering_decisions d WHERE d.submission_id = s.id), '[]'::jsonb),
@@ -402,7 +444,8 @@ BEGIN
   -- committee decides within its own delegation and never manages execution.
   INSERT INTO public.steering_submissions (committee_id, project_code, party_key, kind, title, summary,
     presenter_id, sponsor_id, stage, due_at, raised_by_level, deviation_summary, risks_summary,
-    options_summary, recommendation, exceeds_pmo_delegation, delegation_basis, amount, currency, quorum_policy_id)
+    options_summary, recommendation, exceeds_pmo_delegation, delegation_basis, amount, currency, quorum_policy_id,
+    baseline_ref, previous_baseline_ref, change_request_ref, parent_submission_id, gate_ref, voting_deadline)
   VALUES (cid, p_body->>'project_code', p_body->>'party_key', p_body->>'kind', p_body->>'title',
     coalesce(p_body->>'summary',''), a, (p_body->>'sponsor_id')::uuid, stg,
     coalesce((p_body->>'due_at')::timestamptz, now() + make_interval(days => coalesce((cfg->>'decision_due_days')::int,14))),
@@ -411,7 +454,9 @@ BEGIN
     coalesce(p_body->>'deviation_summary',''), coalesce(p_body->>'risks_summary',''),
     coalesce(p_body->>'options_summary',''), coalesce(p_body->>'recommendation',''),
     coalesce((p_body->>'exceeds_pmo_delegation')::boolean,false), coalesce(p_body->>'delegation_basis',''),
-    (p_body->>'amount')::numeric, p_body->>'currency', (p_body->>'quorum_policy_id')::uuid)
+    (p_body->>'amount')::numeric, p_body->>'currency', (p_body->>'quorum_policy_id')::uuid,
+    p_body->>'baseline_ref', p_body->>'previous_baseline_ref', p_body->>'change_request_ref',
+    (p_body->>'parent_submission_id')::uuid, p_body->>'gate_ref', (p_body->>'voting_deadline')::timestamptz)
   RETURNING id INTO sid;
   FOR e IN SELECT * FROM jsonb_array_elements(coalesce(p_body->'evidence','[]'::jsonb)) LOOP
     INSERT INTO public.steering_evidence (submission_id, kind, ref, version_label, sha256, title, added_by)
@@ -629,9 +674,10 @@ BEGIN
     p_body->>'idempotency_key')
   RETURNING id INTO did;
   FOR act IN SELECT * FROM jsonb_array_elements(coalesce(p_body->'actions','[]'::jsonb)) LOOP
-    INSERT INTO public.steering_actions (decision_id, kind, title, owner_id, due_at)
+    INSERT INTO public.steering_actions (decision_id, kind, title, owner_id, due_at, evidence_pack_sha256, pmis_task_ref)
     VALUES (did, coalesce(act->>'kind','condition'), act->>'title', (act->>'owner_id')::uuid,
-      coalesce((act->>'due_at')::timestamptz, now() + make_interval(days => coalesce((cfg->>'condition_due_days')::int,30))))
+      coalesce((act->>'due_at')::timestamptz, now() + make_interval(days => coalesce((cfg->>'condition_due_days')::int,30))),
+      pack, act->>'pmis_task_ref')
     ON CONFLICT (decision_id, kind, title, owner_id) DO NOTHING;
   END LOOP;
   UPDATE public.steering_submissions
@@ -734,12 +780,128 @@ BEGIN
   RETURN public.steering_committee_json();
 END $$;
 
+-- Acknowledge receipt at the level the decision returned to (PMO, presenter).
+CREATE OR REPLACE FUNCTION steering_acknowledge(p_submission uuid, p_reason text) RETURNS jsonb
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path TO 'pg_catalog','public','pg_temp' AS $$
+DECLARE a uuid := public.app_actor(); s public.steering_submissions%ROWTYPE; lvl text; did uuid;
+BEGIN
+  IF a IS NULL THEN RAISE EXCEPTION 'not allowed' USING ERRCODE = 'insufficient_privilege'; END IF;
+  PERFORM public.calc_require_reason(p_reason);
+  SELECT * INTO s FROM public.steering_submissions WHERE id = p_submission;
+  IF NOT FOUND THEN PERFORM public.wf_err('not_found', jsonb_build_object('detail','no such submission')); END IF;
+  SELECT CASE WHEN a = s.presenter_id THEN 'presenter' ELSE m.role END INTO lvl
+    FROM (SELECT 1) d LEFT JOIN public.steering_committee_members m
+      ON m.committee_id = s.committee_id AND m.user_id = a AND m.status = 'active';
+  lvl := CASE lvl WHEN 'pmo_secretary' THEN 'pmo' ELSE lvl END;
+  IF lvl IS NULL OR lvl NOT IN ('presenter','pmo','sponsor','observer') THEN
+    RAISE EXCEPTION 'not allowed' USING ERRCODE = 'insufficient_privilege'; END IF;
+  SELECT id INTO did FROM public.steering_decisions WHERE submission_id = p_submission ORDER BY created_at DESC LIMIT 1;
+  INSERT INTO public.steering_acknowledgements (submission_id, decision_id, user_id, level)
+  VALUES (p_submission, did, a, lvl) ON CONFLICT (submission_id, decision_id, user_id) DO NOTHING;
+  INSERT INTO public.steering_events (submission_id, committee_id, actor_id, event, detail)
+  VALUES (p_submission, s.committee_id, a, 'acknowledged', jsonb_build_object('level', lvl, 'decision_id', did));
+  RETURN public.steering_committee_json();
+END $$;
+
+-- Out-of-delegation again during execution: escalate as a new linked
+-- submission through PMO completeness, never by widening the old decision.
+CREATE OR REPLACE FUNCTION steering_escalate(p_submission uuid, p_body jsonb, p_reason text) RETURNS jsonb
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path TO 'pg_catalog','public','pg_temp' AS $$
+DECLARE a uuid := public.app_actor(); s public.steering_submissions%ROWTYPE; nid uuid;
+BEGIN
+  IF a IS NULL THEN RAISE EXCEPTION 'not allowed' USING ERRCODE = 'insufficient_privilege'; END IF;
+  PERFORM public.calc_require_reason(p_reason);
+  SELECT * INTO s FROM public.steering_submissions WHERE id = p_submission;
+  IF NOT FOUND THEN PERFORM public.wf_err('not_found', jsonb_build_object('detail','no such submission')); END IF;
+  INSERT INTO public.steering_submissions (committee_id, project_code, party_key, kind, title, summary,
+    presenter_id, sponsor_id, stage, raised_by_level, deviation_summary, risks_summary, options_summary,
+    recommendation, exceeds_pmo_delegation, delegation_basis, amount, currency, quorum_policy_id,
+    baseline_ref, previous_baseline_ref, change_request_ref, parent_submission_id)
+  VALUES (s.committee_id, s.project_code, s.party_key, s.kind,
+    coalesce(p_body->>'title', s.title || ' (escalation)'), coalesce(p_body->>'summary', s.summary),
+    a, s.sponsor_id, 'pmo_review', 'presenter',
+    coalesce(p_body->>'deviation_summary', s.deviation_summary), coalesce(p_body->>'risks_summary', s.risks_summary),
+    coalesce(p_body->>'options_summary', s.options_summary), coalesce(p_body->>'recommendation', s.recommendation),
+    true, coalesce(p_body->>'delegation_basis', s.delegation_basis),
+    coalesce((p_body->>'amount')::numeric, s.amount), s.currency, s.quorum_policy_id,
+    s.baseline_ref, s.previous_baseline_ref, s.change_request_ref, p_submission)
+  RETURNING id INTO nid;
+  INSERT INTO public.steering_evidence (submission_id, kind, ref, version_label, sha256, title, added_by)
+  SELECT nid, kind, ref, version_label, sha256, title, a FROM public.steering_evidence
+   WHERE submission_id = p_submission AND status = 'current';
+  INSERT INTO public.steering_events (submission_id, committee_id, actor_id, event, detail)
+  VALUES (nid, s.committee_id, a, 'escalated_again', jsonb_build_object('parent_submission_id', p_submission));
+  PERFORM public.steering_notify(public.steering_member_users(s.committee_id, ARRAY['pmo_secretary']),
+    'Steering committee escalation: ' || s.title,
+    'Execution exceeded delegation again; a linked submission re-entered PMO completeness review.',
+    '/pmo/steering-committee');
+  RETURN public.steering_committee_json();
+END $$;
+
+-- Opinion / recommendation / notification: registered, sent to PMO and PM,
+-- never counted in quorum, never changing document or baseline.
+CREATE OR REPLACE FUNCTION steering_respond(p_submission uuid, p_body jsonb, p_reason text) RETURNS jsonb
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path TO 'pg_catalog','public','pg_temp' AS $$
+DECLARE a uuid := public.app_actor(); s public.steering_submissions%ROWTYPE;
+BEGIN
+  IF a IS NULL THEN RAISE EXCEPTION 'not allowed' USING ERRCODE = 'insufficient_privilege'; END IF;
+  PERFORM public.calc_require_reason(p_reason);
+  SELECT * INTO s FROM public.steering_submissions WHERE id = p_submission;
+  IF NOT FOUND THEN PERFORM public.wf_err('not_found', jsonb_build_object('detail','no such submission')); END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.steering_committee_members WHERE committee_id = s.committee_id
+      AND user_id = a AND status = 'active') AND a <> s.presenter_id THEN
+    RAISE EXCEPTION 'not allowed' USING ERRCODE = 'insufficient_privilege'; END IF;
+  INSERT INTO public.steering_responses (submission_id, actor_id, kind, note, gate_ref)
+  VALUES (p_submission, a, p_body->>'kind', p_body->>'note', s.gate_ref);
+  INSERT INTO public.steering_events (submission_id, committee_id, actor_id, event, detail)
+  VALUES (p_submission, s.committee_id, a, 'response_' || (p_body->>'kind'),
+          jsonb_build_object('gate_ref', s.gate_ref, 'counts_in_quorum', false));
+  PERFORM public.steering_notify(
+    ARRAY[s.presenter_id] || public.steering_member_users(s.committee_id, ARRAY['pmo_secretary']),
+    'Steering committee ' || (p_body->>'kind') || ': ' || s.title,
+    p_body->>'note', '/pmo/steering-committee');
+  RETURN public.steering_committee_json();
+END $$;
+
 -- Follow-up tick: reminders, overdue escalation, membership expiry warnings.
 CREATE OR REPLACE FUNCTION steering_tick() RETURNS jsonb
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path TO 'pg_catalog','public','pg_temp' AS $$
 DECLARE a uuid := public.app_actor(); reminded int := 0; escalated int := 0; warned int := 0; r record;
 BEGIN
   IF a IS NULL THEN RAISE EXCEPTION 'not allowed' USING ERRCODE = 'insufficient_privilege'; END IF;
+  -- Voting round deadline on the same file version: expiry without quorum
+  -- closes the round undecided. No response is neither approval nor
+  -- abstention; nothing is approved or activated. Re-presentation is a new
+  -- round (steering_escalate / resubmit), escalation follows the gate path.
+  FOR r IN SELECT sub.* FROM public.steering_submissions sub
+      WHERE sub.stage = 'committee' AND sub.voting_deadline IS NOT NULL AND sub.voting_deadline < now() LOOP
+    DECLARE cfg jsonb := public.steering_settings_resolve(r.committee_id, r.project_code, r.party_key, r.kind);
+            seats int; represented int; needed int;
+    BEGIN
+      SELECT count(*) INTO seats FROM public.steering_committee_members m
+        WHERE m.committee_id = r.committee_id AND m.status = 'active'
+          AND m.term_start <= current_date AND (m.term_end IS NULL OR m.term_end >= current_date)
+          AND m.role IN ('chair','member');
+      SELECT count(*) INTO represented FROM public.steering_votes v
+        WHERE v.submission_id = r.id AND v.choice <> 'recuse';
+      needed := greatest(coalesce((cfg->>'quorum_min')::int,2),
+                         ceil(seats * coalesce((cfg->>'quorum_pct')::numeric,50) / 100)::int);
+      IF represented < needed THEN
+        UPDATE public.steering_submissions SET stage = 'undecided', version = version + 1, updated_at = now()
+          WHERE id = r.id;
+        INSERT INTO public.steering_events (submission_id, committee_id, actor_id, event, detail)
+        VALUES (r.id, r.committee_id, a, 'voting_deadline_undecided',
+                jsonb_build_object('round', r.voting_round, 'represented', represented, 'needed', needed,
+                  'pack', public.steering_pack_sha(r.id)));
+        PERFORM public.steering_notify(
+          ARRAY[r.presenter_id] || public.steering_member_users(r.committee_id, ARRAY['chair','pmo_secretary']),
+          'Steering committee round undecided: ' || r.title,
+          'Voting deadline passed without quorum (' || represented || '/' || needed || '). No approval, no activation; re-present or escalate.',
+          '/pmo/steering-committee');
+        escalated := escalated + 1;
+      END IF;
+    END;
+  END LOOP;
   FOR r IN SELECT act.*, sub.title AS sub_title, sub.committee_id, sub.presenter_id
       FROM public.steering_actions act
       JOIN public.steering_decisions d ON d.id = act.decision_id
@@ -788,6 +950,86 @@ BEGIN
     'valid', (d.id IS NOT NULL AND d.status IN ('active','closed') AND d.evidence_pack_sha256 = pack));
 END $$;
 
+-- Full automation: settings + triggers drive triage, raising, notification,
+-- deadlines, round closure, escalation, task generation, follow-up, closure
+-- and exception escalation. Humans decide only at decision points (vote and
+-- the chair's signed decision, condition-owner closing evidence).
+CREATE OR REPLACE FUNCTION steering_automation_run() RETURNS jsonb
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path TO 'pg_catalog','public','pg_temp' AS $$
+DECLARE triaged int := 0; returned int := 0; r record; cfg jsonb; defs text[];
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'not allowed' USING ERRCODE = 'insufficient_privilege'; END IF;
+  FOR r IN SELECT * FROM public.steering_submissions WHERE stage = 'pmo_review' LOOP
+    cfg := public.steering_settings_resolve(r.committee_id, r.project_code, r.party_key, r.kind);
+    IF coalesce((cfg->'automation'->>'auto_triage')::boolean, true) THEN
+      defs := ARRAY[]::text[];
+      IF r.deviation_summary = '' THEN defs := defs || 'deviation_summary'; END IF;
+      IF r.risks_summary = '' THEN defs := defs || 'risks'; END IF;
+      IF r.options_summary = '' THEN defs := defs || 'options'; END IF;
+      IF r.recommendation = '' THEN defs := defs || 'recommendation'; END IF;
+      IF NOT EXISTS (SELECT 1 FROM public.steering_evidence WHERE submission_id = r.id AND status = 'current')
+        THEN defs := defs || 'evidence_pinned'; END IF;
+      IF array_length(defs, 1) IS NULL THEN
+        UPDATE public.steering_submissions
+           SET stage = CASE WHEN coalesce((cfg->>'require_sponsor_review')::boolean,false)
+                            THEN 'sponsor_review' ELSE 'committee' END,
+               deficiencies = '[]'::jsonb, version = version + 1, updated_at = now()
+         WHERE id = r.id;
+        INSERT INTO public.steering_events (submission_id, committee_id, event, detail)
+        VALUES (r.id, r.committee_id, 'auto_triaged_pass', jsonb_build_object('automation', true));
+        PERFORM public.steering_notify(
+          public.steering_member_users(r.committee_id, ARRAY['chair','member','pmo_secretary']),
+          'Steering committee inbox: ' || r.title,
+          'Auto-triage passed a complete file to the committee. Vote on the pinned version.',
+          '/pmo/steering-committee');
+        triaged := triaged + 1;
+      ELSE
+        UPDATE public.steering_submissions
+           SET stage = 'returned', deficiencies = to_jsonb(defs), version = version + 1, updated_at = now()
+         WHERE id = r.id;
+        INSERT INTO public.steering_events (submission_id, committee_id, event, detail)
+        VALUES (r.id, r.committee_id, 'auto_triaged_returned', jsonb_build_object('deficiencies', to_jsonb(defs)));
+        PERFORM public.steering_notify(ARRAY[r.presenter_id],
+          'Steering committee file returned: ' || r.title,
+          'Deficiencies: ' || array_to_string(defs, ', '), '/pmo/steering-committee');
+        returned := returned + 1;
+      END IF;
+    END IF;
+  END LOOP;
+  RETURN jsonb_build_object('auto_triaged', triaged, 'auto_returned', returned,
+    'follow_up', public.steering_tick());
+END $$;
+
+-- Trigger: quorum reached -> chair notified automatically, decision-ready.
+CREATE OR REPLACE FUNCTION steering_vote_quorum_notify() RETURNS trigger
+  LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'pg_catalog','public','pg_temp' AS $$
+DECLARE s public.steering_submissions%ROWTYPE; cfg jsonb; seats int; represented int; needed int;
+BEGIN
+  SELECT * INTO s FROM public.steering_submissions WHERE id = NEW.submission_id;
+  cfg := public.steering_settings_resolve(s.committee_id, s.project_code, s.party_key, s.kind);
+  IF NOT coalesce((cfg->'automation'->>'auto_notify')::boolean, true) THEN RETURN NEW; END IF;
+  SELECT count(*) INTO seats FROM public.steering_committee_members m
+    WHERE m.committee_id = s.committee_id AND m.status = 'active'
+      AND m.term_start <= current_date AND (m.term_end IS NULL OR m.term_end >= current_date)
+      AND m.role IN ('chair','member');
+  SELECT count(*) INTO represented FROM public.steering_votes v
+    WHERE v.submission_id = s.id AND v.choice <> 'recuse';
+  needed := greatest(coalesce((cfg->>'quorum_min')::int,2),
+                     ceil(seats * coalesce((cfg->>'quorum_pct')::numeric,50) / 100)::int);
+  IF represented >= needed THEN
+    PERFORM public.steering_notify(public.steering_member_users(s.committee_id, ARRAY['chair']),
+      'Steering committee quorum reached: ' || s.title,
+      'Quorum ' || represented || '/' || needed || ' on the pinned version. The chair may record the signed decision.',
+      '/pmo/steering-committee');
+    INSERT INTO public.steering_events (submission_id, committee_id, event, detail)
+    VALUES (s.id, s.committee_id, 'quorum_reached', jsonb_build_object('represented', represented, 'needed', needed));
+  END IF;
+  RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS steering_votes_quorum_notify ON steering_votes;
+CREATE TRIGGER steering_votes_quorum_notify AFTER INSERT OR UPDATE ON steering_votes
+  FOR EACH ROW EXECUTE FUNCTION steering_vote_quorum_notify();
+
 DO $$ DECLARE f text; BEGIN
   FOREACH f IN ARRAY ARRAY[
     'steering_settings_resolve(uuid,text,text,text)','steering_pack_sha(uuid)',
@@ -795,7 +1037,7 @@ DO $$ DECLARE f text; BEGIN
     'steering_committee_json()','steering_committee_save(jsonb,text)','steering_settings_save(jsonb,text)',
     'steering_submit(jsonb,text)','steering_review(uuid,jsonb,text)','steering_vote(uuid,jsonb,text)',
     'steering_decide(uuid,jsonb,text)','steering_evidence_change(uuid,jsonb,text)',
-    'steering_action_close(uuid,jsonb,text)','steering_tick()','steering_verify(uuid)'] LOOP
+    'steering_action_close(uuid,jsonb,text)','steering_acknowledge(uuid,text)','steering_escalate(uuid,jsonb,text)','steering_respond(uuid,jsonb,text)','steering_tick()','steering_verify(uuid)','steering_automation_run()','steering_vote_quorum_notify()'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
@@ -808,7 +1050,7 @@ DO $$ DECLARE def text; BEGIN
   def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
   IF position('''steering_committees''' IN def) = 0 AND position('''access_requests''' IN def) > 0 THEN
     def := replace(def, '''access_requests''',
-      '''access_requests'', ''steering_committees'', ''steering_committee_members'', ''steering_committee_settings'', ''steering_submissions'', ''steering_evidence'', ''steering_reviews'', ''steering_votes'', ''steering_decisions'', ''steering_actions'', ''steering_events''');
+      '''access_requests'', ''steering_committees'', ''steering_committee_members'', ''steering_committee_settings'', ''steering_submissions'', ''steering_evidence'', ''steering_reviews'', ''steering_votes'', ''steering_decisions'', ''steering_actions'', ''steering_events'', ''steering_acknowledgements'', ''steering_responses''');
     EXECUTE def;
   END IF;
 END $$;
