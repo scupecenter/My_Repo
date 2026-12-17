@@ -243,6 +243,7 @@ describe('hybrid mode list', () => {
       'POST /vendor-sla/rules', 'POST /vendor-sla/assess', 'POST /vendor-sla/scorecards/generate', 'GET /vendor-sla/scorecards',
       'POST /document-review/compare', 'POST /document-review/stamps', 'GET /document-review/files/:file_id/stamps', 'POST /incident-investigations',
       'POST /incident-investigations/capa', 'POST /incident-investigations/close', 'GET /incident-investigations/indicators',
+      'GET /approval-engine', 'PUT /approval-engine', 'GET /approval-engine/decisions', 'GET /approval-engine/inbox', 'POST /approval-engine/escalation-tick',
       'POST /auth/local/login', 'POST /auth/local/password', 'POST /auth/local/password-reset/request', 'POST /auth/local/password-reset/confirm',
       'POST /auth/local/step-up', 'POST /auth/local/2fa', 'POST /auth/local/2fa/device-code', 'POST /auth/local/2fa/passkey/options',
       'POST /auth/local/2fa/passkey', 'POST /auth/local/2fa/enrol/start', 'POST /auth/local/2fa/enrol/confirm', 'POST /auth/local/2fa/recovery-codes',
@@ -582,6 +583,7 @@ describe('hybrid mode list', () => {
       'GET /ai/design48/plc-external9/settings', 'GET /ai/design48/plc-external9/settings/export', 'GET /ai/design48/plc-external9/surface',
       'POST /ai/design48/plc-external9/records', 'POST /ai/design48/plc-external9/records/:id/transition', 'POST /ai/design48/plc-external9/run',
       'POST /ai/design48/plc-external9/settings/rollback', 'POST /ai/design48/plc-external9/tick', 'PUT /ai/design48/plc-external9/settings',
+      'GET /ai/design48/automation/records', 'GET /ai/design48/automation/settings', 'GET /ai/design48/automation/settings/export', 'GET /ai/design48/automation/surface', 'POST /ai/design48/automation/records', 'POST /ai/design48/automation/records/:id/transition', 'POST /ai/design48/automation/run', 'POST /ai/design48/automation/settings/rollback', 'POST /ai/design48/automation/tick', 'PUT /ai/design48/automation/settings',
       'GET /settings/login-page/public', 'GET /settings/login-page/background/:slot', 'PUT /settings/login-page/background/:slot',
       'PATCH /settings/login-page/background/:slot', 'GET /settings/signin-block', 'PUT /settings/signin-block', 'GET /settings/signin-block/public',
       'GET /settings/capacity-plan', 'PUT /settings/capacity-plan', 'GET /capacity/plan', 'GET /settings/pmo-workforce',
@@ -929,6 +931,12 @@ describe('hybrid mode list', () => {
       'POST /pmo/stage-gates/assurance/assess', 'GET /settings/rollout-plan', 'PUT /settings/rollout-plan', 'POST /settings/rollout-plan/overrides',
       'GET /pmo/rollout-plans', 'POST /pmo/rollout-plans/import', 'POST /pmo/rollout-plans/ai-draft', 'GET /pmo/rollout-plans/metrics',
       'GET /pmo/rollout-plans/:id', 'POST /pmo/rollout-plans/:id/preview', 'POST /pmo/rollout-plans/:id/decide', 'POST /pmo/rollout-plans/:id/apply',
+      'GET /settings/client-setup/migration-import', 'PUT /settings/client-setup/migration-import', 'GET /settings/client-setup/migration-import/entities',
+      'POST /settings/client-setup/migration-import/runs', 'GET /settings/client-setup/migration-import/runs', 'GET /settings/client-setup/migration-import/runs/:id',
+      'POST /settings/client-setup/migration-import/runs/:id/apply', 'POST /settings/client-setup/migration-import/runs/:id/undo', 'GET /settings/client-setup/migration-import/runs/:id/report.csv',
+      'GET /settings/client-setup/commercial-checklist', 'PUT /settings/client-setup/commercial-checklist', 'GET /settings/client-setup/commercial-checklist/items',
+      'POST /settings/client-setup/commercial-checklist/items', 'PATCH /settings/client-setup/commercial-checklist/items/:id', 'POST /settings/client-setup/commercial-checklist/reset',
+      'GET /settings/imports/excel-security', 'PUT /settings/imports/excel-security',
     ]);
     expect(realApiHandlers(false)).toHaveLength(0);
     expect(realApiHandlers(true)).toHaveLength(REAL_API_AUTH_USERS.length);

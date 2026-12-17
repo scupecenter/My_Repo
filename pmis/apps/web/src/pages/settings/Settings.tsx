@@ -188,6 +188,9 @@ import { MaskedFields } from './MaskedFields';
 import { ChangePreviewSwitch } from '@/components/ChangePreview';
 import { SettingsSearch, WhereUsed } from './SettingsSearch';
 import { SettingsBundle } from './SettingsBundle';
+import { ApprovalEngineSettings } from './ApprovalEngineSettings';
+import { ClientSetupMigrationImport } from './ClientSetupMigrationImport';
+import { ClientSetupChecklist } from './ClientSetupChecklist';
 import { SettingsSidebar } from './SettingsSidebar';
 import { SettingsHome } from './SettingsHome';
 import { SettingsGroupPage } from './SettingsGroupPage';
@@ -467,6 +470,8 @@ export function SettingsRoutes() {
           <Route path="branding" element={<ClientBrandingSettings />} />
           <Route path="trial" element={<ClientTrialSettings />} />
           <Route path="footer" element={<ClientFooterSettings />} />
+          <Route path="import" element={<ClientSetupMigrationImport />} />
+          <Route path="checklist" element={<ClientSetupChecklist />} />
         </Route>
         <Route path="screens" element={<TabFrame tab="screens" />}>
           <Route index element={<Navigate to="dashboard" replace />} />
@@ -531,6 +536,7 @@ export function SettingsRoutes() {
           <Route path="rules" element={<AlertRules />} />
           <Route path="triggers" element={<LinkTriggers />} />
           <Route path="push" element={<WebPushSettings />} />
+          <Route path="approval-engine" element={<ApprovalEngineSettings />} />
         </Route>
         <Route path="workflow" element={<TabFrame tab="workflow" />}>
           <Route index element={<Navigate to="editor" replace />} />

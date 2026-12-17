@@ -53,10 +53,11 @@ AiSettings.tsx, ApprovalLimits.tsx, CompanyScoreSettings.tsx, ConnectMobileSetti
 RagSettingsShell.tsx, VersionedSelectSetting.tsx (shared shells registering the guard
 for the pages that use them).
 
-### Registered without onSave — dirty-only (7)
+### Registered without onSave — dirty-only (9)
 
 AiWriteSettings.tsx, ExpiryRadar.tsx, WarehouseLots.tsx, ApiPerfSettings.tsx,
-ClientErrorSettings.tsx, SystemHealth.tsx, SettingsCoverage.tsx — each saves through its own dialog or button,
+ClientErrorSettings.tsx, SystemHealth.tsx, SettingsCoverage.tsx, ClientSetupChecklist.tsx,
+ClientSetupMigrationImport.tsx — each saves through its own dialog or button,
 never through the guard. The Settings save bar shows them as "cannot be saved from
 here" instead of skipping them silently.
 
@@ -97,6 +98,8 @@ Label undo: ticking or unticking a label in `LabelPicker` toasts what happened w
 - The star toggle (`settings-star`) on every section stores the starred sections in the person's server draft `form.viewpref.settings-stars` (max 12).
 
 - `ApiPerfSettings.tsx` — registered without onSave (dirty-only; saves through its own dialog/button).
+
+- `ApprovalEngineSettings.tsx` — registered without onSave (dirty-only; saves through its own dialog/button).
 
 - `ClientErrorSettings.tsx` — registered without onSave (dirty-only; saves through its own dialog/button).
 
