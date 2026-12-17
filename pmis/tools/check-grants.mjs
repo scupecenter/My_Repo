@@ -2,8 +2,8 @@
 // GRANT-TEMPLATE inventory (security hardening, least privilege): lists the SECURITY DEFINER functions that the migrations create and whose EXECUTE
 // right is not closed to PUBLIC. PostgreSQL gives EXECUTE to PUBLIC on every new function, so a definer function without
 // `REVOKE ALL ON FUNCTION ... FROM PUBLIC` can be called by any role that can connect. Also lists every `GRANT EXECUTE ... TO PUBLIC`.
-// Limit: this is a static reading of the migration text. 0003 sets ALTER DEFAULT PRIVILEGES (REVOKE EXECUTE FROM PUBLIC) for functions created by pmis_definer and
-// pmis_identity_owner; a listed function may therefore already be closed in a real database. The list is the set to confirm there, not a proof of exposure.
+// Limit: this is a static reading of the migration text. 0003 sets ALTER DEFAULT PRIVILEGES (REVOKE EXECUTE FROM PUBLIC) for functions created by sham_definer and
+// sham_identity_owner; a listed function may therefore already be closed in a real database. The list is the set to confirm there, not a proof of exposure.
 // Static, needs no database. It parses CREATE FUNCTION and REVOKE/GRANT in migration order, including the standard loop of docs/spec/grant-template.md
 // (FOREACH f IN ARRAY ARRAY['name(args)', ...] ... REVOKE ALL ON FUNCTION %s FROM PUBLIC).
 // Report mode by default: always exits 0 and prints the list. `--strict` exits 1 when anything is listed (for a later CI step, not wired here).
