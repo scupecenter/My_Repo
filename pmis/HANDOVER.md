@@ -1,5 +1,7 @@
 # Workspace: Handover to the implementation developer
 
+> **Engine F (2026-12-12, migration 9920, contract 0.15.9920):** one approval decision record/inbox over the quorum tables (9120), quorum hook in wf_complete_hw/wf_reject, consumer ticks registered once in job_registry/job-gate, cal_* wrappers, entity_lock_state/guard, one ETag convention. OFF by default (approvals.engine). Spec: `docs/specs/engine-f-state-time-locks.md`.
+
 > **Attendance field link (2026-12-15, ISDP-07, migration 9957):** clock-in linked to the explicitly chosen task, site, Approved/Active Permit to Work, contractors team, EHS photo and team count/members, with an aggregated distance report by site/day/task/PTW/team (JSON and CSV), live card and AI/Ask draft. Off by default (`attendance.config.field_link`); no new permission key. Doc: `docs/ops/attendance-field-link.md`.
 
 > **Rollout Plan / One Plan (2026-12-15, #3916, migration 9799, ISDP-01):** versioned network-planning import per project with preview Diff, governed approval (never the creator) and idempotent generation of each site tasks (`task_instances`) and WBS nodes/dependencies; approved work never touched, re-import is a new version. Settings `pmo.rollout` off by default with portfolio/project/site-type overrides, central notifications/automation, AI/Ask draft only. Spec `docs/specs/rollout-one-plan.md`; tests `rollout-plan.test.ts`. Checking/merge/operational acceptance separate.

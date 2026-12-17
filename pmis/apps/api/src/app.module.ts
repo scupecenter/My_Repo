@@ -151,6 +151,8 @@ import { LibraryMenuController } from './library/library.controller';
 import { LibraryMenuService } from './library/library.service';
 import { DbService } from './db/db.service';
 import { DbCallService } from './db/db-call.service';
+import { APPROVAL_ENGINE_CONTROLLERS, APPROVAL_ENGINE_PROVIDERS, DESIGN48_AUTOMATION_CONTROLLERS, DESIGN48_AUTOMATION_PROVIDERS } from './approvals-engine/approval-engine.providers';
+import { EsignController, ExternalSettingsController, ReleasesController, ScimController, SyncWebhookController, TeamsSettingsController, TeamsWebhookController } from './integrations/external-integrations.controller';
 import { ATTENDANCE_AREA_CONTROLLERS, ATTENDANCE_AREA_PROVIDERS } from './attendance/attendance-area.providers';
 import { SnagsController } from './qc/snags.controller';
 import { WarehouseStockCardController } from './dashboard/warehouse-stock-card.controller';
@@ -192,8 +194,6 @@ import { RagThresholdsService } from './settings/rag-thresholds.service';
 import { ChangeLogController } from './dashboard/change-log.controller';
 import { ChangeLogService } from './dashboard/change-log.service';
 import { OutboundController } from './integrations/outbound.controller';
-import { EsignController, ExternalSettingsController, ReleasesController, ScimController, SyncWebhookController } from './integrations/external-integrations.controller';
-import { TeamsSettingsController, TeamsWebhookController } from './integrations/external-integrations.controller';
 import { ExternalIntegrationsService } from './integrations/external-integrations.service';
 import { GithubAdminController, GithubController } from './integrations/github.controller'; // FT-14 (4263: GitHub inbound)
 import { OutboundService } from './integrations/outbound.service';
@@ -499,6 +499,7 @@ import { CustomWidgetsService } from './dashboard/custom-widgets.service';
 export function appModuleFor(config: AppConfig) {
   @Module({
     controllers: [
+      ...DESIGN48_AUTOMATION_CONTROLLERS, // ai-design48 automation wiring
       ...PERF_UI_CONTROLLERS, // perf ui + ai-design48 mobile wiring (perf-ui.providers)
       Design48ConnectController, // ai-design48 connect wiring
       Design48FoundationController, // ai-design48 foundation wiring
@@ -524,7 +525,7 @@ TrainingModeController, DashboardController, DashboardSharesController, Dashboar
 CapacityController,
 OpsLimitsController, 
 StartChecklistController,
-      JobRegistryController, LinkFillsController, LinkDeriveController,
+      JobRegistryController, LinkFillsController, ...APPROVAL_ENGINE_CONTROLLERS, LinkDeriveController,
       WeeklyDraftController, 
 LinkTriggersController, 
 GuestAccessController,
@@ -630,6 +631,7 @@ GuestAccessController,
       PmoFinanceController, // 0.15.9613 (9613): PMO finance (funding, currencies, CapEx/OpEx, ledger reconciliation)
     ],
     providers: [
+      ...DESIGN48_AUTOMATION_PROVIDERS, // ai-design48 automation wiring
       ...PERF_UI_PROVIDERS, // perf ui + ai-design48 mobile wiring (perf-ui.providers)
       Design48ConnectService, // ai-design48 connect wiring
       Design48DomainService, // ai-design48 domain wiring
@@ -656,7 +658,7 @@ CapacityService,
 OpsLimitsService, 
 StartChecklistService,
       ...PMO_RISK_PROVIDERS, // PMO risk + predictive (pmo-area.providers)
-      JobRegistryService, LinkFillsService, LinkDeriveService,
+      JobRegistryService, LinkFillsService, ...APPROVAL_ENGINE_PROVIDERS, LinkDeriveService,
       WeeklyDraftService, 
 LinkTriggersService, 
 GuestAccessService, PmoAllocationService, HealthChecks,

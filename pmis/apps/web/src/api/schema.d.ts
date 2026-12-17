@@ -34270,6 +34270,85 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/approval-engine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Approval engine state (switch, escalate_workdays, areas, stages, separation of duties, version; settings view)
+         */
+        get: operations["getApprovalEngine"];
+        /**
+         * Set approval engine switch and stages (all-regions settings admin, reason, step-up, If-Match)
+         */
+        put: operations["putApprovalEngine"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/approval-engine/decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One decision record, newest first (approvals view, region-filtered)
+         */
+        get: operations["getApprovalDecisions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/approval-engine/inbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One approvals inbox (workflow tasks and quorum subjects waiting on the caller)
+         */
+        get: operations["getApprovalInbox"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/approval-engine/escalation-tick": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run the approval escalation tick now (settings admin, step-up)
+         */
+        post: operations["postApprovalEscalationTick"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/approval-quorum/policies": {
         parameters: {
             query?: never;
@@ -62938,11 +63017,38 @@ export interface components {
             code: "cluster_will_be_created" | "outside_libya" | "list_other" | "similar_site_code" | "duplicate_name" | "close_coordinates";
             message: string;
         };
+        /** @description Creator/submitter cannot review or approve their own record. Scope keys are register keys plus workflow_tasks and site_creation; an empty registers list means every scope. */
+        SeparationOfDuties: {
+            enabled: boolean;
+            registers: string[];
+            apply_to_admins: boolean;
+            /** @description Break-glass self-approval needs a reason and step-up and is noted in history. */
+            break_glass_allowed: boolean;
+        };
+        ApprovalEngineState: {
+            enabled: boolean;
+            escalate_workdays: number;
+            separation_of_duties: components["schemas"]["SeparationOfDuties"];
+            areas: {
+                [key: string]: unknown;
+            }[];
+            stages: {
+                [key: string]: unknown;
+            }[];
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: {
+                [key: string]: unknown;
+            } | null;
+            version: number;
+            can_edit: boolean;
+        };
         SiteDraftDecision: {
             /** @enum {string} */
             action: "approve" | "reject";
             /** @description Required for `reject`. */
             note?: string;
+            break_glass_reason?: string;
         };
         SitePatch: {
             /** @description Field code -> value; null clears. */
@@ -63878,6 +63984,7 @@ export interface components {
             /** @description Mandatory on reject. */
             note?: string;
             via?: components["schemas"]["WorkflowVia"];
+            break_glass_reason?: string;
         };
         /**
          * @description 0.15.31 (F3): an AND/OR filter of a list, two levels at most: the root group holds conditions and groups of conditions. At most 20 items per group,
@@ -88024,6 +88131,7 @@ export interface operations {
                 "application/json": {
                     note?: string;
                     via?: components["schemas"]["WorkflowVia"];
+                    break_glass_reason?: string;
                 };
             };
         };
@@ -88055,6 +88163,7 @@ export interface operations {
                 "application/json": {
                     note?: string;
                     via?: components["schemas"]["WorkflowVia"];
+                    break_glass_reason?: string;
                 };
             };
         };
@@ -88085,6 +88194,7 @@ export interface operations {
                 "application/json": {
                     note?: string;
                     via?: components["schemas"]["WorkflowVia"];
+                    break_glass_reason?: string;
                 };
             };
         };
@@ -130103,6 +130213,200 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getApprovalEngine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Engine state; ETag carries the quoted integer version */
+            200: {
+                headers: {
+                    /** @description Quoted integer version */
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalEngineState"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No settings view */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    putApprovalEngine: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                    escalate_workdays?: number;
+                    stages: {
+                        [key: string]: unknown;
+                    }[];
+                    separation_of_duties?: components["schemas"]["SeparationOfDuties"];
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Updated state */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalEngineState"];
+                };
+            };
+            /** @description Not an all-regions settings admin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Stale If-Match */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description If-Match missing */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getApprovalDecisions: {
+        parameters: {
+            query?: {
+                area?: string;
+                register_key?: string;
+                subject_id?: string;
+                before?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Decision rows */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description No approvals view */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getApprovalInbox: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Inbox items */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description No approvals view */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    postApprovalEscalationTick: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Notices written */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        notified: number;
+                    };
+                };
+            };
+            /** @description Not a settings admin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     saveApprovalQuorumPolicy: {
