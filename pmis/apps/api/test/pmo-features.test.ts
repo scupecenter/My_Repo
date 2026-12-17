@@ -3,6 +3,7 @@ import type { NestExpressApplication } from "@nestjs/platform-express";
 import { Client as PgClient } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { startApp, superDb } from "./helpers";
+import { approveFlex, createRec, team } from "./reg-helpers";
 import { actor, makeSite, plainAdmin } from "./wf-helpers";
 
 /**
@@ -400,12 +401,36 @@ describe("pmo features (contract 0.15.9690)", () => {
       reason: REASON, project_id: projectB, suggestion: "Order the vendor a month earlier.",
     })).status).toBe(200);
 
-    // H-15 benefits rollup: computed read-only over the merged #3864 benefits register
+    // H-15 benefits rollup: computed read-only over the merged #3864 benefits register, and
+    // scoped to this portfolio: a benefit realised under PF-J4 returns to this portfolio's
+    // rollup, a benefit realised under another portfolio code does not leak into it.
+    const rollBefore = await admin.api.call("post", "/pmo-features/benefits/rollup", { reason: REASON, portfolio_id: portfolioId });
+    expect(rollBefore.status, JSON.stringify(rollBefore.body)).toBe(200);
+    expect(rollBefore.body.basis).toBe("benefit_registers_3864");
+    await db.query("SELECT pg_advisory_lock(770101)"); // the benefits register suite's lock (region 2 holders)
+    try {
+      const bt = await team(app, db, "benefits_realization", "benefits_realization", 2);
+      const mkBenefit = async (code: string, portfolioCode: string, realized: number, target: number) => {
+        const rec = await createRec(bt, {
+          benefit_code: code, title: `Rollup benefit ${code}`, category: "Operational",
+          business_owner: bt.entry.user.id, baseline_value: 0, baseline_date: "2026-01-01",
+          target_value: target, target_date: "2027-06-30", realized_value: realized,
+          status: "Planned", portfolio_code: portfolioCode,
+        });
+        const done = await approveFlex(bt, rec.id, rec.version);
+        expect(done).toMatchObject({ state: "approved", is_current: true });
+      };
+      const suffix = randomUUID().slice(0, 8);
+      await mkBenefit(`BEN-J4-${suffix}`, "PF-J4", 70000, 100000);
+      await mkBenefit(`BEN-OTH-${suffix}`, "PF-OTHER-J4", 90000, 120000);
+    } finally {
+      await db.query("SELECT pg_advisory_unlock(770101)");
+    }
     const roll = await admin.api.call("post", "/pmo-features/benefits/rollup", { reason: REASON, portfolio_id: portfolioId });
     expect(roll.status, JSON.stringify(roll.body)).toBe(200);
     expect(roll.body.basis).toBe("benefit_registers_3864");
-    expect(Number(roll.body.realized_total)).toBeGreaterThanOrEqual(0);
-    expect(Number(roll.body.target_total)).toBeGreaterThanOrEqual(0);
+    expect(Number(roll.body.realized_total) - Number(rollBefore.body.realized_total)).toBe(70000);
+    expect(Number(roll.body.target_total) - Number(rollBefore.body.target_total)).toBe(100000);
 
     // H-12 comments on PMO records, with @-mentions
     await db.query(
