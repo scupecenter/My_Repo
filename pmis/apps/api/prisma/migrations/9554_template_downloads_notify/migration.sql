@@ -38,7 +38,7 @@ GRANT EXECUTE ON FUNCTION template_download_mark(text) TO pmis_definer, pmis_app
 
 CREATE OR REPLACE FUNCTION tpl_sync(p_template text, p_reason text DEFAULT NULL) RETURNS integer
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE d public.template_definitions%ROWTYPE; cols jsonb; h text; cs text; cur public.template_versions%ROWTYPE; fsv integer; nv integer; why text; holder record;
+DECLARE d public.template_definitions%ROWTYPE; cols jsonb; h text; cs text; cur public.template_versions%ROWTYPE; fsv integer; nv integer; why text;
 BEGIN
   SELECT * INTO d FROM public.template_definitions WHERE template_id = p_template;
   IF NOT FOUND THEN RETURN NULL; END IF;
@@ -76,12 +76,26 @@ BEGIN
     INSERT INTO public.audit_log (action, entity_type, entity_id, before, after, reason, actor_id)
     VALUES ('template_version_issued', 'template', p_template, jsonb_build_object('version', cur.version, 'field_set_hash', cur.field_set_hash),
             jsonb_build_object('version', nv, 'field_set_hash', h, 'columns', jsonb_array_length(cols)), coalesce(p_reason, why), public.app_actor());
-    -- 9554: the holders of an older file hear about the new version, once per version.
-    FOR holder IN SELECT user_id, version FROM public.template_downloads WHERE template_id = p_template AND version < nv AND (notified_version IS NULL OR notified_version < nv) LOOP
-      PERFORM public.notify_one(holder.user_id, 'template_changed', 'Template ' || p_template || ' is now v' || nv::text,
-        'The copy you downloaded is v' || holder.version::text || '. Download the new version before you fill it.', '/templates', NULL, NULL, NULL, 'title');
-    END LOOP;
-    UPDATE public.template_downloads SET notified_version = nv WHERE template_id = p_template AND version < nv AND (notified_version IS NULL OR notified_version < nv);
+    -- 9554 + trust item 12: queue one notice per holder per published version (unique row = never twice), honouring the
+    -- flexible setting templates.holder_notify (enabled / mandatory / channels / grouping, per-template override).
+    -- Immediate grouping flushes now; digest grouping leaves rows due later for template_holder_notify_flush().
+    DECLARE cfg jsonb := public.template_holder_notify_cfg(p_template);
+    BEGIN
+      IF coalesce((cfg ->> 'enabled')::boolean, true) THEN
+        INSERT INTO public.template_holder_notify_queue (template_id, user_id, version, held_version, channels, mandatory, due_at)
+        SELECT p_template, td.user_id, nv, td.version,
+               ARRAY(SELECT jsonb_array_elements_text(cfg -> 'channels')),
+               coalesce((cfg ->> 'mandatory')::boolean, false),
+               CASE WHEN cfg ->> 'grouping' = 'digest'
+                    THEN now() + make_interval(hours => coalesce((cfg ->> 'digest_hours')::integer, 24))
+                    ELSE now() END
+          FROM public.template_downloads td
+         WHERE td.template_id = p_template AND td.version < nv AND (td.notified_version IS NULL OR td.notified_version < nv)
+        ON CONFLICT (template_id, user_id, version) DO NOTHING;
+        UPDATE public.template_downloads SET notified_version = nv WHERE template_id = p_template AND version < nv AND (notified_version IS NULL OR notified_version < nv);
+        PERFORM public.template_holder_notify_flush(now());
+      END IF;
+    END;
     RETURN nv;
   END IF;
   RETURN cur.version;
@@ -125,6 +139,213 @@ LANGUAGE sql IMMUTABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg
   ) AS t(ord, code, category, label_en, label_ar, kind, recipients, admins_only, mandatory, immediate, email)
 $$;
 
+
+-- ---------------------------------------------------------------------------------------------------------------------
+-- Trust item 12: flexible holder-notice settings, queue (grouping) and central dispatch. One queue row per
+-- (template, holder, version) is the once-only guarantee; dispatch goes through the central notifications unit
+-- (notify_one for in_app, an email-channel row for email, both subject to the central gates unless mandatory).
+-- ---------------------------------------------------------------------------------------------------------------------
+CREATE TABLE public.template_holder_notify_queue (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  template_id text NOT NULL REFERENCES public.template_definitions (template_id) ON DELETE CASCADE ON UPDATE CASCADE,
+  user_id uuid NOT NULL REFERENCES public.users (id) ON DELETE CASCADE ON UPDATE CASCADE,
+  version integer NOT NULL,
+  held_version integer NOT NULL,
+  channels text[] NOT NULL DEFAULT ARRAY['in_app'],
+  mandatory boolean NOT NULL DEFAULT false,
+  due_at timestamptz NOT NULL DEFAULT now(),
+  sent_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (template_id, user_id, version),
+  CHECK (channels <@ ARRAY['in_app', 'email'] AND cardinality(channels) >= 1)
+);
+COMMENT ON TABLE public.template_holder_notify_queue IS '9554/item12: one queued holder notice per template version; digest rows wait for due_at, sent_at is set once by the flush.';
+ALTER TABLE public.template_holder_notify_queue ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.template_holder_notify_queue FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS rls_definer ON public.template_holder_notify_queue;
+CREATE POLICY rls_definer ON public.template_holder_notify_queue FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.template_holder_notify_queue TO pmis_definer;
+
+CREATE OR REPLACE FUNCTION template_holder_notify_seed() RETURNS jsonb
+LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, public, pg_temp AS $$
+  SELECT jsonb_build_object('enabled', true, 'mandatory', false, 'channels', jsonb_build_array('in_app'),
+                            'grouping', 'immediate', 'digest_hours', 24, 'overrides', '{}'::jsonb)
+$$;
+
+CREATE OR REPLACE FUNCTION template_holder_notify_json() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE s public.settings%ROWTYPE;
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'template holder notify: no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  SELECT * INTO s FROM public.settings WHERE key = 'templates.holder_notify';
+  RETURN public.template_holder_notify_seed() || coalesce(s.value -> 'config', '{}'::jsonb)
+      || jsonb_build_object('version', coalesce((s.value ->> 'version')::integer, 0));
+END $$;
+
+-- Effective config for one template: seed <- stored config <- per-template override (override wins, field by field).
+CREATE OR REPLACE FUNCTION template_holder_notify_cfg(p_template text) RETURNS jsonb
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+  SELECT public.template_holder_notify_seed()
+      || coalesce((SELECT s.value -> 'config' FROM public.settings s WHERE s.key = 'templates.holder_notify'), '{}'::jsonb)
+      || coalesce((SELECT s.value -> 'config' -> 'overrides' -> p_template FROM public.settings s WHERE s.key = 'templates.holder_notify'), '{}'::jsonb)
+$$;
+
+CREATE OR REPLACE FUNCTION admin_set_template_holder_notify(p_body jsonb, p_reason text, p_version integer) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE cur jsonb; errs jsonb := '[]'::jsonb; k text; iv integer; res jsonb; ov jsonb; okv text;
+BEGIN
+  PERFORM public.calc_require_admin('admin.settings', true);
+  PERFORM public.calc_require_reason(p_reason);
+  INSERT INTO public.settings (key, value, description, updated_at)
+  VALUES ('templates.holder_notify', jsonb_build_object('config', public.template_holder_notify_seed(), 'version', 0),
+          'Item 12: holder notice on template publish - enabled, mandatory, channels, grouping (immediate/digest), per-template overrides (migration 9554).', now())
+  ON CONFLICT (key) DO NOTHING;
+  PERFORM 1 FROM public.settings WHERE key = 'templates.holder_notify' FOR UPDATE;
+  cur := public.template_holder_notify_json();
+  IF p_version IS NOT NULL AND p_version <> (cur ->> 'version')::integer THEN PERFORM public.wf_err('precondition_failed'); END IF;
+  IF p_body IS NULL OR jsonb_typeof(p_body) <> 'object' THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/', 'invalid', 'An object.')));
+  END IF;
+  FOR k IN SELECT jsonb_object_keys(p_body) LOOP
+    IF k NOT IN ('enabled', 'mandatory', 'channels', 'grouping', 'digest_hours', 'overrides') THEN
+      errs := errs || public.reg_err_item('/' || k, 'unknown_key', 'Unknown key.');
+    END IF;
+  END LOOP;
+  FOREACH k IN ARRAY ARRAY['enabled', 'mandatory'] LOOP
+    IF p_body ? k AND jsonb_typeof(p_body -> k) IS DISTINCT FROM 'boolean' THEN
+      errs := errs || public.reg_err_item('/' || k, 'invalid', 'true or false.');
+    END IF;
+  END LOOP;
+  IF p_body ? 'channels' AND (jsonb_typeof(p_body -> 'channels') IS DISTINCT FROM 'array'
+      OR jsonb_array_length(p_body -> 'channels') NOT BETWEEN 1 AND 2
+      OR EXISTS (SELECT 1 FROM jsonb_array_elements_text(p_body -> 'channels') c WHERE c NOT IN ('in_app', 'email'))) THEN
+    errs := errs || public.reg_err_item('/channels', 'invalid', 'A non-empty list drawn from in_app, email.');
+  END IF;
+  IF p_body ? 'grouping' AND coalesce(p_body ->> 'grouping', '') NOT IN ('immediate', 'digest') THEN
+    errs := errs || public.reg_err_item('/grouping', 'invalid', 'immediate or digest.');
+  END IF;
+  IF p_body ? 'digest_hours' AND ((p_body ->> 'digest_hours') !~ '^[0-9]{1,3}$' OR (p_body ->> 'digest_hours')::integer NOT BETWEEN 1 AND 168) THEN
+    errs := errs || public.reg_err_item('/digest_hours', 'out_of_range', 'Whole hours from 1 to 168.');
+  END IF;
+  IF p_body ? 'overrides' THEN
+    IF jsonb_typeof(p_body -> 'overrides') IS DISTINCT FROM 'object' THEN
+      errs := errs || public.reg_err_item('/overrides', 'invalid', 'An object keyed by template id.');
+    ELSE
+      FOR okv, ov IN SELECT key, value FROM jsonb_each(p_body -> 'overrides') LOOP
+        IF jsonb_typeof(ov) IS DISTINCT FROM 'object'
+           OR EXISTS (SELECT 1 FROM jsonb_object_keys(ov) x WHERE x NOT IN ('enabled', 'mandatory', 'channels', 'grouping', 'digest_hours'))
+           OR (ov ? 'grouping' AND coalesce(ov ->> 'grouping', '') NOT IN ('immediate', 'digest'))
+           OR (ov ? 'channels' AND (jsonb_typeof(ov -> 'channels') IS DISTINCT FROM 'array' OR jsonb_array_length(ov -> 'channels') NOT BETWEEN 1 AND 2
+               OR EXISTS (SELECT 1 FROM jsonb_array_elements_text(ov -> 'channels') c WHERE c NOT IN ('in_app', 'email')))) THEN
+          errs := errs || public.reg_err_item('/overrides/' || okv, 'invalid', 'A partial holder-notice config for that template.');
+        END IF;
+      END LOOP;
+    END IF;
+  END IF;
+  IF jsonb_array_length(errs) > 0 THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', errs)); END IF;
+  SELECT coalesce((value ->> 'version')::integer, 0) INTO iv FROM public.settings WHERE key = 'templates.holder_notify';
+  UPDATE public.settings
+     SET value = jsonb_build_object('config', (cur - 'version') || p_body, 'version', iv + 1),
+         updated_by = public.app_actor(), updated_at = clock_timestamp()
+   WHERE key = 'templates.holder_notify';
+  res := public.template_holder_notify_json();
+  PERFORM public.log_audit_write('template_holder_notify_update', 'setting', 'templates.holder_notify',
+    cur - 'version', res - 'version', btrim(p_reason));
+  RETURN res;
+END $$;
+
+CREATE TRIGGER b_settings_tplnotify_insert BEFORE INSERT ON settings FOR EACH ROW
+  WHEN (NEW.key = 'templates.holder_notify') EXECUTE FUNCTION settings_guarded_keys();
+CREATE TRIGGER b_settings_tplnotify_update BEFORE UPDATE ON settings FOR EACH ROW
+  WHEN (OLD.key = 'templates.holder_notify' OR NEW.key = 'templates.holder_notify') EXECUTE FUNCTION settings_guarded_keys();
+CREATE TRIGGER b_settings_tplnotify_delete BEFORE DELETE ON settings FOR EACH ROW
+  WHEN (OLD.key = 'templates.holder_notify') EXECUTE FUNCTION settings_guarded_keys();
+
+-- Mandatory notices are not silenced by personal prefs / quiet time: the flush raises a transaction-local flag and
+-- the two central gates learn it (patched in place, asserted, idempotent - the 582 anchors).
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.notifications_user_gate()'::regprocedure);
+  IF position('template_notify_mandatory' IN def) = 0 THEN
+    IF position('IF public.notif_kind_mandatory(NEW.kind) THEN RETURN NEW; END IF;' IN def) = 0 THEN
+      RAISE EXCEPTION 'notifications_user_gate: mandatory anchor not found'; END IF;
+    EXECUTE replace(def, 'IF public.notif_kind_mandatory(NEW.kind) THEN RETURN NEW; END IF;',
+      'IF public.notif_kind_mandatory(NEW.kind) THEN RETURN NEW; END IF;'
+      || ' IF NEW.kind = ''template_changed'' AND coalesce(current_setting(''app.template_notify_mandatory'', true), ''x'') = ''1'' THEN RETURN NEW; END IF;');
+  END IF;
+  def := pg_get_functiondef('public.notif_user_mail_blocked(uuid,text,text,text)'::regprocedure);
+  IF position('template_notify_mandatory' IN def) = 0 THEN
+    IF position('IF public.notif_kind_mandatory(p_kind)' IN def) = 0 THEN
+      RAISE EXCEPTION 'notif_user_mail_blocked: mandatory anchor not found'; END IF;
+    EXECUTE replace(def, 'IF public.notif_kind_mandatory(p_kind)',
+      'IF (p_kind = ''template_changed'' AND coalesce(current_setting(''app.template_notify_mandatory'', true), ''x'') = ''1'') OR public.notif_kind_mandatory(p_kind)');
+  END IF;
+END $$;
+
+-- Dispatch every due queued row, grouped per holder into ONE central notice (digest), once: sent_at is stamped in
+-- the same statement set, rows are locked SKIP LOCKED so a concurrent flush never sends the same row twice.
+CREATE OR REPLACE FUNCTION template_holder_notify_flush(p_now timestamptz DEFAULT now()) RETURNS integer
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE grp record; v_title text; v_body text; n integer := 0;
+BEGIN
+  FOR grp IN
+    SELECT q.user_id, array_agg(q.id) AS ids, count(*)::integer AS cnt,
+           bool_or(q.mandatory) AS mandatory,
+           bool_or('in_app' = ANY (q.channels)) AS want_in_app,
+           bool_or('email' = ANY (q.channels)) AS want_email,
+           (array_agg(q.template_id ORDER BY q.template_id))[1] AS first_template,
+           (array_agg(q.version ORDER BY q.template_id))[1] AS first_version,
+           (array_agg(q.held_version ORDER BY q.template_id))[1] AS first_held,
+           string_agg(q.template_id || ' v' || q.version::text || ' (you hold v' || q.held_version::text || ')', ', ' ORDER BY q.template_id) AS listing
+      FROM public.template_holder_notify_queue q
+     WHERE q.sent_at IS NULL AND q.due_at <= p_now
+     GROUP BY q.user_id
+  LOOP
+    PERFORM 1 FROM public.template_holder_notify_queue q WHERE q.id = ANY (grp.ids) AND q.sent_at IS NULL FOR UPDATE SKIP LOCKED;
+    IF NOT EXISTS (SELECT 1 FROM public.template_holder_notify_queue q WHERE q.id = ANY (grp.ids) AND q.sent_at IS NULL) THEN CONTINUE; END IF;
+    IF grp.cnt = 1 THEN
+      v_title := 'Template ' || grp.first_template || ' is now v' || grp.first_version::text;
+      v_body := 'The copy you downloaded is v' || grp.first_held::text || '. Download the new version before you fill it.';
+    ELSE
+      v_title := 'Templates you hold have new versions (' || grp.cnt::text || ')';
+      v_body := 'New versions were published: ' || grp.listing || '. Download the new versions before you fill them.';
+    END IF;
+    PERFORM set_config('app.template_notify_mandatory', CASE WHEN grp.mandatory THEN '1' ELSE '0' END, true);
+    IF grp.want_in_app THEN
+      PERFORM public.notify_one(grp.user_id, 'template_changed', v_title, v_body, '/templates', NULL, NULL, NULL, 'title');
+    END IF;
+    IF grp.want_email THEN
+      INSERT INTO public.notifications (user_id, channel, kind, title, body, link)
+      SELECT grp.user_id, 'email', 'template_changed', v_title, v_body, '/templates'
+       WHERE NOT EXISTS (SELECT 1 FROM public.notifications x
+                          WHERE x.user_id = grp.user_id AND x.channel = 'email' AND x.kind = 'template_changed' AND x.title = v_title);
+    END IF;
+    PERFORM set_config('app.template_notify_mandatory', '0', true);
+    UPDATE public.template_holder_notify_queue SET sent_at = p_now WHERE id = ANY (grp.ids) AND sent_at IS NULL;
+    n := n + 1;
+  END LOOP;
+  RETURN n;
+END $$;
+
+DO $$
+DECLARE f text;
+BEGIN
+  FOREACH f IN ARRAY ARRAY['template_holder_notify_seed()', 'template_holder_notify_json()', 'template_holder_notify_cfg(text)',
+                           'admin_set_template_holder_notify(jsonb,text,integer)', 'template_holder_notify_flush(timestamptz)'] LOOP
+    EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
+    EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
+  END LOOP;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    GRANT EXECUTE ON FUNCTION template_holder_notify_json(), admin_set_template_holder_notify(jsonb, text, integer),
+      template_holder_notify_flush(timestamptz) TO pmis_app;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
+    GRANT SELECT, DELETE ON public.template_holder_notify_queue TO pmis_reset_owner;
+  END IF;
+END $$;
+
 -- Data reset coverage (0152): the download registry is deleted with the notifications part. data_reset_plan() and the delete order of
 -- data_reset_core() are patched in place and idempotently (0361 pattern), never redefined from an old base.
 DO $$
@@ -136,7 +357,8 @@ BEGIN
     IF position(marker IN def) = 0 THEN
       RAISE EXCEPTION 'data_reset_plan: the notifications row was not found'; END IF;
     def := replace(def, marker, marker
-      || E'\n    (''template_downloads'', ''delete'', ''notifications'', ''ARRAY[''''notifications'''']''),');
+      || E'\n    (''template_downloads'', ''delete'', ''notifications'', ''ARRAY[''''notifications'''']''),'
+      || E'\n    (''template_holder_notify_queue'', ''delete'', ''notifications'', ''ARRAY[''''notifications'''']''),');
     EXECUTE def;
   END IF;
 END $$;

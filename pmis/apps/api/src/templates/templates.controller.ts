@@ -1,5 +1,5 @@
 import { ExportAction } from '../security/export-lock';
-import { Body, Controller, Get, Headers, HttpCode, Param, Post, Query, Req, Res, StreamableFile, UploadedFile as Upload, UseInterceptors } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, Param, Post, Put, Query, Req, Res, StreamableFile, UploadedFile as Upload, UseInterceptors } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { createHash } from 'node:crypto';
 import type { AuthContext } from '../auth/auth.types';
@@ -29,6 +29,26 @@ export class TemplatesController {
   @Get()
   list(@Auth() auth: AuthContext) {
     return this.templates.list(auth);
+  }
+
+  @Get('holder-notify-settings')
+  async holderNotifySetting(@Res({ passthrough: true }) res: Response) {
+    const r = await this.templates.holderNotifySetting();
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
+  @Put('holder-notify-settings')
+  async setHolderNotifySetting(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.templates.setHolderNotifySetting(ifMatch, body);
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
+  @Post('holder-notify-flush')
+  @HttpCode(200)
+  flushHolderNotify() {
+    return this.templates.flushHolderNotify();
   }
 
   @Get(':templateId/changes')
