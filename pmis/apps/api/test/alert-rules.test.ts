@@ -518,6 +518,9 @@ describe('kpi_threshold alert rules (0348)', () => {
     const code = `${PREFIX}-kpi`;
     const made = await save(kpiRule(code), 'add the kpi rule');
     const ruleId = made.rows[0].j.id as string;
+    // 9518: alert_rules_kpi_run is a job-only door; the plain app.job_name setting cannot sign it inside the admin's
+    // signed context, so the run signs the alert_rules job context exactly as the scheduled run does.
+    await beginAs(db, null, { via: 'job', jobName: 'alert_rules' });
     // below the threshold: no fire; a null (pending) value: no fire
     expect((await jobQuery('alert_rules', `SELECT alert_rules_kpi_run('{"sla_breach": 3}'::jsonb, '2031-03-07'::date) AS n`)).rows[0].n).toBe(0);
     expect((await jobQuery('alert_rules', `SELECT alert_rules_kpi_run('{"sla_breach": null}'::jsonb, '2031-03-07'::date) AS n`)).rows[0].n).toBe(0);
@@ -546,9 +549,11 @@ describe('kpi_threshold alert rules (0348)', () => {
     const ruleId = made.rows[0].j.id as string;
     const row = (await db.query('SELECT locked FROM alert_rules WHERE id = $1', [ruleId])).rows[0];
     expect(row.locked).toBe(true);
-    // a locked rule still fires
+    // a locked rule still fires (9518: sign the alert_rules job context for the job-only door, then back to the admin)
+    await beginAs(db, null, { via: 'job', jobName: 'alert_rules' });
     await jobQuery('alert_rules', `SELECT alert_rules_kpi_run('{"sla_breach": 9}'::jsonb, '2031-03-09'::date) AS n`);
     expect(await targetFires(ruleId, 'day:2031-03-09', 'sla_breach')).toBe(1);
+    await beginAs(db, adminId);
     // an edit and a disable are both refused rule_locked (each rejection aborts to the savepoint, the transaction goes on)
     await db.query('SAVEPOINT sp1');
     await expect(save(kpiRule(code, { title_en: 'changed', locked: true }), 'edit a locked rule', ruleId, 1)).rejects.toThrow(/rule_locked/);

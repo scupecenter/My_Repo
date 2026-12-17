@@ -5,6 +5,16 @@ import { startApp, superDb } from './helpers';
 import { MasterExportService } from '../src/exports/master-export.service';
 import { plainAdmin } from './wf-helpers';
 
+// 9518: the scheduled-producer doors refuse a session without their signed job context; run the call as that job, then clear it.
+const jobQuery = async (job: string, sql: string, params?: unknown[]) => {
+  await db.query(`SELECT set_config('app.job_name', $1, false)`, [job]);
+  try {
+    return await db.query(sql, params);
+  } finally {
+    await db.query(`SELECT set_config('app.job_name', '', false)`);
+  }
+};
+
 /** Contract 0.15.9907 (migrations 0896, 0900): scheduled reports and report/PMO alerts. */
 let app: NestExpressApplication;
 let db: PgClient;
@@ -168,13 +178,13 @@ describe('report and PMO alerts (0900)', () => {
     const created = await a.api.call('post', '/settings/alert-rules', rule('r13-threshold', 'report_threshold', { source: 'sites', metric: 'count', op: 'gte', value: 0, pending_minutes: 0, cooldown_hours: 24, channels: 'in_app' }));
     expect(created.status).toBe(201);
     const before = (await db.query(`SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND kind = 'alert_rule'`, [a.user.id])).rows[0].n;
-    const run = await db.query(`SELECT alert_rules_run(CURRENT_DATE) AS n`);
+    const run = await jobQuery('alert_rules', `SELECT alert_rules_run(CURRENT_DATE) AS n`);
     expect(run.rows[0].n).toBeGreaterThanOrEqual(1);
     const after = (await db.query(`SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND kind = 'alert_rule'`, [a.user.id])).rows[0].n;
     expect(after).toBeGreaterThan(before);
     const hit = await db.query(`SELECT count(*)::int AS n FROM report_alert_hits WHERE target = 'sites'`);
     expect(hit.rows[0].n).toBeGreaterThanOrEqual(1);
-    const again = await db.query(`SELECT alert_rules_run(CURRENT_DATE) AS n`);
+    const again = await jobQuery('alert_rules', `SELECT alert_rules_run(CURRENT_DATE) AS n`);
     expect((await db.query(`SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND kind = 'alert_rule'`, [a.user.id])).rows[0].n).toBe(after);
     expect(again.rows[0].n).toBe(0);
   });
@@ -184,14 +194,14 @@ describe('report and PMO alerts (0900)', () => {
     const pending = await a.api.call('post', '/settings/alert-rules', rule('r13-pending', 'report_threshold', { source: 'sites', metric: 'count', op: 'gte', value: 0, pending_minutes: 1440, cooldown_hours: 24, channels: 'in_app' }));
     expect(pending.status).toBe(201);
     const rid = (pending.body as { id: string }).id;
-    await db.query(`SELECT alert_rules_run(CURRENT_DATE) AS n`);
+    await jobQuery('alert_rules', `SELECT alert_rules_run(CURRENT_DATE) AS n`);
     const clock = await db.query(`SELECT count(*)::int AS n FROM report_alert_pending WHERE rule = $1 AND target = 'sites'`, [rid]);
     expect(clock.rows[0].n).toBe(1);
     const mailed = await a.api.call('post', '/settings/alert-rules', rule('r13-mailed', 'report_threshold', { source: 'sites', metric: 'count', op: 'gte', value: 0, pending_minutes: 0, cooldown_hours: 24, channels: 'both' }));
     expect(mailed.status).toBe(201);
     const beforeMail = (await db.query(`SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND kind = 'alert_rule' AND channel = 'in_app'`, [a.user.id])).rows[0].n;
     const beforeInApp = (await db.query(`SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND kind = 'alert_rule' AND channel = 'in_app'`, [a.user.id])).rows[0].n;
-    await db.query(`SELECT alert_rules_run(CURRENT_DATE) AS n`);
+    await jobQuery('alert_rules', `SELECT alert_rules_run(CURRENT_DATE) AS n`);
     const afterMail = (await db.query(`SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND kind = 'alert_rule' AND channel = 'in_app'`, [a.user.id])).rows[0].n;
     const afterInApp = (await db.query(`SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND kind = 'alert_rule' AND channel = 'in_app'`, [a.user.id])).rows[0].n;
     expect(afterInApp).toBeGreaterThan(beforeInApp); // the in-app fire
@@ -202,9 +212,9 @@ describe('report and PMO alerts (0900)', () => {
     const a = await plainAdmin(app, db);
     const created = await a.api.call('post', '/settings/alert-rules', rule('r13-cool', 'report_threshold', { source: 'sites', metric: 'count', op: 'gte', value: 0, pending_minutes: 0, cooldown_hours: 24, channels: 'in_app' }));
     expect(created.status).toBe(201);
-    await db.query(`SELECT alert_rules_run(CURRENT_DATE) AS n`);
+    await jobQuery('alert_rules', `SELECT alert_rules_run(CURRENT_DATE) AS n`);
     const before = (await db.query(`SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND kind = 'alert_rule'`, [a.user.id])).rows[0].n;
-    const nextDay = await db.query(`SELECT alert_rules_run(CURRENT_DATE + 1) AS n`);
+    const nextDay = await jobQuery('alert_rules', `SELECT alert_rules_run(CURRENT_DATE + 1) AS n`);
     expect(nextDay.rows[0].n).toBe(0); // a new period, but the 24-hour cooldown holds
     expect((await db.query(`SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND kind = 'alert_rule'`, [a.user.id])).rows[0].n).toBe(before);
     expect((await a.api.call('post', '/settings/alert-rules', rule('r13-bad-op', 'report_threshold', { metric: 'count', op: 'above', value: 1 }))).status).toBe(422);
@@ -222,7 +232,7 @@ describe('report and PMO alerts (0900)', () => {
     expect(list.status).toBe(200);
     const states = (list.body as { source_states: { kind: string; state: string }[] }).source_states;
     expect(states.find((s) => s.kind === 'pmo_evm_variance')?.state).toBe(dict.rows[0].t ? 'ready' : 'awaiting_source');
-    const run = await db.query(`SELECT alert_rules_run(CURRENT_DATE) AS n`);
+    const run = await jobQuery('alert_rules', `SELECT alert_rules_run(CURRENT_DATE) AS n`);
     expect(typeof run.rows[0].n).toBe('number'); // the run completes; the PMO rule contributes nothing
     const hit = await db.query(`SELECT count(*)::int AS n FROM report_alert_hits WHERE rule = $1`, [(created.body as { id: string }).id]);
     expect(hit.rows[0].n).toBe(0);
@@ -230,7 +240,7 @@ describe('report and PMO alerts (0900)', () => {
       // the skip is logged once per rule/day/reason, never silent, and a second run the same day adds no duplicate
       const skips = () => db.query(`SELECT count(*)::int AS n FROM audit_log WHERE action = 'alert_rule_skip' AND entity_id = $1 AND after ->> 'reason' = 'awaiting_source'`, [(created.body as { id: string }).id]);
       expect((await skips()).rows[0].n).toBe(1);
-      await db.query(`SELECT alert_rules_run(CURRENT_DATE) AS n`);
+      await jobQuery('alert_rules', `SELECT alert_rules_run(CURRENT_DATE) AS n`);
       expect((await skips()).rows[0].n).toBe(1);
     }
     const m = await db.query(`SELECT report_threshold_measure('sites', 'count') AS a, report_threshold_measure('no_such_register', 'count') AS b, report_threshold_measure('sites', 'revenue') AS c`);
