@@ -995,6 +995,37 @@ export const useTeamsNotify = () => {
   });
 };
 
+/** Zoom (migration 12310): test, OAuth connect, meetings, invites, recordings/transcripts, queue. */
+export type ZoomMeeting = { id: string; connect_meeting_id: string | null; entity_type: string | null; local_id: string | null; zoom_meeting_id: string | null; topic: string; starts_at: string | null; join_url: string | null; status: string; note: string | null; invites: { id: string; email: string; name: string; role: string; status: string; join_url: string | null }[]; artifacts: { id: string; kind: string; file_type: string | null; status: string; has_transcript: boolean; transcript_text: string | null }[]; created_at: string };
+export const useZoomMeetings = () => useQuery({ queryKey: ['zoom-meetings'], queryFn: () => api.get<{ items: ZoomMeeting[]; queue: unknown[]; events: unknown[] }>('/settings/integrations/external/zoom/meetings') });
+export const useZoomTest = () => useMutation<{ ok: boolean; email: string | null; account_id: string | null }, ApiError, { reason: string }>({
+  mutationFn: (body) => api.post('/settings/integrations/external/zoom/test', { body }),
+});
+export const useZoomOauthStart = () => useMutation<{ authorize_url: string }, ApiError, { redirect_uri: string; reason: string }>({
+  mutationFn: (body) => api.post('/settings/integrations/external/zoom/oauth/start', { body }),
+});
+export const useZoomCreateMeeting = () => {
+  const qc = useQueryClient();
+  return useMutation<ZoomMeeting, ApiError, { topic: string; agenda?: string; starts_at: string; duration_minutes: number; connect_meeting_id?: string; invites: { email: string; name: string; role: string }[]; reason: string }>({
+    mutationFn: (body) => api.post('/settings/integrations/external/zoom/meetings', { body }),
+    onSettled: () => refresh(qc, 'zoom-meetings'),
+  });
+};
+export const useZoomMeetingAction = () => {
+  const qc = useQueryClient();
+  return useMutation<unknown, ApiError, { id: string; action: 'cancel' | 'sync-artifacts'; reason: string }>({
+    mutationFn: ({ id, action, reason }) => api.post(`/settings/integrations/external/zoom/meetings/${id}/${action}`, { body: { reason } }),
+    onSettled: () => refresh(qc, 'zoom-meetings'),
+  });
+};
+export const useZoomProcessQueue = () => {
+  const qc = useQueryClient();
+  return useMutation<{ ok: boolean; processed: number; failed: number; total: number }, ApiError, { reason: string }>({
+    mutationFn: (body) => api.post('/settings/integrations/external/zoom/queue/process', { body }),
+    onSettled: () => refresh(qc, 'zoom-meetings'),
+  });
+};
+
 /** 0.15.901 (N-064; migration 0901): inbound mail staged as review drafts (setting mail.email_in). */
 export const useEmailInSettings = () => useQuery({ queryKey: ['email-in-settings'], queryFn: () => api.get<EmailInSettings>('/settings/email-in-settings') });
 export const useSetEmailInSettings = () => {
