@@ -540,7 +540,7 @@ export class LibraryMenuService {
       ? Prisma.sql`JOIN (VALUES ${values}) rt(id, years) ON rt.id = s.doc_type_id AND s.approved_at IS NOT NULL AND (s.approved_at + make_interval(years => rt.years))::date < current_date`
       : Prisma.sql`JOIN (VALUES (NULL::uuid, NULL::int)) rt(id, years) ON false`;
     const rows = await this.db.tx.$queryRaw<(RowDb & { years: number; due_since: string | Date; days_overdue: number })[]>(Prisma.sql`
-      SELECT s.*, rt.years, (s.approved_at + make_interval(years => rt.years))::date AS due_since,
+      SELECT s.*, library_disposal_block_reason(s.slot_id, s.file_id) AS block_reason, rt.years, (s.approved_at + make_interval(years => rt.years))::date AS due_since,
         (current_date - (s.approved_at + make_interval(years => rt.years))::date)::int AS days_overdue
       FROM ${from} s ${join} WHERE ${Prisma.join(conds, ' AND ')}
       ORDER BY days_overdue DESC, s.site_code, s.doc_code, s.candidate_label NULLS FIRST, s.key
@@ -553,11 +553,65 @@ export class LibraryMenuService {
         key: r.key, slot_id: r.slot_id, status: r.status, site_id: r.site_id, site_code: r.site_code, site_name: r.name, region_id: r.region_id,
         region_name: r.region_name, region_name_ar: r.region_name_ar, cluster: r.cluster, doc_type_id: r.doc_type_id, doc_code: r.doc_code, doc_name_en: r.doc_name_en,
         doc_name_ar: r.doc_name_ar, candidate_label: r.candidate_label, doc_number: r.doc_number, file_id: r.file_id, file_name: r.file_name, file_count: r.file_count,
-        uploaded_at: r.uploaded_at, approved_at: dateOnly(r.approved_at), years: r.years, due_since: dateOnly(r.due_since), days_overdue: r.days_overdue,
+        uploaded_at: r.uploaded_at, approved_at: dateOnly(r.approved_at), years: r.years, due_since: dateOnly(r.due_since), days_overdue: r.days_overdue, signed: r.signed, block_reason: (r as unknown as { block_reason?: string | null }).block_reason ?? null, signed: r.signed, block_reason: (r as unknown as { block_reason?: string | null }).block_reason ?? null,
       })),
       page: { limit, next_cursor: rows.length > limit ? String(offset + limit) : null },
       counts: { total: cnt[0]?.total ?? 0 },
     };
+  }
+
+  // ------------------------------------------------------------------ Disposal by approval (item 13)
+  /** GET /library/disposal/cases: disposal cases with their live block reason (legal hold / signed). */
+  disposalCases(q: Query) {
+    const status = oneParam(q, 'status');
+    return this.one(Prisma.sql`SELECT library_disposal_cases_list(${status ?? null}::text, 100) AS j`);
+  }
+
+  /** POST /library/disposal/request {slot_id, reason}: only a retention-due approved slot; hold/signed refuse in the database. */
+  async disposalRequest(raw: unknown) {
+    const b = parse(z.object({ slot_id: uuidSchema, reason: z.string().trim().min(1).max(2000) }).strict(), raw);
+    return this.one(Prisma.sql`SELECT library_disposal_request(${b.slot_id}::uuid, ${b.reason}::text) AS j`);
+  }
+
+  /** POST /library/disposal/:id/approve|reject {reason}: second-person decision (database checks). */
+  async disposalDecide(caseId: string, approve: boolean, raw: unknown) {
+    if (!uuidSchema.safeParse(caseId).success) throw problems.notFound();
+    const b = parse(reasonBody, raw);
+    return this.one(Prisma.sql`SELECT library_disposal_decide(${caseId}::uuid, ${approve}::boolean, ${b.reason}::text) AS j`);
+  }
+
+  /** POST /library/disposal/:id/execute {reason}: approved only; a late legal hold or signed copy still blocks. */
+  async disposalExecute(caseId: string, raw: unknown) {
+    if (!uuidSchema.safeParse(caseId).success) throw problems.notFound();
+    const b = parse(reasonBody, raw);
+    return this.one(Prisma.sql`SELECT library_disposal_execute(${caseId}::uuid, ${b.reason}::text) AS j`);
+  }
+
+  // ------------------------------------------------------------------ Disposal by approval (item 13)
+  /** GET /library/disposal/cases: disposal cases with their live block reason (legal hold / signed). */
+  disposalCases(q: Query) {
+    const status = oneParam(q, 'status');
+    return this.one(Prisma.sql`SELECT library_disposal_cases_list(${status ?? null}::text, 100) AS j`);
+  }
+
+  /** POST /library/disposal/request {slot_id, reason}: only a retention-due approved slot; hold/signed refuse in the database. */
+  async disposalRequest(raw: unknown) {
+    const b = parse(z.object({ slot_id: uuidSchema, reason: z.string().trim().min(1).max(2000) }).strict(), raw);
+    return this.one(Prisma.sql`SELECT library_disposal_request(${b.slot_id}::uuid, ${b.reason}::text) AS j`);
+  }
+
+  /** POST /library/disposal/:id/approve|reject {reason}: second-person decision (database checks). */
+  async disposalDecide(caseId: string, approve: boolean, raw: unknown) {
+    if (!uuidSchema.safeParse(caseId).success) throw problems.notFound();
+    const b = parse(reasonBody, raw);
+    return this.one(Prisma.sql`SELECT library_disposal_decide(${caseId}::uuid, ${approve}::boolean, ${b.reason}::text) AS j`);
+  }
+
+  /** POST /library/disposal/:id/execute {reason}: approved only; a late legal hold or signed copy still blocks. */
+  async disposalExecute(caseId: string, raw: unknown) {
+    if (!uuidSchema.safeParse(caseId).success) throw problems.notFound();
+    const b = parse(reasonBody, raw);
+    return this.one(Prisma.sql`SELECT library_disposal_execute(${caseId}::uuid, ${b.reason}::text) AS j`);
   }
 
   /** POST /library/archive/zip: the uploaded files of the filtered rows, through the existing zip export (its job, manifest and audit). */

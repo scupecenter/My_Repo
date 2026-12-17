@@ -146,4 +146,33 @@ export class LibraryMenuController {
   disposal(@Query() q: Record<string, unknown>) {
     return this.lib.disposal(q);
   }
+
+  @Get('library/disposal/cases')
+  disposalCases(@Query() q: Record<string, unknown>) {
+    return this.lib.disposalCases(q);
+  }
+
+  @Post('library/disposal/request')
+  @HttpCode(201)
+  disposalRequest(@Body() body: unknown) {
+    return this.lib.disposalRequest(body);
+  }
+
+  @Post('library/disposal/:id/approve')
+  @HttpCode(200)
+  disposalApprove(@Param('id') id: string, @Body() body: unknown) {
+    return this.lib.disposalDecide(id, true, body);
+  }
+
+  @Post('library/disposal/:id/reject')
+  @HttpCode(200)
+  disposalReject(@Param('id') id: string, @Body() body: unknown) {
+    return this.lib.disposalDecide(id, false, body);
+  }
+
+  @Post('library/disposal/:id/execute')
+  @HttpCode(200)
+  disposalExecute(@Param('id') id: string, @Body() body: unknown) {
+    return this.lib.disposalExecute(id, body);
+  }
 }
