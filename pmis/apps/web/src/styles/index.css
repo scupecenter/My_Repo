@@ -533,3 +533,9 @@ table th[data-col='rowno'],table td[data-col='rowno']{min-width:0}
 .ui-token-remove:hover{background:var(--hover)}
 @media (prefers-reduced-motion:reduce){.ui-segment{transition:none}.ui-spinner{animation:ui-skeleton 1.6s ease infinite}.ui-skeleton{animation:none}}
 @media (forced-colors:active){.ui-segment[aria-pressed=true],.ui-action-list-item[aria-current]{outline:2px solid Highlight}.ui-skeleton{background:CanvasText;opacity:.25}}
+
+
+/* Sticky bottom bars (register bulk and batch bars) clear the mobile tab bar only when that bar is on */
+@media (max-width: 767px) {
+  :root[data-tabbar] .bar-above-tabbar { bottom: calc(4rem + env(safe-area-inset-bottom)); }
+}
