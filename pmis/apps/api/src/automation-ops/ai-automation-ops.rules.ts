@@ -22,7 +22,7 @@ export function serviceMayRun(enabled: Record<string, boolean>, key: string): bo
 }
 
 /** AI-05.01 definition. */
-export type TriggerKind = 'event' | 'schedule' | 'threshold' | 'absence';
+type TriggerKind = 'event' | 'schedule' | 'threshold' | 'absence';
 export type RunMode = 'dry_run' | 'approval_each_time' | 'automatic_within_limits';
 export interface AutomationDef {
   key: string; version: number; owner: string; scope: string;

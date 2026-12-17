@@ -4,10 +4,12 @@
 # contract) on every pull request and push to main; SonarQube Community
 # (bugs, vulnerabilities, code smells, complexity, duplication) weekly and on
 # manual dispatch as a temporary server inside the job, with no account and
-# no stored secret. First measurement is advisory: findings are counted on
-# the run page and uploaded as artifacts; a job fails only when a tool
-# crashes or a report is missing. Tighten to a shrink-only ratchet once the
-# baseline is recorded (pmis/tools/quality/README.md); never raise a baseline.
+# no stored secret. Since 2026-12-16 every tool is a shrink-only ratchet
+# gate, not advisory: counts are compared with the baseline measured on main
+# in pmis/tools/quality/ratchet-baseline.json and any growth fails the job.
+# When a fix lowers a count, lower the baseline in the same pull request;
+# never raise a baseline. SonarQube coverage is measured from lcov generated
+# by the real API and web test suites in the sonar job.
 name: Code quality tools
 
 on:
@@ -29,7 +31,10 @@ on:
       - '.jscpd.json'
       - '.spectral.yaml'
       - 'sonar-project.properties'
-      - '.github/workflows/quality-tools.yml'
+      - '.github/workflows/**'
+      - '.github/tool-pins.json'
+      - '.github/scripts/**'
+      - '.github/semgrep/**'
   push:
     branches: [main]
     paths:
@@ -47,7 +52,10 @@ on:
       - '.jscpd.json'
       - '.spectral.yaml'
       - 'sonar-project.properties'
-      - '.github/workflows/quality-tools.yml'
+      - '.github/workflows/**'
+      - '.github/tool-pins.json'
+      - '.github/scripts/**'
+      - '.github/semgrep/**'
   schedule:
     - cron: '43 3 * * 1'
   workflow_dispatch:
@@ -60,17 +68,29 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  tool-pins:
+    name: Tool pin drift gate (images, actions, Semgrep rules)
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
+        with:
+          persist-credentials: false
+      - name: Reject any unpinned image/action/rule reference
+        run: python3 .github/scripts/check-tool-pins.py
+
   quality:
-    name: Knip + jscpd + Spectral (advisory)
+    name: Knip + jscpd + Spectral (shrink-only ratchet gate)
     if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4, pinned by commit (S-5)
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
         with:
           persist-credentials: false
 
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v4, pinned by commit (S-5)
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0, pinned by commit (S-5)
         with:
           node-version: '24'
           cache: npm
@@ -121,6 +141,16 @@ jobs:
           npm run spectral
           test -s quality-reports/spectral.json
 
+      - name: Ratchet gate tests
+        working-directory: pmis/tools/quality
+        run: node --test check-ratchet.test.mjs
+
+      # Shrink-only ratchet: any Knip/jscpd/Spectral count above the baseline
+      # measured on main (ratchet-baseline.json) fails the job.
+      - name: Ratchet gate (Knip + jscpd + Spectral counts vs baseline)
+        working-directory: pmis/tools/quality
+        run: node check-ratchet.mjs
+
       # Always publish, even when an architecture gate above failed before
       # any report was generated: summarize.mjs names missing reports in the
       # summary instead of throwing, and still exits non-zero for them.
@@ -138,7 +168,7 @@ jobs:
           mkdir -p pmis/tools/quality/quality-reports
           if [ ! -s pmis/tools/quality/quality-reports/summary.md ]; then
             printf '%s\n' \
-              '## Code quality tools (advisory measurement)' \
+              '## Code quality tools (shrink-only ratchet gate)' \
               '' \
               'Summary was not generated: an earlier step failed before the quality reports were produced. See the failed step above for the cause.' \
               > pmis/tools/quality/quality-reports/summary.md
@@ -146,7 +176,7 @@ jobs:
 
       - name: Upload the full reports
         if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7, pinned by commit (S-5)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2, pinned by commit (S-5)
         with:
           name: code-quality-reports
           path: pmis/tools/quality/quality-reports/
@@ -159,17 +189,24 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4, pinned by commit (S-5)
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
         with:
           persist-credentials: false
 
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v4, pinned by commit (S-5)
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0, pinned by commit (S-5)
         with:
           node-version: '24'
 
       # Digest-pinned Structurizr image (2026.09.19-noble, the CI variant):
       # validate the C4 model and export Mermaid and JSON. Checking and
       # documentation only; this never runs the system.
+      - name: Restore pinned structurizr image cache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0, pinned by commit (S-5)
+        with:
+          path: .tool-images/structurizr.tar
+          key: tool-image-structurizr-a8f29550c60d1d03691f0dc474deabf31c1c1d72182c0bb02659b0b1d16dfd84-linux-amd64-v1
+      - name: Load or pull the pinned Structurizr image (digest-verified)
+        run: python3 .github/scripts/tool-image.py ensure structurizr && rm -rf .tool-images
       - name: Validate and export the C4 model
         run: |
           mkdir -p structurizr-c4-reports
@@ -202,17 +239,30 @@ jobs:
           test -n "$pulled"
           image="$pulled"
           docker run --rm -v "$GITHUB_WORKSPACE:/usr/local/structurizr" \
-            "$image" \
+            structurizr/structurizr:2026.09.19-noble@sha256:a8f29550c60d1d03691f0dc474deabf31c1c1d72182c0bb02659b0b1d16dfd84 \
             validate -workspace /usr/local/structurizr/pmis/docs/architecture/c4/workspace.dsl
           docker run --rm -v "$GITHUB_WORKSPACE:/usr/local/structurizr" \
-            "$image" \
+            structurizr/structurizr:2026.09.19-noble@sha256:a8f29550c60d1d03691f0dc474deabf31c1c1d72182c0bb02659b0b1d16dfd84 \
             export -workspace /usr/local/structurizr/pmis/docs/architecture/c4/workspace.dsl \
             -format mermaid -output /usr/local/structurizr/structurizr-c4-reports
           docker run --rm -v "$GITHUB_WORKSPACE:/usr/local/structurizr" \
-            "$image" \
+            structurizr/structurizr:2026.09.19-noble@sha256:a8f29550c60d1d03691f0dc474deabf31c1c1d72182c0bb02659b0b1d16dfd84 \
             export -workspace /usr/local/structurizr/pmis/docs/architecture/c4/workspace.dsl \
             -format json -output /usr/local/structurizr/structurizr-c4-reports
           test -n "$(ls -A structurizr-c4-reports)"
+
+      # The generated diagram files are committed in docs
+      # (pmis/docs/architecture/c4/diagrams/, ARCHPLAN-20261214-08), not
+      # only in the run artifact: a model change that does not regenerate
+      # them in the same pull request fails here instead of leaving stale
+      # diagrams in the repository.
+      - name: Committed diagram exports in docs match the model
+        run: |
+          if ! diff -r pmis/docs/architecture/c4/diagrams structurizr-c4-reports; then
+            echo "::error::pmis/docs/architecture/c4/diagrams is stale: regenerate the Mermaid/JSON exports from workspace.dsl in this pull request (see pmis/docs/architecture/c4/README.md)"
+            exit 1
+          fi
+          echo "Committed C4 diagram exports match the fresh export."
 
       - name: Drift check against the recorded inventory
         working-directory: pmis/tools/quality
@@ -220,7 +270,7 @@ jobs:
 
       - name: Upload the C4 exports
         if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7, pinned by commit (S-5)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2, pinned by commit (S-5)
         with:
           name: structurizr-c4
           path: structurizr-c4-reports/
@@ -228,15 +278,56 @@ jobs:
           retention-days: 30
 
   sonar:
-    name: SonarQube Community (temporary in-job server, advisory)
+    name: SonarQube Community (temporary in-job server, ratchet gate)
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'quality-sonar')
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 90
+    # Same throwaway CI-only PostgreSQL test values as ci.yml (never reused
+    # outside CI); the API suite needs PostgreSQL 16 to produce real lcov.
+    env:
+      CI_PG_SUPERUSER_PASSWORD: ci-only-postgres-test-value
+      CI_SHAM_APP_PASSWORD: ci-only-sham-app-test-value
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4, pinned by commit (S-5)
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
         with:
           persist-credentials: false
           fetch-depth: 0
+
+      - name: Restore pinned pgvector image cache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0, pinned by commit (S-5)
+        with:
+          path: .tool-images/pgvector.tar
+          key: tool-image-pgvector-e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30-linux-amd64-v1
+      - name: Restore pinned postgres image cache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0, pinned by commit (S-5)
+        with:
+          path: .tool-images/postgres.tar
+          key: tool-image-postgres-69bacad2d537e24ac7f3e54cf875c3f0c2e8a985a40db3f63d27ab777748cd67-linux-amd64-v1
+      - name: Restore pinned sonarqube image cache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0, pinned by commit (S-5)
+        with:
+          path: .tool-images/sonarqube.tar
+          key: tool-image-sonarqube-94ee8e7807f7eabc591eb00000a71d6d4e13327e631a3af0cd9b8abe2d3d6be6-linux-amd64-v1
+      - name: Restore pinned sonar-scanner image cache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0, pinned by commit (S-5)
+        with:
+          path: .tool-images/sonar-scanner.tar
+          key: tool-image-sonar-scanner-97c145e4f8fe1786906c604272d17901e745051bc6c8173582f31aac8d0eb7fe-linux-amd64-v1
+      - name: Load or pull the pinned Sonar/pgvector images (digest-verified)
+        run: python3 .github/scripts/tool-image.py ensure pgvector postgres sonarqube sonar-scanner && rm -rf .tool-images
+      - name: Start PostgreSQL 16 + pgvector for the coverage suites (pinned image)
+        run: |
+          docker run -d --name ci-postgres \
+            -e POSTGRES_USER=postgres \
+            -e POSTGRES_PASSWORD="$CI_PG_SUPERUSER_PASSWORD" \
+            -e POSTGRES_DB=postgres \
+            -p 5432:5432 \
+            pgvector/pgvector:pg16@sha256:e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30
+          for i in $(seq 1 60); do
+            docker exec ci-postgres pg_isready -U postgres && break
+            sleep 2
+          done
+          docker exec ci-postgres pg_isready -U postgres
 
       - name: Start a temporary SonarQube Community server
         run: |
@@ -273,6 +364,64 @@ jobs:
           test -n "$token" && test "$token" != "null"
           echo "::add-mask::$token"
           echo "SONAR_TOKEN=$token" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0, pinned by commit (S-5)
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: |
+            pmis/apps/api/package-lock.json
+            pmis/apps/web/package-lock.json
+
+      # Real coverage for SonarQube (was structural 0.0 with no lcov wired):
+      # run the actual API suite on PostgreSQL 16 and the web unit suite with
+      # the v8 coverage provider matching the locked vitest version, emitting
+      # lcov where sonar-project.properties points. The provider is installed
+      # --no-save in this job only, pinned to the exact locked vitest version.
+      - name: Create the sham_app and pmis_app roles (CI test values)
+        env:
+          PGPASSWORD: ${{ env.CI_PG_SUPERUSER_PASSWORD }}
+        run: |
+          psql -h 127.0.0.1 -p 5432 -U postgres -v ON_ERROR_STOP=1 \
+            -v app_pw="$CI_SHAM_APP_PASSWORD" <<'SQL'
+          SELECT format('CREATE ROLE sham_app LOGIN PASSWORD %L', :'app_pw')
+          WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') \gexec
+          SELECT format('CREATE ROLE pmis_app NOLOGIN')
+          WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') \gexec
+          SQL
+
+      - name: API tests with lcov coverage
+        working-directory: pmis/apps/api
+        env:
+          TEST_PG_ADMIN_URL: postgresql://postgres:${{ env.CI_PG_SUPERUSER_PASSWORD }}@127.0.0.1:5432/postgres
+          TEST_PG_APP_PASSWORD: ${{ env.CI_SHAM_APP_PASSWORD }}
+        run: |
+          npm ci --no-audit --no-fund
+          vitest_version="$(node -p "require('./node_modules/vitest/package.json').version")"
+          npm install --no-save --ignore-scripts --no-audit --no-fund "@vitest/coverage-v8@$vitest_version"
+          npx vitest run --coverage --coverage.provider=v8 --coverage.reporter=lcov --coverage.reportsDirectory=coverage --exclude test/dashboard-perf.test.ts --exclude test/settings-data-reset.test.ts
+          test -s coverage/lcov.info
+
+      - name: Web unit tests with lcov coverage
+        working-directory: pmis/apps/web
+        run: |
+          npm ci --no-audit --no-fund
+          vitest_version="$(node -p "require('./node_modules/vitest/package.json').version")"
+          npm install --no-save --ignore-scripts --no-audit --no-fund "@vitest/coverage-v8@$vitest_version"
+          npx vitest run --coverage --coverage.provider=v8 --coverage.reporter=lcov --coverage.reportsDirectory=coverage
+          test -s coverage/lcov.info
+
+      # The test suites installed both dependency trees; scanning with
+      # node_modules present blew the JS/TS bridge heap (run 49776627160:
+      # bridge unresponsive/OOM at the default 4288 MB). The pre-lcov
+      # measurement scanned without node_modules, so remove them again
+      # after the lcov files exist; coverage paths stay in place.
+      - name: Remove installed dependency trees before scanning
+        run: |
+          test -s pmis/apps/api/coverage/lcov.info
+          test -s pmis/apps/web/coverage/lcov.info
+          wc -l pmis/apps/api/coverage/lcov.info pmis/apps/web/coverage/lcov.info
+          rm -rf pmis/apps/api/node_modules pmis/apps/web/node_modules
 
       - name: Scan with SonarScanner
         run: |
@@ -338,12 +487,24 @@ jobs:
                   print(f"| {facet['property']}:{value['val']} | {value['count']} |")
           PY
 
-      - name: Upload the SonarQube reports
+      # Shrink-only SonarQube gate: total issues and every severity measure
+      # at the recorded 0 baseline, duplication density not above baseline,
+      # and coverage a real measured value above 0 (lcov wired above).
+      - name: SonarQube ratchet gate
+        run: node pmis/tools/quality/check-ratchet.mjs --sonar sonar-reports
+
+      # Measures (with the coverage value), the full issue export, and the
+      # lcov files the coverage was measured from, so coverage > 0 is
+      # provable from the artifact alone.
+      - name: Upload the SonarQube reports and lcov coverage
         if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7, pinned by commit (S-5)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2, pinned by commit (S-5)
         with:
           name: sonarqube-reports
-          path: sonar-reports/
+          path: |
+            sonar-reports/
+            pmis/apps/api/coverage/lcov.info
+            pmis/apps/web/coverage/lcov.info
           if-no-files-found: warn
           retention-days: 30
 
@@ -351,5 +512,5 @@ jobs:
         if: always()
         run: |
           docker logs --tail 50 sonarqube || true
-          docker rm -f sonarqube sonar-db || true
+          docker rm -f sonarqube sonar-db ci-postgres || true
           docker network rm sonar-net || true
