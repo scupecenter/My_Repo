@@ -1,7 +1,6 @@
 import { DESIGN48_FOUNDATION_ROUTE } from '@/api/aiDesign48Foundation';
 import { useQueryClient } from '@tanstack/react-query';
 import { lazy, Suspense, useEffect, type ReactNode } from 'react';
-import { useTranslation } from 'react-i18next';
 import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { setPasswordChangeHandler } from '@/api/client';
 import { loadPerfSettingsOnce } from '@/api/perfSettings';
@@ -9,6 +8,7 @@ import { useMe, useSession } from '@/api/hooks';
 import type { Session } from '@/api/types';
 import { AnnouncementPopup } from '@/components/AnnouncementPopup';
 import { Shell } from '@/components/Shell';
+import { NotFound } from '@/pages/NotFound';
 import { safeNext } from '@/lib/nextPath';
 import { Home } from '@/components/Home';
 import { Portal, guestAssignment } from '@/pages/Portal';
@@ -158,11 +158,6 @@ export function LegacyDataHubRedirect({ to }: { to: string }) {
 export function MappingRedirect() {
   const { search } = useLocation();
   return <Navigate to={{ pathname: '/data-hub/mapping', search }} replace />;
-}
-
-function Soon() {
-  const { t } = useTranslation();
-  return <p className="text-mute" data-testid="page-soon">{t('common.soon')}</p>;
 }
 
 /** /login, with the page asked for as ?next= when it is an internal path other than the landing page. */
@@ -356,7 +351,7 @@ function staffRoutes() {
         <Route path="admin/logs/system" element={<SystemLog />} />
         <Route path="admin/logs/integrity" element={<IntegrityRuns />} />
         <Route path="settings/*" element={<SettingsAlias />} />
-        {wildcardRoute(<Soon />)}
+        {wildcardRoute(<NotFound />)}
       </Route>
     </Routes>
     </Suspense></RouteErrorBoundary>
