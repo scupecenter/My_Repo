@@ -22,7 +22,7 @@ import { SavedViews } from './SavedViews';
 import { LayoutPanel } from './LayoutPanel';
 import { UnifiedFilter } from './UnifiedFilter';
 import { decodeFilter, encodeFilter, type FilterTree } from '@/api/views';
-import { parseTsv, toTsv } from '@/lib/rangeClip';
+import { copyRangeText, fillDownRange, inRangeRect, parseTsv, pasteRangeCells, rangeRect } from '@/lib/rangeClip';
 import { fmtDate } from '@/lib/time';
 import { useToast } from './Toast';
 import { useVirtual } from './useVirtual';
@@ -193,8 +193,8 @@ export function TaskGrid({ siteId, stages, onOpen, selected, onVisible, views, l
   // gated by the same Display option `rangeedit`; every written cell goes through the same one-cell save as the inline editor, and a
   // cell that cannot take it (a stage row, the code column, a locked task, a non-date value) is skipped and counted, never written.
   const rangeEdit = api2.display.rangeedit;
-  const rect = sel ? { r0: Math.min(sel.a.r, sel.b.r), r1: Math.max(sel.a.r, sel.b.r), c0: Math.min(sel.a.c, sel.b.c), c1: Math.max(sel.a.c, sel.b.c) } : null;
-  const inRect = (r: number, c: number) => !!rect && r >= rect.r0 && r <= rect.r1 && c >= rect.c0 && c <= rect.c1;
+  const rect = rangeRect(sel);
+  const inRect = (r: number, c: number) => inRangeRect(rect, r, c);
   const cellText = (r: number, c: number): string => {
     const row = rows[r];
     if (row?.kind !== 'task') return '';
@@ -212,9 +212,7 @@ export function TaskGrid({ siteId, stages, onOpen, selected, onVisible, views, l
   };
   const copyRange = (e: ClipboardEvent) => {
     if (!rangeEdit || !rect || edit) return;
-    const out: string[][] = [];
-    for (let r = rect.r0; r <= rect.r1; r++) { const line: string[] = []; for (let c = rect.c0; c <= rect.c1; c++) line.push(cellText(r, c)); out.push(line); }
-    e.clipboardData?.setData('text/plain', toTsv(out));
+    e.clipboardData?.setData('text/plain', copyRangeText(rect, cellText));
     e.preventDefault();
   };
   const pasteRange = (e: ClipboardEvent) => {
@@ -222,25 +220,13 @@ export function TaskGrid({ siteId, stages, onOpen, selected, onVisible, views, l
     const grid = parseTsv(e.clipboardData?.getData('text/plain') ?? '');
     if (!grid.length) return;
     e.preventDefault();
-    let done = 0, skipped = 0;
-    // one value pasted on a range fills the whole range; a block goes from the top-left cell of the range
-    const single = grid.length === 1 && grid[0]!.length === 1;
-    const nRows = single ? rect.r1 - rect.r0 + 1 : grid.length;
-    const nCols = single ? rect.c1 - rect.c0 + 1 : Math.max(...grid.map((g) => g.length));
-    for (let i = 0; i < nRows; i++) for (let j = 0; j < nCols; j++) {
-      const r = rect.r0 + i, c = rect.c0 + j;
-      if (r >= rows.length || c >= kcols.length) continue;
-      const text = single ? grid[0]![0]! : (grid[i]?.[j] ?? '');
-      if (writeCell(r, c, text)) done++; else skipped++;
-    }
-    setRangeNote({ done, skipped });
-    if (!single) setSel({ a: { r: rect.r0, c: rect.c0 }, b: { r: Math.min(rows.length - 1, rect.r0 + nRows - 1), c: Math.min(kcols.length - 1, rect.c0 + nCols - 1) } });
+    const res = pasteRangeCells(rect, grid, rows.length, kcols.length, writeCell);
+    setRangeNote({ done: res.done, skipped: res.skipped });
+    if (!res.single) setSel({ a: { r: rect.r0, c: rect.c0 }, b: { r: Math.min(rows.length - 1, rect.r0 + res.rows - 1), c: Math.min(kcols.length - 1, rect.c0 + res.cols - 1) } });
   };
   const fillDown = () => {
     if (!rangeEdit || !rect || rect.r1 === rect.r0) return;
-    let done = 0, skipped = 0;
-    for (let c = rect.c0; c <= rect.c1; c++) { const top = cellText(rect.r0, c); for (let r = rect.r0 + 1; r <= rect.r1; r++) { if (writeCell(r, c, top)) done++; else skipped++; } }
-    setRangeNote({ done, skipped });
+    setRangeNote(fillDownRange(rect, cellText, writeCell));
   };
   const flipPick = (id: string) => setPicked((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const allIds = shownTasks.map((x) => x.id);

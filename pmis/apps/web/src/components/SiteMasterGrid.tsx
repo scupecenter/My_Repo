@@ -3,7 +3,7 @@ import { Fragment, useEffect, useRef, useState, type ClipboardEvent } from "reac
 import { useTranslation } from "react-i18next";
 import type { SiteMasterMenuItem } from "@/api/siteMaster";
 import { DateInput } from "@/components/DateInput";
-import { parseTsv, toTsv } from "@/lib/rangeClip";
+import { copyRangeText, fillDownRange, inRangeRect, parseTsv, pasteRangeCells, rangeRect } from "@/lib/rangeClip";
 import { useExtra } from "@/lib/uiExtras";
 import { applySort, compareRows, removeSort, sortRank, type SortKey } from "@/lib/multiSort";
 import type { SiteMasterCellTarget } from "@/lib/siteMasterCell";
@@ -618,20 +618,8 @@ export function SiteMasterGrid({
   };
 
   // The selected rectangle (rows of the view by visible columns) and its totals for the footer.
-  const rect = sel
-    ? {
-        r0: Math.min(sel.a.r, sel.b.r),
-        r1: Math.max(sel.a.r, sel.b.r),
-        c0: Math.min(sel.a.c, sel.b.c),
-        c1: Math.max(sel.a.c, sel.b.c),
-      }
-    : null;
-  const inRect = (r: number, c: number) =>
-    rect !== null &&
-    r >= rect.r0 &&
-    r <= rect.r1 &&
-    c >= rect.c0 &&
-    c <= rect.c1;
+  const rect = rangeRect(sel);
+  const inRect = (r: number, c: number) => inRangeRect(rect, r, c);
   let selCells = 0;
   let selNumbers = 0;
   let selSum = 0;
@@ -668,13 +656,7 @@ export function SiteMasterGrid({
   };
   const copyRange = (e: ClipboardEvent<HTMLElement>) => {
     if (!rangeEdit || !rect || editing) return;
-    const out: string[][] = [];
-    for (let r = rect.r0; r <= rect.r1; r++) {
-      const line: string[] = [];
-      for (let c = rect.c0; c <= rect.c1; c++) line.push(cellText(r, c));
-      out.push(line);
-    }
-    e.clipboardData.setData("text/plain", toTsv(out));
+    e.clipboardData.setData("text/plain", copyRangeText(rect, cellText));
     e.preventDefault();
   };
   const pasteRange = (e: ClipboardEvent<HTMLElement>) => {
@@ -682,29 +664,13 @@ export function SiteMasterGrid({
     const grid = parseTsv(e.clipboardData.getData("text/plain"));
     if (grid.length === 0) return;
     e.preventDefault();
-    let done = 0, skipped = 0;
-    const single = grid.length === 1 && grid[0]!.length === 1;
-    // one value pasted on a range fills the whole range; a block goes from the top left cell of the range
-    const rows = single ? rect.r1 - rect.r0 + 1 : grid.length;
-    const cols = single ? rect.c1 - rect.c0 + 1 : Math.max(...grid.map((g) => g.length));
-    for (let i = 0; i < rows; i++)
-      for (let j = 0; j < cols; j++) {
-        const r = rect.r0 + i, c = rect.c0 + j;
-        if (r >= shown.length || c >= visibleOrds.length) continue;
-        const text = single ? grid[0]![0]! : (grid[i]?.[j] ?? "");
-        if (writeCell(r, c, text)) done++; else skipped++;
-      }
-    setRangeNote({ done, skipped });
-    if (!single) setSel({ a: { r: rect.r0, c: rect.c0 }, b: { r: Math.min(shown.length - 1, rect.r0 + rows - 1), c: Math.min(visibleOrds.length - 1, rect.c0 + cols - 1) } });
+    const res = pasteRangeCells(rect, grid, shown.length, visibleOrds.length, writeCell);
+    setRangeNote({ done: res.done, skipped: res.skipped });
+    if (!res.single) setSel({ a: { r: rect.r0, c: rect.c0 }, b: { r: Math.min(shown.length - 1, rect.r0 + res.rows - 1), c: Math.min(visibleOrds.length - 1, rect.c0 + res.cols - 1) } });
   };
   const fillDown = () => {
     if (!rangeEdit || !rect || rect.r1 === rect.r0) return;
-    let done = 0, skipped = 0;
-    for (let c = rect.c0; c <= rect.c1; c++) {
-      const top = cellText(rect.r0, c);
-      for (let r = rect.r0 + 1; r <= rect.r1; r++) { if (writeCell(r, c, top)) done++; else skipped++; }
-    }
-    setRangeNote({ done, skipped });
+    setRangeNote(fillDownRange(rect, cellText, writeCell));
   };
   const hiddenCount = hidden.length;
   // Report the rows of the selection to the toolbar; keyed by the rectangle and the view, so it runs on change only.
