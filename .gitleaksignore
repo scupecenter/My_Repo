@@ -98,3 +98,16 @@ a807107b8c09ba961442b761e418a3a61588a2e0:pmis/db/sql/12082_plc_creation22_persis
 36a98784b4e8ff32f5b0ca290fa088ba8ff487de:pmis/db/sql/12082_plc_creation22_persisted.sql:generic-api-key:414
 36a98784b4e8ff32f5b0ca290fa088ba8ff487de:pmis/db/sql/12082_plc_creation22_persisted.sql:generic-api-key:415
 a807107b8c09ba961442b761e418a3a61588a2e0:pmis/db/sql/12083_plc_initiation_steering.sql:generic-api-key:384
+# L-6 history fingerprints carried by #3573 (not yet on main):
+090ccb56b4be4e8e7651c79a016787647f37fafb:pmis/apps/api/test/saml.test.ts:private-key:37
+3db37ae79f7605739435831c2a2577c54e06db11:pmis/apps/api/test/ai-foundation.test.ts:generic-api-key:95
+5eb3620501990f2e1224bee625a59351094d4d2e:pmis/apps/api/test/inbound-files.test.ts:generic-api-key:20
+7dfe1c049284afb4e5936048919ca240da8eaa0f:pmis/apps/api/test/inbound-integrations.test.ts:generic-api-key:56
+b63b0e86625828022a480052f4b6a0a36a83918b:pmis/apps/api/test/register-sequences.test.ts:generic-api-key:46
+ba6b5c8275b2b6b7e83f3b4bbe47663022e090b5:pmis/apps/api/test/inbound-integrations.test.ts:generic-api-key:56
+bafa18a09248f3b6730b3485e9db6fc974e96ffa:pmis/apps/api/test/inbound-extensions.test.ts:generic-api-key:19
+c5e7a2d28842173032bd469dab30ce1d035ba95b:pmis/apps/api/test/maps-google.test.ts:generic-api-key:10
+ce9d1a1e3a034537352aac946530c97a21623da1:pmis/apps/api/test/ai-foundation.test.ts:generic-api-key:104
+d5bf8a4ec3bd0627c2c67b7e6ddd11459bd45661:pmis/apps/api/test/ai-foundation.test.ts:generic-api-key:115
+d5bf8a4ec3bd0627c2c67b7e6ddd11459bd45661:pmis/apps/api/test/ai-foundation.test.ts:generic-api-key:189
+fac641d6cd00ead930f1a3671ec0e8ffefa383f9:pmis/apps/api/test/external-integrations.test.ts:generic-api-key:20
