@@ -7,6 +7,7 @@ import { StepUpService } from '../auth/step-up.service';
 import { parseIfMatch } from '../common/etag';
 import { ProblemException } from '../common/problem';
 import { parse } from '../common/zod';
+import { readSettings, requireSystemAdmin, withUpdatedBy } from '../common/settings-dto';
 import { DbCallService } from '../db/db-call.service';
 import { askDraft } from './site-sign.rules';
 
@@ -66,28 +67,19 @@ export class SiteSignService {
     const s = await this.setting(auth);
     return Object.fromEntries(Object.entries(s).filter(([k]) => !['version', 'updated_at', 'updated_by'].includes(k)));
   }
-  private async dto(auth: AuthContext, j: SettingJson) {
-    let updated_by: { id: string; display_name: string } | null = null;
-    if (j.updated_by) {
-      const name = await this.dbCall.call<string | null>(auth, Prisma.sql`SELECT (SELECT display_name FROM users WHERE id = ${j.updated_by}::uuid) AS r`);
-      updated_by = { id: j.updated_by, display_name: name ?? '' };
-    }
-    return { ...j, updated_by };
-  }
   /** Reads need the warehouse view grant (the database doors repeat the same check, migration 12233). */
   private async requireView(auth: AuthContext): Promise<void> { await this.access.requireModuleView(auth, 'warehouse'); }
-  private async requireSystemAdmin(): Promise<void> {
-    if (!(await this.access.isSystemAdmin())) throw new ProblemException(403, 'action_forbidden', { detail: 'Only a System Admin sets Site Sign.' });
+  async getSettings(auth: AuthContext) {
+    return readSettings(this.access, this.dbCall, auth, 'Only a System Admin sets Site Sign.', () => this.setting(auth));
   }
-  async getSettings(auth: AuthContext) { await this.requireSystemAdmin(); return this.dto(auth, await this.setting(auth)); }
   async putSettings(auth: AuthContext, ifMatch: string | undefined, raw: unknown) {
-    await this.requireSystemAdmin();
+    await requireSystemAdmin(this.access, 'Only a System Admin sets Site Sign.');
     await this.stepUp.require(auth);
     const version = parseIfMatch(ifMatch);
     const { reason, ...config } = parse(settingsBody, raw);
     const j = await this.dbCall.call<SettingJson>(auth, Prisma.sql`
       SELECT admin_save_site_sign_settings(${JSON.stringify(config)}::jsonb, ${reason}::text, ${version}::int) AS r`);
-    return this.dto(auth, j);
+    return withUpdatedBy(this.dbCall, auth, j);
   }
   async list(auth: AuthContext, q: Record<string, unknown>) {
     await this.requireView(auth);

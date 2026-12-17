@@ -5,7 +5,7 @@ import { AccessService } from "../access/access.service";
 import type { AuthContext } from "../auth/auth.types";
 import { StepUpService } from "../auth/step-up.service";
 import { parseIfMatch } from "../common/etag";
-import { ProblemException } from "../common/problem";
+import { readSettings, requireSystemAdmin, withUpdatedBy } from "../common/settings-dto";
 import { parse } from "../common/zod";
 import { DbCallService } from "../db/db-call.service";
 
@@ -36,31 +36,17 @@ export class PoReceiptCheckService {
     return { enabled: j.enabled };
   }
 
-  private async dto(auth: AuthContext, j: SettingJson) {
-    let updated_by: { id: string; display_name: string } | null = null;
-    if (j.updated_by) {
-      const name = await this.dbCall.call<string | null>(auth, Prisma.sql`SELECT (SELECT display_name FROM users WHERE id = ${j.updated_by}::uuid) AS r`);
-      updated_by = { id: j.updated_by, display_name: name ?? "" };
-    }
-    return { enabled: j.enabled, version: j.version, updated_at: j.updated_at, updated_by };
-  }
-
-  private async requireSystemAdmin(): Promise<void> {
-    if (!(await this.access.isSystemAdmin())) throw new ProblemException(403, "action_forbidden", { detail: "Only a System Admin sets the receipt check." });
-  }
-
   async getSettings(auth: AuthContext) {
-    await this.requireSystemAdmin();
-    return this.dto(auth, await this.setting(auth));
+    return readSettings(this.access, this.dbCall, auth, "Only a System Admin sets the receipt check.", () => this.setting(auth));
   }
 
   async putSettings(auth: AuthContext, ifMatch: string | undefined, raw: unknown) {
-    await this.requireSystemAdmin();
+    await requireSystemAdmin(this.access, "Only a System Admin sets the receipt check.");
     await this.stepUp.require(auth);
     const version = parseIfMatch(ifMatch);
     const b = parse(putSettings, raw);
     const j = await this.dbCall.call<SettingJson>(auth, Prisma.sql`
       SELECT admin_save_po_receipt_check(${JSON.stringify({ enabled: b.enabled })}::jsonb, ${b.reason}::text, ${version}::int) AS r`);
-    return this.dto(auth, j);
+    return withUpdatedBy(this.dbCall, auth, j);
   }
 }
