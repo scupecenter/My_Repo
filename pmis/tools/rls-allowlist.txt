@@ -1,5 +1,5 @@
 # Tables allowed without row-level security (tools/check-rls.mjs), one per line, reason after " # ".
-# Every other table must have RLS enabled and forced (FORCE ROW LEVEL SECURITY, migration 9101; a table with RLS
+# Every other table must have RLS enabled and forced (FORCE ROW LEVEL SECURITY, migration 9979; a table with RLS
 # and no policy is closed to every role except a superuser). Tables named here are exempt from both.
 # These tables are instead closed by grants: sham_app has no direct access, or read-only access to global reference
 # rows; writes go through SECURITY DEFINER functions owned by sham_definer / sham_identity_owner / sham_reset_owner.

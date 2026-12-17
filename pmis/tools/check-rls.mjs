@@ -82,8 +82,9 @@ for (const dir of dirs) {
       if (t) { t.rls = true; if (helper) t.force = true; }
     }
   }
-  // Blanket forcing (9101): a loop over pg_class that forces RLS on every public table that already has it
-  // enabled. Model it at this point in migration order: every known table with RLS on becomes forced.
+  // Blanket forcing (9979, sorts after every current migration): a loop over pg_class that forces RLS on every
+  // public table that already has it enabled. Model it at this point in migration order: every known table
+  // with RLS on becomes forced.
   if (/relrowsecurity/.test(sql) && /FORCE ROW LEVEL SECURITY/.test(sql)) {
     for (const t of tables.values()) if (t.rls) t.force = true;
   }

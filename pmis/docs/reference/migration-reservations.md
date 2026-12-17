@@ -349,3 +349,4 @@ historical exceptions so the gate can run on any tree.
 | 9973 | pmo_no_self_approval_late_binding | #3811 (repair 12226 section 03: lexicographic order let 9674 overwrite the no-self-approval route, 9643 drop the viewer level, and the backstop triggers were never created) |
 | 12308 | gis_network_layer | #3900 |
 | 9799 | rollout_one_plan | #3916 |
+| 9979 | force_row_level_security | #3380 (renumbered from 9101: the blanket FORCE loop must sort after every current migration in lexicographic order, otherwise tables created or enabled by later migrations stay unforced) |

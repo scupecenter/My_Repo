@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 
-/** S-13 + 9101: tools/check-rls.mjs, run on a scratch tree (it reads migrations and the allowlist relative to its own location). */
+/** S-13 + 9979: tools/check-rls.mjs, run on a scratch tree (it reads migrations and the allowlist relative to its own location). */
 const script = join(__dirname, '../../../tools/check-rls.mjs');
 const dirs: string[] = [];
 
@@ -55,7 +55,7 @@ describe('RLS coverage guard (tools/check-rls.mjs)', () => {
     expect(run({ '0001_a': 'CREATE TABLE delta (id int);\n', '0002_b': 'DROP TABLE delta;\n' }).code).toBe(0);
   });
 
-  it('a later 9101-style blanket loop forces every earlier enabled table', () => {
+  it('a later 9979-style blanket loop forces every earlier enabled table', () => {
     const r = run({
       '0001_a': 'CREATE TABLE public.mu (id int);\nALTER TABLE public.mu ENABLE ROW LEVEL SECURITY;\n',
       '0002_b': "DO $$\nDECLARE r record;\nBEGIN\n  FOR r IN SELECT c.relname FROM pg_class c WHERE c.relrowsecurity LOOP\n    EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', r.relname);\n  END LOOP;\nEND $$;\n",
