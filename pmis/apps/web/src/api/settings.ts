@@ -1032,6 +1032,35 @@ export const useM365LinkDecision = (kind: string) => {
     onSettled: () => refresh(qc, 'm365-links'),
   });
 };
+export const useM365Download = (kind: string) => useMutation<{ download_url: string }, ApiError, { item_id: string }>({
+  mutationFn: ({ item_id }) => api.get(`/settings/integrations/external/${kind}/files/items/${encodeURIComponent(item_id)}/download`),
+});
+export const useM365Copy = (kind: string) => {
+  const qc = useQueryClient();
+  return useMutation<{ status: string }, ApiError, { item_id: string; reason: string }>({
+    mutationFn: ({ item_id, reason }) => api.post(`/settings/integrations/external/${kind}/files/items/${encodeURIComponent(item_id)}/copy`, { body: { reason } }),
+    onSettled: () => refresh(qc, 'm365-items'),
+  });
+};
+export const useM365DeleteItem = (kind: string) => {
+  const qc = useQueryClient();
+  return useMutation<{ deleted: boolean }, ApiError, { item_id: string; reason: string }>({
+    mutationFn: ({ item_id, reason }) => api.del(`/settings/integrations/external/${kind}/files/items/${encodeURIComponent(item_id)}`, { body: { reason } }),
+    onSettled: () => refresh(qc, 'm365-items'),
+  });
+};
+export const useM365Permissions = (kind: string) => useMutation<{ items: unknown[] }, ApiError, { item_id: string }>({
+  mutationFn: ({ item_id }) => api.get(`/settings/integrations/external/${kind}/files/items/${encodeURIComponent(item_id)}/permissions`),
+});
+export const useM365Invite = (kind: string) => useMutation<{ items: unknown[] }, ApiError, { item_id: string; email: string; reason: string }>({
+  mutationFn: ({ item_id, email, reason }) => api.post(`/settings/integrations/external/${kind}/files/items/${encodeURIComponent(item_id)}/invite`, { body: { recipients: [email], roles: ['read'], reason } }),
+});
+export const useM365OAuthStart = (kind: string) => useMutation<{ authorize_url: string }, ApiError, { reason: string }>({
+  mutationFn: (body) => api.post(`/settings/integrations/external/${kind}/files/oauth/start`, { body }),
+});
+export const useM365OAuthCallback = (kind: string) => useMutation<{ connected: boolean }, ApiError, { code: string; state: string; reason: string }>({
+  mutationFn: (body) => api.post(`/settings/integrations/external/${kind}/files/oauth/callback`, { body }),
+});
 export const useM365ProcessQueue = (kind: string) => {
   const qc = useQueryClient();
   return useMutation<{ queued: number; done: number; failed: number }, ApiError, { reason: string }>({
