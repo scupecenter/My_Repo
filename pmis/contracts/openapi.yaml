@@ -1,9 +1,10 @@
 openapi: 3.1.0
 info:
   title: Telecom Site Delivery Workspace EPM API
-  version: 0.15.12308
+  version: 0.15.12522
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.12522 (2026-12-17, migration 12522): the signed QR labels of 12521 under their family write guard and in the contract. Additive paths: `POST /qr-labels/issue`, `GET /qr-labels/verify`, `GET /qr-labels/public-verify` (public only while the family switch is on), `POST /qr-labels/scan`, `POST /qr-labels/{jti}/revoke`, `POST /warehouse/site-sign/scan-qr` and `POST /warehouse/site-sign/issue-qr` (warehouse view, family forced to site_sign). Issue and revoke need the owning family's write grant and a reference that exists, matches the code and is visible in the caller's regions, enforced in the API and in the qr_label_* definer doors; direct table rights of the application roles are revoked. The qr_labels.trust key is declared in the settings registry and qr_signed_labels is classified mixed for the data reset by family part. New schemas `QrLabelFamily`, `QrLabelIssue`, `SiteSignQrIssue`, `QrLabelScan`, `SiteSignQrScan`, `QrLabelRevoke`, `QrLabel`, `QrLabelVerdict`.
     - 0.15.12308 (2026-12-15, ISDP-08): the GIS network layer (migration 12308, mirror `db/sql/12308_gis_network_layer.sql`; spec `docs/spec/gis-network-layer.md`). Additive. Project, then network, then site over the merged site map and geofence; `UiMap` gains the optional `gis_*` keys (provider `osm` base, `google` only as the 9635 settings option) and the `tile_source`/`google_*`/`geocoding_provider` keys of 0.15.9635. New paths: `GET /gis/overview`, `POST /gis/networks`, `PUT /gis/networks/{id}`, `POST /gis/networks/{id}/sites`, `DELETE /gis/networks/{id}/sites/{siteId}`, `PUT /gis/layers`, `GET /gis/route`, `POST`/`GET /gis/field-collections`, `POST /gis/field-collections/{id}/review`, `GET /gis/report`, `POST /gis/ai-drafts`, `POST /gis/ai-drafts/{id}/decide`, plus the 9635 doors `GET /maps/google/status`, `GET /maps/google/geocode`, `GET /maps/google/tiles/{layer}/{z}/{x}/{y}`, `GET`/`PUT /settings/map-google-key` (write-only key, never returned). Doors are checked against the `sites` grid and the caller's regions; field collection is idempotent by `client_id`; AI drafts apply nothing by themselves.
     - 0.15.12234 (2026-12-15, migration 12234, ISDP-09): AI visual inspection as a human reviewer's assistant only. Feature `visual_inspection` (default off) drafts findings over quality photos with evidence, confidence, checklist diff and sources; a person approves or rejects the draft. No automatic acceptance, sending or deletion (`auto_accepted` always false). `PUT /settings/ai/visual` (scope/model/limits/confidence/retention/cost/external lock/emergency stop/auto-request/maker-checker/escalation; reason, If-Match, step-up, audit), `POST/GET /ai/visual-inspection`, `GET /ai/visual-inspection/stats`, `GET /ai/visual-inspection/{id}`, `POST /ai/visual-inspection/{id}/run`, `POST /ai/visual-inspection/{id}/decision`; region-membership scoped, quality photo/slot/site/task/KCP relations, central notifications, daily expiry/escalation/retention job, forced-RLS door table.
     - 0.15.9735 (2026-12-16, migration 9735): semantic index (embeddings ranking behind the reader gates; the index never answers, it only ranks, every hit re-read as the caller). Feature `semantic_index` default off; `PUT /settings/ai/semantic` per-source doors and chunking knobs, reason/If-Match/step-up/audit; ask gains `semantic: true`. Deploy prerequisite: pgvector on PostgreSQL 16.
@@ -59682,6 +59683,121 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /qr-labels/issue:
+    post:
+      tags: [trust]
+      operationId: issueQrLabel
+      summary: Issue a signed QR label for one family reference
+      description: '0.15.12522. The caller needs the write grant of the owning family (register_record: edit on the record''s register; warehouse_item/warehouse_serial/site_sign: warehouse edit; library_form: library.forms create; asset: contract_lifecycle edit; document: sites.documents edit) and the reference must exist, match the code and be visible in the caller''s regions; issuing supersedes the previous active label of the same family and reference. A family turned off in qr_labels.trust answers 403.'
+      x-db-path: qr_label_issue
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/QrLabelIssue' } } }
+      responses:
+        '200':
+          description: The issued label with its signed token and verify path.
+          content: { application/json: { schema: { $ref: '#/components/schemas/QrLabel' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /qr-labels/verify:
+    get:
+      tags: [trust]
+      operationId: verifyQrLabel
+      summary: Verify a signed QR label token (signed-in)
+      description: '0.15.12522. Integrity, live status and last update; minimal fields only.'
+      parameters:
+      - { name: token, in: query, required: true, schema: { type: string, maxLength: 2000 } }
+      responses:
+        '200':
+          description: The verdict.
+          content: { application/json: { schema: { $ref: '#/components/schemas/QrLabelVerdict' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /qr-labels/public-verify:
+    get:
+      tags: [trust]
+      operationId: publicVerifyQrLabel
+      summary: Verify a signed QR label token without signing in
+      description: '0.15.12522. Public only while the family public_verify switch of qr_labels.trust is on (off by default); otherwise 403. Minimal fields only.'
+      security: []
+      parameters:
+      - { name: token, in: query, required: true, schema: { type: string, maxLength: 2000 } }
+      responses:
+        '200':
+          description: The verdict.
+          content: { application/json: { schema: { $ref: '#/components/schemas/QrLabelVerdict' } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /qr-labels/scan:
+    post:
+      tags: [trust]
+      operationId: scanQrLabel
+      summary: Scan a QR label in the field
+      description: '0.15.12522. A signed token resolves to its family verdict; an unsigned code passes only when the family does not require a signed scan. The site_sign family also needs the warehouse view grant.'
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/QrLabelScan' } } }
+      responses:
+        '200':
+          description: The scan verdict.
+          content: { application/json: { schema: { $ref: '#/components/schemas/QrLabelVerdict' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /qr-labels/{jti}/revoke:
+    parameters:
+    - { name: jti, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [trust]
+      operationId: revokeQrLabel
+      summary: Revoke a signed QR label
+      description: '0.15.12522. The same family write guard as issue, applied to the label''s family and reference before the update; a label the caller may not write answers 404 exactly like a label that does not exist. The row is kept and the central notifications unit is told.'
+      x-db-path: qr_label_revoke
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/QrLabelRevoke' } } }
+      responses:
+        '200':
+          description: The revoked label.
+          content: { application/json: { schema: { $ref: '#/components/schemas/QrLabel' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /warehouse/site-sign/scan-qr:
+    post:
+      tags: [warehouse]
+      operationId: scanSiteSignQr
+      summary: Scan a signed site-sign QR label
+      description: '0.15.12522. Warehouse view grant; the family is forced to site_sign by the server, a family in the body is ignored.'
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/SiteSignQrScan' } } }
+      responses:
+        '200':
+          description: The scan verdict.
+          content: { application/json: { schema: { $ref: '#/components/schemas/QrLabelVerdict' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /warehouse/site-sign/issue-qr:
+    post:
+      tags: [warehouse]
+      operationId: issueSiteSignQr
+      summary: Issue a signed QR label for a site receipt
+      description: '0.15.12522. Warehouse view grant to reach the door and warehouse edit to write the label; the family is forced to site_sign by the server, a family in the body is ignored. The reference is the receipt id and the code its POD number.'
+      x-db-path: qr_label_issue
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/SiteSignQrIssue' } } }
+      responses:
+        '200':
+          description: The issued label with its signed token and verify path.
+          content: { application/json: { schema: { $ref: '#/components/schemas/QrLabel' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /settings/ai/semantic:
     put:
       operationId: putAiSemantic
@@ -93076,6 +93192,76 @@ components:
         qty_claimed: { type: number, minimum: 0 }
         description: { type: string, minLength: 3, maxLength: 2000 }
         client_op_id: { type: string, minLength: 8, maxLength: 80 }
+    QrLabelFamily:
+      type: string
+      enum: [register_record, warehouse_item, warehouse_serial, library_form, site_sign, asset, document]
+    QrLabelIssue:
+      type: object
+      additionalProperties: false
+      required: [family, ref_id, code]
+      properties:
+        family: { $ref: '#/components/schemas/QrLabelFamily' }
+        ref_id: { type: string, minLength: 1, maxLength: 200 }
+        code: { type: string, minLength: 1, maxLength: 120 }
+    SiteSignQrIssue:
+      type: object
+      additionalProperties: true
+      required: [ref_id, code]
+      properties:
+        ref_id: { type: string, minLength: 1, maxLength: 200, description: 'The site_sign_receipts id.' }
+        code: { type: string, minLength: 1, maxLength: 120, description: 'The receipt POD number.' }
+    QrLabelScan:
+      type: object
+      additionalProperties: false
+      required: [family, scanned]
+      properties:
+        family: { $ref: '#/components/schemas/QrLabelFamily' }
+        scanned: { type: string, minLength: 1, maxLength: 2000 }
+    SiteSignQrScan:
+      type: object
+      additionalProperties: true
+      required: [scanned]
+      properties:
+        scanned: { type: string, minLength: 1, maxLength: 2000 }
+    QrLabelRevoke:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 3, maxLength: 500 }
+    QrLabel:
+      type: object
+      additionalProperties: true
+      required: [jti, family, ref_id, code, status, kid, issued_at, updated_at]
+      properties:
+        jti: { type: string, format: uuid }
+        family: { $ref: '#/components/schemas/QrLabelFamily' }
+        ref_id: { type: string }
+        code: { type: string }
+        status: { type: string, enum: [active, revoked, superseded, expired] }
+        kid: { type: string }
+        issued_at: { type: string, format: date-time }
+        expires_at: { type: [string, 'null'], format: date-time }
+        revoked_at: { type: [string, 'null'], format: date-time }
+        superseded_by: { type: [string, 'null'], format: uuid }
+        updated_at: { type: string, format: date-time }
+        token: { type: string, description: 'Issue only: the signed token the printed code carries.' }
+        verify_path: { type: string, description: 'Issue only: the verify address of the token.' }
+    QrLabelVerdict:
+      type: object
+      additionalProperties: true
+      required: [integrity, status, revocation_fresh, family, code, updated_at]
+      properties:
+        integrity: { type: string, enum: [valid, invalid, expired, revoked_key, malformed, unsigned] }
+        status: { type: string, enum: [active, revoked, superseded, expired, unknown] }
+        revocation_fresh: { type: boolean }
+        family: { type: [string, 'null'] }
+        code: { type: [string, 'null'] }
+        issued_at: { type: string, format: date-time }
+        updated_at: { type: [string, 'null'], format: date-time }
+        revoked_at: { type: [string, 'null'], format: date-time }
+        superseded_by: { type: [string, 'null'], format: uuid }
+        signed: { type: boolean, description: 'Scan only: whether the scanned code was a signed label.' }
     PoReceiptCheckView:
       type: object
       required: [enabled]

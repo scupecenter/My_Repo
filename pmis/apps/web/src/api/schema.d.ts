@@ -29957,6 +29957,148 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/qr-labels/issue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Issue a signed QR label for one family reference
+         * @description 0.15.12522. The caller needs the write grant of the owning family (register_record: edit on the record's register; warehouse_item/warehouse_serial/site_sign: warehouse edit; library_form: library.forms create; asset: contract_lifecycle edit; document: sites.documents edit) and the reference must exist, match the code and be visible in the caller's regions; issuing supersedes the previous active label of the same family and reference. A family turned off in qr_labels.trust answers 403.
+         */
+        post: operations["issueQrLabel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/qr-labels/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Verify a signed QR label token (signed-in)
+         * @description 0.15.12522. Integrity, live status and last update; minimal fields only.
+         */
+        get: operations["verifyQrLabel"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/qr-labels/public-verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Verify a signed QR label token without signing in
+         * @description 0.15.12522. Public only while the family public_verify switch of qr_labels.trust is on (off by default); otherwise 403. Minimal fields only.
+         */
+        get: operations["publicVerifyQrLabel"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/qr-labels/scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Scan a QR label in the field
+         * @description 0.15.12522. A signed token resolves to its family verdict; an unsigned code passes only when the family does not require a signed scan. The site_sign family also needs the warehouse view grant.
+         */
+        post: operations["scanQrLabel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/qr-labels/{jti}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jti: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revoke a signed QR label
+         * @description 0.15.12522. The same family write guard as issue, applied to the label's family and reference before the update; a label the caller may not write answers 404 exactly like a label that does not exist. The row is kept and the central notifications unit is told.
+         */
+        post: operations["revokeQrLabel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/warehouse/site-sign/scan-qr": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Scan a signed site-sign QR label
+         * @description 0.15.12522. Warehouse view grant; the family is forced to site_sign by the server, a family in the body is ignored.
+         */
+        post: operations["scanSiteSignQr"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/warehouse/site-sign/issue-qr": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Issue a signed QR label for a site receipt
+         * @description 0.15.12522. Warehouse view grant to reach the door and warehouse edit to write the label; the family is forced to site_sign by the server, a family in the body is ignored. The reference is the receipt id and the code its POD number.
+         */
+        post: operations["issueSiteSignQr"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/warehouse/materials-flow": {
         parameters: {
             query?: never;
@@ -71423,6 +71565,79 @@ export interface components {
                 state?: "pending" | "approved" | "rejected" | "rework";
                 acceptance_blocked?: boolean;
             };
+        };
+        QrLabelFamily: "register_record" | "warehouse_item" | "warehouse_serial" | "library_form" | "site_sign" | "asset" | "document";
+        QrLabelIssue: {
+            family: components["schemas"]["QrLabelFamily"];
+            ref_id: string;
+            code: string;
+        };
+        SiteSignQrIssue: {
+            /** @description The site_sign_receipts id. */
+            ref_id: string;
+            /** @description The receipt POD number. */
+            code: string;
+        } & {
+            [key: string]: unknown;
+        };
+        QrLabelScan: {
+            family: components["schemas"]["QrLabelFamily"];
+            scanned: string;
+        };
+        SiteSignQrScan: {
+            scanned: string;
+        } & {
+            [key: string]: unknown;
+        };
+        QrLabelRevoke: {
+            reason: string;
+        };
+        QrLabel: {
+            /** Format: uuid */
+            jti: string;
+            family: components["schemas"]["QrLabelFamily"];
+            ref_id: string;
+            code: string;
+            /** @enum {string} */
+            status: "active" | "revoked" | "superseded" | "expired";
+            kid: string;
+            /** Format: date-time */
+            issued_at: string;
+            /** Format: date-time */
+            expires_at?: string | null;
+            /** Format: date-time */
+            revoked_at?: string | null;
+            /** Format: uuid */
+            superseded_by?: string | null;
+            /** Format: date-time */
+            updated_at: string;
+            /** @description Issue only: the signed token the printed code carries. */
+            token?: string;
+            /** @description Issue only: the verify address of the token. */
+            verify_path?: string;
+        } & {
+            [key: string]: unknown;
+        };
+        QrLabelVerdict: {
+            /** @enum {string} */
+            integrity: "valid" | "invalid" | "expired" | "revoked_key" | "malformed" | "unsigned";
+            /** @enum {string} */
+            status: "active" | "revoked" | "superseded" | "expired" | "unknown";
+            revocation_fresh: boolean;
+            family: string | null;
+            code: string | null;
+            /** Format: date-time */
+            issued_at?: string;
+            /** Format: date-time */
+            updated_at: string | null;
+            /** Format: date-time */
+            revoked_at?: string | null;
+            /** Format: uuid */
+            superseded_by?: string | null;
+            /** @description Scan only: whether the scanned code was a signed label. */
+            signed?: boolean;
+        } & {
+            [key: string]: unknown;
         };
         PoReceiptCheckView: {
             enabled: boolean;
@@ -144588,6 +144803,192 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    issueQrLabel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QrLabelIssue"];
+            };
+        };
+        responses: {
+            /** @description The issued label with its signed token and verify path. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QrLabel"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    verifyQrLabel: {
+        parameters: {
+            query: {
+                token: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The verdict. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QrLabelVerdict"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    publicVerifyQrLabel: {
+        parameters: {
+            query: {
+                token: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The verdict. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QrLabelVerdict"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    scanQrLabel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QrLabelScan"];
+            };
+        };
+        responses: {
+            /** @description The scan verdict. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QrLabelVerdict"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    revokeQrLabel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jti: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QrLabelRevoke"];
+            };
+        };
+        responses: {
+            /** @description The revoked label. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QrLabel"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    scanSiteSignQr: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SiteSignQrScan"];
+            };
+        };
+        responses: {
+            /** @description The scan verdict. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QrLabelVerdict"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    issueSiteSignQr: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SiteSignQrIssue"];
+            };
+        };
+        responses: {
+            /** @description The issued label with its signed token and verify path. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QrLabel"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
     };

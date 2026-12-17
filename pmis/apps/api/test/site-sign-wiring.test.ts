@@ -26,7 +26,7 @@ describe('ISDP-04 Site Sign wiring', () => {
     expect(sql).toContain('FORCE ROW LEVEL SECURITY');
   });
   it('every route is in the contract', () => {
-    for (const p of ['/warehouse/site-sign/settings', '/settings/warehouse-site-sign', '/warehouse/site-sign', '/warehouse/site-sign/summary', '/warehouse/site-sign/dn/{movement_id}', '/warehouse/site-sign/ask-draft', '/warehouse/site-sign/claims', '/warehouse/site-sign/claims/{claim_id}/status'])
+    for (const p of ['/warehouse/site-sign/settings', '/settings/warehouse-site-sign', '/warehouse/site-sign', '/warehouse/site-sign/summary', '/warehouse/site-sign/dn/{movement_id}', '/warehouse/site-sign/ask-draft', '/warehouse/site-sign/claims', '/warehouse/site-sign/claims/{claim_id}/status', '/warehouse/site-sign/scan-qr', '/warehouse/site-sign/issue-qr', '/qr-labels/issue', '/qr-labels/verify', '/qr-labels/public-verify', '/qr-labels/scan', '/qr-labels/{jti}/revoke'])
       expect(contract, `${p} missing`).toContain(`  ${p}:`);
   });
   it('classes registered in app module', () => {

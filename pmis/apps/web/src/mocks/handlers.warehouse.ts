@@ -444,4 +444,22 @@ export const warehouseHandlers = [
     Object.assign(it, rest, { version: it.version + 1 });
     return HttpResponse.json(it, tag(it.version));
   }),
+  // Signed QR labels of a site receipt (contract 0.15.12522): the family is
+  // forced to site_sign by the server; the mock answers the same shapes.
+  http.post(`${B}/warehouse/site-sign/scan-qr`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const b = (await request.json()) as { scanned?: string };
+    if (!b.scanned) return problem(422, 'validation_failed', 'Validation failed');
+    return HttpResponse.json({ signed: b.scanned.startsWith('qr1.'), integrity: b.scanned.startsWith('qr1.') ? 'valid' : 'unsigned', status: 'unknown', revocation_fresh: false, family: 'site_sign', code: b.scanned.slice(0, 120), updated_at: null });
+  }),
+  http.post(`${B}/warehouse/site-sign/issue-qr`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!admin()) return problem(403, 'forbidden', 'Not allowed');
+    const b = (await request.json()) as { ref_id?: string; code?: string };
+    if (!b.ref_id || !b.code) return problem(422, 'validation_failed', 'Validation failed');
+    const now = new Date().toISOString();
+    const jti = crypto.randomUUID();
+    const token = `qr1.mock.${jti}`;
+    return HttpResponse.json({ jti, family: 'site_sign', ref_id: b.ref_id, code: b.code, status: 'active', kid: 'mock', issued_at: now, expires_at: null, revoked_at: null, superseded_by: null, updated_at: now, token, verify_path: `/api/v1/qr-labels/verify?token=${token}` });
+  }),
 ];

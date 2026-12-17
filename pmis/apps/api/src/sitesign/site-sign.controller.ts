@@ -3,13 +3,14 @@ import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
+import { AccessService } from '../access/access.service';
 import { SiteSignService } from './site-sign.service';
 import { QrLabelsService } from '../trust/qr-labels.service';
 
 /** ISDP-04 (0.15.12233): Site Sign - signed site receipt (POD) of a DN, barcode/QR lines, photos, geofence, packaging. */
 @Controller()
 export class SiteSignController {
-  constructor(private readonly svc: SiteSignService, private readonly qr: QrLabelsService) {}
+  constructor(private readonly svc: SiteSignService, private readonly qr: QrLabelsService, private readonly access: AccessService) {}
 
   @Get('warehouse/site-sign/settings')
   view(@Auth() auth: AuthContext) { return this.svc.publicView(auth); }
@@ -51,13 +52,15 @@ export class SiteSignController {
 
   /** Trust 19: field scan of a signed QR label — integrity, live status (revoked/superseded), last update. */
   @Post('warehouse/site-sign/scan-qr')
-  scanQr(@Auth() auth: AuthContext, @Body() body: unknown) {
-    return this.qr.scan(auth, { family: 'site_sign', ...((body ?? {}) as Record<string, unknown>) });
+  async scanQr(@Auth() auth: AuthContext, @Body() body: unknown) {
+    await this.access.requireModuleView(auth, 'warehouse');
+    return this.qr.scan(auth, { ...((body ?? {}) as Record<string, unknown>), family: 'site_sign' });
   }
 
   @Post('warehouse/site-sign/issue-qr')
-  issueQr(@Auth() auth: AuthContext, @Body() body: unknown) {
-    return this.qr.issue(auth, { family: 'site_sign', ...((body ?? {}) as Record<string, unknown>) });
+  async issueQr(@Auth() auth: AuthContext, @Body() body: unknown) {
+    await this.access.requireModuleView(auth, 'warehouse');
+    return this.qr.issue(auth, { ...((body ?? {}) as Record<string, unknown>), family: 'site_sign' });
   }
 
   @Post('warehouse/site-sign/ask-draft')

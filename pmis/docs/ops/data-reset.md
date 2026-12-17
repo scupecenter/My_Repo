@@ -848,6 +848,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | site_sign_lines | The signed lines of a site receipt; they follow their receipt. |
 | site_sign_claims | Site-receipt claims (short, damaged, over, BOQ-over); deleted before their receipt. |
 | site_sign_links | Typed logistics links of a site receipt (shipment, reservation, task consumption, return, BOQ); they follow their receipt. |
+| qr_signed_labels | MIXED | Signed QR labels of the seven families (migration 12521, classified by 12522); each row follows the part of its family (warehouse for warehouse item/serial and site-sign labels, documents for library-form and document labels, sites for asset labels, the register's own part for register-record labels), deleted before the movements, sites and users they name. |
 | vehicle_reservations | Car Dispatcher bookings (the vehicles stay). |
 | assignment_readiness | Ready to mobilize per assignment. |
 | snags | QC snags. |
