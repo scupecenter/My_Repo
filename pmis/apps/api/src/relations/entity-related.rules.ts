@@ -26,7 +26,7 @@ export function regionAllows(regions: Regions, regionId: number | null, isGlobal
   return regions.includes(regionId);
 }
 
-export interface RelatedItem { id: string; title: string; state: string | null; href: string | null }
+interface RelatedItem { id: string; title: string; state: string | null; href: string | null }
 export interface RelatedGroup {
   group: string;
   register_key: string | null;

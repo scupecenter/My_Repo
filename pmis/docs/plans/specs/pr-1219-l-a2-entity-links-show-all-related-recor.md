@@ -8,7 +8,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Summary
 - Title: L-A2: entity links, show all related records
 - Base branch: `main`
-- Size: 15 files changed, 165 insertions(+), 31 deletions(-)
+- Size: 17 files changed (prepared on main 0b9d15be653d in wave11 prep; insertions/deletions in the prepared diff)
 - Class: Behavior-changing: touches apps/api, apps/web, contracts
 - Migration: none
 - Contract (`contracts/openapi.yaml`): changed
