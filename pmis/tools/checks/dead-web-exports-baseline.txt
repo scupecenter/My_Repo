@@ -68,6 +68,7 @@ apps/web/src/api/qc.ts:SnagOp
 apps/web/src/api/registers.ts:BatchFilters
 apps/web/src/api/registers.ts:ContractorCompany
 apps/web/src/api/registers.ts:TemplateDownload
+apps/web/src/api/reports.ts:AskPresence
 apps/web/src/api/schema.d.ts:$defs
 apps/web/src/api/search.ts:SiteIdLookup
 apps/web/src/api/settings.ts:ApprovalLimitsDoc
