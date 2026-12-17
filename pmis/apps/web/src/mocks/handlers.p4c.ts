@@ -1,5 +1,4 @@
 // MSW handlers of work package P4c (contract 0.12.11, migration 0063): the HLC purchase requests of an HLC record (Q150), the Dismantle order picker
-// (Q114), the one-time migration of the legacy HLC requests (Q139) and the GECOL order warnings (Q151). Synthetic data; the rules mirror the database.
 import { http, HttpResponse } from 'msw';
 import { API_BASE } from '@/api/client';
 import { REGISTER_DEFS, recId, type MockRecord } from './registersData';
@@ -39,6 +38,16 @@ const deriveJson = () => {
     registers: REGISTER_DEFS.map((d) => ({ register_key: d.register_key, fields: d.fields.map((f) => ({ code: f.code, label_en: f.label_en, label_ar: f.label_ar ?? null })) })) };
 };
 
+const readySeed = () => ({ version: 0, rules: [
+  { key: 'procurement_hlc_ready', enabled: true, source_register: 'procurement', when: { field: 'scope', equals: 'HLC' }, target_register: 'hlc', message_key: 'hlc_ready' },
+  { key: 'procurement_warehouse_ready', enabled: false, source_register: 'procurement', when: null, target_register: 'warehouse', message_key: 'generic' },
+] as Record<string, unknown>[] });
+const readyCfg = () => ((db().cfg as { readyNotify?: ReturnType<typeof readySeed> }).readyNotify ??= readySeed());
+const readyJson = () => {
+  const c = readyCfg();
+  return { rules: c.rules, version: c.version, updated_at: null, updated_by: null,
+    registers: REGISTER_DEFS.map((d) => ({ register_key: d.register_key, name_en: d.name_en, name_ar: d.name_ar ?? null, fields: d.fields.map((f) => ({ code: f.code, label_en: f.label_en, label_ar: f.label_ar ?? null })) })) };
+};
 
 // ------------------------------------------------- WH-2: order lines and the derived received status (migration 1484, contract 0.15.1484)
 // The lines live in the order record's data as the JSON string of the field order_lines (a register_fields text row, no table). The received
@@ -51,7 +60,6 @@ const parseLines = (raw: unknown): OrderLine[] => {
     if (!Array.isArray(v)) return [];
     return v.filter((l): l is OrderLine => !!l && typeof l === 'object' && typeof (l as OrderLine).item_code === 'string' && typeof (l as OrderLine).qty === 'number');
   } catch { return []; }
-};
 const orderLineStatus = (o: MockRecord) => {
   const lines = parseLines(o.data.order_lines);
   const receipts = R().records.filter((w: MockRecord) => w.register_key === 'warehouse' && w.record_type === 'pl' && w.state !== 'voided' && w.data.procurement_order_id === o.entity_id);
@@ -62,9 +70,7 @@ const orderLineStatus = (o: MockRecord) => {
   });
   const status = rows.some((r) => r.open < 0) ? 'over_received' : rows.length > 0 && rows.every((r) => r.open <= 0) ? 'received' : rows.some((r) => r.received > 0) ? 'partially_received' : 'not_received';
   return { lines: rows, status, version: o.version, state: o.state };
-};
 const findOrder = (eid: unknown) => R().records.find((o: MockRecord) => o.register_key === 'procurement' && o.entity_id === eid && o.state !== 'voided');
-
 export const p4cHandlers = [
   http.put(`${B}/registers/hlc/records/:id/purchase-requests`, async ({ params, request }) => {
     const g = guard(); if (g) return g;
@@ -117,6 +123,14 @@ export const p4cHandlers = [
     if (ORDER_LINKS[key]) items.push({ field: ORDER_LINKS[key]!, target_register: 'procurement', target_record_type: null, same_site: key !== 'car_dispatcher', enforce: false });
     if (key === 'financial_advances') items.push({ field: 'advance_id', target_register: 'financial_advances', target_record_type: 'advance', same_site: true, enforce: false });
     return HttpResponse.json({ items });
+  }),
+  http.get(`${B}/registers/links/health`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json({ items: [] });
+  }),
+  http.get(`${B}/registers/:key/link-derive/:field`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json({ fills: [] });
   }),
   http.get(`${B}/registers/:key/link-suggest/:field`, () => {
     const g = guard(); if (g) return g;
@@ -243,7 +257,6 @@ export const p4cHandlers = [
         if (outcome === 'create') {
           const id = recId(++R().seq), now = new Date().toISOString();
           R().records.unshift({ id, entity_id: id, version_no: 1, register_key: 'procurement', record_type: 'pr', site_index: h.site_index, state: 'entry', current_level: 1, levels_required: 2,
-            data: { scope: 'HLC', ...(no ? { pr_no: no } : {}), ...(h.data.request_date ? { pr_date: h.data.request_date } : {}), remark: 'Migrated from the legacy HLC request of the HLC register (Q139): complete it and submit it.' },
             version: 1, return_count: 0, last_return_note: null, created_by: viewer()!.employee_id ?? '9999', created_at: now, updated_at: now, steps: [] });
           pid = id;
         }
@@ -277,6 +290,30 @@ export const p4cHandlers = [
     Object.assign(c, { enabled: b.enabled as boolean, chains: b.chains as string[][], billing_after: (b.billing_after as string | null) ?? null, version: c.version + 1 });
     save();
     const j = gecolJson();
+    return HttpResponse.json(j, { headers: { ETag: `"${j.version}"` } });
+  }),
+  http.get(`${B}/settings/ready-notify`, () => { const g = guard(); if (g) return g; const j = readyJson(); return HttpResponse.json(j, { headers: { ETag: `"${j.version}"` } }); }),
+  http.put(`${B}/settings/ready-notify`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!isAdmin()) return problem(403, 'action_forbidden', 'Administrators only');
+    const m = ifMatch(request, readyCfg().version); if (m) return m;
+    const b = await body<{ reason?: string; rules?: Record<string, unknown>[] } & Record<string, unknown>>(request);
+    const errs: { path: string; code: string }[] = [];
+    for (const k of Object.keys(b)) if (!['reason', 'rules'].includes(k)) errs.push({ path: `/${k}`, code: 'unknown_key' });
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    const keys: string[] = REGISTER_DEFS.map((d) => d.register_key);
+    if (!Array.isArray(b.rules) || b.rules.length > 40) errs.push({ path: '/rules', code: 'invalid' });
+    else b.rules.forEach((r, i) => {
+      if (!keys.includes(String(r.source_register))) errs.push({ path: `/rules/${i}/source_register`, code: 'unknown_register' });
+      if (!keys.includes(String(r.target_register))) errs.push({ path: `/rules/${i}/target_register`, code: 'unknown_register' });
+      else if (r.source_register === r.target_register) errs.push({ path: `/rules/${i}/target_register`, code: 'same_register' });
+      if (b.rules!.findIndex((x) => x.key === r.key) !== i) errs.push({ path: `/rules/${i}/key`, code: 'duplicate' });
+    });
+    if (errs.length) return fields(...errs);
+    const c = readyCfg();
+    Object.assign(c, { rules: b.rules as Record<string, unknown>[], version: c.version + 1 });
+    save();
+    const j = readyJson();
     return HttpResponse.json(j, { headers: { ETag: `"${j.version}"` } });
   }),
   http.get(`${B}/settings/derive-rules`, () => { const g = guard(); if (g) return g; const j = deriveJson(); return HttpResponse.json(j, { headers: { ETag: `"${j.version}"` } }); }),
