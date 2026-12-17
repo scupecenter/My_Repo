@@ -457,7 +457,7 @@ describe('hybrid mode list', () => {
       'DELETE /me/dashboard-templates/:id', 'GET /me/home-pins', 'POST /saved-views/:id/pin', 'POST /saved-views/:id/unpin', 'GET /me/default-views',
       'POST /saved-views/:id/set-default', 'POST /saved-views/:id/clear-default', 'GET /labels', 'POST /labels', 'GET /labels/links',
       'PATCH /labels/:id', 'POST /labels/:id/archive', 'POST /labels/:id/assign', 'POST /labels/:id/unassign', 'GET /record-templates',
-      'POST /record-templates', 'POST /record-templates/:id/archive', 'GET /me/drafts', 'GET /me/drafts/:key', 'PUT /me/drafts/:key',
+      'POST /record-templates', 'POST /record-templates/:id/archive', 'POST /record-templates/:id/share', 'POST /record-templates/:id/set-default', 'GET /me/drafts', 'GET /me/drafts/:key', 'PUT /me/drafts/:key',
       'DELETE /me/drafts/:key', 'POST /registers/quality/records/:id/cancel-snag', 'POST /registers/quality/records/:id/reinspect',
       'GET /registers/quality/initiation-ai-drafts', 'GET /registers/quality/initiation-ai-drafts/:id',
       'POST /registers/quality/initiation-ai-drafts', 'POST /registers/quality/initiation-ai-draft',
