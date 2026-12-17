@@ -995,6 +995,42 @@ export const useTeamsNotify = () => {
   });
 };
 
+/** Channel chat (migration 9620): message log, notify, connection test, channels, OAuth, dispatch. */
+export type SlackTestResult = { ok: boolean; mode: string; enabled: boolean; channel: string | null; channel_found?: boolean; workspace_name?: string | null; detail?: string };
+export type SlackChannel = { id: string; name: string; is_private: boolean; is_member: boolean; num_members: number | null };
+export const useSlackMessages = () => useQuery({ queryKey: ['slack-messages'], queryFn: () => api.get<{ items: ExtIntegrationMessage[] }>('/settings/integrations/external/slack/messages') });
+export const useSlackNotify = () => {
+  const qc = useQueryClient();
+  return useMutation<ExtIntegrationMessage, ApiError, { event_type: string; entity_type?: string; local_id?: string; title: string; text?: string; channel?: string; thread_ts?: string; reason: string }>({
+    mutationFn: (body) => api.post('/settings/integrations/external/slack/notify', { body }),
+    onSettled: () => refresh(qc, 'slack-messages'),
+  });
+};
+export const useSlackTest = () => {
+  const qc = useQueryClient();
+  return useMutation<SlackTestResult, ApiError, { reason: string }>({
+    mutationFn: (body) => api.post('/settings/integrations/external/slack/test', { body }),
+    onSettled: () => refresh(qc, 'slack-messages'),
+  });
+};
+export const useSlackChannels = () => {
+  const qc = useQueryClient();
+  return useMutation<{ items: SlackChannel[] }, ApiError, void>({
+    mutationFn: () => api.get('/settings/integrations/external/slack/channels'),
+    onSettled: () => refresh(qc, 'slack-messages'),
+  });
+};
+export const useSlackOauthStart = () => useMutation<{ authorize_url: string; expires_at: string }, ApiError, { reason: string }>({
+  mutationFn: (body) => api.post('/settings/integrations/external/slack/oauth/start', { body }),
+});
+export const useSlackDispatch = () => {
+  const qc = useQueryClient();
+  return useMutation<{ messages_sent: number; messages_failed: number; queued: number }, ApiError, { reason: string }>({
+    mutationFn: (body) => api.post('/settings/integrations/external/slack/dispatch', { body }),
+    onSettled: () => refresh(qc, 'slack-messages'),
+  });
+};
+
 /** 0.15.901 (N-064; migration 0901): inbound mail staged as review drafts (setting mail.email_in). */
 export const useEmailInSettings = () => useQuery({ queryKey: ['email-in-settings'], queryFn: () => api.get<EmailInSettings>('/settings/email-in-settings') });
 export const useSetEmailInSettings = () => {

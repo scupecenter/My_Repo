@@ -105,6 +105,7 @@ info:
     - 0.15.9660 (2026-12-13, migration 9660, mirror `db/sql/9660_pmo_settings_registry_keys.sql`): the PMO settings keys `pmo.settings` and `pmo.telecom_metrics` declared in the central settings registry with their complete seed defaults (every behaviour switch off by default), and the programme-consistency check in `pmo_project_save` made dynamic so project creation works before the programme tables land. Additive, no new path.
     - 0.15.10947 (2026-12-13, migration 10947, mirror `db/sql/10947_portfolio_insight_pack.sql`): the portfolio insight pack HTTP surface — `GET`/`PUT /settings/dashboard/portfolio-insight` (read `dashboard.view`, write `admin.settings` edit, reason, If-Match, audited), `GET /portfolio/insight` plus stakeholder-engagement, benchmark, capability-map, contractor-360, coverage-layer and lessons reads, and `POST /portfolio/insight/{kind}` (admin.settings edit, reason, audited, central notifications), over the existing database doors. The setting `portfolio.insight` stays off by default exactly as seeded; while off every data door answers 404 `not_found` and the web section does not mount or query. Additive; nothing changes until an admin enables it.
     - 0.15.9619 (2026-12-11): Team chat as an external integration kind (migration 9619, mirror db/sql/9619_external_integrations_teams.sql). Additive, off by default. Settings > Security > Integrations: kind teams joins GET /settings/integrations/external and PUT /settings/integrations/external/{kind} (config channel, team_name, notify_on, message_format; secret JSON envelope {webhook_url, security_token?} stored encrypted, never returned). POST /settings/integrations/external/teams/notify posts a MessageCard to the incoming-webhook URL; GET /settings/integrations/external/teams/messages lists the log; public POST /integrations/teams/webhook (HMAC, signed job teams_inbound). Table teams_messages; guarded trigger, RLS definer-only, data-reset KEEP. The Alerts > Outbound chat destination (5066) is unchanged.
+    - 0.15.9620 (2026-12-17): Channel chat as an external integration kind (migration 9620, mirror db/sql/9620_external_integrations_slack.sql). Additive, off by default, activation only after the admin enters the data. Settings > Security > Integrations: kind slack joins GET /settings/integrations/external and PUT /settings/integrations/external/{kind} (config channel, workspace_name, notify_on including decision_recorded/decision_approved, message_format, base_url, oauth_client_id, oauth_redirect_uri, oauth_scopes; secret JSON envelope {webhook_url?, bot_token?, signing_secret?, client_secret?} stored encrypted, never returned; enabling without a channel or a secret is 422 naming the field). POST /settings/integrations/external/slack/notify posts Block Kit or text (bot chat.postMessage with channel override and thread replies, else the incoming webhook; decision events dedup by decision identity), POST .../slack/test records a connection test (auth.test plus channel check, or a stated webhook-only check), GET .../slack/channels lists channels, POST .../slack/oauth/start returns the authorize URL with a signed expiring single-use state, POST .../slack/dispatch drains the queue (the scheduler does it every minute once enabled; failures requeue until 3 attempts), GET .../slack/messages lists the log. Public POST /integrations/slack/events (v0 signature, url_verification, link_shared unfurl, dedup on the signed bytes), POST /integrations/slack/interactions (signed, captured with an ephemeral acknowledgement) and GET /integrations/slack/oauth/callback (state verified, code exchanged, bot token stored encrypted through the signed slack_oauth job door). A recorded meeting decision queues one decision_recorded row; decision_approved goes through the same notify point. Table slack_messages; guarded trigger, RLS definer-only, data-reset KEEP. The Alerts > Outbound chat destination (N-094) is unchanged.
     - 0.15.10460 (2026-12-12, package I engine unification): `GET /engines/catalogue` (`getEngineCatalogue`) — the ONE relations catalogue (`register_links`) through a permission-filtered read door (a link is listed only when the caller holds `view` on both registers' modules) plus the shared graph/document-slot/e-sign vocabularies; `POST /engines/graph/validate` (`validateDependencyGraph`) — the one dependency graph engine (FS/SS/FF/SF + lag, cycle path, topological order, critical path, bounded impact; at most 500 nodes / 2000 edges, 422 on shape errors). No table, grant, role, setting or permission key change; nothing writes.
     - 0.15.9658 (2026-12-13): the automation settings keys registered in the central registry (migration 9658, mirror `db/sql/9658_settings_registry_automation_keys.sql`). Additive, no new path. `automation.orchestration` (4297) and `automation.governance` (10930) are declared once with their complete seed defaults (every switch OFF), validation, global scope, Arabic/English editor labels, owner doors, the Automation flows screen and where-used consumers, so the completeness check stays empty after the main-in union with the settings registry (9639-9657). No default changes and admin-set values are untouched; notifications stay central through `notify_emit`.
     - 0.15.9688 (2026-12-13): repeated same-state alerts grouped on the central notifications path (migration 9688, mirror `db/sql/9688_notification_alert_dedupe.sql`), off by default; urgent alerts and required escalation always bypass grouping. `GET`/`PUT /admin/notification-alert-dedupe` (System Admin, audited, reason, `If-Match`): `enabled`, `window_minutes`, `grouping_keys`, `urgent_bypass` (always true) and 24-hour `metrics`. Additive.
@@ -3354,12 +3355,12 @@ paths:
       operationId: saveExternalIntegration
       summary: Enable and configure one external integration (reason, audited)
       description: |
-        0.15.4296. FT-27. System Admin (403 `action_forbidden` otherwise). `kind` is `scim`, `esign`, `erp`, `jira`, `release` or `teams` (404 `not_found`
+        0.15.4296. FT-27. System Admin (403 `action_forbidden` otherwise). `kind` is `scim`, `esign`, `erp`, `jira`, `release`, `teams` or `slack` (404 `not_found`
         otherwise). `enabled`, a `config` object for the kind (https URLs only), an optional `secret` (16 to 2000 characters; leaving it out keeps the
         stored one, `clear_secret` true drops it) and `reason` (3 to 1000 characters).
       x-db-path: ext_integration_save
       parameters:
-      - {name: kind, in: path, required: true, schema: {type: string, enum: [scim, esign, erp, jira, release, teams]}}
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [scim, esign, erp, jira, release, teams, slack]}}
       requestBody:
         required: true
         content:
@@ -3541,6 +3542,217 @@ paths:
             application/json:
               schema: {type: object, additionalProperties: true}
         '401': {$ref: '#/components/responses/Unauthorized'}
+  /settings/integrations/external/slack/notify:
+    post:
+      tags: [settings]
+      operationId: slackNotify
+      summary: Post a notification to the channel now (reason, audited)
+      description: |
+        0.15.9620. System Admin (403 `action_forbidden` otherwise). The integration must be enabled; `event_type` must be in the configured `notify_on` catalogue (including `decision_recorded` and `decision_approved`, deduped by decision identity). Optional `channel` override and `thread_ts` reply (bot token). `reason` 3 to 1000 characters.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [event_type, title, reason]
+              properties:
+                event_type: {type: string, enum: [task_created, task_completed, task_overdue, record_submitted, record_approved, sla_breach, release_published, decision_recorded, decision_approved]}
+                entity_type: {type: string, enum: [task, record, site, contractor, invoice, document, decision, meeting]}
+                local_id: {type: string, minLength: 1, maxLength: 200}
+                title: {type: string, minLength: 1, maxLength: 300}
+                text: {type: string, maxLength: 2000}
+                channel: {type: string, minLength: 1, maxLength: 200}
+                thread_ts: {type: string}
+                dedup_key: {type: string, minLength: 1, maxLength: 512}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Posted (or recorded failed, or the existing duplicate).
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/slack/test:
+    post:
+      tags: [settings]
+      operationId: slackTestConnection
+      summary: Test the channel chat connection (reason, recorded)
+      description: |
+        0.15.9620. System Admin (403 `action_forbidden` otherwise). Bot token: auth.test plus the configured channel check. Webhook only: the URL address check, stated as such. Every test is recorded; no secret is returned.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: The structured test result.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/slack/channels:
+    get:
+      tags: [settings]
+      operationId: listSlackChannels
+      summary: The channel list (bot token)
+      description: |
+        0.15.9620. System Admin (403 `action_forbidden` otherwise, and when the provider refuses). `Cache-Control: no-store`.
+      responses:
+        '200':
+          description: The channels.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/slack/oauth/start:
+    post:
+      tags: [settings]
+      operationId: slackOauthStart
+      summary: Start the OAuth connect flow (reason, audited)
+      description: |
+        0.15.9620. System Admin (403 `action_forbidden` otherwise). Returns the authorize URL with a signed, expiring, single-use state. Needs the OAuth client data and client_secret in the secret envelope (422 naming the missing field).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: The authorize URL and its expiry.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/slack/dispatch:
+    post:
+      tags: [settings]
+      operationId: slackDispatch
+      summary: Send the queued channel messages now (reason)
+      description: |
+        0.15.9620. System Admin (403 `action_forbidden` otherwise). The scheduler drains the queue every minute once enabled; this is only a retry shortcut. Failures requeue until 3 attempts, then stay failed with the reason.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Sent and failed counts.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/slack/messages:
+    get:
+      tags: [settings]
+      operationId: listSlackMessages
+      summary: The channel chat message log
+      description: |
+        0.15.9620. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`.
+      responses:
+        '200':
+          description: The channel chat messages.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /integrations/slack/events:
+    post:
+      tags: [integrations]
+      operationId: slackEvents
+      summary: Inbound channel events (public, v0-signed)
+      description: |
+        0.15.9620. Public. X-Slack-Signature v0 HMAC over 'v0:<timestamp>:<raw body>' with the signing secret, at most 300 seconds old (401 on a bad, stale or missing signature, or when inbound is not configured). url_verification is answered; link_shared is unfurled; a redelivery is a duplicate.
+      security: []
+      parameters:
+      - {name: X-Slack-Signature, in: header, required: false, schema: {type: string}}
+      - {name: X-Slack-Request-Timestamp, in: header, required: false, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Processed (or the url_verification challenge).
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /integrations/slack/interactions:
+    post:
+      tags: [integrations]
+      operationId: slackInteractions
+      summary: Inbound channel interactions (public, v0-signed)
+      description: |
+        0.15.9620. Public. Form-encoded payload, v0-signed like the events endpoint (401 on a bad signature). Shortcuts and block actions are captured in the log and acknowledged ephemerally.
+      security: []
+      parameters:
+      - {name: X-Slack-Signature, in: header, required: false, schema: {type: string}}
+      - {name: X-Slack-Request-Timestamp, in: header, required: false, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Captured.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /integrations/slack/oauth/callback:
+    get:
+      tags: [integrations]
+      operationId: slackOauthCallback
+      summary: OAuth callback (public, signed state)
+      description: |
+        0.15.9620. Public. The signed, expiring, single-use state is verified (401 on a bad or expired state), the code is exchanged, and the bot token is stored encrypted through the signed slack_oauth job door. No token is returned.
+      security: []
+      parameters:
+      - {name: code, in: query, required: false, schema: {type: string}}
+      - {name: state, in: query, required: false, schema: {type: string}}
+      - {name: error, in: query, required: false, schema: {type: string}}
+      responses:
+        '200':
+          description: Connected (workspace identity only).
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /scim/v2/Users:
     post:
       tags: [integrations]

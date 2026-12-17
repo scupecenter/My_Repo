@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import { json, raw } from 'express';
+import { json, raw, urlencoded } from 'express';
 import type { NextFunction, Request, Response } from 'express';
 import { createPreLimiter, inboundFilePrecheck } from './integrations/inbound.signing';
 import { NestFactory } from '@nestjs/core';
@@ -34,6 +34,12 @@ export async function createApp(config: AppConfig, opts: { logger?: boolean } = 
   // integration webhooks (inbound sync, e-sign callback, GitHub, team/channel chat) verify over the bytes the provider sent.
   // Nest 12 owns the parser's verify hook when rawBody is on, so useBodyParser no longer accepts one.
   app.useBodyParser('json', { limit: '100kb' });
+  // 9620: channel-chat interactions arrive form-encoded with a JSON payload field; that one path only,
+  // keeping the exact bytes for the v0 signature check.
+  app.use(`/${API_PREFIX}/integrations/slack/interactions`, urlencoded({
+    extended: false, limit: '100kb',
+    verify: (req, _res, buf) => { (req as unknown as { rawBody?: Buffer }).rawBody = Buffer.from(buf); },
+  }));
   // SEC-3: browsers send CSP reports as application/csp-report or application/reports+json. Parsed on that one path only; every other route keeps JSON only.
   app.use(`/${API_PREFIX}/csp-report`, json({ type: ['application/csp-report', 'application/reports+json'], limit: '16kb' }));
   // 4086: one file of an inbound push is sent as raw bytes to /inbound/:code/files only (8 MB); every other route keeps JSON only

@@ -174,6 +174,80 @@ export class TeamsSettingsController {
   }
 }
 
+/** Channel chat (migration 9620): signed Events API, interactions and the OAuth callback (public). */
+@Controller('integrations/slack')
+export class SlackWebhookController {
+  constructor(private readonly svc: ExternalIntegrationsService) {}
+
+  @Public()
+  @Post('events')
+  @HttpCode(200)
+  events(@Req() req: RawRequest, @Headers('x-slack-signature') signature: string | undefined,
+    @Headers('x-slack-request-timestamp') timestamp: string | undefined) {
+    return this.svc.slackEvents(req.rawBody, signature, timestamp,
+      (req.body ?? {}) as Record<string, unknown>, req.ip ?? null);
+  }
+
+  @Public()
+  @Post('interactions')
+  @HttpCode(200)
+  interactions(@Req() req: RawRequest, @Headers('x-slack-signature') signature: string | undefined,
+    @Headers('x-slack-request-timestamp') timestamp: string | undefined) {
+    return this.svc.slackInteractions(req.rawBody, signature, timestamp,
+      (req.body ?? {}) as Record<string, unknown>, req.ip ?? null);
+  }
+
+  @Public()
+  @Get('oauth/callback')
+  @Header('Cache-Control', 'no-store')
+  oauthCallback(@Query('code') code: string | undefined, @Query('state') state: string | undefined,
+    @Query('error') error: string | undefined) {
+    return this.svc.slackOauthCallback(code, state, error);
+  }
+}
+
+/** Channel chat settings (System Admin): notify, test, channels, OAuth start, dispatch, message log. */
+@Controller('settings/integrations/external/slack')
+export class SlackSettingsController {
+  constructor(private readonly svc: ExternalIntegrationsService) {}
+
+  @Post('notify')
+  @HttpCode(200)
+  notify(@Body() body: unknown) {
+    return this.svc.slackNotify(body);
+  }
+
+  @Post('test')
+  @HttpCode(200)
+  test(@Body() body: unknown) {
+    return this.svc.slackTest(body);
+  }
+
+  @Get('channels')
+  @Header('Cache-Control', 'no-store')
+  channels() {
+    return this.svc.slackChannels();
+  }
+
+  @Post('oauth/start')
+  @HttpCode(200)
+  oauthStart(@Body() body: unknown) {
+    return this.svc.slackOauthStart(body);
+  }
+
+  @Post('dispatch')
+  @HttpCode(200)
+  dispatch(@Body() body: unknown) {
+    return this.svc.slackDispatch(body);
+  }
+
+  @Get('messages')
+  @Header('Cache-Control', 'no-store')
+  messages() {
+    return this.svc.slackMessages();
+  }
+}
+
 /** Release management and the release hub (FT-43). */
 @Controller('releases')
 export class ReleasesController {
