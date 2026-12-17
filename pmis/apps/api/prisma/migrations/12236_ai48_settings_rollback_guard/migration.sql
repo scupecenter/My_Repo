@@ -20,6 +20,11 @@
 -- 12048 definitions verbatim as the final definitions. Idempotent
 -- CREATE OR REPLACE only; no table, data or grant shape changes.
 --
+-- It also restores the final ai48_item_module as the union of the 12231
+-- definition (the last core carrier) and the report22 items of 12048
+-- (AI-03.01..16 and PLATREV-20/21/23/24/25/30 map to reports), which the
+-- later-sorting 12231 definition dropped to the ELSE ai module.
+--
 -- Scope is always server-derived: app_actor() decides the user layer, the
 -- shared global/tenant layers are the '' layer, and save keeps enforcing the
 -- real permission grid (ai view for the user layer, admin.settings edit for
@@ -76,8 +81,32 @@ BEGIN
   RETURN public.ai48_settings_save(p_scope, sid, p_key, h.value, p_reason);
 END $$;
 
+CREATE OR REPLACE FUNCTION public.ai48_item_module(p_item text) RETURNS text
+LANGUAGE sql IMMUTABLE AS $$ SELECT CASE
+  WHEN p_item IN ('AI-04.04','AI-08.02','MOB-04','MOB-18') THEN 'quality'
+  WHEN p_item IN ('AI-06.02','AI-06.03','AI-06.06','QAL-28') THEN 'library'
+  WHEN p_item IN ('AI-08.03','AI-08.04') THEN 'rf_design'
+  WHEN p_item = 'AI-08.05' THEN 'sites'
+  WHEN p_item IN ('AI-09.03','AI-09.05') THEN 'risks'
+  WHEN p_item = 'AI-10.02' THEN 'procurement'
+  WHEN p_item IN ('AI-03.17','QAL-08','AI-03.01','AI-03.02','AI-03.03','AI-03.04','AI-03.05','AI-03.06','AI-03.07','AI-03.08','AI-03.09','AI-03.10','AI-03.11','AI-03.12','AI-03.13','AI-03.14','AI-03.15','AI-03.16','PLATREV-20','PLATREV-21','PLATREV-23','PLATREV-24','PLATREV-25','PLATREV-30') THEN 'reports'
+  WHEN p_item = 'QAL-25' THEN 'audit'
+  WHEN p_item = 'AI-07.01' THEN 'meetings'
+  WHEN p_item IN ('AI-07.04','AI-07.05') THEN 'mail.self'
+  WHEN p_item IN ('MOB-13','MOB-11') THEN 'messages'
+  WHEN p_item IN ('SEC-06','MOB-16','SURF-09','PLATREV-26') THEN 'admin.settings'
+  WHEN p_item = 'APPROVED-12' THEN 'quality'
+  WHEN p_item IN ('APPROVED-04','APPROVED-16','PLC-072','PLC-073') THEN 'risks'
+  WHEN p_item IN ('APPROVED-08','APPROVED-25') THEN 'audit'
+  WHEN p_item IN ('APPROVED-18','APPROVED-34','APPROVED-35') THEN 'sites'
+  WHEN p_item = 'APPROVED-33' THEN 'rf_design'
+  WHEN p_item IN ('AI-06.01','AI-06.04','AI-06.05') THEN 'library'
+  WHEN p_item = 'AI-08.01' THEN 'quality'
+  ELSE 'ai' END $$;
+
 DO $$ DECLARE f text; BEGIN
   FOREACH f IN ARRAY ARRAY[
+    'public.ai48_item_module(text)',
     'public.ai48_settings_save(text,text,text,jsonb,text)',
     'public.ai48_settings_rollback(text,text,text,integer,text)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);

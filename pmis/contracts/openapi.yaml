@@ -31561,6 +31561,206 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/report22/surface:
+    get:
+      tags: [AI]
+      operationId: getDesign48Report22Surface
+      summary: The persisted report22 surface, its items, grants and effective settings (migration 12048)
+      description: |
+        Stored hierarchical settings under `ai48.report22` (global, tenant, project, role, user; migration
+        12048) with the caller's server-derived scope and grants. Scope in the request is never trusted.
+        Read only.
+      parameters:
+      - {name: project, in: query, required: false, schema: {type: string, minLength: 2, maxLength: 32}}
+      responses:
+        '200':
+          description: The surface, its items, operations, out-of-scope rules and effective settings.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/report22/settings:
+    get:
+      tags: [AI]
+      operationId: getDesign48Report22Settings
+      summary: The caller's effective report22 settings (migration 12048)
+      description: Returns the resolved report22 settings layers and the effective settings for the caller.
+      parameters:
+      - {name: project, in: query, required: false, schema: {type: string, minLength: 2, maxLength: 32}}
+      responses:
+        '200':
+          description: The resolved layers and the effective settings.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    put:
+      tags: [AI]
+      operationId: saveDesign48Report22Settings
+      summary: Save one stored report22 settings layer (migration 12048)
+      description: |
+        Strict body (scope, scopeId, value, reason); the user layer id is server-derived from the caller
+        and scope in the body is never trusted. Every save is versioned, history-kept and audited.
+      x-db-path: ai48_settings_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, required: [scope, value, reason], properties: {scope: {type: string, enum: [global, tenant, project, role, user]}, scopeId: {type: string, maxLength: 128}, value: {type: object, additionalProperties: true}, reason: {type: string, minLength: 3, maxLength: 1000}}}
+      responses:
+        '200':
+          description: The saved layer with its new version.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/report22/settings/rollback:
+    post:
+      tags: [AI]
+      operationId: rollbackDesign48Report22Settings
+      summary: Roll one report22 settings layer back to a stored version (migration 12048)
+      description: Restores one stored report22 settings layer to an earlier version and records the reason in the audit trail.
+      x-db-path: ai48_settings_rollback
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, required: [scope, toVersion, reason], properties: {scope: {type: string, enum: [global, tenant, project, role, user]}, scopeId: {type: string, maxLength: 128}, toVersion: {type: integer, minimum: 1}, reason: {type: string, minLength: 3, maxLength: 1000}}}
+      responses:
+        '200':
+          description: The rolled-back layer with its new version.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/report22/settings/export:
+    get:
+      tags: [AI]
+      operationId: exportDesign48Report22Settings
+      summary: Export the effective report22 settings and their layers (migration 12048)
+      description: Read only.
+      parameters:
+      - {name: project, in: query, required: false, schema: {type: string, minLength: 2, maxLength: 32}}
+      responses:
+        '200':
+          description: The export payload with its export time.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/report22/records:
+    get:
+      tags: [AI]
+      operationId: listDesign48Report22Records
+      summary: The caller's persisted report22 records for one surface item (migration 12048)
+      description: Needs view on the item's module; scope is server-derived. Read only.
+      x-db-path: ai48_record_list
+      parameters:
+      - {name: item, in: query, required: true, schema: {type: string, minLength: 3, maxLength: 16}}
+      - {name: kind, in: query, required: false, schema: {type: string, maxLength: 64}}
+      - {name: status, in: query, required: false, schema: {type: string, maxLength: 32}}
+      responses:
+        '200':
+          description: The records in scope.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [AI]
+      operationId: createDesign48Report22Record
+      summary: Save one persisted report22 record (migration 12048)
+      description: |
+        Needs edit on the item's module. Strict body; scope is server-derived in the database door and
+        scope in the body is never trusted. Links, events and audit ride the same door.
+      x-db-path: ai48_record_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, required: [item, kind], properties: {item: {type: string, minLength: 3, maxLength: 16}, kind: {type: string, minLength: 1, maxLength: 64}, id: {type: string, format: uuid}, title: {type: string, maxLength: 300}, payload: {type: object, additionalProperties: true}, links: {type: array, maxItems: 50, items: {type: object, additionalProperties: false, required: [type, id], properties: {type: {type: string, minLength: 1, maxLength: 64}, id: {type: string, minLength: 1, maxLength: 128}}}}, project: {type: string, minLength: 2, maxLength: 32}, region: {type: integer, minimum: 1}, status: {type: string, maxLength: 32}, idempotencyKey: {type: string, maxLength: 128}, dueAt: {type: string, format: date-time}}}
+      responses:
+        '201':
+          description: The saved record.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/report22/records/{id}/transition:
+    post:
+      tags: [AI]
+      operationId: transitionDesign48Report22Record
+      summary: Move one persisted report22 record to a new status (migration 12048)
+      description: Strict body (to, reason, patch); the transition, its event and its audit row ride the database door.
+      x-db-path: ai48_record_transition
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, required: [to, reason], properties: {to: {type: string, minLength: 1, maxLength: 32}, reason: {type: string, minLength: 3, maxLength: 1000}, patch: {type: object, additionalProperties: true}}}
+      responses:
+        '200':
+          description: The transitioned record.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/report22/tick:
+    post:
+      tags: [AI]
+      operationId: tickDesign48Report22
+      summary: Run the report22 trigger tick now (migration 12048)
+      description: Needs edit on `ai` or a System Admin; the same tick also runs in the background.
+      x-db-path: ai48_trigger_tick
+      responses:
+        '200':
+          description: The tick result.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /ai/design48/report22/run:
+    post:
+      tags: [AI]
+      operationId: runDesign48Report22
+      summary: Run one report22 operation under the caller's effective settings (migration 12048)
+      description: |
+        Strict body (op, body); forged scope in the body is refused and every operation checks view or
+        edit on its item's module before it runs.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, required: [op], properties: {op: {type: string, minLength: 1, maxLength: 64}, body: {type: object, additionalProperties: true}}}
+      responses:
+        '200':
+          description: The operation result.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/resolved:
     get:
       tags: [settings]

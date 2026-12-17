@@ -15,7 +15,7 @@ export interface GisStop extends GisPoint {
 const rad = (d: number) => (d * Math.PI) / 180;
 
 /** Great-circle distance in metres (the same haversine the database door applies). */
-export function distanceM(a: GisPoint, b: GisPoint): number {
+function distanceM(a: GisPoint, b: GisPoint): number {
   const dLat = rad(b.lat - a.lat);
   const dLon = rad(b.lon - a.lon);
   const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLon / 2) ** 2;
@@ -70,7 +70,7 @@ export function navigationLink(template: string, stops: GisPoint[]): string {
 /** One CSV cell: spreadsheet formula injection is neutralised first (a leading
  * = + - @, also after blanks/tabs, becomes text with a leading apostrophe),
  * then the usual quoting. Numbers and ordinary text pass through unchanged. */
-export function gisCsvCell(v: unknown): string {
+function gisCsvCell(v: unknown): string {
   const s = v === null || v === undefined ? '' : String(v);
   const safe = typeof v === 'string' && /^\s*[=+\-@]/.test(s) ? `'${s}` : s;
   return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
