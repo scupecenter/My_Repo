@@ -68,3 +68,11 @@ Settings > Data > Quality shows a read-only report of data that looks wrong and 
 - Setting: `GET`/`PUT /settings/data-quality/anomaly`, System Admin or an all-regions delegate of settings edit, a reason, a step-up and
   If-Match, one audit row `data_quality_anomaly_update`. One new table, `data_quality_anomalies` (RLS enabled, no policy, doors only).
   Anomalies are derived data: the next board run refreshes them, and acknowledging one only changes its status, never the snapshots.
+## Photo minimum that blocks a send (N-100, contract 0.15.875)
+
+- A photo document type can set `photo_rules.blocks_send` in Settings > Documents > Document types ("Block sending until the photos are complete"). It is off for every type. No migration and no table: the key is saved in the same `photo_rules` JSON as `min_count` and `camera_only`.
+- When it is on, the type is mandatory and `min_count` is set, a task cannot be sent while a slot of that type has fewer current image files than `min_count`. The refusal is 422 `mandatory_slots_missing` and the task detail names the gap.
+- A slot built before the option was turned on keeps the rules of its own version and is not stopped. A task accepted under the historical-load waiver is never stopped.
+- Without `blocks_send` the photo minimum only informs (the `missing_photos` check above and the slot's `photos_missing`).
+- Code: `apps/api/src/documents/photo-missing.rules.ts` (rules), tests `apps/api/test/photo-missing.rules.test.ts` and `apps/web/src/pages/settings/documentBlocksSend.test.tsx`.
+- No permission is widened, nothing is deleted or hidden.
