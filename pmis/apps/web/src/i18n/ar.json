@@ -1861,6 +1861,7 @@
     "n_changed_few": "{{count}} تغييرات غير محفوظة",
     "n_changed_many": "{{count}} تغييرًا غير محفوظ",
     "n_changed_other": "{{count}} تغيير غير محفوظ",
+    "n_saved_zero": "لم يُحفظ أي إعداد",
     "n_saved_one": "حُفظ إعداد واحد",
     "n_saved_two": "حُفظ إعدادان",
     "n_saved_few": "حُفظت {{count}} إعدادات",

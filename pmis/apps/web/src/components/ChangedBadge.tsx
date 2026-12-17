@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Tip } from './Tip';
 
 /** Yellow "changed" badge (same yellow as the status dot): shown on a row whose value differs from its default. Pulses once, still with reduced motion. */
-function ChangedBadge({ testid = 'changed-badge' }: { testid?: string }) {
+export function ChangedBadge({ testid = 'changed-badge' }: { testid?: string }) {
   const { t } = useTranslation();
   return <span data-testid={testid} className="sui-pulse rounded-full border border-wait bg-waitBg px-2 py-0.5 text-xs font-semibold text-waitInk">{t('sui.changed')}</span>;
 }
