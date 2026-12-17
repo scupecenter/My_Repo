@@ -294,7 +294,7 @@ historical exceptions so the gate can run on any tree.
 | 9967 | signed_update_trust | #3912 |
 | 9968 | signed_license_protection | #3912 |
 | 9969 | client_setup_registry_guard | #4024 (renumbered from 9960, installer_upgrade_rollback keeper) |
-| 9974 | warehouse_registry_reset | #2506 (renumbered 2026-12-16 from 9970 after collision with #3811 ai_visual_late_binding; 9971 taken on main, 9972 pmo_termination_release in #4026, 9973 pmo_termination_release in #3962; warehouse settings keys in the central registry and Site Sign data-reset classification) |
+| 9974 | warehouse_registry_reset | #2506 (renumbered 2026-12-16 from 9970 after collision with #3811 ai_visual_late_binding; 9971 taken on main, 9972 pmo_termination_release in #4026, 9973 pmo_termination_release in #3962; warehouse and signed QR label (qr_labels.trust, seeded by 12521) settings keys in the central registry and Site Sign + qr_signed_labels data-reset classification; 12521/12522 sort before 9639 in lexical order, so the qr declaration and classification live here, after 9639/9640 and before 9979) |
 | 9976 | client_setup_excel_registry_guard | #4025 (renumbered from 9970, ai_visual_late_binding keeper in #3811; registry declarations for the 10870/10910 keys, client_setup_overdue job seed and data-reset classification; 10870/10910 replay before 9639/1097 in lexical order) |
 | 10810 | report_designs | #3962/#4015 |
 | 10900 | engine_unification_g | #2145 |
@@ -362,4 +362,4 @@ historical exceptions so the gate can run on any tree.
 | 9730 | product_name_default | #4025 (lexical order after 8623: ui.product_name display-name default, custom admin values kept) |
 | 9731 | ui_brand_sapphire | #4025 (lexical order after 8857/9667/9679: visible UI design list with sapphire, stored values moved) |
 | 9979 | force_row_level_security | #3380 (renumbered from 9101: the blanket FORCE loop must sort after every current migration in lexicographic order, otherwise tables created or enabled by later migrations stay unforced) |
-| 12522 | qr_labels_guard_registry_reset | #2506 (signed QR label definer doors with the per-family write guard, qr_labels.trust declared in the settings registry, qr_signed_labels classified for the data reset; sorts after 12521 signed_qr_labels) |
+| 12522 | qr_labels_guard_registry_reset | #2506 (signed QR label definer doors with the per-family write guard and restricted read policy only; sorts after 12521 signed_qr_labels and before 9639 in lexical order, so the qr_labels.trust registry declaration and qr_signed_labels data-reset classification live in this carrier's 9974) |

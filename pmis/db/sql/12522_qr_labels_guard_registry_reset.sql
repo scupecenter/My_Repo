@@ -1,7 +1,5 @@
 -- 12522_qr_labels_guard_registry_reset (contract 0.15.12522): the signed QR
--- label register of migration 12521 closed behind definer doors, its settings
--- key declared in the central registry, and its table classified for the
--- project data reset.
+-- label register of migration 12521 closed behind definer doors.
 -- Mirror: db/sql/12522_qr_labels_guard_registry_reset.sql (kept byte-identical).
 --
 -- Migration 12521 created qr_signed_labels with a read policy USING (true)
@@ -25,33 +23,16 @@
 -- Admin, and the public verify door reads the minimal status through the
 -- definer function under the per-family settings switch in the API.
 --
--- The settings key qr_labels.trust seeded by 12521 is declared once in
--- settings_registry (9639) with its complete seed default, global scope,
--- validation, an editor with Arabic and English labels, the settings-engine
--- write door admin_save_setting (9640, the declared door for keys with no
--- dedicated screen; reason, step-up and confirmation from the audit policy),
--- the registry screen, and its where-used consumers. No default changes and
--- an admin-set value is never touched.
---
--- qr_signed_labels is classified mixed in data_reset_plan(): a label row
--- belongs to the part of its family (warehouse for warehouse_item,
--- warehouse_serial and site_sign; documents for library_form and document;
--- sites for asset; the register's own part for register_record, resolved
--- through data_reset_register_part, kept when that register is master data),
--- so a reset that deletes the referenced entity deletes its labels with it
--- and a narrower reset keeps them. The delete order places the table before
--- the warehouse movements, sites and users its rows name. data_reset_plan()
--- and data_reset_core() are accumulating functions: the stored text is
--- patched in place, idempotently, and a missing anchor raises instead of
--- silently skipping (9974 pattern). docs/ops/data-reset.md carries the same
--- decision row.
+-- Guard doors and RLS only, deliberately: in lexical migration order 12522
+-- sorts before the settings registry (9639) and before the data-reset
+-- anchors (9974), so declaring qr_labels.trust in settings_registry or
+-- classifying qr_signed_labels for the data reset here would fail on a
+-- fresh database. Both live in this carrier's own 9974_warehouse_registry_
+-- reset instead, which sorts after the table (12521), the registry (9639)
+-- and the settings engine (9640), and before 9979. Nothing in this file
+-- touches settings_registry or the data_reset_* functions.
 
 SELECT set_config('app.region_ids', '*', true);
-
-INSERT INTO public.settings_registry
-  (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
-  ('qr_labels.trust', 'trust', 'object', '{"enabled": true, "revoked_kids": [], "families": {"register_record": {"enabled": true, "ttl_days": 0, "public_verify": false, "require_signed_scan": false}, "warehouse_item": {"enabled": true, "ttl_days": 0, "public_verify": false, "require_signed_scan": false}, "warehouse_serial": {"enabled": true, "ttl_days": 0, "public_verify": false, "require_signed_scan": false}, "library_form": {"enabled": true, "ttl_days": 0, "public_verify": false, "require_signed_scan": false}, "site_sign": {"enabled": true, "ttl_days": 0, "public_verify": false, "require_signed_scan": false}, "asset": {"enabled": true, "ttl_days": 0, "public_verify": false, "require_signed_scan": false}, "document": {"enabled": true, "ttl_days": 0, "public_verify": false, "require_signed_scan": false}}}'::jsonb, 'admin_save_setting', '/settings/registry', 'Signed QR labels (migration 12521): per-family enable, label lifetime days (0 = no expiry), public verify, signed-scan requirement and revoked signing key ids for the seven label families.', 'qr labels guard registry reset (12522): key seeded by 12521, declared with its complete seed default', now(), ARRAY['global'], '{"required_keys":["enabled","families","revoked_kids"]}'::jsonb, '{"control":"json","section":"registry","label_en":"Signed QR labels","label_ar":"ملصقات QR الموقّعة","order":102}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/registry","en":"Settings registry screen","ar":"شاشة سجل الإعدادات"},{"surface":"api","route":"/qr-labels/issue","en":"Signed QR label issue and revoke","ar":"إصدار وإلغاء ملصقات QR الموقّعة"}]'::jsonb)
-ON CONFLICT (key) DO NOTHING;
 
 -- The register is no longer readable by everyone and no longer writable
 -- directly by the application roles; the definer doors below are the way in.
@@ -231,32 +212,7 @@ BEGIN
   END LOOP;
 END $$;
 
-DO $$
-DECLARE def text; anchor text := '(''wh_movements'', ''delete'', ''warehouse'', ''ARRAY[''''warehouse'''']''),'; n int;
-BEGIN
-  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('''qr_signed_labels''' IN def) = 0 THEN
-    n := (length(def) - length(replace(def, anchor, ''))) / length(anchor);
-    IF n <> 1 THEN RAISE EXCEPTION 'data_reset_plan: wh_movements anchor found % times, expected exactly 1', n; END IF;
-    EXECUTE replace(def, anchor, anchor || ' (''qr_signed_labels'', ''mixed'', ''*'', ''CASE WHEN t.family IN (''''warehouse_item'''',''''warehouse_serial'''',''''site_sign'''') THEN ARRAY[''''warehouse''''] WHEN t.family IN (''''library_form'''',''''document'''') THEN ARRAY[''''documents''''] WHEN t.family = ''''asset'''' THEN ARRAY[''''sites''''] WHEN t.family = ''''register_record'''' THEN coalesce((SELECT CASE WHEN public.data_reset_register_part(r.register_key) IS NULL THEN ''''{}''''::text[] ELSE ARRAY[public.data_reset_register_part(r.register_key)] END FROM public.register_records r WHERE r.id::text = t.ref_id OR r.entity_id::text = t.ref_id ORDER BY r.is_current DESC LIMIT 1), ARRAY[''''sites'''']) ELSE ARRAY[''''sites''''] END''),');
-  END IF;
-END $$;
-
-DO $$
-DECLARE def text; anchor text := '''site_sign_claims'', ''site_sign_links'', ''site_sign_lines'', ''site_sign_receipts'', ''wh_movement_lines'', ''wh_movements'','; n int;
-BEGIN
-  def := pg_get_functiondef('public.data_reset_core(boolean,text,jsonb,uuid,uuid,text[],uuid[])'::regprocedure);
-  IF position('''qr_signed_labels''' IN def) = 0 THEN
-    n := (length(def) - length(replace(def, anchor, ''))) / length(anchor);
-    IF n <> 1 THEN RAISE EXCEPTION 'data_reset_core: site_sign delete-order anchor found % times, expected exactly 1', n; END IF;
-    EXECUTE replace(def, anchor, '''qr_signed_labels'', ' || anchor);
-  END IF;
-END $$;
-
--- The reset owner reads and deletes the classified table (9974 pattern).
-GRANT SELECT, DELETE ON public.qr_signed_labels TO pmis_reset_owner;
-
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
-VALUES ('qr_labels_guard_registry_reset_applied', 'workflow', NULL,
-        jsonb_build_object('migration', 12522, 'registered', 1, 'classified', 1),
-        'The signed QR label register closed behind definer doors with a per-family write guard, its settings key declared in the central registry, and its table classified for the data reset (migration 12522).');
+VALUES ('qr_labels_guard_applied', 'workflow', NULL,
+        jsonb_build_object('migration', 12522, 'guard_doors', 4),
+        'The signed QR label register closed behind definer doors with a per-family write guard and a restricted read policy (migration 12522; the registry declaration and data-reset classification live in 9974, after 9639 in lexical order).');

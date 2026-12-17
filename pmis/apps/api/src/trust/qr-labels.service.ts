@@ -98,9 +98,16 @@ export class QrLabelsService {
   async verify(token: string, opts: { publicDoor?: boolean } = {}) {
     const cfg = await this.settings();
     const off = verifyQrTokenOffline(token, { revokedKids: cfg.revoked_kids });
+    // The public door answers nothing until the family's public-verify switch
+    // is proven on: a token that does not verify carries no proven family, so
+    // it is refused 403 exactly like a family whose switch is off (the
+    // contract's "otherwise 403"), never a 200 unknown verdict. The signed-in
+    // verify door keeps the unknown verdict for a bad token.
+    if (opts.publicDoor) {
+      const fam = off.payload ? cfg.families[off.payload.fam] : undefined;
+      if (!(cfg.enabled && fam?.public_verify)) throw problems.forbidden('action_forbidden', 'Public QR verification is turned off for this family.');
+    }
     if (!off.payload) return { integrity: off.integrity, status: 'unknown', revocation_fresh: true, family: null, code: null, updated_at: null };
-    const fam = cfg.families[off.payload.fam];
-    if (opts.publicDoor && !(cfg.enabled && fam?.public_verify)) throw problems.forbidden('action_forbidden', 'Public QR verification is turned off for this family.');
     const rows = await this.dbCall.rows<{ r: LabelRow | null }[]>(
       Prisma.sql`SELECT qr_label_status(${off.payload.jti}::uuid) AS r`).catch(() => [] as { r: LabelRow | null }[]);
     const row = rows[0]?.r ?? null;
