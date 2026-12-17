@@ -6,6 +6,7 @@ import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-do
 import { setPasswordChangeHandler } from '@/api/client';
 import { loadPerfSettingsOnce } from '@/api/perfSettings';
 import { useMe, useSession } from '@/api/hooks';
+import { QueryError } from '@/components/States';
 import type { Session } from '@/api/types';
 import { AnnouncementPopup } from '@/components/AnnouncementPopup';
 import { Shell } from '@/components/Shell';
@@ -198,6 +199,7 @@ const wildcardRoute = (element: ReactNode) => <Route path="*" element={element} 
 function GuestOrStaff() {
   const me = useMe(true);
   useEffect(() => { if (me.data) void loadPerfSettingsOnce(); }, [me.data]);
+  if (me.isError) return <div className="grid min-h-screen place-items-center p-4"><QueryError error={me.error} onRetry={() => void me.refetch()} testid="gate-me-error" /></div>;
   if (me.isLoading || !me.data) return <ScreenSkeleton testid="gate-loading" />;
   if (guestAssignment(me.data)) {
     return (
