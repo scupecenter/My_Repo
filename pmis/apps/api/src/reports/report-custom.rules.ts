@@ -482,8 +482,8 @@ export function plcRetentionDecision(a: { kind: 'template' | 'version' | 'decisi
 }
 
 /** PLC-134: separate permission per action and scope, checked server-side. */
-const PLC_SCOPES = ['system', 'organisation', 'portfolio', 'project_type', 'project', 'stage', 'package', 'record'] as const;
-function plcPermission(action: string, scope: (typeof PLC_SCOPES)[number]): string { return `plc.${scope}.${action}`; }
+type PlcScope = 'system' | 'organisation' | 'portfolio' | 'project_type' | 'project' | 'stage' | 'package' | 'record';
+function plcPermission(action: string, scope: PlcScope): string { return `plc.${scope}.${action}`; }
 /** PLC-135: project membership never grants gate approval; an external user
  *  sees only what was published to them; share links are temporary/revocable. */
 export function plcGateApprovalAllowed(p: { member: boolean; permissions: string[] }): boolean {
