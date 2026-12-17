@@ -533,3 +533,67 @@ jobs:
             pmis/apps/web/test-results/perf-vitals.json
           if-no-files-found: ignore
           retention-days: 30
+
+  # DB security suite, report-only (P-24): continue-on-error until the suite is
+  # green on main; flip to blocking only then, by deleting the continue-on-error
+  # line and nothing else. Same pinned pgvector image and CI-only role values as
+  # the api job; the runner creates its own scratch database and applies every
+  # migration plus db/sql/app_grants.sql.
+  db-security:
+    name: DB security suite (report-only)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
+        with:
+          persist-credentials: false
+
+      - name: Start PostgreSQL 16 + pgvector (pinned image)
+        run: |
+          python3 .github/scripts/tool-image.py ensure pgvector && rm -rf .tool-images
+          docker run -d --name ci-postgres \
+            -e POSTGRES_USER=postgres \
+            -e POSTGRES_PASSWORD="$CI_PG_SUPERUSER_PASSWORD" \
+            -e POSTGRES_DB=postgres \
+            -p 5432:5432 \
+            pgvector/pgvector:pg16@sha256:e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30
+          for i in $(seq 1 60); do
+            docker exec ci-postgres pg_isready -U postgres && break
+            sleep 2
+          done
+          docker exec ci-postgres pg_isready -U postgres
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0, pinned by commit (S-5)
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Create the sham_app role (CI test password) and the pmis_app NOLOGIN role
+        env:
+          PGPASSWORD: ${{ env.CI_PG_SUPERUSER_PASSWORD }}
+        run: |
+          psql -h 127.0.0.1 -p 5432 -U postgres -v ON_ERROR_STOP=1 \
+            -v app_pw="$CI_SHAM_APP_PASSWORD" <<'SQL'
+          SELECT format('CREATE ROLE sham_app LOGIN PASSWORD %L', :'app_pw')
+          WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') \gexec
+          SELECT format('CREATE ROLE pmis_app NOLOGIN')
+          WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') \gexec
+          SQL
+
+      # Zero-dependency runner (drives psql). Exit 0 = every case PASS,
+      # 1 = at least one case FAIL, 2 = setup failed (no verdict on the cases).
+      - name: DB security suite (sham_app negative cases)
+        working-directory: pmis
+        env:
+          SHAM_SECSUITE_SUPER_PASSWORD: ${{ env.CI_PG_SUPERUSER_PASSWORD }}
+          SHAM_SECSUITE_APP_PASSWORD: ${{ env.CI_SHAM_APP_PASSWORD }}
+        run: node tests/db-security/run.mjs
+
+      - name: Upload suite results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2, pinned by commit (S-5)
+        with:
+          name: db-security-last-run
+          path: pmis/tests/db-security/results/last-run.json
+          if-no-files-found: warn
+          retention-days: 14
