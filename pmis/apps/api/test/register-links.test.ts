@@ -72,6 +72,17 @@ describe('register links (migration 0409)', () => {
     await db.query('ROLLBACK');
   });
 
+  it('warns, never blocks, about a link value that fails the catalogue (1003)', async () => {
+    await db.query('BEGIN');
+    await beginAs(db, adminId);
+    const w = async (data: object) => (await db.query(`SELECT register_link_warnings('invoices', $1::jsonb, NULL) AS j`, [JSON.stringify(data)])).rows[0].j as { path: string; code: string }[];
+    expect(await w({})).toEqual([]);
+    expect(await w({ procurement_record_id: '' })).toEqual([]);
+    expect(await w({ procurement_record_id: 'not-an-id' })).toEqual([expect.objectContaining({ path: '/data/procurement_record_id', code: 'link_not_found' })]);
+    expect(await w({ procurement_record_id: '00000000-0000-4000-8000-00000000abcd' })).toEqual([expect.objectContaining({ code: 'link_not_found' })]);
+    await db.query('ROLLBACK');
+  });
+
   it('applies the data filters, the label tokens and the seeded picker rules (0410)', async () => {
     await db.query('BEGIN');
     await beginAs(db, adminId);

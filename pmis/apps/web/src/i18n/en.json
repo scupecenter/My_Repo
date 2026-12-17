@@ -8011,7 +8011,9 @@
     "billing_before_event": "The billing conversion is before {{other}} (the contract event it follows).",
     "execution_mode_missing": "No execution mode: the contractor is typed, not taken from the Procurement order.",
     "order_not_chosen": "Choose the Procurement order of this work before you submit.",
-    "order_without_contractor": "The chosen Procurement order names no contractor."
+    "order_without_contractor": "The chosen Procurement order names no contractor.",
+    "link_not_found": "A linked record is not a record you can link here any more (not in the state the link needs, or not visible to you).",
+    "link_other_site": "The linked record belongs to another site."
   },
   "profile": {
     "title": "My profile",
