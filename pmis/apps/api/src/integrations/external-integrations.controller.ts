@@ -92,7 +92,7 @@ export class ScimController {
   }
 }
 
-/** E-signature envelopes (FT-39), the provider test-send (9627) and the provider callback. */
+/** E-signature envelopes (FT-39), provider test-send (9627), envelope lifecycle (12310) and the signed provider callback. */
 @Controller('integrations/esign')
 export class EsignController {
   constructor(private readonly svc: ExternalIntegrationsService) {}
@@ -119,6 +119,55 @@ export class EsignController {
     return this.svc.sendEnvelope(id);
   }
 
+  @Post('envelopes/:id/void')
+  voidEnvelope(@Param('id') id: string, @Body() body: unknown) {
+    return this.svc.voidEnvelope(id, body);
+  }
+
+  @Post('envelopes/:id/supersede')
+  supersede(@Param('id') id: string, @Body() body: unknown) {
+    return this.svc.supersedeEnvelope(id, body);
+  }
+
+  @Get('envelopes/:id/verify')
+  @Header('Cache-Control', 'no-store')
+  verify(@Param('id') id: string) {
+    return this.svc.verifyEnvelope(id);
+  }
+
+  @Get('envelopes/:id/events')
+  @Header('Cache-Control', 'no-store')
+  events(@Param('id') id: string) {
+    return this.svc.listEnvelopeEvents(id);
+  }
+
+  @Post('sweep')
+  sweep() {
+    return this.svc.sweepEnvelopes();
+  }
+
+  @Get('adapters')
+  @Header('Cache-Control', 'no-store')
+  adapters() {
+    return this.svc.listEsignAdapters();
+  }
+
+  @Put('adapters')
+  saveAdapter(@Body() body: unknown) {
+    return this.svc.saveEsignAdapter(body);
+  }
+
+  @Get('policies')
+  @Header('Cache-Control', 'no-store')
+  policies() {
+    return this.svc.listEsignPolicies();
+  }
+
+  @Put('policies')
+  savePolicy(@Body() body: unknown) {
+    return this.svc.saveEsignPolicy(body);
+  }
+
   @Post('test-send')
   testSend(@Body() body: unknown) {
     return this.svc.testEsign(body);
@@ -133,8 +182,12 @@ export class EsignController {
   @Public()
   @Post('callback')
   @HttpCode(200)
-  callback(@Req() req: RawRequest, @Headers('x-signature') signature: string | undefined) {
-    return this.svc.esignCallback(req.rawBody, signature, (req.body ?? {}) as Record<string, unknown>, req.ip ?? null);
+  callback(@Req() req: RawRequest, @Headers('x-signature') signature: string | undefined,
+    @Headers('x-timestamp') timestamp: string | undefined,
+    @Headers('x-idempotency-key') delivery: string | undefined,
+    @Headers('x-delivery-id') deliveryId: string | undefined) {
+    return this.svc.esignCallback(req.rawBody, signature, timestamp, delivery ?? deliveryId,
+      (req.body ?? {}) as Record<string, unknown>, req.ip ?? null);
   }
 }
 

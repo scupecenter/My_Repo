@@ -11,6 +11,7 @@ import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
 import { applyContext, jobContext } from '../logs/context';
 import { checkWebhookUrl } from './outbound.service';
+import { StorageService } from '../documents/storage.service';
 
 type Json = Record<string, unknown>;
 export const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release'] as const;
@@ -30,6 +31,12 @@ const configSchema = z.object({
   esign_oauth_scope: z.string().trim().min(1).max(300).optional(),
   esign_oauth_user_id: z.string().trim().min(1).max(200).optional(),
   esign_userinfo_url: httpsUrl.optional(),
+  // Envelope lifecycle (migration 12310): provider paths for the signed-copy download, the
+  // provider-side void and reminders; {external_id} is substituted. Webhook timestamp tolerance.
+  esign_download_path: z.string().trim().regex(/^\/[A-Za-z0-9/_{}-]{0,200}$/).optional(),
+  esign_void_path: z.string().trim().regex(/^\/[A-Za-z0-9/_{}-]{0,200}$/).optional(),
+  esign_reminder_path: z.string().trim().regex(/^\/[A-Za-z0-9/_{}-]{0,200}$/).optional(),
+  esign_webhook_tolerance_seconds: z.number().int().min(30).max(3600).optional(),
   project_key: z.string().trim().regex(/^[A-Z][A-Z0-9_]{1,19}$/).optional(),
   system_name: z.string().trim().min(1).max(120).optional(),
   company_code: z.string().trim().min(1).max(60).optional(),
@@ -69,7 +76,58 @@ const envelopeBody = z.object({
     name: z.string().trim().min(1).max(200),
     email: z.string().trim().email().max(320),
     role: z.string().trim().max(60).optional(),
+    user_id: z.string().uuid().optional(),
   }).strict()).min(1).max(20),
+  // Envelope lifecycle (migration 12310): routing/quorum/deadline/reminders, scope for the
+  // per-party/project/document-type/role policy + adapter, approval level of the journey.
+  routing_mode: z.enum(['sequential', 'parallel']).optional(),
+  quorum: z.number().int().min(1).max(20).optional(),
+  requirement: z.enum(['mandatory', 'optional', 'conditional']).optional(),
+  assurance_level: z.number().int().min(0).max(3).optional(),
+  expiry_days: z.number().int().min(1).max(365).optional(),
+  reminder_interval_hours: z.number().int().min(1).max(720).optional(),
+  max_reminders: z.number().int().min(0).max(20).optional(),
+  party_ref: z.string().trim().min(1).max(200).optional(),
+  project_ref: z.string().trim().min(1).max(200).optional(),
+  document_type_code: z.string().trim().min(1).max(200).optional(),
+  policy_role: z.string().trim().min(1).max(200).optional(),
+  approval_level: z.string().trim().min(1).max(80).optional(),
+  document_sha256: z.string().trim().regex(/^[0-9a-f]{64}$/i).optional(),
+  source_file_id: z.string().uuid().optional(),
+  reason,
+}).strict();
+const voidBody = z.object({
+  second_approver_id: z.string().uuid().optional(),
+  reason,
+}).strict();
+const supersedeBody = envelopeBody.partial().extend({ reason }).strict();
+const adapterBody = z.object({
+  scope_kind: z.enum(['global', 'party', 'project', 'document_type', 'role']).default('global'),
+  scope_id: z.string().trim().max(200).optional(),
+  provider: z.enum(['docusign', 'dropbox_sign', 'generic']),
+  enabled: z.boolean().default(false),
+  config: configSchema.default({}),
+  secret: z.string().min(8).max(4000).optional(),
+  clear_secret: z.boolean().default(false),
+  reason,
+}).strict();
+const policyBody = z.object({
+  scope_kind: z.enum(['global', 'party', 'project', 'document_type', 'role']).default('global'),
+  scope_id: z.string().trim().max(200).optional(),
+  enabled: z.boolean().optional(),
+  requirement: z.enum(['mandatory', 'optional', 'conditional']).optional(),
+  assurance_level: z.number().int().min(0).max(3).optional(),
+  routing_mode: z.enum(['sequential', 'parallel']).optional(),
+  quorum: z.number().int().min(1).max(20).optional(),
+  expiry_days: z.number().int().min(1).max(365).optional(),
+  reminder_interval_hours: z.number().int().min(1).max(720).optional(),
+  max_reminders: z.number().int().min(0).max(20).optional(),
+  void_requires_second: z.boolean().optional(),
+  approval_level: z.string().trim().min(1).max(80).optional(),
+  auto_send: z.boolean().optional(),
+  escalate_after_reminders: z.number().int().min(0).max(20).optional(),
+  auto_supersede_on_expiry: z.boolean().optional(),
+  auto_resend_max: z.number().int().min(0).max(5).optional(),
   reason,
 }).strict();
 const testSendBody = z.object({ reason }).strict();
@@ -120,6 +178,7 @@ export class ExternalIntegrationsService {
     private readonly db: DbService,
     private readonly limiter: RateLimiter,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    private readonly storage: StorageService,
   ) {}
 
   private encKey(): Buffer {
@@ -363,7 +422,13 @@ export class ExternalIntegrationsService {
     const b = parse(envelopeBody, raw);
     const s = await this.setting('esign');
     const payload = { ...b, provider: (s.config.provider as string) ?? 'generic' };
-    return this.door(Prisma.sql`SELECT esign_create(${JSON.stringify(payload)}::jsonb, ${b.reason}::text) AS r`);
+    const env = await this.door(Prisma.sql`SELECT esign_create(${JSON.stringify(payload)}::jsonb, ${b.reason}::text) AS r`);
+    // Full automation: policy auto_send raises and sends in one step; no manual send click.
+    const snapshot = (env.policy_snapshot as Json) ?? {};
+    if (snapshot.auto_send === true && typeof env.id === 'string') {
+      return this.sendEnvelope(env.id);
+    }
+    return env;
   }
 
   async listEnvelopes(): Promise<Json> {
@@ -381,8 +446,8 @@ export class ExternalIntegrationsService {
    * (the RSA private key for the JWT grant). Same envelope idea as Team chat (migration 9619).
    * The envelope is never returned or logged.
    */
-  private esignSecrets(raw: string | null): { apiKey: string | null; oauthClientSecret: string | null } {
-    if (!raw) return { apiKey: null, oauthClientSecret: null };
+  private esignSecrets(raw: string | null): { apiKey: string | null; oauthClientSecret: string | null; webhookSecret: string | null } {
+    if (!raw) return { apiKey: null, oauthClientSecret: null, webhookSecret: null };
     try {
       const parsed: unknown = JSON.parse(raw);
       if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
@@ -390,10 +455,11 @@ export class ExternalIntegrationsService {
         return {
           apiKey: typeof env.api_key === 'string' ? env.api_key : null,
           oauthClientSecret: typeof env.oauth_client_secret === 'string' ? env.oauth_client_secret : null,
+          webhookSecret: typeof env.webhook_secret === 'string' && env.webhook_secret ? env.webhook_secret : null,
         };
       }
     } catch { /* Not JSON: the whole secret is the API key. */ }
-    return { apiKey: raw, oauthClientSecret: null };
+    return { apiKey: raw, oauthClientSecret: null, webhookSecret: null };
   }
 
   /**
@@ -475,30 +541,95 @@ export class ExternalIntegrationsService {
     }
   }
 
+  /**
+   * The config + secret an envelope must use (migration 12310): its scope adapter when one was
+   * resolved at creation (adapter config over the global setting, adapter secret when stored),
+   * otherwise the global esign setting. `job` reads through the signed job door for callbacks.
+   */
+  private async esignAdapterConfig(envelopeId: string, job?: string):
+      Promise<{ config: Json; secret: string | null; adapterEnabled: boolean | null }> {
+    const s = await this.setting('esign', job !== undefined);
+    const q = Prisma.sql`SELECT esign_adapter_for(${envelopeId}::uuid) AS r`;
+    const a = job ? await this.doorJob(q, job) : await this.door(q);
+    let secret = s.secret;
+    if (typeof a.secret_enc === 'string' && a.secret_enc) {
+      try {
+        secret = decryptSecret(this.encKey(), 'ext:esign:adapter', a.secret_enc).toString('utf8');
+      } catch {
+        throw new ProblemException(500, 'internal_error', { detail: 'The stored adapter secret cannot be read.' });
+      }
+    }
+    return {
+      config: { ...s.config, ...((a.config as Json) ?? {}) },
+      secret,
+      adapterEnabled: typeof a.adapter_enabled === 'boolean' ? a.adapter_enabled : null,
+    };
+  }
+
+  private esignPath(template: string, externalId: string): string {
+    return template.replace('{external_id}', encodeURIComponent(externalId));
+  }
+
+  /** One authenticated provider call for void/reminder/download; returns an error class, never a secret. */
+  private async esignProviderCall(config: Json, secret: string | null, method: string,
+      path: string, body?: Json): Promise<{ ok: boolean; error: string | null; bytes?: Buffer; contentType?: string }> {
+    if (typeof config.base_url !== 'string') return { ok: false, error: 'integration is not fully configured' };
+    const url = `${config.base_url.replace(/\/$/, '')}${path}`;
+    const bad = await checkWebhookUrl(url);
+    if (bad) return { ok: false, error: `provider URL refused: ${bad}` };
+    const auth = await this.resolveEsignAuth(config, this.esignSecrets(secret));
+    if (auth.error || !auth.header) return { ok: false, error: auth.error ?? 'integration is not fully configured' };
+    try {
+      const res = await fetch(url, {
+        method,
+        headers: { Authorization: auth.header, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+        ...(body ? { body: JSON.stringify(body) } : {}),
+        signal: AbortSignal.timeout(15_000),
+        redirect: 'error',
+      });
+      if (!res.ok) return { ok: false, error: `provider answered ${res.status}` };
+      if (method === 'GET') {
+        const bytes = Buffer.from(await res.arrayBuffer());
+        if (bytes.length === 0 || bytes.length > 25 * 1024 * 1024) {
+          return { ok: false, error: 'signed document size is not acceptable' };
+        }
+        return { ok: true, error: null, bytes, contentType: res.headers.get('content-type') ?? 'application/pdf' };
+      }
+      return { ok: true, error: null };
+    } catch {
+      return { ok: false, error: 'provider request failed' };
+    }
+  }
+
   /** Sends a draft envelope through the configured provider; a provider failure keeps it a draft with the error. */
   async sendEnvelope(id: string): Promise<Json> {
     parse(z.string().uuid(), id);
     const env = await this.getEnvelope(id);
     const s = await this.setting('esign');
-    if (!s.enabled || !s.secret || typeof s.config.base_url !== 'string') {
-      throw new ProblemException(403, 'action_forbidden', { detail: 'E-signature is off. A System Admin enables it in Settings first.' });
+    const adapter = await this.esignAdapterConfig(id);
+    if (!s.enabled || adapter.adapterEnabled === false || !adapter.secret
+        || typeof adapter.config.base_url !== 'string') {
+      throw new ProblemException(403, 'action_forbidden', { detail: 'E-signature is off for this scope. A System Admin enables it in Settings first.' });
     }
-    const url = `${s.config.base_url.replace(/\/$/, '')}${(s.config.push_path as string) ?? '/envelopes'}`;
+    const url = `${adapter.config.base_url.replace(/\/$/, '')}${(adapter.config.push_path as string) ?? '/envelopes'}`;
     const bad = await checkWebhookUrl(url);
     let externalId: string | null = null;
     let error: string | null = bad ? `provider URL refused: ${bad}` : null;
     if (!error) {
-      const auth = await this.resolveEsignAuth(s.config, this.esignSecrets(s.secret));
+      const auth = await this.resolveEsignAuth(adapter.config, this.esignSecrets(adapter.secret));
       if (auth.error || !auth.header) error = auth.error ?? 'integration is not fully configured';
       else {
         try {
           const res = await fetch(url, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', Authorization: auth.header },
+            headers: { 'Content-Type': 'application/json', Authorization: auth.header, 'Idempotency-Key': id },
             body: JSON.stringify({
-              provider: (s.config.provider as string) ?? 'generic',
-              account_id: (s.config.esign_account_id as string) ?? null,
+              provider: env.provider ?? (adapter.config.provider as string) ?? 'generic',
+              account_id: (adapter.config.esign_account_id as string) ?? null,
               subject: env.subject, document_ref: env.document_ref, signers: env.signers,
+              routing_mode: env.routing_mode, quorum: env.quorum,
+              requirement: env.requirement, assurance_level: env.assurance_level,
+              approval_level: env.approval_level, document_sha256: env.document_sha256,
               record_register: env.record_register, record_id: env.record_id,
             }),
             signal: AbortSignal.timeout(10_000),
@@ -611,9 +742,223 @@ export class ExternalIntegrationsService {
     return this.door(Prisma.sql`SELECT esign_tests_json() AS r`);
   }
 
-  async esignCallback(rawBody: Buffer | undefined, signature: string | undefined, body: Json, ip: string | null): Promise<Json> {
-    await this.requireWebhook('esign', rawBody, signature, ip);
-    return this.doorJob(Prisma.sql`SELECT esign_callback(${JSON.stringify(body)}::jsonb) AS r`, 'esign_callback');
+  /**
+   * Provider webhook (migration 12310): HMAC over `<timestamp>.<raw body>` when the provider
+   * sends X-Timestamp (tolerance from settings, default 300s), otherwise over the raw body;
+   * the secret is the dedicated webhook_secret when configured, else the provider secret.
+   * Forged or stale calls are 401 and never reach the database. The idempotency key is the
+   * provider delivery id when sent, else the hash of the signed bytes; the database records
+   * one event per key, returns duplicates unchanged, and rejects late/out-of-order calls.
+   * A completed envelope with landing pending downloads the signed copy through the adapter
+   * and lands it exactly once as a slot version. Disabling the provider blocks new work only:
+   * a signed callback for an existing envelope is still verified and processed.
+   */
+  async esignCallback(rawBody: Buffer | undefined, signature: string | undefined,
+      timestamp: string | undefined, delivery: string | undefined, body: Json,
+      ip: string | null): Promise<Json> {
+    const wait = await this.limiter.hit(`ext-webhook:esign:ip:${ip ?? 'unknown'}`, PUBLIC_LIMIT);
+    if (wait) throw problems.rateLimited(wait);
+    const s = await this.setting('esign', true);
+    if (!s.secret) throw problems.unauthenticated('This integration is off.');
+    const secrets = this.esignSecrets(s.secret);
+    const webhookSecret = secrets.webhookSecret ?? secrets.apiKey ?? s.secret;
+    const raw = rawBody ?? Buffer.alloc(0);
+    let signed: Buffer = raw;
+    if (timestamp !== undefined && timestamp !== '') {
+      const ts = Number(timestamp);
+      const tolerance = typeof s.config.esign_webhook_tolerance_seconds === 'number'
+        ? s.config.esign_webhook_tolerance_seconds : 300;
+      if (!Number.isFinite(ts) || Math.abs(Date.now() / 1000 - ts) > tolerance) {
+        throw problems.unauthenticated('The webhook timestamp is stale.');
+      }
+      signed = Buffer.concat([Buffer.from(`${timestamp}.`, 'utf8'), raw]);
+    }
+    const given = (signature ?? '').trim().toLowerCase().replace(/^sha256=/, '');
+    const expected = createHmac('sha256', webhookSecret).update(signed).digest('hex');
+    const ok = /^[0-9a-f]{64}$/.test(given)
+      && timingSafeEqual(Buffer.from(given, 'hex'), Buffer.from(expected, 'hex'));
+    if (!ok) throw problems.unauthenticated('The webhook signature does not match.');
+    const payloadHash = createHash('sha256').update(raw).digest('hex');
+    const payload = {
+      ...body,
+      _provider: typeof body.provider === 'string' ? body.provider
+        : (s.config.provider as string) ?? 'generic',
+      _idempotency_key: delivery && delivery.trim() ? delivery.trim() : payloadHash,
+      _payload_hash: payloadHash,
+    };
+    const env = await this.doorJob(
+      Prisma.sql`SELECT esign_callback(${JSON.stringify(payload)}::jsonb) AS r`, 'esign_callback');
+    if (env.status === 'completed' && env.landing_status === 'pending'
+        && typeof env.id === 'string' && typeof env.external_id === 'string') {
+      const landed = await this.landSignedCopy(env.id, env.external_id);
+      return { ...env, ...landed };
+    }
+    return env;
+  }
+
+  /** Downloads the signed copy through the envelope adapter and lands it once (12310). */
+  private async landSignedCopy(envelopeId: string, externalId: string): Promise<Json> {
+    const adapter = await this.esignAdapterConfig(envelopeId, 'esign_callback');
+    const template = adapter.config.esign_download_path as string | undefined;
+    if (!template) return { landing_status: 'pending', landing_error: 'no download path configured' };
+    const got = await this.esignProviderCall(adapter.config, adapter.secret, 'GET',
+      this.esignPath(template, externalId));
+    if (!got.ok || !got.bytes) {
+      return { landing_status: 'pending', landing_error: got.error };
+    }
+    const sha256 = createHash('sha256').update(got.bytes).digest('hex');
+    const key = `esign/${envelopeId}/${randomUUID()}.pdf`;
+    await this.storage.store.put(key, got.bytes);
+    return this.doorJob(Prisma.sql`SELECT esign_land(${envelopeId}::uuid,
+      ${JSON.stringify({
+        storage_key: key, original_name: 'signed.pdf', mime_type: got.contentType ?? 'application/pdf',
+        size_bytes: got.bytes.length, sha256, ext: 'pdf',
+      })}::jsonb) AS r`, 'esign_callback');
+  }
+
+  // ---- Envelope lifecycle doors (migration 12310) ----
+  async voidEnvelope(id: string, raw: unknown): Promise<Json> {
+    parse(z.string().uuid(), id);
+    const b = parse(voidBody, raw);
+    const env = await this.door(Prisma.sql`SELECT esign_void(${id}::uuid, ${b.reason}::text,
+      ${b.second_approver_id ?? null}::uuid) AS r`);
+    let providerVoid: string | null = null;
+    if (typeof env.external_id === 'string' && env.external_id) {
+      const adapter = await this.esignAdapterConfig(id);
+      const template = adapter.config.esign_void_path as string | undefined;
+      if (template) {
+        const r = await this.esignProviderCall(adapter.config, adapter.secret, 'POST',
+          this.esignPath(template, env.external_id), { reason: b.reason });
+        providerVoid = r.ok ? 'ok' : r.error;
+      }
+    }
+    return { ...env, provider_void: providerVoid };
+  }
+
+  async supersedeEnvelope(id: string, raw: unknown): Promise<Json> {
+    parse(z.string().uuid(), id);
+    const b = parse(supersedeBody, raw);
+    const { reason: _reason, ...overrides } = b;
+    return this.door(Prisma.sql`SELECT esign_supersede(${id}::uuid,
+      ${JSON.stringify(overrides)}::jsonb, ${b.reason}::text) AS r`);
+  }
+
+  async verifyEnvelope(id: string): Promise<Json> {
+    parse(z.string().uuid(), id);
+    return this.door(Prisma.sql`SELECT esign_verify(${id}::uuid) AS r`);
+  }
+
+  async listEnvelopeEvents(id: string): Promise<Json> {
+    parse(z.string().uuid(), id);
+    return this.door(Prisma.sql`SELECT esign_events_json(${id}::uuid) AS r`);
+  }
+
+  /**
+   * Expiry + reminder + escalation sweep (migration 12310). Runs automatically every hour
+   * from the JobsService policy tick as the signed esign_sweep job; the endpoint is the same
+   * pass on demand. Due reminders go to the provider, pending landings are retried, and an
+   * auto-superseded replacement round is sent at once: no manual middle step anywhere.
+   */
+  async sweepEnvelopes(job = false): Promise<Json> {
+    const q = Prisma.sql`SELECT esign_sweep() AS r`;
+    const r = job ? await this.doorJob(q, 'esign_sweep') : await this.door(q);
+    const reminders = (r.reminders as Json[]) ?? [];
+    for (const item of reminders) {
+      if (typeof item.id !== 'string' || typeof item.external_id !== 'string') continue;
+      const adapter = await this.esignAdapterConfig(item.id);
+      const template = adapter.config.esign_reminder_path as string | undefined;
+      if (!template) { item.provider_reminder = 'not_configured'; continue; }
+      const sent = await this.esignProviderCall(adapter.config, adapter.secret, 'POST',
+        this.esignPath(template, item.external_id), { reminder_count: item.reminder_count });
+      item.provider_reminder = sent.ok ? 'ok' : sent.error;
+    }
+    for (const item of ((r.landing_pending as Json[]) ?? [])) {
+      if (typeof item.id === 'string' && typeof item.external_id === 'string') {
+        const landed = await this.landSignedCopy(item.id, item.external_id);
+        item.landing_status = landed.landing_status;
+      }
+    }
+    for (const item of ((r.auto_superseded as Json[]) ?? [])) {
+      if (typeof item.id !== 'string') continue;
+      try {
+        const sent = await this.sendEnvelopeAsJob(item.id);
+        item.sent_status = sent.status;
+      } catch {
+        item.sent_status = 'draft';
+      }
+    }
+    return r;
+  }
+
+  /** Sends an auto-raised replacement round from the sweep job (no signed-in person). */
+  private async sendEnvelopeAsJob(id: string): Promise<Json> {
+    const env = await this.doorJob(
+      Prisma.sql`SELECT esign_get(${id}::uuid) AS r`, 'esign_sweep').catch(() => null);
+    const adapter = await this.esignAdapterConfig(id, 'esign_sweep');
+    if (!env || adapter.adapterEnabled === false || !adapter.secret
+        || typeof adapter.config.base_url !== 'string') {
+      return { status: 'draft' };
+    }
+    const url = `${adapter.config.base_url.replace(/\/$/, '')}${(adapter.config.push_path as string) ?? '/envelopes'}`;
+    const bad = await checkWebhookUrl(url);
+    let externalId: string | null = null;
+    let error: string | null = bad ? `provider URL refused: ${bad}` : null;
+    if (!error) {
+      const auth = await this.resolveEsignAuth(adapter.config, this.esignSecrets(adapter.secret));
+      if (auth.error || !auth.header) error = auth.error ?? 'integration is not fully configured';
+      else {
+        try {
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: auth.header, 'Idempotency-Key': id },
+            body: JSON.stringify({
+              provider: env.provider, account_id: (adapter.config.esign_account_id as string) ?? null,
+              subject: env.subject, document_ref: env.document_ref, signers: env.signers,
+              routing_mode: env.routing_mode, quorum: env.quorum,
+              approval_level: env.approval_level, document_sha256: env.document_sha256,
+            }),
+            signal: AbortSignal.timeout(10_000),
+            redirect: 'error',
+          });
+          const body = (await res.json().catch(() => ({}))) as Json;
+          if (!res.ok) error = `provider answered ${res.status}`;
+          else externalId = typeof body.id === 'string' ? body.id
+            : typeof body.envelope_id === 'string' ? body.envelope_id : null;
+          if (!error && !externalId) error = 'provider returned no envelope id';
+        } catch {
+          error = 'provider request failed';
+        }
+      }
+    }
+    return this.doorJob(Prisma.sql`SELECT esign_mark_sent(${id}::uuid,
+      ${externalId}::text, ${error}::text) AS r`, 'esign_sweep');
+  }
+
+  async listEsignAdapters(): Promise<Json> {
+    return this.door(Prisma.sql`SELECT esign_adapters_json() AS r`);
+  }
+
+  async saveEsignAdapter(raw: unknown): Promise<Json> {
+    const b = parse(adapterBody, raw);
+    const enc = b.secret
+      ? encryptSecret(this.encKey(), 'ext:esign:adapter', Buffer.from(b.secret, 'utf8')) : null;
+    const payload = {
+      scope_kind: b.scope_kind, scope_id: b.scope_id ?? '', provider: b.provider,
+      enabled: b.enabled, config: b.config,
+    };
+    return this.door(Prisma.sql`SELECT esign_adapter_save(${JSON.stringify(payload)}::jsonb,
+      ${enc}::text, ${b.clear_secret}::boolean, ${b.reason}::text) AS r`);
+  }
+
+  async listEsignPolicies(): Promise<Json> {
+    return this.door(Prisma.sql`SELECT esign_policies_json() AS r`);
+  }
+
+  async saveEsignPolicy(raw: unknown): Promise<Json> {
+    const b = parse(policyBody, raw);
+    const { reason, ...payload } = b;
+    return this.door(Prisma.sql`SELECT esign_policy_save(
+      ${JSON.stringify({ ...payload, scope_id: b.scope_id ?? '' })}::jsonb, ${reason}::text) AS r`);
   }
 
   // ---- Two-way sync (FT-34 ERP, FT-42 tracker) ----

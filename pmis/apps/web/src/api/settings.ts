@@ -951,6 +951,25 @@ export const useSetCalendarEngine = () => {
 /** E-signature provider auth + test-send (migration 9627): the test-send run and its hooks. */
 export type EsignTestRun = { id: string; provider: string; auth_mode: string; account_id: string | null; endpoint_host: string; ok: boolean; error: string | null; tested_by: string | null; created_at: string };
 export const useEsignTests = () => useQuery({ queryKey: ['esign-tests'], queryFn: () => api.get<{ items: EsignTestRun[] }>('/integrations/esign/tests') });
+/** E-sign envelope lifecycle (migration 12310): adapters, policies, verify, void/supersede. */
+export type EsignAdapter = { id: string; scope_kind: string; scope_id: string; provider: string; enabled: boolean; config: Record<string, unknown>; has_secret: boolean; version: number; updated_at: string };
+export const useEsignAdapters = () => useQuery({ queryKey: ['esign-adapters'], queryFn: () => api.get<{ items: EsignAdapter[] }>('/integrations/esign/adapters') });
+export const useSaveEsignAdapter = () => {
+  const qc = useQueryClient();
+  return useMutation<EsignAdapter, ApiError, Record<string, unknown>>({
+    mutationFn: (body) => api.put('/integrations/esign/adapters', { body }),
+    onSettled: () => refresh(qc, 'esign-adapters'),
+  });
+};
+export type EsignPolicy = { id: string; scope_kind: string; scope_id: string; enabled: boolean | null; requirement: string | null; assurance_level: number | null; routing_mode: string | null; quorum: number | null; expiry_days: number | null; reminder_interval_hours: number | null; max_reminders: number | null; void_requires_second: boolean | null; approval_level: string | null; auto_send: boolean | null; escalate_after_reminders: number | null; auto_supersede_on_expiry: boolean | null; auto_resend_max: number | null; version: number; updated_at: string };
+export const useEsignPolicies = () => useQuery({ queryKey: ['esign-policies'], queryFn: () => api.get<{ items: EsignPolicy[]; defaults: Record<string, unknown> }>('/integrations/esign/policies') });
+export const useSaveEsignPolicy = () => {
+  const qc = useQueryClient();
+  return useMutation<EsignPolicy, ApiError, Record<string, unknown>>({
+    mutationFn: (body) => api.put('/integrations/esign/policies', { body }),
+    onSettled: () => refresh(qc, 'esign-policies'),
+  });
+};
 export const useEsignTestSend = () => {
   const qc = useQueryClient();
   return useMutation<EsignTestRun, ApiError, { reason: string }>({

@@ -302,6 +302,10 @@ records of the Contractors register (companies, teams, contracts) and the vehicl
 | scim_identities | KEEP | SCIM identity links (migration 4296): the IdP identity behind each provisioned account. Identity evidence. |
 | esign_envelopes | KEEP | E-signature envelopes (migration 4296): provider, signers, status, certificate and signed-copy references. Signing evidence. |
 | esign_test_runs | KEEP | E-signature test-send runs (migration 9627): provider, sign-in mode, account id, endpoint host and result. Credential-validation history. |
+| esign_provider_adapters | KEEP | E-sign provider adapter per scope (migration 12310): provider, config, enabled, encrypted secret slot. |
+| esign_policy_rules | KEEP | E-sign policy per scope (migration 12310): requirement, assurance, routing, quorum, deadline, reminders, automation. |
+| esign_signers | KEEP | Envelope signers (migration 12310): sequence, status, signed/declined evidence. |
+| esign_webhook_events | KEEP | Provider webhook ledger (migration 12310): idempotency key, payload hash, outcome. |
 | sync_links | KEEP | External-system sync links (migration 4296): local and external ids and versions. Integration history. |
 | sync_events | KEEP | External-system sync events (migration 4296): the deduplicated inbound/outbound event log. Integration audit history. |
 | releases | KEEP | Releases (migration 4296): version labels, status and target dates. Organisation records. |
