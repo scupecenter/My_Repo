@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ProblemException } from '../src/common/problem';
-import { sha256Hex } from '../src/documents/file-crypto';
+import { sha256Hex } from '../src/config/file-crypto';
 import { parseMasterKeys } from '../src/common/master-keys';
 import { ClamdScanner, parseReply } from '../src/documents/clamav';
 import { purgeExpiredExports, encryptLegacyObjects, rescanPending, rewrapKeys, verifyStored } from '../src/documents/storage-maintenance';

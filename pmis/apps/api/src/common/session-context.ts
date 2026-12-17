@@ -1,5 +1,7 @@
 import { createHmac } from 'node:crypto';
-import type { Tx } from '../db/db.service';
+import type { Prisma } from '../generated/prisma/client';
+
+type Tx = Prisma.TransactionClient;
 
 /**
  * The verified session context (migration 0069, ADR 0003 section 6).
@@ -12,7 +14,7 @@ import type { Tx } from '../db/db.service';
  */
 
 /** The fields of the signed context, in the order the database canonicalises them (app_ctx_canon in 0069). */
-export const CONTEXT_FIELDS = [
+const CONTEXT_FIELDS = [
   'v', 'user_id', 'on_behalf', 'session_id', 'auth_method', 'mfa', 'stepup_until', 'via', 'request_id', 'ip', 'user_agent', 'device', 'job_name', 'issued_at',
 ] as const;
 

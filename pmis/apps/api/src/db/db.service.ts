@@ -1,13 +1,16 @@
 import { Inject, Injectable, OnModuleDestroy } from '@nestjs/common';
-import { Prisma, PrismaClient } from '../generated/prisma/client';
+import { PrismaClient } from '../generated/prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Pool } from 'pg';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import type { RequestContext } from '../common/context';
 import { parseContextKey, setContextKey } from '../common/session-context';
+import { instrumentTx } from '../common/api-perf';
 
-export type Tx = Prisma.TransactionClient;
+import type { Tx } from './tx';
+
+export type { Tx } from './tx';
 
 interface TxStore {
   tx: Tx;
@@ -59,7 +62,9 @@ export class DbService implements OnModuleDestroy {
   }
 
   get tx(): Tx {
-    return als.getStore()?.tx ?? this.client;
+    // 11987: inside a measured request the transaction client is instrumented
+    // (query count, database time, N+1 shapes); outside one it is untouched.
+    return instrumentTx(als.getStore()?.tx ?? this.client);
   }
 
   get inRequestTx(): boolean {
