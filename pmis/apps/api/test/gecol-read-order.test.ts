@@ -2,7 +2,7 @@ import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { superDb } from './helpers';
 
-/** Migration 4832 (FINAL-R3): the GECOL derive rules read from the linked order first, and the typed pr_no / contractor are read-only (derived). */
+/** Migration 4832 (FINAL-R3): the grid-power derive rules read from the linked order first, and the typed pr_no / contractor are read-only (derived). */
 let db: PgClient;
 beforeAll(async () => { db = await superDb(); });
 afterAll(async () => { await db.end(); });

@@ -1,0 +1,3 @@
+# AI record reader (contract 0.15.9586)
+
+`GET /ai/records/{kind}/{id}`: one read path for the five record kinds an AI feature may quote - register record, task, document, company, warehouse item. The read runs as the caller (row security is the gate, no definer bypass); a record the caller may not see answers 404, the same shape as one that does not exist. Field codes in `privacy.masked_fields` (scope ai or both) are omitted from the answer. Needs the `ai` view right, the kind's `ai_read.<scope>` scope through `ai_can_read` (9592: registers, tasks, documents, companies, warehouse) and a mode that is not off; a missing scope is 403. No migration and no DB object: the reader is API-side over the request transaction. Spec: `docs/spec/ai-record-reader.md`.

@@ -1,9 +1,9 @@
--- 4832_gecol_read_from_order: GECOL reads the PR number and the contractor from the linked procurement order (FINAL-R3, remove double entry).
+-- 4832_gecol_read_from_order: The grid-power register reads the PR number and the contractor from the linked procurement order (FINAL-R3, remove double entry).
 -- Stacked on 1080 (gecol.procurement_record_id). Additive; no table, no grant, no permission change; nothing is deleted.
 -- Mirror: db/sql/4832_gecol_read_from_order.sql (kept identical to prisma/migrations/4832_gecol_read_from_order/migration.sql).
 --
--- GECOL rows type pr_no and contractor by hand although both already sit on the procurement order (double entry). Two changes, both reusing what exists:
---   1. The two seeded GECOL derive rules (0363) now read from the LINKED order first (1080's procurement_record_id); a GECOL row with no link keeps today's
+-- Grid-power rows type pr_no and contractor by hand although both already sit on the procurement order (double entry). Two changes, both reusing what exists:
+--   1. The two seeded grid-power derive rules (0363) now read from the LINKED order first (1080's procurement_record_id); a grid-power row with no link keeps today's
 --      behaviour (the latest approved order of the same site), so nothing that shows today disappears. The rules setting version is bumped so a concurrent
 --      Settings edit fails its If-Match instead of silently overwriting.
 --   2. The typed fields gecol.pr_no and gecol.contractor become derived (read_only in the record fields answer, 0019's `derived` flag), so they are never
