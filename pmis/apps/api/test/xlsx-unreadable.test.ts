@@ -1,7 +1,7 @@
-import ExcelJS from 'exceljs';
+import * as Xlsx from './workbook';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
-import { explainUnreadable, guardXlsx, normalizeSpreadsheetPrefixes } from '../src/templates/xlsx-guard';
+import { explainUnreadable, guardXlsx, normalizeSpreadsheetPrefixes } from '../src/imports/xlsx-guard';
 
 /** A minimal package that passes the guard (it has [Content_Types].xml and xl/workbook.xml) with a chosen workbook part. */
 function pkg(workbookXml: string): Buffer {
@@ -17,7 +17,7 @@ describe('explainUnreadable: why a workbook could not be read, in words the user
     expect(guardXlsx('strict.xlsx', buf).ok).toBe(true);
     const r = explainUnreadable(buf, new Error('Cannot read properties of undefined'));
     expect(r.detail).toMatch(/Strict Open XML/);
-    expect(r.detail).toMatch(/Excel Workbook \(\*\.xlsx\)/);
+    expect(r.detail).toMatch(/spreadsheet workbook \(\*\.xlsx\)/);
     expect(r.logged).toBe('Cannot read properties of undefined');
   });
 
@@ -32,7 +32,7 @@ describe('explainUnreadable: why a workbook could not be read, in words the user
   it('otherwise gives the general advice, and keeps the logged cause short', () => {
     const buf = pkg('<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"/>');
     const r = explainUnreadable(buf, new Error('x'.repeat(500)));
-    expect(r.detail).toMatch(/could not be read as an Excel workbook/);
+    expect(r.detail).toMatch(/could not be read as a spreadsheet workbook/);
     expect(r.detail).toMatch(/values only/);
     expect(r.logged.length).toBe(200);
   });
@@ -52,26 +52,29 @@ describe('normalizeSpreadsheetPrefixes: a file with prefixed SpreadsheetML (x:wo
     return Buffer.from(zipSync(files));
   }
 
-  it('reproduces the owner error, then reads the file after normalising, with its sheets and values', async () => {
-    const wb = new ExcelJS.Workbook();
+  it('reads the prefixed file directly on the internal engine, and after normalising, with its sheets and values', async () => {
+    const wb = new Xlsx.Workbook();
     wb.addWorksheet('Data').getCell('A1').value = 'Site ID';
     wb.getWorksheet('Data')!.getCell('A2').value = 'XX001';
     wb.addWorksheet('_tpl').getCell('A1').value = 'template_id';
     const bad = prefixed(Buffer.from(await wb.xlsx.writeBuffer()));
     expect(strFromU8(unzipSync(new Uint8Array(bad))['xl/workbook.xml']!)).toMatch(/<x:workbook /);
     expect(guardXlsx('prefixed.xlsx', bad).ok).toBe(true);
-    await expect(new ExcelJS.Workbook().xlsx.load(bad as unknown as ExcelJS.Buffer)).rejects.toThrow(); // the owner's file: "Cannot read properties of undefined (reading 'sheets')" when only workbook.xml is prefixed
+    const direct = new Xlsx.Workbook();
+    await direct.xlsx.load(bad as unknown as Xlsx.Buffer); // the internal engine reads prefixed SpreadsheetML as the valid OOXML it is
+    expect(direct.worksheets.map((w) => w.name)).toEqual(['Data', '_tpl']);
+    expect(direct.getWorksheet('Data')!.getCell('A2').value).toBe('XX001');
     const plain = normalizeSpreadsheetPrefixes(bad);
     expect(plain).not.toBeNull();
     expect(guardXlsx('plain.xlsx', plain!).ok).toBe(true);
-    const back = new ExcelJS.Workbook();
-    await back.xlsx.load(plain! as unknown as ExcelJS.Buffer);
+    const back = new Xlsx.Workbook();
+    await back.xlsx.load(plain! as unknown as Xlsx.Buffer);
     expect(back.worksheets.map((w) => w.name)).toEqual(['Data', '_tpl']);
     expect(back.getWorksheet('Data')!.getCell('A2').value).toBe('XX001');
   });
 
   it('leaves a plain Excel file alone (null), and a file whose root binds another prefix', async () => {
-    const wb = new ExcelJS.Workbook();
+    const wb = new Xlsx.Workbook();
     wb.addWorksheet('Data').getCell('A1').value = 1;
     expect(normalizeSpreadsheetPrefixes(Buffer.from(await wb.xlsx.writeBuffer()))).toBeNull();
     expect(normalizeSpreadsheetPrefixes(pkg('<y:workbook xmlns:y="urn:other"/>'))).toBeNull();
