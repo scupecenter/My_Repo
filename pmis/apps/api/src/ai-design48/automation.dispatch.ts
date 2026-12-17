@@ -28,7 +28,7 @@ export const AUTOMATION_OPS: Ai48Op[] = [
   { op: 'settings-changed', item: 'APPROVED-06', write: true, fields: [f('settingKey', 'Setting key', 'مفتاح الإعداد'), f('changeId', 'Change event id', 'معرف حدث التغيير'), f('summary', 'Change summary', 'ملخص التغيير')] },
   { op: 'tick', item: 'SYS-09', write: true, fields: [] },
 ];
-export const REGISTERED_TOOLS = ['ai48.notify', 'ai48.record.save', 'ai48.record.transition', 'ai48.settings.read', 'ai48.sites.aggregate'];
+const REGISTERED_TOOLS = ['ai48.notify', 'ai48.record.save', 'ai48.record.transition', 'ai48.settings.read', 'ai48.sites.aggregate'];
 type Body = Record<string, unknown>;
 const str = (b: Body, k: string): string => { const v = b[k]; if (typeof v !== 'string' || !v.trim()) throw new Error(`missing field ${k}`); return v.trim(); };
 const optStr = (b: Body, k: string): string | undefined => (typeof b[k] === 'string' && (b[k] as string).trim() ? (b[k] as string).trim() : undefined);

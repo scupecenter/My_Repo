@@ -13,7 +13,7 @@ import { excelSecuritySettings, type ExcelSecuritySettings } from './excel-secur
  * through flagged `pending_rescan` for the existing nightly rescan. Outside production a scanner
  * that is switched off is reported as `scanner_off`, matching document storage today.
  */
-export type ScanStatus = 'clean' | 'pending_rescan' | 'not_required' | 'scanner_off';
+type ScanStatus = 'clean' | 'pending_rescan' | 'not_required' | 'scanner_off';
 
 export interface ExcelGateVerdict {
   scan_status: ScanStatus;
@@ -21,7 +21,7 @@ export interface ExcelGateVerdict {
   rate_remaining: number | null;
 }
 
-export class ExcelGateError extends Error {
+class ExcelGateError extends Error {
   constructor(
     public readonly code: 'malware' | 'malware_scan_unavailable' | 'rate_limited',
     message: string,
@@ -90,7 +90,7 @@ function checkDirectionRateLimit(
 }
 
 /** The existing clamd scanner, built from the same environment document storage reads. */
-export function excelScannerFromEnv(env: NodeJS.ProcessEnv = process.env): Scanner | null {
+function excelScannerFromEnv(env: NodeJS.ProcessEnv = process.env): Scanner | null {
   if ((env.MALWARE_SCAN ?? 'off') !== 'clamd') return null;
   const socket = env.CLAMD_SOCKET?.trim() ? env.CLAMD_SOCKET.trim() : undefined;
   return new ClamdScanner({
