@@ -7,7 +7,7 @@ import { superDb } from './helpers';
  * NOLOGIN alias pmis_app and reach sham_app through the 8853 membership (INHERIT); a preamble first clears every
  * direct right of sham_app, so a REVOKE that names pmis_app alone is effective for sham_app too and a forgotten
  * dual line can no longer leave a silent direct grant. These tests run against the migrated test database, after
- * app_grants.sql: the only direct table right sham_app may hold is the 0151 re-grant on library_form_templates.
+ * app_grants.sql: the only direct table rights sham_app may hold are the explicit re-grants after the preamble (0151 library_form_templates SELECT and the 9636 pmo contract tables).
  */
 let db: PgClient;
 beforeAll(async () => {
@@ -22,7 +22,19 @@ describe('alias-fed grants', () => {
     const sham = await db.query(
       `SELECT table_name, privilege_type FROM information_schema.role_table_grants WHERE grantee = 'sham_app' ORDER BY 1, 2`,
     );
-    expect(sham.rows).toEqual([{ table_name: 'library_form_templates', privilege_type: 'SELECT' }]);
+    expect(sham.rows).toEqual([
+      { table_name: 'library_form_templates', privilege_type: 'SELECT' },
+      { table_name: 'pmo_contract_amendments', privilege_type: 'DELETE' },
+      { table_name: 'pmo_contract_amendments', privilege_type: 'INSERT' },
+      { table_name: 'pmo_contract_amendments', privilege_type: 'SELECT' },
+      { table_name: 'pmo_contract_amendments', privilege_type: 'UPDATE' },
+      { table_name: 'pmo_contract_events', privilege_type: 'INSERT' },
+      { table_name: 'pmo_contract_events', privilege_type: 'SELECT' },
+      { table_name: 'pmo_contracts', privilege_type: 'DELETE' },
+      { table_name: 'pmo_contracts', privilege_type: 'INSERT' },
+      { table_name: 'pmo_contracts', privilege_type: 'SELECT' },
+      { table_name: 'pmo_contracts', privilege_type: 'UPDATE' },
+    ]);
     const pmis = await db.query(
       `SELECT privilege_type, count(*)::int AS n FROM information_schema.role_table_grants WHERE grantee = 'pmis_app' GROUP BY 1 ORDER BY 1`,
     );

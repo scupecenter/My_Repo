@@ -86,12 +86,36 @@ test('a table the rename pattern does not select keeps its name', () => {
   assert.equal(r.code, 0, r.out);
 });
 
+// Rule 5: a table REVOKE from pmis_app must also name sham_app (SWEEP-3490-DUAL-REVOKE).
+const T5 = { '0001_t': 'CREATE TABLE secret_t (id int);\n' };
+test('rule 5: app_grants.sql REVOKE naming only pmis_app fails', () => {
+  const r = run(T5, ALIAS_FED + 'REVOKE ALL ON secret_t FROM pmis_app;\n');
+  assert.notEqual(r.code, 0);
+  assert.match(r.out, /revoke_single_role:app_grants\.sql:/);
+});
+test('rule 5: a dual REVOKE passes (positive control)', () => {
+  const r = run(T5, ALIAS_FED + 'REVOKE ALL ON secret_t FROM sham_app, pmis_app;\n');
+  assert.equal(r.code, 0, r.out);
+  assert.doesNotMatch(r.out, /revoke_single_role/);
+});
+test('rule 5: a migration DO block revoking only from pmis_app fails; naming sham_app passes', () => {
+  const bad = run({ ...T5, '0002_x': "DO $$ BEGIN EXECUTE format('REVOKE INSERT ON public.%I FROM pmis_app', 'secret_t'); END $$;\n" }, ALIAS_FED + 'REVOKE ALL ON secret_t FROM sham_app, pmis_app;\n');
+  assert.notEqual(bad.code, 0);
+  assert.match(bad.out, /revoke_single_role:0002_x:/);
+  const good = run({ ...T5, '0002_x': "DO $$ BEGIN EXECUTE format('REVOKE INSERT ON public.%I FROM sham_app, pmis_app', 'secret_t'); END $$;\n" }, ALIAS_FED + 'REVOKE ALL ON secret_t FROM sham_app, pmis_app;\n');
+  assert.equal(good.code, 0, good.out);
+});
+test('rule 5: function, schema and sequence REVOKEs and comments are not checked', () => {
+  const r = run(T5, ALIAS_FED + '-- REVOKE ALL ON secret_t FROM pmis_app;\nREVOKE ALL ON FUNCTION f() FROM pmis_app;\nREVOKE ALL ON SCHEMA public FROM pmis_app;\nREVOKE ALL ON SEQUENCE s FROM pmis_app;\nREVOKE ALL ON secret_t FROM sham_app, pmis_app;\n');
+  assert.equal(r.code, 0, r.out);
+});
+
 test('alias-fed: the blanket to pmis_app after the preamble passes, a single-role REVOKE in app_grants fails', () => {
   const ok = run(CREATE, ALIAS_FED + 'REVOKE ALL ON gecol_records FROM sham_app, pmis_app;\n');
   assert.equal(ok.code, 0, ok.out);
-  const bad = run(CREATE, ALIAS_FED + 'REVOKE ALL ON gecol_records FROM pmis_app;\n');
+  const bad = run(CREATE, ALIAS_FED + 'REVOKE ALL ON gecol_records FROM sham_app;\n');
   assert.notEqual(bad.code, 0);
-  assert.match(bad.out, /single_role_revoke:app_grants:pmis_app:gecol_records/);
+  assert.match(bad.out, /single_role_revoke:app_grants:sham_app:gecol_records/);
 });
 
 test('alias-fed: a blanket that still targets sham_app fails', () => {
@@ -105,12 +129,4 @@ test('alias-fed: a missing or late preamble fails', () => {
   const bad = run(CREATE, noPreamble + 'REVOKE ALL ON gecol_records FROM sham_app, pmis_app;\n');
   assert.notEqual(bad.code, 0);
   assert.match(bad.out, /alias_fed:preamble_missing_or_late/);
-});
-
-test('alias-fed: a single-role REVOKE in a migration fails, a dual one passes', () => {
-  const single = run({ ...CREATE, '0002_narrow': 'REVOKE INSERT, UPDATE, DELETE ON gecol_records FROM pmis_app;\n' }, ALIAS_FED);
-  assert.notEqual(single.code, 0);
-  assert.match(single.out, /single_role_revoke:0002_narrow:pmis_app:gecol_records/);
-  const dual = run({ ...CREATE, '0002_narrow': 'REVOKE INSERT, UPDATE, DELETE ON gecol_records FROM sham_app, pmis_app;\n' }, ALIAS_FED);
-  assert.equal(dual.code, 0, dual.out);
 });
