@@ -15,6 +15,11 @@ import { DbService } from './db.service';
 export class DbCallService {
   constructor(private readonly db: DbService) {}
 
+  /** Row-returning query on the ambient transaction, for callers without an auth context (public doors). */
+  async rows<T>(sql: Prisma.Sql): Promise<T[]> {
+    return this.db.tx.$queryRaw<T[]>(sql);
+  }
+
   async call<T>(auth: AuthContext, sql: Prisma.Sql, claimedRef?: (id: string) => Promise<unknown>): Promise<T> {
     await this.db.tx.$executeRaw`SAVEPOINT reg_call`;
     try {

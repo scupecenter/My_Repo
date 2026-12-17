@@ -4,7 +4,7 @@ import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
 import { problems } from '../common/problem';
 import { parse } from '../common/zod';
-import { DbService } from '../db/db.service';
+import { DbCallService } from '../db/db-call.service';
 import {
   QR_FAMILIES, issueQrToken, normalizeQrTrustSettings, qrVerifyPath, verifyQrTokenOffline,
   type QrFamily, type QrTrustSettings,
@@ -29,10 +29,10 @@ interface LabelRow {
  */
 @Injectable()
 export class QrLabelsService {
-  constructor(private readonly db: DbService) {}
+  constructor(private readonly dbCall: DbCallService) {}
 
   async settings(): Promise<QrTrustSettings> {
-    const rows = await this.db.tx.$queryRaw<{ v: unknown }[]>(Prisma.sql`SELECT value AS v FROM settings WHERE key = 'qr_labels.trust'`).catch(() => []);
+    const rows = await this.dbCall.rows<{ v: unknown }[]>(Prisma.sql`SELECT value AS v FROM settings WHERE key = 'qr_labels.trust'`).catch(() => []);
     return normalizeQrTrustSettings(rows[0]?.v);
   }
 
@@ -42,7 +42,7 @@ export class QrLabelsService {
     const fam = cfg.families[b.family]!;
     if (!cfg.enabled || !fam.enabled) throw problems.forbidden('action_forbidden', 'Signed QR labels are turned off for this family.');
     const { token, payload } = issueQrToken({ family: b.family, ref: b.ref_id, code: b.code, ttlDays: fam.ttl_days });
-    const rows = await this.db.tx.$queryRaw<LabelRow[]>(Prisma.sql`
+    const rows = await this.dbCall.rows<LabelRow[]>(Prisma.sql`
       INSERT INTO qr_signed_labels (jti, family, ref_id, code, kid, issued_by, issued_at, expires_at)
       VALUES (${payload.jti}::uuid, ${b.family}, ${b.ref_id}, ${b.code}, ${payload.kid}, ${auth.user.id}::uuid,
         to_timestamp(${payload.iat}), ${payload.exp ? new Date(payload.exp * 1000) : null})
@@ -57,7 +57,7 @@ export class QrLabelsService {
     if (!off.payload) return { integrity: off.integrity, status: 'unknown', revocation_fresh: true, family: null, code: null, updated_at: null };
     const fam = cfg.families[off.payload.fam];
     if (opts.publicDoor && !(cfg.enabled && fam?.public_verify)) throw problems.forbidden('action_forbidden', 'Public QR verification is turned off for this family.');
-    const rows = await this.db.tx.$queryRaw<LabelRow[]>(Prisma.sql`
+    const rows = await this.dbCall.rows<LabelRow[]>(Prisma.sql`
       SELECT jti::text AS jti, family, ref_id, code, status, kid, issued_at, expires_at, revoked_at, superseded_by::text AS superseded_by, updated_at
       FROM qr_signed_labels WHERE jti = ${off.payload.jti}::uuid`).catch(() => [] as LabelRow[]);
     const row = rows[0];
@@ -73,12 +73,12 @@ export class QrLabelsService {
 
   async revoke(auth: AuthContext, jti: string, raw: unknown) {
     const b = parse(revokeBody, raw);
-    const rows = await this.db.tx.$queryRaw<LabelRow[]>(Prisma.sql`
+    const rows = await this.dbCall.rows<LabelRow[]>(Prisma.sql`
       UPDATE qr_signed_labels SET status = 'revoked', revoked_at = now(), revoked_by = ${auth.user.id}::uuid, revoke_reason = ${b.reason}
       WHERE jti = ${jti}::uuid AND status = 'active'
       RETURNING jti::text AS jti, family, ref_id, code, status, kid, issued_at, expires_at, revoked_at, superseded_by::text AS superseded_by, updated_at`);
     if (!rows[0]) throw problems.notFound('No active signed QR label with that id.');
-    await this.db.tx.$queryRaw(Prisma.sql`SELECT notify('qr_label_revoked', 'qr_signed_label', ${jti}::uuid,
+    await this.dbCall.rows(Prisma.sql`SELECT notify('qr_label_revoked', 'qr_signed_label', ${jti}::uuid,
       ARRAY[${auth.user.id}::uuid], 'Signed QR label revoked', ${`${rows[0].family} ${rows[0].code}: ${b.reason}`}, NULL) AS n`).catch(() => []);
     return rows[0];
   }
