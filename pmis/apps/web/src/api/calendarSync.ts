@@ -10,6 +10,10 @@ export interface CalendarSyncState {
   push: boolean;
   pull: boolean;
   pull_days: number;
+  meetings: boolean;
+  invitees: boolean;
+  reminder_minutes: number;
+  conflict_policy: string;
   version: number;
   redirect_uri: string | null;
   apps: { provider: CalProvider; configured: boolean; client_id: string | null }[];
@@ -19,7 +23,8 @@ export interface MyCalendarSync {
   providers: { provider: CalProvider; configured: boolean }[];
   accounts: { provider: CalProvider; label: string | null; status: 'active' | 'needs_reconnect'; connected_at?: string; last_sync_at?: string | null; last_error?: string | null }[];
 }
-export interface ExternalEvent { id: string; title: string; starts_on: string; ends_on: string; provider: CalProvider }
+export interface ExternalEvent { id: string; title: string; starts_on: string; ends_on: string; starts_at: string | null; ends_at: string | null; location: string | null; organizer: string | null; attendees: number; provider: CalProvider }
+export interface CalendarSyncTest { provider: CalProvider; ok: boolean; code: string | null; checks?: Record<string, boolean>; checked_at?: string }
 
 const ADMIN = ['calendarSyncAdmin'];
 const MINE = ['myCalendarSync'];
@@ -27,7 +32,7 @@ const MINE = ['myCalendarSync'];
 export const useCalendarSyncAdmin = () => useQuery({ queryKey: ADMIN, queryFn: () => api.get<CalendarSyncState>('/settings/calendar-sync') });
 export function useSetCalendarSync() {
   const qc = useQueryClient();
-  return useMutation<CalendarSyncState, ApiError, { version: number; body: { enabled: boolean; poll_minutes: number; push: boolean; pull: boolean; pull_days: number; reason: string } }>({
+  return useMutation<CalendarSyncState, ApiError, { version: number; body: { enabled: boolean; poll_minutes: number; push: boolean; pull: boolean; pull_days: number; meetings: boolean; invitees: boolean; reminder_minutes: number; reason: string } }>({
     mutationFn: ({ version, body }) => api.put('/settings/calendar-sync', { version, body }),
     onSettled: () => { void qc.invalidateQueries({ queryKey: ADMIN }); void qc.invalidateQueries({ queryKey: MINE }); },
   });
@@ -47,6 +52,22 @@ export function useDisconnectCalendarSync() {
   const qc = useQueryClient();
   return useMutation<MyCalendarSync, ApiError, CalProvider>({
     mutationFn: (p) => api.del(`/me/calendar-sync/${p}`) as Promise<MyCalendarSync>,
+    onSettled: () => { void qc.invalidateQueries({ queryKey: MINE }); void qc.invalidateQueries({ queryKey: ['myCalendarSyncEvents'] }); },
+  });
+}
+export function useClearCalendarSyncApp() {
+  const qc = useQueryClient();
+  return useMutation<CalendarSyncState, ApiError, { provider: CalProvider; reason: string }>({
+    mutationFn: ({ provider, reason }) => api.del(`/settings/calendar-sync/apps/${provider}`, { body: { reason } }) as Promise<CalendarSyncState>,
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ADMIN }); void qc.invalidateQueries({ queryKey: MINE }); },
+  });
+}
+export const useTestCalendarSyncApp = () => useMutation<CalendarSyncTest, ApiError, CalProvider>({ mutationFn: (p) => api.post(`/settings/calendar-sync/apps/${p}/test`, { body: {} }) });
+export const useTestMyCalendarSync = () => useMutation<CalendarSyncTest, ApiError, CalProvider>({ mutationFn: (p) => api.post(`/me/calendar-sync/${p}/test`, { body: {} }) });
+export function useSyncMyCalendarNow() {
+  const qc = useQueryClient();
+  return useMutation<{ provider: CalProvider; ok: boolean; code: string | null }, ApiError, CalProvider>({
+    mutationFn: (p) => api.post(`/me/calendar-sync/${p}/sync`, { body: {} }),
     onSettled: () => { void qc.invalidateQueries({ queryKey: MINE }); void qc.invalidateQueries({ queryKey: ['myCalendarSyncEvents'] }); },
   });
 }

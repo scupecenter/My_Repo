@@ -5,15 +5,28 @@
 export type CalendarProviderName = "google" | "microsoft";
 export type Http = (url: string, init: RequestInit) => Promise<Response>;
 
+export interface PushAttendee { email: string; name: string | null; optional: boolean }
 export interface PushEvent {
   title: string;
-  date: string; // YYYY-MM-DD, an all-day event
+  date: string; // YYYY-MM-DD, an all-day event (a task); a meeting sets starts_at/ends_at instead
+  starts_at?: string; // ISO instant, a timed meeting
+  ends_at?: string;
+  description?: string | null;
+  location?: string | null;
+  attendees?: PushAttendee[]; // invitees, organizer copy only
+  reminder_minutes?: number | null; // null = no reminder; a number = remind that many minutes before
+  send_invites?: boolean;
 }
 export interface PulledEvent {
   id: string;
   title: string;
   starts_on: string;
   ends_on: string; // inclusive
+  starts_at: string | null; // ISO instant for a timed event, null for all-day
+  ends_at: string | null;
+  location: string | null;
+  organizer: string | null;
+  attendees: number; // how many invitees the outside event carries (names stay outside)
 }
 export interface Tokens {
   access: string;
@@ -21,7 +34,7 @@ export interface Tokens {
 }
 
 /** The name of the calendar the app makes in the person's account. It holds only what the workspace pushed. */
-export const APP_CALENDAR_NAME = "Sham My Work";
+export const APP_CALENDAR_NAME = "My Work";
 
 export class ProviderError extends Error {
   constructor(
@@ -76,13 +89,24 @@ export interface CalendarProvider {
   remove(access: string, calendarId: string, externalId: string): Promise<void>;
   /** The events of the person's own main calendar from `from` to `to` (the app calendar is not included). */
   list(access: string, from: string, to: string): Promise<PulledEvent[]>;
+  /** Connection test without a person: the provider's own discovery document answers. Throws ProviderError when it does not. */
+  probe(): Promise<void>;
+  /** Connection test for a connected person: the access token reads their calendars. Throws ProviderError when it does not. */
+  probeAccount(access: string): Promise<void>;
 }
 
 const bearer = (access: string, extra: Record<string, string> = {}) => ({ authorization: `Bearer ${access}`, ...extra });
 
 export function googleProvider(http: Http = fetchHttp): CalendarProvider {
   const API = "https://www.googleapis.com/calendar/v3";
-  const body = (ev: PushEvent) => ({ summary: ev.title, start: { date: ev.date }, end: { date: addDays(ev.date, 1) }, transparency: "transparent" });
+  const body = (ev: PushEvent) => ev.starts_at && ev.ends_at
+    ? { summary: ev.title, description: ev.description ?? undefined, location: ev.location ?? undefined,
+        start: { dateTime: ev.starts_at }, end: { dateTime: ev.ends_at }, transparency: "opaque",
+        attendees: (ev.attendees ?? []).map((a) => ({ email: a.email, displayName: a.name ?? undefined, optional: a.optional })),
+        reminders: ev.reminder_minutes === null || ev.reminder_minutes === undefined
+          ? { useDefault: false, overrides: [] }
+          : { useDefault: false, overrides: [{ method: "popup", minutes: ev.reminder_minutes }, { method: "email", minutes: ev.reminder_minutes }] } }
+    : { summary: ev.title, start: { date: ev.date }, end: { date: addDays(ev.date, 1) }, transparency: "transparent" };
   return {
     authUrl: (clientId, redirectUri, state) =>
       "https://accounts.google.com/o/oauth2/v2/auth?" +
@@ -108,12 +132,13 @@ export function googleProvider(http: Http = fetchHttp): CalendarProvider {
     async upsert(access, calendarId, externalId, ev) {
       const cal = encodeURIComponent(calendarId);
       const headers = bearer(access, { "content-type": "application/json" });
+      const send = ev.send_invites && (ev.attendees?.length ?? 0) > 0 ? "?sendUpdates=all" : "";
       if (externalId) {
-        const r = await http(`${API}/calendars/${cal}/events/${encodeURIComponent(externalId)}`, { method: "PUT", headers, body: JSON.stringify(body(ev)) });
+        const r = await http(`${API}/calendars/${cal}/events/${encodeURIComponent(externalId)}${send}`, { method: "PUT", headers, body: JSON.stringify(body(ev)) });
         if (r.ok) return externalId;
         if (r.status !== 404 && r.status !== 410) await json(r);
       }
-      const j = await json(await http(`${API}/calendars/${cal}/events`, { method: "POST", headers, body: JSON.stringify(body(ev)) }));
+      const j = await json(await http(`${API}/calendars/${cal}/events${send}`, { method: "POST", headers, body: JSON.stringify(body(ev)) }));
       const id = str(j.id);
       if (!id) throw new ProviderError("request", null);
       return id;
@@ -137,12 +162,21 @@ export function googleProvider(http: Http = fetchHttp): CalendarProvider {
           let endDay = str(en.date) || str(en.dateTime).slice(0, 10);
           if (!startDay || !str(e.id)) continue;
           if (str(en.date)) endDay = addDays(endDay, -1); // an all-day end is exclusive
-          out.push({ id: str(e.id), title: str(e.summary) || "(no title)", starts_on: startDay, ends_on: endDay >= startDay ? endDay : startDay });
+          const org = (e.organizer ?? {}) as Record<string, unknown>;
+          out.push({ id: str(e.id), title: str(e.summary) || "(no title)", starts_on: startDay, ends_on: endDay >= startDay ? endDay : startDay,
+            starts_at: str(s.dateTime) || null, ends_at: str(en.dateTime) || null, location: str(e.location) || null,
+            organizer: str(org.email) || null, attendees: Array.isArray(e.attendees) ? e.attendees.length : 0 });
         }
         page = str(j.nextPageToken);
         if (!page) break;
       }
       return out;
+    },
+    async probe() {
+      await json(await http("https://accounts.google.com/.well-known/openid-configuration", { method: "GET" }));
+    },
+    async probeAccount(access) {
+      await json(await http(`${API}/users/me/calendarList?maxResults=1`, { method: "GET", headers: bearer(access) }));
     },
   };
 }
@@ -151,10 +185,16 @@ export function microsoftProvider(http: Http = fetchHttp): CalendarProvider {
   const API = "https://graph.microsoft.com/v1.0";
   const TOKEN = "https://login.microsoftonline.com/common/oauth2/v2.0/token";
   const SCOPE = "offline_access Calendars.ReadWrite";
-  const body = (ev: PushEvent) => ({
-    subject: ev.title, isAllDay: true, showAs: "free",
-    start: { dateTime: `${ev.date}T00:00:00`, timeZone: "UTC" }, end: { dateTime: `${addDays(ev.date, 1)}T00:00:00`, timeZone: "UTC" },
-  });
+  const body = (ev: PushEvent) => ev.starts_at && ev.ends_at
+    ? { subject: ev.title, isAllDay: false, showAs: "busy",
+        body: ev.description ? { contentType: "text", content: ev.description } : undefined,
+        location: ev.location ? { displayName: ev.location } : undefined,
+        start: { dateTime: ev.starts_at.replace(/\.\d{3}Z$/, "Z"), timeZone: "UTC" }, end: { dateTime: ev.ends_at.replace(/\.\d{3}Z$/, "Z"), timeZone: "UTC" },
+        attendees: (ev.attendees ?? []).map((a) => ({ emailAddress: { address: a.email, name: a.name ?? a.email }, type: a.optional ? "optional" : "required" })),
+        isReminderOn: ev.reminder_minutes !== null && ev.reminder_minutes !== undefined,
+        reminderMinutesBeforeStart: ev.reminder_minutes ?? 0 }
+    : { subject: ev.title, isAllDay: true, showAs: "free",
+        start: { dateTime: `${ev.date}T00:00:00`, timeZone: "UTC" }, end: { dateTime: `${addDays(ev.date, 1)}T00:00:00`, timeZone: "UTC" } };
   return {
     authUrl: (clientId, redirectUri, state) =>
       "https://login.microsoftonline.com/common/oauth2/v2.0/authorize?" +
@@ -193,7 +233,7 @@ export function microsoftProvider(http: Http = fetchHttp): CalendarProvider {
     },
     async list(access, from, to) {
       const out: PulledEvent[] = [];
-      let url: string | null = `${API}/me/calendarView?` + new URLSearchParams({ startDateTime: `${from}T00:00:00Z`, endDateTime: `${to}T00:00:00Z`, $top: "250", $select: "id,subject,start,end,isAllDay,isCancelled" }).toString();
+      let url: string | null = `${API}/me/calendarView?` + new URLSearchParams({ startDateTime: `${from}T00:00:00Z`, endDateTime: `${to}T00:00:00Z`, $top: "250", $select: "id,subject,start,end,isAllDay,isCancelled,location,organizer,attendees" }).toString();
       for (let i = 0; i < 5 && url; i++) {
         const j = await json(await http(url, { method: "GET", headers: bearer(access, { prefer: 'outlook.timezone="UTC"' }) }));
         for (const e of (Array.isArray(j.value) ? j.value : []) as Record<string, unknown>[]) {
@@ -203,12 +243,23 @@ export function microsoftProvider(http: Http = fetchHttp): CalendarProvider {
           let endDay = str(en.dateTime).slice(0, 10);
           if (!startDay || !str(e.id)) continue;
           if (e.isAllDay === true || str(en.dateTime).slice(11, 19) === "00:00:00") endDay = addDays(endDay, -1); // an end at midnight belongs to the day before
-          out.push({ id: str(e.id), title: str(e.subject) || "(no title)", starts_on: startDay, ends_on: endDay >= startDay ? endDay : startDay });
+          const loc = (e.location ?? {}) as Record<string, unknown>, org = ((e.organizer ?? {}) as Record<string, unknown>).emailAddress as Record<string, unknown> | undefined;
+          out.push({ id: str(e.id), title: str(e.subject) || "(no title)", starts_on: startDay, ends_on: endDay >= startDay ? endDay : startDay,
+            starts_at: e.isAllDay === true ? null : (str(s.dateTime) ? `${str(s.dateTime).slice(0, 19)}Z` : null),
+            ends_at: e.isAllDay === true ? null : (str(en.dateTime) ? `${str(en.dateTime).slice(0, 19)}Z` : null),
+            location: str(loc.displayName) || null, organizer: str(org?.address) || null,
+            attendees: Array.isArray(e.attendees) ? e.attendees.length : 0 });
         }
         const next = str(j["@odata.nextLink"]);
         url = next.startsWith("https://graph.microsoft.com/") ? next : null;
       }
       return out;
+    },
+    async probe() {
+      await json(await http("https://login.microsoftonline.com/common/v2.0/.well-known/openid-configuration", { method: "GET" }));
+    },
+    async probeAccount(access) {
+      await json(await http(`${API}/me/calendars?$top=1&$select=id`, { method: "GET", headers: bearer(access) }));
     },
   };
 }

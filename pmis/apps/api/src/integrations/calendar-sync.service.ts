@@ -12,7 +12,7 @@ import { DbService } from "../db/db.service";
 import { applyContext, jobContext } from "../common/context";
 import { JobRunsService } from "../logs/job-runs.service";
 import { addDays, providerFor, ProviderError, type CalendarProvider, type CalendarProviderName, type PulledEvent } from "./calendar-sync.providers";
-import { calendarEventsQuerySchema, calendarProviderSchema, calendarSyncAppSchema, calendarSyncPutSchema } from "./calendar-sync.schema";
+import { calendarEventsQuerySchema, calendarProviderSchema, calendarSyncAppSchema, calendarSyncClearSchema, calendarSyncPutSchema } from "./calendar-sync.schema";
 
 const EVERY_MS = 60_000;
 const STATE_TTL_MS = 10 * 60_000;
@@ -31,10 +31,19 @@ interface Claimed {
   push: boolean;
   pull: boolean;
   pull_days: number;
+  meetings: boolean;
+  invitees: boolean;
+  reminder_minutes: number;
+}
+interface WorkMeeting {
+  meeting_id: string; title: string; starts_at: string; ends_at: string; description: string | null;
+  location: string | null; hash: string; organizer: boolean;
+  attendees: { email: string; name: string | null; optional: boolean }[];
 }
 interface Work {
   tasks: { task_id: string; date: string; title: string; hash: string }[];
-  links: { task_id: string; external_id: string; hash: string }[];
+  meetings: WorkMeeting[];
+  links: { entity_type: string; entity_id: string; external_id: string; hash: string }[];
 }
 interface StateJson {
   version: number;
@@ -101,7 +110,7 @@ export class CalendarSyncService implements OnApplicationBootstrap, OnModuleDest
     const version = parseIfMatch(ifMatch);
     const b = parse(calendarSyncPutSchema, raw);
     const r = await this.db.tx.$queryRaw<{ j: StateJson }[]>(Prisma.sql`
-      SELECT admin_set_calendar_sync(${b.enabled}::boolean, ${b.poll_minutes}::int, ${b.push}::boolean, ${b.pull}::boolean, ${b.pull_days}::int, ${b.reason}::text, ${version}::int) AS j`);
+      SELECT admin_set_calendar_sync(${b.enabled}::boolean, ${b.poll_minutes}::int, ${b.push}::boolean, ${b.pull}::boolean, ${b.pull_days}::int, ${b.meetings}::boolean, ${b.invitees}::boolean, ${b.reminder_minutes}::int, ${b.reason}::text, ${version}::int) AS j`);
     return this.adminView(r[0]!.j);
   }
 
@@ -114,6 +123,38 @@ export class CalendarSyncService implements OnApplicationBootstrap, OnModuleDest
     const r = await this.db.tx.$queryRaw<{ j: StateJson }[]>(Prisma.sql`
       SELECT admin_set_calendar_sync_app(${provider}::text, ${b.client_id}::text, ${enc}::text, ${b.reason}::text) AS j`);
     return this.adminView(r[0]!.j);
+  }
+
+  /** DELETE /settings/calendar-sync/apps/:provider: clear the client (set it again to rotate the secret). */
+  async adminClearApp(providerRaw: string, raw: unknown) {
+    await this.access.requireAdmin("admin.settings", "edit");
+    const provider = parse(calendarProviderSchema, providerRaw);
+    const b = parse(calendarSyncClearSchema, raw);
+    const r = await this.db.tx.$queryRaw<{ j: StateJson }[]>(Prisma.sql`SELECT admin_clear_calendar_sync_app(${provider}::text, ${b.reason}::text) AS j`);
+    return this.adminView(r[0]!.j);
+  }
+
+  /** POST /settings/calendar-sync/apps/:provider/test: is this provider ready to activate? Checks only; no secret leaves. */
+  async adminTest(providerRaw: string) {
+    await this.access.requireAdmin("admin.settings", "view");
+    const provider = parse(calendarProviderSchema, providerRaw);
+    const checks = { configured: false, secret_ok: false, redirect_ok: this.redirectUri() !== null, provider_ok: false, enabled: false };
+    let code: string | null = null;
+    try {
+      const st = await this.adminState();
+      checks.enabled = st.enabled === true;
+    } catch { /* state read is best effort for the test */ }
+    const r = await this.db.tx.$queryRaw<{ j: { client_id: string; client_secret_enc: string } | null }[]>(Prisma.sql`SELECT calendar_sync_app_get_any(${provider}::text) AS j`);
+    const app = r[0]?.j;
+    if (app) {
+      checks.configured = true;
+      try { decryptSecret(this.key(), `app:${provider}`, app.client_secret_enc); checks.secret_ok = true; } catch { code = "secret"; }
+    } else code = "not_configured";
+    try { await this.providers(provider).probe(); checks.provider_ok = true; }
+    catch (e) { code = code ?? (e instanceof ProviderError ? `provider_${e.http ?? 0}` : "provider"); }
+    const ok = checks.configured && checks.secret_ok && checks.redirect_ok && checks.provider_ok;
+    await this.db.tx.$queryRaw(Prisma.sql`SELECT calendar_sync_test_record(${provider}::text, ${ok}::boolean, ${code}::text)`).catch(() => undefined);
+    return { provider, ok, checks, code, redirect_uri: this.redirectUri() };
   }
 
   // ------------------------------------------------------------------ a person's own doors
@@ -171,6 +212,39 @@ export class CalendarSyncService implements OnApplicationBootstrap, OnModuleDest
     return r[0]!.j;
   }
 
+  private async myClaimed(provider: CalendarProviderName): Promise<Claimed> {
+    const r = await this.db.tx.$queryRaw<{ j: Claimed | null }[]>(Prisma.sql`SELECT calendar_sync_my_account(${provider}::text) AS j`);
+    const j = r[0]?.j;
+    if (!j) throw problems.notFound("This calendar is not connected.");
+    return j;
+  }
+
+  /** POST /me/calendar-sync/:provider/test: my refresh token still works and the provider answers. */
+  async myTest(auth: AuthContext, providerRaw: string) {
+    const provider = parse(calendarProviderSchema, providerRaw);
+    const c = await this.myClaimed(provider);
+    if (c.user_id !== auth.user.id) throw problems.notFound("This calendar is not connected.");
+    try {
+      const secret = decryptSecret(this.key(), `app:${provider}`, c.client_secret_enc).toString("utf8");
+      const refresh = decryptSecret(this.key(), `${c.user_id}:${provider}`, c.refresh_enc).toString("utf8");
+      const prov = this.providers(provider);
+      const tok = await prov.refresh(c.client_id, secret, refresh);
+      await prov.probeAccount(tok.access);
+      return { provider, ok: true, code: null, checked_at: new Date().toISOString() };
+    } catch (e) {
+      return { provider, ok: false, code: e instanceof ProviderError ? (e.code === "auth" ? "auth" : `request_${e.http ?? 0}`) : "internal", checked_at: new Date().toISOString() };
+    }
+  }
+
+  /** POST /me/calendar-sync/:provider/sync: sync my calendar now instead of waiting for the poll. */
+  async syncNow(auth: AuthContext, providerRaw: string) {
+    const provider = parse(calendarProviderSchema, providerRaw);
+    const c = await this.myClaimed(provider);
+    if (c.user_id !== auth.user.id) throw problems.notFound("This calendar is not connected.");
+    const error = await this.syncOne(c);
+    return { provider, ok: error === null, code: error, synced_at: new Date().toISOString() };
+  }
+
   private async appOf(provider: CalendarProviderName): Promise<{ client_id: string; client_secret_enc: string }> {
     const r = await this.db.tx.$queryRaw<{ j: { client_id: string; client_secret_enc: string } | null }[]>(Prisma.sql`SELECT calendar_sync_app_get(${provider}::text) AS j`);
     const j = r[0]?.j;
@@ -221,7 +295,7 @@ export class CalendarSyncService implements OnApplicationBootstrap, OnModuleDest
         await applyContext(tx, jobContext("calendar_sync"));
         return tx.$queryRaw<Claimed[]>(Prisma.sql`
           SELECT o_account_id::text AS account_id, o_user_id::text AS user_id, o_provider AS provider, o_refresh_enc AS refresh_enc, o_calendar_ext_id AS calendar_ext_id,
-                 o_client_id AS client_id, o_client_secret_enc AS client_secret_enc, o_push AS push, o_pull AS pull, o_pull_days AS pull_days
+                 o_client_id AS client_id, o_client_secret_enc AS client_secret_enc, o_push AS push, o_pull AS pull, o_pull_days AS pull_days, o_meetings AS meetings, o_invitees AS invitees, o_reminder_minutes AS reminder_minutes
             FROM calendar_sync_claim(5::int)`);
       });
     } catch (e) {
@@ -240,10 +314,13 @@ export class CalendarSyncService implements OnApplicationBootstrap, OnModuleDest
     return out;
   }
 
-  /** One account. Returns an error code, or null. A failure is written to the account row (a short code, never a token or a body). */
+  /** One account. Returns an error code, or null. A failure is written to the account row (a short code, never a token or a body).
+   * Pull first, then push: a provider-side edit of a copy (conflict) is overwritten by the push (the workspace wins), and an
+   * outside event that is only the invite copy of a workspace meeting is not shown twice (dedup). */
   async syncOne(c: Claimed): Promise<string | null> {
     let calendar: string | null = null, status: string | null = null, error: string | null = null, refreshEnc: string | null = null;
-    const pushed: { task_id: string; external_id: string; hash: string }[] = [], removed: string[] = [];
+    const pushed: { entity_type: string; entity_id: string; external_id: string; hash: string }[] = [];
+    const removed: { entity_type: string; entity_id: string }[] = [];
     let events: PulledEvent[] = [], pulled = false;
     try {
       const key = this.key();
@@ -252,38 +329,73 @@ export class CalendarSyncService implements OnApplicationBootstrap, OnModuleDest
       const prov = this.providers(c.provider);
       const tok = await prov.refresh(c.client_id, secret, refresh);
       if (tok.refresh && tok.refresh !== refresh) refreshEnc = encryptSecret(key, `${c.user_id}:${c.provider}`, Buffer.from(tok.refresh, "utf8"));
-      if (c.push) {
-        const work = await this.db.client.$transaction(async (tx) => {
+      let work: Work | null = null;
+      if (c.push || c.meetings) {
+        work = await this.db.client.$transaction(async (tx) => {
           await applyContext(tx, jobContext("calendar_sync"));
           const r = await tx.$queryRaw<{ j: Work | null }[]>(Prisma.sql`SELECT calendar_sync_work(${c.account_id}::uuid) AS j`);
           return r[0]?.j ?? null;
         });
-        if (work) {
-          calendar = await prov.ensureCalendar(tok.access, c.calendar_ext_id);
-          const fresh = c.calendar_ext_id !== null && calendar !== c.calendar_ext_id; // the app calendar was made again: every event is new
-          const byTask = new Map(work.links.map((l) => [l.task_id, l]));
-          let n = 0;
-          for (const t of work.tasks) {
-            const l = fresh ? undefined : byTask.get(t.task_id);
-            if (l && l.hash === t.hash) continue;
-            if (n++ >= MAX_PUSH) break;
-            const id = await prov.upsert(tok.access, calendar, l?.external_id ?? null, { title: t.title, date: t.date });
-            pushed.push({ task_id: t.task_id, external_id: id, hash: t.hash });
-          }
-          const live = new Set(work.tasks.map((t) => t.task_id));
-          let m = 0;
-          for (const l of work.links) {
-            if (live.has(l.task_id)) continue;
-            if (m++ >= MAX_REMOVE) break;
-            if (!fresh) await prov.remove(tok.access, calendar, l.external_id);
-            removed.push(l.task_id);
-          }
-        }
       }
+      const conflicted = new Set<string>(); // external ids edited outside: force the push even when the hash is unchanged
       if (c.pull) {
         const today = new Date().toISOString().slice(0, 10);
-        events = await prov.list(tok.access, today, addDays(today, c.pull_days));
+        const raw = await prov.list(tok.access, today, addDays(today, c.pull_days));
         pulled = true;
+        const byExternal = new Map((work?.links ?? []).map((l) => [l.external_id, l]));
+        const taskTitle = new Map((work?.tasks ?? []).map((t) => [t.task_id, t]));
+        const meetingById = new Map((work?.meetings ?? []).map((m) => [m.meeting_id, m]));
+        const inviteCopy = new Set((work?.meetings ?? []).map((m) => `${m.title}|${m.starts_at}`));
+        for (const e of raw) {
+          const link = byExternal.get(e.id);
+          if (link) {
+            const want = link.entity_type === "meeting" ? meetingById.get(link.entity_id) : taskTitle.get(link.entity_id);
+            if (want && (e.title !== want.title || (link.entity_type === "meeting" && e.starts_at !== (want as WorkMeeting).starts_at))) conflicted.add(e.id);
+            continue; // our own copy is never shown as an outside event (dedup)
+          }
+          if (e.starts_at && e.attendees > 0 && inviteCopy.has(`${e.title}|${e.starts_at}`)) continue; // the invite copy of a workspace meeting
+          events.push(e);
+        }
+      }
+      if (work && (c.push || c.meetings)) {
+        calendar = await prov.ensureCalendar(tok.access, c.calendar_ext_id);
+        const fresh = c.calendar_ext_id !== null && calendar !== c.calendar_ext_id; // the app calendar was made again: every event is new
+        const byEntity = new Map(work.links.map((l) => [`${l.entity_type}:${l.entity_id}`, l]));
+        const live = new Set<string>();
+        let n = 0;
+        if (c.push) {
+          for (const t of work.tasks) {
+            live.add(`task:${t.task_id}`);
+            const l = fresh ? undefined : byEntity.get(`task:${t.task_id}`);
+            if (l && l.hash === t.hash && !conflicted.has(l.external_id)) continue;
+            if (n++ >= MAX_PUSH) break;
+            const id = await prov.upsert(tok.access, calendar, l?.external_id ?? null, { title: t.title, date: t.date });
+            pushed.push({ entity_type: "task", entity_id: t.task_id, external_id: id, hash: t.hash });
+          }
+        }
+        if (c.meetings) {
+          for (const m of work.meetings) {
+            live.add(`meeting:${m.meeting_id}`);
+            const l = fresh ? undefined : byEntity.get(`meeting:${m.meeting_id}`);
+            if (l && l.hash === m.hash && !conflicted.has(l.external_id)) continue;
+            if (n++ >= MAX_PUSH) break;
+            const id = await prov.upsert(tok.access, calendar, l?.external_id ?? null, {
+              title: m.title, date: m.starts_at.slice(0, 10), starts_at: m.starts_at, ends_at: m.ends_at,
+              description: m.description, location: m.location,
+              attendees: m.organizer && c.invitees ? m.attendees : [],
+              reminder_minutes: c.reminder_minutes < 0 ? null : c.reminder_minutes,
+              send_invites: m.organizer && c.invitees,
+            });
+            pushed.push({ entity_type: "meeting", entity_id: m.meeting_id, external_id: id, hash: m.hash });
+          }
+        }
+        let m2 = 0;
+        for (const l of work.links) {
+          if (live.has(`${l.entity_type}:${l.entity_id}`)) continue;
+          if (m2++ >= MAX_REMOVE) break;
+          if (!fresh) await prov.remove(tok.access, calendar, l.external_id);
+          removed.push({ entity_type: l.entity_type, entity_id: l.entity_id });
+        }
       }
     } catch (e) {
       if (e instanceof ProviderError) {
@@ -299,7 +411,7 @@ export class CalendarSyncService implements OnApplicationBootstrap, OnModuleDest
         await applyContext(tx, jobContext("calendar_sync"));
         await tx.$queryRaw(Prisma.sql`
           SELECT calendar_sync_apply(${c.account_id}::uuid, ${calendar}::text, ${JSON.stringify(pushed)}::jsonb, ${JSON.stringify(removed)}::jsonb,
-            ${JSON.stringify(events.map((x) => ({ external_id: x.id, title: x.title, starts_on: x.starts_on, ends_on: x.ends_on })))}::jsonb,
+            ${JSON.stringify(events.map((x) => ({ external_id: x.id, title: x.title, starts_on: x.starts_on, ends_on: x.ends_on, starts_at: x.starts_at, ends_at: x.ends_at, location: x.location, organizer: x.organizer, attendees: x.attendees })))}::jsonb,
             ${pulled}::boolean, ${status}::text, ${error}::text, ${refreshEnc}::text)`);
       });
     } catch (e) {

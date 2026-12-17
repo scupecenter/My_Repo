@@ -42,3 +42,18 @@ describe('calendar sync', () => {
     await waitFor(() => expect(screen.getByTestId('calsync-me-connect-google')).toBeInTheDocument());
   }, 30_000);
 });
+
+describe('calendar sync completion (9944)', () => {
+  it('admin settings show meetings, invitees, reminder and a connection test per provider', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    renderApp(<CalendarSyncSettings />);
+    expect(await screen.findByTestId('calsync-app-test-google')).toBeInTheDocument();
+    await u.click(screen.getByTestId('calsync-app-test-google'));
+    expect(await screen.findByTestId('calsync-app-test-result-google')).toHaveTextContent(/failed|passed/i);
+    await u.click(screen.getByTestId('calsync-edit'));
+    expect(await screen.findByTestId('calsync-meetings')).toBeChecked();
+    expect(screen.getByTestId('calsync-invitees')).toBeChecked();
+    expect(screen.getByTestId('calsync-reminder')).toHaveValue(15);
+  }, 30_000);
+});

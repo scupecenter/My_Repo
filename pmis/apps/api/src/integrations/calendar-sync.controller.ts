@@ -28,6 +28,17 @@ export class CalendarSyncAdminController {
   setApp(@Param("provider") provider: string, @Body() body: unknown) {
     return this.svc.adminSetApp(provider, body);
   }
+
+  @Delete("apps/:provider")
+  clearApp(@Param("provider") provider: string, @Body() body: unknown) {
+    return this.svc.adminClearApp(provider, body);
+  }
+
+  /** Connection test: configured, secret decrypts, redirect address set, provider answers. No secret leaves. */
+  @Post("apps/:provider/test")
+  testApp(@Param("provider") provider: string) {
+    return this.svc.adminTest(provider);
+  }
 }
 
 /** A person's own calendar connections (contract tag `notifications`, 0.15.1620, N-087). */
@@ -59,5 +70,16 @@ export class CalendarSyncMeController {
   @Delete(":provider")
   disconnect(@Param("provider") provider: string) {
     return this.svc.disconnect(provider);
+  }
+
+  /** Connection test for my own connected calendar (refresh + read), and sync now. */
+  @Post(":provider/test")
+  test(@Auth() auth: AuthContext, @Param("provider") provider: string) {
+    return this.svc.myTest(auth, provider);
+  }
+
+  @Post(":provider/sync")
+  syncNow(@Auth() auth: AuthContext, @Param("provider") provider: string) {
+    return this.svc.syncNow(auth, provider);
   }
 }

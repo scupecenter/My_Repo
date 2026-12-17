@@ -7,7 +7,8 @@ const dayAfter = (d: string): string => { const x = new Date(`${d}T00:00:00Z`); 
 /** One chip per day for a provider event (at most 14 days of a long one). */
 const extItems = (e: ExternalEvent) => {
   const out: { id: string; label: string; date: string; late: boolean }[] = [];
-  for (let d = e.starts_on, n = 0; d <= e.ends_on && n < 14; d = dayAfter(d), n++) out.push({ id: `ext:${e.provider}:${e.id}:${d}`, label: e.title, date: d, late: false });
+  const time = e.starts_at ? ` ${e.starts_at.slice(11, 16)}` : '';
+  for (let d = e.starts_on, n = 0; d <= e.ends_on && n < 14; d = dayAfter(d), n++) out.push({ id: `ext:${e.provider}:${e.id}:${d}`, label: `${e.title}${d === e.starts_on ? time : ''}`, date: d, late: false });
   return out;
 };
 
