@@ -8,7 +8,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Summary
 - Title: Required-link gate per state, all off by default (LH-13)
 - Base branch: `main`
-- Size: 16 files changed, 407 insertions(+), 5 deletions(-)
+- Size: 18 files changed (prepared on main 7f1339dace3b in wave11 prep; insertions/deletions in the prepared diff)
 - Class: Behavior-changing: touches apps/api, apps/web, contracts, db
 - Migration: 1109_register_link_required_states.sql
 - Contract (`contracts/openapi.yaml`): changed
