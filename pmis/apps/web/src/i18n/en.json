@@ -17224,7 +17224,12 @@
     "team_title": "Timesheets of your team",
     "return_note": "Reason, when returning",
     "approve": "Approve",
-    "return": "Return"
+    "return": "Return",
+    "void_entry": "Void the entry of {{task}} on {{day}}",
+    "void_hint": "Void this entry. It stays on record as voided, leaves the totals, and saving hours again on the same task and day brings it back.",
+    "voided": "Entry voided",
+    "window_closed": "This day is older than the edit window ({{days}} days), so it can no longer be changed. A System Admin sets the window in Settings > Screens > Time tracking.",
+    "window_note": "You can change days up to {{days}} days back."
   },
   "tts": {
     "title": "Time tracking",
@@ -17238,7 +17243,9 @@
     "day_sun": "Sunday",
     "day_mon": "Monday",
     "max_hours_per_day": "Most hours per person per day",
-    "lock_days": "Days after approval until the week cannot be reopened"
+    "lock_days": "Days after approval until the week cannot be reopened",
+    "edit_days": "Days back a person can change their own entry (0 = no limit)",
+    "edit_days_hint": "A person changes the hours or the note of their own entry only for today and this many days before. Older days are read only. Default 14."
   },
   "wiki": {
     "title": "Wiki",

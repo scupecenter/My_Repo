@@ -1,7 +1,7 @@
-import { ChevronLeft, ChevronRight, Play, Square } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Play, Square, X } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useDecideTimeWeek, useStartTimer, useStopTimer, useTimeTeam, fmtHours, shiftWeek, timerMinutes, useSaveTimeEntry, useSubmitTimeWeek, useTimeTrackingSettings, useTimeWeek, weekDays, weekStartOf } from '@/api/timeTracking';
+import { useDecideTimeWeek, useStartTimer, useStopTimer, useTimeTeam, fmtHours, inEditWindow, shiftWeek, timerMinutes, useSaveTimeEntry, useVoidTimeEntry, useSubmitTimeWeek, useTimeTrackingSettings, useTimeWeek, weekDays, weekStartOf } from '@/api/timeTracking';
 import { errText } from '@/components/FormDialog';
 import { PageHeader } from '@/components/PageHeader';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
@@ -20,7 +20,7 @@ export function Timesheet() {
   const [offset, setOffset] = useState(0);
   const start = shiftWeek(weekStartOf(today(), cfg.week_start), offset);
   const q = useTimeWeek(start, cfg.enabled);
-  const save = useSaveTimeEntry(start), submit = useSubmitTimeWeek(start);
+  const save = useSaveTimeEntry(start), voidEntry = useVoidTimeEntry(start), submit = useSubmitTimeWeek(start);
   const startT = useStartTimer(start), stopT = useStopTimer(start);
   const [task, setTask] = useState('');
   const [err, setErr] = useState<string | null>(null);
@@ -41,6 +41,9 @@ export function Timesheet() {
     const minutes = timerMinutes(timer);
     run(stopT.mutateAsync(undefined).then(() => toast(t('tt.timer_stopped', { minutes }))));
   };
+  const editable = (day: string) => !locked && inEditWindow(day, cfg.edit_days, today());
+  const hasEntry = (id: string, day: string) => cell(id, day) > 0 || (timer?.task_id === id && day === today());
+  const onVoid = (id: string, day: string) => run(voidEntry.mutateAsync({ task_id: id, day }).then(() => toast(t('tt.voided'))));
   const onCell = (id: string, day: string, raw: string) => {
     const hours = Number(raw.replace(',', '.'));
     if (raw.trim() === '' && cell(id, day) === 0) return;
@@ -94,8 +97,15 @@ export function Timesheet() {
                     <th scope="row" className="p-2 text-start font-normal"><span className="font-semibold">{x.code}</span> {x.title}</th>
                     {days.map((d) => (
                       <td key={d} className="p-1 text-center">
-                        <input type="text" inputMode="decimal" className="input w-16 text-center" disabled={locked} aria-label={`${x.code} ${dayName(d)}`} data-testid={`tt-cell-${x.code}-${d}`}
-                          defaultValue={cell(x.id, d) ? String(cell(x.id, d) / 60) : ''} key={`${w.state}-${cell(x.id, d)}`} onBlur={(e) => onCell(x.id, d, e.target.value)} />
+                        <div className="flex items-center justify-center gap-1">
+                          <input type="text" inputMode="decimal" className="input w-16 text-center" disabled={!editable(d)} aria-label={`${x.code} ${dayName(d)}`} data-testid={`tt-cell-${x.code}-${d}`}
+                            title={!locked && !editable(d) ? t('tt.window_closed', { days: cfg.edit_days }) : undefined}
+                            defaultValue={cell(x.id, d) ? String(cell(x.id, d) / 60) : ''} key={`${w.state}-${cell(x.id, d)}`} onBlur={(e) => onCell(x.id, d, e.target.value)} />
+                          {editable(d) && hasEntry(x.id, d) && (
+                            <button type="button" className="btn px-1 py-0.5" aria-label={t('tt.void_entry', { task: x.code, day: dayName(d) })} title={t('tt.void_hint')} data-testid={`tt-void-${x.code}-${d}`}
+                              disabled={voidEntry.isPending} onClick={() => onVoid(x.id, d)}><X size={12} aria-hidden /></button>
+                          )}
+                        </div>
                       </td>
                     ))}
                   </tr>
@@ -109,6 +119,7 @@ export function Timesheet() {
         <div className="flex items-center gap-2">
           <button type="button" className="btn btn-accent" data-testid="tt-submit" disabled={locked || total === 0 || submit.isPending} onClick={() => run(submit.mutateAsync().then(() => toast(t('tt.submitted'))))}>{t('tt.submit')}</button>
           {locked && <span className="text-xs text-mute">{t('tt.locked')}</span>}
+          {!locked && cfg.edit_days > 0 && <span className="text-xs text-mute" data-testid="tt-window-note">{t('tt.window_note', { days: cfg.edit_days })}</span>}
         </div>
       </section>
       <TeamWeeks />
