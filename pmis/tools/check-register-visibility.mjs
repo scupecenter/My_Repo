@@ -32,7 +32,7 @@ const READS = /\b(FROM|JOIN)\s+(?:public\.)?(register_records|register_record_[a
 // scope is decided there. view_right alone does not limit regions and does not clear a method.
 const LIMITS = [
   ['module_regions', /requireRegions\(/],
-  ['region_filter', /\bis_global\b[^\n]*region_id|region_id\s*=\s*ANY\(/],
+  ['region_filter', /\bis_global\b[^\n]*region_id|region_id\s*=\s*ANY\(|\bregionScope\(|\bregionVisibility\(/],
   ['rls_helper', /app_region_read\(/],
   ['helper_filter', /\bthis\.vis\(|\bregionOf\(|\bthis\.visibility\(|\bregionAllows\(|\.regions\(/],
   ['admin_only', /requireAdmin\(/],
