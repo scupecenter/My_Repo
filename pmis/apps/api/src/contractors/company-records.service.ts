@@ -1,14 +1,15 @@
 import { fileLimit } from '../file-limits/file-limits';
+import { canReadCompanies, canWriteCompanies, companyId } from './company-access';
 import { Injectable, StreamableFile } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
-import { mapDbError } from '../common/db-errors';
+import { runDbDoor } from '../platform/db-door';
 import { parseIfMatch } from '../common/etag';
-import { ProblemException, problems } from '../common/problem';
-import { parse, uuidSchema } from '../common/zod';
+import { ProblemException } from '../common/problem';
+import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { attachmentHeader, cleanOriginalName } from '../documents/naming';
 import { sniff } from '../documents/sniff';
@@ -44,33 +45,13 @@ const typesBody = z.object({
 export class CompanyRecordsService {
   constructor(private readonly db: DbService, private readonly access: AccessService, private readonly storage: StorageService) {}
 
-  private async door(sql: Prisma.Sql): Promise<unknown> {
-    await this.db.tx.$executeRaw`SAVEPOINT company_rec`;
-    try {
-      const rows = await this.db.tx.$queryRaw<{ r: unknown }[]>(sql);
-      await this.db.tx.$executeRaw`RELEASE SAVEPOINT company_rec`;
-      return rows[0]?.r ?? null;
-    } catch (e) {
-      if (e instanceof ProblemException) throw e;
-      const p = mapDbError(e);
-      if (!p) throw e;
-      await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT company_rec`;
-      throw p;
-    }
+  private door(sql: Prisma.Sql): Promise<unknown> {
+    return runDbDoor(this.db, 'company_rec', sql, null);
   }
 
-  private async canRead(auth: AuthContext) { await this.access.requireAnyModuleView(auth, ['contractors', 'procurement']); }
-  private async canWrite() {
-    for (const m of ['contractors', 'procurement']) {
-      const r = await this.access.regions(m, 'edit');
-      if (r === null || r.length > 0) return;
-    }
-    throw new ProblemException(403, 'module_forbidden', { detail: 'You cannot edit companies.' });
-  }
-  private id(v: string) {
-    if (!uuidSchema.safeParse(v).success) throw problems.notFound();
-    return v;
-  }
+  private canRead(auth: AuthContext) { return canReadCompanies(this.access, auth); }
+  private canWrite() { return canWriteCompanies(this.access); }
+  private id(v: string) { return companyId(v); }
   private ver(ifMatch: string | undefined, required = false) { return !required && (ifMatch === undefined || ifMatch.trim() === '') ? null : parseIfMatch(ifMatch); }
 
   // ----------------------------------------------------------------------------------------------------------------- settings

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { AccessService } from '../access/access.service';
 import { DbService } from '../db/db.service';
 
@@ -23,7 +23,7 @@ export interface FinanceHubSummary {
 }
 
 /** One row of the outstanding-advances money tile (contract 0.15.1004, migration 0816): the money in the field of one custodian on one site. */
-export interface FinanceHubOutstandingRow {
+interface FinanceHubOutstandingRow {
   custodian_user_id: string | null;
   custodian_name: string | null;
   site_id: string | null;

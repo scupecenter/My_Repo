@@ -1,10 +1,12 @@
 # Stories: templates and import
 
+Status (checked against main 2026-12-04): a requirements or decisions record (rules, stories, questions, answers). It has no single piece of code to check; the code and the tests are the current truth.
+
 Sources:
-- CLAUDE.md, "Approved templates only" and data entry.
+- owner-answers-2026-11-04.md, "Approved templates only" and data entry.
 - BP §04: template, batch and duplicate check.
 - BP §17: Master import and column map.
-- CLAUDE.md "Rollout": the parallel-run comparison.
+- owner-answers-2026-11-04.md: the Master comparison.
 
 ## TI-01 Issue an approved template
 - **Given** a template defined on the Templates page (ID, name, version, scope)
@@ -63,7 +65,7 @@ Sources:
   **Then** registers are loaded first (RF & Design first, then the others), then the Master.
   **And** the values are tagged "migrated from Master".
   **And** violations go to a separate quality report (BP §17).
-- Acceptance: 100% of the milestone dates match the Master (CLAUDE.md "Rollout").
+- Acceptance: 100% of the milestone dates match the Master.
 
 ## TI-07b Create the sites of the Master that are not in Workspace (owner request 2026-11-25, Q350; migration 0155, contract 0.15.73)
 - **Given** a Master import run whose rows name Site IDs that Workspace does not hold (for example after a project data reset; the comparison lists them as "Not in Workspace", reason `site_not_in_pmis`)
@@ -96,8 +98,8 @@ Sources:
 
 Not read at creation: L Site Uplink, M:Q tower data (Tower Owner, Existing or New, RT or GF, Tower Type, Tower Height), R Configuration and T Acquisition Date. They are not fields of the New sites template; in the Master they are formulas over the RF & Design, As-Built and Acquisition sheets, and those registers feed them into the site when the sheets are loaded (the historical load "registers" option). A formula cell is read as the file shows it (its cached value). The Arabic name and the address are not in the Master.
 
-## TI-08 Master-format export for the parallel run
-- **Given** the parallel run
+## TI-08 Master-format export for the comparison
+- **Given** the Master comparison
   **When** Workspace exports a Master-format file
   **Then** it is compared automatically with the live Master.
   **And** the differences are listed per site and column.

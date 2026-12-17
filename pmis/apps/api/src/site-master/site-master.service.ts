@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
 import { StepUpService } from '../auth/step-up.service';
@@ -10,8 +10,11 @@ import { AccessService } from '../access/access.service';
 import { DbService } from '../db/db.service';
 import { FilterCatalogService } from '../views/filter-catalog.service';
 import { BUCKETS, siteLocksGapsConds, siteStageIds } from '../sites/sites.service';
-import { COLUMNS_SQL } from './site-master-columns-sql';
-import { buildMenu, buildSiteMaster, SITE_MASTER_MOVABLE, type SiteMasterColumnRow, type SiteMasterMenu, type SiteMasterMenuItem, type SiteMasterSourceKind } from './site-master-sections';
+import { evidenceDot, type EvidenceDot } from './evidence-dot';
+
+export { evidenceDot };
+import { COLUMNS_SQL } from '../views/site-master-columns-sql';
+import { buildMenu, buildSiteMaster, SITE_MASTER_MOVABLE, type SiteMasterColumnRow, type SiteMasterMenu, type SiteMasterMenuItem, type SiteMasterSourceKind } from '../views/site-master-sections';
 
 const setSchema = z.object({
   sections: z.array(z.enum(SITE_MASTER_MOVABLE)).min(1).max(7),
@@ -392,19 +395,6 @@ interface EditCell {
   docs?: EvidenceDot;
 }
 
-/** The evidence dot beside a date: `need` mandatory slots, `approved` of them approved, `pending` uploaded or in review. */
-export interface EvidenceDot { state: 'green' | 'yellow' | 'red'; need: number; approved: number; pending: number; missing: number; rejected: number; expired: number }
-
-/**
- * The colour of the evidence dot of a task-backed cell (owner decision 2026-11-26). No mandatory document: no dot. RED: a document still has to be uploaded
- * (missing, rejected or expired). YELLOW: all are uploaded but some wait for review or approval. GREEN: all are approved.
- */
-export function evidenceDot(c: { need: number; missing: number; rejected: number; expired: number; pending: number }): EvidenceDot | undefined {
-  if (c.need <= 0) return undefined;
-  const approved = Math.max(0, c.need - c.missing - c.rejected - c.pending);
-  const state = c.missing > 0 || c.rejected > 0 || c.expired > 0 ? 'red' : c.pending > 0 ? 'yellow' : 'green';
-  return { state, need: c.need, approved, pending: c.pending, missing: c.missing, rejected: c.rejected, expired: c.expired };
-}
 
 export type CellInputType = 'date' | 'number' | 'list' | 'text' | 'boolean';
 export interface CellOption { value: string; label_en: string; label_ar: string | null; /** 0.15.50: the code of the parent value (dependent lists only) */ parent?: string | null }
@@ -475,7 +465,7 @@ function oneString(q: Record<string, unknown>, key: string): string | undefined 
 function intParam(q: Record<string, unknown>, key: string, min: number, max: number, dflt: number): number {
   const v = oneString(q, key);
   if (v === undefined) return dflt;
-  const n = /^[0-9]+$/.test(v) ? Number(v) : NaN;
+  const n = /^[0-9]+$/.test(v) ? Number(v) : Number.NaN;
   if (!Number.isInteger(n) || n < min || n > max) throw new ProblemException(422, 'validation_failed', { detail: `${key} is out of range.`, errors: [{ path: `/${key}`, code: 'invalid' }] });
   return n;
 }
@@ -517,10 +507,10 @@ interface TaskRef { id: string; code: string; name_en: string; name_ar: string |
 interface RecordRef { id: string; register_key: string; version_no: number; state: string; historical: boolean }
 
 /** How a value got into the system: an approved register record (or one still in review), the workflow, the historical import, a manual or admin entry, a formula. */
-export type SiteMasterOrigin = 'approved_record' | 'pending_record' | 'workflow' | 'historical_import' | 'manual' | 'calculated';
+type SiteMasterOrigin = 'approved_record' | 'pending_record' | 'workflow' | 'historical_import' | 'manual' | 'calculated';
 
 /** The source of one Master cell (contract SiteMasterCellSource). */
-export interface SiteMasterCellSource {
+interface SiteMasterCellSource {
   ord: number;
   letter: string;
   header: string;
