@@ -4,6 +4,7 @@ import { useAllCompanyCompliance } from '@/api/companies';
 import { useCompanyScoreRanking } from '@/api/companyScore';
 import { useUiFeatures } from '@/api/uiFeatures';
 import { buildWatchlist, watchCsv, WATCH_DEFAULTS } from '@/lib/contractorWatch';
+import { StandardTable, type StdCol } from '@/components/StandardTable';
 
 /** GAP2-07: the companies that need attention, from the compliance and the score the screens already read. Read only; the CSV is made in the browser. */
 export function ContractorWatch() {
@@ -13,6 +14,16 @@ export function ContractorWatch() {
   const score = useCompanyScoreRanking();
   if (!cfg.enabled) return null;
   const rows = buildWatchlist(comp.data ?? [], (score.data?.items ?? []).map((s) => ({ party_id: s.party_id, name: s.name, total: s.total, flow: s.flow })), cfg);
+  type WatchRow = (typeof rows)[number];
+  const cols: StdCol<WatchRow>[] = [
+    { id: 'company', label: t('contractorWatch.company'), w: 220, cell: (r) => <Link className="text-link" to={`/companies/${r.party_id}`}>{r.name}</Link>, text: (r) => r.name },
+    { id: 'score', label: t('contractorWatch.score'), w: 80, cell: (r) => r.score ?? '—', text: (r) => String(r.score ?? '') },
+    { id: 'late', label: t('contractorWatch.late'), w: 80, cell: (r) => r.lateTasks, text: (r) => String(r.lateTasks) },
+    { id: 'expired', label: t('contractorWatch.expired'), w: 80, cell: (r) => r.expired, text: (r) => String(r.expired) },
+    { id: 'expiring', label: t('contractorWatch.expiring'), w: 80, cell: (r) => r.expiring, text: (r) => String(r.expiring) },
+    { id: 'missing', label: t('contractorWatch.missing'), w: 80, cell: (r) => r.missing, text: (r) => String(r.missing) },
+    { id: 'flags', label: t('contractorWatch.flags'), w: 280, multi: true, cell: (r) => r.flags.map((f) => <span key={f} className={`chip me-1 ${f === 'expired' ? 'bg-lateBg text-lateInk' : 'bg-waitBg text-waitInk'}`} data-testid={`cw-flag-${r.party_id}-${f}`}>{t(`contractorWatch.flag_${f}`)}</span>), text: (r) => r.flags.map((f) => t(`contractorWatch.flag_${f}`)).join(' ') },
+  ];
   const csv = () => {
     const head = [t('contractorWatch.company'), t('contractorWatch.score'), t('contractorWatch.late'), t('contractorWatch.expired'), t('contractorWatch.expiring'), t('contractorWatch.missing'), t('contractorWatch.flags')];
     const url = URL.createObjectURL(new Blob([`\uFEFF${watchCsv(rows, head)}`], { type: 'text/csv;charset=utf-8' }));
@@ -26,26 +37,9 @@ export function ContractorWatch() {
       </div>
       <p className="text-sm text-mute">{t('contractorWatch.note', { score: cfg.min_score, late: cfg.min_late_tasks })}</p>
       {(comp.isLoading || score.isLoading) && <p className="text-sm text-mute" data-testid="cw-loading">{t('common.loading')}</p>}
-      {!comp.isLoading && !score.isLoading && rows.length === 0 && <p className="text-sm" data-testid="cw-empty">{t('contractorWatch.none')}</p>}
-      {rows.length > 0 && (
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead><tr className="text-start text-mute"><th className="p-1 text-start">{t('contractorWatch.company')}</th><th className="p-1">{t('contractorWatch.score')}</th><th className="p-1">{t('contractorWatch.late')}</th><th className="p-1">{t('contractorWatch.expired')}</th><th className="p-1">{t('contractorWatch.expiring')}</th><th className="p-1">{t('contractorWatch.missing')}</th><th className="p-1 text-start">{t('contractorWatch.flags')}</th></tr></thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.party_id} className="border-t border-line" data-testid={`cw-row-${r.party_id}`}>
-                  <td className="p-1"><Link className="text-link" to={`/companies/${r.party_id}`}>{r.name}</Link></td>
-                  <td className="p-1 text-center">{r.score ?? '—'}</td>
-                  <td className="p-1 text-center">{r.lateTasks}</td>
-                  <td className="p-1 text-center">{r.expired}</td>
-                  <td className="p-1 text-center">{r.expiring}</td>
-                  <td className="p-1 text-center">{r.missing}</td>
-                  <td className="p-1">{r.flags.map((f) => <span key={f} className={`chip me-1 ${f === 'expired' ? 'bg-lateBg text-lateInk' : 'bg-waitBg text-waitInk'}`} data-testid={`cw-flag-${r.party_id}-${f}`}>{t(`contractorWatch.flag_${f}`)}</span>)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+      {!comp.isLoading && !score.isLoading && (
+        <StandardTable screen="contractor-watch" testid="cw" noun="items" cols={cols} rows={rows} rowId={(r) => String(r.party_id)}
+          rowTestId={(r) => `cw-row-${r.party_id}`} empty={t('contractorWatch.none')} export={false} />
       )}
     </section>
   );

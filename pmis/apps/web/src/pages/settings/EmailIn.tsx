@@ -5,6 +5,7 @@ import { useEmailInDrafts, useEmailInSettings, useReviewEmailInDraft, useSetEmai
 import type { EmailInDraft } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
+import { StandardTable, type StdCol } from '@/components/StandardTable';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
@@ -44,6 +45,16 @@ export function EmailInSettingsPage() {
   };
   const ar = i18n.language === 'ar';
   const items = drafts.data?.items ?? [];
+  type EiRow = (typeof items)[number];
+  const cols: StdCol<EiRow>[] = [
+    { id: 'when', label: t('emailin.col_when'), w: 170, cell: (d) => <span dir="ltr">{fmtDateTime(d.received_at, ar ? 'ar' : 'en')}</span>, text: (d) => fmtDateTime(d.received_at, ar ? 'ar' : 'en') },
+    { id: 'from', label: t('emailin.col_from'), w: 220, cell: (d) => <span dir="ltr">{d.from}</span>, text: (d) => d.from },
+    { id: 'subject', label: t('emailin.col_subject'), w: 300, cell: (d) => (d.status === 'pending'
+      ? <button className="hover:underline" data-testid={`emailin-open-${d.id}`} onClick={() => { setSelected(d); setReviewAction('discarded'); setRecordId(''); }}>{d.subject || t('emailin.no_subject')}</button>
+      : <span>{d.subject || t('emailin.no_subject')}</span>), text: (d) => d.subject || t('emailin.no_subject') },
+    { id: 'auth', label: t('emailin.col_auth'), w: 170, cell: (d) => <span className="text-mute" dir="ltr">SPF {d.spf ?? '-'} · DKIM {d.dkim ?? '-'}</span>, text: (d) => `SPF ${d.spf ?? '-'} DKIM ${d.dkim ?? '-'}` },
+    { id: 'status', label: t('emailin.col_status'), w: 120, cell: (d) => t(`emailin.status_${d.status}`), text: (d) => t(`emailin.status_${d.status}`) },
+  ];
   const doReview = (note: string) => {
     if (!selected) return;
     review.mutate({ id: selected.id, action: reviewAction, note, record_id: reviewAction === 'converted' && recordId.trim() !== '' ? recordId.trim() : null },
@@ -97,32 +108,8 @@ export function EmailInSettingsPage() {
         {drafts.data && (
           items.length === 0
             ? <p className="text-sm text-mute" data-testid="emailin-empty">{t('emailin.empty')}</p>
-            : <div className="overflow-x-auto">
-                <table className="w-full text-sm" data-testid="emailin-table">
-                  <thead><tr className="border-b border-line text-xs text-mute">
-                    <th className="px-2 py-1 text-start font-semibold">{t('emailin.col_when')}</th>
-                    <th className="px-2 py-1 text-start font-semibold">{t('emailin.col_from')}</th>
-                    <th className="px-2 py-1 text-start font-semibold">{t('emailin.col_subject')}</th>
-                    <th className="px-2 py-1 text-start font-semibold">{t('emailin.col_auth')}</th>
-                    <th className="px-2 py-1 text-start font-semibold">{t('emailin.col_status')}</th>
-                  </tr></thead>
-                  <tbody>
-                    {items.map((d) => (
-                      <tr key={d.id} className="border-b border-line" data-testid={`emailin-row-${d.id}`}>
-                        <td className="px-2 py-1" dir="ltr">{fmtDateTime(d.received_at, ar ? 'ar' : 'en')}</td>
-                        <td className="px-2 py-1" dir="ltr">{d.from}</td>
-                        <td className="px-2 py-1">
-                          {d.status === 'pending'
-                            ? <button className="hover:underline" data-testid={`emailin-open-${d.id}`} onClick={() => { setSelected(d); setReviewAction('discarded'); setRecordId(''); }}>{d.subject || t('emailin.no_subject')}</button>
-                            : <span>{d.subject || t('emailin.no_subject')}</span>}
-                        </td>
-                        <td className="px-2 py-1 text-mute" dir="ltr">SPF {d.spf ?? '-'} · DKIM {d.dkim ?? '-'}</td>
-                        <td className="px-2 py-1">{t(`emailin.status_${d.status}`)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+            : <StandardTable screen="email-in" testid="emailin-table" noun="items" cols={cols} rows={items}
+                rowId={(d) => d.id} rowTestId={(d) => `emailin-row-${d.id}`} export={false} />
         )}
         <p className="text-xs text-mute" data-testid="emailin-review-note">{t('emailin.review_note')}</p>
       </div>

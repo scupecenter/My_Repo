@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
-import { useJobRegistry } from "@/api/jobRegistry";
+import { useJobRegistry, type JobRegistryRow } from "@/api/jobRegistry";
 import { useRunNow, useSchedules, useSetSchedules, type RunNowCode, type SchedulesInput } from "@/api/schedules";
 import { errText, FormDialog } from "@/components/FormDialog";
 import { UnsavedGuard } from "@/lib/unsavedGuard";
 import { QueryFallback } from "@/components/States";
+import { StandardTable, type StdCol } from "@/components/StandardTable";
 import { useToast } from "@/components/Toast";
 import { fieldErrors } from "@/lib/fields";
 import { FieldErr } from "./Calendar";
@@ -28,6 +29,11 @@ export function SchedulesSettings() {
   const [open, setOpen] = useState(false);
   const [runCode, setRunCode] = useState<RunNowCode | null>(null);
   const errs = fieldErrors(save.error);
+  const regCols: StdCol<JobRegistryRow>[] = [
+    { id: "job", label: t("schedules.col_job"), w: 260, cell: (r) => r.label_en, text: (r) => r.label_en },
+    { id: "cadence", label: t("schedules.col_cadence"), w: 160, cell: (r) => <span className="text-mute">{t(`schedules.cadence_${r.cadence}`)}</span>, text: (r) => t(`schedules.cadence_${r.cadence}`) },
+    { id: "state", label: t("schedules.col_state"), w: 120, cell: (r) => t(r.is_active ? "logs.job_registry_on" : "logs.job_registry_off"), text: (r) => t(r.is_active ? "logs.job_registry_on" : "logs.job_registry_off") },
+  ];
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="schedules-error">{errText(q.error, t)}</p>;
   if (!q.data) return <QueryFallback queries={[q]} testid="schedules-loading" />;
   const s = q.data;
@@ -69,17 +75,8 @@ export function SchedulesSettings() {
       </section>
       <section className="card space-y-2 p-4" data-testid="schedules-registry">
         <div><h3 className="font-semibold">{t("schedules.reg_title")}</h3><p className="text-sm text-mute">{t("schedules.reg_note")}</p></div>
-        <table className="w-full text-sm">
-          <tbody>
-            {(reg.data?.items ?? []).map((r) => (
-              <tr key={r.code} className="border-b border-line" data-testid={`schedules-reg-${r.code}`}>
-                <td className="py-1">{r.label_en}</td>
-                <td className="py-1 text-mute">{t(`schedules.cadence_${r.cadence}`)}</td>
-                <td className="py-1">{t(r.is_active ? "logs.job_registry_on" : "logs.job_registry_off")}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <StandardTable screen="schedules-registry" testid="schedules-reg-table" noun="items" cols={regCols} rows={reg.data?.items ?? []}
+          rowId={(r) => r.code} rowTestId={(r) => `schedules-reg-${r.code}`} export={false} />
       </section>
       <UnsavedGuard scope="settings" dirty={!!draft} needsReason label={t("ui.guard_settings")} onSave={(reason) => new Promise<boolean>((res) => save.mutate({ version: s.version, body: { ...v, reason } }, { onSuccess: () => { toast(t("settings.audited")); setDraft(null); res(true); }, onError: () => res(false) }))} />
       {open && (

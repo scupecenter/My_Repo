@@ -29,9 +29,11 @@ export type StdCol<T> = {
   action?: boolean;
   /** the cell holds several lines (chips, details): it is not cut to one line */
   multi?: boolean;
+  /** a number column: the cell text is end-aligned like the raw tables it replaces */
+  end?: boolean;
 };
 
-export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId, rowAttrs, views, filter, rowExpand, headTestId, noun = 'items', loading, error, onRetry, empty, onOpen, activeId, extra, primary, more, exportName, query, onQuery, searchTestId, hasMore, onMore, loadingMore, total, children }: {
+export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId, rowAttrs, views, filter, rowExpand, headTestId, noun = 'items', loading, error, onRetry, empty, onOpen, activeId, extra, primary, more, exportName, export: exportCsv = true, query, onQuery, searchTestId, hasMore, onMore, loadingMore, total, children }: {
   screen: string;
   testid: string;
   cols: StdCol<T>[];
@@ -58,7 +60,9 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
   rowExpand?: (r: T) => ReactNode;
   primary?: ReactNode;
   more?: ReactNode;
-  exportName: string;
+  exportName?: string;
+  /** Set false on a screen whose spec has no CSV export: the toolbar then shows no export button. Default true. */
+  export?: boolean;
   /** a search the server applies (the screen owns the text): no client-side filtering then */
   query?: string;
   onQuery?: (v: string) => void;
@@ -93,7 +97,7 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
       primary={primary}
       layout={<LayoutPanel testid={`${testid}-layout`} table={tbl} />}
       columns={<ColumnMenu density={false} api={tbl} label={label} />}
-      exporter={<ExportCsvButton testid={`${testid}-export`} name={exportName} head={exportCols.map((c) => c.label)} rows={() => shown.map((r) => exportCols.map((c) => c.text(r)))} />}
+      exporter={exportCsv ? <ExportCsvButton testid={`${testid}-export`} name={exportName ?? testid} head={exportCols.map((c) => c.label)} rows={() => shown.map((r) => exportCols.map((c) => c.text(r)))} /> : undefined}
       more={more} />
   );
   if (error) return <>{bar}<ErrorState onRetry={onRetry} /></>;
@@ -115,7 +119,7 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
                 className={`grid items-start border-b border-line text-sm ${rowPad(tbl.density)} ${onOpen ? 'cursor-pointer' : ''} ${on ? 'bg-accentSoft' : 'bg-card hover:bg-hover'}`}>
                 {tbl.cols.map((c) => {
                   const p = pin(c, false);
-                  return <div key={c.id} role="cell" data-col={c.id} className={`min-w-0 px-2 ${byId.get(c.id)?.multi ? 'py-1' : 'truncate'} ${p.className}`} style={p.style}>{byId.get(c.id)?.cell(r)}</div>;
+                  return <div key={c.id} role="cell" data-col={c.id} className={`min-w-0 px-2 ${byId.get(c.id)?.multi ? 'py-1' : 'truncate'} ${byId.get(c.id)?.end ? 'text-end' : ''} ${p.className}`} style={p.style}>{byId.get(c.id)?.cell(r)}</div>;
                 })}
               </div>
               {rowExpand?.(r)}
