@@ -8,7 +8,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Summary
 - Title: feat(web): scanTarget, exact code to record resolver
 - Base branch: `main`
-- Size: 6 files changed, 83 insertions(+), 2 deletions(-)
+- Size: 8 files changed (prepared on main 0b9d15be653d in wave11 prep; insertions/deletions in the prepared diff)
 - Class: Behavior-changing: touches apps/web
 - Migration: none
 - Contract (`contracts/openapi.yaml`): unchanged

@@ -101,6 +101,35 @@ describe('Settings, Marketplace approvals (FT-32 PART 2)', () => {
     await waitFor(() => expect(screen.getByTestId(`mpa-rel-enabled-${good.id}`)).toHaveTextContent('On'));
   }, 30_000);
 
+  it('records a Connect Mobile release with its download link from settings only, then enables it', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    page();
+    await u.click(await screen.findByTestId('mpa-release-new'));
+    await u.type(await screen.findByTestId('mpa-r-card'), 'mobile:connect-mobile-android');
+    await u.type(screen.getByTestId('mpa-r-version'), '1.0.0');
+    await u.type(screen.getByTestId('mpa-r-url'), 'https://downloads.example.invalid/connect-mobile-1.0.0.apk');
+    await u.type(screen.getByTestId('mpa-r-fp'), 'sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef');
+    await u.selectOptions(screen.getByTestId('mpa-r-scan'), 'scan_pass');
+    await u.type(screen.getByTestId('mpa-r-result'), 'gitleaks and semgrep clean');
+    await u.type(screen.getByTestId('mpa-r-log'), 'Android app (APK).');
+    await u.type(screen.getByTestId('mpa-r-log-ar'), 'تطبيق أندرويد (APK).');
+    await u.type(screen.getByTestId('mpa-release-dialog-reason'), 'First mobile release');
+    await u.click(screen.getByTestId('mpa-release-dialog-submit'));
+    const rels = await screen.findByTestId('mpa-releases');
+    await within(rels).findByText('mobile:connect-mobile-android · 1.0.0');
+    const all = await api.get<{ id: string; card_key: string; changelog_en: string; changelog_ar: string; row_version: number }[]>('/settings/marketplace/releases');
+    const rel = all.find((r) => r.card_key === 'mobile:connect-mobile-android')!;
+    expect(rel.changelog_en.startsWith('https://downloads.example.invalid/connect-mobile-1.0.0.apk')).toBe(true);
+    expect(rel.changelog_ar.startsWith('https://downloads.example.invalid/connect-mobile-1.0.0.apk')).toBe(true);
+    await u.click(within(rels).getByTestId(`mpa-rel-toggle-${rel.id}`));
+    await u.type(await screen.findByTestId('mpa-enable-dialog-reason'), 'Ready for users');
+    await u.click(screen.getByTestId('mpa-enable-dialog-submit'));
+    await waitFor(() => expect(screen.getByTestId(`mpa-rel-enabled-${rel.id}`)).toHaveTextContent('On'));
+    const apps = await api.get<{ items: { card_key: string; changelog_en: string }[] }>('/connect-mobile/app-releases');
+    expect(apps.items.map((x) => x.card_key)).toContain('mobile:connect-mobile-android');
+  }, 30_000);
+
   it('saves the approval settings with a reason and shows them', async () => {
     const u = userEvent.setup();
     await signIn('pm');
