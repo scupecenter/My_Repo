@@ -34,7 +34,7 @@ export interface TemplateIdentity {
   prefilled: boolean;
 }
 
-export type IdentityStatus = 'valid' | 'legacy_unsigned' | 'invalid' | 'missing';
+type IdentityStatus = 'valid' | 'legacy_unsigned' | 'invalid' | 'missing';
 
 export interface IdentityVerdict {
   status: IdentityStatus;
@@ -100,7 +100,7 @@ function verifyKeys(): KeyEntry[] {
 }
 
 /** Stable canonical form: sorted keys, sheets in issued order, no whitespace ambiguity. */
-export function canonicalIdentity(id: TemplateIdentity): string {
+function canonicalIdentity(id: TemplateIdentity): string {
   const ordered: Record<string, unknown> = {
     field_set_hash: id.field_set_hash,
     header_checksum: id.header_checksum,
@@ -133,7 +133,7 @@ export function signTemplateIdentity(id: TemplateIdentity): [string, string][] {
 }
 
 /** Rebuilds the claimed identity from the hidden sheet rows an upload carries. */
-export function identityFromKv(kv: Map<string, string>): TemplateIdentity | null {
+function identityFromKv(kv: Map<string, string>): TemplateIdentity | null {
   const templateId = kv.get('template_id') ?? '';
   const version = Number(kv.get('version') ?? '');
   if (!templateId || !Number.isInteger(version) || version < 1) return null;
@@ -182,8 +182,8 @@ export function verifyTemplateIdentity(
   if (actual.size !== claimed.sheets.length || claimed.sheets.some((s) => !actual.has(s))) {
     return { status: 'invalid', detail: 'The sheets of this file are not the issued template sheets. Download the template again and fill it without adding, removing or renaming its sheets.', key_id: parts[1] };
   }
-  const claimedParts = [...kv.entries()].filter(([k]) => k.startsWith('part:')).map(([k, v]) => `${k.slice(5)}=${v}`).sort();
-  const signedParts = [...(claimed.parts ?? [])].sort();
+  const claimedParts = [...kv.entries()].filter(([k]) => k.startsWith('part:')).map(([k, v]) => `${k.slice(5)}=${v}`).sort((a, b) => a.localeCompare(b));
+  const signedParts = [...(claimed.parts ?? [])].sort((a, b) => a.localeCompare(b));
   if (claimedParts.length !== signedParts.length || claimedParts.some((x, i) => x !== signedParts[i])) {
     return { status: 'invalid', detail: 'The part checksums of this file are not the issued ones. Download the template again from the system.', key_id: parts[1] };
   }
