@@ -1,3 +1,4 @@
+import { PageHeader } from '@/components/PageHeader';
 import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useContractorCompanies } from '@/api/registers';
@@ -24,7 +25,7 @@ export function CompanyRecords() {
   const name = companies.data?.find((c) => c.id === id)?.name ?? t('companyDocs.company');
   return (
     <main className="space-y-4 p-4" data-testid="page-company-records">
-      <h1 className="flex items-center gap-3 text-xl font-bold">{name}<CompanyComplianceChip party={id} /></h1>
+      <PageHeader title={name} context={<CompanyComplianceChip party={id} />} />
       <CompanyRecordsBody id={id} />
     </main>
   );

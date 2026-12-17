@@ -1,3 +1,4 @@
+import { PageHeader } from '@/components/PageHeader';
 import { Archive, ArchiveRestore, ArrowLeft, Bell, BellOff, ExternalLink, Forward, Globe, Hash, Link2, LogOut, MessagesSquare, Mic, ListPlus, Paperclip, Pencil, Pin, PinOff, Send, SmilePlus, Square, SquarePen, Trash2, UserPlus, UserMinus, Users, X } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { Fragment, useEffect, useRef, useState } from 'react';
@@ -1305,12 +1306,11 @@ export function Messages() {
   const pinnedCount = pinsOn ? items.filter((th) => th.pinned === true).length : 0;
   return (
     <div data-testid="page-messages">
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        <h1 className="me-auto text-2xl font-bold">{t('connect.chat')}</h1>
+      <PageHeader title={t('connect.chat')} actions={<>
         {!extGuest && chFeatures.data?.enabled === true && (
           <button className="btn" data-testid="messages-new-channel" onClick={() => setChanneling(true)}><Hash size={16} />{t('channels.new')}</button>)}
         {!extGuest && <button className="btn btn-accent" data-testid="messages-new" onClick={() => setComposing(true)}><SquarePen size={16} />{t('messages.new')}</button>}
-      </div>
+      </>} />
       <div className="card grid min-h-[calc(100dvh-9rem)] overflow-hidden md:grid-cols-[22rem_1fr]">
         <div className={`${threadId ? 'hidden md:block' : ''} border-e border-line`}>
           <div className="flex flex-wrap items-center gap-2 border-b border-line p-3">
