@@ -90,7 +90,7 @@ jobs:
           image="semgrep/semgrep:1.95.0@sha256:30e6afa99ebd8e7b4115d4904898108eb4bf77025819e9263f09cf14e6f6e549"
           mirror="mirror.gcr.io/semgrep/semgrep:1.95.0@sha256:30e6afa99ebd8e7b4115d4904898108eb4bf77025819e9263f09cf14e6f6e549"
           pulled=""
-          for attempt in 1 2 3; do
+          for attempt in 1 2 3 4 5 6; do
             for candidate in "$mirror" "$image"; do
               if docker pull "$candidate"; then
                 pulled="$candidate"
@@ -98,7 +98,7 @@ jobs:
               fi
               echo "docker pull $candidate failed (round $attempt)"
             done
-            if [ "$attempt" -lt 3 ]; then
+            if [ "$attempt" -lt 6 ]; then
               sleep $((attempt * 30))
             fi
           done

@@ -182,8 +182,8 @@ export function verifyTemplateIdentity(
   if (actual.size !== claimed.sheets.length || claimed.sheets.some((s) => !actual.has(s))) {
     return { status: 'invalid', detail: 'The sheets of this file are not the issued template sheets. Download the template again and fill it without adding, removing or renaming its sheets.', key_id: parts[1] };
   }
-  const claimedParts = [...kv.entries()].filter(([k]) => k.startsWith('part:')).map(([k, v]) => `${k.slice(5)}=${v}`).sort();
-  const signedParts = [...(claimed.parts ?? [])].sort();
+  const claimedParts = [...kv.entries()].filter(([k]) => k.startsWith('part:')).map(([k, v]) => `${k.slice(5)}=${v}`).sort((a, b) => a.localeCompare(b));
+  const signedParts = [...(claimed.parts ?? [])].sort((a, b) => a.localeCompare(b));
   if (claimedParts.length !== signedParts.length || claimedParts.some((x, i) => x !== signedParts[i])) {
     return { status: 'invalid', detail: 'The part checksums of this file are not the issued ones. Download the template again from the system.', key_id: parts[1] };
   }

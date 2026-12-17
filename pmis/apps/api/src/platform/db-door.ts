@@ -208,6 +208,16 @@ export class DbDoorService extends DoorService {
     return rows[0]!.r;
   }
 
+  /** Raw rows in the request transaction, no error mapping (door errors surface as-is). */
+  async rawRows<T>(sql: Prisma.Sql): Promise<T[]> {
+    return this.db.tx.$queryRaw<T[]>(sql);
+  }
+
+  /** The shared database service, for a counted shared store (e.g. Ai48Store) that owns its own transactions. */
+  underlyingDb(): DbService {
+    return this.db;
+  }
+
   /** The raw `AS result` shape in the request transaction, no error mapping (door errors surface as-is). */
   async rawDoorResult<T>(sql: Prisma.Sql): Promise<T> {
     const rows = await this.db.tx.$queryRaw<{ result: T }[]>(sql);

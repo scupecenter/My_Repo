@@ -1205,7 +1205,7 @@ const decodeXml = (s: string): string =>
       case 'quot': return '"';
       case 'apos': return "'";
       default: {
-        const code = (g as string).startsWith('#x') ? parseInt((g as string).slice(2), 16) : parseInt((g as string).slice(1), 10);
+        const code = (g as string).startsWith('#x') ? Number.parseInt((g as string).slice(2), 16) : Number.parseInt((g as string).slice(1), 10);
         return Number.isFinite(code) && code >= 0 && code <= 0x10ffff ? String.fromCodePoint(code) : m;
       }
     }
@@ -1232,7 +1232,7 @@ function checkXml(xml: string, part: string): void {
     throw new ExcelEngineError('invalid_xml', `${part} holds a bare ampersand, which is not valid XML`);
   }
   for (const m of noCdata.matchAll(/&#(x[0-9a-fA-F]+|\d+);/g)) {
-    const code = (m[1] as string).startsWith('x') ? parseInt((m[1] as string).slice(1), 16) : parseInt(m[1] as string, 10);
+    const code = (m[1] as string).startsWith('x') ? Number.parseInt((m[1] as string).slice(1), 16) : Number.parseInt(m[1] as string, 10);
     if (code < 0x20 && ![0x9, 0xa, 0xd].includes(code) || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff) || code === 0xfffe || code === 0xffff) {
       throw new ExcelEngineError('invalid_xml', `${part} holds a character reference a spreadsheet cell cannot hold`);
     }
@@ -1272,7 +1272,29 @@ const BUILTIN_DATE_FORMATS = new Set([14, 15, 16, 17, 18, 19, 20, 21, 22, 27, 30
 const BUILTIN_FORMAT_CODES = new Map([...BUILTIN_NUM_FMTS].map(([code, id]) => [id, code]));
 
 function isDateFormat(code: string): boolean {
-  const s = code.replace(/"[^"]*"/g, '').replace(/\[[^\]]*\]/g, '').replace(/\\./g, '').toLowerCase();
+  // Strip quoted literals, bracketed sections and backslash escapes in the
+  // same order the old regular expressions did, but with plain scans: the
+  // regexes were flagged for super-linear backtracking (Sonar S8786).
+  const stripDelimited = (text: string, open: string, close: string): string => {
+    let out = '';
+    for (let i = 0; i < text.length; i += 1) {
+      if (text[i] !== open) { out += text[i]; continue; }
+      const end = text.indexOf(close, i + 1);
+      if (end < 0) { out += text.slice(i); break; }
+      i = end;
+    }
+    return out;
+  };
+  const stripEscaped = (text: string): string => {
+    let out = '';
+    for (let i = 0; i < text.length; i += 1) {
+      const next = text[i + 1];
+      if (text[i] === '\\' && next !== undefined && !'\n\r\u2028\u2029'.includes(next)) { i += 1; continue; }
+      out += text[i];
+    }
+    return out;
+  };
+  const s = stripEscaped(stripDelimited(stripDelimited(code, '"', '"'), '[', ']')).toLowerCase();
   if (/^[#0.,% e+-]*$/.test(s)) return false;
   return /[dy]/.test(s) || /(^|[^a-z])m{1,4}([^a-z]|$)/.test(s) && /[-/:]/.test(s);
 }
@@ -1490,8 +1512,9 @@ function checkSheetElements(xml: string, sheetName: string, legacy: boolean): vo
     checkExtensionFormulas(region, sheetName);
     rest = rest.replace(region, '');
   }
-  for (const m of rest.matchAll(/<([A-Za-z_][\w.-]*):([A-Za-z_][\w.-]*)(?=[\s/>])/g)) {
-    throw new ExcelEngineError('unknown_element', `sheet "${sheetName}" holds a prefixed element the engine does not know: <${m[1]}:${m[2]}>`);
+  const prefixed = /<([A-Za-z_][\w.-]*):([A-Za-z_][\w.-]*)(?=[\s/>])/.exec(rest);
+  if (prefixed) {
+    throw new ExcelEngineError('unknown_element', `sheet "${sheetName}" holds a prefixed element the engine does not know: <${prefixed[1]}:${prefixed[2]}>`);
   }
   for (const m of rest.matchAll(/<([A-Za-z_][\w.-]*)(?=[\s/>])/g)) {
     const name = m[1] as string;
@@ -2289,7 +2312,16 @@ export class ExcelRowModel {
   onCommit: (() => void) | null = null;
   constructor(readonly number: number) {}
   getCell(col: number | string): ExcelCellModel {
-    const c = typeof col === 'string' ? colIndex(col.replace(/\d+$/, '')) : col;
+    let c: number;
+    if (typeof col === 'string') {
+      // Drop a trailing row number with a plain scan (the /\d+$/ regex was
+      // flagged for super-linear backtracking, Sonar S8786).
+      let end = col.length;
+      while (end > 0 && col.charCodeAt(end - 1) >= 48 && col.charCodeAt(end - 1) <= 57) end -= 1;
+      c = colIndex(col.slice(0, end));
+    } else {
+      c = col;
+    }
     if (!Number.isInteger(c) || c < 1 || c > MAX_COL) invalid(`column ${String(col)} is out of range`);
     let cell = this.cells.get(c);
     if (!cell) { cell = new ExcelCellModel(this.number, c); this.cells.set(c, cell); }
