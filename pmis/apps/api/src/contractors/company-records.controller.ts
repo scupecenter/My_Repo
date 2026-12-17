@@ -30,6 +30,21 @@ export class CompanyRecordsController {
     return r;
   }
 
+  // U-22 (4034): the read switch of the company document files (row of 0744 or document slots)
+  @Get('settings/company-documents-storage')
+  async storageRead(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.storageRead(auth);
+    res.setHeader('ETag', etagHeader(Number(r.version)));
+    return r;
+  }
+
+  @Put('settings/company-documents-storage')
+  async saveStorageRead(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.saveStorageRead(ifMatch, body);
+    res.setHeader('ETag', etagHeader(Number(r.version)));
+    return r;
+  }
+
   // the fixed path first, so it is not read as a company id
   @Get('companies/compliance')
   complianceAll(@Auth() auth: AuthContext) {
