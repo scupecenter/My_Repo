@@ -119,7 +119,13 @@ let templateName = '';
 
 async function cloneDatabase(adminUrl: string, dbName: string, appPassword: string, withLibrary = false): Promise<Built> {
   assertName(dbName);
-  templatePromise ??= buildTemplate(adminUrl, templateName, appPassword);
+  // A failed template build must not stay cached: buildDatabase retries a deadlock (for example an autovacuum
+  // ANALYZE on settings meeting a CREATE TRIGGER while the migrations replay), and a cached rejected promise
+  // would make every retry rethrow that same failure instantly instead of rebuilding the template from scratch.
+  templatePromise ??= buildTemplate(adminUrl, templateName, appPassword).catch((e: unknown) => {
+    templatePromise = undefined;
+    throw e;
+  });
   await templatePromise;
   const step = cloneQueue.then(async () => {
     const admin = new Client({ connectionString: adminUrl });

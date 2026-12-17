@@ -23,11 +23,11 @@ for (const app of ['api', 'web']) {
     if (!dep) continue;
     found.add(dep);
     const floor = dep === 'zod' ? '4.6.6' : '8.0.0';
-    assert(atLeast(pkg.version, floor), `${app}: ${name}@${pkg.version} is below reviewed security floor ${floor}`);
-    console.log(`${app}: ${name}@${pkg.version} >= ${floor}`);
+    assert(atLeast(pkg.version, floor), `${app}: ${name}@${pkg.version} is below reviewed security floor ${floor}` + '\n');
+    process.stdout.write(`${app}: ${name}@${pkg.version} >= ${floor}` + '\n');
     checked++;
   }
-  assert(found.has('zod'), `${app}: expected zod lock entry missing`);
+  assert(found.has('zod'), `${app}: expected zod lock entry missing` + '\n');
   if (app === 'api') assert(found.has('deepmerge-ts'), 'api: expected Prisma config dependency missing');
 }
-console.log(`PASS: ${checked} resolved dependency copies meet the reviewed floors`);
+process.stdout.write(`PASS: ${checked} resolved dependency copies meet the reviewed floors` + '\n');
