@@ -1,5 +1,5 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../src/generated/prisma/client';
 import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { mapDbError } from '../src/common/db-errors';
@@ -321,7 +321,7 @@ describe('Q307: log_audit_write takes the admin-override flag', () => {
       const c = await superDb();
       try {
         await c.query('BEGIN');
-        await c.query('SET LOCAL ROLE pmis_app');
+        await c.query('SET LOCAL ROLE sham_app');
         await c.query(`SELECT set_config('app.user_id', $1, true)`, [actorId]);
         const r = await c.query(`SELECT log_audit_write(${args}) AS id`);
         await c.query('COMMIT');
