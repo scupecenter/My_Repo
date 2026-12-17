@@ -3647,6 +3647,33 @@ paths:
         '200': {description: The deactivated group., content: {application/scim+json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /scim/v2/ServiceProviderConfig:
+    get:
+      tags: [integrations]
+      operationId: scimServiceProviderConfig
+      summary: SCIM 2.0 discovery - service provider config (bearer <redacted>, public, batch D)
+      security: []
+      responses:
+        '200': {description: The config., content: {application/scim+json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /scim/v2/ResourceTypes:
+    get:
+      tags: [integrations]
+      operationId: scimResourceTypes
+      summary: SCIM 2.0 discovery - resource types (bearer <redacted>, public, batch D)
+      security: []
+      responses:
+        '200': {description: User and Group., content: {application/scim+json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /scim/v2/Schemas:
+    get:
+      tags: [integrations]
+      operationId: scimSchemas
+      summary: SCIM 2.0 discovery - schemas (bearer <redacted>, public, batch D)
+      security: []
+      responses:
+        '200': {description: User and Group schemas., content: {application/scim+json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
   /integrations/esign/envelopes:
     get:
       tags: [integrations]

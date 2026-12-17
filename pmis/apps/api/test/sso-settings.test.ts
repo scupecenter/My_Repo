@@ -256,6 +256,15 @@ describe('SSO settings (9632)', () => {
     expect(tested.body.checks).toEqual({ enabled: true, has_secret: true, token_valid: true, endpoint_ok: true });
     expect(tested.body.checked_at).toBeTruthy();
     expect(JSON.stringify(tested.body)).not.toContain(SECRET);
+    const discovery = await request(app.getHttpServer()).get(`${API}/scim/v2/ServiceProviderConfig`)
+      .set('Authorization', `Bearer ${SECRET}`);
+    expect(discovery.status).toBe(200);
+    expect(discovery.body.patch.supported).toBe(true);
+    const types = await request(app.getHttpServer()).get(`${API}/scim/v2/ResourceTypes`)
+      .set('Authorization', `Bearer ${SECRET}`);
+    expect(types.body.totalResults).toBe(2);
+    const noAuth = await request(app.getHttpServer()).get(`${API}/scim/v2/ServiceProviderConfig`);
+    expect(noAuth.status).toBe(401);
     const audit = await db.query(
       "SELECT count(*)::int AS n FROM audit_log WHERE action = 'sso_test_connection'");
     expect(audit.rows[0].n).toBeGreaterThan(0);

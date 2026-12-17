@@ -319,6 +319,39 @@ export class ExternalIntegrationsService {
     return this.scimResource(await this.doorJob(Prisma.sql`SELECT scim_deactivate(${id}::text) AS r`, 'scim_inbound'));
   }
 
+  /** SCIM discovery (batch D): ServiceProviderConfig / ResourceTypes / Schemas, bearer-authenticated
+   *  like every SCIM door, so Entra provisioning can self-check before the first user push. */
+  async scimDiscovery(auth: string | undefined, ip: string | null, kind: 'config' | 'resource-types' | 'schemas'): Promise<Json> {
+    await this.requireScim(auth, ip);
+    if (kind === 'config') {
+      return {
+        schemas: ['urn:ietf:params:scim:schemas:core:2.0:ServiceProviderConfig'],
+        documentationUri: '/api/v1/scim/v2/ServiceProviderConfig',
+        patch: { supported: true }, bulk: { supported: false, maxOperations: 0, maxPayloadSize: 0 },
+        filter: { supported: true, maxResults: 200 }, changePassword: { supported: false },
+        sort: { supported: false }, etag: { supported: false },
+        authenticationSchemes: [{ type: 'oauthbearertoken', name: 'Bearer token', description: 'The SCIM secret saved in Settings > Integrations.' }],
+      };
+    }
+    const user = { schemas: ['urn:ietf:params:scim:schemas:core:2.0:ResourceType'], id: 'User', name: 'User', endpoint: '/Users', schema: 'urn:ietf:params:scim:schemas:core:2.0:User' };
+    const group = { schemas: ['urn:ietf:params:scim:schemas:core:2.0:ResourceType'], id: 'Group', name: 'Group', endpoint: '/Groups', schema: 'urn:ietf:params:scim:schemas:core:2.0:Group' };
+    if (kind === 'resource-types') {
+      return { schemas: ['urn:ietf:params:scim:api:messages:2.0:ListResponse'], totalResults: 2, startIndex: 1, itemsPerPage: 2, Resources: [user, group] };
+    }
+    return {
+      schemas: ['urn:ietf:params:scim:api:messages:2.0:ListResponse'], totalResults: 2, startIndex: 1, itemsPerPage: 2,
+      Resources: [
+        { id: user.schema, name: 'User', attributes: [
+          { name: 'userName', type: 'string', required: true }, { name: 'externalId', type: 'string' },
+          { name: 'displayName', type: 'string' }, { name: 'active', type: 'boolean' },
+          { name: 'emails', type: 'complex', multiValued: true }] },
+        { id: group.schema, name: 'Group', attributes: [
+          { name: 'displayName', type: 'string', required: true }, { name: 'externalId', type: 'string' },
+          { name: 'members', type: 'complex', multiValued: true }] },
+      ],
+    };
+  }
+
   async scimGroups(auth: string | undefined, ip: string | null): Promise<Json> {
     await this.requireScim(auth, ip);
     const r = await this.doorJob(Prisma.sql`SELECT scim_groups_json() AS r`, 'scim_inbound');

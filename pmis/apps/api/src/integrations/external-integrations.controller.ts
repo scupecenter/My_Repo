@@ -86,6 +86,24 @@ export class ScimController {
   }
 
   @Public()
+  @Get('ServiceProviderConfig')
+  serviceProviderConfig(@Req() req: Request, @Headers('authorization') auth: string | undefined) {
+    return this.svc.scimDiscovery(auth, req.ip ?? null, 'config');
+  }
+
+  @Public()
+  @Get('ResourceTypes')
+  resourceTypes(@Req() req: Request, @Headers('authorization') auth: string | undefined) {
+    return this.svc.scimDiscovery(auth, req.ip ?? null, 'resource-types');
+  }
+
+  @Public()
+  @Get('Schemas')
+  schemas(@Req() req: Request, @Headers('authorization') auth: string | undefined) {
+    return this.svc.scimDiscovery(auth, req.ip ?? null, 'schemas');
+  }
+
+  @Public()
   @Get('Groups')
   groups(@Req() req: Request, @Headers('authorization') auth: string | undefined) {
     return this.svc.scimGroups(auth, req.ip ?? null);

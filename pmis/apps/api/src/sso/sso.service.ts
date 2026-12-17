@@ -267,7 +267,17 @@ export class SsoService {
   /** GET /settings/sso: every signed-in user reads it; can_edit says who may change it. */
   async get(): Promise<SsoSettingsDto> {
     const rows = await this.db.tx.$queryRaw<{ r: Json }[]>(Prisma.sql`SELECT sso_settings_state() AS r`);
-    return { ...(rows[0]?.r ?? {}), redirect_uris: this.redirectUris() };
+    const state = rows[0]?.r ?? {};
+    // Expiry warning surface (batch D): the SAML certificate expiry date, never the certificate.
+    let samlCertExpiresAt: string | null = null;
+    if (state.saml_idp_cert_set === true) {
+      try {
+        const cfg = await this.settingsForActor();
+        const pem = this.secret(cfg.saml_idp_cert_enc, 'sso:saml');
+        if (pem) samlCertExpiresAt = new X509Certificate(pem).validTo;
+      } catch { samlCertExpiresAt = null; }
+    }
+    return { ...state, saml_idp_cert_expires_at: samlCertExpiresAt, redirect_uris: this.redirectUris() };
   }
 
   /** PUT /settings/sso: System Admin (or a settings-edit delegate for all regions), a reason, a step-up, If-Match. */
