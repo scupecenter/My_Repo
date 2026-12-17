@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
@@ -8,13 +8,13 @@ import { StepUpService } from '../auth/step-up.service';
 import { decodeCursor, encodeCursor, parseLimit } from '../common/cursor';
 import { parseSiteSearch, pastedSearchResult, siteScope, siteSearchCond } from '../common/site-search';
 import { FilterCatalogService } from '../views/filter-catalog.service';
-import { IdempotencyService } from '../common/idempotency.service';
+import { IdempotencyService } from '../db/idempotency.service';
 import { ProblemException, problems } from '../common/problem';
 import { TS_TEXT, boolParam, oneParam } from '../common/query';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { setVia, viaSchema } from '../common/via';
-import { TaskViewService, UserRefDto, taskSelect, timingFilters } from './task-view.service';
+import { setVia, viaSchema } from '../db/via';
+import { TaskViewService, UserRefDto, taskSelect, timingFilters } from '../documents/task-view.service';
 import { WorkflowService } from './workflow.service';
 
 const bulkSchema = z
@@ -36,6 +36,8 @@ export interface BulkResultDto {
   done: { id: string; skipped_levels?: number[] }[];
   skipped: BulkIssue[];
   failed: BulkIssue[];
+  counts: { done: number; skipped: number; failed: number; total: number };
+  partial: boolean;
 }
 
 interface InboxExtra {
@@ -175,8 +177,8 @@ export class ApprovalsService {
     const arr = Array.isArray(v) ? v : [v];
     const out: number[] = [];
     for (const x of arr) {
-      const n = typeof x === 'string' && /^[0-9]+$/.test(x) ? Number(x) : NaN;
-      if (!Number.isInteger(n) || n < 1 || n > 7) throw problems.validation([{ path: `/${key}`, code: 'invalid', message: `${key} is a region id from 1 to 7.` }]);
+      const n = typeof x === 'string' && /^[0-9]+$/.test(x) ? Number(x) : Number.NaN;
+      if (!Number.isInteger(n) || n < 1 || n > 99) throw problems.validation([{ path: `/${key}`, code: 'invalid', message: `${key} is a region id from 1 to 99.` }]);
       out.push(n);
     }
     return out;
@@ -187,12 +189,13 @@ export class ApprovalsService {
    * A task that cannot take the action now (wrong level, claimed by another holder) is skipped; everything else that fails is failed.
    */
   async bulk(auth: AuthContext, raw: unknown, idempotencyKey: string | undefined): Promise<BulkResultDto> {
-    const body = parse(bulkSchema, raw);
+    // Authorization before body validation: an unauthorized caller gets 403, never the request schema (422).
     await this.access.requireRegions('approvals', 'view');
+    const body = parse(bulkSchema, raw);
     await this.stepUp.require(auth);
     await setVia(this.db.tx, body.via ?? 'bulk');
     return this.idem.run(auth.user.id, 'bulkApprovals', idempotencyKey, body, async () => {
-      const result: BulkResultDto = { bulk_action_id: randomUUID(), done: [], skipped: [], failed: [] };
+      const result: BulkResultDto = { bulk_action_id: randomUUID(), done: [], skipped: [], failed: [], counts: { done: 0, skipped: 0, failed: 0, total: 0 }, partial: false };
       const seen = new Set<string>();
       for (const item of body.items) {
         if (seen.has(item.id)) {
@@ -214,6 +217,9 @@ export class ApprovalsService {
           else result.failed.push(issue);
         }
       }
+      result.counts = { done: result.done.length, skipped: result.skipped.length, failed: result.failed.length,
+        total: result.done.length + result.skipped.length + result.failed.length };
+      result.partial = result.failed.length > 0 || result.skipped.length > 0;
       return result;
     });
   }

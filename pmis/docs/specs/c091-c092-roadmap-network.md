@@ -1,5 +1,7 @@
 # C-091 roadmap and C-092 dependency network (read only)
 
+Status (checked against main 2026-12-04): built in part: `buildGantt` and `phase_scope` exist in code. Read-only analysis document.
+
 No migration, no new API, no new table. Web only. Read only first.
 
 - C-091 Roadmap: a section "Roadmap" under Settings > Workflow > Sequence. One lane per rollout phase (the project phase of the sites): completed, in progress, on hold, not started, sites on air, and the planned end of the rollout. Reuses `GET /dashboard/ops` `phase_scope` (same rights and region scope as the dashboard phase card); nothing is typed.
