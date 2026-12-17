@@ -4,6 +4,40 @@ import { Observable, finalize } from 'rxjs';
 type Json = Record<string, unknown>;
 interface Entry { at: number; value: Json }
 
+/** One Decimal figure as a number, or null when the value is not a Decimal. Prisma can hand a jsonb figure over as a
+ * Decimal instance (toNumber on the prototype) or already stripped to its plain {d, e, s} shape (d = base-1e7 digit
+ * chunks, e = the exponent of the most significant digit, s = the sign); both are the same figure and must reach the
+ * caller as a number, never as an object (PMO item 8). */
+export function decimalFigureOrNull(value: unknown): number | null {
+  if (value === null || typeof value !== 'object') return null;
+  const toNumber = (value as { toNumber?: unknown }).toNumber;
+  if (typeof toNumber === 'function') {
+    const n = (toNumber as () => unknown).call(value);
+    return typeof n === 'number' && Number.isFinite(n) ? n : null;
+  }
+  const shape = value as { d?: unknown; e?: unknown; s?: unknown };
+  const chunks = Array.isArray(shape.d) ? shape.d.map((chunk) => Number(chunk)) : [];
+  const exponent = Number(shape.e);
+  const sign = Number(shape.s);
+  if (chunks.length === 0 || !chunks.every((chunk) => Number.isInteger(chunk) && chunk >= 0)
+    || !Number.isInteger(exponent) || (sign !== 1 && sign !== -1 && sign !== 0)) return null;
+  const digits = chunks.map((chunk, i) => (i === 0 ? String(chunk) : String(chunk).padStart(7, '0'))).join('');
+  const n = Number(`${sign < 0 ? '-' : ''}${digits}e${exponent - (digits.length - 1)}`);
+  return Number.isFinite(n) ? n : null;
+}
+
+/** Deep copy of a cached JSON answer. A JSON round trip, never structuredClone: structuredClone strips the Decimal
+ * prototype off the rollup figures, so progress_pct reached the caller as a plain {d, e, s} object instead of a
+ * number (PMO item 8). The replacer turns every Decimal figure (instance or stripped shape) into its number, so the
+ * cached copy and every caller copy carry plain JSON figures only. */
+function cloneJson(value: Json): Json {
+  // The replacer reads the original value through `this[key]`: JSON.stringify applies a Decimal's toJSON (a string)
+  // before the replacer sees it, and the figure must land in the cache as a number, not a string.
+  return JSON.parse(JSON.stringify(value, function (this: Record<string, unknown>, key: string, v: unknown) {
+    return decimalFigureOrNull(key === '' ? v : this[key]) ?? v;
+  })) as Json;
+}
+
 /**
  * A short, in-process cache of the heavy part of GET /dashboard (the dash_overview call). It is not a shared store: each API process keeps its own.
  *
@@ -12,8 +46,10 @@ interface Entry { at: number; value: Json }
  * delegation change takes effect on the next request and an entry can never serve another scope. The rights check itself runs on every request,
  * before the cache is asked.
  *
- * Staleness (stated in the docs): task and register data changes show within the TTL (30 s by default); a change to settings, goals, weights,
- * calendars, SLA rules, delay periods, imports, portfolios or a data reset clears the cache at once (DashboardCacheInvalidator). DASHBOARD_CACHE_TTL_MS=0 turns it off.
+ * Staleness (stated in the docs): an execution write (a task or site write, PMO item 8) and a change to settings, goals, weights,
+ * calendars, SLA rules, delay periods, imports, portfolios or a data reset clear the cache at once (DashboardCacheInvalidator), so the
+ * dashboard and the portfolio rollup return the live execution figure on the next read; other register data shows within the TTL
+ * (30 s by default). DASHBOARD_CACHE_TTL_MS=0 turns it off.
  */
 @Injectable()
 export class DashboardCacheService {
@@ -28,7 +64,7 @@ export class DashboardCacheService {
     if (this.ttl === 0) return { value: await load(), computedAt: new Date() };
     const now = Date.now();
     const hit = this.entries.get(key);
-    if (hit && now - hit.at < this.ttl) return { value: structuredClone(hit.value), computedAt: new Date(hit.at) };
+    if (hit && now - hit.at < this.ttl) return { value: cloneJson(hit.value), computedAt: new Date(hit.at) };
     if (hit) this.entries.delete(key);
     let run = this.flying.get(key);
     if (!run) {
@@ -47,7 +83,7 @@ export class DashboardCacheService {
       this.flying.set(key, run);
     }
     const e = await run;
-    return { value: structuredClone(e.value), computedAt: new Date(e.at) };
+    return { value: cloneJson(e.value), computedAt: new Date(e.at) };
   }
 
   /** Drops every entry, and keeps the loads that are running from storing their result. */
@@ -62,8 +98,9 @@ export class DashboardCacheService {
   }
 }
 
-/** The requests whose success changes what the dashboard computes from configuration (not from task rows): they clear the cache once they have committed. */
-export const CLEARING = /^\/api\/v1\/(settings|dashboard|goals|weights|workflow|matrix|roles|delegations|regions|master-import|import-batches|data-hub|templates|custom-fields|list-catalogues|project-portfolios)(\/|\?|$)|^\/api\/v1\/tasks\/[^/]+\/delay-periods/;
+/** The requests whose success changes what the dashboard and the portfolio rollup compute — configuration writes and execution writes
+ * (task transitions and site writes, PMO item 8): they clear the cache once they have committed. */
+export const CLEARING = /^\/api\/v1\/(settings|dashboard|goals|weights|workflow|matrix|roles|delegations|regions|master-import|import-batches|data-hub|templates|custom-fields|list-catalogues|project-portfolios|tasks|sites)(\/|\?|$)/;
 
 /** Registered before TxInterceptor, so it runs after the request's transaction has committed. */
 @Injectable()
