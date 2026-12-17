@@ -9,10 +9,10 @@ for (const [name, pkg] of Object.entries(lock.packages)) {
   if (!name.endsWith('/minimatch')) continue;
   count++;
   const m = /^(\d+)\.(\d+)\.(\d+)$/.exec(pkg.version);
-  assert(m, `Unrecognized minimatch version at ${name}`);
+  assert(m, `Unrecognized minimatch version at ${name}` + '\n');
   const [, major, minor, patch] = m.map(Number);
   const affected = major >= 7 && (major < 11 || (major === 11 && minor === 0 && patch < 1));
-  assert(!affected, `${name}@${pkg.version} is affected by GHSA-g3hv-75wg-m249`);
+  assert(!affected, `${name}@${pkg.version} is affected by GHSA-g3hv-75wg-m249` + '\n');
 }
 assert(count > 0, 'No minimatch package found, re-evaluate this check');
-console.log(`PASS: ${count} web minimatch copies outside the affected range`);
+process.stdout.write(`PASS: ${count} web minimatch copies outside the affected range` + '\n');

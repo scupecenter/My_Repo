@@ -61,7 +61,7 @@ export function setRequestScope(next: Partial<RequestScope>) { requestScope = { 
 function requestScopeKey(): string {
   let language = requestScope.language ?? '';
   if (!language && typeof document !== 'undefined') language = document.documentElement.lang ?? '';
-  if (!language) { try { language = localStorage.getItem('sham.locale') ?? ''; } catch { language = ''; } }
+  if (!language) { try { language = localStorage.getItem('sham.locale') ?? localStorage.getItem('pmis.locale') ?? ''; } catch { language = ''; } }
   return [requestScope.identity ?? `session-${identityGeneration}`, requestScope.project ?? '', language].join('|');
 }
 /** Called on any 403 `password_change_required`; the app shows the change-password screen. */
@@ -201,7 +201,7 @@ function dedupeKey(method: string, path: string, opts: RequestOptions): string |
   return [requestScopeKey(), method, buildUrl(path, opts.query), JSON.stringify(headers), opts.version ?? '', opts.idempotencyKey ?? ''].join('\n');
 }
 
-export async function request<T>(method: string, path: string, opts: RequestOptions = {}, retried = false): Promise<T> {
+async function request<T>(method: string, path: string, opts: RequestOptions = {}, retried = false): Promise<T> {
   const key = retried ? null : dedupeKey(method, path, opts);
   if (!key) return requestOnce<T>(method, path, opts, retried);
   return sharedGet<T>(key, (signal, onHeaders) => requestOnce<T>(method, path, { ...opts, signal, onHeaders }, retried), opts.signal, opts.onHeaders);

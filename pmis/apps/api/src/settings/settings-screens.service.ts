@@ -7,7 +7,7 @@ import { parseIfMatch } from '../common/etag';
 import { FieldError, ProblemException, problems } from '../common/problem';
 import { AccessService } from '../access/access.service';
 import { DbService } from '../db/db.service';
-import { DUE_DATE_ESCALATION_DEFAULT, DUE_DATE_LABELS } from '../jobs/due-date-escalation';
+import { DUE_DATE_ESCALATION_DEFAULT, DUE_DATE_LABELS, inQuietHours, overdueAction, type DueDateEscalationPolicy } from '../jobs/due-date-escalation';
 
 /** A body of a settings save: an object; the reason is sent to the database apart from the closed rest. */
 function split(raw: unknown): { reason: string | null; rest: Record<string, unknown> } {
@@ -201,10 +201,21 @@ export class SettingsScreensService {
   }
 
   // ------------------------------------------------------------------ due date escalation (migration 9886)
-  /** GET /settings/due-date-escalation (view on admin.settings) */
+  /** GET /settings/due-date-escalation (view on admin.settings): the stored policy (9886)
+   * with the pure-helper preview the screen shows — labels, the seeded default, whether the
+   * current hour is inside quiet hours, and the notify/escalate action per overdue day. */
   async dueDateEscalation(): Promise<{ version: number } & Record<string, unknown>> {
-    const r = await this.one<{ version: number } & Record<string, unknown>>(Prisma.sql`SELECT due_date_escalation_json() AS j`);
-    return { ...r, labels: DUE_DATE_LABELS, defaults: DUE_DATE_ESCALATION_DEFAULT };
+    const stored = await this.one<{ version: number } & Record<string, unknown>>(Prisma.sql`SELECT due_date_escalation_json() AS j`);
+    const policy: DueDateEscalationPolicy = {
+      ...DUE_DATE_ESCALATION_DEFAULT,
+      ...(stored as Partial<DueDateEscalationPolicy>),
+      channels: { ...DUE_DATE_ESCALATION_DEFAULT.channels,
+        ...((stored.channels ?? {}) as Partial<DueDateEscalationPolicy['channels']>) },
+    };
+    const hour = new Date().getUTCHours();
+    return { ...stored, labels: DUE_DATE_LABELS, defaults: DUE_DATE_ESCALATION_DEFAULT, default_policy: DUE_DATE_ESCALATION_DEFAULT,
+      quiet_now: inQuietHours(hour, policy),
+      preview: policy.overdue_days.map((d) => ({ days_overdue: d, ...overdueAction(d, hour, policy) })) };
   }
 
   /** PUT /settings/due-date-escalation (If-Match) */

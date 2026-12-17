@@ -1,5 +1,7 @@
 # وثائق العميل | Customer Documents
 
+المنظومة منصة إدارة مشاريع المؤسسة، أي Enterprise Project Management (EPM)، تجمع حوكمة PMO وتنفيذ مشاريع PMIS لتسليم الاتصالات. The product is an Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery.
+
 > النظام مبني: التطبيق (واجهة وخادم وقاعدة بيانات) موجود في المستودع، وسجل ما بُني هو `CHANGELOG.md` و`HANDOVER.md`. بعض الصور في الوثائق الأقدم مأخوذة من النموذج الأولي ببيانات تجريبية مصطنعة.
 > The application (web, API and database) is built. `CHANGELOG.md` and `HANDOVER.md` are the record of what exists. Some screens in the older documents come from the prototype with synthetic data.
 
