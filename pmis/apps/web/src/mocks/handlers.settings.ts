@@ -2781,6 +2781,19 @@ export const settingsHandlers = [
     const j = { ...cur, enabled: cur.access !== 'off', can_edit: true, usage: { today: aiCalls().length, mine_today: aiCalls().length } };
     return HttpResponse.json(j, tag(j.version));
   }),
+  http.post(`${B}/settings/ai/key/clear`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ provider?: string; reason?: string }>(request);
+    if (!['local', 'external'].includes(String(b.provider))) return fields({ path: '/provider', code: 'invalid' });
+    if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    if (!stepUpValid()) return stepUp();
+    const cur = aiConfig();
+    if (!cur.has_key[String(b.provider) as 'local' | 'external']) return problem(409, 'invalid_transition', 'This provider has no key to clear.');
+    Object.assign(cur, { has_key: { ...cur.has_key, [String(b.provider)]: false }, updated_at: new Date().toISOString() });
+    save();
+    const j = { ...cur, enabled: cur.access !== 'off', can_edit: true, usage: { today: aiCalls().length, mine_today: aiCalls().length } };
+    return HttpResponse.json(j, tag(j.version));
+  }),
   http.get(`${B}/settings/ai/calls`, () => {
     const g = needAdmin(); if (g) return g;
     return HttpResponse.json({ items: [...aiCalls()].sort((a, b) => (a.created_at < b.created_at ? 1 : -1)).slice(0, 200) });

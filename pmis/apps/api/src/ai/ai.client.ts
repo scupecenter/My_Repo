@@ -1,4 +1,7 @@
+import { lookup as dnsLookupCb, type LookupAddress } from "node:dns";
 import { lookup } from "node:dns/promises";
+import http from "node:http";
+import https from "node:https";
 import { isIP } from "node:net";
 import { isBlockedAddress } from "../integrations/outbound.service";
 
@@ -13,6 +16,8 @@ import { isBlockedAddress } from "../integrations/outbound.service";
  */
 
 const MAX_RESPONSE_CHARS = 200_000;
+/** One line of a stream is a small JSON event; a line that grows past this has no newline coming and is refused (a misbehaving server cannot fill memory). */
+const MAX_STREAM_LINE_CHARS = 1_000_000;
 
 export type AiProviderKind = "local" | "external";
 export interface AiProviderCfg { endpoint_url: string; models: string[]; default_model: string; timeout_ms: number; embeddings_model?: string }
@@ -29,6 +34,50 @@ export interface AiConfig {
 /** The model a provider serves: its default, else the first of its list, else nothing configured. */
 export function providerModel(p: AiProviderCfg): string {
   return p.default_model || p.models[0] || "";
+}
+
+/** The address rule of one provider kind: an external provider may only reach public addresses, a local one only loopback or private ones. */
+function addressAllowed(kind: AiProviderKind, address: string): boolean {
+  return kind === "external" ? !isBlockedAddress(address) : isBlockedAddress(address);
+}
+
+/**
+ * The DNS lookup the connection itself uses (9974, extracted from the stacked carrier): the endpoint is checked before
+ * the call, but a name can answer differently a moment later (DNS rebinding / TOCTOU). The connection therefore resolves
+ * the name itself, applies the same address rule to every answer and connects only to an address it has just checked, so
+ * the check and the connection cannot disagree. TLS still verifies against the original host name.
+ */
+export function guardedLookup(kind: AiProviderKind) {
+  return (hostname: string, options: { all?: boolean; family?: number }, cb: (err: Error | null, address?: string | LookupAddress[], family?: number) => void): void => {
+    dnsLookupCb(hostname, { all: true, family: options?.family ?? 0 }, (err, all) => {
+      if (err) return cb(err);
+      if (all.length === 0 || all.some((a) => !addressAllowed(kind, a.address))) return cb(new Error("address not allowed"));
+      if (options?.all) return cb(null, all);
+      cb(null, all[0]!.address, all[0]!.family);
+    });
+  };
+}
+
+/**
+ * One POST to a checked provider endpoint over node:http(s) instead of fetch: it never follows a redirect (the endpoint
+ * was checked, a redirect target was not, and the key would travel with it — a 3xx is refused as an http error) and it
+ * lets the connection resolve through guardedLookup above, pinning the checked address.
+ */
+async function postChecked(kind: AiProviderKind, urlText: string, headers: Record<string, string>, body: string, signal: AbortSignal): Promise<http.IncomingMessage> {
+  const url = new URL(urlText);
+  const res = await new Promise<http.IncomingMessage>((resolve, reject) => {
+    const rq = (url.protocol === "https:" ? https : http).request(url, {
+      method: "POST", agent: false, signal, lookup: guardedLookup(kind) as http.RequestOptions["lookup"],
+      headers: { ...headers, "content-length": Buffer.byteLength(body) },
+    }, resolve);
+    rq.on("error", reject);
+    rq.end(body);
+  });
+  if (!res.statusCode || res.statusCode < 200 || res.statusCode > 299) {
+    res.destroy();
+    throw new Error(`http ${res.statusCode ?? 0}`);
+  }
+  return res;
 }
 
 /** The endpoint rule. Returns an error text, or null when the endpoint may be called for this provider kind. */
@@ -122,16 +171,13 @@ export interface AiImage { mime: string; data_base64: string }
 export interface AiCallOpts { onToken?: (token: string) => void; images?: AiImage[]; temperature?: number }
 
 /** Reads one server-sent-events body (provider-compatible streaming): `data: {...}` lines, `data: [DONE]` ends. */
-async function readStream(res: Response, onToken: ((token: string) => void) | undefined): Promise<string> {
-  if (!res.body) throw new Error("empty reply");
-  const reader = res.body.getReader();
+async function readStream(body: AsyncIterable<Uint8Array>, onToken: ((token: string) => void) | undefined): Promise<string> {
   const dec = new TextDecoder();
   let buf = "";
   let text = "";
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
+  for await (const value of body) {
     buf += dec.decode(value, { stream: true });
+    if (buf.length > MAX_STREAM_LINE_CHARS && buf.indexOf("\n") < 0) throw new Error("bad stream");
     let nl: number;
     while ((nl = buf.indexOf("\n")) >= 0) {
       const line = buf.slice(0, nl).trim();
@@ -169,20 +215,25 @@ export async function callEmbeddings(kind: AiProviderKind, p: AiProviderCfg, mod
   const body = JSON.stringify({ model, input });
   const ac = new AbortController();
   const t = setTimeout(() => ac.abort(), p.timeout_ms);
+  let res: http.IncomingMessage | undefined;
   try {
-    const res = await fetch(`${p.endpoint_url.replace(/\/$/, "")}/embeddings`, {
-      method: "POST",
-      headers: { "content-type": "application/json", ...(apiKey ? { authorization: `Bearer ${apiKey}` } : {}) },
-      body, signal: ac.signal,
-    });
-    if (!res.ok) throw new Error(`http ${res.status}`);
-    const text = await res.text();
+    res = await postChecked(kind, `${p.endpoint_url.replace(/\/$/, "")}/embeddings`,
+      { "content-type": "application/json", ...(apiKey ? { authorization: `Bearer ${apiKey}` } : {}) }, body, ac.signal);
+    let text = "";
+    for await (const chunk of res) {
+      text += chunk.toString("utf8");
+      if (text.length > MAX_STREAM_LINE_CHARS) throw new Error("bad stream");
+    }
     const parsed = JSON.parse(text) as { data?: { embedding?: number[] }[] };
     const vector = parsed.data?.[0]?.embedding;
     if (!Array.isArray(vector) || vector.length === 0 || !vector.every((x) => typeof x === "number")) throw new Error("empty reply");
     return { vector, requestBytes: Buffer.byteLength(body), responseBytes: Buffer.byteLength(text) };
+  } catch (e) {
+    if (ac.signal.aborted) throw new Error("timeout");
+    throw e;
   } finally {
     clearTimeout(t);
+    res?.destroy();
   }
 }
 
@@ -199,17 +250,17 @@ export async function callModel(kind: AiProviderKind, p: AiProviderCfg, model: s
   const body = shape.body;
   const ac = new AbortController();
   const t = setTimeout(() => ac.abort(), p.timeout_ms);
+  let res: http.IncomingMessage | undefined;
   try {
-    const res = await fetch(shape.url, {
-      method: "POST",
-      headers: shape.headers,
-      body, signal: ac.signal,
-    });
-    if (!res.ok) throw new Error(`http ${res.status}`);
+    res = await postChecked(kind, shape.url, shape.headers, body, ac.signal);
     const text = (await readStream(res, opts.onToken)).slice(0, MAX_RESPONSE_CHARS);
     if (!text) throw new Error("empty reply");
     return { text, requestBytes: Buffer.byteLength(body), responseBytes: Buffer.byteLength(text) };
+  } catch (e) {
+    if (ac.signal.aborted) throw new Error("timeout");
+    throw e;
   } finally {
     clearTimeout(t);
+    res?.destroy();
   }
 }

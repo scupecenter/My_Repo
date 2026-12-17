@@ -200,6 +200,7 @@ const semanticBody = z.object({
 }).strict();
 const putSemanticBody = semanticBody.extend({ reason: z.string().trim().min(3).max(1000) }).strict();
 const keyBody = z.object({ provider: z.enum(["local", "external"]), key: z.string().min(8).max(500), reason: z.string().trim().min(3).max(1000) }).strict();
+const clearKeyBody = z.object({ provider: z.enum(["local", "external"]), reason: z.string().trim().min(3).max(1000) }).strict();
 
 export interface AiState extends Record<string, unknown> {
   enabled: boolean; access: "off" | "read" | "read_write"; features: Record<string, boolean>; can_edit: boolean;
@@ -329,20 +330,41 @@ export class AiService {
     return this.one(Prisma.sql`SELECT admin_set_ai_key(${b.provider}::text, ${encryptSecret(key, "ai_provider", Buffer.from(b.key, "utf8"))}::text, ${b.reason}::text) AS r`);
   }
 
+  /** 9974: clears one provider key (admin + step-up + reason, audited, no value in the audit): the sealed row is
+   * deleted, so has_key reads false and the next call goes without a key and fails closed at the provider. */
+  async clearKey(auth: AuthContext, raw: unknown): Promise<AiState> {
+    const b = parse(clearKeyBody, raw);
+    await this.access.requireAdmin("ai", "edit");
+    await this.stepUp.require(auth);
+    return this.one(Prisma.sql`SELECT admin_clear_ai_key(${b.provider}::text, ${b.reason}::text) AS r`);
+  }
+
   /** Connection test for one saved provider (admin + step-up): a fixed ping with no workspace data, so it may run
-   * before the mode is switched on. The external lock still applies: nothing leaves the network while it is off. */
+   * before the mode is switched on. The external lock still applies: nothing leaves the network while it is off.
+   * 9974: every outcome (ok, refused, failed) is audited through admin_ai_test_audit with a short error code only —
+   * never the provider text and never the key — and no ai_calls row is written. A failed audit write fails the test
+   * closed rather than reporting an unaudited success. */
   async testConnection(auth: AuthContext, raw: unknown): Promise<{ ok: true; provider: AiProviderKind; style: string; model: string; ms: number }> {
     const b = parse(z.object({ provider: z.enum(["local", "external"]) }).strict(), raw);
     await this.access.requireAdmin("ai", "edit");
     await this.stepUp.require(auth);
-    const { cfg, keys } = await this.connection();
-    const p = cfg.providers[b.provider];
-    const model = providerModel(p);
-    if (!p?.endpoint_url || !model) throw problems.validation([{ path: `/providers/${b.provider}`, code: "invalid", message: "Save an endpoint and a default model first." }]);
-    if (b.provider === "external" && !cfg.external_allowed) throw problems.validation([{ path: "/external_allowed", code: "invalid", message: "The external provider is locked (external_allowed is off)." }]);
     const started = Date.now();
-    await callModel(b.provider, p, model, keys[b.provider], "Reply with the single word: OK");
-    return { ok: true, provider: b.provider, style: aiProviderStyle(p.endpoint_url), model, ms: Date.now() - started };
+    try {
+      const { cfg, keys } = await this.connection();
+      const p = cfg.providers[b.provider];
+      const model = providerModel(p);
+      if (!p?.endpoint_url || !model) throw problems.validation([{ path: `/providers/${b.provider}`, code: "invalid", message: "Save an endpoint and a default model first." }]);
+      if (b.provider === "external" && !cfg.external_allowed) throw problems.validation([{ path: "/external_allowed", code: "invalid", message: "The external provider is locked (external_allowed is off)." }]);
+      await callModel(b.provider, p, model, keys[b.provider], "Reply with the single word: OK");
+      const ms = Date.now() - started;
+      await this.one(Prisma.sql`SELECT admin_ai_test_audit(${b.provider}::text, ${true}::boolean, ${""}::text, ${ms}::integer) AS r`);
+      return { ok: true, provider: b.provider, style: aiProviderStyle(p.endpoint_url), model, ms };
+    } catch (e) {
+      const ms = Date.now() - started;
+      const code = e instanceof Error ? e.message.slice(0, 200) : "failed";
+      await this.one(Prisma.sql`SELECT admin_ai_test_audit(${b.provider}::text, ${false}::boolean, ${code}::text, ${ms}::integer) AS r`);
+      throw e;
+    }
   }
 
   async callsOfDay(day: string | undefined): Promise<{ items: unknown[] }> {

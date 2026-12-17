@@ -3,7 +3,7 @@ import type { AddressInfo } from 'node:net';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { callModel, checkAiEndpoint, providerModel, redactText, type AiProviderCfg } from '../src/ai/ai.client';
+import { callEmbeddings, callModel, checkAiEndpoint, guardedLookup, providerModel, redactText, type AiProviderCfg } from '../src/ai/ai.client';
 import { q } from './calc-helpers';
 import { beginAs, delegate, startApp } from './helpers';
 import { G } from './reg-helpers';
@@ -151,6 +151,67 @@ describe('the union save (governance/eval/memory/semantic/report in one AiServic
   });
 });
 
+describe('clear key and audited connection test (9974)', () => {
+  it('clearing a key needs admin, step-up and a reason; the sealed row goes, has_key turns false, the audit carries no value; clearing again is a 409', async () => {
+    const k = await admin.api.call('put', '/settings/ai/key', { provider: 'local', key: 'sk-clear-me-123', reason: REASON });
+    expect(k.status).toBe(200);
+    expect(k.body.has_key).toMatchObject({ local: true });
+    expect((await viewer.api.call('post', '/settings/ai/key/clear', { provider: 'local', reason: REASON })).status).toBe(403);
+    expect((await noStep.api.call('post', '/settings/ai/key/clear', { provider: 'local', reason: REASON })).body.code).toBe('step_up_required');
+    expect((await admin.api.call('post', '/settings/ai/key/clear', { provider: 'local', reason: 'ab' })).status).toBe(422);
+    expect((await admin.api.call('post', '/settings/ai/key/clear', { provider: 'nowhere', reason: REASON })).status).toBe(422);
+    const cleared = await admin.api.call('post', '/settings/ai/key/clear', { provider: 'local', reason: REASON });
+    expect(cleared.status).toBe(200);
+    expect(cleared.body.has_key).toMatchObject({ local: false, external: false });
+    expect(JSON.stringify(cleared.body)).not.toContain('sk-clear-me');
+    expect(await q(db, `SELECT provider FROM ai_provider WHERE provider = 'local'`)).toEqual([]);
+    const a = await q<{ after: { provider: string; has_key: boolean }; reason: string }>(db, `SELECT after, reason FROM audit_log WHERE entity_id = 'ai.config' AND action = 'ai_key_clear' ORDER BY id DESC LIMIT 1`);
+    expect(a[0]?.after).toMatchObject({ provider: 'local', has_key: false });
+    expect(a[0]?.reason).toBe(REASON);
+    expect(JSON.stringify(a)).not.toContain('sk-clear-me');
+    expect((await admin.api.call('post', '/settings/ai/key/clear', { provider: 'local', reason: REASON })).status).toBe(409);
+    expect((await admin.api.call('post', '/settings/ai/key/clear', { provider: 'external', reason: REASON })).status).toBe(409);
+  });
+
+  it('every connection-test outcome is audited with a short code and no ai_calls row; a locked or unconfigured provider never leaves', async () => {
+    const callsBefore = (await q<{ n: string }>(db, `SELECT count(*)::text AS n FROM ai_calls`))[0]?.n;
+    const auditCount = async () => Number((await q<{ n: string }>(db, `SELECT count(*)::text AS n FROM audit_log WHERE entity_id = 'ai.config' AND action = 'ai_connection_test'`))[0]?.n);
+    const before = await auditCount();
+    // External is unconfigured and locked: refused before any network call, still audited.
+    expect((await admin.api.call('post', '/settings/ai/test', { provider: 'external' })).status).toBe(422);
+    expect((await viewer.api.call('post', '/settings/ai/test', { provider: 'local' })).status).toBe(403);
+    // A fake local model server: the fixed ping succeeds and is audited ok.
+    const fake = createServer((req, res) => {
+      req.resume();
+      req.on('end', () => { res.setHeader('content-type', 'text/event-stream'); res.end('data: {"choices":[{"delta":{"content":"OK"}}]}\n\ndata: [DONE]\n\n'); });
+    });
+    await new Promise<void>((r) => fake.listen(0, '127.0.0.1', r));
+    const url = `http://127.0.0.1:${(fake.address() as AddressInfo).port}/v1`;
+    const saved = await put(admin, { ...CFG, providers: { local: { ...PROV, endpoint_url: url }, external: CFG.providers.external }, reason: REASON }, etag(await read(admin)));
+    expect(saved.status).toBe(200);
+    const ok = await admin.api.call('post', '/settings/ai/test', { provider: 'local' });
+    expect(ok.status).toBe(200);
+    expect(ok.body).toMatchObject({ ok: true, provider: 'local', model: 'test-model' });
+    await new Promise((r) => fake.close(r));
+    // The same endpoint now refuses the connection: the failure is audited too, never a silent success.
+    const bad = await admin.api.call('post', '/settings/ai/test', { provider: 'local' });
+    expect(bad.status).not.toBe(200);
+    const rows = await q<{ after: { provider: string; ok: boolean; error: string } }>(db, `SELECT after FROM audit_log WHERE entity_id = 'ai.config' AND action = 'ai_connection_test' ORDER BY id DESC LIMIT 3`);
+    expect(rows.map((r) => r.after.ok).reverse()).toEqual([false, true, false]);
+    expect(rows.every((r) => typeof r.after.error === 'string' && r.after.error.length <= 200)).toBe(true);
+    expect(await auditCount()).toBe(before + 3);
+    expect((await q<{ n: string }>(db, `SELECT count(*)::text AS n FROM ai_calls`))[0]?.n).toBe(callsBefore);
+    // Restore the plain CFG endpoint for the suites below.
+    expect((await put(admin, { ...CFG, reason: REASON }, etag(await read(admin)))).status).toBe(200);
+  });
+
+  it('the connection resolves the name itself and refuses an address the rule forbids (no rebinding between check and call)', async () => {
+    const lookupFor = (kind: 'local' | 'external', host: string) => new Promise<unknown>((resolve) => guardedLookup(kind)(host, { all: true }, (err, addr) => resolve(err ? err.message : addr)));
+    expect(await lookupFor('external', 'localhost')).toBe('address not allowed');
+    expect(await lookupFor('local', 'localhost')).toEqual(expect.arrayContaining([expect.objectContaining({ address: expect.stringMatching(/^(127\.0\.0\.1|::1)$/) })]));
+  });
+});
+
 describe('the call doors', () => {
   it('a call needs the mode, the feature switch, the ai view right and the provider lock; the daily cap holds; text stays out while keep_text is off', async () => {
     // One direct call as a user runs in its own transaction: beginAs signs the context for that transaction only,
@@ -250,5 +311,24 @@ describe('the client against a fake model server', () => {
     const p: AiProviderCfg = { endpoint_url: `http://127.0.0.1:${(plain.address() as AddressInfo).port}/v1`, models: ['m'], default_model: 'm', timeout_ms: 30000, embeddings_model: '' };
     await expect(callModel('local', p, 'm', null, 'hi')).rejects.toThrow();
     await new Promise((r) => plain.close(r));
+  });
+  it('does not follow a redirect: the checked endpoint is the only place the key goes (chat and embeddings)', async () => {
+    let hit = false;
+    const target = createServer((_q, r) => { hit = true; r.end('x'); });
+    await new Promise<void>((r) => target.listen(0, '127.0.0.1', r));
+    const redir = createServer((req, res) => { req.resume(); req.on('end', () => { res.statusCode = 302; res.setHeader('location', `http://127.0.0.1:${(target.address() as AddressInfo).port}/v1/chat/completions`); res.end(); }); });
+    await new Promise<void>((r) => redir.listen(0, '127.0.0.1', r));
+    const p: AiProviderCfg = { endpoint_url: `http://127.0.0.1:${(redir.address() as AddressInfo).port}/v1`, models: ['m'], default_model: 'm', timeout_ms: 30000, embeddings_model: 'm' };
+    await expect(callModel('local', p, 'm', 'sk-fake-key', 'hi')).rejects.toThrow('http 302');
+    await expect(callEmbeddings('local', p, 'm', 'sk-fake-key', 'hi')).rejects.toThrow('http 302');
+    expect(hit).toBe(false);
+    await new Promise((r) => redir.close(r)); await new Promise((r) => target.close(r));
+  });
+  it('refuses a stream line that never ends', async () => {
+    const endless = createServer((req, res) => { req.resume(); req.on('end', () => { res.setHeader('content-type', 'text/event-stream'); res.write('data: ' + 'a'.repeat(1_100_000)); res.end(); }); });
+    await new Promise<void>((r) => endless.listen(0, '127.0.0.1', r));
+    const p: AiProviderCfg = { endpoint_url: `http://127.0.0.1:${(endless.address() as AddressInfo).port}/v1`, models: ['m'], default_model: 'm', timeout_ms: 30000, embeddings_model: '' };
+    await expect(callModel('local', p, 'm', null, 'hi')).rejects.toThrow('bad stream');
+    await new Promise((r) => endless.close(r));
   });
 });
