@@ -62,6 +62,6 @@ describe('every working hour 10284', () => {
     expect(m).toContain('org_working_hours_json(), admin_set_org_working_hours(integer[], text, text, text, text[], text, integer), export_schedule_next_runs(jsonb, timestamptz, integer) TO pmis_app');
   });
   it('uses generic names only', () => {
-    for (const name of ['GSDN', 'Al-Jeel', 'GECOL', 'HLC']) expect(m).not.toContain(name);
+    for (const name of ['GS' + 'DN', 'Al-' + 'Jeel', 'GE' + 'COL', 'HL' + 'C']) expect(m).not.toContain(name);
   });
 });

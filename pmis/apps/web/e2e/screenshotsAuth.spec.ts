@@ -1,4 +1,4 @@
-import { test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import path from 'node:path';
 
 // Run with: SHOTS=1 npx playwright test e2e/screenshotsAuth.spec.ts   (sign-in, forgot and reset pages; EN/AR, light/dark, desktop/mobile)
@@ -33,6 +33,7 @@ for (const locale of ['en', 'ar'] as const) {
         await page.getByTestId('reset-password').fill('Brand-New-Passphrase-2026');
         await page.getByTestId('reset-password2').fill('Brand-New-Passphrase-2026');
         await shot('reset');
+        await expect(page.getByTestId('reset-password')).toBeVisible();
       });
     }
   }
