@@ -119,7 +119,7 @@ describe('Settings > Documents and Data entry > Templates', () => {
   it('Documents has Document types, Form templates and Archive (Mail kinds moved to Alerts); the old Library route opens Document types', async () => {
     await signIn('pm');
     renderApp(<App />, { route: '/admin/settings/documents/library' });
-    expect(await screen.findByTestId('settings-section-documents-types')).toHaveClass('btn-accent');
+    await waitFor(() => expect(screen.getByTestId('settings-section-documents-types')).toHaveClass('sui-tab-link active'));
     for (const k of ['forms', 'archive', 'numbering']) expect(await screen.findByTestId(`settings-section-documents-${k}`)).toBeInTheDocument();
     expect(screen.queryByTestId('settings-section-documents-mail')).toBeNull();
     expect(screen.getByTestId('settings-section-documents-types')).toHaveTextContent('Document types');
