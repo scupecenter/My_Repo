@@ -12,7 +12,7 @@ import { FilterCatalogService } from '../views/filter-catalog.service';
 import { BUCKETS, siteLocksGapsConds, siteStageIds } from '../sites/sites.service';
 import { evidenceDot, type EvidenceDot } from './evidence-dot';
 
-export { evidenceDot } from './evidence-dot';
+export { evidenceDot, type EvidenceDot };
 import { COLUMNS_SQL } from '../views/site-master-columns-sql';
 import { buildMenu, buildSiteMaster, SITE_MASTER_MOVABLE, type SiteMasterColumnRow, type SiteMasterMenu, type SiteMasterMenuItem, type SiteMasterSourceKind } from '../views/site-master-sections';
 
@@ -394,6 +394,7 @@ interface EditCell {
   /** The evidence of the task (read only): its mandatory document slots. See `evidenceDot`. Absent when the task needs no document. */
   docs?: EvidenceDot;
 }
+
 
 export type CellInputType = 'date' | 'number' | 'list' | 'text' | 'boolean';
 export interface CellOption { value: string; label_en: string; label_ar: string | null; /** 0.15.50: the code of the parent value (dependent lists only) */ parent?: string | null }

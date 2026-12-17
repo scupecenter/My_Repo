@@ -74,11 +74,19 @@ the fate of #1938/#1945 is decided there, not here.
   increase/decrease/hold/terminate), one run per decision.
 - Termination pipeline, one flow: `pmo_terminations` /
   `pmo_termination_steps` (project_status / funding_release /
-  allocations_release / demand_close). `pmo_terminate_project` sets the
-  project `terminated`, marks the project_status step done, and marks the
-  funding, allocations and demand steps **blocked** with their carrier PRs
-  (#3872, #3868, #3863); the termination row status is `blocked`.
-  `pmo_termination_rerun` is idempotent.
+  allocations_release / demand_close). The carrier PRs (#3872, #3868, #3863)
+  merged, so migration 9972 completes the pipeline: `pmo_terminate_project`
+  sets the project `terminated` and executes the releases in the same
+  transaction, scoped to the project's sites plus the demand linked to the
+  project — active funding sources close (committed minus disbursed is the
+  released amount, recorded per currency), requested and committed
+  allocations become released, and submitted, scored and accepted demands
+  close with the accepted funding cleared so the ceiling and scenario sums
+  drop by exactly the released amount. Every step is `done` with its
+  released counts in the step detail and the termination row is `complete`;
+  `pmo_termination_rerun` is idempotent and completes a termination recorded
+  blocked before 9972 with the same releases. Direct proof:
+  `pmo-funding-gate-termination.test.ts` (items 6 and 27).
 - Kill/Hold is **not** enforced here: `pmo_stage_gate_decide` only records a
   decision + audit (finding D-05 refuted). Enforcement is ج-4 H-07 work.
 
