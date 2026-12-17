@@ -2,6 +2,7 @@ import { Megaphone, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
+import { LoadMore } from '@/components/LoadMore';
 import { useGroups, useRoles } from '@/api/admin';
 import { useMe } from '@/api/hooks';
 import { useAnnouncements, useDepartments, useSendAnnouncement } from '@/api/msg';
@@ -108,6 +109,7 @@ export function Announcements() {
           </tbody>
         </table>
       </div>
+      <LoadMore list={q} />
       {creating && <NewAnnouncementDialog onClose={() => setCreating(false)} />}
     </div>
   );

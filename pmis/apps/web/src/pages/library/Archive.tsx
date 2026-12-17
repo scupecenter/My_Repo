@@ -1,5 +1,6 @@
 import { makeSetParams } from "@/lib/searchParams";
 import * as Dialog from '@radix-ui/react-dialog';
+import { LoadMore } from '@/components/LoadMore';
 import { useDownloadGate } from '@/lib/downloadGate';
 import { ArrowLeft, Download, Eye, FileArchive, FilePlus2, FolderOpen, History, X } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
@@ -119,6 +120,7 @@ function VersionHistory({ row, onClose }: { row: LibraryArchiveRow; onClose: () 
               ))}
             </ul>
           )}
+          <LoadMore list={q} testid="lib-history-load-more" />
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
