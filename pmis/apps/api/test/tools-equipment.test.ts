@@ -38,7 +38,8 @@ describe('tools and equipment register', () => {
     const radar = await db.query(`SELECT value->'registers'->'tools_equipment'->>'field' AS f FROM settings WHERE key = 'expiry.radar'`);
     expect(radar.rows[0]?.f).toBe('next_due_date');
     const holders = await db.query(`SELECT count(*)::int AS n FROM matrix_cells WHERE register_key = 'tools_equipment' AND region_id IS NULL`);
-    expect(holders.rows[0].n).toBe(0);
+    // 4148: the default global L1 and L3 cells exist (no assignee is named by the migration); the owner names holders in Settings
+    expect(holders.rows[0].n).toBe(2);
   });
 
   it('carries the generator fields and list values (FT2-11)', async () => {

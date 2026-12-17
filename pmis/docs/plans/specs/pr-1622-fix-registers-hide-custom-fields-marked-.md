@@ -8,7 +8,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Summary
 - Title: fix(registers): hide custom fields marked hidden from register reads
 - Base branch: `main`
-- Size: 9 files changed, 140 insertions(+), 3 deletions(-)
+- Size: 11 files changed (prepared on main 0b9d15be653d in wave12 prep; insertions/deletions in the prepared diff)
 - Class: Behavior-changing: touches apps/api, contracts
 - Migration: none
 - Contract (`contracts/openapi.yaml`): changed

@@ -1,20 +1,21 @@
-import { Prisma } from '@prisma/client';
-import type { DbService } from '../db/db.service';
+import { Prisma } from '../generated/prisma/client';
 
 /**
  * The codes of the custom fields of an entity that the caller's field rules mark `hidden` (FieldPermission, migration 006; no rule means edit).
  * Same rule as the Custom fields list and the site readers: a System Admin sees every field. The register readers drop these keys from `custom`
  * so a hidden field is never sent; read and edit stay as they were.
  */
-export async function hiddenCustomCodes(db: DbService, entity: string | null | undefined): Promise<Set<string>> {
+export type HiddenRows = <T>(sql: Prisma.Sql) => Promise<T[]>;
+
+export async function hiddenCustomCodes(rows: HiddenRows, entity: string | null | undefined): Promise<Set<string>> {
   if (!entity) return new Set();
-  const admin = await db.tx.$queryRaw<{ ok: boolean | null }[]>(Prisma.sql`SELECT site_master_col_can_admin() AS ok`);
+  const admin = await rows<{ ok: boolean | null }>(Prisma.sql`SELECT site_master_col_can_admin() AS ok`);
   if (admin[0]?.ok === true) return new Set();
-  const rows = await db.tx.$queryRaw<{ code: string }[]>(Prisma.sql`
+  const found = await rows<{ code: string }>(Prisma.sql`
     SELECT fd.code FROM field_definitions fd
     WHERE fd.entity_type::text = ${entity} AND fd.task_code IS NULL
       AND coalesce(app_resolve_field_access(app_actor(), fd.id)::text, 'edit') = 'hidden'`);
-  return new Set(rows.map((r) => r.code));
+  return new Set(found.map((r) => r.code));
 }
 
 /** `custom` without the hidden keys (the same object when nothing is hidden). */

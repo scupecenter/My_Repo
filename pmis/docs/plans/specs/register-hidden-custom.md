@@ -6,7 +6,7 @@ Rule (no change to the permission model): `FieldPermission` per role or profile 
 
 Built:
 - `registers/hidden-custom.ts`: `hiddenCustomCodes(db, entity)` and `withoutHidden(custom, hidden)`.
-- `registers.service.ts`: the record DTO (single read, list, versions) drops the hidden keys, one lookup per register key per request. Entities come from the existing `FIELD_ENTITY` map (procurement, gecol, hlc, permits, quality, issues, risks, change control, readiness, as-built, meetings, RF design, acquisition, contractors).
+- `registers.service.ts`: the record DTO (single read, list, versions) drops the hidden keys, one lookup per register key per request. Entities come from the existing `FIELD_ENTITY` map (every register with custom fields).
 - `filter-catalog.service.ts`: a hidden custom field is not offered as a register filter or sort (so it cannot be probed by filtering).
 - `templates.service.ts`: a prefilled template leaves a hidden custom column empty.
 

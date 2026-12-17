@@ -3,7 +3,7 @@ import type { Client as PgClient } from 'pg';
 import { randomBytes } from 'node:crypto';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { startApp, superDb } from './helpers';
-import { GECOL, PROC, createRec, recPath, team } from './reg-helpers';
+import { PERMIT_CW, PROC, createRec, recPath, team } from './reg-helpers';
 import { plainAdmin } from './wf-helpers';
 
 /**
@@ -31,7 +31,7 @@ afterAll(async () => {
   await app.close();
 });
 
-const CASES: [string, string, Record<string, unknown>][] = [['procurement', 'procurement', PROC], ['gecol', 'gecol', GECOL]];
+const CASES: [string, string, Record<string, unknown>][] = [['procurement', 'procurement', PROC], ['permits_hse', 'permit', PERMIT_CW]];
 
 describe.each(CASES)('hidden custom fields on the %s register', (key, entity, data) => {
   it('drops a field marked hidden for the reader role, keeps read and edit fields, and shows everything to a System Admin', async () => {
