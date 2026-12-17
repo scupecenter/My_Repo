@@ -4,8 +4,8 @@ info:
   version: 0.15.12308
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
-    - 0.15.2801 (2026-12-03): the download lifetime of a finished export is the Ops limit `export.download_days` (migration 2801, mirror `db/sql/2801_export_download_days.sql`; days, default 7 as before, min 1, max 30), edited in Settings > Security > Limits. `doc_job_update` reads `ops_limit('export.download_days')` instead of a hard-coded 7 days. No path, schema, table, permission key or role change; the `OpsLimitKey` enum gains the key.
     - 0.15.12308 (2026-12-15, ISDP-08): the GIS network layer (migration 12308, mirror `db/sql/12308_gis_network_layer.sql`; spec `docs/spec/gis-network-layer.md`). Additive. Project, then network, then site over the merged site map and geofence; `UiMap` gains the optional `gis_*` keys (provider `osm` base, `google` only as the 9635 settings option) and the `tile_source`/`google_*`/`geocoding_provider` keys of 0.15.9635. New paths: `GET /gis/overview`, `POST /gis/networks`, `PUT /gis/networks/{id}`, `POST /gis/networks/{id}/sites`, `DELETE /gis/networks/{id}/sites/{siteId}`, `PUT /gis/layers`, `GET /gis/route`, `POST`/`GET /gis/field-collections`, `POST /gis/field-collections/{id}/review`, `GET /gis/report`, `POST /gis/ai-drafts`, `POST /gis/ai-drafts/{id}/decide`, plus the 9635 doors `GET /maps/google/status`, `GET /maps/google/geocode`, `GET /maps/google/tiles/{layer}/{z}/{x}/{y}`, `GET`/`PUT /settings/map-google-key` (write-only key, never returned). Doors are checked against the `sites` grid and the caller's regions; field collection is idempotent by `client_id`; AI drafts apply nothing by themselves.
+    - 0.15.2801 (2026-12-03): the download lifetime of a finished export is the Ops limit `export.download_days` (migration 2801, mirror `db/sql/2801_export_download_days.sql`; days, default 7 as before, min 1, max 30), edited in Settings > Security > Limits. `doc_job_update` reads `ops_limit('export.download_days')` instead of a hard-coded 7 days. No path, schema, table, permission key or role change; the `OpsLimitKey` enum gains the key.
     - 0.15.12234 (2026-12-15, migration 12234, ISDP-09): AI visual inspection as a human reviewer's assistant only. Feature `visual_inspection` (default off) drafts findings over quality photos with evidence, confidence, checklist diff and sources; a person approves or rejects the draft. No automatic acceptance, sending or deletion (`auto_accepted` always false). `PUT /settings/ai/visual` (scope/model/limits/confidence/retention/cost/external lock/emergency stop/auto-request/maker-checker/escalation; reason, If-Match, step-up, audit), `POST/GET /ai/visual-inspection`, `GET /ai/visual-inspection/stats`, `GET /ai/visual-inspection/{id}`, `POST /ai/visual-inspection/{id}/run`, `POST /ai/visual-inspection/{id}/decision`; region-membership scoped, quality photo/slot/site/task/KCP relations, central notifications, daily expiry/escalation/retention job, forced-RLS door table.
     - 0.15.9735 (2026-12-16, migration 9735): semantic index (embeddings ranking behind the reader gates; the index never answers, it only ranks, every hit re-read as the caller). Feature `semantic_index` default off; `PUT /settings/ai/semantic` per-source doors and chunking knobs, reason/If-Match/step-up/audit; ask gains `semantic: true`. Deploy prerequisite: pgvector on PostgreSQL 16.
     - 0.15.9731 (2026-12-16): the visible UI design list carries `sapphire` (migration 9731, mirror `db/sql/9731_ui_brand_sapphire.sql`). Non-additive. `UiBrand` is `current`, `sapphire`, `executive`, `field`, `obsidian`, `sahara`, `primer`; stored user and organization design values move with the list, and an upgraded client sending the earlier design value reads as `sapphire`. The design is a visual profile only, independent of the internal code identifier and of the display name; status colours never change.
@@ -18,6 +18,12 @@ info:
     - 0.15.9957 (2026-12-15, ISDP-07, migration 9957, mirror `db/sql/9957_attendance_field_link.sql`): field clock-in link inside the attendance owner (9416-9418), off by default (`attendance.config.field_link`). Explicit task choice, Approved/Active Permit to Work (4136) at the site covering the punch day, current active contractors team, EHS photo attachment, team count/members; options, atomic clock-in-field, link, config, aggregated distance report by site/day/task/PTW/team (JSON and CSV), field dashboard and AI/Ask draft doors. No new permission key; reports admin.settings or attendance.read region-scoped, distances and counts only.
     - 0.15.4136 (2026-12-15): EHS / Permit to Work completion (migration 4136, mirror `db/sql/4136_permits_hse_p1_fields.sql`). Additive. Three registers on the generic paths: `permit_to_work` (hazardous work: tower climb, electrical, work at height, lifting, confined space, hot work, excavation; requester/approver separation, validity cap and Done-checks enforced in the database, central notices on submit/approval/rejection/suspension/stop-work), `ehs_certificates` and `ppe_issues` (expiry/inspection on the expiry radar). `RegisterKey` and `ExportPartKey` gain the three keys. Settings: lists PTWWorkType, PTWHazardLevel, PTWStatus, CertificateType, PPEType, PPECondition and the `ehs.ptw` setting. Read-only wiring: `GET /dashboard/ehs-ptw` (the live EHS / Permit to Work card, card code `ehs_ptw`; `dashboard.view` regions intersected with each register's view regions, a register the caller cannot view answers null figures) and `GET /dashboard/ehs-ptw/ai-draft/{record_id}` (the AI/Ask draft summary of one permit, `permit_to_work.view`, 404 outside the caller's regions; it writes nothing and never approves). No new table; no grant widening (dashboard/AI-draft read functions for pmis_app only).
     - 0.15.12230 (2026-12-15): standard system footer (migration 12230, mirror `db/sql/12230_system_footer.sql`). Additive. The footer always reads © {current year} Sham; Sham is fixed and the year is derived, neither is a setting or accepted input. Beside it are Terms, Privacy, Security, Support, Documentation, System status, Cookie preferences, Do not share my personal information, and the system version, shown on sign-in, Settings, and reports/print. Each link opens a complete built-in bilingual page by default; Settings > Client Setup > System footer controls the responsible entity, contact details, jurisdiction, effective date, surfaces, link visibility, external https URLs, and bilingual titles/texts through setting `system.footer`, registered in the central settings registry. `GET /settings/client-setup/footer`, `PUT /settings/client-setup/footer` (`admin_set_system_footer`: System Admin or an all-regions delegate of `settings` edit, reason, step-up, If-Match, audited), and public rate-limited `GET /ui/public/system-footer` (visible links only, no internal status detail).
+    - 0.15.12111 (2026-12-14, migration 12111, mirror `db/sql/12111_pmi_reporting.sql`): PMI/PRINCE2 reporting in the Report Center — official templates (business case, charter/initiation, highlight, checkpoint, exception, end-stage, lessons, closure, sustainability report side) assembled from live ready-report runs under the caller's grants, off by default (`reports.pmi`). Exception requires tolerance+decision references, checkpoint/end-stage a stage reference, sustainability figures unit+source+factor reference from the merged site-ESG picture; dedupe key template+project+period+source versions. New `GET/PUT /reports/pmi/settings`, `POST /reports/pmi/assemble`. No new permission key, no parallel report engine.
+    - 0.15.11720 (2026-12-14): Customized Reports, citations and Ask presence (migration 11723, mirror `db/sql/11723_report_custom.sql`). Additive. `POST /reports/custom/preview` runs a definition (columns, filters, grouping, aggregations, calculated fields, format, sort, limit, period, scope) over a ready report under the caller's grants and returns table, chart and narrative from that one run, the executed query plan, a citation per number (value, source, filters, period, scope, as-of, record count, formula, definition version, drill) and QC; an uncited number is blocked. Definitions are draft/template/live/snapshot, versioned with diff and rollback, publishable, shareable read-only in the recipient's scope, schedulable (delivery stays with the existing schedule carriers) and exportable with a citations appendix. Six separate reports permissions (view, draft, edit_definition, publish, propose_data, approve_data); publishing a report never approves a data change. Data changes are proposals with diff, QC, maker-checker, optimistic conflict stop, audit and compensating rollback, executed only through the register domain command and off by default; no deletion through AI. `POST /reports/custom/ask-draft` runs one Ask round over one draft definition by reference and version (first round creates it, later rounds patch its columns/filters and re-preview the same draft as its next version; the question goes to the one shared Ask, nothing is published, no source data is written). `GET /reports/ask-presence` reports the clearly labelled, non-blocking Ask entry in Report Center, tables and reports, visible only with the read permission and a membership scope. Full settings `GET/PUT /reports/custom/settings`, including Ask position, size, shortcut, excluded surfaces and mobile position; Ask is a fixed header entry with a contextual panel on wide screens and a restricted bottom entry with a bottom panel on mobile/Connect/field, always by role permission and membership scope. Definition, version and snapshot-retention limits are enforced; publishing is owner-only, never shares by itself and respects `share_enabled`; data-change proposals are visible to `approve_data` holders and every decision is state-guarded. The board pack (`board_pack`, migration 11619) is its own assembled report over the catalogue, off by default in `GET/PUT /reports/board-pack/settings`, never the PMO metrics report again; PMO metrics and the board pack intersect the requested region with the membership scope, a cached snapshot is served only after current grants and regions are re-checked, `definition_version` is bound to the real built-in or admin catalogue definition version, and an enabled admin catalogue key runs, designs, compares, packs and joins like a built-in.
+    - 0.15.11710 (2026-12-13): Report Center advanced (migration 11710, mirror `db/sql/11710_report_advanced.sql`). Additive. Visual-builder calculated fields on a ready-report run (`calculated_fields`: an allow-listed operator tree over numeric columns the run already read, no free formula text, no drag-and-drop, no public link per ADR 0016; off by default in `reports.advanced`), one saved layout (`layout` in the run and in saved-design options) applied to screen, print, CSV export and the schedule payload with one layout descriptor hash (`layout`/`consistency` on the run), report comparison (`POST /reports/ready/{key}/compare`: added, removed and changed rows with totals and group deltas), custom packs (`GET/PUT /reports/packs`, `DELETE /reports/packs/{id}`, `POST /reports/packs/{id}/run`: ordered sections over ready reports, private or shared read only, no figures stored, a section the reader may not read is named missing; off by default), performance analytics (`GET /reports/performance`, settings editors: runs, duration, failures, cache hits, query-budget breaches, slow and unused reports from counts-and-durations telemetry), result cache/materialized snapshots keyed by definition version, parameters and caller scope with TTL and an invalidate door (`POST /reports/cache/invalidate`; off by default), per-run quality history (`GET /reports/quality`: empty, row-count anomaly, null spikes, stale source, definition errors, score and owner alert), cross-format consistency (`POST /reports/ready/{key}/consistency-check`: one rendering model for screen, print, PDF, XLSX, CSV and schedule with the same columns, totals, RTL direction and numerals; a mismatch blocks pack publishing when the setting is on), diff CSV export (`format: csv` on compare), and the full advanced settings (`GET/PUT /reports/advanced/settings`, System Admin, reason, If-Match, audit). Existing certification, lineage, quality, scheduling, subscriptions, layouts and templates keep their own carriers and are not rebuilt.
+    - 0.15.11010 (2026-12-12): admin report catalogue (migration 11010, mirror `db/sql/11010_report_catalogue_admin.sql`). Additive, off by default. `GET/PUT /reports/catalogue` and `DELETE /reports/catalogue/{key}` manage admin-added ready reports over the same report_key (register, group, bilingual titles, grouping, default view, sort order); an entry appears only once an admin enables it, and a key may not shadow a built-in report. The bilingual settings screen (Settings > Data > Report catalogue) also carries saved-design sharing.
+    - 0.15.10980 (2026-12-12): report/template from a saved view in one click (migration 10980). Additive, off by default. `POST /reports/designs/from-view` creates a design from a saved view and answers the run payload.
+    - 0.15.10810 (2026-12-12): Report Center (DD-G1): the ready report library, run API, page, join, saved designs and ranking (migration 10810, mirror `db/sql/10810_report_designs.sql`). Additive. `GET /reports/ready` (`getReadyReports`): the ready reports the caller may run, grouped (a report whose register the caller cannot view in any region is left out); `GET /reports/library` stays the folder-and-tag organisation of the library. `POST /reports/ready/{key}/run` (`runReport`): body `{region_id?, from?, to?, company_id?, group_by?, join?}`; the answer holds `as_of`, `freshness` (`live`), the columns, the rows (voided records left out, at most 5000, `truncated` says when more exist), the groups with counts and sums of number columns, the totals and a bar series. It reads through the register list service, so the view grant, regions and row rules are the register screen's own; nothing is written and no permission changes. `join` `{source, left, right, type}` joins a second ready report that reads a register (not the ranking, not the same report): each side is read under the caller's own access and rows are matched in memory (equal text, ignoring case and spaces); right columns are added as `r_<code>`. The page `/reports/center` (table, cards, grouped with totals, chart; CSV download with the as-of line first; A4 print) honours the export lock. Saved designs: `GET/PUT /reports/designs`, `DELETE /reports/designs/{id}` (hides): options of one report (display, period, grouping, join), private or shared read only, 30 per owner, no figures stored. The site portfolio (`site_portfolio`, group Projects) reads the sites layer itself (dashboard view right and regions; phase, type, batch, status per site). The PMO metrics report (`pmo_metrics`, group Projects) consumes the one PMO metrics engine (the metrics dictionary): every figure is its value function with formula, inputs and coverage, and the report is offered only once that engine has landed. The contractor and company ranking (`contractor_ranking`, group Projects) reads the K5 score engine: rank, company, score, band, each factor with its weight and the bounded manual adjustment, grouped by band. No new permission, role or grant.
     - 0.15.10930 (2026-12-12): five governance automations (migration 10930, mirror `db/sql/10930_governance_automations.sql`). Additive, all OFF by default. `GET /settings/automation-flows` gains `governance`; `PUT /settings/automation-flows/governance-settings` saves complete settings with reason/audit; `GET /settings/automation-flows/governance-preview` counts candidates and writes nothing. Daily automation job runs approval escalation/auto-approval, duplicate merge, data-quality repair, quarantine release and permission renewal under thresholds, journal, audit and central notifications.
     - 0.15.10860 (2026-12-12): Client Setup, client branding (white-label) and the trial period (migration 10860, mirror `db/sql/10860_client_setup.sql`). Additive, both off by default; nothing activates by itself. Settings > Client Setup is the one tab for everything client-related at installation (branding and trial sections here; migration/import and the commercial checklist join the same tab). Settings keys `client.branding` and `client.trial`. `GET /settings/client-setup`, `PUT /settings/client-setup/branding` (`admin_set_client_branding`) and `PUT /settings/client-setup/trial` (`admin_set_client_trial`): System Admin or an all-regions delegate of `settings` edit, reason, step-up and If-Match, audited. `GET /settings/client-setup/trial/status` is the light read behind the trial banner; while the trial audience is admins, both trial reads redact it server-side for a caller without the settings read. `GET /ui/public/client-branding` (public, no session, rate limited) serves the client fingerprint for the sign-in page only while branding is on and may show on login, otherwise the minimal `{enabled: false, version}`. The client name is stored separately in `client.branding` and never rewrites `ui.product_name`; colours, short name, footer text, support email and website are consumed per surface (sign-in, app, reports) and the fingerprint closes outbound email while `show_in_emails` is on. An expired trial enforces `read_only` (403 `trial_read_only` on writes) and `block_signin` (403 `trial_expired` for new and existing sessions), System Admin exempt; `ErrorCode` gains both codes.
     - 0.15.9905 (2026-12-11): cross-project risk response, aggregation and exposure trend (migration 9794, mirror `db/sql/9794_pmo_cross_project_risk.sql`). Portfolio roll-up of the Risks register, portfolio-level responses, weekly exposure snapshots and trend, `pmo.risk` settings; the PMO type is read and reported only.
@@ -2425,6 +2431,653 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/RecordLinkList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/advanced/settings:
+    get:
+      tags: [reports]
+      operationId: getReportAdvancedSettings
+      summary: Advanced report settings (0.15.11710)
+      description: 0.15.11710. Calculated fields, comparison, packs, layout consistency and performance analytics settings, with the version for If-Match.
+      responses:
+        '200': {description: The settings., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [reports]
+      operationId: saveReportAdvancedSettings
+      summary: Save advanced report settings (0.15.11710)
+      description: 0.15.11710. System Admin only, with a reason and If-Match; before/after audit.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: The settings., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/ask-presence:
+    get:
+      tags: [reports]
+      operationId: getReportAskPresence
+      summary: Ask presence in Report Center, tables and reports (0.15.11720)
+      description: Visible only with the reports read permission and a membership scope, and never on an excluded surface. Wide screens get a fixed header (or navigation) entry with a contextual panel; mobile, Connect and field get a restricted bottom or navigation entry with a bottom panel. The answer carries placement, panel, entry, contextual, size and shortcut from the Ask settings.
+      parameters:
+      - {name: surface, in: query, required: false, schema: {type: string, maxLength: 60}}
+      - {name: form_factor, in: query, required: false, schema: {type: string, enum: [wide, mobile, connect, field]}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {$ref: '#/components/schemas/ReportAskPresence'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /reports/board-pack/settings:
+    get:
+      tags: [reports]
+      operationId: getReportBoardPackSettings
+      summary: Board pack settings (0.15.11619)
+      description: Enabled, max sections and the required decisions/exceptions switches. Off by default; while off the board pack is neither offered nor runnable.
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [reports]
+      operationId: putReportBoardPackSettings
+      summary: Save board pack settings (0.15.11619)
+      description: Save board pack settings (0.15.11619). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+      parameters:
+      - {name: If-Match, in: header, required: false, schema: {type: string}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Settings., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /reports/cache/invalidate:
+    post:
+      tags: [reports]
+      operationId: invalidateReportCache
+      summary: Invalidate materialized report snapshots (0.15.11710)
+      description: 0.15.11710. Settings editors only, with a reason and audit. One report when report_key is given, otherwise all snapshots.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: The removed count., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/catalogue:
+    get:
+      tags: [reports]
+      operationId: getReportCatalogue
+      summary: Admin report catalogue entries (0.15.11010)
+      description: 0.15.11010. The admin-added catalogue entries over the same report_key. New entries are off by default (enabled false) and appear in the ready catalogue only once an admin enables them.
+      responses:
+        '200':
+          description: The catalogue entries.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: {$ref: '#/components/schemas/ReportCatalogueEntry'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [reports]
+      operationId: saveReportCatalogueEntry
+      summary: Add or change an admin report catalogue entry (0.15.11010)
+      description: 0.15.11010. Settings admin only. The key must not shadow a built-in report; enabled defaults to false. A reason is required and the change is audited.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportCatalogueEntryInput'}
+      responses:
+        '200':
+          description: The saved entry.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportCatalogueEntry'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/catalogue/{key}:
+    delete:
+      tags: [reports]
+      operationId: removeReportCatalogueEntry
+      summary: Remove an admin report catalogue entry (0.15.11010)
+      description: 0.15.11010. Settings admin only. The entry is hidden and disabled; a reason is required and the change is audited.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportReasonInput'}
+      responses:
+        '204': {description: Removed.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/custom:
+    get:
+      tags: [reports]
+      operationId: listCustomReports
+      summary: My and shared customized reports (0.15.11720)
+      description: My and shared customized reports (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [reports]
+      operationId: saveCustomReport
+      summary: Create a draft or edit a definition, as a new version (0.15.11720)
+      description: Create a draft or edit a definition, as a new version (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Definition., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /reports/custom/ask-draft:
+    post:
+      tags: [reports]
+      operationId: askDraftCustomReport
+      summary: One Ask round over one report draft definition by reference and version (0.15.11720)
+      description: The first round creates one draft definition; later rounds send draft_id with expected_version and a columns/filters/grouping patch, and that same draft is saved as its next version and re-previewed, so table, chart and narrative move together. The question goes to the one shared Ask with the draft as context; while Ask is off there is no fallback engine. Nothing is published and no source data is written. Read previews, draft creates, edit_definition edits; publish and data permissions are separate.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {description: The draft version moved since the last round.}
+  /reports/custom/drill:
+    post:
+      tags: [reports]
+      operationId: drillCustomReport
+      summary: Drill down to the records composing a cited total or group (0.15.11720)
+      description: Drill down to the records composing a cited total or group (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /reports/custom/export:
+    post:
+      tags: [reports]
+      operationId: exportCustomReport
+      summary: Export with a citations appendix (0.15.11720)
+      description: Export with a citations appendix (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /reports/custom/plan:
+    post:
+      tags: [reports]
+      operationId: planCustomReport
+      summary: Visible query plan before execution (0.15.11720)
+      description: Visible query plan before execution (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /reports/custom/preview:
+    post:
+      tags: [reports]
+      operationId: previewCustomReport
+      summary: Preview a customized report with plan, citations and QC (0.15.11720)
+      description: Preview a customized report with plan, citations and QC (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {$ref: '#/components/schemas/ReportCustomPreview'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /reports/custom/settings:
+    get:
+      tags: [reports]
+      operationId: getReportCustomSettings
+      summary: Customized Reports settings (0.15.11720)
+      description: Customized Reports settings (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [reports]
+      operationId: putReportCustomSettings
+      summary: Save Customized Reports settings (0.15.11720)
+      description: Save Customized Reports settings (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+      parameters:
+      - {name: If-Match, in: header, required: false, schema: {type: string}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Settings., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /reports/custom/{id}:
+    delete:
+      tags: [reports]
+      operationId: removeCustomReport
+      summary: Hide a customized report definition (0.15.11720)
+      description: Hide a customized report definition (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204': {description: Hidden.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /reports/custom/{id}/diff:
+    get:
+      tags: [reports]
+      operationId: diffCustomReportVersions
+      summary: Diff two definition versions (0.15.11720)
+      description: Diff two definition versions (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: from, in: query, required: false, schema: {type: integer}}
+      - {name: to, in: query, required: false, schema: {type: integer}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /reports/custom/{id}/publish:
+    post:
+      tags: [reports]
+      operationId: publishCustomReport
+      summary: Publish a report definition (not a data approval) (0.15.11720)
+      description: Publish a report definition (not a data approval) (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /reports/custom/{id}/rollback:
+    post:
+      tags: [reports]
+      operationId: rollbackCustomReport
+      summary: Roll back to a version as a new version (0.15.11720)
+      description: Roll back to a version as a new version (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /reports/custom/{id}/schedule:
+    put:
+      tags: [reports]
+      operationId: scheduleCustomReport
+      summary: Store a schedule definition for the existing schedule carriers (0.15.11720)
+      description: Store a schedule definition for the existing schedule carriers (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /reports/custom/{id}/snapshot:
+    post:
+      tags: [reports]
+      operationId: snapshotCustomReport
+      summary: Freeze a snapshot with citations (0.15.11720)
+      description: Freeze a snapshot with citations (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /reports/custom/{id}/versions:
+    get:
+      tags: [reports]
+      operationId: listCustomReportVersions
+      summary: Definition versions (0.15.11720)
+      description: Definition versions (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /reports/data-changes:
+    get:
+      tags: [reports]
+      operationId: listReportDataChanges
+      summary: Data-change proposals (0.15.11720)
+      description: Data-change proposals (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [reports]
+      operationId: proposeReportDataChange
+      summary: Propose a data change with diff and QC, no execution (0.15.11720)
+      description: Propose a data change with diff and QC, no execution (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Proposal., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /reports/data-changes/{id}/decide:
+    post:
+      tags: [reports]
+      operationId: decideReportDataChange
+      summary: Approve and execute, reject, or roll back a data change (0.15.11720)
+      description: Approve and execute, reject, or roll back a data change (0.15.11720). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /reports/designs:
+    get:
+      tags: [reports]
+      operationId: listReportDesigns
+      summary: The saved designs of a report (0.15.10810)
+      description: 0.15.10810. The caller's own designs and the shared ones of other people. Options only, no figures. Unknown report key is 404.
+      parameters:
+      - {name: report_key, in: query, required: false, schema: {type: string, maxLength: 60}}
+      responses:
+        '200':
+          description: The designs.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportDesigns'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      tags: [reports]
+      operationId: saveReportDesign
+      summary: Save a report design (0.15.10810)
+      description: 0.15.10810. Creates a design or changes one of the caller's own (id). At most 30 per owner; options are validated by the run schema. A design of another person answers 404.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportDesignInput'}
+      responses:
+        '200':
+          description: The design.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportDesign'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/designs/from-view:
+    post:
+      tags: [settings]
+      operationId: createReportDesignFromView
+      summary: Create a report design from a saved view in one click
+      description: |
+        0.15.10980 (migration 10980): additive, off by default in Settings; bilingual labels; central-notification intent only when the admin enables it.
+      x-db-path: report_design_from_view
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/designs/{id}:
+    delete:
+      tags: [reports]
+      operationId: removeReportDesign
+      summary: Hide a saved report design (0.15.10810)
+      description: 0.15.10810. Only the owner hides a design; the row stays (removed_at). A design of another person answers 404.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204': {description: Hidden.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /reports/packs:
+    get:
+      tags: [reports]
+      operationId: listReportPacks
+      summary: Custom report packs (0.15.11710)
+      description: 0.15.11710. The caller's own packs and the shared ones of other people. Section definitions only, no figures.
+      responses:
+        '200': {description: The packs., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [reports]
+      operationId: saveReportPack
+      summary: Save a custom report pack (0.15.11710)
+      description: 0.15.11710. Creates a pack or changes one of the caller's own. Off by default in the advanced settings.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: The pack., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/packs/{id}:
+    delete:
+      tags: [reports]
+      operationId: removeReportPack
+      summary: Hide a custom report pack (0.15.11710)
+      description: 0.15.11710. Only the owner hides a pack; the row stays.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204': {description: Hidden.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /reports/packs/{id}/run:
+    post:
+      tags: [reports]
+      operationId: runReportPack
+      summary: Run a custom report pack (0.15.11710)
+      description: 0.15.11710. Every section in order, each report read under the caller's own access with its saved layout; a required section that cannot be read is named missing.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: The pack run., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /reports/performance:
+    get:
+      tags: [reports]
+      operationId: getReportPerformance
+      summary: Report performance analytics (0.15.11710)
+      description: 0.15.11710. Settings editors only. Runs, duration, failures and slow/unused flags from counts-and-durations telemetry.
+      parameters:
+      - {name: days, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 3650}}
+      responses:
+        '200': {description: The analytics., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /reports/pmi/assemble:
+    post:
+      tags: [reports]
+      operationId: assembleReportPmi
+      summary: Assemble an official PMI/PRINCE2 report from live data (0.15.12111)
+      description: Exception reports require tolerance and decision references; checkpoint/end-stage require a stage reference; sustainability is assembled from the one business case named by business_case_ref (ESG metrics with unit/source/factor and the ethics register aggregates computed server-side; manual metrics/counts are refused while sustainability_requires_business_case is on, declaration/supplier thresholds judged from the register). Initiation reflection carries the upcoming gate, committee decision refs and quorum (judged server-side) and benefit planned/actual with unit+source (deviation computed and flagged by threshold); acceptance carries criteria total/met and sign-off ref, handover the receiving owner and asset refs, benefits-realisation sourced planned/actual lines. The dedupe key identifies template+project+period+source versions; a duplicate is refused as complete.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [template_key, project_ref, period]
+              properties:
+                template_key: {type: string, maxLength: 60}
+                project_ref: {type: string, maxLength: 120}
+                period: {type: string, maxLength: 60}
+                stage_ref: {type: string, maxLength: 120}
+                tolerance_ref: {type: string, maxLength: 120}
+                decision_ref: {type: string, maxLength: 120}
+                region_id: {type: integer, minimum: 1, maximum: 99}
+                narratives: {type: object, additionalProperties: {type: string, maxLength: 8000}}
+                business_case_ref: {type: string, format: uuid, description: 'PMI-08 single source: the business case whose ESG metrics and ethics register are read server-side under the caller read permission; manual metrics/ethics counts are refused while sustainability_requires_business_case is on.'}
+                metrics: {type: array, items: {type: object, additionalProperties: true}}
+                ethics: {type: object, additionalProperties: true, description: 'Refused for sustainability while sustainability_requires_business_case is on (manual_sustainability_aggregates_refused).'}
+                initiation: {type: object, additionalProperties: true}
+                acceptance: {type: object, additionalProperties: true}
+                handover: {type: object, additionalProperties: true}
+                benefits: {type: array, items: {type: object, additionalProperties: true}}
+                governance: {type: object, additionalProperties: true}
+                issued_keys: {type: array, items: {type: string, maxLength: 300}}
+      responses:
+        '200':
+          description: Assembly with sections, lineage, missing required and problems. Sustainability carries metrics with unit/source/factor/classification/period and deviation against baseline/target, plus sustainability_summary (declaration rate and supplier coverage in percent, overdue/escalation-due, code version, by-category, declarations due list and acceptance/closure/benefits links from the same case).
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                properties:
+                  template_key: {type: string}
+                  complete: {type: boolean}
+                  problems: {type: array, items: {type: string}}
+                  missing_required: {type: array, items: {type: string}}
+                  metrics: {type: array, items: {type: object, additionalProperties: true}}
+                  sustainability_summary:
+                    type: [object, 'null']
+                    additionalProperties: true
+                    properties:
+                      source_ref: {type: string}
+                      declaration_rate: {type: [number, 'null'], description: 'Percent, same unit as the owning carrier.'}
+                      supplier_coverage: {type: [number, 'null'], description: 'Percent, same unit as the owning carrier.'}
+                      declarations_overdue: {type: integer}
+                      conflicts_undeclared: {type: integer}
+                      conflicts_escalated: {type: integer}
+                      conflicts_escalation_due: {type: integer}
+                      supplier_failed: {type: integer}
+                      escalation_required: {type: boolean}
+                      code_version: {type: [string, 'null']}
+                      by_category: {type: object, additionalProperties: {type: integer}}
+                      links: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /reports/pmi/settings:
+    get:
+      tags: [reports]
+      operationId: getReportPmiSettings
+      summary: PMI/PRINCE2 reporting settings and official template catalogue (0.15.12111)
+      description: Off by default; no template is offered until enabled. Templates assemble from live ready-report runs, never a parallel source.
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [reports]
+      operationId: putReportPmiSettings
+      summary: Save PMI/PRINCE2 reporting settings (0.15.12111)
+      description: Save PMI/PRINCE2 reporting settings (0.15.12111). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+      parameters:
+      - {name: If-Match, in: header, required: false, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [enabled, templates_enabled, checkpoint_cadence, reason]
+              properties:
+                enabled: {type: boolean}
+                templates_enabled: {type: array, items: {type: string, maxLength: 60}}
+                checkpoint_cadence: {type: string, enum: [weekly, monthly, stage_gate]}
+                exception_requires_decision: {type: boolean}
+                sustainability_requires_factor_ref: {type: boolean}
+                sustainability_requires_business_case: {type: boolean, description: 'PMI-08: sustainability aggregates are read from the one business case; manual metrics/counts are refused. Default true.'}
+                declaration_min_rate_pct: {type: number, minimum: 0, maximum: 100}
+                supplier_min_coverage_pct: {type: number, minimum: 0, maximum: 100}
+                dedupe_window_hours: {type: integer, minimum: 1, maximum: 720}
+                notify_channels: {type: array, items: {type: string, maxLength: 40}}
+                ask_context_enabled: {type: boolean}
+                mobile_enabled: {type: boolean}
+                initiation_requires_quorum: {type: boolean}
+                benefit_deviation_threshold_pct: {type: number, minimum: 0, maximum: 1000}
+                acceptance_requires_signoff: {type: boolean}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200': {description: Settings., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /reports/quality:
+    get:
+      tags: [reports]
+      operationId: getReportQuality
+      summary: Per-run report quality history (0.15.11710)
+      description: 0.15.11710. Settings editors only. Average and worst quality score, alert runs and last alerts per report.
+      parameters:
+      - {name: days, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 3650}}
+      responses:
+        '200': {description: The quality history., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /reports/ready:
+    get:
+      tags: [reports]
+      operationId: getReadyReports
+      summary: The ready reports the caller may run (0.15.10810)
+      description: 0.15.10810. Groups and the reports whose register the caller can view in at least one region. `GET /reports/library` is the folder-and-tag organisation of the library, not this catalogue.
+      responses:
+        '200':
+          description: The ready reports.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReadyReportLibrary'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /reports/ready/{key}/compare:
+    post:
+      tags: [reports]
+      operationId: compareReport
+      summary: Compare two runs of a ready report (0.15.11710)
+      description: 0.15.11710. Runs the report twice under the caller's own grants and answers added, removed and changed rows with totals and group deltas.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, maxLength: 60}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: The comparison., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/ready/{key}/consistency-check:
+    post:
+      tags: [reports]
+      operationId: checkReportConsistency
+      summary: Cross-format consistency check (0.15.11710)
+      description: 0.15.11710. Runs the report once and proves screen, print, PDF, XLSX, CSV and schedule carry the same columns, totals, direction and numerals from one rendering model.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, maxLength: 60}}
+      requestBody: {required: false, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: The consistency result., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /reports/ready/{key}/run:
+    post:
+      tags: [reports]
+      operationId: runReport
+      summary: Run a ready report (0.15.10810)
+      description: 0.15.10810. Reads through the register list service, so the caller's grants, regions and row rules apply; an enabled admin catalogue key runs exactly like a built-in. Unknown or disabled key is 404. `join` joins a second ready report that reads a register; the ranking cannot be joined. `definition_version` must be the real current definition version. PMO metrics and the board pack intersect `region_id` with the membership scope, and a cached snapshot is served only after current grants and regions are re-checked. The board pack run accepts `narratives` for its narrative slots and answers `board_pack` sections with missing required sections named.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, maxLength: 60}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportRunInput'}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportRun'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
@@ -30892,6 +31545,206 @@ paths:
       tags: [AI]
       operationId: runDesign48Mobile
       summary: Run one Connect Mobile operation under the caller's effective settings (migration 12231)
+      description: |
+        Strict body (op, body); forged scope in the body is refused and every operation checks view or
+        edit on its item's module before it runs.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, required: [op], properties: {op: {type: string, minLength: 1, maxLength: 64}, body: {type: object, additionalProperties: true}}}
+      responses:
+        '200':
+          description: The operation result.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/report22/surface:
+    get:
+      tags: [AI]
+      operationId: getDesign48Report22Surface
+      summary: The persisted report22 surface, its items, grants and effective settings (migration 12048)
+      description: |
+        Stored hierarchical settings under `ai48.report22` (global, tenant, project, role, user; migration
+        12048) with the caller's server-derived scope and grants. Scope in the request is never trusted.
+        Read only.
+      parameters:
+      - {name: project, in: query, required: false, schema: {type: string, minLength: 2, maxLength: 32}}
+      responses:
+        '200':
+          description: The surface, its items, operations, out-of-scope rules and effective settings.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/report22/settings:
+    get:
+      tags: [AI]
+      operationId: getDesign48Report22Settings
+      summary: The caller's effective report22 settings (migration 12048)
+      description: Returns the resolved report22 settings layers and the effective settings for the caller.
+      parameters:
+      - {name: project, in: query, required: false, schema: {type: string, minLength: 2, maxLength: 32}}
+      responses:
+        '200':
+          description: The resolved layers and the effective settings.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    put:
+      tags: [AI]
+      operationId: saveDesign48Report22Settings
+      summary: Save one stored report22 settings layer (migration 12048)
+      description: |
+        Strict body (scope, scopeId, value, reason); the user layer id is server-derived from the caller
+        and scope in the body is never trusted. Every save is versioned, history-kept and audited.
+      x-db-path: ai48_settings_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, required: [scope, value, reason], properties: {scope: {type: string, enum: [global, tenant, project, role, user]}, scopeId: {type: string, maxLength: 128}, value: {type: object, additionalProperties: true}, reason: {type: string, minLength: 3, maxLength: 1000}}}
+      responses:
+        '200':
+          description: The saved layer with its new version.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/report22/settings/rollback:
+    post:
+      tags: [AI]
+      operationId: rollbackDesign48Report22Settings
+      summary: Roll one report22 settings layer back to a stored version (migration 12048)
+      description: Restores one stored report22 settings layer to an earlier version and records the reason in the audit trail.
+      x-db-path: ai48_settings_rollback
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, required: [scope, toVersion, reason], properties: {scope: {type: string, enum: [global, tenant, project, role, user]}, scopeId: {type: string, maxLength: 128}, toVersion: {type: integer, minimum: 1}, reason: {type: string, minLength: 3, maxLength: 1000}}}
+      responses:
+        '200':
+          description: The rolled-back layer with its new version.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/report22/settings/export:
+    get:
+      tags: [AI]
+      operationId: exportDesign48Report22Settings
+      summary: Export the effective report22 settings and their layers (migration 12048)
+      description: Read only.
+      parameters:
+      - {name: project, in: query, required: false, schema: {type: string, minLength: 2, maxLength: 32}}
+      responses:
+        '200':
+          description: The export payload with its export time.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/report22/records:
+    get:
+      tags: [AI]
+      operationId: listDesign48Report22Records
+      summary: The caller's persisted report22 records for one surface item (migration 12048)
+      description: Needs view on the item's module; scope is server-derived. Read only.
+      x-db-path: ai48_record_list
+      parameters:
+      - {name: item, in: query, required: true, schema: {type: string, minLength: 3, maxLength: 16}}
+      - {name: kind, in: query, required: false, schema: {type: string, maxLength: 64}}
+      - {name: status, in: query, required: false, schema: {type: string, maxLength: 32}}
+      responses:
+        '200':
+          description: The records in scope.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [AI]
+      operationId: createDesign48Report22Record
+      summary: Save one persisted report22 record (migration 12048)
+      description: |
+        Needs edit on the item's module. Strict body; scope is server-derived in the database door and
+        scope in the body is never trusted. Links, events and audit ride the same door.
+      x-db-path: ai48_record_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, required: [item, kind], properties: {item: {type: string, minLength: 3, maxLength: 16}, kind: {type: string, minLength: 1, maxLength: 64}, id: {type: string, format: uuid}, title: {type: string, maxLength: 300}, payload: {type: object, additionalProperties: true}, links: {type: array, maxItems: 50, items: {type: object, additionalProperties: false, required: [type, id], properties: {type: {type: string, minLength: 1, maxLength: 64}, id: {type: string, minLength: 1, maxLength: 128}}}}, project: {type: string, minLength: 2, maxLength: 32}, region: {type: integer, minimum: 1}, status: {type: string, maxLength: 32}, idempotencyKey: {type: string, maxLength: 128}, dueAt: {type: string, format: date-time}}}
+      responses:
+        '201':
+          description: The saved record.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/report22/records/{id}/transition:
+    post:
+      tags: [AI]
+      operationId: transitionDesign48Report22Record
+      summary: Move one persisted report22 record to a new status (migration 12048)
+      description: Strict body (to, reason, patch); the transition, its event and its audit row ride the database door.
+      x-db-path: ai48_record_transition
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, required: [to, reason], properties: {to: {type: string, minLength: 1, maxLength: 32}, reason: {type: string, minLength: 3, maxLength: 1000}, patch: {type: object, additionalProperties: true}}}
+      responses:
+        '200':
+          description: The transitioned record.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/design48/report22/tick:
+    post:
+      tags: [AI]
+      operationId: tickDesign48Report22
+      summary: Run the report22 trigger tick now (migration 12048)
+      description: Needs edit on `ai` or a System Admin; the same tick also runs in the background.
+      x-db-path: ai48_trigger_tick
+      responses:
+        '200':
+          description: The tick result.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /ai/design48/report22/run:
+    post:
+      tags: [AI]
+      operationId: runDesign48Report22
+      summary: Run one report22 operation under the caller's effective settings (migration 12048)
       description: |
         Strict body (op, body); forged scope in the body is refused and every operation checks view or
         edit on its item's module before it runs.
@@ -59820,6 +60673,224 @@ components:
         auto_renewal: {type: boolean}
         renewal_notice_days: {type: [integer, 'null'], minimum: 1, maximum: 365}
         renewal_terms: {type: [string, 'null'], maxLength: 2000}
+    ReadyReportLibrary:
+      type: object
+      required: [groups, items]
+      additionalProperties: false
+      properties:
+        groups:
+          type: array
+          items:
+            type: object
+            required: [key, label_en, label_ar]
+            additionalProperties: false
+            properties: {key: {type: string}, label_en: {type: string}, label_ar: {type: string}}
+        items:
+          type: array
+          items:
+            type: object
+            required: [key, group, title_en, title_ar, group_by, default_view]
+            additionalProperties: false
+            properties:
+              key: {type: string}
+              group: {type: string}
+              title_en: {type: string}
+              title_ar: {type: string}
+              group_by: {type: string, enum: [state, region, record_type, site_code]}
+              default_view: {type: string, enum: [table, grouped, chart, cards]}
+              definition_kind: {type: string, enum: [ready]}
+              source_kind: {type: string, enum: [register, company_score, sites, pmo_metrics, board_pack]}
+              definition_version: {type: integer, minimum: 1}
+    ReportAskPresence:
+      type: object
+      additionalProperties: true
+      properties:
+        visible: {type: boolean}
+        reason: {type: string}
+        placement: {type: string}
+        non_blocking: {type: boolean}
+        label_en: {type: string}
+        label_ar: {type: string}
+    ReportCatalogueEntry:
+      type: object
+      required: [key, register, group, title_en, title_ar, group_by, default_view, enabled, sort_order]
+      properties:
+        key: {type: string}
+        register: {type: string}
+        group: {type: string, enum: [projects, procurement, quality, risk, warehouse, finance, equipment]}
+        title_en: {type: string}
+        title_ar: {type: string}
+        group_by: {type: string, enum: [state, region, record_type, site_code]}
+        default_view: {type: string, enum: [table, grouped, chart, cards]}
+        enabled: {type: boolean}
+        sort_order: {type: integer}
+    ReportCatalogueEntryInput:
+      type: object
+      required: [key, register, group, title_en, reason]
+      properties:
+        key: {type: string, pattern: '^[a-z][a-z0-9_]{1,59}$'}
+        register: {type: string, maxLength: 60}
+        group: {type: string, enum: [projects, procurement, quality, risk, warehouse, finance, equipment]}
+        title_en: {type: string, maxLength: 120}
+        title_ar: {type: string, maxLength: 120}
+        group_by: {type: string, enum: [state, region, record_type, site_code], default: state}
+        default_view: {type: string, enum: [table, grouped, chart, cards], default: table}
+        enabled: {type: boolean, default: false}
+        sort_order: {type: integer, minimum: 0, maximum: 10000, default: 100}
+        reason: {type: string, minLength: 3, maxLength: 1000}
+    ReportCitation:
+      type: object
+      additionalProperties: true
+      properties:
+        id: {type: string}
+        value: {type: number}
+        metric: {type: string}
+        source: {type: string}
+        as_of: {type: string}
+        record_count: {type: integer}
+        query_id: {type: string}
+    ReportCustomPreview:
+      type: object
+      additionalProperties: true
+      properties:
+        narrative: {type: string}
+        citations: {type: array, items: {$ref: '#/components/schemas/ReportCitation'}}
+        plan: {type: object, additionalProperties: true}
+        qc: {type: object, additionalProperties: true}
+    ReportDesign:
+      type: object
+      required: [id, report_key, name, options, shared, mine, owner_name, updated_at]
+      additionalProperties: false
+      properties:
+        id: {type: string, format: uuid}
+        report_key: {type: string}
+        name: {type: string}
+        options: {$ref: '#/components/schemas/ReportDesignOptions'}
+        shared: {type: boolean}
+        mine: {type: boolean}
+        owner_name: {type: [string, 'null']}
+        updated_at: {type: string, format: date-time}
+    ReportDesignInput:
+      type: object
+      required: [report_key, name]
+      additionalProperties: false
+      properties:
+        id: {type: string, format: uuid, description: 'Absent creates a design.'}
+        report_key: {type: string}
+        name: {type: string, minLength: 1, maxLength: 80}
+        options: {$ref: '#/components/schemas/ReportDesignOptions'}
+        shared: {type: boolean}
+    ReportDesignOptions:
+      type: object
+      additionalProperties: false
+      properties:
+        view: {type: string, enum: [table, cards, grouped, chart]}
+        region_id: {type: integer, minimum: 1, maximum: 99}
+        from: {type: string, format: date}
+        to: {type: string, format: date}
+        group_by: {type: string, enum: [state, region, record_type, site_code]}
+        join: {$ref: '#/components/schemas/ReportJoin'}
+    ReportDesigns:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/ReportDesign'}}
+    ReportJoin:
+      type: object
+      required: [source, left, right]
+      additionalProperties: false
+      properties:
+        source: {type: string, description: 'Another ready report that reads a register; not the ranking, not this report.'}
+        left: {type: string, description: 'Column of this report to match on.'}
+        right: {type: string, description: 'Column of the second source to match on.'}
+        type: {type: string, enum: [inner, left], default: left}
+    ReportRun:
+      type: object
+      required: [key, title_en, title_ar, as_of, freshness, params, columns, rows, truncated, groups, totals, chart]
+      additionalProperties: false
+      properties:
+        key: {type: string}
+        title_en: {type: string}
+        title_ar: {type: string}
+        as_of: {type: string, format: date-time}
+        freshness: {type: string, enum: [live, cached]}
+        params:
+          type: object
+          required: [region_id, from, to, company_id, group_by]
+          additionalProperties: false
+          properties:
+            region_id: {type: [integer, 'null']}
+            from: {type: [string, 'null']}
+            to: {type: [string, 'null']}
+            company_id: {type: [string, 'null']}
+            group_by: {type: string}
+        columns:
+          type: array
+          items:
+            type: object
+            required: [code, label_en, label_ar, kind]
+            additionalProperties: false
+            properties:
+              code: {type: string}
+              label_en: {type: string}
+              label_ar: {type: string}
+              kind: {type: string, enum: [text, number, date]}
+        rows:
+          type: array
+          items: {type: object, additionalProperties: true}
+        truncated: {type: boolean}
+        groups:
+          type: array
+          items:
+            type: object
+            required: [key, label, count, sums]
+            additionalProperties: false
+            properties:
+              key: {type: string}
+              label: {type: string}
+              count: {type: integer}
+              sums: {type: object, additionalProperties: {type: number}}
+        totals:
+          type: object
+          required: [count, sums]
+          additionalProperties: false
+          properties:
+            count: {type: integer}
+            sums: {type: object, additionalProperties: {type: number}}
+        chart:
+          type: object
+          required: [type, series]
+          additionalProperties: false
+          properties:
+            type: {type: string, enum: [bar]}
+            series:
+              type: array
+              items:
+                type: object
+                required: [label, value]
+                additionalProperties: false
+                properties: {label: {type: string}, value: {type: number}}
+        definition_version: {type: [integer, 'null']}
+        layout: {type: object, additionalProperties: true}
+        consistency: {type: object, additionalProperties: {type: string}}
+        cache: {type: object, additionalProperties: true}
+        quality: {type: object, additionalProperties: true}
+        board_pack: {type: object, additionalProperties: true, description: 'Board pack sections, missing required sections and completeness.'}
+        warnings: {type: array, items: {type: string}}
+    ReportRunInput:
+      type: object
+      additionalProperties: false
+      properties:
+        region_id: {type: integer, minimum: 1, maximum: 99}
+        from: {type: string, format: date}
+        to: {type: string, format: date}
+        company_id: {type: string, format: uuid}
+        group_by: {type: string, enum: [state, region, record_type, site_code]}
+        join: {$ref: '#/components/schemas/ReportJoin'}
+        definition_version: {type: integer, minimum: 1, description: 'The real current definition version; any other pin is 422.'}
+        use_cache: {type: boolean}
+        narratives: {type: object, additionalProperties: {type: string, maxLength: 4000}, description: 'Board pack narrative slots by section key.'}
     SiteEsgAssessment:
       type: object
       required: [id, code, site_ref, period, title_en, status, version]
