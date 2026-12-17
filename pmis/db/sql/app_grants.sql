@@ -305,3 +305,5 @@ REVOKE ALL ON installation, installer_runs, installation_licenses, installation_
 REVOKE ALL ON vendor_support_contracts, diagnostics_packages, offline_packages FROM sham_app, pmis_app;  -- 9966/9967: vendor support, diagnostics and signed offline packages only through the sales_entitlements_* definer doors
 REVOKE ALL ON protection_events FROM sham_app, pmis_app;  -- 9968: the protection rejection/tamper log only through protection_record_event / protection_status_json
 REVOKE ALL ON rollout_plans, rollout_plan_lines, rollout_plan_events, rollout_setting_overrides FROM sham_app, pmis_app; -- 9799: ISDP-01 rollout plan only through the rollout_* definer doors (owner pmis_definer)
+REVOKE EXECUTE ON FUNCTION media_notify_tick(), media_notify_new_photo(), media_notify_export_ready() FROM PUBLIC, sham_app, pmis_app;  -- 9503: explicit, not left on the PostgreSQL default; the door rule in media_notify_tick is the gate, the two trigger functions are not callable as functions
+GRANT EXECUTE ON FUNCTION media_notify_tick() TO sham_app, pmis_app;  -- 9503: the notification_policy job calls the tick through the signed job context
