@@ -7,7 +7,7 @@ import type { FreeTable } from '../master-import/free-layout';
  * parser and no second rule set. When M5-4 lands its inbox-classify.ts, this module is the seam to consolidate with: the
  * score function, the tie-break and the skip reasons are the same contract.
  */
-export interface InboxRule {
+interface InboxRule {
   kind: 'site' | 'contractor' | 'user';
   words: string[];
 }
@@ -16,8 +16,8 @@ export interface InboxRules {
   min_score: number;
   rules: InboxRule[];
 }
-export type ClassifyReason = 'ok' | 'no_rule_matched' | 'below_min_score' | 'no_values';
-export interface ClassifiedTable {
+type ClassifyReason = 'ok' | 'no_rule_matched' | 'below_min_score' | 'no_values';
+interface ClassifiedTable {
   sheet: string;
   title: string | null;
   header_row: number;

@@ -19,7 +19,7 @@ import { AttachmentIntakeGate, AttachmentRejected } from '../documents/attachmen
 import { StorageService } from '../documents/storage.service';
 import { readFreeLayout } from '../master-import/free-layout';
 import { guardXlsx } from '../imports/xlsx-guard';
-import type { UploadedFile } from '../templates/upload.interceptor';
+import type { UploadedFile } from '../imports/upload.interceptor';
 import { classifyTable, normalizeWord, previewNames, type InboxRules } from '../email-intake/email-intake-classify';
 
 type Json = Record<string, unknown>;

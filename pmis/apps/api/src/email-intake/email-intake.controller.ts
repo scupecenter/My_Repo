@@ -5,8 +5,8 @@ import { Auth, Public } from '../auth/decorators';
 import { RateLimiter } from '../auth/rate-limiter';
 import { etagHeader } from '../common/etag';
 import { problems } from '../common/problem';
-import type { UploadedFile } from '../templates/upload.interceptor';
-import { UploadInterceptor } from '../templates/upload.interceptor';
+import type { UploadedFile } from '../imports/upload.interceptor';
+import { UploadInterceptor } from '../imports/upload.interceptor';
 import { EmailIntakeService, EmailInboxSettingsDto } from '../intake/intake.service';
 
 const PER_MINUTE = 30;

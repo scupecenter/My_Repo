@@ -64,7 +64,7 @@ export function resetAttachmentIntakeSettings(): void {
   current = {};
 }
 
-export type AttachmentRejectReason =
+type AttachmentRejectReason =
   | 'source_disabled' | 'empty' | 'file_too_large' | 'executable' | 'archive' | 'macro'
   | 'script' | 'html' | 'unknown_type' | 'format_not_allowed' | 'malware' | 'scan_unavailable';
 
@@ -75,7 +75,7 @@ export class AttachmentRejected extends Error {
   }
 }
 
-export interface AcceptedAttachment {
+interface AcceptedAttachment {
   source: AttachmentSource;
   /** Random storage key (newObjectKey); nothing in it comes from the sender. */
   storage_key: string;
@@ -86,7 +86,7 @@ export interface AcceptedAttachment {
 }
 
 /** The slice of ProtectedStorage the gate needs; put() is the ClamAV scan point. */
-export interface AttachmentStore {
+interface AttachmentStore {
   put(key: string, body: Buffer): Promise<void>;
 }
 

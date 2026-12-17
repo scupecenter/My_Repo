@@ -4,8 +4,8 @@ import type { components } from './schema';
 
 type S = components['schemas'];
 export type EmailInboxSettings = S['EmailInboxSettings'];
-export type EmailInboxSettingsInput = Omit<S['EmailInboxSettingsInput'], 'reason'> & { reason: string };
-export type EmailInboxLog = S['EmailInboxLog'];
+type EmailInboxSettingsInput = Omit<S['EmailInboxSettingsInput'], 'reason'> & { reason: string };
+type EmailInboxLog = S['EmailInboxLog'];
 export type EmailInboxLogItem = S['EmailInboxLogItem'];
 export type EmailInboxPreview = S['EmailInboxPreview'];
 

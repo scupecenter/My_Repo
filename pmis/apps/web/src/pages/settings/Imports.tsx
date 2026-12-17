@@ -363,6 +363,12 @@ function ExcelSecurity() {
         <FormDialog open onClose={() => setOpen(false)} testid="excel-dialog" title={t('importsSettings.excel_title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
           onSubmit={submit}>
           <p className="text-sm text-mute">{t('importsSettings.excel_confirm')}</p>
+        </FormDialog>
+      )}
+    </section>
+  );
+}
+
 /**
  * Settings, Imports / Email inbox (C5-7, migration 10520): the dedicated mailbox that receives forwarded mail with a
  * spreadsheet attachment. Off by default. The sender allowlist is full addresses or @domains; the mailbox address empty

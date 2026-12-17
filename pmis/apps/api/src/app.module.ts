@@ -551,7 +551,6 @@ GuestAccessController,
       MediaAnnotationsController, // 0.15.4266 (FT-13 proofing)
       MediaGeoController, // 0.15.539 (own line)
       DataQualityController, HubController, // 0.15.538 + engines-hub completion
-      DataQualityController, // 0.15.538
       EmailIntakeController, // C5-7 (10520, own line)
       AttachmentIntakeController, // file protection item 10 (own line)
       SnapshotWeekdayController, // 0.15.430 (own line)
@@ -683,7 +682,6 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       MediaAnnotationsService, // 0.15.4266
       GeoService, // 0.15.539 (own line)
       DataQualityService, HubService, // 0.15.538 + engines-hub completion
-      DataQualityService, // 0.15.538
       EmailIntakeService, // C5-7 (10520, own line)
       AttachmentIntakeSettingsService, // file protection item 10 (own line)
       SnapshotWeekdayService, // 0.15.430 (own line)

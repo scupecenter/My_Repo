@@ -384,9 +384,8 @@ BEGIN
     GRANT EXECUTE ON FUNCTION email_inbox_reply(text, text, text, text) TO pmis_app;
     REVOKE ALL ON FUNCTION imports_email_inbox_normalize(jsonb, boolean) FROM pmis_app;
     REVOKE ALL ON FUNCTION imports_email_inbox_cfg() FROM pmis_app;
-    REVOKE ALL ON TABLE email_inbox_log FROM pmis_app;
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
-      EXECUTE 'REVOKE ALL ON TABLE email_inbox_log FROM sham_app';
+      EXECUTE 'REVOKE ALL ON TABLE email_inbox_log FROM sham_app, pmis_app';
     END IF;
   END IF;
 END $$;
