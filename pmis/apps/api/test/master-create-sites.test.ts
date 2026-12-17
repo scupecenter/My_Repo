@@ -1,5 +1,5 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import ExcelJS from 'exceljs';
+import * as Xlsx from './workbook';
 import { randomBytes } from 'node:crypto';
 import type { Client as PgClient } from 'pg';
 import request from 'supertest';
@@ -11,8 +11,8 @@ import { day } from './tpl-helpers';
 import { Actor, actor, plainAdmin } from './wf-helpers';
 
 /**
- * Migration 0155 (owner request 2026-11-25, Q350): "Create the sites that are not in Sham PMIS from the Master". The apply of a Master import run creates
- * the sites of its file that Sham PMIS does not hold (the New sites validation and writer, the audit naming the run), then enters their task dates; an
+ * Migration 0155 (owner request 2026-11-25, Q350): "Create the sites that are not in Sham EPM from the Master". The apply of a Master import run creates
+ * the sites of its file that Sham EPM does not hold (the New sites validation and writer, the audit naming the run), then enters their task dates; an
  * existing Site ID is never touched; the option is for a System Admin or the holder of both L1 and L2 of the Matrix row site_creation; a big run creates the
  * sites in chunks in the background. Its own database (TEST_DATABASE_URL_MCS): it replaces the site_creation cells and changes imports.async_rows. Synthetic
  * data only.
@@ -41,7 +41,7 @@ type Cell = string | number | Date | { formula: string; result: string | number 
 /** A synthetic legacy Master: the Master sheet (three header rows, data from row 5). */
 async function masterFile(masterRows: Record<string, Cell>[]): Promise<Buffer> {
   const cols = await q<{ letter: string; group_top: string | null; group_mid: string | null; name: string | null }>(db, 'SELECT letter, group_top, group_mid, name FROM master_columns WHERE is_active ORDER BY ord');
-  const wb = new ExcelJS.Workbook();
+  const wb = new Xlsx.Workbook();
   wb.addWorksheet('Guide').getCell('A1').value = 'Guide';
   const ws = wb.addWorksheet('Master');
   for (const c of cols) {
@@ -52,7 +52,7 @@ async function masterFile(masterRows: Record<string, Cell>[]): Promise<Buffer> {
   masterRows.forEach((r, i) => {
     for (const [L, v] of Object.entries(r)) {
       const cell = ws.getCell(`${L}${5 + i}`);
-      cell.value = v as ExcelJS.CellValue;
+      cell.value = v as Xlsx.CellValue;
       if (v instanceof Date) cell.numFmt = 'yyyy-mm-dd';
     }
   });
@@ -98,7 +98,7 @@ const row = (i: number, siteCode: string, region: string, over: Record<string, C
   X: 'Phase 1', Y: 'Batch 7', Z: 'New Build', AA: 'Yes', AB: 'No', AC: 'Yes', AD: 'No', AE: 'Yes', AF: 'No', AG: 'Outsourced', AO: day('2026-02-10'), ...over,
 });
 
-describe('0155: create the sites that are not in Sham PMIS from the Master', () => {
+describe('0155: create the sites that are not in Sham EPM from the Master', () => {
   it('creates the missing sites first (the New sites path, audited with the run), then enters their task dates; an existing site is untouched; invalid rows are refused with their reasons', async () => {
     const admin = await plainAdmin(app, db);
     await openWaiver(admin);
@@ -184,9 +184,9 @@ describe('0155: create the sites that are not in Sham PMIS from the Master', () 
     expect(run.status, JSON.stringify(run.body)).toBe(201);
     const r = await admin.api.call('post', `/master-import/runs/${run.body.id}/apply`, { mode: 'submit', reason: 'Load after the reset' }, { 'If-Match': `"${run.body.version}"` });
     expect(r.status).toBe(422);
-    expect(r.body.detail).toContain('No typed task column of this file belongs to a site of Sham PMIS');
-    expect(r.body.detail).toContain('2 site(s) of the file are not in Sham PMIS');
-    expect(r.body.detail).toContain('Create the sites that are not in Sham PMIS from the Master');
+    expect(r.body.detail).toContain('No typed task column of this file belongs to a site of EPM');
+    expect(r.body.detail).toContain('2 site(s) of the file are not in EPM');
+    expect(r.body.detail).toContain('Create the sites that are not in EPM from the Master');
   });
 
   it('rights: refused without them (403, nothing created); the holder of both L1 and L2 creates in that region only (self-approval); a System Admin who holds neither creates as an admin override', async () => {

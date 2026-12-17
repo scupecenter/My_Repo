@@ -7,8 +7,8 @@ import { SitePicker } from '@/components/RegisterFields';
 import { ActiveChips, type Chip } from '@/components/TableKit';
 import { DateInput } from '@/components/DateInput';
 
-export const ENTITY_TYPES = ['task', 'register_record', 'site', 'user', 'role', 'setting', 'template', 'document'];
-export const ACTIONS = ['task.submit', 'task.approve', 'task.reject', 'task.update', 'record.update', 'record.approve', 'user.session_revoked', 'settings.update', 'document.download', 'export.create', 'audit_log.read'];
+const ENTITY_TYPES = ['task', 'register_record', 'site', 'user', 'role', 'setting', 'template', 'document'];
+const ACTIONS = ['task.submit', 'task.approve', 'task.reject', 'task.update', 'record.update', 'record.approve', 'user.session_revoked', 'settings.update', 'document.download', 'export.create', 'audit_log.read'];
 
 function L({ k, children }: { k: string; children: ReactNode }) {
   const { t } = useTranslation();
