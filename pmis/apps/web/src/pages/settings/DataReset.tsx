@@ -1,6 +1,7 @@
 import { AlertOctagon, Archive, DatabaseBackup, Download, ShieldCheck, X } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { fmtDateTime } from '@/lib/time';
 import { useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '@/api/client';
@@ -12,6 +13,7 @@ import {
 import { ResetResultDialog } from '@/components/ResetResultDialog';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
+import { CategoryPicker, ConfirmDialog, ResultDialog, categoryRows, resultSeen } from './DataResetCategories';
 
 type Dialog = 'approve' | 'cancel' | 'run' | 'retry' | 'settings' | null;
 
@@ -44,6 +46,8 @@ export function DataReset() {
   const retry = useRetryDataResetFiles(), setCfg = useSetDataResetSettings(), makeArchive = useMakeDataResetArchive();
   const [archive, setArchive] = useState<ArchiveMode>('download');
   const [dialog, setDialog] = useState<Dialog>(null);
+  const [confirming, setConfirming] = useState(false);
+  const [resultClosed, setResultClosed] = useState<string | null>(null);
   const [reason, setReason] = useState('');
   const [typed, setTyped] = useState('');
   const [runTyped, setRunTyped] = useState('');
@@ -53,7 +57,7 @@ export function DataReset() {
   const [requireBackup, setRequireBackup] = useState(true);
   const [noBackupTyped, setNoBackupTyped] = useState('');
   const [narrow, setNarrow] = useState<DataResetNarrow>({});
-  const requested = mode === 'custom' ? [...chosen].sort() : null;
+  const requested = mode === 'custom' ? [...chosen].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)) : null;
   const narrowable = new Set((s?.plan.parts ?? []).filter((p) => p.narrowable).map((p) => p.code));
   // a narrowing is offered only when every chosen part can follow one record; it is dropped when the choice changes to something else
   const canNarrow = mode === 'custom' && chosen.length > 0 && chosen.every((c) => narrowable.has(c));
@@ -81,6 +85,7 @@ export function DataReset() {
   const noBackupOk = requireBackup || noBackupTyped === noBackupPhrase;
   const needBackup = requiresBackup(req);
   const last = s.last_request;
+  const resultReq = req && (req.status === 'completed' || req.status === 'files_pending') ? req : (!req && last?.status === 'completed' ? last : null);
 
   return (
     <div className="space-y-4" data-testid="page-data-reset" data-status={req?.status ?? 'none'}>
@@ -177,11 +182,17 @@ export function DataReset() {
           </label>
           {ask.isError && <p role="alert" className="text-sm text-lateInk" data-testid="dr-form-error">{errText(ask.error, t)}</p>}
           <button className="btn btn-danger" data-testid="dr-submit" disabled={!s.can.request || !reasonOk || !phraseOk || !scopeOk || !noBackupOk || ask.isPending}
-            onClick={() => ask.mutate({ reason: reason.trim(), confirm_text: typed, ...(requested ? { parts: requested } : {}), ...(nb ? { narrow: nb } : {}), archive,
-              ...(requireBackup ? {} : { require_backup: false, no_backup_confirm: noBackupTyped }) },
-              { onSuccess: () => { toast(t('dr.requested_toast')); setReason(''); setTyped(''); setMode('everything'); setChosen([]); setNarrow({}); setRequireBackup(true); setNoBackupTyped(''); setArchive('download'); } })}>
+            onClick={() => { ask.reset(); setConfirming(true); }}>
             {t('dr.submit')}
           </button>
+          {confirming && (
+            <ConfirmDialog everything={mode === 'everything'} catalogue={catalogue} busy={ask.isPending} error={ask.isError ? errText(ask.error, t) : null}
+              rows={categoryRows((mode === 'custom' ? dry.data?.parts : s.plan.parts) ?? [], mode === 'everything' ? (s.everything ?? []) : (dry.data?.scope.parts ?? closureOf(chosen, catalogue)), catalogue)}
+              onClose={() => setConfirming(false)}
+              onConfirm={() => ask.mutate({ reason: reason.trim(), confirm_text: typed, ...(requested ? { parts: requested } : {}), ...(nb ? { narrow: nb } : {}), archive,
+                ...(requireBackup ? {} : { require_backup: false, no_backup_confirm: noBackupTyped }) },
+                { onSuccess: () => { setConfirming(false); toast(t('dr.requested_toast')); setReason(''); setTyped(''); setMode('everything'); setChosen([]); setNarrow({}); setRequireBackup(true); setNoBackupTyped(''); setArchive('download'); } })} />
+          )}
         </section>
       )}
 
@@ -196,6 +207,8 @@ export function DataReset() {
         <p className="text-sm" data-testid="dr-settings-values">{t('dr.settings_values', { minutes: s.settings.request_expiry_minutes, hours: s.settings.backup_max_age_hours })} <span data-testid="dr-settings-cooloff">{t('dr.cooloff_value', { wait: waitText(t, s.settings.cooloff_minutes) })}</span></p>
         <button className="btn" data-testid="dr-settings-edit" disabled={!!req} onClick={() => { setCfg.reset(); setCfgForm(cfgFormOf(s.settings)); setDialog('settings'); }}>{t('common.edit')}</button>
       </section>
+
+      {resultReq && resultClosed !== resultReq.id && !resultSeen(resultReq.id) && <ResultDialog r={resultReq} catalogue={catalogue} onClose={() => setResultClosed(resultReq.id)} />}
 
       {dialog === 'approve' && req && (
         <ReasonDialog testid="dr-approve-dialog" title={t('dr.approve_title')} hint={`${t('dr.approve_hint')} ${t('dr.approve_scope')}`} min={10} busy={approve.isPending} error={approve.isError ? errText(approve.error, t) : null} onClose={close}
@@ -264,7 +277,7 @@ export function DataReset() {
   );
 }
 
-type TFn = (k: string, o?: Record<string, unknown>) => string;
+type TFn = TFunction<'translation', undefined>;
 /** The waiting period as words: immediately, or whole days, whole hours, else minutes. */
 function waitText(t: TFn, minutes: number): string {
   if (minutes <= 0) return t('dr.cooloff_now');
@@ -336,10 +349,10 @@ function Result({ r, when }: { r: DataResetRequest; when: (s: string | null | un
       <p className="text-sm text-mute">{t('dr.restore_note')}</p>
       <pre className="overflow-x-auto rounded-md bg-card2 p-3 text-xs" dir="ltr" data-testid="dr-restore">{[
         `# 1. ${t('dr.restore_db')}`,
-        `sudo -u postgres /usr/local/lib/gsdn-pmis/db-restore.sh --pgdata /var/restore/pmis-pgdata --port 55433 --target-time '${r.run_started_at ?? '<before the reset>'}' --keep-running`,
+        `sudo -u postgres /usr/local/lib/sham/db-restore.sh --pgdata /var/restore/pmis-pgdata --port 55433 --target-time '${r.run_started_at ?? '<before the reset>'}' --keep-running`,
         `# 2. ${t('dr.restore_swap')}`,
         `# 3. ${t('dr.restore_files')}`,
-        `sudo -u gsdn-pmis cp -a -n ${qd}/. <STORAGE_DIR>/`,
+        `sudo -u sham cp -a -n ${qd}/. <STORAGE_DIR>/`,
       ].join('\n')}</pre>
     </section>
   );
@@ -385,7 +398,7 @@ function ScopePicker({ catalogue, mode, setMode, chosen, setChosen, closure, dis
     <fieldset className="space-y-2 rounded-md border border-line p-3" data-testid="dr-scope" data-mode={mode} disabled={disabled}>
       <legend className="px-1 text-sm font-semibold">{t('dr.scope')}</legend>
       <p className="text-sm text-mute">{t('dr.scope_hint')}</p>
-      <label className="flex items-start gap-2 text-sm">
+      <label aria-label={t('dr.everything')} className="flex items-start gap-2 text-sm">
         <input type="radio" name="dr-scope-mode" className="mt-1" data-testid="dr-scope-everything" checked={mode === 'everything'} onChange={() => setMode('everything')} />
         <span><span className="font-semibold">{t('dr.everything')}</span><span className="block text-mute">{t('dr.everything_hint')}</span></span>
       </label>
@@ -393,8 +406,11 @@ function ScopePicker({ catalogue, mode, setMode, chosen, setChosen, closure, dis
         <input type="radio" name="dr-scope-mode" data-testid="dr-scope-custom" checked={mode === 'custom'} onChange={() => setMode('custom')} />
         <span className="font-semibold">{t('dr.custom')}</span>
       </label>
+      {mode === 'custom' && <div className="ps-6"><CategoryPicker catalogue={catalogue} chosen={chosen} setChosen={setChosen} /></div>}
       {mode === 'custom' && (
-        <div className="grid gap-3 ps-6 md:grid-cols-3">
+        <details className="ps-6" data-testid="dr-by-part">
+        <summary className="cursor-pointer text-sm font-semibold">{t('dr.by_part')}</summary>
+        <div className="mt-2 grid gap-3 md:grid-cols-3">
           {GROUPS.map((g) => (
             <div key={g} className={`space-y-1 rounded-md p-2 ${g === 'identity' ? 'border border-lateInk/40 bg-lateBg' : 'bg-card2'}`} data-testid={`dr-scope-group-${g}`}>
               <h4 className={`text-sm font-semibold ${g === 'identity' ? 'text-lateInk' : ''}`}>{t(`dr.group_${g}`)}</h4>
@@ -414,6 +430,7 @@ function ScopePicker({ catalogue, mode, setMode, chosen, setChosen, closure, dis
             </div>
           ))}
         </div>
+        </details>
       )}
       {mode === 'custom' && chosen.length === 0 && <p className="text-sm text-lateInk" data-testid="dr-scope-none">{t('dr.none_chosen')}</p>}
       {added.length > 0 && (
@@ -476,11 +493,11 @@ function BackupChoice({ requireBackup, setRequireBackup, typed, setTyped, phrase
   return (
     <fieldset className="space-y-2 rounded-md border border-line p-3" data-testid="dr-backup-choice" data-require={requireBackup ? 'true' : 'false'} disabled={disabled}>
       <legend className="px-1 text-sm font-semibold">{t('dr.backup_choice')}</legend>
-      <label className="flex items-start gap-2 text-sm">
+      <label aria-label={t('dr.require_backup')} className="flex items-start gap-2 text-sm">
         <input type="radio" name="dr-backup-choice" className="mt-1" data-testid="dr-backup-require" checked={requireBackup} onChange={() => setRequireBackup(true)} />
         <span><span className="font-semibold">{t('dr.require_backup')}</span><span className="block text-mute">{t('dr.require_backup_hint', { hours })}</span></span>
       </label>
-      <label className="flex items-start gap-2 text-sm">
+      <label aria-label={t('dr.no_backup')} className="flex items-start gap-2 text-sm">
         <input type="radio" name="dr-backup-choice" className="mt-1" data-testid="dr-backup-none-option" checked={!requireBackup} onChange={() => setRequireBackup(false)} />
         <span><span className="font-semibold text-lateInk">{t('dr.no_backup')}</span><span className="block text-mute">{t('dr.no_backup_hint')}</span></span>
       </label>
@@ -549,7 +566,7 @@ function NarrowPicker({ part, narrow, setNarrow, disabled }: { part: string | nu
           {batches.length === 0 && <p className="text-xs text-mute">{t('dr.narrow_no_batches')}</p>}
           <div className="max-h-40 space-y-1 overflow-y-auto">
             {batches.map((b) => (
-              <label key={b.id} className="flex items-start gap-2 text-sm">
+              <label key={b.id} aria-label={b.file_name} className="flex items-start gap-2 text-sm">
                 <input type="checkbox" className="mt-1" data-testid={`dr-narrow-batch-${b.id}`} checked={(narrow.batches ?? []).includes(b.id)} onChange={() => toggle('batches', b.id)} />
                 <span className="min-w-0"><span className="mono break-all text-xs" dir="ltr">{b.file_name}</span>
                   <span className="block text-xs text-mute">{t('dr.narrow_batch_meta', { rows: b.rows_total, when: dayText(b.created_at.slice(0, 10), lang) })}</span></span>
@@ -604,7 +621,7 @@ function ArchiveChoice({ value, setValue, disabled }: { value: ArchiveMode; setV
     <fieldset className="space-y-2 rounded-md border border-line p-3" data-testid="dr-archive-choice" data-mode={value} disabled={disabled}>
       <legend className="flex items-center gap-1 px-1 text-sm font-semibold"><Archive size={14} aria-hidden />{t('dr.archive_choice')}</legend>
       {opts.map((o) => (
-        <label key={o.v} className="flex items-start gap-2 text-sm">
+        <label aria-label={t('dr.archive_restore_note')} key={o.v} className="flex items-start gap-2 text-sm">
           <input type="radio" name="dr-archive-choice" className="mt-1" data-testid={o.id} checked={value === o.v} onChange={() => setValue(o.v)} />
           <span><span className={`font-semibold ${o.v === 'none' ? 'text-lateInk' : ''}`}>{t(`dr.archive_${o.v}`)}</span><span className="block text-mute">{t(`dr.archive_${o.v}_hint`)}</span></span>
         </label>

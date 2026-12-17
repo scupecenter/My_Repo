@@ -1,3 +1,4 @@
+import { hideAlerts } from './optimistic';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { api, ApiError, downloadFile } from './client';
 import type {
@@ -28,6 +29,8 @@ export const useAssignments = (f: { role_id: string; include_ended: boolean; fil
     queryFn: ({ pageParam }) => api.get<Page<Assignment>>('/assignments', { query: { role_id: f.role_id, include_ended: f.include_ended, filter: f.filter, limit: 100, cursor: pageParam } }),
     getNextPageParam: (last) => last.page.next_cursor ?? undefined,
   });
+export const useUnknownAssignmentModules = () =>
+  useQuery({ queryKey: ['assignments-unknown-modules'], staleTime: 60_000, queryFn: () => api.get<{ items: { module_key: string; assignments: number; users: number }[]; total: number }>('/assignments/unknown-modules') });
 export const useGroups = () => useQuery({ queryKey: ['groups'], queryFn: () => api.get<Page<Group>>('/groups').then((r) => r.items) });
 export const useGroup = (id: string | null) => useQuery({ queryKey: key('group', id), enabled: !!id, queryFn: () => api.get<GroupDetail>(`/groups/${id}`) });
 export const useMfa = (id: string) => useQuery({ queryKey: key('mfa', id), queryFn: () => api.get<MfaExemption>(`/users/${id}/mfa-exemption`) });
@@ -43,7 +46,7 @@ export const useEligible = (from: string | undefined, q: string, enabled = true,
 export const usePicker = (q: string) =>
   useQuery({ queryKey: key('picker', q), enabled: q.trim().length >= 2, queryFn: () => api.get<Page<UserPickerItem>>('/users/picker', { query: { q: q.trim() } }).then((r) => r.items) });
 
-export const bulkAssign = (body: BulkAssignRequest) => api.post<BulkResult>('/assignments/bulk-assign', { idempotencyKey: crypto.randomUUID(), body });
+const bulkAssign = (body: BulkAssignRequest) => api.post<BulkResult>('/assignments/bulk-assign', { idempotencyKey: crypto.randomUUID(), body });
 export const useBulkAssign = () => {
   const qc = useQueryClient();
   return useMutation<BulkResult, ApiError, BulkAssignRequest>({ mutationFn: bulkAssign, onSettled: () => refresh(qc, 'users', 'user', 'roles', 'assignments') });
@@ -146,7 +149,7 @@ export function useReplaceProfile() {
 
 export const useCreateRole = () => {
   const qc = useQueryClient();
-  return useMutation<Role, ApiError, Record<string, unknown>>({ mutationFn: (body) => api.post('/roles', { body }), onSettled: () => refresh(qc, 'roles') });
+  return useMutation<Role, ApiError, Record<string, unknown>>({ mutationFn: (body) => api.post('/roles', { body }), onSettled: () => refresh(qc, 'roles', 'user', 'users', 'assignments') });
 };
 export function useRolePatch() {
   const qc = useQueryClient();
@@ -159,7 +162,7 @@ export function useRolePatch() {
       return { rollback: () => qc.setQueryData(['roles'], before) };
     },
     onError: (_e, _v, c) => c?.rollback(),
-    onSettled: () => refresh(qc, 'roles'),
+    onSettled: () => refresh(qc, 'roles', 'user', 'users', 'assignments'), // a role's name and default profile show on user pages and assignment lists
   });
 }
 
@@ -170,6 +173,13 @@ export const useCreateGroup = () => {
 export const useAddMembers = (groupId: string) => {
   const qc = useQueryClient();
   return useMutation<BulkResult, ApiError, { user_ids: string[]; reason: string }>({ mutationFn: (body) => api.post(`/groups/${groupId}/members`, { body }), onSettled: () => refresh(qc, 'group', 'groups') });
+};
+export const useSetMemberEnd = (groupId: string) => {
+  const qc = useQueryClient();
+  return useMutation<void, ApiError, { userId: string; ends_on: string | null; reason: string }>({
+    mutationFn: ({ userId, ...body }) => api.patch(`/groups/${groupId}/members/${userId}`, { body }),
+    onSettled: () => refresh(qc, 'group'),
+  });
 };
 export function useRemoveMember(groupId: string) {
   const qc = useQueryClient();
@@ -230,10 +240,7 @@ export function useReassign() {
     mutationFn: ({ req }) => api.post('/tasks/reassign', { idempotencyKey: crypto.randomUUID(), body: req }),
     onMutate: async ({ hide, req }) => {
       if (req.dry_run) return { rollback: () => {} };
-      await qc.cancelQueries({ queryKey: ['alerts'] });
-      const snaps = qc.getQueriesData<ReassignmentAlert[]>({ queryKey: ['alerts'] });
-      snaps.forEach(([k, d]) => d && qc.setQueryData(k, d.filter((a) => !hide(a))));
-      return { rollback: () => snaps.forEach(([k, d]) => qc.setQueryData(k, d)) };
+      return hideAlerts<ReassignmentAlert>(qc, hide);
     },
     onError: (_e, _v, c) => c?.rollback(),
     onSettled: () => refresh(qc, 'alerts', 'my-work', 'approvals', 'site-tasks', 'task'),
