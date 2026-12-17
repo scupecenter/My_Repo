@@ -18,5 +18,7 @@ Web:
 - `apps/web/src/components/FollowButton.tsx`
 - `apps/web/src/components/PersonTag.tsx`
 ## Tests
+- `apps/web/src/components/statesB19.test.tsx`
+- `apps/web/src/components/statesB19Follow.test.tsx`
 ## Docs
 - `docs/changelog-fragments/2026-12-04-settings-states-batch19.md`
