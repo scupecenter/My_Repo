@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
+import { applyContext, jobContext } from '../common/context';
 import { Prisma } from '../generated/prisma/client';
 import webpush from 'web-push';
 import { z } from 'zod';
@@ -7,11 +8,13 @@ import { ProblemException } from '../common/problem';
 import { parse } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
-import { JobRunsService } from '../logs/job-runs.service';
+import { JobRunsService } from '../jobs/job-runs.service';
+import { gated } from '../jobs/job-gate';
 import { RegistersService } from '../registers/registers.service';
+import { getTransport, saveTransport } from '../db/transport-settings';
 
-export const PUSH_EVERY_MS = 30_000;
-export const PUSH_BATCH = 50;
+const PUSH_EVERY_MS = 30_000;
+const PUSH_BATCH = 50;
 /** The whole message a browser receives. Nothing about a site, task or record: the inbox shows the detail after sign-in, with its own filters. */
 export const PUSH_PAYLOAD = JSON.stringify({ type: 'notification', url: '/inbox' });
 
@@ -52,7 +55,7 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
 
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled || !this.enabled) return;
-    this.timer = setInterval(() => { void this.sendDue().catch((e: unknown) => this.log.warn(`web push failed: ${e instanceof Error ? e.message : 'error'}`)); }, PUSH_EVERY_MS);
+    this.timer = setInterval(() => { void gated(this.db, 'web_push', () => this.sendDue()).catch((e: unknown) => this.log.warn(`web push failed: ${e instanceof Error ? e.message : 'error'}`)); }, PUSH_EVERY_MS);
     this.timer.unref();
   }
 
@@ -82,6 +85,10 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
     return this.registers.call<Record<string, unknown>>(auth, Prisma.sql`SELECT push_unsubscribe(${b.endpoint}::text) AS r`);
   }
 
+  /** The sealed dormant VAPID store (migration 12225): entered in Settings, OFF by default, never activates push. */
+  transport() { return getTransport(this.db, 'vapid'); }
+  saveTransport(raw: unknown) { return saveTransport(this.db, this.config, 'vapid', raw); }
+
   async adminStatus(auth: AuthContext): Promise<Record<string, unknown>> {
     const r = await this.registers.call<Record<string, unknown>>(auth, Prisma.sql`SELECT push_admin_status_json() AS r`);
     return { enabled: this.enabled, ...r };
@@ -104,7 +111,11 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
           const code = (e as { statusCode?: number }).statusCode;
           outcome = code === 404 || code === 410 ? 'gone' : 'failed';
         }
-        await this.db.client.$executeRaw(Prisma.sql`SELECT push_mark(${r.sub_id}::uuid, ${r.newest}::timestamptz, ${outcome}::text)`);
+        // 9470: push_mark checks the signed web_push job context
+        await this.db.client.$transaction(async (tx) => {
+          await applyContext(tx, jobContext('web_push'));
+          await tx.$executeRaw(Prisma.sql`SELECT push_mark(${r.sub_id}::uuid, ${r.newest}::timestamptz, ${outcome}::text)`);
+        });
         if (outcome === 'ok') sent++; else failed++;
       }
       await this.runs.finish(id, failed > 0 ? 'failed' : 'ok', sent, failed > 0 ? `${failed} push(es) failed` : null, { sent, failed });
