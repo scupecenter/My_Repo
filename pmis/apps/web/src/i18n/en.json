@@ -16764,6 +16764,7 @@
     "items_note": "The checklist items of a company: label and the company types each applies to (empty until you set it). An item is hidden, never deleted.",
     "applies_to": "Applies to"
   },
+  "tree": {"title": "Files", "search_ph": "Go to node…", "all": "All", "no_match": "No match", "collapse": "Hide the tree", "expand": "Show the tree", "resize": "Drag to resize"},
   "whatsnew": {
     "title": "New:",
     "dismiss": "Got it",
