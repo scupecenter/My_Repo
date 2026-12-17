@@ -1,6 +1,6 @@
 # pmis: the application
 
-This folder holds the whole application: one telecom project management product whose portfolio (PMO) governance layer sits over its project execution (PMIS) layer, sharing identity, data, settings, and services. The product overview is in the root [`README.md`](../README.md) and the system map in [`ARCHITECTURE.md`](../ARCHITECTURE.md). The Arabic note [`README_AR.md`](README_AR.md) gives a short project note in Arabic.
+This folder holds the whole application: one Enterprise Project Management (EPM) telecom product whose portfolio (PMO) governance layer sits over its project execution (PMIS) layer, sharing identity, data, settings, and services. The product overview is in the root [`README.md`](../README.md) and the system map in [`ARCHITECTURE.md`](../ARCHITECTURE.md). The Arabic note [`README_AR.md`](README_AR.md) gives a short project note in Arabic.
 
 ## Folders
 
