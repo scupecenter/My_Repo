@@ -40,6 +40,30 @@ describe('Settings, Limits', () => {
     await waitFor(() => expect(screen.queryByTestId('oplimits-stepup_seconds-custom')).toBeNull());
   });
 
+  it('starts unlimited and unbound, saves a cap and binding, then resets both', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    page();
+    await screen.findByTestId('page-ops-limits');
+    const cap = screen.getByTestId('oplimits-session_max_concurrent');
+    const bind = screen.getByTestId('oplimits-session_bind_device');
+    expect(cap).toHaveValue('0');
+    expect(bind).not.toBeChecked();
+    await u.clear(cap);
+    await u.type(cap, '2');
+    await u.click(bind);
+    await u.click(screen.getByTestId('oplimits-save'));
+    await api.post('/__mock/step-up');
+    await u.type(await screen.findByTestId('oplimits-dialog-reason'), 'Session policy test');
+    await u.click(screen.getByTestId('oplimits-dialog-submit'));
+    expect(await screen.findByTestId('oplimits-session_max_concurrent-custom')).toBeInTheDocument();
+    expect(bind).toBeChecked();
+    await u.click(screen.getByTestId('oplimits-session_max_concurrent-reset'));
+    await u.click(screen.getByTestId('oplimits-session_bind_device-reset'));
+    expect(cap).toHaveValue('0');
+    expect(bind).not.toBeChecked();
+  });
+
   it('refuses an absolute session shorter than the idle sign-out', async () => {
     await signIn('pm');
     const u = userEvent.setup();
