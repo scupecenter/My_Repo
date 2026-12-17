@@ -1,35 +1,70 @@
 [
-  "contractors/company-score.service.ts#flows",
-  "contractors/contractor-performance.service.ts#reportData",
-  "ai/ai-reader.service.ts#countRegisterRecords",
-  "ai/ai-reader.service.ts#listRegisterRecords",
-  "ai/ai-reader.service.ts#readRegisterRecord",
-  "contract-lifecycle/contract-lifecycle.service.ts#list",
-  "contract-lifecycle/contract-lifecycle.service.ts#registerRecordExists",
-  "contract-lifecycle/contract-lifecycle.service.ts#resolveContractor",
-  "contractors/contractors.service.ts#gecolHlcCounts",
-  "custom-registers/custom-registers.service.ts#read",
-  "dashboard/dashboard-extras.service.ts#counterSources",
-  "dashboard/dashboard-extras.service.ts#kpiValuesForJob",
-  "documents/documents.service.ts#recordOwner",
-  "documents/documents.service.ts#syncRecordById",
-  "finance-hub/finance-controls.service.ts#custody",
-  "finance-hub/finance-controls.service.ts#duplicates",
-  "finance-hub/finance-controls.service.ts#match",
-  "logs/logs.service.ts#fieldDtos",
-  "logs/logs.service.ts#visibleChanges",
-  "meeting-carry/meeting-carry.service.ts#meeting",
-  "meeting-carry/meeting-carry.service.ts#previous",
-  "meeting-carry/meeting-carry.service.ts#state",
-  "pmo-integration/pmo-integration.service.ts#(top level)",
-  "qc/snags.service.ts#(top level)",
-  "registers/registers.service.ts#baseSelect",
-  "registers/registers.service.ts#comments",
-  "registers/registers.service.ts#dtos",
-  "relations/entity-related.service.ts#read",
-  "jobs/automation-flows.service.ts#preview",
-  "jobs/automation-flows.service.ts#runDaily",
-  "views/filter-catalog.service.ts#sites",
-  "warehouse/materials-flow.service.ts#flow",
-  "warehouse/warehouse.service.ts#(top level)"
+  {
+    "key": "ai/ai-reader.service.ts#readRegisterRecord",
+    "reason": "Private by-id read behind gate(kind) (ai view right + registers scope, kill switch); runs in the request transaction so the caller's row security (rls_select, app_region_read) is the only gate, a hidden row answers 404/null, and masked fields are omitted."
+  },
+  {
+    "key": "contract-lifecycle/contract-lifecycle.service.ts#registerRecordExists",
+    "reason": "Existence count only (boolean, no record data) for the contractor/advance record id supplied on contract create/update; the caller's row security applies underneath."
+  },
+  {
+    "key": "contract-lifecycle/contract-lifecycle.service.ts#resolveContractor",
+    "reason": "By-entity-id lookup of the contract's own contractor record, gated inside the method by hasGrant('contractors','view') (name/team/ref are null without it); row security applies underneath."
+  },
+  {
+    "key": "contractors/company-score.service.ts#flows",
+    "reason": "Private aggregate for the company score (ranking/one require contractors module view; freeze requires settings admin): approved permit access dates grouped by site and approved procurement PO sums grouped by party, no record rows returned; reads run as the caller so row security limits them."
+  },
+  {
+    "key": "custom-registers/custom-registers.service.ts#read",
+    "reason": "Private helper; every caller (list/get/create/update) first passes requireAdmin('fields','edit'). The register_records read is a count subquery per custom register, no record data."
+  },
+  {
+    "key": "documents/documents.service.ts#syncRecordById",
+    "reason": "Internal by-id sync before submit: reads the one record the caller is already submitting (id from the checked register flow) to materialise its document slots; returns nothing to the caller."
+  },
+  {
+    "key": "jobs/automation-flows.service.ts#runDaily",
+    "reason": "System daily job, no caller disclosure: the register_records read only narrows the already-pending automation targets (automation_flows_pending()) by each rule's compiled conditions before the database fire functions run."
+  },
+  {
+    "key": "logs/logs.service.ts#fieldDtos",
+    "reason": "By-id label lookup (register_key only) for field-change rows already returned by log_field_changes_read, which applies the reader rules; no new rows are exposed."
+  },
+  {
+    "key": "logs/logs.service.ts#visibleChanges",
+    "reason": "Filter, not a disclosure: reads register_key/entity_id of already-returned log rows to DROP hidden fields and hidden Financial Advances amounts."
+  },
+  {
+    "key": "meeting-carry/meeting-carry.service.ts#meeting",
+    "reason": "By-id read (WHERE id = ... AND register_key = 'meetings'); the caller's row security (rls_select app_region_read, migration 0019) decides visibility and an invisible row answers 404 ('does not exist or is not visible to you')."
+  },
+  {
+    "key": "meeting-carry/meeting-carry.service.ts#previous",
+    "reason": "Same-series lookup read as the caller: pinned to the anchor meeting's region (p.region_id IS NOT DISTINCT FROM the anchor's) and title, so it cannot cross into another region; the caller's row security (app_region_read) limits which rows are visible at all."
+  },
+  {
+    "key": "pmo-integration/pmo-integration.service.ts#(top level)",
+    "reason": "PMO_LINKS flow probes are count-only queries (contracts->benefits, benefits->pmo_type) proving the wiring, never returning rows; they run as the API role so row security limits what is counted."
+  },
+  {
+    "key": "qc/snags.service.ts#(top level)",
+    "reason": "SNAG_SELECT SQL fragment; the register_records subqueries are by entity_id of the snag row, and every caller adds its region condition on snags (s.region_id = ANY(regions)) or the by-id region check."
+  },
+  {
+    "key": "registers/registers.service.ts#baseSelect",
+    "reason": "SQL fragment builder; the WHERE is supplied by callers, which pass visibility(regs) from requireRegions(def.module_key,'view') (list/rowFor and siblings)."
+  },
+  {
+    "key": "relations/entity-related.service.ts#read",
+    "reason": "Private reader for related(); the anchor must be readable (requireRegions + regionAllows, else 404) and every returned group is filtered by module view and regionAllows before it reaches the caller, counts included."
+  },
+  {
+    "key": "views/filter-catalog.service.ts#sites",
+    "reason": "Builds filter field definitions; the register_records counts are per-site expression fragments executed by the site list/values queries, which apply the caller's site visibility."
+  },
+  {
+    "key": "warehouse/warehouse.service.ts#(top level)",
+    "reason": "MOVEMENT_SELECT SQL fragment; the register_records subqueries are by entity_id of the movement row, and callers add visible(regs) or their region conditions on wh_movements."
+  }
 ]
