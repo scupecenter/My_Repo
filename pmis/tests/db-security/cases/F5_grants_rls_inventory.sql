@@ -305,12 +305,17 @@ CROSS JOIN (VALUES ('TRUNCATE'), ('REFERENCES'), ('TRIGGER')) AS pr(p)
 WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND has_table_privilege('pmis_app', c.oid, p);
 -- @end
 
+-- @case RL-INV-12
+-- @title the three PMO allocation tables (0.15.9669, migration 9669) have row-level security enabled and forced and no direct grant to pmis_app: only SECURITY DEFINER doors read and write them
 -- @case RL-INV-13
 -- @title The register lock tables hold no INSERT, UPDATE, DELETE or TRUNCATE for pmis_app or sham_app (table or column level): locks are written only through reg_record_lock_set / reg_column_lock_set (owner sham_definer); SELECT stays for the register service and the locks_open view (security invoker)
 -- @category grants-rls
 -- @expect output none
 SELECT coalesce(string_agg(c.relname || ':' || p, ', ' ORDER BY c.relname, p), 'none')
 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+CROSS JOIN (VALUES ('SELECT'), ('INSERT'), ('UPDATE'), ('DELETE')) AS pr(p)
+WHERE n.nspname = 'public' AND c.relname IN ('pmo_allocations', 'pmo_allocation_simulations', 'pmo_allocation_simulation_items', 'pmo_qualification_exemptions')
+  AND (NOT c.relrowsecurity OR NOT c.relforcerowsecurity OR has_table_privilege('pmis_app', c.oid, p));
 CROSS JOIN (VALUES ('INSERT'), ('UPDATE'), ('DELETE'), ('TRUNCATE')) AS pr(p)
 WHERE n.nspname = 'public' AND c.relname IN ('register_record_locks', 'register_column_locks')
   AND (has_table_privilege('pmis_app', c.oid, p) OR has_table_privilege('sham_app', c.oid, p) OR (p IN ('INSERT', 'UPDATE') AND (has_any_column_privilege('pmis_app', c.oid, p) OR has_any_column_privilege('sham_app', c.oid, p))));
