@@ -15534,7 +15534,9 @@
     "panel_tabs": "Show the tabs (All, Unread, Priority) in the panel",
     "ce_title": "Shared comment engine",
     "ce_note": "Task comments and register record comments are written by one shared code path. Off, the two original paths run exactly as before. Turn it on to use the shared path; nothing a person may see or do changes.",
-    "ce_enabled": "Use the shared comment engine"
+    "ce_enabled": "Use the shared comment engine",
+    "extra_team_preselect": "Preselect my team on a team status update",
+    "extra_team_preselect_hint": "A new team status update starts on your own team (from your assignments) instead of the first team in the list; you can still change it."
   },
   "scan": {
     "button": "Scan",
