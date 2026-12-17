@@ -1,5 +1,7 @@
 # Workspace: Handover to the implementation developer
 
+> **SSO/SCIM completion (2026-12-17, migration 9632, batch D):** Entra OIDC + SAML 2.0 + LDAP + SCIM users/groups in one carrier, off by default; admin enters tenant/client/secret (encrypted, write-only, expiry date recorded), IdP metadata, group mapping and SCIM token in Settings, tests each carrier (structured, audited; SCIM probes the real doors), then enables. Microsoft button follows the saved setting; single logout OIDC front-channel + SAML signed SLO; deprovisioning revokes sessions. Spec: `docs/spec/m365-sso-scim.md`.
+
 > **Engine F (2026-12-12, migration 9920, contract 0.15.9920):** one approval decision record/inbox over the quorum tables (9120), quorum hook in wf_complete_hw/wf_reject, consumer ticks registered once in job_registry/job-gate, cal_* wrappers, entity_lock_state/guard, one ETag convention. OFF by default (approvals.engine). Spec: `docs/specs/engine-f-state-time-locks.md`.
 
 > **Attendance field link (2026-12-15, ISDP-07, migration 9957):** clock-in linked to the explicitly chosen task, site, Approved/Active Permit to Work, contractors team, EHS photo and team count/members, with an aggregated distance report by site/day/task/PTW/team (JSON and CSV), live card and AI/Ask draft. Off by default (`attendance.config.field_link`); no new permission key. Doc: `docs/ops/attendance-field-link.md`.

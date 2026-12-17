@@ -4,6 +4,7 @@ info:
   version: 0.15.12308
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.9632 (2026-12-12): SSO carriers (migration 9632, mirror `db/sql/9632_sso_oidc_saml_scim.sql`). Additive, every carrier off by default. `GET`/`PUT /settings/sso` and `POST /settings/sso/test-connection` (OIDC, SAML 2.0, LDAP, SCIM status; secrets write-only), the SAML sign-in `GET /auth/sso/saml/login` + `GET /auth/sso/saml/metadata` + `POST /auth/sso/saml/acs` (SP-initiated, signed assertions required by default, IdP metadata URL/XML import, attribute/group mapping, SAML JIT), and the LDAP sign-in `POST /auth/sso/ldap/login`: search + bind or direct bind per the stored settings, attribute mapping (username, email, display name), the same identity link / JIT provisioning and proof-checked session as the OIDC callback, optional directory-group mapping to local groups of the same name, the local sign-in rate limits, and an audit row per attempt. Off or incompletely configured answers 403 before any network call; a wrong password, an unknown user and an unlinked account answer the same 401.
     - 0.15.12308 (2026-12-15, ISDP-08): the GIS network layer (migration 12308, mirror `db/sql/12308_gis_network_layer.sql`; spec `docs/spec/gis-network-layer.md`). Additive. Project, then network, then site over the merged site map and geofence; `UiMap` gains the optional `gis_*` keys (provider `osm` base, `google` only as the 9635 settings option) and the `tile_source`/`google_*`/`geocoding_provider` keys of 0.15.9635. New paths: `GET /gis/overview`, `POST /gis/networks`, `PUT /gis/networks/{id}`, `POST /gis/networks/{id}/sites`, `DELETE /gis/networks/{id}/sites/{siteId}`, `PUT /gis/layers`, `GET /gis/route`, `POST`/`GET /gis/field-collections`, `POST /gis/field-collections/{id}/review`, `GET /gis/report`, `POST /gis/ai-drafts`, `POST /gis/ai-drafts/{id}/decide`, plus the 9635 doors `GET /maps/google/status`, `GET /maps/google/geocode`, `GET /maps/google/tiles/{layer}/{z}/{x}/{y}`, `GET`/`PUT /settings/map-google-key` (write-only key, never returned). Doors are checked against the `sites` grid and the caller's regions; field collection is idempotent by `client_id`; AI drafts apply nothing by themselves.
     - 0.15.12234 (2026-12-15, migration 12234, ISDP-09): AI visual inspection as a human reviewer's assistant only. Feature `visual_inspection` (default off) drafts findings over quality photos with evidence, confidence, checklist diff and sources; a person approves or rejects the draft. No automatic acceptance, sending or deletion (`auto_accepted` always false). `PUT /settings/ai/visual` (scope/model/limits/confidence/retention/cost/external lock/emergency stop/auto-request/maker-checker/escalation; reason, If-Match, step-up, audit), `POST/GET /ai/visual-inspection`, `GET /ai/visual-inspection/stats`, `GET /ai/visual-inspection/{id}`, `POST /ai/visual-inspection/{id}/run`, `POST /ai/visual-inspection/{id}/decision`; region-membership scoped, quality photo/slot/site/task/KCP relations, central notifications, daily expiry/escalation/retention job, forced-RLS door table.
     - 0.15.9735 (2026-12-16, migration 9735): semantic index (embeddings ranking behind the reader gates; the index never answers, it only ranks, every hit re-read as the caller). Feature `semantic_index` default off; `PUT /settings/ai/semantic` per-source doors and chunking knobs, reason/If-Match/step-up/audit; ask gains `semantic: true`. Deploy prerequisite: pgvector on PostgreSQL 16.
@@ -3593,6 +3594,59 @@ paths:
             application/json:
               schema: {type: object, additionalProperties: true}
         '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [integrations]
+      operationId: scimCreateGroup
+      summary: SCIM 2.0 - create or upsert a group (bearer <redacted>, public, migration 9632)
+      description: |
+        Public; the bearer <redacted> is the configured secret of the `scim` integration (401 on a bad one).
+        Membership is Entra-owned for a provisioned group; a provisioned group never grants access by itself.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/scim+json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '201': {description: The group., content: {application/scim+json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /scim/v2/Groups/{id}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    get:
+      tags: [integrations]
+      operationId: scimGetGroup
+      summary: SCIM 2.0 - one group (bearer <redacted>, public, migration 9632)
+      security: []
+      responses:
+        '200': {description: The group., content: {application/scim+json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    patch:
+      tags: [integrations]
+      operationId: scimPatchGroup
+      summary: SCIM 2.0 - patch a group (bearer <redacted>, public, migration 9632)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/scim+json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: The group., content: {application/scim+json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    delete:
+      tags: [integrations]
+      operationId: scimDeleteGroup
+      summary: SCIM 2.0 - deactivate a group (bearer <redacted>, public, migration 9632)
+      description: |
+        Deactivates, never deletes; membership is emptied and the row stays for audit.
+      security: []
+      responses:
+        '200': {description: The deactivated group., content: {application/scim+json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /integrations/esign/envelopes:
     get:
       tags: [integrations]
@@ -5304,6 +5358,267 @@ paths:
         '409': {$ref: '#/components/responses/Conflict'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /auth/sso/ldap/login:
+    post:
+      tags: [auth]
+      operationId: ldapLogin
+      summary: Sign in with a directory user name and password (LDAP, migration 9632)
+      description: |
+        No session. The password is verified against the configured LDAP / Active Directory server
+        (search + bind, or direct bind through the DN template, per Settings > Security > SSO; StartTLS or
+        LDAPS as configured). The username, email and display-name attributes map to the local account
+        exactly like the OIDC callback: a first sign-in links by the directory email, an unknown address is
+        created only when just-in-time provisioning is on and always waits for an assignment, and the session
+        is the same proof-checked SSO session (cookie `sham_session`). When group mapping is on, directory
+        groups map to local groups of the same name. LDAP is off by default: off or incompletely configured
+        answers 403 before any network call. A wrong password, an unknown user, an unlinked account and a
+        refused domain all answer the same 401 `invalid_credentials`; an unreachable directory answers 502.
+        Rate limited like local sign-in (progressive per address, capped per identifier, 429 `rate_limited`),
+        and every attempt writes an audit row (a failure records only a hash of the user name).
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [username, password]
+              properties:
+                username: {type: string, minLength: 1, maxLength: 254}
+                password: {type: string, minLength: 1, maxLength: 512, writeOnly: true}
+      responses:
+        '200':
+          description: Signed in; the session cookie is set.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [authenticated, auth_method, status, user]
+                properties:
+                  authenticated: {type: boolean, enum: [true]}
+                  auth_method: {type: string, enum: [ldap]}
+                  status: {type: string, enum: [active, pending_assignment]}
+                  user:
+                    type: object
+                    required: [id, display_name]
+                    properties:
+                      id: {type: string, format: uuid}
+                      display_name: {type: string}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+        '502': {description: The LDAP directory cannot be reached.}
+  /auth/sso/saml/login:
+    get:
+      tags: [auth]
+      operationId: samlLogin
+      summary: Start SAML 2.0 sign-in (SP-initiated, migration 9632)
+      description: |
+        No session. Redirects (302) to the configured IdP with a deflated AuthnRequest (HTTP-Redirect binding);
+        the AuthnRequest id is the single-use state (10 minutes, HttpOnly cookie). SAML is off by default:
+        off answers 403. Optional `redirect_after` is a path inside this app.
+      security: []
+      parameters:
+        - {name: redirect_after, in: query, required: false, schema: {type: string}}
+      responses:
+        '302': {description: Redirect to the identity provider.}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /auth/sso/saml/metadata:
+    get:
+      tags: [auth]
+      operationId: samlMetadata
+      summary: SP metadata XML for the IdP app registration (migration 9632)
+      security: []
+      responses:
+        '200': {description: The SP metadata document., content: {application/xml: {schema: {type: string}}}}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /auth/sso/saml/acs:
+    post:
+      tags: [auth]
+      operationId: samlAcs
+      summary: SAML assertion consumer service (HTTP-POST binding, migration 9632)
+      description: |
+        No session; the IdP form-posts `SAMLResponse` (and `RelayState`). The assertion is validated end to
+        end: signature against the configured IdP certificate (signed assertion required by default; unsigned
+        answers always refused), issuer, audience, destination/recipient, conditions window with the configured
+        clock skew, single-use AuthnRequest state and assertion replay. Then the shared identity link / SAML JIT
+        provisioning, group mapping and proof-checked session. Success and failure both redirect (302) to the
+        app or to `/login?sso_error=...`; every attempt is audited.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [SAMLResponse]
+              properties:
+                SAMLResponse: {type: string}
+                RelayState: {type: string}
+      responses:
+        '302': {description: Redirect into the app (session cookie set) or to the sign-in page with sso_error.}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /auth/sso/oidc/login:
+    get:
+      tags: [auth]
+      operationId: oidcLogin
+      summary: Start OIDC sign-in with Microsoft Entra ID (PKCE, migration 9632)
+      description: |
+        No session. Redirects (302) to the tenant Entra issuer; state + nonce + PKCE verifier live in a
+        10-minute single-use server row and an HttpOnly cookie. Off or incomplete answers 403.
+      security: []
+      parameters:
+        - {name: redirect_after, in: query, required: false, schema: {type: string}}
+      responses:
+        '302': {description: Redirect to Microsoft Entra ID.}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /auth/sso/oidc/callback:
+    get:
+      tags: [auth]
+      operationId: oidcCallback
+      summary: OIDC callback from Microsoft Entra ID (migration 9632)
+      description: |
+        No session. Consumes the state once, exchanges the code, verifies the RS256 id_token (signature,
+        issuer, audience, expiry, nonce, tenant, verified email), links or JIT-provisions pending_assignment,
+        maps the groups claim when group sync is on, stores the sid for front-channel logout and issues the
+        proof-checked session. Failure redirects to `/login?sso_error=...`.
+      security: []
+      parameters:
+        - {name: code, in: query, required: false, schema: {type: string}}
+        - {name: state, in: query, required: false, schema: {type: string}}
+        - {name: error, in: query, required: false, schema: {type: string}}
+      responses:
+        '302': {description: Redirect into the app (session cookie set) or to the sign-in page with sso_error.}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /auth/sso/oidc/logout:
+    get:
+      tags: [auth]
+      operationId: oidcFrontChannelLogout
+      summary: Entra front-channel logout (migration 9632)
+      description: |
+        No session. The issuer must be this tenant's and the sid names the session Entra ended; that
+        person's live sessions are revoked and audited. Always answers 200.
+      security: []
+      parameters:
+        - {name: iss, in: query, required: false, schema: {type: string}}
+        - {name: sid, in: query, required: false, schema: {type: string}}
+      responses:
+        '200': {description: Revocation result., content: {application/json: {schema: {type: object, required: [ok, revoked], properties: {ok: {type: boolean}, revoked: {type: integer}}}}}}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /auth/sso/saml/slo:
+    post:
+      tags: [auth]
+      operationId: samlSlo
+      summary: SAML single logout, IdP-initiated (signed LogoutRequest, migration 9632)
+      description: |
+        No session; the IdP form-posts a signed `SAMLRequest`. The signature is verified against the
+        configured IdP certificate; unsigned or mis-signed requests revoke nothing. The NameID person's
+        sessions are revoked and the LogoutResponse form for the IdP SLO URL is answered.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [SAMLRequest]
+              properties:
+                SAMLRequest: {type: string}
+                RelayState: {type: string}
+      responses:
+        '200': {description: The LogoutResponse form., content: {text/html: {schema: {type: string}}}}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /settings/sso/public:
+    get:
+      tags: [settings]
+      operationId: getSsoPublic
+      summary: Which SSO carriers are on (public, migration 9632)
+      description: |
+        No session; only the on/off flags, login URLs and SAML button texts the sign-in page needs.
+      security: []
+      responses:
+        '200':
+          description: The public SSO flags.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [oidc_enabled, saml_enabled, ldap_enabled]
+                properties:
+                  oidc_enabled: {type: boolean}
+                  saml_enabled: {type: boolean}
+                  ldap_enabled: {type: boolean}
+                  oidc_login_url: {type: [string, 'null']}
+                  saml_login_url: {type: [string, 'null']}
+                  ldap_login_url: {type: [string, 'null']}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /settings/sso:
+    get:
+      tags: [settings]
+      operationId: getSsoSettings
+      summary: SSO settings incl. LDAP (secrets write-only, never returned)
+      responses:
+        '200': {description: The settings, content: {application/json: {schema: {$ref: '#/components/schemas/SsoSettings'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: putSsoSettings
+      summary: Save SSO settings incl. LDAP (settings admin, reason, step-up, If-Match)
+      x-step-up: true
+      parameters:
+        - {name: If-Match, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SsoSettingsInput'}
+      responses:
+        '200': {description: The saved settings, content: {application/json: {schema: {$ref: '#/components/schemas/SsoSettings'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {description: Stale If-Match}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {description: If-Match missing}
+  /settings/sso/test-connection:
+    post:
+      tags: [settings]
+      operationId: testSsoConnection
+      summary: Test one carrier (oidc, saml, scim or ldap bind) without changing anything
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [provider]
+              properties:
+                provider: {type: string, enum: [oidc, saml, scim, ldap]}
+      responses:
+        '200':
+          description: The test result; ok false with a plain detail when off, incomplete or unreachable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [provider, ok, detail]
+                properties:
+                  provider: {type: string, enum: [oidc, saml, scim, ldap]}
+                  ok: {type: boolean}
+                  detail: {type: string}
+                  code: {type: string}
+                  checks: {type: object, properties: {enabled: {type: boolean}, has_secret: {type: boolean}, token_valid: {type: boolean}, endpoint_ok: {type: boolean}}}
+                  provisioned_users: {type: integer}
+                  provisioned_groups: {type: integer}
+                  secret_expired: {type: boolean}
+                  checked_at: {type: string, format: date-time}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+
         '428': {$ref: '#/components/responses/PreconditionRequired'}
   # ------------------------------------------------------------------ auth
   /ask:
@@ -60037,6 +60352,123 @@ components:
           schema: { $ref: '#/components/schemas/TransitionResult' }
 
   schemas:
+    SsoSettings:
+      type: object
+      description: 'SSO settings (migration 9632): OIDC, SAML 2.0, LDAP (off by default) and SCIM status. Secrets are write-only and never returned; only *_set flags say whether one is stored.'
+      required: [enabled, oidc_enabled, saml_enabled, ldap_enabled, ldap_url, ldap_start_tls, ldap_bind_dn, ldap_bind_password_set, ldap_base_dn, ldap_user_filter, ldap_username_attribute, ldap_email_attribute, ldap_display_name_attribute, ldap_group_base_dn, ldap_group_filter, ldap_timeout_ms, ldap_tls_reject_unauthorized, ldap_bind_mode, ldap_direct_bind_dn, ldap_group_sync_enabled, ldap_group_name_attribute, version, can_edit]
+      properties:
+        enabled: {type: boolean}
+        tenant_id: {type: string}
+        oidc_enabled: {type: boolean}
+        saml_enabled: {type: boolean}
+        jit_provision: {type: boolean}
+        allowed_domains: {type: array, items: {type: string}}
+        oidc_client_id: {type: string}
+        oidc_scopes: {type: string}
+        client_secret_set: {type: boolean}
+        saml_entity_id: {type: string}
+        saml_idp_sso_url: {type: string}
+        saml_idp_entity_id: {type: string}
+        saml_nameid_format: {type: string}
+        saml_idp_cert_set: {type: boolean}
+        saml_available: {type: boolean}
+        saml_idp_metadata_url: {type: string}
+        saml_idp_metadata_xml_set: {type: boolean}
+        saml_acs_url: {type: string}
+        saml_require_signed_assertions: {type: boolean, description: 'Default true; unsigned answers are always refused.'}
+        saml_clock_skew_seconds: {type: integer, minimum: 0, maximum: 900}
+        saml_email_attribute: {type: string}
+        saml_display_name_attribute: {type: string}
+        saml_groups_attribute: {type: string}
+        saml_group_sync_enabled: {type: boolean}
+        saml_group_mapping: {type: array, items: {type: object, required: [idp_group, local_group], properties: {idp_group: {type: string}, local_group: {type: string}}}}
+        oidc_group_sync_enabled: {type: boolean}
+        oidc_group_mapping: {type: array, items: {type: object, required: [idp_group, local_group], properties: {idp_group: {type: string}, local_group: {type: string}}}}
+        oidc_client_secret_expires_at: {type: string}
+        saml_idp_slo_url: {type: string}
+        saml_jit_enabled: {type: boolean}
+        saml_jit_require_allowed_domain: {type: boolean}
+        saml_button_text_en: {type: string}
+        saml_button_text_ar: {type: string}
+        ldap_enabled: {type: boolean, description: 'Off by default.'}
+        ldap_url: {type: string, description: 'ldap:// or ldaps:// host with optional port; no credentials in the address.'}
+        ldap_start_tls: {type: boolean}
+        ldap_bind_dn: {type: string, description: 'Service account DN; empty means anonymous bind.'}
+        ldap_bind_password_set: {type: boolean}
+        ldap_base_dn: {type: string}
+        ldap_user_filter: {type: string, description: 'Contains {username}, for example (sAMAccountName={username}).'}
+        ldap_username_attribute: {type: string}
+        ldap_email_attribute: {type: string}
+        ldap_display_name_attribute: {type: string}
+        ldap_group_base_dn: {type: string}
+        ldap_group_filter: {type: string, description: 'Contains {dn}.'}
+        ldap_timeout_ms: {type: integer, minimum: 500, maximum: 30000}
+        ldap_tls_reject_unauthorized: {type: boolean}
+        ldap_bind_mode: {type: string, enum: [search, direct], description: 'search = find the entry with the user filter, then bind as it; direct = bind through the DN template.'}
+        ldap_direct_bind_dn: {type: string, description: 'Direct-bind DN template; contains {username}.'}
+        ldap_group_sync_enabled: {type: boolean, description: 'Map directory groups to local groups of the same name on each sign-in. Off by default.'}
+        ldap_group_name_attribute: {type: string, description: 'Group attribute that names the local group, for example cn.'}
+        version: {type: integer}
+        can_edit: {type: boolean}
+    SsoSettingsInput:
+      type: object
+      required: [enabled, tenant_id, oidc_enabled, saml_enabled, jit_provision, allowed_domains, oidc_client_id, oidc_scopes, saml_entity_id, saml_idp_sso_url, saml_idp_entity_id, saml_nameid_format, reason]
+      properties:
+        enabled: {type: boolean}
+        tenant_id: {type: string}
+        oidc_enabled: {type: boolean}
+        saml_enabled: {type: boolean}
+        jit_provision: {type: boolean}
+        allowed_domains: {type: array, items: {type: string}}
+        oidc_client_id: {type: string}
+        oidc_scopes: {type: string}
+        client_secret: {type: string, writeOnly: true}
+        clear_client_secret: {type: boolean}
+        saml_entity_id: {type: string}
+        saml_idp_sso_url: {type: string}
+        saml_idp_entity_id: {type: string}
+        saml_nameid_format: {type: string}
+        saml_idp_cert: {type: string, writeOnly: true}
+        clear_saml_cert: {type: boolean}
+        saml_idp_metadata_url: {type: string}
+        saml_idp_metadata_xml: {type: string, writeOnly: true, description: 'Pasted IdP metadata; import fills entity id, SSO URL and certificate.'}
+        saml_import_from_metadata_url: {type: boolean, description: 'Fetch and import the IdP metadata URL on save (https, public addresses only).'}
+        saml_acs_url: {type: string}
+        saml_require_signed_assertions: {type: boolean}
+        saml_clock_skew_seconds: {type: integer, minimum: 0, maximum: 900}
+        saml_email_attribute: {type: string}
+        saml_display_name_attribute: {type: string}
+        saml_groups_attribute: {type: string}
+        saml_group_sync_enabled: {type: boolean}
+        saml_group_mapping: {type: array, items: {type: object, required: [idp_group, local_group], properties: {idp_group: {type: string}, local_group: {type: string}}}}
+        oidc_group_sync_enabled: {type: boolean}
+        oidc_group_mapping: {type: array, items: {type: object, required: [idp_group, local_group], properties: {idp_group: {type: string}, local_group: {type: string}}}}
+        oidc_client_secret_expires_at: {type: string}
+        saml_idp_slo_url: {type: string}
+        saml_jit_enabled: {type: boolean}
+        saml_jit_require_allowed_domain: {type: boolean}
+        saml_button_text_en: {type: string}
+        saml_button_text_ar: {type: string}
+        ldap_enabled: {type: boolean}
+        ldap_url: {type: string}
+        ldap_start_tls: {type: boolean}
+        ldap_bind_dn: {type: string}
+        ldap_bind_password: {type: string, writeOnly: true}
+        clear_ldap_bind_password: {type: boolean}
+        ldap_base_dn: {type: string}
+        ldap_user_filter: {type: string}
+        ldap_username_attribute: {type: string}
+        ldap_email_attribute: {type: string}
+        ldap_display_name_attribute: {type: string}
+        ldap_group_base_dn: {type: string}
+        ldap_group_filter: {type: string}
+        ldap_timeout_ms: {type: integer, minimum: 500, maximum: 30000}
+        ldap_tls_reject_unauthorized: {type: boolean}
+        ldap_bind_mode: {type: string, enum: [search, direct]}
+        ldap_direct_bind_dn: {type: string}
+        ldap_group_sync_enabled: {type: boolean}
+        ldap_group_name_attribute: {type: string}
+        reason: {type: string, minLength: 3, maxLength: 1000}
     AiAskTurn:
       type: object
       required: [seq, question, answer, sources, created_at]

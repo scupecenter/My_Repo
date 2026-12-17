@@ -90,6 +90,33 @@ export class ScimController {
   groups(@Req() req: Request, @Headers('authorization') auth: string | undefined) {
     return this.svc.scimGroups(auth, req.ip ?? null);
   }
+
+  /** SCIM 2.0 group provisioning (9632): create, read, patch and deactivate a provisioned group. */
+  @Public()
+  @Post('Groups')
+  createGroup(@Req() req: Request, @Headers('authorization') auth: string | undefined, @Body() body: unknown) {
+    return this.svc.scimGroupUpsert(auth, req.ip ?? null, body);
+  }
+
+  @Public()
+  @Get('Groups/:id')
+  getGroup(@Req() req: Request, @Headers('authorization') auth: string | undefined, @Param('id') id: string) {
+    return this.svc.scimGroupGet(auth, req.ip ?? null, id);
+  }
+
+  @Public()
+  @Patch('Groups/:id')
+  patchGroup(@Req() req: Request, @Headers('authorization') auth: string | undefined,
+    @Param('id') id: string, @Body() body: unknown) {
+    return this.svc.scimGroupPatch(auth, req.ip ?? null, id, body);
+  }
+
+  @Public()
+  @Delete('Groups/:id')
+  @HttpCode(200)
+  deactivateGroup(@Req() req: Request, @Headers('authorization') auth: string | undefined, @Param('id') id: string) {
+    return this.svc.scimGroupDeactivate(auth, req.ip ?? null, id);
+  }
 }
 
 /** E-signature envelopes (FT-39) and the provider callback. */

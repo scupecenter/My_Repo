@@ -29,6 +29,99 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/sso/oidc/login": {
+        parameters: { query?: { redirect_after?: string }; header?: never; path?: never; cookie?: never };
+        get: operations["oidcLogin"];
+        put?: never; post?: never; delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+    };
+    "/auth/sso/oidc/callback": {
+        parameters: { query?: { code?: string; state?: string; error?: string }; header?: never; path?: never; cookie?: never };
+        get: operations["oidcCallback"];
+        put?: never; post?: never; delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+    };
+    "/auth/sso/oidc/logout": {
+        parameters: { query?: { iss?: string; sid?: string }; header?: never; path?: never; cookie?: never };
+        get: operations["oidcFrontChannelLogout"];
+        put?: never; post?: never; delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+    };
+    "/auth/sso/saml/login": {
+        parameters: { query?: { redirect_after?: string }; header?: never; path?: never; cookie?: never };
+        get: operations["samlLogin"];
+        put?: never; post?: never; delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+    };
+    "/auth/sso/saml/metadata": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        get: operations["samlMetadata"];
+        put?: never; post?: never; delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+    };
+    "/auth/sso/saml/acs": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        get?: never; put?: never;
+        post: operations["samlAcs"];
+        delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+    };
+    "/auth/sso/saml/slo": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        get?: never; put?: never;
+        post: operations["samlSlo"];
+        delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+    };
+    "/settings/sso/public": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        get: operations["getSsoPublic"];
+        put?: never; post?: never; delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+    };
+    "/settings/sso": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        get: operations["getSsoSettings"];
+        put: operations["putSsoSettings"];
+        post?: never; delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+    };
+    "/settings/sso/test-connection": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        get?: never; put?: never;
+        post: operations["testSsoConnection"];
+        delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+    };
+    "/scim/v2/Groups/{id}": {
+        parameters: { query?: never; header?: never; path: { id: string }; cookie?: never };
+        get: operations["scimGetGroup"];
+        put?: never; post?: never;
+        delete: operations["scimDeleteGroup"];
+        options?: never; head?: never;
+        patch: operations["scimPatchGroup"];
+        trace?: never;
+    };
+    "/auth/sso/ldap/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign in with a directory user name and password (LDAP, migration 9632)
+         * @description No session. The password is verified against the configured LDAP / Active Directory server
+         *     (search + bind, or direct bind through the DN template, per Settings > Security > SSO; StartTLS or
+         *     LDAPS as configured). The username, email and display-name attributes map to the local account
+         *     exactly like the OIDC callback: a first sign-in links by the directory email, an unknown address is
+         *     created only when just-in-time provisioning is on and always waits for an assignment, and the session
+         *     is the same proof-checked SSO session (cookie `sham_session`). When group mapping is on, directory
+         *     groups map to local groups of the same name. LDAP is off by default: off or incompletely configured
+         *     answers 403 before any network call. A wrong password, an unknown user, an unlinked account and a
+         *     refused domain all answer the same 401 `invalid_credentials`; an unreachable directory answers 502.
+         *     Rate limited like local sign-in (progressive per address, capped per identifier, 429 `rate_limited`),
+         *     and every attempt writes an audit row (a failure records only a hash of the user name).
+         */
+        post: operations["ldapLogin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pmo-integration/connectors/{key}": {
         parameters: {
             query?: never;
@@ -42078,6 +42171,105 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description SSO settings (migration 9632): OIDC, SAML settings surface, LDAP (off by default) and SCIM status. Secrets are write-only and never returned. */
+        SsoSettings: {
+            enabled: boolean;
+            tenant_id?: string;
+            oidc_enabled: boolean;
+            saml_enabled: boolean;
+            jit_provision?: boolean;
+            allowed_domains?: string[];
+            oidc_client_id?: string;
+            oidc_scopes?: string;
+            client_secret_set?: boolean;
+            saml_entity_id?: string;
+            saml_idp_sso_url?: string;
+            saml_idp_entity_id?: string;
+            saml_nameid_format?: string;
+            saml_idp_cert_set?: boolean;
+            saml_available?: boolean;
+            /** @description Off by default. */
+            ldap_enabled: boolean;
+            ldap_url: string;
+            ldap_start_tls: boolean;
+            ldap_bind_dn: string;
+            ldap_bind_password_set: boolean;
+            ldap_base_dn: string;
+            ldap_user_filter: string;
+            ldap_username_attribute: string;
+            ldap_email_attribute: string;
+            ldap_display_name_attribute: string;
+            ldap_group_base_dn: string;
+            ldap_group_filter: string;
+            ldap_timeout_ms: number;
+            ldap_tls_reject_unauthorized: boolean;
+            /**
+             * @description search = find the entry with the user filter, then bind as it; direct = bind through the DN template.
+             * @enum {string}
+             */
+            ldap_bind_mode: "search" | "direct";
+            /** @description Direct-bind DN template; contains {username}. */
+            ldap_direct_bind_dn: string;
+            /** @description Map directory groups to local groups of the same name on each sign-in. Off by default. */
+            ldap_group_sync_enabled: boolean;
+            /** @description Group attribute that names the local group, for example cn. */
+            ldap_group_name_attribute: string;
+            oidc_group_sync_enabled?: boolean;
+            oidc_group_mapping?: {
+                idp_group: string;
+                local_group: string;
+            }[];
+            oidc_client_secret_expires_at?: string;
+            saml_idp_slo_url?: string;
+            version: number;
+            can_edit: boolean;
+        };
+        SsoSettingsInput: {
+            enabled: boolean;
+            tenant_id: string;
+            oidc_enabled: boolean;
+            saml_enabled: boolean;
+            jit_provision: boolean;
+            allowed_domains: string[];
+            oidc_client_id: string;
+            oidc_scopes: string;
+            client_secret?: string;
+            clear_client_secret?: boolean;
+            saml_entity_id: string;
+            saml_idp_sso_url: string;
+            saml_idp_entity_id: string;
+            saml_nameid_format: string;
+            saml_idp_cert?: string;
+            clear_saml_cert?: boolean;
+            ldap_enabled?: boolean;
+            ldap_url?: string;
+            ldap_start_tls?: boolean;
+            ldap_bind_dn?: string;
+            ldap_bind_password?: string;
+            clear_ldap_bind_password?: boolean;
+            ldap_base_dn?: string;
+            ldap_user_filter?: string;
+            ldap_username_attribute?: string;
+            ldap_email_attribute?: string;
+            ldap_display_name_attribute?: string;
+            ldap_group_base_dn?: string;
+            ldap_group_filter?: string;
+            ldap_timeout_ms?: number;
+            ldap_tls_reject_unauthorized?: boolean;
+            /** @enum {string} */
+            ldap_bind_mode?: "search" | "direct";
+            ldap_direct_bind_dn?: string;
+            ldap_group_sync_enabled?: boolean;
+            ldap_group_name_attribute?: string;
+            oidc_group_sync_enabled?: boolean;
+            oidc_group_mapping?: {
+                idp_group: string;
+                local_group: string;
+            }[];
+            oidc_client_secret_expires_at?: string;
+            saml_idp_slo_url?: string;
+            reason: string;
+        };
         /** @description One turn of an ask session (0.15.9734). */
         AiAskTurn: {
             seq: number;
@@ -71913,6 +72105,126 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             429: components["responses"]["TooManyRequests"];
+        };
+    };
+    oidcLogin: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        requestBody?: never;
+        responses: { 302: { headers: { [name: string]: unknown }; content?: never }; 403: components["responses"]["Forbidden"]; 429: components["responses"]["TooManyRequests"] };
+    };
+    oidcCallback: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        requestBody?: never;
+        responses: { 302: { headers: { [name: string]: unknown }; content?: never }; 429: components["responses"]["TooManyRequests"] };
+    };
+    oidcFrontChannelLogout: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        requestBody?: never;
+        responses: { 200: { headers: { [name: string]: unknown }; content: { "application/json": { ok: boolean; revoked: number } } }; 429: components["responses"]["TooManyRequests"] };
+    };
+    samlLogin: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        requestBody?: never;
+        responses: { 302: { headers: { [name: string]: unknown }; content?: never }; 403: components["responses"]["Forbidden"]; 429: components["responses"]["TooManyRequests"] };
+    };
+    samlMetadata: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        requestBody?: never;
+        responses: { 200: { headers: { [name: string]: unknown }; content: { "application/xml": string } }; 429: components["responses"]["TooManyRequests"] };
+    };
+    samlAcs: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        requestBody: { content: { "application/x-www-form-urlencoded": { [key: string]: string } } };
+        responses: { 302: { headers: { [name: string]: unknown }; content?: never }; 429: components["responses"]["TooManyRequests"] };
+    };
+    samlSlo: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        requestBody: { content: { "application/x-www-form-urlencoded": { [key: string]: string } } };
+        responses: { 200: { headers: { [name: string]: unknown }; content: { "text/html": string } }; 403: components["responses"]["Forbidden"]; 429: components["responses"]["TooManyRequests"] };
+    };
+    getSsoPublic: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        requestBody?: never;
+        responses: { 200: { headers: { [name: string]: unknown }; content: { "application/json": { oidc_enabled: boolean; saml_enabled: boolean; ldap_enabled: boolean; oidc_login_url: string | null; saml_login_url: string | null; ldap_login_url: string | null } } }; 429: components["responses"]["TooManyRequests"] };
+    };
+    getSsoSettings: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        requestBody?: never;
+        responses: { 200: { headers: { [name: string]: unknown }; content: { "application/json": components["schemas"]["SsoSettings"] } }; 401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"] };
+    };
+    putSsoSettings: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        requestBody: { content: { "application/json": components["schemas"]["SsoSettingsInput"] } };
+        responses: { 200: { headers: { [name: string]: unknown }; content: { "application/json": components["schemas"]["SsoSettings"] } }; 401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"]; 422: components["responses"]["Unprocessable"] };
+    };
+    testSsoConnection: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        requestBody: { content: { "application/json": { provider: "oidc" | "saml" | "scim" | "ldap" } } };
+        responses: { 200: { headers: { [name: string]: unknown }; content: { "application/json": { [key: string]: unknown } } }; 401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"]; 429: components["responses"]["TooManyRequests"] };
+    };
+    scimGetGroup: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        requestBody?: never;
+        responses: { 200: { headers: { [name: string]: unknown }; content: { "application/json": { [key: string]: unknown } } }; 401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"]; 429: components["responses"]["TooManyRequests"] };
+    };
+    scimPatchGroup: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        requestBody: { content: { "application/scim+json": { [key: string]: unknown } } };
+        responses: { 200: { headers: { [name: string]: unknown }; content: { "application/json": { [key: string]: unknown } } }; 401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"]; 429: components["responses"]["TooManyRequests"] };
+    };
+    scimDeleteGroup: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        requestBody?: never;
+        responses: { 200: { headers: { [name: string]: unknown }; content: { "application/json": { [key: string]: unknown } } }; 401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"]; 429: components["responses"]["TooManyRequests"] };
+    };
+    ldapLogin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    username: string;
+                    password: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Signed in; the session cookie is set. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        authenticated: true;
+                        /** @enum {string} */
+                        auth_method: "ldap";
+                        /** @enum {string} */
+                        status: "active" | "pending_assignment";
+                        user: {
+                            /** Format: uuid */
+                            id: string;
+                            display_name: string;
+                        };
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+            /** @description The LDAP directory cannot be reached. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     listPmoWiringChecks: {

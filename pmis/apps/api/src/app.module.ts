@@ -198,6 +198,8 @@ import { ExternalIntegrationsService } from './integrations/external-integration
 import { GithubAdminController, GithubController } from './integrations/github.controller'; // FT-14 (4263: GitHub inbound)
 import { OutboundService } from './integrations/outbound.service';
 import { GithubService } from './integrations/github.service'; // FT-14 (4263: GitHub inbound)
+import { SsoAuthController, SsoSettingsController } from './sso/sso.controller'; // 9632 SSO (OIDC/SAML/SCIM)
+import { SsoService } from './sso/sso.service'; // 9632 SSO (OIDC/SAML/SCIM)
 import { InboundAdminController, InboundReceiveController } from './integrations/inbound.controller';
 import { InboundService } from './integrations/inbound.service';
 import { ErpAdminController, ErpFeedController, ErpOpsController } from './integrations/erp.controller'; // 0.15.9569 (own line)
@@ -561,6 +563,7 @@ GuestAccessController,
       OutboundController, // 0.15.475 (own line)
       GithubController, // FT-14 (4263: GitHub inbound, own line)
       GithubAdminController, // FT-14 (4263: GitHub inbound, own line)
+      SsoSettingsController, SsoAuthController, // 9632 SSO (own line)
       InboundAdminController, // 0.15.4084 (own line)
       ErpAdminController, // 0.15.9569 (own line)
       ErpOpsController, // 0.15.9569 (own line)
@@ -688,6 +691,7 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       ChangeLogService, // 0.15.433 (own line)
       OutboundService, // 0.15.475 (own line)
       GithubService, // FT-14 (4263: GitHub inbound, own line)
+      SsoService, // 9632 SSO (own line)
       InboundService, // 0.15.4084 (own line)
       ErpIntegrationService, // 0.15.9569 (own line)
       MarketplaceRequestsService, // 0.15.5073 (own line)
