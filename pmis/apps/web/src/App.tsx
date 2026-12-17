@@ -307,7 +307,7 @@ function staffRoutes() {
         <Route path="data-hub/master-import" element={<ReconciliationPage />} />
         <Route path="data-hub/mapping" element={<DataHubMapping />} />
         {/* decision 4: the old routes of the three screens now live under the Data hub */}
-        <Route path="templates" element={<Navigate to="/data-hub/templates" replace />} />
+        <Route path="templates" element={<LegacyDataHubRedirect to="/data-hub/templates" />} />
         {/* W5: Library (Forms and Archive) */}
         <Route path="library" element={<Navigate to="/library/forms" replace />} />
         <Route path="library/forms" element={<LibraryForms />} />
