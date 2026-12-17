@@ -1,0 +1,4 @@
+## 2026-12-08: حد مستقل لمحاولات رمز التحقق الثنائي لكل حساب في الإعدادات (two-factor tries get their own per-account limit in Settings)
+**أمان**
+- كان عدد محاولات رمز التحقق الثنائي لكل حساب يأخذ قيمة حد العنوان (login.ip_attempts)، فرفع حد العنوان لشبكة مكتب كبيرة كان يرفع حد الرموز معه بصمت، وخفضه كان يقفل المستخدمين من عاملهم الثاني. له الآن حده الخاص login.two_factor_attempts في الإعدادات > الأمان > الحدود (الافتراضي 5، والمسموح من 3 إلى 50). هجرة 9345.
+- EN: The per-account two-factor code tries used to take the per-address limit (login.ip_attempts), so raising the address limit for a big office network silently raised the code limit too, and lowering it could lock users out of their second factor. It now has its own limit login.two_factor_attempts in Settings > Security > Limits (default 5, allowed 3 to 50). Migration 9345.
