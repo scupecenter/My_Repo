@@ -8,7 +8,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Summary
 - Title: Assign dialog team labels from the catalogue + optional team preselect (items 30.2/30.3)
 - Base branch: `main`
-- Size: 13 files changed, 132 insertions(+), 6 deletions(-)
+- Size: 14 files changed (prepared on main 78dc04836d38 in wave12 prep; insertions/deletions in the prepared diff)
 - Class: Behavior-changing: touches apps/web, contracts
 - Migration: none
 - Contract (`contracts/openapi.yaml`): changed
