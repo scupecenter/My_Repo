@@ -1,0 +1,23 @@
+graph LR
+  linkStyle default fill:#ffffff
+
+  subgraph diagram ["Component View: Telecom PMO over PMIS - Web App"]
+    style diagram fill:#ffffff,stroke:#ffffff
+
+    subgraph 13 ["Telecom PMO over PMIS"]
+      style 13 fill:#ffffff,stroke:#444444,color:#444444
+
+      subgraph 14 ["Web App"]
+        style 14 fill:#ffffff,stroke:#444444,color:#444444
+
+        15["<div style='font-weight: bold'>Pages</div><div style='font-size: 70%; margin-top: 0px'>[Component: React]</div><div style='font-size: 80%; margin-top:10px'>src/pages (874 files)</div>"]
+        style 15 fill:#ffffff,stroke:#444444,color:#444444
+        16["<div style='font-weight: bold'>API Clients</div><div style='font-size: 70%; margin-top: 0px'>[Component: TypeScript]</div><div style='font-size: 80%; margin-top:10px'>src/api (198 files) +<br />generated schema.d.ts from<br />OpenAPI</div>"]
+        style 16 fill:#ffffff,stroke:#444444,color:#444444
+        17["<div style='font-weight: bold'>Mocks</div><div style='font-size: 70%; margin-top: 0px'>[Component: MSW]</div><div style='font-size: 80%; margin-top:10px'>src/mocks (85 files) -<br />dev/test only, must not ship<br />as behaviour</div>"]
+        style 17 fill:#ffffff,stroke:#444444,color:#444444
+      end
+
+    end
+
+  end
