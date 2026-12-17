@@ -24,13 +24,13 @@ No separate spec document covers this slice; this note is its spec.
 - none
 
 ## Settings keys referenced
-- sreg.title
-- sreg.note
-- sreg.search
-- sreg.count
-- sreg.hide
-- sreg.show
-- sreg.empty
+- setreg.title
+- setreg.note
+- setreg.search
+- setreg.count
+- setreg.hide
+- setreg.show
+- setreg.empty
 
 ## Strings added (key names)
 - en (13): title, note, search, count, col_key, col_description, col_changed, col_by, col_value, show, hide, empty, section_data_registry
