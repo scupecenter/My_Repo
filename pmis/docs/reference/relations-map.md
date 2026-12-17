@@ -310,6 +310,7 @@ Team overlay: the Sites calendar reads task_instances (planned date, claimant) t
 
 **Excel engine.** No new table or relation: the one internal workbook reader/writer (`apps/api/src/excel/`) sits below templates, import profiles and the export door kinds, and above the foundations its callers enforce — the guarded `imports.excel_security` settings, each surface's permission and region rule, template/import/export storage (`template_definitions`, `import_batches`, `client_import_runs`, `document_export_jobs` with encrypted object storage) and the existing audit rows. Spec `docs/specs/excel-engine.md`.
 
+**Dashboard card registry (N-025/N-055).** No new relations; `Dashboard.tsx` now only lays out tabs and card order, each card is a function in `dashboardCards1..3.tsx` registered in `dashboardCards.tsx` and fed by `useDashCtx()` (`dashboardCtx.tsx`). Behaviour unchanged.
 **Report builder (`/reports`).** No new relations; a report is a saved view (`register-<key>`) run through `POST /exports/master` (`view` block) or scheduled through `PUT /exports/schedules` (`spec.view`); the Data hub links to it. Export grant, regions and field rules are re-checked on every run.
 
 
