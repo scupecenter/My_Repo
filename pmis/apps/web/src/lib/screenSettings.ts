@@ -28,6 +28,7 @@ export const SCREEN_SETTINGS = {
   data_hub: { tab: 'screens', section: 'data-hub' },
   field_forms: { tab: 'screens', section: 'field-forms' },
   field_pwa: { tab: 'screens', section: 'field-mode' },
+  'mobile.features': { tab: 'connect', section: 'mobile' },
   site_scope: { tab: 'screens', section: 'site-scope' },
 
   capacity: { tab: 'screens', section: 'capacity' },
@@ -44,6 +45,11 @@ export const SCREEN_SETTINGS = {
   warehouse: { tab: 'screens', section: 'tables' },
   my_work: { tab: 'workflow', section: 'board' },
   site: { tab: 'workflow', section: 'freeze' },
+  system_log: { tab: 'security', section: 'retention' },
+  field_changes: { tab: 'security', section: 'retention' },
+  job_runs: { tab: 'security', section: 'retention' },
+  mail_delivery: { tab: 'security', section: 'retention' },
+  integrity_runs: { tab: 'security', section: 'retention' },
   profile: { tab: 'security', section: 'newdevice' },
 } as const satisfies Record<string, ScreenSettingsTarget>;
 
