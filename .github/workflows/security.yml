@@ -134,6 +134,8 @@ jobs:
           cache-dependency-path: |
             pmis/apps/api/package-lock.json
             pmis/apps/web/package-lock.json
+      - name: Dependency security floors (zod, deepmerge-ts)
+        run: node pmis/tools/check-security-dependency-floors.cjs
       # S-5: audit the production dependency trees (high and above fails, same bar as grype).
       - name: npm audit (production dependencies)
         working-directory: pmis
