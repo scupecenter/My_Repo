@@ -587,33 +587,6 @@ export class LibraryMenuService {
     return this.one(Prisma.sql`SELECT library_disposal_execute(${caseId}::uuid, ${b.reason}::text) AS j`);
   }
 
-  // ------------------------------------------------------------------ Disposal by approval (item 13)
-  /** GET /library/disposal/cases: disposal cases with their live block reason (legal hold / signed). */
-  disposalCases(q: Query) {
-    const status = oneParam(q, 'status');
-    return this.one(Prisma.sql`SELECT library_disposal_cases_list(${status ?? null}::text, 100) AS j`);
-  }
-
-  /** POST /library/disposal/request {slot_id, reason}: only a retention-due approved slot; hold/signed refuse in the database. */
-  async disposalRequest(raw: unknown) {
-    const b = parse(z.object({ slot_id: uuidSchema, reason: z.string().trim().min(1).max(2000) }).strict(), raw);
-    return this.one(Prisma.sql`SELECT library_disposal_request(${b.slot_id}::uuid, ${b.reason}::text) AS j`);
-  }
-
-  /** POST /library/disposal/:id/approve|reject {reason}: second-person decision (database checks). */
-  async disposalDecide(caseId: string, approve: boolean, raw: unknown) {
-    if (!uuidSchema.safeParse(caseId).success) throw problems.notFound();
-    const b = parse(reasonBody, raw);
-    return this.one(Prisma.sql`SELECT library_disposal_decide(${caseId}::uuid, ${approve}::boolean, ${b.reason}::text) AS j`);
-  }
-
-  /** POST /library/disposal/:id/execute {reason}: approved only; a late legal hold or signed copy still blocks. */
-  async disposalExecute(caseId: string, raw: unknown) {
-    if (!uuidSchema.safeParse(caseId).success) throw problems.notFound();
-    const b = parse(reasonBody, raw);
-    return this.one(Prisma.sql`SELECT library_disposal_execute(${caseId}::uuid, ${b.reason}::text) AS j`);
-  }
-
   /** POST /library/archive/zip: the uploaded files of the filtered rows, through the existing zip export (its job, manifest and audit). */
   async zipFileIds(raw: unknown): Promise<string[]> {
     await this.docs.downloadRegions();
