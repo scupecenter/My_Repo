@@ -12,7 +12,7 @@ export interface DepRow {
   created_at?: string | null;
 }
 
-export interface DepSegment {
+interface DepSegment {
   field: string;
   /** Row id of the record depended on (the line starts here). */
   fromId: string;
