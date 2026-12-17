@@ -30,7 +30,7 @@ const INPUT_TYPES = new Set(['checkbox', 'radio', 'text']);
 const IMG_DATA = /^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+/=]+$/i;
 const CSS_DATA = /^data:(font\/[a-z0-9.+-]+|application\/(x-)?font-[a-z0-9.+-]+|application\/font-woff2?|image\/(png|jpe?g|gif|webp));base64,[A-Za-z0-9+/=]+$/i;
 /** The neutral stand-in of a placeholder while a template is checked (a value the render fills later). */
-export const PLACEHOLDER_TOKEN = 'w5plh';
+const PLACEHOLDER_TOKEN = 'w5plh';
 
 const NAMED: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: '\u00a0', colon: ':', tab: '\t', newline: '\n', sol: '/', lpar: '(', rpar: ')' };
 
@@ -95,7 +95,7 @@ function nextDelimiter(s: string): (from: number) => number {
 }
 
 /** CSS of a style element or attribute: no comments, no `<`, no escapes, no @import, no expression or binding, url() only to embedded fonts and images. */
-export function sanitizeCss(css: string, removed: string[], template = false): string {
+function sanitizeCss(css: string, removed: string[], template = false): string {
   // the marker of a kept url() (below) never comes from the input
   // eslint-disable-next-line no-control-regex
   let out = css.replace(/\u0001/g, '').replace(/\/\*[\s\S]*?(\*\/|$)/g, ' ');

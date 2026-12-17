@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type ApiError } from './client';
 
-export type AnnotationStatus = 'open' | 'resolved' | 'approved';
+type AnnotationStatus = 'open' | 'resolved' | 'approved';
 export type AnnotationDecision = 'approve' | 'request_changes' | 'reject';
 
 export interface MediaAnnotation {

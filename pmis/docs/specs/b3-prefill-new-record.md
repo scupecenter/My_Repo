@@ -1,6 +1,6 @@
 # B3 Prefill new record from context
 
-Status: built in this PR (migration 0776, mirror `db/sql/775_prefill_from_last.sql`, contract 0.15.731).
+Status: built in this PR (migration 0776, mirror `db/sql/776_prefill_from_last.sql`, contract 0.15.731).
 
 ## Agreed requirements
 Creating a record from a site page prefills the site and the stable fields (contractor, team) from the last record. Prefill only, always editable; nothing auto-saved.

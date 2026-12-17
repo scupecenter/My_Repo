@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ProblemException } from '../src/common/problem';
-import { ProblemFilter } from '../src/common/problem.filter';
+import { ProblemFilter } from '../src/db/problem.filter';
 
 /** RFC 9110: every 401 the filter serves carries the WWW-Authenticate challenge, so API and BI clients know to send a bearer token. */
 function run(e: unknown) {
