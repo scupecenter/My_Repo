@@ -8,7 +8,8 @@ describe('Cairo weights', () => {
     const css = readFileSync(join(__dirname, 'fonts.css'), 'utf8');
     const w = new Set([...css.matchAll(/font-weight:(\d+)/g)].map((m) => m[1]));
     expect([...w].sort()).toEqual(['400', '700']);
-    const cfg = readFileSync(join(__dirname, '..', '..', 'tailwind.config.js'), 'utf8');
-    expect(cfg).toMatch(/fontWeight: \{ medium: '400', semibold: '700' \}/);
+    const cfg = readFileSync(join(__dirname, 'index.css'), 'utf8');
+    expect(cfg).toMatch(/--font-weight-medium: 400;/);
+    expect(cfg).toMatch(/--font-weight-semibold: 700;/);
   });
 });
